@@ -3,589 +3,612 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Innsmouth Vigil — A Cosmic Horror Vertical Slice</title>
+  <title>At the Mountains of Madness — Expedition Log 1930</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
 
     :root {
-      --ink: #e8dec8;
-      --muted: #9e9682;
-      --brass: #c9a15a;
-      --brass-dim: #735a30;
-      --bg: #070a0d;
-      --panel: rgba(8, 12, 16, 0.92);
-      --danger: #a83c32;
-      --eldritch: #5ea38c;
+      --snow: #eaf2f6;
+      --frost: #a6bcc9;
+      --slate: #435766;
+      --ink: #0a1015;
+      --void: #04070a;
+      --flare: #ff3b30;
+      --flare-soft: rgba(255, 59, 48, 0.25);
+      --amber: #f5a642;
+      --ice: #79d2e6;
+      --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
     }
 
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+      background: var(--void);
+      color: var(--snow);
+      font-family: var(--mono);
     }
 
     #game-wrap {
       position: relative;
       width: 100vw;
       height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at center, #0e1419 0%, #040608 100%);
       overflow: hidden;
+      background: var(--void);
     }
 
     canvas#scene {
       width: 100%;
       height: 100%;
       display: block;
-      cursor: pointer;
     }
 
-    /* Subtle CRT/film grain vignette overlay */
-    #vignette {
+    /* Polar vignette / frostbite edge */
+    #frost-edge {
       pointer-events: none;
       position: fixed;
       inset: 0;
-      background: radial-gradient(ellipse at center, transparent 42%, rgba(2, 4, 7, 0.72) 100%);
       z-index: 2;
-      transition: background 0.6s ease;
+      background: radial-gradient(ellipse at center, transparent 48%, rgba(4, 8, 12, 0.68) 100%);
+      transition: background 0.35s ease;
     }
 
-    /* HUD */
+    /* Minimal Expedition Survey HUD */
     #hud {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      padding: 14px 20px;
+      padding: 12px 18px;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
       z-index: 5;
       pointer-events: none;
-      background: linear-gradient(to bottom, rgba(4, 7, 10, 0.78), transparent);
       opacity: 0;
-      transition: opacity 0.8s ease;
+      transition: opacity 0.6s ease;
+      background: linear-gradient(to bottom, rgba(4, 7, 10, 0.85), transparent);
     }
     #hud.visible { opacity: 1; }
 
-    .hud-group {
+    .hud-col {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
       pointer-events: auto;
     }
 
-    .meter-wrap {
+    .stat-box {
+      background: rgba(8, 14, 19, 0.82);
+      border: 1px solid rgba(166, 188, 201, 0.38);
+      padding: 5px 9px;
       display: flex;
       align-items: center;
-      gap: 10px;
-      background: rgba(8, 12, 16, 0.72);
-      border: 1px solid rgba(201, 161, 90, 0.42);
-      padding: 6px 12px;
-      border-radius: 3px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.45);
-    }
-
-    .meter-label {
+      gap: 8px;
       font-size: 11px;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--brass);
     }
-
-    .meter-bar {
-      width: 130px;
-      height: 8px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(201, 161, 90, 0.35);
-      border-radius: 2px;
+    .stat-label { color: var(--frost); }
+    .bar {
+      width: 66px;
+      height: 7px;
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(166, 188, 201, 0.35);
       overflow: hidden;
     }
-
-    #sanity-fill {
+    .bar-fill {
       height: 100%;
       width: 100%;
-      background: linear-gradient(90deg, #6ba38e, #c9a15a);
-      transition: width 0.5s ease, background 0.5s ease;
+      transition: width 0.2s linear, background 0.3s ease;
     }
+    .val { min-width: 30px; text-align: right; color: var(--snow); }
 
-    #sanity-pct {
-      font-size: 12px;
-      min-width: 34px;
-      text-align: right;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .clue-pill {
+    /* Compass widget */
+    .compass-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(8, 14, 19, 0.84);
+      border: 1px solid rgba(166, 188, 201, 0.42);
+      padding: 4px 10px;
       font-size: 11px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-      background: rgba(8, 12, 16, 0.72);
-      border: 1px solid rgba(201, 161, 90, 0.28);
-      padding: 6px 12px;
-      border-radius: 3px;
     }
-    .clue-pill strong { color: var(--brass); font-weight: normal; }
+    #compass-svg { width: 26px; height: 26px; display: block; }
+    #zone-name { color: var(--snow); letter-spacing: 0.08em; text-transform: uppercase; font-size: 10px; }
 
-    .hud-btn {
-      background: rgba(8, 12, 16, 0.76);
-      border: 1px solid rgba(201, 161, 90, 0.38);
-      color: var(--ink);
-      font-family: inherit;
+    .btn-hud {
+      background: rgba(8, 14, 19, 0.84);
+      border: 1px solid rgba(166, 188, 201, 0.4);
+      color: var(--snow);
+      font-family: var(--mono);
       font-size: 11px;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding: 6px 11px;
-      border-radius: 3px;
+      padding: 6px 9px;
       cursor: pointer;
-      transition: border-color 0.2s, background 0.2s, color 0.2s;
+      transition: border-color 0.15s, background 0.15s;
     }
-    .hud-btn:hover {
-      border-color: var(--brass);
-      background: rgba(201, 161, 90, 0.14);
-      color: #fff4dd;
-    }
+    .btn-hud:hover { border-color: var(--snow); background: rgba(166, 188, 201, 0.16); }
+    .btn-hud.flare-btn { border-color: rgba(255, 59, 48, 0.7); color: #ffd4d1; }
+    .btn-hud.flare-btn:hover { background: rgba(255, 59, 48, 0.2); border-color: var(--flare); }
+    .btn-hud.active { border-color: var(--ice); color: #d8f6fc; }
 
-    /* Room toast / objective banner */
+    /* Compact Pack / Inventory bar */
+    #pack-bar {
+      position: fixed;
+      left: 18px;
+      bottom: 16px;
+      z-index: 5;
+      display: flex;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+    #pack-bar.visible { opacity: 1; }
+    .slot {
+      min-width: 74px;
+      background: rgba(8, 14, 19, 0.84);
+      border: 1px solid rgba(166, 188, 201, 0.34);
+      padding: 5px 8px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--frost);
+    }
+    .slot strong { display: block; color: var(--snow); font-size: 12px; margin-top: 2px; font-weight: 600; }
+    .slot.has-item { border-color: var(--ice); }
+    .slot.flare-slot strong { color: #ff7e76; }
+
+    /* Toast */
     #toast {
       position: fixed;
-      top: 64px;
+      top: 62px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 5;
-      pointer-events: none;
-      font-size: 13px;
-      letter-spacing: 0.08em;
-      color: #d7ccb2;
-      background: rgba(6, 10, 14, 0.8);
-      border: 1px solid rgba(201, 161, 90, 0.3);
-      padding: 6px 16px;
-      border-radius: 3px;
+      z-index: 6;
+      background: rgba(6, 11, 15, 0.92);
+      border: 1px solid rgba(166, 188, 201, 0.45);
+      color: var(--snow);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 6px 14px;
       opacity: 0;
-      transition: opacity 0.45s ease;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
       text-align: center;
       max-width: 90vw;
     }
     #toast.visible { opacity: 1; }
 
-    /* Bottom Narrative / Dialogue Box */
-    #dialogue {
+    /* Field Log / Dialogue Panel */
+    #log-panel {
       position: fixed;
       left: 50%;
-      bottom: 24px;
-      transform: translateX(-50%) translateY(16px);
+      bottom: 22px;
+      transform: translateX(-50%) translateY(14px);
       width: min(760px, 92vw);
-      background: var(--panel);
-      border: 1px solid rgba(201, 161, 90, 0.55);
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85), inset 0 0 28px rgba(201, 161, 90, 0.06);
-      border-radius: 4px;
-      padding: 18px 22px 16px;
-      z-index: 8;
+      background: rgba(6, 11, 15, 0.95);
+      border: 2px solid rgba(234, 242, 246, 0.72);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.9);
+      padding: 16px 20px 14px;
+      z-index: 9;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      transition: opacity 0.2s ease, transform 0.2s ease;
     }
-    #dialogue.open {
+    #log-panel.open {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
       pointer-events: auto;
     }
-
-    #dialogue-title {
-      font-size: 11px;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--brass);
-      margin-bottom: 8px;
+    #log-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ice);
+      border-bottom: 1px solid rgba(166, 188, 201, 0.25);
+      padding-bottom: 6px;
+      margin-bottom: 10px;
     }
-
-    #dialogue-text {
-      font-size: 16px;
+    #log-tag { color: var(--flare); }
+    #log-text {
+      font-size: 13.5px;
       line-height: 1.62;
-      color: var(--ink);
-      min-height: 52px;
+      color: var(--snow);
       white-space: pre-wrap;
+      min-height: 44px;
     }
-
-    #dialogue-choices {
-      margin-top: 14px;
+    #log-choices {
+      margin-top: 12px;
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
     }
-
     .choice-btn {
-      background: rgba(201, 161, 90, 0.08);
-      border: 1px solid rgba(201, 161, 90, 0.45);
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 14px;
-      padding: 8px 14px;
-      border-radius: 3px;
+      background: rgba(166, 188, 201, 0.08);
+      border: 1px solid rgba(234, 242, 246, 0.52);
+      color: var(--snow);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 7px 12px;
       cursor: pointer;
-      transition: background 0.18s, border-color 0.18s, transform 0.12s;
+      transition: background 0.15s, border-color 0.15s;
     }
-    .choice-btn:hover {
-      background: rgba(201, 161, 90, 0.2);
-      border-color: var(--brass);
-      transform: translateY(-1px);
-    }
-    .choice-btn.eldritch {
-      border-color: rgba(94, 163, 140, 0.55);
-      color: #c8ebe0;
-    }
-    .choice-btn.eldritch:hover {
-      background: rgba(94, 163, 140, 0.18);
-      border-color: #7cc9b0;
-    }
-
-    #dialogue-hint {
-      margin-top: 10px;
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
+    .choice-btn:hover { background: rgba(234, 242, 246, 0.18); border-color: #fff; }
+    .choice-btn.danger { border-color: rgba(255, 59, 48, 0.72); color: #ffd4d1; }
+    .choice-btn.danger:hover { background: rgba(255, 59, 48, 0.22); }
+    #log-hint {
+      margin-top: 8px;
+      font-size: 10px;
+      color: var(--frost);
       text-align: right;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
     }
 
-    /* Journal Modal */
-    #journal-modal {
+    /* Analog Base-Camp Radio Modal */
+    #radio-modal {
       position: fixed;
       inset: 0;
-      background: rgba(2, 4, 7, 0.78);
       z-index: 12;
       display: none;
       align-items: center;
       justify-content: center;
+      background: rgba(3, 6, 9, 0.8);
       padding: 20px;
     }
-    #journal-modal.open { display: flex; }
-
-    .journal-card {
-      width: min(640px, 92vw);
-      max-height: 82vh;
-      overflow-y: auto;
-      background: #14120e;
-      border: 1px solid rgba(201, 161, 90, 0.55);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.9);
-      padding: 26px 28px;
-      border-radius: 4px;
+    #radio-modal.open { display: flex; }
+    .radio-card {
+      width: min(460px, 92vw);
+      background: #091016;
+      border: 2px solid var(--frost);
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.92);
     }
-    .journal-card h2 {
-      font-size: 18px;
-      letter-spacing: 0.16em;
+    .radio-card h2 {
+      font-size: 13px;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
-      color: var(--brass);
-      border-bottom: 1px solid rgba(201, 161, 90, 0.3);
-      padding-bottom: 10px;
-      margin-bottom: 16px;
+      color: var(--ice);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      margin-bottom: 14px;
     }
-    .journal-entry {
-      margin-bottom: 16px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-    }
-    .journal-entry h3 {
-      font-size: 13px;
+    #radio-freq {
+      font-size: 32px;
       letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: #d6ba80;
-      margin-bottom: 4px;
+      color: var(--snow);
+      text-align: center;
+      background: #030608;
+      border: 1px solid rgba(166, 188, 201, 0.35);
+      padding: 10px;
+      margin-bottom: 14px;
     }
-    .journal-entry p {
-      font-size: 14.5px;
+    #radio-slider {
+      width: 100%;
+      accent-color: var(--flare);
+      margin-bottom: 14px;
+      cursor: pointer;
+    }
+    #radio-readout {
+      min-height: 78px;
+      font-size: 12.5px;
       line-height: 1.55;
-      color: #cfc6b2;
+      color: var(--frost);
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(166, 188, 201, 0.22);
+      padding: 10px 12px;
+      white-space: pre-wrap;
     }
-    .journal-empty {
-      color: var(--muted);
-      font-style: italic;
-      font-size: 14.5px;
+    .radio-tips {
+      margin-top: 10px;
+      font-size: 10px;
+      color: var(--slate);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
     }
 
-    /* Title & Ending Overlays */
+    /* Fullscreen Title & Ending Overlays */
     .overlay {
       position: fixed;
       inset: 0;
-      z-index: 15;
+      z-index: 16;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 32px;
-      background: radial-gradient(circle at 50% 42%, rgba(16, 28, 30, 0.88) 0%, rgba(4, 6, 8, 0.97) 75%);
-      transition: opacity 0.9s ease;
+      padding: 28px;
+      background: linear-gradient(180deg, rgba(8, 15, 22, 0.94) 0%, rgba(3, 6, 9, 0.98) 100%);
+      transition: opacity 0.7s ease;
     }
-    .overlay.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
+    .overlay.hidden { opacity: 0; pointer-events: none; }
     .eyebrow {
       font-size: 11px;
-      letter-spacing: 0.34em;
+      letter-spacing: 0.28em;
       text-transform: uppercase;
-      color: var(--brass);
+      color: var(--flare);
       margin-bottom: 12px;
-      opacity: 0.9;
     }
-
     .overlay h1 {
-      font-size: clamp(32px, 5.8vw, 62px);
-      font-weight: normal;
+      font-size: clamp(26px, 5vw, 52px);
+      font-weight: 700;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: #efe5cf;
-      text-shadow: 0 0 36px rgba(94, 163, 140, 0.25), 0 4px 20px rgba(0,0,0,0.9);
+      color: var(--snow);
       margin-bottom: 14px;
+      line-height: 1.15;
     }
-
     .overlay .sub {
-      max-width: 560px;
-      font-size: 16px;
-      line-height: 1.65;
-      color: #b7b09d;
-      font-style: italic;
-      margin-bottom: 30px;
+      max-width: 600px;
+      font-size: 13.5px;
+      line-height: 1.68;
+      color: var(--frost);
+      margin-bottom: 28px;
     }
-
     .primary-btn {
-      background: rgba(201, 161, 90, 0.12);
-      border: 1px solid var(--brass);
-      color: #f4e8cd;
-      font-family: inherit;
+      background: transparent;
+      border: 2px solid var(--snow);
+      color: var(--snow);
+      font-family: var(--mono);
       font-size: 13px;
-      letter-spacing: 0.24em;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
-      padding: 14px 34px;
-      border-radius: 3px;
+      padding: 13px 30px;
       cursor: pointer;
-      transition: background 0.25s, transform 0.2s, box-shadow 0.25s;
-      box-shadow: 0 0 28px rgba(201, 161, 90, 0.14);
+      transition: background 0.18s, color 0.18s, border-color 0.18s;
     }
     .primary-btn:hover {
-      background: rgba(201, 161, 90, 0.28);
-      transform: translateY(-2px);
-      box-shadow: 0 0 38px rgba(201, 161, 90, 0.32);
+      background: var(--flare);
+      border-color: var(--flare);
+      color: #fff;
     }
-
-    .controls-hint {
-      position: fixed;
-      bottom: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 4;
-      font-size: 11px;
-      letter-spacing: 0.14em;
+    .key-legend {
+      margin-top: 22px;
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: rgba(201, 190, 165, 0.56);
-      pointer-events: none;
-      white-space: nowrap;
-      transition: opacity 1s ease;
+      color: rgba(166, 188, 201, 0.65);
+      line-height: 1.9;
     }
-    .controls-hint.faded { opacity: 0; }
   </style>
 </head>
 <body>
   <div id="game-wrap">
     <canvas id="scene"></canvas>
-    <div id="vignette"></div>
+    <div id="frost-edge"></div>
   </div>
 
-  <!-- HUD -->
+  <!-- Top Survey HUD -->
   <div id="hud">
-    <div class="hud-group">
-      <div class="meter-wrap">
-        <span class="meter-label">Sanity</span>
-        <div class="meter-bar"><div id="sanity-fill"></div></div>
-        <span id="sanity-pct">100%</span>
+    <div class="hud-col">
+      <div class="stat-box">
+        <span class="stat-label">Heat</span>
+        <div class="bar"><div class="bar-fill" id="bar-heat" style="background:var(--amber);"></div></div>
+        <span class="val" id="val-heat">100</span>
       </div>
-      <div class="clue-pill">Clues: <strong id="clue-count">0</strong>/3</div>
-      <div class="clue-pill" id="item-pill" style="display:none;">Item: <strong id="item-name">—</strong></div>
+      <div class="stat-box">
+        <span class="stat-label">Sanity</span>
+        <div class="bar"><div class="bar-fill" id="bar-sanity" style="background:var(--snow);"></div></div>
+        <span class="val" id="val-sanity">100</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Insight</span>
+        <div class="bar"><div class="bar-fill" id="bar-insight" style="background:var(--ice); width:0%;"></div></div>
+        <span class="val" id="val-insight">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Echo</span>
+        <div class="bar"><div class="bar-fill" id="bar-echo" style="background:var(--flare); width:0%;"></div></div>
+        <span class="val" id="val-echo">0</span>
+      </div>
     </div>
-    <div class="hud-group">
-      <button class="hud-btn" id="btn-journal" title="Open Journal (J)">Journal [J]</button>
-      <button class="hud-btn" id="btn-audio" title="Mute / Unmute (M)">Audio: On</button>
-      <button class="hud-btn" id="btn-fullscreen" title="Fullscreen (F)">Fullscreen</button>
+
+    <div class="hud-col">
+      <div class="compass-box">
+        <svg id="compass-svg" viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r="14" fill="none" stroke="#a6bcc9" stroke-width="1.5"/>
+          <g id="compass-needle" transform="rotate(0 16 16)">
+            <polygon points="16,4 19,16 13,16" fill="#ff3b30"/>
+            <polygon points="16,28 19,16 13,16" fill="#eaf2f6"/>
+          </g>
+        </svg>
+        <span id="zone-name">LAKE'S CAMP</span>
+      </div>
+      <button class="btn-hud active" id="btn-lamp">Lamp [L]</button>
+      <button class="btn-hud flare-btn" id="btn-flare">Flare [F] (<span id="flare-hud">3</span>)</button>
+      <button class="btn-hud" id="btn-radio">Radio [R]</button>
+      <button class="btn-hud" id="btn-mute">Audio: On</button>
     </div>
+  </div>
+
+  <!-- Expedition Pack (Limited Inventory) -->
+  <div id="pack-bar">
+    <div class="slot flare-slot">Flares<strong id="inv-flares">3 / 4</strong></div>
+    <div class="slot">Battery<strong id="inv-battery">100%</strong></div>
+    <div class="slot">Murals<strong id="inv-murals">0 / 3</strong></div>
+    <div class="slot" id="slot-pick">Tool<strong id="inv-pick">Empty</strong></div>
+    <div class="slot" id="slot-spec">Specimen<strong id="inv-spec">Unseen</strong></div>
+    <div class="slot">Danforth<strong id="inv-morale">100%</strong></div>
   </div>
 
   <div id="toast"></div>
 
-  <!-- Dialogue / Inspection Box -->
-  <div id="dialogue" role="dialog" aria-live="polite">
-    <div id="dialogue-title">
-      <span id="dialogue-title-text">INSPECTION</span>
-      <span id="dialogue-sanity-tag" style="color:#8fd1bc;"></span>
+  <!-- Narrative / Inspection Panel -->
+  <div id="log-panel">
+    <div id="log-header">
+      <span id="log-title">FIELD LOG</span>
+      <span id="log-tag"></span>
     </div>
-    <div id="dialogue-text"></div>
-    <div id="dialogue-choices"></div>
-    <div id="dialogue-hint">Click or press Space / E to continue</div>
+    <div id="log-text"></div>
+    <div id="log-choices"></div>
+    <div id="log-hint">Click or press Space / E</div>
   </div>
 
-  <!-- Journal Modal -->
-  <div id="journal-modal">
-    <div class="journal-card">
+  <!-- Analog Radio Tuner Modal -->
+  <div id="radio-modal">
+    <div class="radio-card">
       <h2>
-        <span>Field Notes — Innsmouth</span>
-        <button class="hud-btn" id="btn-close-journal">Close [Esc]</button>
+        <span>ANALOG SHORTWAVE — REC-4</span>
+        <button class="btn-hud" id="btn-close-radio">Close [Esc]</button>
       </h2>
-      <div id="journal-entries"></div>
+      <div id="radio-freq">92.4 kHz</div>
+      <input type="range" id="radio-slider" min="880" max="1080" step="2" value="924" />
+      <div id="radio-readout">[STATIC] ...white noise sweeps across the polar ridge...</div>
+      <div class="radio-tips">
+        <span>Tune slowly for signals</span>
+        <span>Known: 94.2 / 99.8 / 104.6</span>
+      </div>
     </div>
   </div>
 
-  <!-- Title Overlay -->
+  <!-- Title Screen -->
   <div id="title-overlay" class="overlay">
-    <div class="eyebrow">Gilman House · Room 428 · November 1927</div>
-    <h1>Innsmouth Vigil</h1>
+    <div class="eyebrow">Miskatonic Antarctic Expedition · February 1931 · 81°S</div>
+    <h1>At the Mountains<br />of Madness</h1>
     <p class="sub">
-      The foghorn moans beyond Devil Reef. Outside the bolted oak door, something drags its feet along the damp carpet.
-      Gather what clues remain—and find a way out before your mind breaks.
+      Beyond the black peaks taller than Everest, Lake's camp went silent after unearthing five-pointed specimens in the ice.
+      Manage body heat, headlamp battery, flares, and sound. Decode the Elder Thing murals with Danforth—before something answers in the dark.
     </p>
-    <button class="primary-btn" id="btn-start">Enter Room 428</button>
-    <div style="margin-top:24px; font-size:11px; letter-spacing:0.16em; text-transform:uppercase; color:rgba(190,180,155,0.5);">
-      A/D or Arrows to Move · Click to Walk &amp; Inspect · E to Interact · Headphones Recommended
+    <button class="primary-btn" id="btn-start">Begin Descent</button>
+    <div class="key-legend">
+      A/D or Arrows: Walk &nbsp;·&nbsp; Shift: Sneak (Quiet) &nbsp;·&nbsp; E / Click: Inspect<br />
+      L: Toggle Headlamp &nbsp;·&nbsp; F: Fire Flare &nbsp;·&nbsp; R: Base-Camp Radio &nbsp;·&nbsp; M: Audio
     </div>
   </div>
 
-  <!-- Ending Overlay -->
+  <!-- Ending Screen -->
   <div id="ending-overlay" class="overlay hidden">
-    <div class="eyebrow" id="ending-eyebrow">Ending</div>
-    <h1 id="ending-title">—</h1>
-    <p class="sub" id="ending-text"></p>
-    <button class="primary-btn" id="btn-restart">Play Again</button>
-  </div>
-
-  <div class="controls-hint" id="controls-hint">
-    A / D or ← / → Move &nbsp;·&nbsp; Click Floor / Object &nbsp;·&nbsp; E Interact &nbsp;·&nbsp; J Journal &nbsp;·&nbsp; M Mute
+    <div class="eyebrow" id="end-eyebrow">EXPEDITION REPORT</div>
+    <h1 id="end-title">—</h1>
+    <p class="sub" id="end-text"></p>
+    <button class="primary-btn" id="btn-restart">Launch New Expedition</button>
   </div>
 
   <script>
     // =========================================================================
-    // INNSMOUTH VIGIL — Self-contained 2D Cosmic Horror Vertical Slice
-    // Written in clean, commented JavaScript so beginners can read & tweak it.
-    // Inspired by H.P. Lovecraft's public-domain Mythos works (1920s–1930s).
+    // AT THE MOUNTAINS OF MADNESS — Polar Survival Cosmic Horror
+    // Stark glacial monochrome + emergency flare crimson aesthetic.
+    // Cleanly commented vanilla JavaScript for easy reading & expansion.
     // =========================================================================
 
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
-
-    // Offscreen canvas for dynamic lantern lighting mask
     const lightCanvas = document.createElement("canvas");
     const lightCtx = lightCanvas.getContext("2d");
 
-    // Virtual logical room dimensions (scaled crisply to any window size)
-    const WORLD_W = 1480;
-    const FLOOR_Y = 560;
+    const WORLD_W = 2580;
     const ROOM_H = 680;
-    const ROOM_LEFT = 70;
-    const ROOM_RIGHT = WORLD_W - 70;
+    const GROUND_Y = 548;
+
+    // Zone boundaries
+    const ZONE_RIDGE = 780;
+    const ZONE_RUINS = 1580;
 
     // -------------------------------------------------------------------------
-    // GAME STATE (Tweak these numbers to experiment!)
+    // GAME STATE
     // -------------------------------------------------------------------------
     const state = {
       started: false,
       ended: false,
-      sanity: 100,          // 100 = steady, 0 = broken mind (Ending A)
-      displaySanity: 100,
       time: 0,
       cameraX: 0,
-      movedOnce: false,
 
-      // Player
-      playerX: 430,
-      playerDir: 1,         // 1 = right, -1 = left
-      targetX: null,
-      targetInteractId: null,
+      // Player (Prof. Dyer)
+      playerX: 250,
+      playerDir: 1,
       walkCycle: 0,
       stepTimer: 0,
+      sneaking: false,
 
-      // Clues & progression
-      cluesFound: new Set(),
-      journal: [],
-      hasBrassKey: false,
-      hasCrowbar: false,
-      windowUnlatched: false,
-      idolStared: false,
-      portraitFlipped: false,
-      doorThreatLevel: 0,   // Rises as clues are found / sanity drops
-      doorKnockTimer: 7,
-      doorShake: 0,
+      // Companion (Danforth)
+      danforthX: 195,
+      danforthDir: 1,
+      danforthMorale: 100,
 
-      // Weather & atmosphere
-      lightning: 0,
-      nextLightning: 5.5,
-      monsterSilhouette: 0, // Visible briefly during low-sanity lightning!
-      foghornTimer: 11,
-      heartbeatTimer: 0,
-      tickTimer: 0,
-      rain: [],
+      // Core Survival & Cosmic Mechanics
+      heat: 100,           // Body Heat (drops in wind; warms at Camp Stove)
+      sanity: 100,         // Mind steadiness (drops from horrors & deep insight)
+      insight: 0,          // Elder Thing understanding (rises from murals & specimen)
+      echo: 0,             // Sound / Shoggoth threat (0–100)
+      battery: 100,        // Headlamp battery
+      lampOn: true,
+      flares: 3,           // Emergency red flares
+      flareTimer: 0,       // Active flare burn seconds
+      flareX: 0,
+      nightBlind: 0,       // Brief adjustment after flare fades
+
+      // Pack & Clues
+      hasPickaxe: false,
+      hasSpecimenNotes: false,
+      muralsDecoded: new Set(),
+      crateLooted: false,
+      gateUnlocked: false,
+      compassAngle: 0,
+      shoggothFlash: 0,
+      shoggothX: 2290,
+
+      // Echo ripples
+      ripples: [],
+      snow: [],
       dust: [],
 
       // UI
       hoveredId: null,
       dialogueOpen: false,
-      journalOpen: false,
+      radioOpen: false,
       muted: false,
       toastTimer: 0,
+      radioNoiseTimer: 0,
     };
 
-    // Generate rain & dust particles
-    for (let i = 0; i < 110; i++) {
-      state.rain.push({
-        x: Math.random(),
-        y: Math.random(),
-        len: 12 + Math.random() * 18,
-        speed: 1.4 + Math.random() * 0.9,
+    for (let i = 0; i < 160; i++) {
+      state.snow.push({
+        x: Math.random() * WORLD_W,
+        y: Math.random() * GROUND_Y,
+        r: 1 + Math.random() * 2.2,
+        vx: -140 - Math.random() * 140,
+        vy: 35 + Math.random() * 65,
       });
     }
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 50; i++) {
       state.dust.push({
-        x: ROOM_LEFT + Math.random() * (ROOM_RIGHT - ROOM_LEFT),
-        y: 120 + Math.random() * (FLOOR_Y - 140),
-        r: 0.8 + Math.random() * 1.8,
-        vx: (Math.random() - 0.5) * 9,
-        vy: -2 - Math.random() * 5,
+        x: ZONE_RUINS + Math.random() * (WORLD_W - ZONE_RUINS),
+        y: 120 + Math.random() * (GROUND_Y - 140),
+        r: 0.8 + Math.random() * 1.6,
         phase: Math.random() * Math.PI * 2,
       });
     }
 
-    // -------------------------------------------------------------------------
-    // INTERACTABLE HOTSPOTS IN ROOM 428
-    // -------------------------------------------------------------------------
+    // Interactables across the 3 zones
     const hotspots = [
-      { id: "door",     label: "Bolted Oak Door",     x: 175,  y: 410, w: 110, h: 280 },
-      { id: "clock",    label: "Grandfather Clock",   x: 355,  y: 390, w: 74,  h: 320 },
-      { id: "desk",     label: "Writing Desk",        x: 575,  y: 495, w: 160, h: 125 },
-      { id: "portrait", label: "Portrait of Devil Reef", x: 755, y: 270, w: 128, h: 118 },
-      { id: "window",   label: "Storm Window",        x: 965,  y: 320, w: 165, h: 300 },
-      { id: "bookcase", label: "Rotting Bookcase",    x: 1195, y: 380, w: 132, h: 330 },
-      { id: "idol",     label: "Soapstone Idol",      x: 1345, y: 470, w: 76,  h: 175 },
+      { id: "stove",     label: "Camp Tent & Stove",         x: 165,  y: 455, w: 150, h: 190 },
+      { id: "crate",     label: "Expedition Supply Crate",   x: 375,  y: 515, w: 92,  h: 72  },
+      { id: "specimen",  label: "Thawed Elder Specimen",     x: 615,  y: 505, w: 118, h: 92  },
+      { id: "sled",      label: "Wrecked Sled & Gear",       x: 1110, y: 508, w: 126, h: 86  },
+      { id: "arch",      label: "Pentagonal Ice Breach",     x: 1475, y: 405, w: 120, h: 280 },
+      { id: "mural1",    label: "Mural I: Star-Arrival",     x: 1745, y: 365, w: 128, h: 190 },
+      { id: "mural2",    label: "Mural II: The Shoggoths",   x: 1965, y: 365, w: 128, h: 190 },
+      { id: "mural3",    label: "Mural III: Final Warning",  x: 2185, y: 365, w: 128, h: 190 },
+      { id: "gate",      label: "Five-Pointed Obsidian Gate",x: 2435, y: 390, w: 125, h: 300 },
     ];
 
     // -------------------------------------------------------------------------
-    // PROCEDURAL WEB AUDIO ENGINE (No external audio files needed!)
+    // PROCEDURAL WEB AUDIO (Polar Wind, Radio Static, Flare Hiss, Tekeli-li)
     // -------------------------------------------------------------------------
     let audioCtx = null;
-    let rainGain = null;
-    let droneGain = null;
-    let droneOsc = null;
+    let windGain = null;
+    let windFilter = null;
+    let staticGain = null;
 
     function initAudio() {
       if (audioCtx) {
@@ -596,777 +619,593 @@
       if (!AC) return;
       audioCtx = new AC();
 
-      // Continuous rain noise
-      const bufferSize = audioCtx.sampleRate * 2;
-      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-      const out = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) out[i] = Math.random() * 2 - 1;
+      // Continuous howling katabatic wind
+      const size = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
 
-      const rainSrc = audioCtx.createBufferSource();
-      rainSrc.buffer = noiseBuffer;
-      rainSrc.loop = true;
+      const windSrc = audioCtx.createBufferSource();
+      windSrc.buffer = buf;
+      windSrc.loop = true;
 
-      const rainFilter = audioCtx.createBiquadFilter();
-      rainFilter.type = "bandpass";
-      rainFilter.frequency.value = 1150;
-      rainFilter.Q.value = 0.7;
+      windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = "bandpass";
+      windFilter.frequency.value = 340;
+      windFilter.Q.value = 2.8;
 
-      rainGain = audioCtx.createGain();
-      rainGain.gain.value = state.muted ? 0 : 0.055;
+      windGain = audioCtx.createGain();
+      windGain.gain.value = state.muted ? 0 : 0.08;
 
-      rainSrc.connect(rainFilter);
-      rainFilter.connect(rainGain);
-      rainGain.connect(audioCtx.destination);
-      rainSrc.start();
+      windSrc.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(audioCtx.destination);
+      windSrc.start();
 
-      // Sub-bass eldritch drone (gets louder as sanity falls)
-      droneOsc = audioCtx.createOscillator();
-      droneOsc.type = "sawtooth";
-      droneOsc.frequency.value = 41.2; // Low E1
-
-      const droneFilter = audioCtx.createBiquadFilter();
-      droneFilter.type = "lowpass";
-      droneFilter.frequency.value = 110;
-
-      droneGain = audioCtx.createGain();
-      droneGain.gain.value = 0;
-
-      droneOsc.connect(droneFilter);
-      droneFilter.connect(droneGain);
-      droneGain.connect(audioCtx.destination);
-      droneOsc.start();
+      // Radio static channel (only audible when radio open)
+      const stSrc = audioCtx.createBufferSource();
+      stSrc.buffer = buf;
+      stSrc.loop = true;
+      const stFilter = audioCtx.createBiquadFilter();
+      stFilter.type = "highpass";
+      stFilter.frequency.value = 950;
+      staticGain = audioCtx.createGain();
+      staticGain.gain.value = 0;
+      stSrc.connect(stFilter);
+      stFilter.connect(staticGain);
+      staticGain.connect(audioCtx.destination);
+      stSrc.start();
     }
 
-    function playThunder() {
+    function playTone(freq, dur, type = "sine", vol = 0.08, endFreq = null) {
       if (!audioCtx || state.muted) return;
       const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(68, now);
-      osc.frequency.exponentialRampToValueAtTime(24, now + 2.4);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 2.8);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 2.9);
-    }
-
-    function playFoghorn() {
-      if (!audioCtx || state.muted) return;
-      const now = audioCtx.currentTime;
-      const o1 = audioCtx.createOscillator();
-      const o2 = audioCtx.createOscillator();
-      const f = audioCtx.createBiquadFilter();
+      const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
-      o1.type = "sawtooth"; o1.frequency.value = 55;
-      o2.type = "sawtooth"; o2.frequency.value = 56.2;
-      f.type = "lowpass"; f.frequency.value = 170;
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.065, now + 0.9);
-      g.gain.setValueAtTime(0.06, now + 2.4);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 4.4);
-      o1.connect(f); o2.connect(f); f.connect(g); g.connect(audioCtx.destination);
-      o1.start(now); o2.start(now);
-      o1.stop(now + 4.5); o2.stop(now + 4.5);
+      o.type = type;
+      o.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) o.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + dur + 0.03);
     }
 
-    function playStep() {
+    function playFlareIgnite() {
       if (!audioCtx || state.muted) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(95 + Math.random() * 25, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
-      g.gain.setValueAtTime(0.045, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-      osc.connect(g); g.connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + 0.12);
+      playTone(620, 0.25, "sawtooth", 0.08, 180);
+      playTone(210, 0.65, "triangle", 0.09, 70);
     }
 
-    function playKnock(intensity = 1) {
+    function playTekeliLi() {
       if (!audioCtx || state.muted) return;
       const now = audioCtx.currentTime;
-      for (let i = 0; i < 3; i++) {
-        const t = now + i * 0.23;
-        const osc = audioCtx.createOscillator();
+      // Piping eerie descending whistle
+      const notes = [680, 610, 520, 390, 260];
+      notes.forEach((n, i) => {
+        const o = audioCtx.createOscillator();
         const g = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(74 + Math.random() * 14, t);
-        osc.frequency.exponentialRampToValueAtTime(30, t + 0.14);
-        g.gain.setValueAtTime(0.14 * intensity, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-        osc.connect(g); g.connect(audioCtx.destination);
-        osc.start(t); osc.stop(t + 0.2);
-      }
-    }
-
-    function playChime(freq = 220, duration = 0.65) {
-      if (!audioCtx || state.muted) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + duration);
-      g.gain.setValueAtTime(0.08, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      osc.connect(g); g.connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + duration + 0.05);
-    }
-
-    function playTick() {
-      if (!audioCtx || state.muted) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(520, now);
-      g.gain.setValueAtTime(0.012, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-      osc.connect(g); g.connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + 0.03);
-    }
-
-    function playHeartbeat() {
-      if (!audioCtx || state.muted) return;
-      const now = audioCtx.currentTime;
-      [0, 0.22].forEach((offset, idx) => {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(idx === 0 ? 58 : 48, now + offset);
-        osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.16);
-        g.gain.setValueAtTime(0.11, now + offset);
-        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.2);
-        osc.connect(g); g.connect(audioCtx.destination);
-        osc.start(now + offset); osc.stop(now + offset + 0.22);
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(n, now + i * 0.14);
+        o.frequency.exponentialRampToValueAtTime(n * 0.85, now + i * 0.14 + 0.18);
+        const f = audioCtx.createBiquadFilter();
+        f.type = "bandpass"; f.frequency.value = n * 1.1; f.Q.value = 3;
+        g.gain.setValueAtTime(0.001, now + i * 0.14);
+        g.gain.linearRampToValueAtTime(0.06, now + i * 0.14 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.22);
+        o.connect(f); f.connect(g); g.connect(audioCtx.destination);
+        o.start(now + i * 0.14);
+        o.stop(now + i * 0.14 + 0.24);
       });
     }
 
-    // -------------------------------------------------------------------------
-    // SANITY, CLUES & UI HELPERS
-    // -------------------------------------------------------------------------
-    const hud = document.getElementById("hud");
-    const sanityFill = document.getElementById("sanity-fill");
-    const sanityPct = document.getElementById("sanity-pct");
-    const clueCount = document.getElementById("clue-count");
-    const itemPill = document.getElementById("item-pill");
-    const itemName = document.getElementById("item-name");
-    const toastEl = document.getElementById("toast");
+    function emitEcho(x, amount, radiusMax = 210) {
+      state.echo = Math.min(100, state.echo + amount);
+      state.ripples.push({ x, y: GROUND_Y - 12, r: 8, maxR: radiusMax, alpha: 0.9 });
+      if (state.echo >= 72 && state.playerX > ZONE_RIDGE) {
+        state.shoggothFlash = 1.6;
+        playTekeliLi();
+        showToast("TEKELI-LI! Something echoes back from the dark hall.", 3.5);
+      }
+      if (state.echo >= 100 && !state.ended) {
+        triggerEnding(
+          "echo",
+          "CONSUMED IN THE ABYSS",
+          "The piping cry swells until the basalt trembles. A rolling, protoplasmic mass of iridescent black eyes surges down the gallery, swallowing your headlamp beam. Somewhere far above, Lake's radio clicks on to pure static."
+        );
+      }
+    }
 
-    function showToast(msg, duration = 4) {
-      toastEl.textContent = msg;
-      toastEl.classList.add("visible");
-      state.toastTimer = duration;
+    // -------------------------------------------------------------------------
+    // UI HELPERS
+    // -------------------------------------------------------------------------
+    function showToast(msg, dur = 3.6) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("visible");
+      state.toastTimer = dur;
     }
 
     function updateHud() {
-      const s = Math.max(0, Math.round(state.sanity));
-      sanityFill.style.width = s + "%";
-      sanityPct.textContent = s + "%";
-      if (s > 60) {
-        sanityFill.style.background = "linear-gradient(90deg, #5ea38c, #c9a15a)";
-      } else if (s > 30) {
-        sanityFill.style.background = "linear-gradient(90deg, #b87b3d, #c9a15a)";
-      } else {
-        sanityFill.style.background = "linear-gradient(90deg, #7d1f1f, #c9483b)";
-      }
-      clueCount.textContent = state.cluesFound.size;
-      if (state.hasCrowbar) {
-        itemPill.style.display = "block";
-        itemName.textContent = "Iron Crowbar";
-      } else if (state.hasBrassKey) {
-        itemPill.style.display = "block";
-        itemName.textContent = "Brass Key";
-      } else {
-        itemPill.style.display = "none";
-      }
+      const setBar = (id, valId, v) => {
+        const clamped = Math.max(0, Math.min(100, Math.round(v)));
+        document.getElementById(id).style.width = clamped + "%";
+        document.getElementById(valId).textContent = clamped;
+      };
+      setBar("bar-heat", "val-heat", state.heat);
+      setBar("bar-sanity", "val-sanity", state.sanity);
+      setBar("bar-insight", "val-insight", state.insight);
+      setBar("bar-echo", "val-echo", state.echo);
+
+      document.getElementById("flare-hud").textContent = state.flares;
+      document.getElementById("inv-flares").textContent = `${state.flares} / 4`;
+      document.getElementById("inv-battery").textContent = `${Math.round(state.battery)}%`;
+      document.getElementById("inv-murals").textContent = `${state.muralsDecoded.size} / 3`;
+      document.getElementById("inv-pick").textContent = state.hasPickaxe ? "Ice Pick" : "Empty";
+      document.getElementById("slot-pick").classList.toggle("has-item", state.hasPickaxe);
+      document.getElementById("inv-spec").textContent = state.hasSpecimenNotes ? "Cataloged" : "Unseen";
+      document.getElementById("slot-spec").classList.toggle("has-item", state.hasSpecimenNotes);
+      document.getElementById("inv-morale").textContent = `${Math.round(state.danforthMorale)}%`;
+
+      const lampBtn = document.getElementById("btn-lamp");
+      lampBtn.classList.toggle("active", state.lampOn && state.battery > 0);
+      lampBtn.textContent = state.lampOn && state.battery > 0 ? "Lamp [L]: On" : "Lamp [L]: Off";
+
+      const z = document.getElementById("zone-name");
+      if (state.playerX < ZONE_RIDGE) z.textContent = "LAKE'S CAMP";
+      else if (state.playerX < ZONE_RUINS) z.textContent = "GLACIAL BREACH";
+      else z.textContent = "ELDER CITY";
     }
 
-    function changeSanity(delta) {
-      state.sanity = Math.max(0, Math.min(100, state.sanity + delta));
+    function changeSanity(d) {
+      state.sanity = Math.max(0, Math.min(100, state.sanity + d));
+      if (d < 0) state.danforthMorale = Math.max(0, state.danforthMorale + d * 0.65);
       updateHud();
-      if (delta < 0) playChime(140, 0.7);
       if (state.sanity <= 0 && !state.ended) {
-        closeDialogue();
+        closeLog();
         triggerEnding(
           "madness",
-          "Ending I · The Deep Calls",
-          "The angles of Room 428 fold inward like wet paper. Your lantern burns cold sea-green, and the scratching stops—because the door is no longer between you and what waits in Innsmouth. You begin to walk toward the black surf, humming a hymn you have never heard."
+          "THE FINAL WHISPER",
+          "You stop fighting the cold and lower the lamp. Danforth grabs your shoulder, staring past you into the five-pointed corridor, weeping and repeating a single syllable until the blizzard buries your tracks."
         );
       }
     }
 
-    function addJournal(id, title, body) {
-      if (state.journal.some(e => e.id === id)) return;
-      state.journal.push({ id, title, body });
-      if (["desk", "idol", "portrait"].includes(id)) {
-        state.cluesFound.add(id);
-        state.doorThreatLevel = Math.min(3, state.cluesFound.size);
-      }
-      updateHud();
-    }
-
-    function renderJournal() {
-      const box = document.getElementById("journal-entries");
-      if (state.journal.length === 0) {
-        box.innerHTML = `<p class="journal-empty">No entries recorded yet. Search Room 428 for clues.</p>`;
-        return;
-      }
-      box.innerHTML = state.journal.map(e => `
-        <div class="journal-entry">
-          <h3>${e.title}</h3>
-          <p>${e.body}</p>
-        </div>
-      `).join("");
-    }
-
-    function corruptText(str) {
-      if (state.sanity > 42) return str;
-      const chance = state.sanity < 20 ? 0.08 : 0.03;
-      const glyphs = "æøþ¤§†‡";
-      return str.split("").map(ch => {
-        if (ch !== " " && ch !== "\n" && Math.random() < chance) {
-          return glyphs[Math.floor(Math.random() * glyphs.length)];
-        }
-        return ch;
-      }).join("");
-    }
-
     // -------------------------------------------------------------------------
-    // DIALOGUE / TYPEWRITER SYSTEM
+    // LOG / DIALOGUE BOX
     // -------------------------------------------------------------------------
-    const dlg = document.getElementById("dialogue");
-    const dlgTitle = document.getElementById("dialogue-title-text");
-    const dlgSanityTag = document.getElementById("dialogue-sanity-tag");
-    const dlgText = document.getElementById("dialogue-text");
-    const dlgChoices = document.getElementById("dialogue-choices");
-    const dlgHint = document.getElementById("dialogue-hint");
+    const logPanel = document.getElementById("log-panel");
+    const logTitle = document.getElementById("log-title");
+    const logTag = document.getElementById("log-tag");
+    const logText = document.getElementById("log-text");
+    const logChoices = document.getElementById("log-choices");
+    const logHint = document.getElementById("log-hint");
+    let logChoicesList = [];
+    let onLogClose = null;
 
-    let activeFullText = "";
-    let typeIdx = 0;
-    let typeTimer = 0;
-    let activeChoices = [];
-    let onDialogueClose = null;
-
-    function openDialogue(title, text, options = {}) {
+    function openLog(title, text, opts = {}) {
       state.dialogueOpen = true;
-      state.targetX = null;
-      state.targetInteractId = null;
-      dlgTitle.textContent = title;
-      dlgSanityTag.textContent = options.tag || "";
-      activeFullText = corruptText(text);
-      typeIdx = 0;
-      typeTimer = 0;
-      activeChoices = options.choices || [];
-      onDialogueClose = options.onClose || null;
-      dlgText.textContent = "";
-      dlgChoices.innerHTML = "";
-      dlgHint.style.display = "block";
-      dlgHint.textContent = "Click or press Space / E to skip";
-      dlg.classList.add("open");
-    }
-
-    function finishTyping() {
-      typeIdx = activeFullText.length;
-      dlgText.textContent = activeFullText;
-      if (activeChoices.length > 0) {
-        dlgHint.style.display = "none";
-        dlgChoices.innerHTML = "";
-        activeChoices.forEach(c => {
-          const btn = document.createElement("button");
-          btn.className = "choice-btn" + (c.eldritch ? " eldritch" : "");
-          btn.textContent = c.label;
-          btn.addEventListener("click", (e) => {
+      logTitle.textContent = title;
+      logTag.textContent = opts.tag || "";
+      logText.textContent = text;
+      logChoicesList = opts.choices || [];
+      onLogClose = opts.onClose || null;
+      logChoices.innerHTML = "";
+      if (logChoicesList.length > 0) {
+        logHint.style.display = "none";
+        logChoicesList.forEach(c => {
+          const b = document.createElement("button");
+          b.className = "choice-btn" + (c.danger ? " danger" : "");
+          b.textContent = c.label;
+          b.addEventListener("click", (e) => {
             e.stopPropagation();
             if (c.action) c.action();
-            else closeDialogue();
+            else closeLog();
           });
-          dlgChoices.appendChild(btn);
+          logChoices.appendChild(b);
         });
       } else {
-        dlgHint.textContent = "Click or press Space / E to close";
+        logHint.style.display = "block";
       }
+      logPanel.classList.add("open");
     }
 
-    function closeDialogue() {
+    function closeLog() {
       if (!state.dialogueOpen) return;
       state.dialogueOpen = false;
-      dlg.classList.remove("open");
-      const cb = onDialogueClose;
-      onDialogueClose = null;
+      logPanel.classList.remove("open");
+      const cb = onLogClose;
+      onLogClose = null;
       if (cb) cb();
     }
 
-    dlg.addEventListener("click", (e) => {
+    logPanel.addEventListener("click", (e) => {
       if (e.target.classList.contains("choice-btn")) return;
-      if (typeIdx < activeFullText.length) finishTyping();
-      else if (activeChoices.length === 0) closeDialogue();
+      if (logChoicesList.length === 0) closeLog();
     });
 
     // -------------------------------------------------------------------------
-    // STORY INTERACTIONS (Rich Lovecraftian flavor + branching choices)
+    // ANALOG SHORTWAVE RADIO TUNER
     // -------------------------------------------------------------------------
-    function interact(id) {
-      if (state.dialogueOpen || state.journalOpen || state.ended) return;
+    const radioModal = document.getElementById("radio-modal");
+    const radioSlider = document.getElementById("radio-slider");
+    const radioFreq = document.getElementById("radio-freq");
+    const radioReadout = document.getElementById("radio-readout");
 
-      if (id === "door") {
-        if (state.cluesFound.size < 2) {
-          openDialogue(
-            "Bolted Oak Door",
-            "You drove the heavy iron bolt home an hour ago after the clerk's unblinking stare followed you up the stairs.\n\nOutside, the hallway floorboard creaks softly—as though someone is standing very close to the keyhole, waiting."
-          );
-        } else {
-          playKnock(1.2);
-          state.doorShake = 0.7;
-          openDialogue(
-            "Bolted Oak Door",
-            "Three wet, heavy thuds shake dust from the doorframe.\n\n\"Open up, neighbor,\" a flat, croaking voice says from the hall. \"The tide is coming in. Nobody leaves the Gilman House tonight.\"",
-            {
-              tag: "-6 Sanity",
-              onClose: () => changeSanity(-6),
-            }
-          );
+    function updateRadioSignal() {
+      const f = Number(radioSlider.value) / 10;
+      radioFreq.textContent = f.toFixed(1) + " kHz";
+
+      if (Math.abs(f - 94.2) <= 0.4) {
+        radioReadout.style.color = "#eaf2f6";
+        radioReadout.textContent = "[ARKHAM SHIP · CLEAR]\n\"Dyer, barometer dropping fast. A wrecked sled sits on the east glacial breach—recover the ice pick before descending into the basalt.\"";
+        if (staticGain && !state.muted) staticGain.gain.value = 0.015;
+      } else if (Math.abs(f - 99.8) <= 0.4) {
+        radioReadout.style.color = "#79d2e6";
+        radioReadout.textContent = "[LAKE'S LAST RECORDING]\n\"...five-pointed radial symmetry... soapstone carvings show they weren't monsters—they were scientists. Do NOT wake what waits behind the murals.\"";
+        if (staticGain && !state.muted) staticGain.gain.value = 0.025;
+        if (!state.hasSpecimenNotes) {
+          state.insight = Math.min(100, state.insight + 6);
+          updateHud();
         }
+      } else if (Math.abs(f - 104.6) <= 0.4) {
+        radioReadout.style.color = "#ff7e76";
+        radioReadout.textContent = "[UNKNOWN SUBTERRANEAN SOURCE]\n\"...TEKELI-LI! TEKELI-LI!...\"\nThe piping whistle sounds wet, massive, and coming from directly beneath your boots.";
+        if (staticGain && !state.muted) staticGain.gain.value = 0.05;
+        if (state.started && state.radioOpen) {
+          emitEcho(state.playerX, 8, 160);
+          playTekeliLi();
+        }
+      } else {
+        radioReadout.style.color = "#8ea4b2";
+        radioReadout.textContent = "[STATIC]\n...wind hiss and crackling polar interference...";
+        if (staticGain && !state.muted) staticGain.gain.value = 0.045;
+      }
+    }
+
+    function toggleRadio(force) {
+      if (!state.started || state.ended) return;
+      state.radioOpen = typeof force === "boolean" ? force : !state.radioOpen;
+      radioModal.classList.toggle("open", state.radioOpen);
+      if (state.radioOpen) {
+        closeLog();
+        updateRadioSignal();
+      } else if (staticGain) {
+        staticGain.gain.value = 0;
+      }
+    }
+
+    radioSlider.addEventListener("input", updateRadioSignal);
+
+    // -------------------------------------------------------------------------
+    // ACTIONS: LAMP, FLARE, INTERACT
+    // -------------------------------------------------------------------------
+    function toggleLamp() {
+      if (!state.started || state.ended) return;
+      if (state.battery <= 0) {
+        showToast("Headlamp battery depleted. Use a flare [F] or return to camp.", 3);
         return;
       }
+      state.lampOn = !state.lampOn;
+      playTone(state.lampOn ? 520 : 280, 0.07, "square", 0.04);
+      updateHud();
+    }
 
-      if (id === "clock") {
-        openDialogue(
-          "Grandfather Clock",
-          state.sanity > 45
-            ? "The brass pendulum swings in dry, uneven gasps. The hands stopped at 11:47 PM—yet you can still hear it ticking inside the hollow mahogany chest."
-            : "The clock face is no longer numbered in Roman numerals. Every tick sounds like a knuckle tapping gently beneath wet stone."
+    function fireFlare() {
+      if (!state.started || state.ended || state.dialogueOpen || state.radioOpen) return;
+      if (state.flares <= 0) {
+        showToast("No emergency flares remaining!", 2.5);
+        return;
+      }
+      state.flares--;
+      state.flareTimer = 8.2;
+      state.flareX = state.playerX + state.playerDir * 55;
+      state.nightBlind = 0;
+      playFlareIgnite();
+      emitEcho(state.flareX, 18, 320);
+      if (state.playerX > ZONE_RIDGE) state.shoggothFlash = 2.6;
+      showToast("Emergency flare ignited! Bright light reveals hidden details—and draws attention.", 3.5);
+      updateHud();
+    }
+
+    function interact(id) {
+      if (state.dialogueOpen || state.radioOpen || state.ended) return;
+
+      if (id === "stove") {
+        state.heat = 100;
+        state.danforthMorale = Math.min(100, state.danforthMorale + 15);
+        state.battery = Math.min(100, state.battery + 35);
+        playTone(190, 0.4, "sine", 0.06, 260);
+        updateHud();
+        openLog(
+          "LAKE'S CAMP · KEROSENE STOVE",
+          "The canvas tent snaps violently in the wind, but the sputtering stove restores your core heat and recharges your headlamp pack.\n\nDanforth huddles close: \"Are we really going past the black ridge, Dyer?\"",
+          {
+            tag: "Heat 100% · Battery +35%",
+            choices: [
+              {
+                label: "Reassure Danforth (+Morale)",
+                action: () => {
+                  state.danforthMorale = Math.min(100, state.danforthMorale + 12);
+                  updateHud();
+                  closeLog();
+                  showToast("Danforth steadies his grip on the survey rope.");
+                }
+              },
+              {
+                label: "Keep moving",
+                action: () => closeLog()
+              }
+            ]
+          }
         );
         return;
       }
 
-      if (id === "desk") {
-        if (!state.hasBrassKey) {
-          openDialogue(
-            "Writing Desk · Waterlogged Ledger",
-            "A damp Miskatonic field ledger lies open beneath your lantern. In hurried graphite, the last tenant wrote:\n\n\"The painted harbor hides the latch. Take the brass key inside this drawer—and pry the storm window before the midnight knock. DO NOT STARE AT THE GREEN IDOL.\"",
-            {
-              tag: "Clue Found · +Brass Key",
-              choices: [
-                {
-                  label: "Take the brass key & record notes",
-                  action: () => {
-                    state.hasBrassKey = true;
-                    addJournal(
-                      "desk",
-                      "Waterlogged Ledger (Writing Desk)",
-                      "The previous guest warned that the way out lies behind the storm window—not the bolted door. Found a small tarnished brass key inside the drawer."
-                    );
-                    playChime(390, 0.4);
-                    updateHud();
-                    closeDialogue();
-                    showToast("Collected Brass Key. Check the Portrait and Bookcase.");
-                  }
-                }
-              ]
-            }
+      if (id === "crate") {
+        if (!state.crateLooted) {
+          state.crateLooted = true;
+          state.flares = Math.min(4, state.flares + 1);
+          state.battery = 100;
+          playTone(440, 0.25, "triangle", 0.06);
+          updateHud();
+          openLog(
+            "EXPEDITION SUPPLY CRATE",
+            "Packed inside frost-rimmed straw: one spare magnesium flare and a fresh dry-cell battery.",
+            { tag: "+1 Flare · Battery 100%" }
           );
         } else {
-          openDialogue(
-            "Writing Desk",
-            "The empty drawer smells of brine and old kelp. The candle stub beside the inkwell has melted into a crooked, staring face."
-          );
+          openLog("EXPEDITION SUPPLY CRATE", "Only frozen rations and shattered specimen jars remain.");
         }
         return;
       }
 
-      if (id === "portrait") {
-        if (!state.portraitFlipped) {
-          openDialogue(
-            "Portrait of Devil Reef",
-            "A crooked oil painting shows Devil Reef glowing with a faint, sickly green tide under a swollen moon. As your lantern nears the frame, you notice the canvas hangs slightly away from the plaster.",
+      if (id === "specimen") {
+        if (!state.hasSpecimenNotes) {
+          openLog(
+            "THAWED ELDER THING SPECIMEN",
+            "A six-foot, barrel-shaped organism with five ridged wings and a starfish head rests beneath hoarfrost. Lake's autopsy cut reveals astonishingly complex radial nerves—older than every vertebrate on Earth.",
             {
+              tag: "Field Examination",
               choices: [
                 {
-                  label: "Pull the frame aside",
+                  label: "Document anatomy (+Insight, -10 Sanity)",
+                  danger: true,
                   action: () => {
-                    state.portraitFlipped = true;
-                    addJournal(
-                      "portrait",
-                      "Hidden Note Behind Devil Reef",
-                      "Scratched into the plaster: \"The iron bar rests behind the crumbling volumes of the bookcase. Escape through the storm window onto the harbor roof.\""
-                    );
-                    playChime(310, 0.45);
-                    openDialogue(
-                      "Behind the Frame",
-                      "Scratched into the damp plaster is a frantic message:\n\n\"THE IRON BAR IS BEHIND THE BOOKCASE. Break the storm window latch and drop onto the alley roof.\"",
-                      { tag: "Clue Found · -4 Sanity", onClose: () => changeSanity(-4) }
+                    state.hasSpecimenNotes = true;
+                    state.insight = Math.min(100, state.insight + 25);
+                    playTone(160, 0.6, "sawtooth", 0.06, 95);
+                    changeSanity(-10);
+                    openLog(
+                      "SPECIMEN CATALOGED",
+                      "You sketch the five-pointed star arrangement matching the sealed city gate deeper in the mountains. Danforth quietly turns away from the tarp.",
+                      { tag: "+25 Insight · -10 Sanity" }
                     );
                   }
                 },
                 {
-                  label: "Leave it alone",
-                  action: () => closeDialogue(),
+                  label: "Cover the tarp and leave it",
+                  action: () => closeLog()
                 }
               ]
             }
           );
         } else {
-          openDialogue(
-            "Portrait of Devil Reef",
-            state.sanity > 40
-              ? "The painted water ripples whenever lightning hits the window behind you."
-              : "Every black wave in the painting now looks like an eyelid slowly blinking open.",
-            {
-              tag: state.sanity <= 40 ? "-3 Sanity" : "",
-              onClose: () => { if (state.sanity <= 40) changeSanity(-3); }
-            }
-          );
+          openLog("THAWED ELDER THING SPECIMEN", "Its ridged black wings seem slightly more supple than when you first looked.");
         }
         return;
       }
 
-      if (id === "bookcase") {
-        if (state.hasCrowbar) {
-          openDialogue(
-            "Rotting Bookcase",
-            "Only moldering nautical almanacs and an unmarked black ledger remain. The sea air is peeling their leather spines apart."
+      if (id === "sled") {
+        if (!state.hasPickaxe) {
+          state.hasPickaxe = true;
+          emitEcho(state.playerX, 8, 170);
+          playTone(320, 0.25, "square", 0.05);
+          updateHud();
+          openLog(
+            "WRECKED SLED · EAST RIDGE",
+            "The lashed canvas ripped free during the whiteout. Half-buried in blue snow sits a tempered steel ice pick—essential for clearing ice off the ancient murals.",
+            { tag: "Acquired Ice Pick" }
+          );
+        } else {
+          openLog("WRECKED SLED", "The remaining gear is frozen solid into the ridge.");
+        }
+        return;
+      }
+
+      if (id === "arch") {
+        openLog(
+          "PENTAGONAL ICE BREACH",
+          "Where wind-carved glacier ends, impossibly precise black soapstone begins. Stepping deeper cuts off the blizzard—warming the air slightly, but trapping every sound you make."
+        );
+        return;
+      }
+
+      if (id === "mural1" || id === "mural2" || id === "mural3") {
+        const meta = {
+          mural1: {
+            title: "MURAL I · ARRIVAL FROM THE STARS",
+            text: "Chiseled into obsidian-slate: winged star-headed beings descending from outer void onto a young, boiling Earth—building vast geometric cities before life crawled ashore."
+          },
+          mural2: {
+            title: "MURAL II · CREATION OF THE SHOGGOTHS",
+            text: "Rows of viscous black masses shaped by hypnotic Elder Thing signals to haul cyclopean stone. Beneath the relief, faint scratches show the servants eventually learning to imitate their masters' piping cries."
+          },
+          mural3: {
+            title: "MURAL III · THE FINAL WARNING",
+            text: "The carving depicts a rising tide of eyes sweeping up a spiral stair—and a five-pointed star seal meant to keep the lower galleries shut forever."
+          }
+        }[id];
+
+        if (!state.muralsDecoded.has(id)) {
+          if (!state.hasPickaxe) {
+            openLog(meta.title, "A thick sheen of ancient frost obscures the relief. You'll need the Ice Pick from the wrecked sled on the ridge to chip it clear.");
+            return;
+          }
+          openLog(meta.title, meta.text, {
+            tag: "Chisel & Sketch?",
+            choices: [
+              {
+                label: "Chip frost & trace mural (+25 Insight, +Loud Echo)",
+                danger: true,
+                action: () => {
+                  state.muralsDecoded.add(id);
+                  state.insight = Math.min(100, state.insight + 25);
+                  emitEcho(state.playerX, 22, 340);
+                  changeSanity(-12);
+                  closeLog();
+                  showToast(`Decoded ${state.muralsDecoded.size}/3 murals. Watch the Echo meter!`, 3.5);
+                }
+              },
+              { label: "Leave it untouched", action: () => closeLog() }
+            ]
+          });
+        } else {
+          openLog(meta.title, meta.text + "\n\n[ALREADY DECODED IN FIELD LOG]");
+        }
+        return;
+      }
+
+      if (id === "gate") {
+        if (state.muralsDecoded.size < 2 && !state.hasSpecimenNotes) {
+          openLog(
+            "FIVE-POINTED OBSIDIAN GATE",
+            "The towering pentagonal doorway hums faintly in the dark. You need to decode at least 2 Elder Thing murals (or catalog the thawed specimen + 1 mural) to understand the locking geometry."
           );
           return;
         }
-        if (state.hasBrassKey) {
-          openDialogue(
-            "Rotting Bookcase",
-            "Between sodden shipping manifests sits a narrow oak panel fitted with a tarnished brass lock.",
-            {
-              choices: [
-                {
-                  label: "Unlock it with the Brass Key",
-                  action: () => {
-                    state.hasCrowbar = true;
-                    playChime(520, 0.5);
-                    addJournal(
-                      "bookcase",
-                      "Iron Crowbar (Bookcase Panel)",
-                      "Used the brass key on the hidden compartment. Inside lay a heavy iron crowbar wrapped in oilcloth—strong enough to force the painted-shut storm window."
-                    );
-                    updateHud();
-                    openDialogue(
-                      "Hidden Compartment",
-                      "The brass key turns with a sharp clack. Wrapped in oiled canvas lies a short, rusted iron crowbar—heavy enough to force the storm window latch.",
-                      { tag: "Obtained Iron Crowbar" }
-                    );
-                  }
+        openLog(
+          "FIVE-POINTED OBSIDIAN GATE",
+          "With your expedition notes in hand, the radial locking grooves finally make terrifying sense. Behind this threshold, the warm subterranean wind smells of abyssal salt—and a distant cry of \"Tekeli-li!\" rolls up the stair.",
+          {
+            tag: "Final Decision",
+            choices: [
+              {
+                label: "Seal the gate & flee with Danforth",
+                action: () => {
+                  closeLog();
+                  triggerEnding(
+                    "escape",
+                    "EXPEDITION SURVIVOR · 1931",
+                    "You wedge the steel pick into the radial seam, trigger a flare to blind whatever moves in the dark, and haul Danforth back through the blizzard to Lake's camp. The Miskatonic expedition flies out at dawn—swearing the world must never return to the Black Mountains."
+                  );
                 }
-              ]
-            }
-          );
-        } else {
-          openDialogue(
-            "Rotting Bookcase",
-            "Salt-stained volumes of Massachusetts harbor records lean crookedly on the shelves. Behind them, you spot a locked wooden panel with a small brass keyhole."
-          );
-        }
-        return;
-      }
-
-      if (id === "idol") {
-        if (!state.idolStared) {
-          openDialogue(
-            "Green Soapstone Idol",
-            "Resting on a cracked linen cloth is a hand-carved statuette of impossible geometry: part octopus, part dragon, part bloated human caricature, squatting atop a slab of strange characters.\n\nIt feels impossibly cold—yet your pulse echoes from inside the stone.",
-            {
-              tag: "Forbidden Relic",
-              choices: [
-                {
-                  label: "Study the carved glyphs closely",
-                  eldritch: true,
-                  action: () => {
-                    state.idolStared = true;
-                    addJournal(
-                      "idol",
-                      "Soapstone Idol (Carved Relief)",
-                      "The base bears four jagged syllables: \"Ph'nglui mglw'nafh...\" For a dizzying second I smelled deep abyssal mud and saw towers rising where the Atlantic should be."
-                    );
-                    state.monsterSilhouette = 3.2;
-                    state.lightning = 0.85;
-                    playThunder();
-                    openDialogue(
-                      "A Vision of R'lyeh",
-                      "\"Ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn...\"\n\nFor a heartbeat, the walls vanish. Colossal, wet-green masonry towers above you under a starless sea—then snaps back to Room 428. You stagger, breathless.",
-                      { tag: "-26 Sanity", onClose: () => changeSanity(-26) }
-                    );
-                  }
-                },
-                {
-                  label: "Cover it and step back",
-                  action: () => {
-                    addJournal(
-                      "idol",
-                      "Soapstone Idol (Covered)",
-                      "A hideous little carving of winged octopus-like form. I covered it with a handkerchief rather than look too long."
-                    );
-                    state.idolStared = true;
-                    openDialogue(
-                      "Soapstone Idol",
-                      "You drape a frayed handkerchief over the figure. Even hidden, its silhouette seems wrong beneath the cloth.",
-                      { tag: "-8 Sanity", onClose: () => changeSanity(-8) }
-                    );
-                  }
+              },
+              {
+                label: "Open the gate & step beyond",
+                danger: true,
+                action: () => {
+                  closeLog();
+                  triggerEnding(
+                    "insight",
+                    "BEYOND THE MOUNTAINS",
+                    "Insight outweighs fear. The five-pointed door rolls aside without a sound, revealing a phosphorescent sea beneath the Antarctic crust and towers stretching into infinity. Danforth turns back alone, carrying only your radio log as proof that humanity was never the first."
+                  );
                 }
-              ]
-            }
-          );
-        } else {
-          openDialogue(
-            "Green Soapstone Idol",
-            "You hear a faint, wet vibration humming from beneath the cloth. Better not touch it again.",
-            {
-              tag: "-5 Sanity",
-              onClose: () => changeSanity(-5),
-            }
-          );
-        }
-        return;
-      }
-
-      if (id === "window") {
-        if (state.hasCrowbar) {
-          openDialogue(
-            "Storm Window",
-            "Black rain lashes the warped panes. Beyond the glass, the narrow fire-escape ledge leads down toward the wet cobblestones—and the distant highway back to Arkham.",
-            {
-              choices: [
-                {
-                  label: "Pry the window open with the crowbar & escape",
-                  eldritch: true,
-                  action: () => {
-                    playChime(440, 0.7);
-                    closeDialogue();
-                    triggerEnding(
-                      "escape",
-                      "Ending II · Escape to Arkham",
-                      "The iron bar bites into the painted sill and snaps the rusted latch free. Cold salt wind tears into Room 428 just as the oak door shudders off its upper hinge.\n\nYou drop onto the glistening slate roof and run without looking back toward the glowing fog beyond Devil Reef. By dawn, the bus for Arkham pulls away—leaving Innsmouth behind in the gray tide."
-                    );
-                  }
-                },
-                {
-                  label: "Stay a moment longer",
-                  action: () => closeDialogue(),
-                }
-              ]
-            }
-          );
-        } else {
-          state.lightning = Math.max(state.lightning, 0.7);
-          state.monsterSilhouette = Math.max(state.monsterSilhouette, 1.4);
-          playThunder();
-          openDialogue(
-            "Storm Window",
-            "The sash is swollen and painted shut—your bare hands can't budge it. Outside, a flash of lightning silhouettes Devil Reef... and something far taller than a lighthouse turning slowly toward the shore.",
-            {
-              tag: "Need a tool · -5 Sanity",
-              onClose: () => changeSanity(-5),
-            }
-          );
-        }
+              }
+            ]
+          }
+        );
       }
     }
 
     function triggerEnding(kind, title, text) {
       state.ended = true;
-      const overlay = document.getElementById("ending-overlay");
-      document.getElementById("ending-eyebrow").textContent =
-        kind === "escape" ? "Survived · Clues Found: " + state.cluesFound.size + "/3" : "Sanity Broken";
-      document.getElementById("ending-title").textContent = title;
-      document.getElementById("ending-text").textContent = text;
-      overlay.classList.remove("hidden");
+      toggleRadio(false);
+      document.getElementById("end-eyebrow").textContent =
+        `INSIGHT ${Math.round(state.insight)}% · SANITY ${Math.round(state.sanity)}% · MURALS ${state.muralsDecoded.size}/3`;
+      document.getElementById("end-title").textContent = title;
+      document.getElementById("end-text").textContent = text;
+      document.getElementById("ending-overlay").classList.remove("hidden");
     }
 
     function resetGame() {
-      state.ended = false;
-      state.sanity = 100;
-      state.displaySanity = 100;
-      state.playerX = 430;
-      state.playerDir = 1;
-      state.targetX = null;
-      state.targetInteractId = null;
-      state.cluesFound.clear();
-      state.journal = [];
-      state.hasBrassKey = false;
-      state.hasCrowbar = false;
-      state.windowUnlatched = false;
-      state.idolStared = false;
-      state.portraitFlipped = false;
-      state.doorThreatLevel = 0;
-      state.doorKnockTimer = 8;
-      state.doorShake = 0;
-      state.monsterSilhouette = 0;
-      state.dialogueOpen = false;
-      state.journalOpen = false;
-      dlg.classList.remove("open");
-      document.getElementById("journal-modal").classList.remove("open");
+      Object.assign(state, {
+        ended: false, playerX: 250, playerDir: 1, danforthX: 195, danforthMorale: 100,
+        heat: 100, sanity: 100, insight: 0, echo: 0, battery: 100, lampOn: true,
+        flares: 3, flareTimer: 0, nightBlind: 0,
+        hasPickaxe: false, hasSpecimenNotes: false, crateLooted: false, shoggothFlash: 0,
+        ripples: [], dialogueOpen: false, radioOpen: false,
+      });
+      state.muralsDecoded.clear();
       document.getElementById("ending-overlay").classList.add("hidden");
+      closeLog();
       updateHud();
-      showToast("Find a way out of Room 428 before dawn.", 4.5);
+      showToast("Expedition reset. Check Lake's specimen and the east ridge.", 4);
     }
 
     // -------------------------------------------------------------------------
-    // INPUT HANDLING (Keyboard + Click to Walk/Interact)
+    // INPUT
     // -------------------------------------------------------------------------
     const keys = {};
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       keys[k] = true;
-
       if (!state.started) {
         if (k === "enter" || k === " ") startGame();
         return;
       }
-
       if (k === "m") toggleMute();
-      if (k === "f") toggleFullscreen();
-
-      if (k === "j") {
-        if (!state.ended && !state.dialogueOpen) toggleJournal();
-        return;
-      }
-      if (k === "escape" && state.journalOpen) {
-        toggleJournal(false);
-        return;
-      }
+      if (k === "escape" && state.radioOpen) { toggleRadio(false); return; }
+      if (k === "r") { toggleRadio(); return; }
+      if (k === "l") { toggleLamp(); return; }
+      if (k === "f") { fireFlare(); return; }
 
       if (state.dialogueOpen) {
-        if (k === " " || k === "e" || k === "enter") {
-          e.preventDefault();
-          if (typeIdx < activeFullText.length) finishTyping();
-          else if (activeChoices.length === 0) closeDialogue();
-        }
+        if ((k === " " || k === "e" || k === "enter") && logChoicesList.length === 0) closeLog();
         return;
       }
-
       if (k === "e" || k === " ") {
-        const nearest = getNearestHotspot(115);
-        if (nearest) interact(nearest.id);
+        const h = getNearestHotspot(115);
+        if (h) interact(h.id);
       }
     });
-    window.addEventListener("keyup", (e) => {
-      keys[e.key.toLowerCase()] = false;
-    });
+    window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
-    function screenToWorld(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
-      const sx = (clientX - rect.left) / rect.width;
-      const sy = (clientY - rect.top) / rect.height;
-      const view = getViewTransform();
-      return {
-        x: (sx * canvas.width - view.offsetX) / view.scale + state.cameraX,
-        y: (sy * canvas.height - view.offsetY) / view.scale,
-      };
+    function toggleMute() {
+      state.muted = !state.muted;
+      document.getElementById("btn-mute").textContent = state.muted ? "Audio: Off" : "Audio: On";
+      if (windGain) windGain.gain.value = state.muted ? 0 : 0.08;
+      if (staticGain && state.muted) staticGain.gain.value = 0;
     }
 
-    canvas.addEventListener("mousemove", (e) => {
-      if (!state.started || state.dialogueOpen || state.journalOpen) {
-        state.hoveredId = null;
-        return;
-      }
-      const p = screenToWorld(e.clientX, e.clientY);
-      const hit = hotspots.find(h =>
-        p.x >= h.x - h.w / 2 && p.x <= h.x + h.w / 2 &&
-        p.y >= h.y - h.h / 2 && p.y <= h.y + h.h / 2
-      );
-      state.hoveredId = hit ? hit.id : null;
-      canvas.style.cursor = hit ? "pointer" : "default";
-    });
-
-    canvas.addEventListener("click", (e) => {
-      if (!state.started || state.dialogueOpen || state.journalOpen || state.ended) return;
-      initAudio();
-      const p = screenToWorld(e.clientX, e.clientY);
-      const hit = hotspots.find(h =>
-        p.x >= h.x - h.w / 2 && p.x <= h.x + h.w / 2 &&
-        p.y >= h.y - h.h / 2 && p.y <= h.y + h.h / 2
-      );
-      if (hit) {
-        if (Math.abs(state.playerX - hit.x) <= 95) {
-          interact(hit.id);
-        } else {
-          state.targetX = Math.max(ROOM_LEFT + 55, Math.min(ROOM_RIGHT - 55, hit.x));
-          state.targetInteractId = hit.id;
-        }
-      } else {
-        state.targetX = Math.max(ROOM_LEFT + 55, Math.min(ROOM_RIGHT - 55, p.x));
-        state.targetInteractId = null;
-      }
-    });
-
-    // Buttons
     function startGame() {
       initAudio();
       state.started = true;
       document.getElementById("title-overlay").classList.add("hidden");
-      hud.classList.add("visible");
-      playFoghorn();
+      document.getElementById("hud").classList.add("visible");
+      document.getElementById("pack-bar").classList.add("visible");
       updateHud();
-      showToast("Investigate the room. Press E or click highlighted objects.", 5);
-    }
-
-    function toggleJournal(force) {
-      state.journalOpen = typeof force === "boolean" ? force : !state.journalOpen;
-      const modal = document.getElementById("journal-modal");
-      if (state.journalOpen) {
-        renderJournal();
-        modal.classList.add("open");
-      } else {
-        modal.classList.remove("open");
-      }
-    }
-
-    function toggleMute() {
-      state.muted = !state.muted;
-      document.getElementById("btn-audio").textContent = state.muted ? "Audio: Off" : "Audio: On";
-      if (rainGain) rainGain.gain.value = state.muted ? 0 : 0.055;
-      if (droneGain && state.muted) droneGain.gain.value = 0;
-    }
-
-    function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
+      showToast("Tune Radio [R] or examine the Specimen & East Ridge. Watch Heat & Echo!", 4.5);
     }
 
     document.getElementById("btn-start").addEventListener("click", startGame);
     document.getElementById("btn-restart").addEventListener("click", resetGame);
-    document.getElementById("btn-journal").addEventListener("click", () => toggleJournal());
-    document.getElementById("btn-close-journal").addEventListener("click", () => toggleJournal(false));
-    document.getElementById("btn-audio").addEventListener("click", toggleMute);
-    document.getElementById("btn-fullscreen").addEventListener("click", toggleFullscreen);
+    document.getElementById("btn-lamp").addEventListener("click", toggleLamp);
+    document.getElementById("btn-flare").addEventListener("click", fireFlare);
+    document.getElementById("btn-radio").addEventListener("click", () => toggleRadio());
+    document.getElementById("btn-close-radio").addEventListener("click", () => toggleRadio(false));
+    document.getElementById("btn-mute").addEventListener("click", toggleMute);
 
-    // -------------------------------------------------------------------------
-    // HELPERS
-    // -------------------------------------------------------------------------
-    function getNearestHotspot(maxDist = 110) {
-      let best = null;
-      let bestDist = maxDist;
+    canvas.addEventListener("click", () => {
+      if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
+      const h = getNearestHotspot(120);
+      if (h) interact(h.id);
+    });
+
+    function getNearestHotspot(dist = 115) {
+      let best = null, bd = dist;
       for (const h of hotspots) {
         const d = Math.abs(state.playerX - h.x);
-        if (d < bestDist) {
-          bestDist = d;
-          best = h;
-        }
+        if (d < bd) { bd = d; best = h; }
       }
       return best;
     }
 
-    function getViewTransform() {
-      // Scale virtual height ROOM_H cleanly to viewport
-      const scale = Math.max(canvas.height / ROOM_H, canvas.width / WORLD_W);
+    function getView() {
+      const scale = canvas.height / ROOM_H;
       const viewW = canvas.width / scale;
-      const offsetY = (canvas.height - ROOM_H * scale) * 0.5;
-      const offsetX = 0;
-      return { scale, viewW, offsetX, offsetY };
+      return { scale, viewW };
     }
 
     function resize() {
@@ -1380,771 +1219,474 @@
     resize();
 
     // -------------------------------------------------------------------------
-    // UPDATE LOOP
+    // UPDATE
     // -------------------------------------------------------------------------
     function update(dt) {
       state.time += dt;
-      state.displaySanity += (state.sanity - state.displaySanity) * Math.min(1, dt * 4);
-
       if (state.toastTimer > 0) {
         state.toastTimer -= dt;
-        if (state.toastTimer <= 0) toastEl.classList.remove("visible");
+        if (state.toastTimer <= 0) document.getElementById("toast").classList.remove("visible");
       }
 
-      // Typewriter update
-      if (state.dialogueOpen && typeIdx < activeFullText.length) {
-        typeTimer += dt;
-        const charsPerSec = 58;
-        while (typeTimer >= 1 / charsPerSec && typeIdx < activeFullText.length) {
-          typeTimer -= 1 / charsPerSec;
-          typeIdx++;
-        }
-        dlgText.textContent = activeFullText.slice(0, typeIdx);
-        if (typeIdx >= activeFullText.length) finishTyping();
+      // Flare burn & night-blindness transition
+      if (state.flareTimer > 0) {
+        state.flareTimer -= dt;
+        if (state.flareTimer <= 0) state.nightBlind = 1.0;
+      } else {
+        state.nightBlind = Math.max(0, state.nightBlind - dt * 0.4);
+      }
+      state.shoggothFlash = Math.max(0, state.shoggothFlash - dt * 0.7);
+
+      // Echo ripples
+      for (let i = state.ripples.length - 1; i >= 0; i--) {
+        const rp = state.ripples[i];
+        rp.r += 240 * dt;
+        rp.alpha -= 0.75 * dt;
+        if (rp.alpha <= 0 || rp.r > rp.maxR) state.ripples.splice(i, 1);
       }
 
-      // Ambient lightning & distant sea shape
-      state.lightning = Math.max(0, state.lightning - dt * 1.45);
-      state.monsterSilhouette = Math.max(0, state.monsterSilhouette - dt * 0.8);
-      state.nextLightning -= dt;
-      if (state.nextLightning <= 0) {
-        state.lightning = 0.55 + Math.random() * 0.45;
-        state.nextLightning = 6.5 + Math.random() * 11;
-        if (state.sanity < 65 || Math.random() < 0.35) {
-          state.monsterSilhouette = 1.1;
-        }
-        if (state.started) playThunder();
+      // Snow particles
+      for (const s of state.snow) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.y > GROUND_Y) { s.y = -10; s.x = Math.random() * ZONE_RUINS; }
+        if (s.x < 0) s.x = ZONE_RUINS;
       }
 
-      // Foghorn
-      state.foghornTimer -= dt;
-      if (state.foghornTimer <= 0) {
-        state.foghornTimer = 18 + Math.random() * 14;
-        if (state.started) playFoghorn();
-      }
+      if (!state.started || state.ended) return;
 
-      // Ambient clock tick
-      state.tickTimer -= dt;
-      if (state.tickTimer <= 0) {
-        state.tickTimer = 1.05;
-        if (state.started && Math.abs(state.playerX - 355) < 260) playTick();
-      }
-
-      // Door shake & periodic knocking tension
-      state.doorShake = Math.max(0, state.doorShake - dt * 1.8);
-      if (state.started && !state.ended && state.doorThreatLevel >= 2) {
-        state.doorKnockTimer -= dt;
-        if (state.doorKnockTimer <= 0) {
-          state.doorKnockTimer = 14 + Math.random() * 8 - state.doorThreatLevel * 2;
-          state.doorShake = 0.55;
-          playKnock(0.65);
-        }
-      }
-
-      // Sanity-linked eldritch drone & heartbeat
-      if (droneGain && !state.muted && state.started) {
-        const dread = Math.max(0, (80 - state.sanity) / 80);
-        droneGain.gain.value = dread * 0.048;
-      }
-      if (state.started && !state.ended && state.sanity < 42) {
-        state.heartbeatTimer -= dt;
-        if (state.heartbeatTimer <= 0) {
-          state.heartbeatTimer = 0.72 + (state.sanity / 42) * 0.55;
-          playHeartbeat();
-        }
-      }
-
-      // Dust motes
-      for (const d of state.dust) {
-        d.x += (d.vx + Math.sin(state.time + d.phase) * 4) * dt;
-        d.y += d.vy * dt;
-        if (d.y < 110) d.y = FLOOR_Y - 12;
-        if (d.x < ROOM_LEFT) d.x = ROOM_RIGHT;
-        if (d.x > ROOM_RIGHT) d.x = ROOM_LEFT;
-      }
-
-      // Rain streaks
-      for (const r of state.rain) {
-        r.y += r.speed * dt;
-        r.x -= r.speed * 0.22 * dt;
-        if (r.y > 1.1) { r.y = -0.1; r.x = Math.random() * 1.25; }
-        if (r.x < -0.1) { r.x = 1.1; }
-      }
-
-      // Player movement
-      if (state.started && !state.dialogueOpen && !state.journalOpen && !state.ended) {
-        let move = 0;
+      // Movement
+      let move = 0;
+      state.sneaking = !!keys["shift"];
+      if (!state.dialogueOpen && !state.radioOpen) {
         if (keys["a"] || keys["arrowleft"]) move -= 1;
         if (keys["d"] || keys["arrowright"]) move += 1;
+      }
 
-        if (move !== 0) {
-          state.targetX = null;
-          state.targetInteractId = null;
-        } else if (state.targetX !== null) {
-          const diff = state.targetX - state.playerX;
-          if (Math.abs(diff) <= 8) {
-            state.targetX = null;
-            if (state.targetInteractId) {
-              const id = state.targetInteractId;
-              state.targetInteractId = null;
-              interact(id);
-            }
-          } else {
-            move = Math.sign(diff);
-          }
-        }
-
-        if (move !== 0) {
-          if (!state.movedOnce) {
-            state.movedOnce = true;
-            document.getElementById("controls-hint").classList.add("faded");
-          }
-          const speed = 225;
-          state.playerX += move * speed * dt;
-          state.playerX = Math.max(ROOM_LEFT + 55, Math.min(ROOM_RIGHT - 55, state.playerX));
-          state.playerDir = move;
-          state.walkCycle += dt * 7.5;
-          state.stepTimer -= dt;
-          if (state.stepTimer <= 0) {
-            state.stepTimer = 0.42;
-            playStep();
+      if (move !== 0) {
+        const speed = state.sneaking ? 115 : 225;
+        state.playerX = Math.max(80, Math.min(WORLD_W - 80, state.playerX + move * speed * dt));
+        state.playerDir = move;
+        state.walkCycle += dt * (state.sneaking ? 4.5 : 8.5);
+        state.stepTimer -= dt;
+        if (state.stepTimer <= 0) {
+          state.stepTimer = state.sneaking ? 0.62 : 0.38;
+          playTone(state.playerX > ZONE_RUINS ? 130 : 210, 0.06, "triangle", state.sneaking ? 0.015 : 0.032, 65);
+          if (!state.sneaking && state.playerX > ZONE_RUINS) {
+            emitEcho(state.playerX, 2.2, 115);
           }
         }
       }
 
-      // Smooth camera tracking
-      const view = getViewTransform();
-      const desiredCam = state.playerX - view.viewW * 0.5;
-      const maxCam = Math.max(0, WORLD_W - view.viewW);
-      const clampedCam = Math.max(0, Math.min(maxCam, desiredCam));
-      state.cameraX += (clampedCam - state.cameraX) * Math.min(1, dt * 6);
-    }
-
-    // -------------------------------------------------------------------------
-    // RENDERING — Moody Illustrated 2D Innsmouth Room + Dynamic Lantern Mask
-    // -------------------------------------------------------------------------
-    function drawRoom() {
-      const dread = Math.max(0, (100 - state.displaySanity) / 100);
-      const breatheX = Math.sin(state.time * 1.1) * dread * 7;
-      const breatheSkew = Math.sin(state.time * 0.7) * dread * 0.018;
-
-      ctx.save();
-      if (dread > 0.05) {
-        ctx.translate(WORLD_W * 0.5 + breatheX, ROOM_H * 0.5);
-        ctx.transform(1, breatheSkew, breatheSkew * 0.5, 1 + Math.sin(state.time * 0.9) * dread * 0.012, 0, 0);
-        ctx.translate(-WORLD_W * 0.5, -ROOM_H * 0.5);
+      // Danforth trails calmly behind you
+      const desiredD = state.playerX - state.playerDir * 64;
+      const diffD = desiredD - state.danforthX;
+      if (Math.abs(diffD) > 8) {
+        state.danforthX += Math.sign(diffD) * Math.min(Math.abs(diffD), 175 * dt);
+        state.danforthDir = Math.sign(diffD);
       }
 
-      // Back wall base gradient
-      const wallGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
-      wallGrad.addColorStop(0, "#121a1f");
-      wallGrad.addColorStop(0.55, "#192425");
-      wallGrad.addColorStop(1, "#121819");
-      ctx.fillStyle = wallGrad;
-      ctx.fillRect(0, 0, WORLD_W, FLOOR_Y);
-
-      // Vertical faded Victorian damask wallpaper stripes
-      for (let x = ROOM_LEFT; x < ROOM_RIGHT; x += 38) {
-        ctx.fillStyle = (Math.floor(x / 38) % 2 === 0)
-          ? "rgba(84, 108, 96, 0.09)"
-          : "rgba(10, 14, 14, 0.14)";
-        ctx.fillRect(x, 60, 18, FLOOR_Y - 125);
-      }
-
-      // Ceiling molding & beams
-      ctx.fillStyle = "#0e1112";
-      ctx.fillRect(0, 0, WORLD_W, 68);
-      ctx.fillStyle = "#262118";
-      ctx.fillRect(ROOM_LEFT - 10, 62, ROOM_RIGHT - ROOM_LEFT + 20, 12);
-
-      // Wainscoting lower wall panels
-      ctx.fillStyle = "#1b1812";
-      ctx.fillRect(ROOM_LEFT, FLOOR_Y - 115, ROOM_RIGHT - ROOM_LEFT, 115);
-      ctx.fillStyle = "#2b2419";
-      ctx.fillRect(ROOM_LEFT, FLOOR_Y - 118, ROOM_RIGHT - ROOM_LEFT, 8);
-      for (let x = ROOM_LEFT + 14; x < ROOM_RIGHT - 40; x += 96) {
-        ctx.strokeStyle = "rgba(8, 7, 5, 0.65)";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x, FLOOR_Y - 100, 76, 82);
-        ctx.strokeStyle = "rgba(110, 92, 60, 0.16)";
-        ctx.strokeRect(x + 2, FLOOR_Y - 98, 72, 78);
-      }
-
-      // Warped oak floorboards
-      const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, ROOM_H);
-      floorGrad.addColorStop(0, "#1c1711");
-      floorGrad.addColorStop(1, "#0a0907");
-      ctx.fillStyle = floorGrad;
-      ctx.fillRect(0, FLOOR_Y, WORLD_W, ROOM_H - FLOOR_Y);
-
-      ctx.strokeStyle = "rgba(0,0,0,0.55)";
-      ctx.lineWidth = 2;
-      for (let y = FLOOR_Y + 20; y < ROOM_H; y += 22) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(WORLD_W, y);
-        ctx.stroke();
-      }
-      // Subtle floorboard seam perspective lines
-      ctx.strokeStyle = "rgba(0,0,0,0.3)";
-      for (let x = 0; x < WORLD_W; x += 120) {
-        ctx.beginPath();
-        ctx.moveTo(x, FLOOR_Y);
-        ctx.lineTo(x + (x - WORLD_W * 0.5) * 0.28, ROOM_H);
-        ctx.stroke();
-      }
-
-      // Faded Persian rug in center
-      ctx.fillStyle = "rgba(74, 30, 28, 0.52)";
-      ctx.fillRect(470, FLOOR_Y + 12, 460, 78);
-      ctx.strokeStyle = "rgba(166, 128, 72, 0.28)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(482, FLOOR_Y + 20, 436, 62);
-
-      // Subtle damp water stains
-      ctx.fillStyle = "rgba(12, 24, 20, 0.35)";
-      ctx.beginPath();
-      ctx.ellipse(275, 190, 56, 74, 0.2, 0, Math.PI * 2);
-      ctx.ellipse(1065, 165, 68, 52, -0.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Side walls
-      ctx.fillStyle = "#0a0d0f";
-      ctx.fillRect(0, 0, ROOM_LEFT, ROOM_H);
-      ctx.fillRect(ROOM_RIGHT, 0, WORLD_W - ROOM_RIGHT, ROOM_H);
-
-      // Draw each major prop
-      drawDoor();
-      drawClock();
-      drawDesk();
-      drawPortrait();
-      drawWindow();
-      drawBookcase();
-      drawIdolTable();
-
-      ctx.restore();
-    }
-
-    function drawDoor() {
-      const shake = state.doorShake > 0 ? Math.sin(state.time * 55) * state.doorShake * 5 : 0;
-      const x = 122 + shake, y = 265, w = 106, h = FLOOR_Y - 265;
-      // Frame
-      ctx.fillStyle = "#261d14";
-      ctx.fillRect(x - 12, y - 14, w + 24, h + 14);
-      // Door body
-      ctx.fillStyle = "#312318";
-      ctx.fillRect(x, y, w, h);
-      // Recessed panels
-      ctx.strokeStyle = "#19120c";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x + 14, y + 18, w - 28, 92);
-      ctx.strokeRect(x + 14, y + 132, w - 28, 128);
-      // Transom window above door (creepy amber crack!)
-      ctx.fillStyle = state.doorThreatLevel >= 2 ? "rgba(110, 145, 120, 0.28)" : "rgba(40, 55, 58, 0.35)";
-      ctx.fillRect(x + 6, y - 44, w - 12, 26);
-      // Brass doorknob & bolted slide latch
-      ctx.fillStyle = "#c9a15a";
-      ctx.beginPath(); ctx.arc(x + w - 18, y + 150, 5.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#4d5256";
-      ctx.fillRect(x + w - 34, y + 122, 40, 7);
-    }
-
-    function drawClock() {
-      const x = 324, y = 215, w = 62, h = FLOOR_Y - 215;
-      ctx.fillStyle = "#291f16";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#3b2c1d";
-      ctx.fillRect(x - 5, y - 10, w + 10, 16);
-      ctx.fillRect(x - 4, y + 72, w + 8, 8);
-      // Clock dial
-      ctx.fillStyle = "#cfc3a6";
-      ctx.beginPath(); ctx.arc(x + w / 2, y + 38, 22, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#6b5431"; ctx.lineWidth = 2; ctx.stroke();
-      // Hands stopped at 11:47
-      ctx.strokeStyle = "#1b1814"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x + w / 2, y + 38); ctx.lineTo(x + w / 2 - 4, y + 23); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x + w / 2, y + 38); ctx.lineTo(x + w / 2 - 14, y + 46); ctx.stroke();
-      // Glass pendulum cabinet
-      ctx.fillStyle = "rgba(8, 10, 12, 0.78)";
-      ctx.fillRect(x + 12, y + 92, w - 24, 155);
-      const swing = Math.sin(state.time * 2.95) * 10;
-      ctx.strokeStyle = "#8a6e3e"; ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x + w / 2, y + 96);
-      ctx.lineTo(x + w / 2 + swing, y + 215);
-      ctx.stroke();
-      ctx.fillStyle = "#c9a15a";
-      ctx.beginPath(); ctx.arc(x + w / 2 + swing, y + 218, 9, 0, Math.PI * 2); ctx.fill();
-    }
-
-    function drawDesk() {
-      const x = 495, y = 450, w = 160, h = FLOOR_Y - 450;
-      // Legs
-      ctx.fillStyle = "#261c13";
-      ctx.fillRect(x + 8, y + 18, 14, h - 18);
-      ctx.fillRect(x + w - 22, y + 18, 14, h - 18);
-      // Drawer block
-      ctx.fillStyle = "#332519";
-      ctx.fillRect(x + 16, y + 14, w - 32, 34);
-      ctx.fillStyle = "#c9a15a";
-      ctx.fillRect(x + w / 2 - 10, y + 28, 20, 4);
-      // Desktop
-      ctx.fillStyle = "#3e2d1e";
-      ctx.fillRect(x - 6, y, w + 12, 14);
-      // Open waterlogged journal
-      ctx.fillStyle = "#cec09d";
-      ctx.beginPath();
-      ctx.moveTo(x + 34, y);
-      ctx.lineTo(x + 88, y - 5);
-      ctx.lineTo(x + 98, y + 2);
-      ctx.lineTo(x + 42, y + 4);
-      ctx.closePath();
-      ctx.fill();
-      // Inkwell & quill
-      ctx.fillStyle = "#182024";
-      ctx.fillRect(x + 118, y - 12, 12, 12);
-      ctx.strokeStyle = "#dfd7c4"; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(x + 124, y - 10); ctx.lineTo(x + 136, y - 34); ctx.stroke();
-      // Small brass candle stub
-      ctx.fillStyle = "#d9c8a0";
-      ctx.fillRect(x + 14, y - 18, 9, 18);
-      const flick = Math.sin(state.time * 14) * 1.5;
-      ctx.fillStyle = "rgba(255, 198, 102, 0.9)";
-      ctx.beginPath();
-      ctx.ellipse(x + 18.5, y - 24 + flick * 0.4, 3.5, 6.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    function drawPortrait() {
-      const cx = 755, cy = 270;
-      const tilt = state.portraitFlipped ? 0.19 : -0.05;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(tilt);
-      // Frame
-      ctx.fillStyle = "#4d3a1f";
-      ctx.fillRect(-64, -58, 128, 116);
-      ctx.strokeStyle = "#8a6d3b";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(-60, -54, 120, 108);
-      // Painting canvas: Devil Reef
-      const sky = ctx.createLinearGradient(0, -48, 0, 48);
-      sky.addColorStop(0, "#102024");
-      sky.addColorStop(0.58, "#1e3d3a");
-      sky.addColorStop(1, "#0a1618");
-      ctx.fillStyle = sky;
-      ctx.fillRect(-52, -46, 104, 92);
-      // Sickly moon
-      ctx.fillStyle = "rgba(200, 224, 195, 0.72)";
-      ctx.beginPath(); ctx.arc(24, -22, 11, 0, Math.PI * 2); ctx.fill();
-      // Jagged reef silhouette
-      ctx.fillStyle = "#081111";
-      ctx.beginPath();
-      ctx.moveTo(-52, 46);
-      ctx.lineTo(-52, 14);
-      ctx.lineTo(-28, 8);
-      ctx.lineTo(-10, -14);
-      ctx.lineTo(14, 10);
-      ctx.lineTo(36, 4);
-      ctx.lineTo(52, 16);
-      ctx.lineTo(52, 46);
-      ctx.closePath();
-      ctx.fill();
-      // At low sanity, subtle glowing eyes appear in the reef
-      if (state.displaySanity < 55) {
-        const a = Math.min(0.85, (55 - state.displaySanity) / 40);
-        ctx.fillStyle = `rgba(130, 230, 190, ${a})`;
-        ctx.beginPath(); ctx.arc(-14, -4, 2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(-6, -4, 2, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    function drawWindow() {
-      const x = 885, y = 162, w = 160, h = 295;
-      // Outside stormy sky
-      const flash = state.lightning;
-      const sky = ctx.createLinearGradient(x, y, x, y + h);
-      sky.addColorStop(0, flash > 0.2 ? `rgba(155, 195, 200, ${0.45 + flash * 0.4})` : "#0b141a");
-      sky.addColorStop(0.7, flash > 0.2 ? `rgba(92, 140, 138, ${0.4 + flash * 0.35})` : "#13262b");
-      sky.addColorStop(1, "#081114");
-      ctx.fillStyle = sky;
-      ctx.fillRect(x, y, w, h);
-
-      // Distant Atlantic & Devil Reef silhouette
-      ctx.fillStyle = "#060c0f";
-      ctx.fillRect(x, y + 205, w, h - 205);
-      ctx.beginPath();
-      ctx.moveTo(x + 25, y + 210);
-      ctx.lineTo(x + 56, y + 178);
-      ctx.lineTo(x + 88, y + 205);
-      ctx.closePath();
-      ctx.fill();
-
-      // Colossal eldritch silhouette revealed during lightning / low sanity!
-      if (state.monsterSilhouette > 0.05 && flash > 0.1) {
-        const alpha = Math.min(0.88, state.monsterSilhouette * flash);
-        ctx.fillStyle = `rgba(3, 8, 9, ${alpha})`;
-        const mx = x + 102, my = y + 208;
-        ctx.beginPath();
-        ctx.moveTo(mx - 22, my);
-        ctx.lineTo(mx - 16, my - 98);
-        ctx.lineTo(mx - 40, my - 135);
-        ctx.lineTo(mx - 10, my - 120);
-        ctx.lineTo(mx, my - 142);
-        ctx.lineTo(mx + 12, my - 120);
-        ctx.lineTo(mx + 42, my - 138);
-        ctx.lineTo(mx + 18, my - 94);
-        ctx.lineTo(mx + 26, my);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Rain streaks clipped to window
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-      ctx.strokeStyle = flash > 0.2 ? "rgba(215, 240, 242, 0.55)" : "rgba(155, 185, 195, 0.28)";
-      ctx.lineWidth = 1.2;
-      for (const r of state.rain) {
-        const rx = x + r.x * w;
-        const ry = y + r.y * h;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - r.len * 0.24, ry + r.len);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Mullion panes & weathered wood frame
-      ctx.strokeStyle = "#262119";
-      ctx.lineWidth = 12;
-      ctx.strokeRect(x, y, w, h);
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h);
-      ctx.moveTo(x, y + h * 0.42); ctx.lineTo(x + w, y + h * 0.42);
-      ctx.moveTo(x, y + h * 0.72); ctx.lineTo(x + w, y + h * 0.72);
-      ctx.stroke();
-
-      // Heavy curtains flanking the window
-      ctx.fillStyle = "#1d2725";
-      ctx.fillRect(x - 28, y - 14, 34, h + 38);
-      ctx.fillRect(x + w - 6, y - 14, 34, h + 38);
-      ctx.fillStyle = "#3a2e1e";
-      ctx.fillRect(x - 36, y - 18, w + 72, 12);
-      // Sill
-      ctx.fillStyle = "#382c20";
-      ctx.fillRect(x - 16, y + h + 2, w + 32, 14);
-    }
-
-    function drawBookcase() {
-      const x = 1130, y = 205, w = 132, h = FLOOR_Y - 205;
-      ctx.fillStyle = "#251c14";
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = "#120d09";
-      ctx.fillRect(x + 10, y + 16, w - 20, h - 26);
-
-      const colors = ["#3b201b", "#1c2e28", "#3a3120", "#222436", "#422c1f"];
-      for (let shelf = 0; shelf < 4; shelf++) {
-        const sy = y + 72 + shelf * 76;
-        ctx.fillStyle = "#352619";
-        ctx.fillRect(x + 8, sy, w - 16, 8);
-        let bx = x + 14;
-        let idx = shelf * 5;
-        while (bx < x + w - 26) {
-          const bw = 11 + ((idx * 7) % 8);
-          const bh = 38 + ((idx * 11) % 20);
-          ctx.fillStyle = colors[idx % colors.length];
-          ctx.fillRect(bx, sy - bh, bw, bh);
-          bx += bw + 3;
-          idx++;
-        }
-      }
-      // Subtle brass gleam if player has key & not unlocked yet
-      if (state.hasBrassKey && !state.hasCrowbar) {
-        const pulse = 0.55 + Math.sin(state.time * 5) * 0.35;
-        ctx.fillStyle = `rgba(225, 190, 108, ${pulse})`;
-        ctx.beginPath(); ctx.arc(x + 106, y + 298, 4, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-
-    function drawIdolTable() {
-      const x = 1308, y = 455, w = 74, h = FLOOR_Y - 455;
-      // Small side table
-      ctx.fillStyle = "#281e15";
-      ctx.fillRect(x + 8, y + 12, 10, h - 12);
-      ctx.fillRect(x + w - 18, y + 12, 10, h - 12);
-      ctx.fillStyle = "#39291b";
-      ctx.fillRect(x, y, w, 12);
-
-      // Green soapstone idol silhouette
-      const cx = x + w / 2, iy = y;
-      ctx.save();
-      if (!state.idolStared) {
-        // Faint eerie sea-green aura
-        const glow = 0.14 + Math.sin(state.time * 2.4) * 0.06;
-        const g = ctx.createRadialGradient(cx, iy - 28, 4, cx, iy - 28, 46);
-        g.addColorStop(0, `rgba(94, 185, 148, ${glow})`);
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(cx, iy - 28, 46, 0, Math.PI * 2); ctx.fill();
-
-        // Pedestal
-        ctx.fillStyle = "#23362f";
-        ctx.fillRect(cx - 16, iy - 12, 32, 12);
-        // Squatted Cthulhu-esque figure
-        ctx.fillStyle = "#3f6e5c";
-        ctx.beginPath();
-        ctx.ellipse(cx, iy - 26, 12, 15, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Wings
-        ctx.fillStyle = "#2a4a3f";
-        ctx.beginPath();
-        ctx.moveTo(cx - 8, iy - 34); ctx.lineTo(cx - 24, iy - 46); ctx.lineTo(cx - 16, iy - 22); ctx.closePath();
-        ctx.moveTo(cx + 8, iy - 34); ctx.lineTo(cx + 24, iy - 46); ctx.lineTo(cx + 16, iy - 22); ctx.closePath();
-        ctx.fill();
-        // Head + tentacle beard
-        ctx.fillStyle = "#4d826e";
-        ctx.beginPath(); ctx.arc(cx, iy - 44, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#2e5446"; ctx.lineWidth = 2;
-        for (let i = -2; i <= 2; i++) {
-          ctx.beginPath();
-          ctx.moveTo(cx + i * 2.5, iy - 40);
-          ctx.lineTo(cx + i * 3.2, iy - 29);
-          ctx.stroke();
-        }
+      // Survival: Body heat vs wind & stove
+      const inRuins = state.playerX > ZONE_RUINS;
+      const nearStove = Math.abs(state.playerX - 165) < 120;
+      if (nearStove) {
+        state.heat = Math.min(100, state.heat + 18 * dt);
       } else {
-        // Covered with cloth
-        ctx.fillStyle = "#948b78";
-        ctx.beginPath();
-        ctx.moveTo(cx - 22, iy);
-        ctx.quadraticCurveTo(cx - 14, iy - 52, cx, iy - 54);
-        ctx.quadraticCurveTo(cx + 16, iy - 52, cx + 22, iy);
-        ctx.closePath();
-        ctx.fill();
+        const chill = inRuins ? 0.45 : 1.55;
+        state.heat = Math.max(0, state.heat - chill * dt);
       }
-      ctx.restore();
+      if (state.heat <= 0 && !state.ended) {
+        triggerEnding(
+          "cold",
+          "FROZEN IN SILENCE",
+          "The katabatic wind finally drains the last warmth from your limbs. Danforth tries to drag you toward the kerosene stove, but the ridge claims you both beneath drifting white silence."
+        );
+      }
+
+      // Battery drain & echo decay
+      if (state.lampOn && state.battery > 0) {
+        state.battery = Math.max(0, state.battery - 0.62 * dt);
+        if (state.battery <= 0) state.lampOn = false;
+      }
+      state.echo = Math.max(0, state.echo - (inRuins ? 2.4 : 4.8) * dt);
+
+      // Wind audio modulation
+      if (windGain && !state.muted) {
+        windGain.gain.value = inRuins ? 0.025 : 0.085;
+      }
+
+      // Compass drift (spins wildly deeper in the Elder City!)
+      if (inRuins) {
+        state.compassAngle += (Math.sin(state.time * 2.2) * 180 + 95) * dt;
+      } else {
+        const target = Math.atan2(0, 165 - state.playerX) * (180 / Math.PI) - 90;
+        state.compassAngle += (target - state.compassAngle) * Math.min(1, dt * 4);
+      }
+      document.getElementById("compass-needle").setAttribute("transform", `rotate(${state.compassAngle} 16 16)`);
+
+      // Camera smooth track
+      const view = getView();
+      const targetCam = Math.max(0, Math.min(WORLD_W - view.viewW, state.playerX - view.viewW * 0.46));
+      state.cameraX += (targetCam - state.cameraX) * Math.min(1, dt * 6);
+
+      // Subtle UI updates
+      if (Math.floor(state.time * 6) !== Math.floor((state.time - dt) * 6)) updateHud();
     }
 
-    function drawPlayer() {
-      const x = state.playerX;
-      const y = FLOOR_Y + 6;
-      const dir = state.playerDir;
-      const moving = (keys["a"] || keys["d"] || keys["arrowleft"] || keys["arrowright"] || state.targetX !== null)
-        && !state.dialogueOpen && !state.journalOpen && !state.ended;
-      const bob = moving ? Math.abs(Math.sin(state.walkCycle)) * 4 : Math.sin(state.time * 1.8) * 1.2;
-      const leg = moving ? Math.sin(state.walkCycle) * 11 : 0;
+    // -------------------------------------------------------------------------
+    // RENDERING — Stark Glacial Monochrome + Flare Crimson
+    // -------------------------------------------------------------------------
+    function drawBackground() {
+      // Polar Sky (Zones 1 & 2)
+      const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      sky.addColorStop(0, "#101b24");
+      sky.addColorStop(0.55, "#2b3f4e");
+      sky.addColorStop(1, "#6f8998");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, ZONE_RUINS + 20, GROUND_Y);
 
+      // Massive Jagged Black Mountains of Madness (Parallax-like silhouette)
+      ctx.fillStyle = "#18232c";
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(140, 290); ctx.lineTo(290, 390); ctx.lineTo(480, 160);
+      ctx.lineTo(660, 320); ctx.lineTo(840, 120); ctx.lineTo(1060, 290);
+      ctx.lineTo(1260, 145); ctx.lineTo(1460, 260); ctx.lineTo(1600, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glacial snowcaps on ridges
+      ctx.fillStyle = "rgba(234, 242, 246, 0.24)";
+      ctx.beginPath();
+      ctx.moveTo(480, 160); ctx.lineTo(435, 228); ctx.lineTo(525, 232); ctx.closePath();
+      ctx.moveTo(840, 120); ctx.lineTo(785, 200); ctx.lineTo(895, 206); ctx.closePath();
+      ctx.moveTo(1260, 145); ctx.lineTo(1210, 218); ctx.lineTo(1312, 214); ctx.closePath();
+      ctx.fill();
+
+      // Zone 3: Cyclopean Elder Thing Black-Stone Hall
+      const hallGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      hallGrad.addColorStop(0, "#05090c");
+      hallGrad.addColorStop(1, "#121a21");
+      ctx.fillStyle = hallGrad;
+      ctx.fillRect(ZONE_RUINS, 0, WORLD_W - ZONE_RUINS, GROUND_Y);
+
+      // Towering geometric pentagonal masonry ribs
+      ctx.strokeStyle = "rgba(166, 188, 201, 0.16)";
+      ctx.lineWidth = 3;
+      for (let x = ZONE_RUINS + 60; x < WORLD_W; x += 220) {
+        ctx.beginPath();
+        ctx.moveTo(x - 40, GROUND_Y);
+        ctx.lineTo(x - 16, 140);
+        ctx.lineTo(x + 90, 50);
+        ctx.lineTo(x + 196, 140);
+        ctx.lineTo(x + 220, GROUND_Y);
+        ctx.stroke();
+      }
+
+      // Ground: wind-swept snow vs obsidian floor slabs
+      ctx.fillStyle = "#c9d9e2";
+      ctx.fillRect(0, GROUND_Y, ZONE_RUINS, ROOM_H - GROUND_Y);
+      ctx.fillStyle = "#91a9b8";
+      ctx.fillRect(0, GROUND_Y + 34, ZONE_RUINS, ROOM_H - GROUND_Y);
+
+      ctx.fillStyle = "#182128";
+      ctx.fillRect(ZONE_RUINS, GROUND_Y, WORLD_W - ZONE_RUINS, ROOM_H - GROUND_Y);
+      ctx.strokeStyle = "#0a0f14";
+      ctx.lineWidth = 2;
+      for (let x = ZONE_RUINS; x < WORLD_W; x += 110) {
+        ctx.beginPath(); ctx.moveTo(x, GROUND_Y); ctx.lineTo(x - 40, ROOM_H); ctx.stroke();
+      }
+    }
+
+    function drawProps() {
+      // 1) Lake's Tent & Kerosene Stove
+      ctx.fillStyle = "#dce6ec";
+      ctx.beginPath();
+      ctx.moveTo(85, GROUND_Y);
+      ctx.lineTo(165, 355);
+      ctx.lineTo(245, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#1b2833"; ctx.lineWidth = 3; ctx.stroke();
+      // Warm glowing door flap
+      ctx.fillStyle = "#f5a642";
+      ctx.beginPath();
+      ctx.moveTo(148, GROUND_Y);
+      ctx.lineTo(165, 452);
+      ctx.lineTo(182, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Radio mast
+      ctx.strokeStyle = "#0f171f"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(275, GROUND_Y); ctx.lineTo(275, 290); ctx.stroke();
+      ctx.fillStyle = Math.sin(state.time * 4) > 0 ? "#ff3b30" : "#5e1c18";
+      ctx.beginPath(); ctx.arc(275, 290, 4, 0, Math.PI * 2); ctx.fill();
+
+      // 2) Supply Crate
+      ctx.fillStyle = "#263440";
+      ctx.fillRect(334, GROUND_Y - 52, 82, 52);
+      ctx.strokeStyle = "#a6bcc9"; ctx.lineWidth = 2; ctx.strokeRect(334, GROUND_Y - 52, 82, 52);
+      if (!state.crateLooted) {
+        ctx.fillStyle = "#ff3b30";
+        ctx.fillRect(352, GROUND_Y - 38, 12, 20);
+      }
+
+      // 3) Thawed Elder Thing Specimen on frosted tarp
+      ctx.fillStyle = "#91a9b8";
+      ctx.fillRect(558, GROUND_Y - 12, 114, 12);
+      ctx.fillStyle = "#111a21";
+      ctx.beginPath();
+      ctx.ellipse(615, GROUND_Y - 34, 34, 18, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Five-pointed radial silhouette wings
+      ctx.strokeStyle = "#2a3e4d"; ctx.lineWidth = 4;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.3;
+        ctx.beginPath();
+        ctx.moveTo(648, GROUND_Y - 36);
+        ctx.lineTo(648 + Math.cos(a) * 18, GROUND_Y - 36 + Math.sin(a) * 18);
+        ctx.stroke();
+      }
+
+      // 4) Wrecked Sled + Ice Pick
+      ctx.fillStyle = "#1f2b36";
+      ctx.fillRect(1055, GROUND_Y - 26, 110, 26);
+      ctx.strokeStyle = "#dce6ec"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(1045, GROUND_Y); ctx.lineTo(1180, GROUND_Y); ctx.stroke();
+      if (!state.hasPickaxe) {
+        ctx.strokeStyle = "#79d2e6"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(1098, GROUND_Y - 26); ctx.lineTo(1126, GROUND_Y - 62); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(1110, GROUND_Y - 62); ctx.lineTo(1140, GROUND_Y - 54); ctx.stroke();
+      }
+
+      // 5) Pentagonal Ice Breach (Transition Arch)
+      ctx.fillStyle = "#060b0f";
+      ctx.beginPath();
+      ctx.moveTo(1430, GROUND_Y);
+      ctx.lineTo(1415, 360);
+      ctx.lineTo(1505, 250);
+      ctx.lineTo(1595, 360);
+      ctx.lineTo(1580, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#7a93a3"; ctx.lineWidth = 4; ctx.stroke();
+
+      // 6) Three Elder Thing Bas-Relief Murals
+      ["mural1", "mural2", "mural3"].forEach((id, idx) => {
+        const mx = 1745 + idx * 220;
+        const decoded = state.muralsDecoded.has(id);
+        ctx.fillStyle = decoded ? "#1d2c36" : "#10181f";
+        ctx.fillRect(mx - 58, 250, 116, 200);
+        ctx.strokeStyle = decoded ? "#79d2e6" : "#4b6270";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(mx - 58, 250, 116, 200);
+
+        // Star / geometric Elder relief carving
+        ctx.strokeStyle = decoded ? "#eaf2f6" : "rgba(166,188,201,0.35)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let p = 0; p < 5; p++) {
+          const a = -Math.PI / 2 + p * (Math.PI * 2 / 5) + idx * 0.4;
+          const px = mx + Math.cos(a) * 30;
+          const py = 335 + Math.sin(a) * 30;
+          if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        // Frost overlay if undecoded
+        if (!decoded) {
+          ctx.fillStyle = "rgba(234, 242, 246, 0.14)";
+          ctx.fillRect(mx - 54, 254, 108, 192);
+        }
+      });
+
+      // 7) Shoggoth silhouette (revealed during flare flash or high echo!)
+      if (state.shoggothFlash > 0.05) {
+        const a = Math.min(0.92, state.shoggothFlash * 0.85);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = "#030507";
+        const sx = state.shoggothX;
+        ctx.beginPath();
+        ctx.arc(sx, GROUND_Y - 70, 68 + Math.sin(state.time * 9) * 8, 0, Math.PI * 2);
+        ctx.fill();
+        // Blinking pale crimson/white eyes
+        for (let i = 0; i < 9; i++) {
+          const ex = sx + Math.sin(i * 2.1 + state.time * 3) * 44;
+          const ey = GROUND_Y - 72 + Math.cos(i * 1.7 + state.time * 2) * 36;
+          ctx.fillStyle = i % 3 === 0 ? "#ff3b30" : "#eaf2f6";
+          ctx.beginPath(); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 8) Five-Pointed Obsidian Gate
+      const gx = 2435;
+      ctx.fillStyle = "#06090c";
+      ctx.beginPath();
+      ctx.moveTo(gx - 58, GROUND_Y);
+      ctx.lineTo(gx - 70, 355);
+      ctx.lineTo(gx, 245);
+      ctx.lineTo(gx + 70, 355);
+      ctx.lineTo(gx + 58, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = (state.muralsDecoded.size >= 2 || state.hasSpecimenNotes) ? "#ff3b30" : "#5e7585";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    function drawExplorer(x, dir, isDanforth) {
+      const y = GROUND_Y;
+      const moving = !isDanforth && (keys["a"] || keys["d"] || keys["arrowleft"] || keys["arrowright"]) && !state.dialogueOpen && !state.radioOpen;
+      const bob = moving ? Math.abs(Math.sin(state.walkCycle)) * 4 : Math.sin(state.time * 2 + (isDanforth ? 1 : 0)) * 1;
       ctx.save();
       ctx.translate(x, y);
-
-      // Soft ground shadow
-      ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.beginPath(); ctx.ellipse(0, 2, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
-
-      // Legs / dark boots
-      ctx.strokeStyle = "#17181b";
-      ctx.lineWidth = 10;
-      ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(-6, -42 - bob); ctx.lineTo(-6 + leg, -2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(6, -42 - bob); ctx.lineTo(6 - leg, -2); ctx.stroke();
-
-      // Long 1920s wool trenchcoat
-      ctx.fillStyle = "#262b30";
+      // Polar parka silhouette
+      ctx.fillStyle = isDanforth ? "#405361" : "#eaf2f6";
       ctx.beginPath();
-      ctx.moveTo(-18, -112 - bob);
-      ctx.lineTo(18, -112 - bob);
-      ctx.lineTo(25, -34 - bob);
-      ctx.lineTo(-24, -34 - bob);
+      ctx.moveTo(-16, -98 - bob);
+      ctx.lineTo(16, -98 - bob);
+      ctx.lineTo(22, -26 - bob);
+      ctx.lineTo(-22, -26 - bob);
       ctx.closePath();
       ctx.fill();
-
-      // Coat lapels & collar
-      ctx.fillStyle = "#181c20";
-      ctx.fillRect(-10, -114 - bob, 20, 24);
-      ctx.fillStyle = "#d1c5ad";
-      ctx.fillRect(-4, -110 - bob, 8, 12);
-
-      // Head
-      ctx.fillStyle = "#c9b399";
-      ctx.beginPath(); ctx.arc(dir * 2, -128 - bob, 13, 0, Math.PI * 2); ctx.fill();
-
-      // Fedora hat
-      ctx.fillStyle = "#171819";
-      ctx.beginPath(); ctx.ellipse(dir * 2, -138 - bob, 22, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(-11 + dir * 2, -153 - bob, 22, 16);
-
-      // Extended arm holding brass oil lantern
-      const lanternX = dir * 32;
-      const lanternY = -88 - bob + Math.sin(state.time * 2.5) * 1.6;
-      ctx.strokeStyle = "#262b30";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(dir * 10, -104 - bob);
-      ctx.lineTo(lanternX, lanternY - 12);
-      ctx.stroke();
-
-      // Lantern frame & flame
-      ctx.strokeStyle = "#a38145";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(lanternX, lanternY - 12);
-      ctx.lineTo(lanternX, lanternY - 4);
-      ctx.stroke();
-      ctx.fillStyle = state.sanity > 30 ? "#ffcf78" : "#90dfc2";
-      ctx.fillRect(lanternX - 6, lanternY - 4, 12, 16);
-      ctx.strokeRect(lanternX - 7, lanternY - 5, 14, 18);
-
+      // Legs
+      ctx.fillStyle = "#0d141a";
+      ctx.fillRect(-10, -28 - bob, 8, 28);
+      ctx.fillRect(2, -28 - bob, 8, 28);
+      // Fur-trimmed hood
+      ctx.fillStyle = isDanforth ? "#1f2b36" : "#0b1116";
+      ctx.beginPath(); ctx.arc(dir * 2, -110 - bob, 13, 0, Math.PI * 2); ctx.fill();
+      // Headlamp glint on Dyer
+      if (!isDanforth && state.lampOn && state.battery > 0) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(dir * 12, -112 - bob, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
-      return { x: x + lanternX, y: y + lanternY + 4 };
     }
 
-    function drawDust() {
-      ctx.fillStyle = "rgba(245, 225, 175, 0.25)";
-      for (const d of state.dust) {
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fill();
+    function drawSnowAndRipples() {
+      ctx.fillStyle = "rgba(234, 242, 246, 0.72)";
+      for (const s of state.snow) {
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      // Echo sound rings
+      for (const rp of state.ripples) {
+        ctx.strokeStyle = `rgba(255, 59, 48, ${Math.max(0, rp.alpha)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
       }
     }
 
-    function drawLighting(view, lanternPos) {
-      const lw = lightCanvas.width;
-      const lh = lightCanvas.height;
-      const sx = lw / canvas.width;
-      const sy = lh / canvas.height;
+    function drawLighting(view) {
+      const lw = lightCanvas.width, lh = lightCanvas.height;
+      const sx = lw / canvas.width, sy = lh / canvas.height;
+      const inRuins = state.playerX > ZONE_RUINS;
+      const darkBase = inRuins ? 0.90 : 0.42;
+      const flareActive = state.flareTimer > 0;
+      const darkness = Math.min(0.95, darkBase + state.nightBlind * 0.42 - (flareActive ? 0.65 : 0));
 
-      // Ambient darkness — deepens slightly as sanity drops
-      const dread = Math.max(0, (100 - state.displaySanity) / 100);
       lightCtx.globalCompositeOperation = "source-over";
       lightCtx.clearRect(0, 0, lw, lh);
-      lightCtx.fillStyle = `rgba(4, 7, 10, ${0.82 + dread * 0.08 - state.lightning * 0.35})`;
+      lightCtx.fillStyle = `rgba(3, 6, 9, ${Math.max(0.08, darkness)})`;
       lightCtx.fillRect(0, 0, lw, lh);
 
-      // Subtract light cones
       lightCtx.globalCompositeOperation = "destination-out";
 
-      // 1) Player flickering lantern
-      const flick = Math.sin(state.time * 13) * 10 + Math.sin(state.time * 27) * 5;
-      const lx = ((lanternPos.x - state.cameraX) * view.scale + view.offsetX) * sx;
-      const ly = (lanternPos.y * view.scale + view.offsetY) * sy;
-      const lRadius = (330 + flick - dread * 75) * view.scale * sx;
+      // Headlamp beam
+      if (state.lampOn && state.battery > 0) {
+        const px = (state.playerX - state.cameraX) * view.scale * sx;
+        const py = (GROUND_Y - 110) * view.scale * sy;
+        const bx = px + state.playerDir * 170 * view.scale * sx;
+        const g = lightCtx.createRadialGradient(bx, py, 16, bx, py, 290 * view.scale * sx);
+        g.addColorStop(0, "rgba(0,0,0,1)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        lightCtx.fillStyle = g;
+        lightCtx.beginPath(); lightCtx.arc(bx, py, 290 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
+      }
 
-      const lGrad = lightCtx.createRadialGradient(lx, ly, lRadius * 0.08, lx, ly, Math.max(20, lRadius));
-      lGrad.addColorStop(0, "rgba(0,0,0,1)");
-      lGrad.addColorStop(0.55, "rgba(0,0,0,0.72)");
-      lGrad.addColorStop(1, "rgba(0,0,0,0)");
-      lightCtx.fillStyle = lGrad;
-      lightCtx.beginPath(); lightCtx.arc(lx, ly, Math.max(20, lRadius), 0, Math.PI * 2); lightCtx.fill();
+      // Camp stove glow
+      const tx = (165 - state.cameraX) * view.scale * sx;
+      const ty = (GROUND_Y - 70) * view.scale * sy;
+      const tg = lightCtx.createRadialGradient(tx, ty, 10, tx, ty, 240 * view.scale * sx);
+      tg.addColorStop(0, "rgba(0,0,0,0.92)");
+      tg.addColorStop(1, "rgba(0,0,0,0)");
+      lightCtx.fillStyle = tg;
+      lightCtx.beginPath(); lightCtx.arc(tx, ty, 240 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
 
-      // 2) Storm window moonlight pool
-      const wx = ((965 - state.cameraX) * view.scale + view.offsetX) * sx;
-      const wy = (310 * view.scale + view.offsetY) * sy;
-      const wRadius = (270 + state.lightning * 260) * view.scale * sx;
-      const wGrad = lightCtx.createRadialGradient(wx, wy, 10, wx, wy, wRadius);
-      wGrad.addColorStop(0, `rgba(0,0,0,${0.72 + state.lightning * 0.25})`);
-      wGrad.addColorStop(1, "rgba(0,0,0,0)");
-      lightCtx.fillStyle = wGrad;
-      lightCtx.beginPath(); lightCtx.arc(wx, wy, wRadius, 0, Math.PI * 2); lightCtx.fill();
-
-      // 3) Desk candle soft halo
-      const dx = ((515 - state.cameraX) * view.scale + view.offsetX) * sx;
-      const dy = (425 * view.scale + view.offsetY) * sy;
-      const dGrad = lightCtx.createRadialGradient(dx, dy, 4, dx, dy, 125 * view.scale * sx);
-      dGrad.addColorStop(0, "rgba(0,0,0,0.58)");
-      dGrad.addColorStop(1, "rgba(0,0,0,0)");
-      lightCtx.fillStyle = dGrad;
-      lightCtx.beginPath(); lightCtx.arc(dx, dy, 125 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
-
-      // Draw light mask over main scene
       ctx.drawImage(lightCanvas, 0, 0, canvas.width, canvas.height);
 
-      // Warm lantern tint glow (turns sea-green as sanity breaks!)
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const glowX = (lanternPos.x - state.cameraX) * view.scale + view.offsetX;
-      const glowY = lanternPos.y * view.scale + view.offsetY;
-      const gRadius = (210 + flick) * view.scale;
-      const tint = ctx.createRadialGradient(glowX, glowY, 4, glowX, glowY, Math.max(20, gRadius));
-      if (state.displaySanity > 35) {
-        tint.addColorStop(0, "rgba(255, 195, 105, 0.20)");
-        tint.addColorStop(1, "rgba(255, 160, 60, 0)");
-      } else {
-        tint.addColorStop(0, "rgba(94, 210, 175, 0.20)");
-        tint.addColorStop(1, "rgba(40, 120, 100, 0)");
+      // Blazing crimson flare wash!
+      if (flareActive) {
+        const fx = (state.flareX - state.cameraX) * view.scale;
+        const fy = (GROUND_Y - 120) * view.scale;
+        const pulse = 0.85 + Math.sin(state.time * 24) * 0.12;
+        const fg = ctx.createRadialGradient(fx, fy, 12, fx, fy, 420 * view.scale * pulse);
+        fg.addColorStop(0, "rgba(255, 215, 210, 0.36)");
+        fg.addColorStop(0.35, "rgba(255, 59, 48, 0.24)");
+        fg.addColorStop(1, "rgba(255, 59, 48, 0)");
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = fg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
       }
-      ctx.fillStyle = tint;
-      ctx.beginPath(); ctx.arc(glowX, glowY, Math.max(20, gRadius), 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+
+      // Frostbite / cold edge indicator
+      const edge = document.getElementById("frost-edge");
+      if (state.heat < 35) {
+        edge.style.background = `radial-gradient(ellipse at center, transparent 32%, rgba(121, 210, 230, ${0.42 + (35 - state.heat) / 70}) 100%)`;
+      } else if (state.echo > 60) {
+        edge.style.background = `radial-gradient(ellipse at center, transparent 36%, rgba(120, 18, 18, 0.65) 100%)`;
+      } else {
+        edge.style.background = "radial-gradient(ellipse at center, transparent 48%, rgba(4, 8, 12, 0.68) 100%)";
+      }
     }
 
     function drawPrompts() {
-      if (!state.started || state.dialogueOpen || state.journalOpen || state.ended) return;
-      const nearest = getNearestHotspot(115);
-      for (const h of hotspots) {
-        const active = (nearest && nearest.id === h.id) || state.hoveredId === h.id;
-        if (!active) continue;
-
-        const px = h.x;
-        const py = h.y - h.h * 0.42 - 18 + Math.sin(state.time * 4) * 3;
-        const text = (nearest && nearest.id === h.id) ? `[E]  ${h.label}` : h.label;
-
-        ctx.font = "13px Georgia, serif";
-        const tw = ctx.measureText(text).width + 20;
-        ctx.fillStyle = "rgba(8, 12, 16, 0.86)";
-        ctx.strokeStyle = "rgba(201, 161, 90, 0.72)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(px - tw / 2, py - 14, tw, 26, 4);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#f2e7cf";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(text, px, py - 1);
-      }
+      if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
+      const h = getNearestHotspot(115);
+      if (!h) return;
+      const text = `[E] ${h.label}`;
+      ctx.font = "12px monospace";
+      const tw = ctx.measureText(text).width + 20;
+      const px = h.x, py = h.y - h.h * 0.42 - 16;
+      ctx.fillStyle = "rgba(6, 11, 15, 0.92)";
+      ctx.strokeStyle = "#eaf2f6";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(px - tw / 2, py - 13, tw, 24);
+      ctx.strokeRect(px - tw / 2, py - 13, tw, 24);
+      ctx.fillStyle = "#eaf2f6";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, px, py - 1);
     }
 
     function render() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const view = getViewTransform();
-
+      const view = getView();
       ctx.save();
-      ctx.translate(view.offsetX, view.offsetY);
       ctx.scale(view.scale, view.scale);
       ctx.translate(-state.cameraX, 0);
-
-      drawRoom();
-      const lanternPos = drawPlayer();
-      drawDust();
+      drawBackground();
+      drawProps();
+      drawExplorer(state.danforthX, state.danforthDir, true);
+      drawExplorer(state.playerX, state.playerDir, false);
+      drawSnowAndRipples();
       ctx.restore();
 
-      drawLighting(view, lanternPos);
+      drawLighting(view);
 
-      // Draw floating prompts crisp above the darkness mask
       ctx.save();
-      ctx.translate(view.offsetX, view.offsetY);
       ctx.scale(view.scale, view.scale);
       ctx.translate(-state.cameraX, 0);
       drawPrompts();
       ctx.restore();
-
-      // Update vignette tint based on sanity
-      const vig = document.getElementById("vignette");
-      if (state.displaySanity < 35) {
-        const pulse = 0.25 + Math.sin(state.time * 5.2) * 0.1;
-        vig.style.background = `radial-gradient(ellipse at center, transparent 36%, rgba(45, 10, 12, ${0.78 + pulse * 0.2}) 100%)`;
-      } else {
-        vig.style.background = "radial-gradient(ellipse at center, transparent 42%, rgba(2, 4, 7, 0.72) 100%)";
-      }
     }
 
-    // -------------------------------------------------------------------------
-    // MAIN LOOP
-    // -------------------------------------------------------------------------
     let lastTs = performance.now();
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTs) / 1000);

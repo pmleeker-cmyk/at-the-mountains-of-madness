@@ -1,63 +1,43 @@
-# Innsmouth Vigil
+# At the Mountains of Madness *(v2.0.0)*
 
-A playable 2D cosmic horror vertical slice inspired by H.P. Lovecraft's public-domain Mythos (*The Shadow Over Innsmouth*, *The Call of Cthulhu*).
+A stark Antarctic cosmic horror survival game inspired by H.P. Lovecraft's 1931 novella. *(Replaced the initial `Innsmouth Vigil` vertical slice.)*
 
-Set inside **Room 428 of the Gilman House Hotel** during a howling November 1927 nor'easter, you explore by flickering brass lantern, investigate forbidden relics, manage your **Sanity**, and race to find a way out before the door gives way—or your mind breaks.
+Rendered in **glacial monochrome with emergency flare crimson**, you lead Prof. Dyer and Danforth across three connected zones: **Lake's Forward Camp**, the **Glacial Breach**, and the **Elder Thing Cyclopean Hall**.
+
+---
+
+## Key Gameplay Mechanics
+
+- **Body Heat vs. Headlamp & Noise:** Manage freezing wind chill at Lake's stove while toggling your headlamp (`L`) to conserve battery.
+- **Emergency Flares (`F`):** Ignite blinding crimson flares to reveal towering murals and lurking **Shoggoths**—followed by brief night-blindness.
+- **Analog Base-Camp Radio (`R`):** Tune a live shortwave frequency dial (`94.2`, `99.8`, `104.6 kHz`) with static noise, expedition clues, and eerie subterranean *"Tekeli-li!"* cries.
+- **Mural Deciphering & Insight vs. Sanity:** Recover the Ice Pick from the wrecked sled, chip frost from three **Elder Thing** bas-reliefs, and balance rising **Insight** against crumbling **Sanity**.
+- **Echo / Sound Stealth:** Hold `Shift` to sneak quietly inside the stone halls; heavy footsteps, chiseling, and flares emit red echo rings that draw what waits in the dark.
+- **Non-Euclidean Compass Drift:** Your live HUD compass points back toward camp outside—and spins wildly inside the Elder Thing city.
+- **Companion Morale:** **Danforth** trails behind you; reassure him at camp and keep him steady.
+- **Multiple Endings:** Freeze in silence, be consumed by *Tekeli-li!*, seal the gate and flee with Danforth, or step beyond the Black Threshold.
 
 ---
 
-## Download the Desktop App
+## Download Desktop Apps
 
-Pre-built downloadable apps for **Windows**, **macOS**, and **Linux** are built automatically via GitHub Actions and published on the **[Releases page](https://github.com/pmleeker-cmyk/innsmouth-vigil/releases)**:
-
-- **Windows:** Download the `.exe` (portable or installer)
-- **macOS:** Download the `.zip` and extract `Innsmouth Vigil.app`
-- **Linux:** Download the `.AppImage` (`chmod +x` and run) or `.tar.gz`
-
-> You can also play instantly without installing by downloading or opening [`src/index.html`](src/index.html) in any modern web browser.
-
----
+Pre-built **Windows**, **macOS**, and **Linux** downloads are published automatically on the **[Releases page](https://github.com/pmleeker-cmyk/innsmouth-vigil/releases)**.
 
 ## Controls
 
-| Action | Control |
+| Action | Key |
 |---|---|
-| Move | `A` / `D` or `←` / `→` (or click anywhere on the floor) |
-| Interact / Inspect | `E` / `Space` (or click a highlighted object) |
-| Open Field Journal | `J` |
+| Walk | `A` / `D` or `←` / `→` |
+| Sneak (quiet) | Hold `Shift` |
+| Inspect / Interact | `E`, `Space`, or click |
+| Toggle Headlamp | `L` |
+| Fire Emergency Flare | `F` |
+| Analog Shortwave Radio | `R` |
 | Mute / Unmute Audio | `M` |
-| Fullscreen | `F` |
 
-*Headphones are recommended for the procedural rain, foghorn, clock ticking, and sanity-reactive soundscape.*
-
----
-
-## Project Structure (Beginner-Friendly)
-
-Everything is kept intentionally small, readable, and dependency-free inside the game itself:
-
-- `src/index.html` — The complete playable 2D game (HTML5 Canvas + procedural Web Audio + dialogue/sanity system)
-- `electron/main.js` — Wraps the game inside a native desktop window (Windows, macOS, Linux)
-- `build/icon.png` — Custom brass lantern app icon
-- `.github/workflows/release.yml` — Automatically builds and publishes downloadable desktop apps whenever a version tag like `v1.0.0` is pushed
-
----
-
-## Run Locally (Optional)
+## Run from Source
 
 ```bash
 npm install
 npm start
 ```
-
-To build a desktop package locally:
-
-```bash
-npm run dist:linux   # or dist:win / dist:mac
-```
-
----
-
-## License
-
-MIT. Lovecraft Mythos references draw from H.P. Lovecraft's original public-domain works.

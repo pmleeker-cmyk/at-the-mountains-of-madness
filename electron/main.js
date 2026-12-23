@@ -8,7 +8,7 @@ function createWindow() {
     minWidth: 800,
     minHeight: 500,
     backgroundColor: "#070a0d",
-    title: "Innsmouth Vigil",
+    title: "At the Mountains of Madness",
     icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: {
       nodeIntegration: false,
