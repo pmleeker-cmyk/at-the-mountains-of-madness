@@ -1,15 +1,15 @@
 {
   "name": "innsmouth-vigil",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Innsmouth Vigil — A playable 2D cosmic horror vertical slice inspired by H.P. Lovecraft.",
   "main": "electron/main.js",
   "author": "pmleeker-cmyk",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist:linux": "electron-builder --linux",
-    "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac"
+    "dist:linux": "electron-builder --linux --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
   },
   "devDependencies": {
     "electron": "^35.0.0",
