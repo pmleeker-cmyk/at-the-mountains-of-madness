@@ -1,6 +1,6 @@
 {
   "name": "innsmouth-vigil",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Innsmouth Vigil — A playable 2D cosmic horror vertical slice inspired by H.P. Lovecraft.",
   "main": "electron/main.js",
   "author": "pmleeker-cmyk",

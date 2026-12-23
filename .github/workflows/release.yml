@@ -11,17 +11,20 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.os }})
+    name: Build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - target: linux
+            os: ubuntu-latest
             cmd: npm run dist:linux
-          - os: windows-latest
+          - target: windows
+            os: windows-latest
             cmd: npm run dist:win
-          - os: macos-latest
+          - target: macos
+            os: ubuntu-latest
             cmd: npm run dist:mac
 
     steps:
@@ -44,7 +47,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: innsmouth-vigil-${{ matrix.os }}
+          name: innsmouth-vigil-${{ matrix.target }}
           path: |
             dist/*.AppImage
             dist/*.tar.gz
@@ -55,7 +58,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && !cancelled() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - name: Download all platform builds
