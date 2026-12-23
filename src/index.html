@@ -1,0 +1,2159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Innsmouth Vigil — A Cosmic Horror Vertical Slice</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    :root {
+      --ink: #e8dec8;
+      --muted: #9e9682;
+      --brass: #c9a15a;
+      --brass-dim: #735a30;
+      --bg: #070a0d;
+      --panel: rgba(8, 12, 16, 0.92);
+      --danger: #a83c32;
+      --eldritch: #5ea38c;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #0e1419 0%, #040608 100%);
+      overflow: hidden;
+    }
+
+    canvas#scene {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Subtle CRT/film grain vignette overlay */
+    #vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 42%, rgba(2, 4, 7, 0.72) 100%);
+      z-index: 2;
+      transition: background 0.6s ease;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 5;
+      pointer-events: none;
+      background: linear-gradient(to bottom, rgba(4, 7, 10, 0.78), transparent);
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+    #hud.visible { opacity: 1; }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(8, 12, 16, 0.72);
+      border: 1px solid rgba(201, 161, 90, 0.42);
+      padding: 6px 12px;
+      border-radius: 3px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.45);
+    }
+
+    .meter-label {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass);
+    }
+
+    .meter-bar {
+      width: 130px;
+      height: 8px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(201, 161, 90, 0.35);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #sanity-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #6ba38e, #c9a15a);
+      transition: width 0.5s ease, background 0.5s ease;
+    }
+
+    #sanity-pct {
+      font-size: 12px;
+      min-width: 34px;
+      text-align: right;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clue-pill {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: rgba(8, 12, 16, 0.72);
+      border: 1px solid rgba(201, 161, 90, 0.28);
+      padding: 6px 12px;
+      border-radius: 3px;
+    }
+    .clue-pill strong { color: var(--brass); font-weight: normal; }
+
+    .hud-btn {
+      background: rgba(8, 12, 16, 0.76);
+      border: 1px solid rgba(201, 161, 90, 0.38);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 11px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, color 0.2s;
+    }
+    .hud-btn:hover {
+      border-color: var(--brass);
+      background: rgba(201, 161, 90, 0.14);
+      color: #fff4dd;
+    }
+
+    /* Room toast / objective banner */
+    #toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      pointer-events: none;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: #d7ccb2;
+      background: rgba(6, 10, 14, 0.8);
+      border: 1px solid rgba(201, 161, 90, 0.3);
+      padding: 6px 16px;
+      border-radius: 3px;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      text-align: center;
+      max-width: 90vw;
+    }
+    #toast.visible { opacity: 1; }
+
+    /* Bottom Narrative / Dialogue Box */
+    #dialogue {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      width: min(760px, 92vw);
+      background: var(--panel);
+      border: 1px solid rgba(201, 161, 90, 0.55);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85), inset 0 0 28px rgba(201, 161, 90, 0.06);
+      border-radius: 4px;
+      padding: 18px 22px 16px;
+      z-index: 8;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #dialogue.open {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    #dialogue-title {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #dialogue-text {
+      font-size: 16px;
+      line-height: 1.62;
+      color: var(--ink);
+      min-height: 52px;
+      white-space: pre-wrap;
+    }
+
+    #dialogue-choices {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .choice-btn {
+      background: rgba(201, 161, 90, 0.08);
+      border: 1px solid rgba(201, 161, 90, 0.45);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      padding: 8px 14px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, transform 0.12s;
+    }
+    .choice-btn:hover {
+      background: rgba(201, 161, 90, 0.2);
+      border-color: var(--brass);
+      transform: translateY(-1px);
+    }
+    .choice-btn.eldritch {
+      border-color: rgba(94, 163, 140, 0.55);
+      color: #c8ebe0;
+    }
+    .choice-btn.eldritch:hover {
+      background: rgba(94, 163, 140, 0.18);
+      border-color: #7cc9b0;
+    }
+
+    #dialogue-hint {
+      margin-top: 10px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* Journal Modal */
+    #journal-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 4, 7, 0.78);
+      z-index: 12;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #journal-modal.open { display: flex; }
+
+    .journal-card {
+      width: min(640px, 92vw);
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #14120e;
+      border: 1px solid rgba(201, 161, 90, 0.55);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.9);
+      padding: 26px 28px;
+      border-radius: 4px;
+    }
+    .journal-card h2 {
+      font-size: 18px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass);
+      border-bottom: 1px solid rgba(201, 161, 90, 0.3);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .journal-entry {
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .journal-entry h3 {
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #d6ba80;
+      margin-bottom: 4px;
+    }
+    .journal-entry p {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #cfc6b2;
+    }
+    .journal-empty {
+      color: var(--muted);
+      font-style: italic;
+      font-size: 14.5px;
+    }
+
+    /* Title & Ending Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      background: radial-gradient(circle at 50% 42%, rgba(16, 28, 30, 0.88) 0%, rgba(4, 6, 8, 0.97) 75%);
+      transition: opacity 0.9s ease;
+    }
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin-bottom: 12px;
+      opacity: 0.9;
+    }
+
+    .overlay h1 {
+      font-size: clamp(32px, 5.8vw, 62px);
+      font-weight: normal;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #efe5cf;
+      text-shadow: 0 0 36px rgba(94, 163, 140, 0.25), 0 4px 20px rgba(0,0,0,0.9);
+      margin-bottom: 14px;
+    }
+
+    .overlay .sub {
+      max-width: 560px;
+      font-size: 16px;
+      line-height: 1.65;
+      color: #b7b09d;
+      font-style: italic;
+      margin-bottom: 30px;
+    }
+
+    .primary-btn {
+      background: rgba(201, 161, 90, 0.12);
+      border: 1px solid var(--brass);
+      color: #f4e8cd;
+      font-family: inherit;
+      font-size: 13px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      padding: 14px 34px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 0.25s, transform 0.2s, box-shadow 0.25s;
+      box-shadow: 0 0 28px rgba(201, 161, 90, 0.14);
+    }
+    .primary-btn:hover {
+      background: rgba(201, 161, 90, 0.28);
+      transform: translateY(-2px);
+      box-shadow: 0 0 38px rgba(201, 161, 90, 0.32);
+    }
+
+    .controls-hint {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 4;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(201, 190, 165, 0.56);
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 1s ease;
+    }
+    .controls-hint.faded { opacity: 0; }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="scene"></canvas>
+    <div id="vignette"></div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="meter-wrap">
+        <span class="meter-label">Sanity</span>
+        <div class="meter-bar"><div id="sanity-fill"></div></div>
+        <span id="sanity-pct">100%</span>
+      </div>
+      <div class="clue-pill">Clues: <strong id="clue-count">0</strong>/3</div>
+      <div class="clue-pill" id="item-pill" style="display:none;">Item: <strong id="item-name">—</strong></div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btn-journal" title="Open Journal (J)">Journal [J]</button>
+      <button class="hud-btn" id="btn-audio" title="Mute / Unmute (M)">Audio: On</button>
+      <button class="hud-btn" id="btn-fullscreen" title="Fullscreen (F)">Fullscreen</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- Dialogue / Inspection Box -->
+  <div id="dialogue" role="dialog" aria-live="polite">
+    <div id="dialogue-title">
+      <span id="dialogue-title-text">INSPECTION</span>
+      <span id="dialogue-sanity-tag" style="color:#8fd1bc;"></span>
+    </div>
+    <div id="dialogue-text"></div>
+    <div id="dialogue-choices"></div>
+    <div id="dialogue-hint">Click or press Space / E to continue</div>
+  </div>
+
+  <!-- Journal Modal -->
+  <div id="journal-modal">
+    <div class="journal-card">
+      <h2>
+        <span>Field Notes — Innsmouth</span>
+        <button class="hud-btn" id="btn-close-journal">Close [Esc]</button>
+      </h2>
+      <div id="journal-entries"></div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="eyebrow">Gilman House · Room 428 · November 1927</div>
+    <h1>Innsmouth Vigil</h1>
+    <p class="sub">
+      The foghorn moans beyond Devil Reef. Outside the bolted oak door, something drags its feet along the damp carpet.
+      Gather what clues remain—and find a way out before your mind breaks.
+    </p>
+    <button class="primary-btn" id="btn-start">Enter Room 428</button>
+    <div style="margin-top:24px; font-size:11px; letter-spacing:0.16em; text-transform:uppercase; color:rgba(190,180,155,0.5);">
+      A/D or Arrows to Move · Click to Walk &amp; Inspect · E to Interact · Headphones Recommended
+    </div>
+  </div>
+
+  <!-- Ending Overlay -->
+  <div id="ending-overlay" class="overlay hidden">
+    <div class="eyebrow" id="ending-eyebrow">Ending</div>
+    <h1 id="ending-title">—</h1>
+    <p class="sub" id="ending-text"></p>
+    <button class="primary-btn" id="btn-restart">Play Again</button>
+  </div>
+
+  <div class="controls-hint" id="controls-hint">
+    A / D or ← / → Move &nbsp;·&nbsp; Click Floor / Object &nbsp;·&nbsp; E Interact &nbsp;·&nbsp; J Journal &nbsp;·&nbsp; M Mute
+  </div>
+
+  <script>
+    // =========================================================================
+    // INNSMOUTH VIGIL — Self-contained 2D Cosmic Horror Vertical Slice
+    // Written in clean, commented JavaScript so beginners can read & tweak it.
+    // Inspired by H.P. Lovecraft's public-domain Mythos works (1920s–1930s).
+    // =========================================================================
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    // Offscreen canvas for dynamic lantern lighting mask
+    const lightCanvas = document.createElement("canvas");
+    const lightCtx = lightCanvas.getContext("2d");
+
+    // Virtual logical room dimensions (scaled crisply to any window size)
+    const WORLD_W = 1480;
+    const FLOOR_Y = 560;
+    const ROOM_H = 680;
+    const ROOM_LEFT = 70;
+    const ROOM_RIGHT = WORLD_W - 70;
+
+    // -------------------------------------------------------------------------
+    // GAME STATE (Tweak these numbers to experiment!)
+    // -------------------------------------------------------------------------
+    const state = {
+      started: false,
+      ended: false,
+      sanity: 100,          // 100 = steady, 0 = broken mind (Ending A)
+      displaySanity: 100,
+      time: 0,
+      cameraX: 0,
+      movedOnce: false,
+
+      // Player
+      playerX: 430,
+      playerDir: 1,         // 1 = right, -1 = left
+      targetX: null,
+      targetInteractId: null,
+      walkCycle: 0,
+      stepTimer: 0,
+
+      // Clues & progression
+      cluesFound: new Set(),
+      journal: [],
+      hasBrassKey: false,
+      hasCrowbar: false,
+      windowUnlatched: false,
+      idolStared: false,
+      portraitFlipped: false,
+      doorThreatLevel: 0,   // Rises as clues are found / sanity drops
+      doorKnockTimer: 7,
+      doorShake: 0,
+
+      // Weather & atmosphere
+      lightning: 0,
+      nextLightning: 5.5,
+      monsterSilhouette: 0, // Visible briefly during low-sanity lightning!
+      foghornTimer: 11,
+      heartbeatTimer: 0,
+      tickTimer: 0,
+      rain: [],
+      dust: [],
+
+      // UI
+      hoveredId: null,
+      dialogueOpen: false,
+      journalOpen: false,
+      muted: false,
+      toastTimer: 0,
+    };
+
+    // Generate rain & dust particles
+    for (let i = 0; i < 110; i++) {
+      state.rain.push({
+        x: Math.random(),
+        y: Math.random(),
+        len: 12 + Math.random() * 18,
+        speed: 1.4 + Math.random() * 0.9,
+      });
+    }
+    for (let i = 0; i < 42; i++) {
+      state.dust.push({
+        x: ROOM_LEFT + Math.random() * (ROOM_RIGHT - ROOM_LEFT),
+        y: 120 + Math.random() * (FLOOR_Y - 140),
+        r: 0.8 + Math.random() * 1.8,
+        vx: (Math.random() - 0.5) * 9,
+        vy: -2 - Math.random() * 5,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // INTERACTABLE HOTSPOTS IN ROOM 428
+    // -------------------------------------------------------------------------
+    const hotspots = [
+      { id: "door",     label: "Bolted Oak Door",     x: 175,  y: 410, w: 110, h: 280 },
+      { id: "clock",    label: "Grandfather Clock",   x: 355,  y: 390, w: 74,  h: 320 },
+      { id: "desk",     label: "Writing Desk",        x: 575,  y: 495, w: 160, h: 125 },
+      { id: "portrait", label: "Portrait of Devil Reef", x: 755, y: 270, w: 128, h: 118 },
+      { id: "window",   label: "Storm Window",        x: 965,  y: 320, w: 165, h: 300 },
+      { id: "bookcase", label: "Rotting Bookcase",    x: 1195, y: 380, w: 132, h: 330 },
+      { id: "idol",     label: "Soapstone Idol",      x: 1345, y: 470, w: 76,  h: 175 },
+    ];
+
+    // -------------------------------------------------------------------------
+    // PROCEDURAL WEB AUDIO ENGINE (No external audio files needed!)
+    // -------------------------------------------------------------------------
+    let audioCtx = null;
+    let rainGain = null;
+    let droneGain = null;
+    let droneOsc = null;
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+
+      // Continuous rain noise
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const out = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) out[i] = Math.random() * 2 - 1;
+
+      const rainSrc = audioCtx.createBufferSource();
+      rainSrc.buffer = noiseBuffer;
+      rainSrc.loop = true;
+
+      const rainFilter = audioCtx.createBiquadFilter();
+      rainFilter.type = "bandpass";
+      rainFilter.frequency.value = 1150;
+      rainFilter.Q.value = 0.7;
+
+      rainGain = audioCtx.createGain();
+      rainGain.gain.value = state.muted ? 0 : 0.055;
+
+      rainSrc.connect(rainFilter);
+      rainFilter.connect(rainGain);
+      rainGain.connect(audioCtx.destination);
+      rainSrc.start();
+
+      // Sub-bass eldritch drone (gets louder as sanity falls)
+      droneOsc = audioCtx.createOscillator();
+      droneOsc.type = "sawtooth";
+      droneOsc.frequency.value = 41.2; // Low E1
+
+      const droneFilter = audioCtx.createBiquadFilter();
+      droneFilter.type = "lowpass";
+      droneFilter.frequency.value = 110;
+
+      droneGain = audioCtx.createGain();
+      droneGain.gain.value = 0;
+
+      droneOsc.connect(droneFilter);
+      droneFilter.connect(droneGain);
+      droneGain.connect(audioCtx.destination);
+      droneOsc.start();
+    }
+
+    function playThunder() {
+      if (!audioCtx || state.muted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(68, now);
+      osc.frequency.exponentialRampToValueAtTime(24, now + 2.4);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 2.8);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 2.9);
+    }
+
+    function playFoghorn() {
+      if (!audioCtx || state.muted) return;
+      const now = audioCtx.currentTime;
+      const o1 = audioCtx.createOscillator();
+      const o2 = audioCtx.createOscillator();
+      const f = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+      o1.type = "sawtooth"; o1.frequency.value = 55;
+      o2.type = "sawtooth"; o2.frequency.value = 56.2;
+      f.type = "lowpass"; f.frequency.value = 170;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.065, now + 0.9);
+      g.gain.setValueAtTime(0.06, now + 2.4);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 4.4);
+      o1.connect(f); o2.connect(f); f.connect(g); g.connect(audioCtx.destination);
+      o1.start(now); o2.start(now);
+      o1.stop(now + 4.5); o2.stop(now + 4.5);
+    }
+
+    function playStep() {
+      if (!audioCtx || state.muted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(95 + Math.random() * 25, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+      g.gain.setValueAtTime(0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.12);
+    }
+
+    function playKnock(intensity = 1) {
+      if (!audioCtx || state.muted) return;
+      const now = audioCtx.currentTime;
+      for (let i = 0; i < 3; i++) {
+        const t = now + i * 0.23;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(74 + Math.random() * 14, t);
+        osc.frequency.exponentialRampToValueAtTime(30, t + 0.14);
+        g.gain.setValueAtTime(0.14 * intensity, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.2);
+      }
+    }
+
+    function playChime(freq = 220, duration = 0.65) {
+      if (!audioCtx || state.muted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + duration);
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + duration + 0.05);
+    }
+
+    function playTick() {
+      if (!audioCtx || state.muted) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(520, now);
+      g.gain.setValueAtTime(0.012, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.03);
+    }
+
+    function playHeartbeat() {
+      if (!audioCtx || state.muted) return;
+      const now = audioCtx.currentTime;
+      [0, 0.22].forEach((offset, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(idx === 0 ? 58 : 48, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.16);
+        g.gain.setValueAtTime(0.11, now + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.2);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now + offset); osc.stop(now + offset + 0.22);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // SANITY, CLUES & UI HELPERS
+    // -------------------------------------------------------------------------
+    const hud = document.getElementById("hud");
+    const sanityFill = document.getElementById("sanity-fill");
+    const sanityPct = document.getElementById("sanity-pct");
+    const clueCount = document.getElementById("clue-count");
+    const itemPill = document.getElementById("item-pill");
+    const itemName = document.getElementById("item-name");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg, duration = 4) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("visible");
+      state.toastTimer = duration;
+    }
+
+    function updateHud() {
+      const s = Math.max(0, Math.round(state.sanity));
+      sanityFill.style.width = s + "%";
+      sanityPct.textContent = s + "%";
+      if (s > 60) {
+        sanityFill.style.background = "linear-gradient(90deg, #5ea38c, #c9a15a)";
+      } else if (s > 30) {
+        sanityFill.style.background = "linear-gradient(90deg, #b87b3d, #c9a15a)";
+      } else {
+        sanityFill.style.background = "linear-gradient(90deg, #7d1f1f, #c9483b)";
+      }
+      clueCount.textContent = state.cluesFound.size;
+      if (state.hasCrowbar) {
+        itemPill.style.display = "block";
+        itemName.textContent = "Iron Crowbar";
+      } else if (state.hasBrassKey) {
+        itemPill.style.display = "block";
+        itemName.textContent = "Brass Key";
+      } else {
+        itemPill.style.display = "none";
+      }
+    }
+
+    function changeSanity(delta) {
+      state.sanity = Math.max(0, Math.min(100, state.sanity + delta));
+      updateHud();
+      if (delta < 0) playChime(140, 0.7);
+      if (state.sanity <= 0 && !state.ended) {
+        closeDialogue();
+        triggerEnding(
+          "madness",
+          "Ending I · The Deep Calls",
+          "The angles of Room 428 fold inward like wet paper. Your lantern burns cold sea-green, and the scratching stops—because the door is no longer between you and what waits in Innsmouth. You begin to walk toward the black surf, humming a hymn you have never heard."
+        );
+      }
+    }
+
+    function addJournal(id, title, body) {
+      if (state.journal.some(e => e.id === id)) return;
+      state.journal.push({ id, title, body });
+      if (["desk", "idol", "portrait"].includes(id)) {
+        state.cluesFound.add(id);
+        state.doorThreatLevel = Math.min(3, state.cluesFound.size);
+      }
+      updateHud();
+    }
+
+    function renderJournal() {
+      const box = document.getElementById("journal-entries");
+      if (state.journal.length === 0) {
+        box.innerHTML = `<p class="journal-empty">No entries recorded yet. Search Room 428 for clues.</p>`;
+        return;
+      }
+      box.innerHTML = state.journal.map(e => `
+        <div class="journal-entry">
+          <h3>${e.title}</h3>
+          <p>${e.body}</p>
+        </div>
+      `).join("");
+    }
+
+    function corruptText(str) {
+      if (state.sanity > 42) return str;
+      const chance = state.sanity < 20 ? 0.08 : 0.03;
+      const glyphs = "æøþ¤§†‡";
+      return str.split("").map(ch => {
+        if (ch !== " " && ch !== "\n" && Math.random() < chance) {
+          return glyphs[Math.floor(Math.random() * glyphs.length)];
+        }
+        return ch;
+      }).join("");
+    }
+
+    // -------------------------------------------------------------------------
+    // DIALOGUE / TYPEWRITER SYSTEM
+    // -------------------------------------------------------------------------
+    const dlg = document.getElementById("dialogue");
+    const dlgTitle = document.getElementById("dialogue-title-text");
+    const dlgSanityTag = document.getElementById("dialogue-sanity-tag");
+    const dlgText = document.getElementById("dialogue-text");
+    const dlgChoices = document.getElementById("dialogue-choices");
+    const dlgHint = document.getElementById("dialogue-hint");
+
+    let activeFullText = "";
+    let typeIdx = 0;
+    let typeTimer = 0;
+    let activeChoices = [];
+    let onDialogueClose = null;
+
+    function openDialogue(title, text, options = {}) {
+      state.dialogueOpen = true;
+      state.targetX = null;
+      state.targetInteractId = null;
+      dlgTitle.textContent = title;
+      dlgSanityTag.textContent = options.tag || "";
+      activeFullText = corruptText(text);
+      typeIdx = 0;
+      typeTimer = 0;
+      activeChoices = options.choices || [];
+      onDialogueClose = options.onClose || null;
+      dlgText.textContent = "";
+      dlgChoices.innerHTML = "";
+      dlgHint.style.display = "block";
+      dlgHint.textContent = "Click or press Space / E to skip";
+      dlg.classList.add("open");
+    }
+
+    function finishTyping() {
+      typeIdx = activeFullText.length;
+      dlgText.textContent = activeFullText;
+      if (activeChoices.length > 0) {
+        dlgHint.style.display = "none";
+        dlgChoices.innerHTML = "";
+        activeChoices.forEach(c => {
+          const btn = document.createElement("button");
+          btn.className = "choice-btn" + (c.eldritch ? " eldritch" : "");
+          btn.textContent = c.label;
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (c.action) c.action();
+            else closeDialogue();
+          });
+          dlgChoices.appendChild(btn);
+        });
+      } else {
+        dlgHint.textContent = "Click or press Space / E to close";
+      }
+    }
+
+    function closeDialogue() {
+      if (!state.dialogueOpen) return;
+      state.dialogueOpen = false;
+      dlg.classList.remove("open");
+      const cb = onDialogueClose;
+      onDialogueClose = null;
+      if (cb) cb();
+    }
+
+    dlg.addEventListener("click", (e) => {
+      if (e.target.classList.contains("choice-btn")) return;
+      if (typeIdx < activeFullText.length) finishTyping();
+      else if (activeChoices.length === 0) closeDialogue();
+    });
+
+    // -------------------------------------------------------------------------
+    // STORY INTERACTIONS (Rich Lovecraftian flavor + branching choices)
+    // -------------------------------------------------------------------------
+    function interact(id) {
+      if (state.dialogueOpen || state.journalOpen || state.ended) return;
+
+      if (id === "door") {
+        if (state.cluesFound.size < 2) {
+          openDialogue(
+            "Bolted Oak Door",
+            "You drove the heavy iron bolt home an hour ago after the clerk's unblinking stare followed you up the stairs.\n\nOutside, the hallway floorboard creaks softly—as though someone is standing very close to the keyhole, waiting."
+          );
+        } else {
+          playKnock(1.2);
+          state.doorShake = 0.7;
+          openDialogue(
+            "Bolted Oak Door",
+            "Three wet, heavy thuds shake dust from the doorframe.\n\n\"Open up, neighbor,\" a flat, croaking voice says from the hall. \"The tide is coming in. Nobody leaves the Gilman House tonight.\"",
+            {
+              tag: "-6 Sanity",
+              onClose: () => changeSanity(-6),
+            }
+          );
+        }
+        return;
+      }
+
+      if (id === "clock") {
+        openDialogue(
+          "Grandfather Clock",
+          state.sanity > 45
+            ? "The brass pendulum swings in dry, uneven gasps. The hands stopped at 11:47 PM—yet you can still hear it ticking inside the hollow mahogany chest."
+            : "The clock face is no longer numbered in Roman numerals. Every tick sounds like a knuckle tapping gently beneath wet stone."
+        );
+        return;
+      }
+
+      if (id === "desk") {
+        if (!state.hasBrassKey) {
+          openDialogue(
+            "Writing Desk · Waterlogged Ledger",
+            "A damp Miskatonic field ledger lies open beneath your lantern. In hurried graphite, the last tenant wrote:\n\n\"The painted harbor hides the latch. Take the brass key inside this drawer—and pry the storm window before the midnight knock. DO NOT STARE AT THE GREEN IDOL.\"",
+            {
+              tag: "Clue Found · +Brass Key",
+              choices: [
+                {
+                  label: "Take the brass key & record notes",
+                  action: () => {
+                    state.hasBrassKey = true;
+                    addJournal(
+                      "desk",
+                      "Waterlogged Ledger (Writing Desk)",
+                      "The previous guest warned that the way out lies behind the storm window—not the bolted door. Found a small tarnished brass key inside the drawer."
+                    );
+                    playChime(390, 0.4);
+                    updateHud();
+                    closeDialogue();
+                    showToast("Collected Brass Key. Check the Portrait and Bookcase.");
+                  }
+                }
+              ]
+            }
+          );
+        } else {
+          openDialogue(
+            "Writing Desk",
+            "The empty drawer smells of brine and old kelp. The candle stub beside the inkwell has melted into a crooked, staring face."
+          );
+        }
+        return;
+      }
+
+      if (id === "portrait") {
+        if (!state.portraitFlipped) {
+          openDialogue(
+            "Portrait of Devil Reef",
+            "A crooked oil painting shows Devil Reef glowing with a faint, sickly green tide under a swollen moon. As your lantern nears the frame, you notice the canvas hangs slightly away from the plaster.",
+            {
+              choices: [
+                {
+                  label: "Pull the frame aside",
+                  action: () => {
+                    state.portraitFlipped = true;
+                    addJournal(
+                      "portrait",
+                      "Hidden Note Behind Devil Reef",
+                      "Scratched into the plaster: \"The iron bar rests behind the crumbling volumes of the bookcase. Escape through the storm window onto the harbor roof.\""
+                    );
+                    playChime(310, 0.45);
+                    openDialogue(
+                      "Behind the Frame",
+                      "Scratched into the damp plaster is a frantic message:\n\n\"THE IRON BAR IS BEHIND THE BOOKCASE. Break the storm window latch and drop onto the alley roof.\"",
+                      { tag: "Clue Found · -4 Sanity", onClose: () => changeSanity(-4) }
+                    );
+                  }
+                },
+                {
+                  label: "Leave it alone",
+                  action: () => closeDialogue(),
+                }
+              ]
+            }
+          );
+        } else {
+          openDialogue(
+            "Portrait of Devil Reef",
+            state.sanity > 40
+              ? "The painted water ripples whenever lightning hits the window behind you."
+              : "Every black wave in the painting now looks like an eyelid slowly blinking open.",
+            {
+              tag: state.sanity <= 40 ? "-3 Sanity" : "",
+              onClose: () => { if (state.sanity <= 40) changeSanity(-3); }
+            }
+          );
+        }
+        return;
+      }
+
+      if (id === "bookcase") {
+        if (state.hasCrowbar) {
+          openDialogue(
+            "Rotting Bookcase",
+            "Only moldering nautical almanacs and an unmarked black ledger remain. The sea air is peeling their leather spines apart."
+          );
+          return;
+        }
+        if (state.hasBrassKey) {
+          openDialogue(
+            "Rotting Bookcase",
+            "Between sodden shipping manifests sits a narrow oak panel fitted with a tarnished brass lock.",
+            {
+              choices: [
+                {
+                  label: "Unlock it with the Brass Key",
+                  action: () => {
+                    state.hasCrowbar = true;
+                    playChime(520, 0.5);
+                    addJournal(
+                      "bookcase",
+                      "Iron Crowbar (Bookcase Panel)",
+                      "Used the brass key on the hidden compartment. Inside lay a heavy iron crowbar wrapped in oilcloth—strong enough to force the painted-shut storm window."
+                    );
+                    updateHud();
+                    openDialogue(
+                      "Hidden Compartment",
+                      "The brass key turns with a sharp clack. Wrapped in oiled canvas lies a short, rusted iron crowbar—heavy enough to force the storm window latch.",
+                      { tag: "Obtained Iron Crowbar" }
+                    );
+                  }
+                }
+              ]
+            }
+          );
+        } else {
+          openDialogue(
+            "Rotting Bookcase",
+            "Salt-stained volumes of Massachusetts harbor records lean crookedly on the shelves. Behind them, you spot a locked wooden panel with a small brass keyhole."
+          );
+        }
+        return;
+      }
+
+      if (id === "idol") {
+        if (!state.idolStared) {
+          openDialogue(
+            "Green Soapstone Idol",
+            "Resting on a cracked linen cloth is a hand-carved statuette of impossible geometry: part octopus, part dragon, part bloated human caricature, squatting atop a slab of strange characters.\n\nIt feels impossibly cold—yet your pulse echoes from inside the stone.",
+            {
+              tag: "Forbidden Relic",
+              choices: [
+                {
+                  label: "Study the carved glyphs closely",
+                  eldritch: true,
+                  action: () => {
+                    state.idolStared = true;
+                    addJournal(
+                      "idol",
+                      "Soapstone Idol (Carved Relief)",
+                      "The base bears four jagged syllables: \"Ph'nglui mglw'nafh...\" For a dizzying second I smelled deep abyssal mud and saw towers rising where the Atlantic should be."
+                    );
+                    state.monsterSilhouette = 3.2;
+                    state.lightning = 0.85;
+                    playThunder();
+                    openDialogue(
+                      "A Vision of R'lyeh",
+                      "\"Ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn...\"\n\nFor a heartbeat, the walls vanish. Colossal, wet-green masonry towers above you under a starless sea—then snaps back to Room 428. You stagger, breathless.",
+                      { tag: "-26 Sanity", onClose: () => changeSanity(-26) }
+                    );
+                  }
+                },
+                {
+                  label: "Cover it and step back",
+                  action: () => {
+                    addJournal(
+                      "idol",
+                      "Soapstone Idol (Covered)",
+                      "A hideous little carving of winged octopus-like form. I covered it with a handkerchief rather than look too long."
+                    );
+                    state.idolStared = true;
+                    openDialogue(
+                      "Soapstone Idol",
+                      "You drape a frayed handkerchief over the figure. Even hidden, its silhouette seems wrong beneath the cloth.",
+                      { tag: "-8 Sanity", onClose: () => changeSanity(-8) }
+                    );
+                  }
+                }
+              ]
+            }
+          );
+        } else {
+          openDialogue(
+            "Green Soapstone Idol",
+            "You hear a faint, wet vibration humming from beneath the cloth. Better not touch it again.",
+            {
+              tag: "-5 Sanity",
+              onClose: () => changeSanity(-5),
+            }
+          );
+        }
+        return;
+      }
+
+      if (id === "window") {
+        if (state.hasCrowbar) {
+          openDialogue(
+            "Storm Window",
+            "Black rain lashes the warped panes. Beyond the glass, the narrow fire-escape ledge leads down toward the wet cobblestones—and the distant highway back to Arkham.",
+            {
+              choices: [
+                {
+                  label: "Pry the window open with the crowbar & escape",
+                  eldritch: true,
+                  action: () => {
+                    playChime(440, 0.7);
+                    closeDialogue();
+                    triggerEnding(
+                      "escape",
+                      "Ending II · Escape to Arkham",
+                      "The iron bar bites into the painted sill and snaps the rusted latch free. Cold salt wind tears into Room 428 just as the oak door shudders off its upper hinge.\n\nYou drop onto the glistening slate roof and run without looking back toward the glowing fog beyond Devil Reef. By dawn, the bus for Arkham pulls away—leaving Innsmouth behind in the gray tide."
+                    );
+                  }
+                },
+                {
+                  label: "Stay a moment longer",
+                  action: () => closeDialogue(),
+                }
+              ]
+            }
+          );
+        } else {
+          state.lightning = Math.max(state.lightning, 0.7);
+          state.monsterSilhouette = Math.max(state.monsterSilhouette, 1.4);
+          playThunder();
+          openDialogue(
+            "Storm Window",
+            "The sash is swollen and painted shut—your bare hands can't budge it. Outside, a flash of lightning silhouettes Devil Reef... and something far taller than a lighthouse turning slowly toward the shore.",
+            {
+              tag: "Need a tool · -5 Sanity",
+              onClose: () => changeSanity(-5),
+            }
+          );
+        }
+      }
+    }
+
+    function triggerEnding(kind, title, text) {
+      state.ended = true;
+      const overlay = document.getElementById("ending-overlay");
+      document.getElementById("ending-eyebrow").textContent =
+        kind === "escape" ? "Survived · Clues Found: " + state.cluesFound.size + "/3" : "Sanity Broken";
+      document.getElementById("ending-title").textContent = title;
+      document.getElementById("ending-text").textContent = text;
+      overlay.classList.remove("hidden");
+    }
+
+    function resetGame() {
+      state.ended = false;
+      state.sanity = 100;
+      state.displaySanity = 100;
+      state.playerX = 430;
+      state.playerDir = 1;
+      state.targetX = null;
+      state.targetInteractId = null;
+      state.cluesFound.clear();
+      state.journal = [];
+      state.hasBrassKey = false;
+      state.hasCrowbar = false;
+      state.windowUnlatched = false;
+      state.idolStared = false;
+      state.portraitFlipped = false;
+      state.doorThreatLevel = 0;
+      state.doorKnockTimer = 8;
+      state.doorShake = 0;
+      state.monsterSilhouette = 0;
+      state.dialogueOpen = false;
+      state.journalOpen = false;
+      dlg.classList.remove("open");
+      document.getElementById("journal-modal").classList.remove("open");
+      document.getElementById("ending-overlay").classList.add("hidden");
+      updateHud();
+      showToast("Find a way out of Room 428 before dawn.", 4.5);
+    }
+
+    // -------------------------------------------------------------------------
+    // INPUT HANDLING (Keyboard + Click to Walk/Interact)
+    // -------------------------------------------------------------------------
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+
+      if (!state.started) {
+        if (k === "enter" || k === " ") startGame();
+        return;
+      }
+
+      if (k === "m") toggleMute();
+      if (k === "f") toggleFullscreen();
+
+      if (k === "j") {
+        if (!state.ended && !state.dialogueOpen) toggleJournal();
+        return;
+      }
+      if (k === "escape" && state.journalOpen) {
+        toggleJournal(false);
+        return;
+      }
+
+      if (state.dialogueOpen) {
+        if (k === " " || k === "e" || k === "enter") {
+          e.preventDefault();
+          if (typeIdx < activeFullText.length) finishTyping();
+          else if (activeChoices.length === 0) closeDialogue();
+        }
+        return;
+      }
+
+      if (k === "e" || k === " ") {
+        const nearest = getNearestHotspot(115);
+        if (nearest) interact(nearest.id);
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    function screenToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = (clientX - rect.left) / rect.width;
+      const sy = (clientY - rect.top) / rect.height;
+      const view = getViewTransform();
+      return {
+        x: (sx * canvas.width - view.offsetX) / view.scale + state.cameraX,
+        y: (sy * canvas.height - view.offsetY) / view.scale,
+      };
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      if (!state.started || state.dialogueOpen || state.journalOpen) {
+        state.hoveredId = null;
+        return;
+      }
+      const p = screenToWorld(e.clientX, e.clientY);
+      const hit = hotspots.find(h =>
+        p.x >= h.x - h.w / 2 && p.x <= h.x + h.w / 2 &&
+        p.y >= h.y - h.h / 2 && p.y <= h.y + h.h / 2
+      );
+      state.hoveredId = hit ? hit.id : null;
+      canvas.style.cursor = hit ? "pointer" : "default";
+    });
+
+    canvas.addEventListener("click", (e) => {
+      if (!state.started || state.dialogueOpen || state.journalOpen || state.ended) return;
+      initAudio();
+      const p = screenToWorld(e.clientX, e.clientY);
+      const hit = hotspots.find(h =>
+        p.x >= h.x - h.w / 2 && p.x <= h.x + h.w / 2 &&
+        p.y >= h.y - h.h / 2 && p.y <= h.y + h.h / 2
+      );
+      if (hit) {
+        if (Math.abs(state.playerX - hit.x) <= 95) {
+          interact(hit.id);
+        } else {
+          state.targetX = Math.max(ROOM_LEFT + 55, Math.min(ROOM_RIGHT - 55, hit.x));
+          state.targetInteractId = hit.id;
+        }
+      } else {
+        state.targetX = Math.max(ROOM_LEFT + 55, Math.min(ROOM_RIGHT - 55, p.x));
+        state.targetInteractId = null;
+      }
+    });
+
+    // Buttons
+    function startGame() {
+      initAudio();
+      state.started = true;
+      document.getElementById("title-overlay").classList.add("hidden");
+      hud.classList.add("visible");
+      playFoghorn();
+      updateHud();
+      showToast("Investigate the room. Press E or click highlighted objects.", 5);
+    }
+
+    function toggleJournal(force) {
+      state.journalOpen = typeof force === "boolean" ? force : !state.journalOpen;
+      const modal = document.getElementById("journal-modal");
+      if (state.journalOpen) {
+        renderJournal();
+        modal.classList.add("open");
+      } else {
+        modal.classList.remove("open");
+      }
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      document.getElementById("btn-audio").textContent = state.muted ? "Audio: Off" : "Audio: On";
+      if (rainGain) rainGain.gain.value = state.muted ? 0 : 0.055;
+      if (droneGain && state.muted) droneGain.gain.value = 0;
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    document.getElementById("btn-start").addEventListener("click", startGame);
+    document.getElementById("btn-restart").addEventListener("click", resetGame);
+    document.getElementById("btn-journal").addEventListener("click", () => toggleJournal());
+    document.getElementById("btn-close-journal").addEventListener("click", () => toggleJournal(false));
+    document.getElementById("btn-audio").addEventListener("click", toggleMute);
+    document.getElementById("btn-fullscreen").addEventListener("click", toggleFullscreen);
+
+    // -------------------------------------------------------------------------
+    // HELPERS
+    // -------------------------------------------------------------------------
+    function getNearestHotspot(maxDist = 110) {
+      let best = null;
+      let bestDist = maxDist;
+      for (const h of hotspots) {
+        const d = Math.abs(state.playerX - h.x);
+        if (d < bestDist) {
+          bestDist = d;
+          best = h;
+        }
+      }
+      return best;
+    }
+
+    function getViewTransform() {
+      // Scale virtual height ROOM_H cleanly to viewport
+      const scale = Math.max(canvas.height / ROOM_H, canvas.width / WORLD_W);
+      const viewW = canvas.width / scale;
+      const offsetY = (canvas.height - ROOM_H * scale) * 0.5;
+      const offsetX = 0;
+      return { scale, viewW, offsetX, offsetY };
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      lightCanvas.width = Math.floor(canvas.width * 0.5);
+      lightCanvas.height = Math.floor(canvas.height * 0.5);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // -------------------------------------------------------------------------
+    // UPDATE LOOP
+    // -------------------------------------------------------------------------
+    function update(dt) {
+      state.time += dt;
+      state.displaySanity += (state.sanity - state.displaySanity) * Math.min(1, dt * 4);
+
+      if (state.toastTimer > 0) {
+        state.toastTimer -= dt;
+        if (state.toastTimer <= 0) toastEl.classList.remove("visible");
+      }
+
+      // Typewriter update
+      if (state.dialogueOpen && typeIdx < activeFullText.length) {
+        typeTimer += dt;
+        const charsPerSec = 58;
+        while (typeTimer >= 1 / charsPerSec && typeIdx < activeFullText.length) {
+          typeTimer -= 1 / charsPerSec;
+          typeIdx++;
+        }
+        dlgText.textContent = activeFullText.slice(0, typeIdx);
+        if (typeIdx >= activeFullText.length) finishTyping();
+      }
+
+      // Ambient lightning & distant sea shape
+      state.lightning = Math.max(0, state.lightning - dt * 1.45);
+      state.monsterSilhouette = Math.max(0, state.monsterSilhouette - dt * 0.8);
+      state.nextLightning -= dt;
+      if (state.nextLightning <= 0) {
+        state.lightning = 0.55 + Math.random() * 0.45;
+        state.nextLightning = 6.5 + Math.random() * 11;
+        if (state.sanity < 65 || Math.random() < 0.35) {
+          state.monsterSilhouette = 1.1;
+        }
+        if (state.started) playThunder();
+      }
+
+      // Foghorn
+      state.foghornTimer -= dt;
+      if (state.foghornTimer <= 0) {
+        state.foghornTimer = 18 + Math.random() * 14;
+        if (state.started) playFoghorn();
+      }
+
+      // Ambient clock tick
+      state.tickTimer -= dt;
+      if (state.tickTimer <= 0) {
+        state.tickTimer = 1.05;
+        if (state.started && Math.abs(state.playerX - 355) < 260) playTick();
+      }
+
+      // Door shake & periodic knocking tension
+      state.doorShake = Math.max(0, state.doorShake - dt * 1.8);
+      if (state.started && !state.ended && state.doorThreatLevel >= 2) {
+        state.doorKnockTimer -= dt;
+        if (state.doorKnockTimer <= 0) {
+          state.doorKnockTimer = 14 + Math.random() * 8 - state.doorThreatLevel * 2;
+          state.doorShake = 0.55;
+          playKnock(0.65);
+        }
+      }
+
+      // Sanity-linked eldritch drone & heartbeat
+      if (droneGain && !state.muted && state.started) {
+        const dread = Math.max(0, (80 - state.sanity) / 80);
+        droneGain.gain.value = dread * 0.048;
+      }
+      if (state.started && !state.ended && state.sanity < 42) {
+        state.heartbeatTimer -= dt;
+        if (state.heartbeatTimer <= 0) {
+          state.heartbeatTimer = 0.72 + (state.sanity / 42) * 0.55;
+          playHeartbeat();
+        }
+      }
+
+      // Dust motes
+      for (const d of state.dust) {
+        d.x += (d.vx + Math.sin(state.time + d.phase) * 4) * dt;
+        d.y += d.vy * dt;
+        if (d.y < 110) d.y = FLOOR_Y - 12;
+        if (d.x < ROOM_LEFT) d.x = ROOM_RIGHT;
+        if (d.x > ROOM_RIGHT) d.x = ROOM_LEFT;
+      }
+
+      // Rain streaks
+      for (const r of state.rain) {
+        r.y += r.speed * dt;
+        r.x -= r.speed * 0.22 * dt;
+        if (r.y > 1.1) { r.y = -0.1; r.x = Math.random() * 1.25; }
+        if (r.x < -0.1) { r.x = 1.1; }
+      }
+
+      // Player movement
+      if (state.started && !state.dialogueOpen && !state.journalOpen && !state.ended) {
+        let move = 0;
+        if (keys["a"] || keys["arrowleft"]) move -= 1;
+        if (keys["d"] || keys["arrowright"]) move += 1;
+
+        if (move !== 0) {
+          state.targetX = null;
+          state.targetInteractId = null;
+        } else if (state.targetX !== null) {
+          const diff = state.targetX - state.playerX;
+          if (Math.abs(diff) <= 8) {
+            state.targetX = null;
+            if (state.targetInteractId) {
+              const id = state.targetInteractId;
+              state.targetInteractId = null;
+              interact(id);
+            }
+          } else {
+            move = Math.sign(diff);
+          }
+        }
+
+        if (move !== 0) {
+          if (!state.movedOnce) {
+            state.movedOnce = true;
+            document.getElementById("controls-hint").classList.add("faded");
+          }
+          const speed = 225;
+          state.playerX += move * speed * dt;
+          state.playerX = Math.max(ROOM_LEFT + 55, Math.min(ROOM_RIGHT - 55, state.playerX));
+          state.playerDir = move;
+          state.walkCycle += dt * 7.5;
+          state.stepTimer -= dt;
+          if (state.stepTimer <= 0) {
+            state.stepTimer = 0.42;
+            playStep();
+          }
+        }
+      }
+
+      // Smooth camera tracking
+      const view = getViewTransform();
+      const desiredCam = state.playerX - view.viewW * 0.5;
+      const maxCam = Math.max(0, WORLD_W - view.viewW);
+      const clampedCam = Math.max(0, Math.min(maxCam, desiredCam));
+      state.cameraX += (clampedCam - state.cameraX) * Math.min(1, dt * 6);
+    }
+
+    // -------------------------------------------------------------------------
+    // RENDERING — Moody Illustrated 2D Innsmouth Room + Dynamic Lantern Mask
+    // -------------------------------------------------------------------------
+    function drawRoom() {
+      const dread = Math.max(0, (100 - state.displaySanity) / 100);
+      const breatheX = Math.sin(state.time * 1.1) * dread * 7;
+      const breatheSkew = Math.sin(state.time * 0.7) * dread * 0.018;
+
+      ctx.save();
+      if (dread > 0.05) {
+        ctx.translate(WORLD_W * 0.5 + breatheX, ROOM_H * 0.5);
+        ctx.transform(1, breatheSkew, breatheSkew * 0.5, 1 + Math.sin(state.time * 0.9) * dread * 0.012, 0, 0);
+        ctx.translate(-WORLD_W * 0.5, -ROOM_H * 0.5);
+      }
+
+      // Back wall base gradient
+      const wallGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+      wallGrad.addColorStop(0, "#121a1f");
+      wallGrad.addColorStop(0.55, "#192425");
+      wallGrad.addColorStop(1, "#121819");
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(0, 0, WORLD_W, FLOOR_Y);
+
+      // Vertical faded Victorian damask wallpaper stripes
+      for (let x = ROOM_LEFT; x < ROOM_RIGHT; x += 38) {
+        ctx.fillStyle = (Math.floor(x / 38) % 2 === 0)
+          ? "rgba(84, 108, 96, 0.09)"
+          : "rgba(10, 14, 14, 0.14)";
+        ctx.fillRect(x, 60, 18, FLOOR_Y - 125);
+      }
+
+      // Ceiling molding & beams
+      ctx.fillStyle = "#0e1112";
+      ctx.fillRect(0, 0, WORLD_W, 68);
+      ctx.fillStyle = "#262118";
+      ctx.fillRect(ROOM_LEFT - 10, 62, ROOM_RIGHT - ROOM_LEFT + 20, 12);
+
+      // Wainscoting lower wall panels
+      ctx.fillStyle = "#1b1812";
+      ctx.fillRect(ROOM_LEFT, FLOOR_Y - 115, ROOM_RIGHT - ROOM_LEFT, 115);
+      ctx.fillStyle = "#2b2419";
+      ctx.fillRect(ROOM_LEFT, FLOOR_Y - 118, ROOM_RIGHT - ROOM_LEFT, 8);
+      for (let x = ROOM_LEFT + 14; x < ROOM_RIGHT - 40; x += 96) {
+        ctx.strokeStyle = "rgba(8, 7, 5, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, FLOOR_Y - 100, 76, 82);
+        ctx.strokeStyle = "rgba(110, 92, 60, 0.16)";
+        ctx.strokeRect(x + 2, FLOOR_Y - 98, 72, 78);
+      }
+
+      // Warped oak floorboards
+      const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, ROOM_H);
+      floorGrad.addColorStop(0, "#1c1711");
+      floorGrad.addColorStop(1, "#0a0907");
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, FLOOR_Y, WORLD_W, ROOM_H - FLOOR_Y);
+
+      ctx.strokeStyle = "rgba(0,0,0,0.55)";
+      ctx.lineWidth = 2;
+      for (let y = FLOOR_Y + 20; y < ROOM_H; y += 22) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(WORLD_W, y);
+        ctx.stroke();
+      }
+      // Subtle floorboard seam perspective lines
+      ctx.strokeStyle = "rgba(0,0,0,0.3)";
+      for (let x = 0; x < WORLD_W; x += 120) {
+        ctx.beginPath();
+        ctx.moveTo(x, FLOOR_Y);
+        ctx.lineTo(x + (x - WORLD_W * 0.5) * 0.28, ROOM_H);
+        ctx.stroke();
+      }
+
+      // Faded Persian rug in center
+      ctx.fillStyle = "rgba(74, 30, 28, 0.52)";
+      ctx.fillRect(470, FLOOR_Y + 12, 460, 78);
+      ctx.strokeStyle = "rgba(166, 128, 72, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(482, FLOOR_Y + 20, 436, 62);
+
+      // Subtle damp water stains
+      ctx.fillStyle = "rgba(12, 24, 20, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(275, 190, 56, 74, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(1065, 165, 68, 52, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Side walls
+      ctx.fillStyle = "#0a0d0f";
+      ctx.fillRect(0, 0, ROOM_LEFT, ROOM_H);
+      ctx.fillRect(ROOM_RIGHT, 0, WORLD_W - ROOM_RIGHT, ROOM_H);
+
+      // Draw each major prop
+      drawDoor();
+      drawClock();
+      drawDesk();
+      drawPortrait();
+      drawWindow();
+      drawBookcase();
+      drawIdolTable();
+
+      ctx.restore();
+    }
+
+    function drawDoor() {
+      const shake = state.doorShake > 0 ? Math.sin(state.time * 55) * state.doorShake * 5 : 0;
+      const x = 122 + shake, y = 265, w = 106, h = FLOOR_Y - 265;
+      // Frame
+      ctx.fillStyle = "#261d14";
+      ctx.fillRect(x - 12, y - 14, w + 24, h + 14);
+      // Door body
+      ctx.fillStyle = "#312318";
+      ctx.fillRect(x, y, w, h);
+      // Recessed panels
+      ctx.strokeStyle = "#19120c";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 14, y + 18, w - 28, 92);
+      ctx.strokeRect(x + 14, y + 132, w - 28, 128);
+      // Transom window above door (creepy amber crack!)
+      ctx.fillStyle = state.doorThreatLevel >= 2 ? "rgba(110, 145, 120, 0.28)" : "rgba(40, 55, 58, 0.35)";
+      ctx.fillRect(x + 6, y - 44, w - 12, 26);
+      // Brass doorknob & bolted slide latch
+      ctx.fillStyle = "#c9a15a";
+      ctx.beginPath(); ctx.arc(x + w - 18, y + 150, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#4d5256";
+      ctx.fillRect(x + w - 34, y + 122, 40, 7);
+    }
+
+    function drawClock() {
+      const x = 324, y = 215, w = 62, h = FLOOR_Y - 215;
+      ctx.fillStyle = "#291f16";
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = "#3b2c1d";
+      ctx.fillRect(x - 5, y - 10, w + 10, 16);
+      ctx.fillRect(x - 4, y + 72, w + 8, 8);
+      // Clock dial
+      ctx.fillStyle = "#cfc3a6";
+      ctx.beginPath(); ctx.arc(x + w / 2, y + 38, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#6b5431"; ctx.lineWidth = 2; ctx.stroke();
+      // Hands stopped at 11:47
+      ctx.strokeStyle = "#1b1814"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + w / 2, y + 38); ctx.lineTo(x + w / 2 - 4, y + 23); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + w / 2, y + 38); ctx.lineTo(x + w / 2 - 14, y + 46); ctx.stroke();
+      // Glass pendulum cabinet
+      ctx.fillStyle = "rgba(8, 10, 12, 0.78)";
+      ctx.fillRect(x + 12, y + 92, w - 24, 155);
+      const swing = Math.sin(state.time * 2.95) * 10;
+      ctx.strokeStyle = "#8a6e3e"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y + 96);
+      ctx.lineTo(x + w / 2 + swing, y + 215);
+      ctx.stroke();
+      ctx.fillStyle = "#c9a15a";
+      ctx.beginPath(); ctx.arc(x + w / 2 + swing, y + 218, 9, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawDesk() {
+      const x = 495, y = 450, w = 160, h = FLOOR_Y - 450;
+      // Legs
+      ctx.fillStyle = "#261c13";
+      ctx.fillRect(x + 8, y + 18, 14, h - 18);
+      ctx.fillRect(x + w - 22, y + 18, 14, h - 18);
+      // Drawer block
+      ctx.fillStyle = "#332519";
+      ctx.fillRect(x + 16, y + 14, w - 32, 34);
+      ctx.fillStyle = "#c9a15a";
+      ctx.fillRect(x + w / 2 - 10, y + 28, 20, 4);
+      // Desktop
+      ctx.fillStyle = "#3e2d1e";
+      ctx.fillRect(x - 6, y, w + 12, 14);
+      // Open waterlogged journal
+      ctx.fillStyle = "#cec09d";
+      ctx.beginPath();
+      ctx.moveTo(x + 34, y);
+      ctx.lineTo(x + 88, y - 5);
+      ctx.lineTo(x + 98, y + 2);
+      ctx.lineTo(x + 42, y + 4);
+      ctx.closePath();
+      ctx.fill();
+      // Inkwell & quill
+      ctx.fillStyle = "#182024";
+      ctx.fillRect(x + 118, y - 12, 12, 12);
+      ctx.strokeStyle = "#dfd7c4"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(x + 124, y - 10); ctx.lineTo(x + 136, y - 34); ctx.stroke();
+      // Small brass candle stub
+      ctx.fillStyle = "#d9c8a0";
+      ctx.fillRect(x + 14, y - 18, 9, 18);
+      const flick = Math.sin(state.time * 14) * 1.5;
+      ctx.fillStyle = "rgba(255, 198, 102, 0.9)";
+      ctx.beginPath();
+      ctx.ellipse(x + 18.5, y - 24 + flick * 0.4, 3.5, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawPortrait() {
+      const cx = 755, cy = 270;
+      const tilt = state.portraitFlipped ? 0.19 : -0.05;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+      // Frame
+      ctx.fillStyle = "#4d3a1f";
+      ctx.fillRect(-64, -58, 128, 116);
+      ctx.strokeStyle = "#8a6d3b";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-60, -54, 120, 108);
+      // Painting canvas: Devil Reef
+      const sky = ctx.createLinearGradient(0, -48, 0, 48);
+      sky.addColorStop(0, "#102024");
+      sky.addColorStop(0.58, "#1e3d3a");
+      sky.addColorStop(1, "#0a1618");
+      ctx.fillStyle = sky;
+      ctx.fillRect(-52, -46, 104, 92);
+      // Sickly moon
+      ctx.fillStyle = "rgba(200, 224, 195, 0.72)";
+      ctx.beginPath(); ctx.arc(24, -22, 11, 0, Math.PI * 2); ctx.fill();
+      // Jagged reef silhouette
+      ctx.fillStyle = "#081111";
+      ctx.beginPath();
+      ctx.moveTo(-52, 46);
+      ctx.lineTo(-52, 14);
+      ctx.lineTo(-28, 8);
+      ctx.lineTo(-10, -14);
+      ctx.lineTo(14, 10);
+      ctx.lineTo(36, 4);
+      ctx.lineTo(52, 16);
+      ctx.lineTo(52, 46);
+      ctx.closePath();
+      ctx.fill();
+      // At low sanity, subtle glowing eyes appear in the reef
+      if (state.displaySanity < 55) {
+        const a = Math.min(0.85, (55 - state.displaySanity) / 40);
+        ctx.fillStyle = `rgba(130, 230, 190, ${a})`;
+        ctx.beginPath(); ctx.arc(-14, -4, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-6, -4, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawWindow() {
+      const x = 885, y = 162, w = 160, h = 295;
+      // Outside stormy sky
+      const flash = state.lightning;
+      const sky = ctx.createLinearGradient(x, y, x, y + h);
+      sky.addColorStop(0, flash > 0.2 ? `rgba(155, 195, 200, ${0.45 + flash * 0.4})` : "#0b141a");
+      sky.addColorStop(0.7, flash > 0.2 ? `rgba(92, 140, 138, ${0.4 + flash * 0.35})` : "#13262b");
+      sky.addColorStop(1, "#081114");
+      ctx.fillStyle = sky;
+      ctx.fillRect(x, y, w, h);
+
+      // Distant Atlantic & Devil Reef silhouette
+      ctx.fillStyle = "#060c0f";
+      ctx.fillRect(x, y + 205, w, h - 205);
+      ctx.beginPath();
+      ctx.moveTo(x + 25, y + 210);
+      ctx.lineTo(x + 56, y + 178);
+      ctx.lineTo(x + 88, y + 205);
+      ctx.closePath();
+      ctx.fill();
+
+      // Colossal eldritch silhouette revealed during lightning / low sanity!
+      if (state.monsterSilhouette > 0.05 && flash > 0.1) {
+        const alpha = Math.min(0.88, state.monsterSilhouette * flash);
+        ctx.fillStyle = `rgba(3, 8, 9, ${alpha})`;
+        const mx = x + 102, my = y + 208;
+        ctx.beginPath();
+        ctx.moveTo(mx - 22, my);
+        ctx.lineTo(mx - 16, my - 98);
+        ctx.lineTo(mx - 40, my - 135);
+        ctx.lineTo(mx - 10, my - 120);
+        ctx.lineTo(mx, my - 142);
+        ctx.lineTo(mx + 12, my - 120);
+        ctx.lineTo(mx + 42, my - 138);
+        ctx.lineTo(mx + 18, my - 94);
+        ctx.lineTo(mx + 26, my);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Rain streaks clipped to window
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.strokeStyle = flash > 0.2 ? "rgba(215, 240, 242, 0.55)" : "rgba(155, 185, 195, 0.28)";
+      ctx.lineWidth = 1.2;
+      for (const r of state.rain) {
+        const rx = x + r.x * w;
+        const ry = y + r.y * h;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - r.len * 0.24, ry + r.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Mullion panes & weathered wood frame
+      ctx.strokeStyle = "#262119";
+      ctx.lineWidth = 12;
+      ctx.strokeRect(x, y, w, h);
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h);
+      ctx.moveTo(x, y + h * 0.42); ctx.lineTo(x + w, y + h * 0.42);
+      ctx.moveTo(x, y + h * 0.72); ctx.lineTo(x + w, y + h * 0.72);
+      ctx.stroke();
+
+      // Heavy curtains flanking the window
+      ctx.fillStyle = "#1d2725";
+      ctx.fillRect(x - 28, y - 14, 34, h + 38);
+      ctx.fillRect(x + w - 6, y - 14, 34, h + 38);
+      ctx.fillStyle = "#3a2e1e";
+      ctx.fillRect(x - 36, y - 18, w + 72, 12);
+      // Sill
+      ctx.fillStyle = "#382c20";
+      ctx.fillRect(x - 16, y + h + 2, w + 32, 14);
+    }
+
+    function drawBookcase() {
+      const x = 1130, y = 205, w = 132, h = FLOOR_Y - 205;
+      ctx.fillStyle = "#251c14";
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = "#120d09";
+      ctx.fillRect(x + 10, y + 16, w - 20, h - 26);
+
+      const colors = ["#3b201b", "#1c2e28", "#3a3120", "#222436", "#422c1f"];
+      for (let shelf = 0; shelf < 4; shelf++) {
+        const sy = y + 72 + shelf * 76;
+        ctx.fillStyle = "#352619";
+        ctx.fillRect(x + 8, sy, w - 16, 8);
+        let bx = x + 14;
+        let idx = shelf * 5;
+        while (bx < x + w - 26) {
+          const bw = 11 + ((idx * 7) % 8);
+          const bh = 38 + ((idx * 11) % 20);
+          ctx.fillStyle = colors[idx % colors.length];
+          ctx.fillRect(bx, sy - bh, bw, bh);
+          bx += bw + 3;
+          idx++;
+        }
+      }
+      // Subtle brass gleam if player has key & not unlocked yet
+      if (state.hasBrassKey && !state.hasCrowbar) {
+        const pulse = 0.55 + Math.sin(state.time * 5) * 0.35;
+        ctx.fillStyle = `rgba(225, 190, 108, ${pulse})`;
+        ctx.beginPath(); ctx.arc(x + 106, y + 298, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawIdolTable() {
+      const x = 1308, y = 455, w = 74, h = FLOOR_Y - 455;
+      // Small side table
+      ctx.fillStyle = "#281e15";
+      ctx.fillRect(x + 8, y + 12, 10, h - 12);
+      ctx.fillRect(x + w - 18, y + 12, 10, h - 12);
+      ctx.fillStyle = "#39291b";
+      ctx.fillRect(x, y, w, 12);
+
+      // Green soapstone idol silhouette
+      const cx = x + w / 2, iy = y;
+      ctx.save();
+      if (!state.idolStared) {
+        // Faint eerie sea-green aura
+        const glow = 0.14 + Math.sin(state.time * 2.4) * 0.06;
+        const g = ctx.createRadialGradient(cx, iy - 28, 4, cx, iy - 28, 46);
+        g.addColorStop(0, `rgba(94, 185, 148, ${glow})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, iy - 28, 46, 0, Math.PI * 2); ctx.fill();
+
+        // Pedestal
+        ctx.fillStyle = "#23362f";
+        ctx.fillRect(cx - 16, iy - 12, 32, 12);
+        // Squatted Cthulhu-esque figure
+        ctx.fillStyle = "#3f6e5c";
+        ctx.beginPath();
+        ctx.ellipse(cx, iy - 26, 12, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Wings
+        ctx.fillStyle = "#2a4a3f";
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, iy - 34); ctx.lineTo(cx - 24, iy - 46); ctx.lineTo(cx - 16, iy - 22); ctx.closePath();
+        ctx.moveTo(cx + 8, iy - 34); ctx.lineTo(cx + 24, iy - 46); ctx.lineTo(cx + 16, iy - 22); ctx.closePath();
+        ctx.fill();
+        // Head + tentacle beard
+        ctx.fillStyle = "#4d826e";
+        ctx.beginPath(); ctx.arc(cx, iy - 44, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#2e5446"; ctx.lineWidth = 2;
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + i * 2.5, iy - 40);
+          ctx.lineTo(cx + i * 3.2, iy - 29);
+          ctx.stroke();
+        }
+      } else {
+        // Covered with cloth
+        ctx.fillStyle = "#948b78";
+        ctx.beginPath();
+        ctx.moveTo(cx - 22, iy);
+        ctx.quadraticCurveTo(cx - 14, iy - 52, cx, iy - 54);
+        ctx.quadraticCurveTo(cx + 16, iy - 52, cx + 22, iy);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const x = state.playerX;
+      const y = FLOOR_Y + 6;
+      const dir = state.playerDir;
+      const moving = (keys["a"] || keys["d"] || keys["arrowleft"] || keys["arrowright"] || state.targetX !== null)
+        && !state.dialogueOpen && !state.journalOpen && !state.ended;
+      const bob = moving ? Math.abs(Math.sin(state.walkCycle)) * 4 : Math.sin(state.time * 1.8) * 1.2;
+      const leg = moving ? Math.sin(state.walkCycle) * 11 : 0;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft ground shadow
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.beginPath(); ctx.ellipse(0, 2, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Legs / dark boots
+      ctx.strokeStyle = "#17181b";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-6, -42 - bob); ctx.lineTo(-6 + leg, -2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -42 - bob); ctx.lineTo(6 - leg, -2); ctx.stroke();
+
+      // Long 1920s wool trenchcoat
+      ctx.fillStyle = "#262b30";
+      ctx.beginPath();
+      ctx.moveTo(-18, -112 - bob);
+      ctx.lineTo(18, -112 - bob);
+      ctx.lineTo(25, -34 - bob);
+      ctx.lineTo(-24, -34 - bob);
+      ctx.closePath();
+      ctx.fill();
+
+      // Coat lapels & collar
+      ctx.fillStyle = "#181c20";
+      ctx.fillRect(-10, -114 - bob, 20, 24);
+      ctx.fillStyle = "#d1c5ad";
+      ctx.fillRect(-4, -110 - bob, 8, 12);
+
+      // Head
+      ctx.fillStyle = "#c9b399";
+      ctx.beginPath(); ctx.arc(dir * 2, -128 - bob, 13, 0, Math.PI * 2); ctx.fill();
+
+      // Fedora hat
+      ctx.fillStyle = "#171819";
+      ctx.beginPath(); ctx.ellipse(dir * 2, -138 - bob, 22, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-11 + dir * 2, -153 - bob, 22, 16);
+
+      // Extended arm holding brass oil lantern
+      const lanternX = dir * 32;
+      const lanternY = -88 - bob + Math.sin(state.time * 2.5) * 1.6;
+      ctx.strokeStyle = "#262b30";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(dir * 10, -104 - bob);
+      ctx.lineTo(lanternX, lanternY - 12);
+      ctx.stroke();
+
+      // Lantern frame & flame
+      ctx.strokeStyle = "#a38145";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lanternX, lanternY - 12);
+      ctx.lineTo(lanternX, lanternY - 4);
+      ctx.stroke();
+      ctx.fillStyle = state.sanity > 30 ? "#ffcf78" : "#90dfc2";
+      ctx.fillRect(lanternX - 6, lanternY - 4, 12, 16);
+      ctx.strokeRect(lanternX - 7, lanternY - 5, 14, 18);
+
+      ctx.restore();
+      return { x: x + lanternX, y: y + lanternY + 4 };
+    }
+
+    function drawDust() {
+      ctx.fillStyle = "rgba(245, 225, 175, 0.25)";
+      for (const d of state.dust) {
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawLighting(view, lanternPos) {
+      const lw = lightCanvas.width;
+      const lh = lightCanvas.height;
+      const sx = lw / canvas.width;
+      const sy = lh / canvas.height;
+
+      // Ambient darkness — deepens slightly as sanity drops
+      const dread = Math.max(0, (100 - state.displaySanity) / 100);
+      lightCtx.globalCompositeOperation = "source-over";
+      lightCtx.clearRect(0, 0, lw, lh);
+      lightCtx.fillStyle = `rgba(4, 7, 10, ${0.82 + dread * 0.08 - state.lightning * 0.35})`;
+      lightCtx.fillRect(0, 0, lw, lh);
+
+      // Subtract light cones
+      lightCtx.globalCompositeOperation = "destination-out";
+
+      // 1) Player flickering lantern
+      const flick = Math.sin(state.time * 13) * 10 + Math.sin(state.time * 27) * 5;
+      const lx = ((lanternPos.x - state.cameraX) * view.scale + view.offsetX) * sx;
+      const ly = (lanternPos.y * view.scale + view.offsetY) * sy;
+      const lRadius = (330 + flick - dread * 75) * view.scale * sx;
+
+      const lGrad = lightCtx.createRadialGradient(lx, ly, lRadius * 0.08, lx, ly, Math.max(20, lRadius));
+      lGrad.addColorStop(0, "rgba(0,0,0,1)");
+      lGrad.addColorStop(0.55, "rgba(0,0,0,0.72)");
+      lGrad.addColorStop(1, "rgba(0,0,0,0)");
+      lightCtx.fillStyle = lGrad;
+      lightCtx.beginPath(); lightCtx.arc(lx, ly, Math.max(20, lRadius), 0, Math.PI * 2); lightCtx.fill();
+
+      // 2) Storm window moonlight pool
+      const wx = ((965 - state.cameraX) * view.scale + view.offsetX) * sx;
+      const wy = (310 * view.scale + view.offsetY) * sy;
+      const wRadius = (270 + state.lightning * 260) * view.scale * sx;
+      const wGrad = lightCtx.createRadialGradient(wx, wy, 10, wx, wy, wRadius);
+      wGrad.addColorStop(0, `rgba(0,0,0,${0.72 + state.lightning * 0.25})`);
+      wGrad.addColorStop(1, "rgba(0,0,0,0)");
+      lightCtx.fillStyle = wGrad;
+      lightCtx.beginPath(); lightCtx.arc(wx, wy, wRadius, 0, Math.PI * 2); lightCtx.fill();
+
+      // 3) Desk candle soft halo
+      const dx = ((515 - state.cameraX) * view.scale + view.offsetX) * sx;
+      const dy = (425 * view.scale + view.offsetY) * sy;
+      const dGrad = lightCtx.createRadialGradient(dx, dy, 4, dx, dy, 125 * view.scale * sx);
+      dGrad.addColorStop(0, "rgba(0,0,0,0.58)");
+      dGrad.addColorStop(1, "rgba(0,0,0,0)");
+      lightCtx.fillStyle = dGrad;
+      lightCtx.beginPath(); lightCtx.arc(dx, dy, 125 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
+
+      // Draw light mask over main scene
+      ctx.drawImage(lightCanvas, 0, 0, canvas.width, canvas.height);
+
+      // Warm lantern tint glow (turns sea-green as sanity breaks!)
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const glowX = (lanternPos.x - state.cameraX) * view.scale + view.offsetX;
+      const glowY = lanternPos.y * view.scale + view.offsetY;
+      const gRadius = (210 + flick) * view.scale;
+      const tint = ctx.createRadialGradient(glowX, glowY, 4, glowX, glowY, Math.max(20, gRadius));
+      if (state.displaySanity > 35) {
+        tint.addColorStop(0, "rgba(255, 195, 105, 0.20)");
+        tint.addColorStop(1, "rgba(255, 160, 60, 0)");
+      } else {
+        tint.addColorStop(0, "rgba(94, 210, 175, 0.20)");
+        tint.addColorStop(1, "rgba(40, 120, 100, 0)");
+      }
+      ctx.fillStyle = tint;
+      ctx.beginPath(); ctx.arc(glowX, glowY, Math.max(20, gRadius), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPrompts() {
+      if (!state.started || state.dialogueOpen || state.journalOpen || state.ended) return;
+      const nearest = getNearestHotspot(115);
+      for (const h of hotspots) {
+        const active = (nearest && nearest.id === h.id) || state.hoveredId === h.id;
+        if (!active) continue;
+
+        const px = h.x;
+        const py = h.y - h.h * 0.42 - 18 + Math.sin(state.time * 4) * 3;
+        const text = (nearest && nearest.id === h.id) ? `[E]  ${h.label}` : h.label;
+
+        ctx.font = "13px Georgia, serif";
+        const tw = ctx.measureText(text).width + 20;
+        ctx.fillStyle = "rgba(8, 12, 16, 0.86)";
+        ctx.strokeStyle = "rgba(201, 161, 90, 0.72)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(px - tw / 2, py - 14, tw, 26, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f2e7cf";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, px, py - 1);
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const view = getViewTransform();
+
+      ctx.save();
+      ctx.translate(view.offsetX, view.offsetY);
+      ctx.scale(view.scale, view.scale);
+      ctx.translate(-state.cameraX, 0);
+
+      drawRoom();
+      const lanternPos = drawPlayer();
+      drawDust();
+      ctx.restore();
+
+      drawLighting(view, lanternPos);
+
+      // Draw floating prompts crisp above the darkness mask
+      ctx.save();
+      ctx.translate(view.offsetX, view.offsetY);
+      ctx.scale(view.scale, view.scale);
+      ctx.translate(-state.cameraX, 0);
+      drawPrompts();
+      ctx.restore();
+
+      // Update vignette tint based on sanity
+      const vig = document.getElementById("vignette");
+      if (state.displaySanity < 35) {
+        const pulse = 0.25 + Math.sin(state.time * 5.2) * 0.1;
+        vig.style.background = `radial-gradient(ellipse at center, transparent 36%, rgba(45, 10, 12, ${0.78 + pulse * 0.2}) 100%)`;
+      } else {
+        vig.style.background = "radial-gradient(ellipse at center, transparent 42%, rgba(2, 4, 7, 0.72) 100%)";
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // MAIN LOOP
+    // -------------------------------------------------------------------------
+    let lastTs = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
