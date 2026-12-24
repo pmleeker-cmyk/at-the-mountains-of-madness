@@ -324,6 +324,26 @@
     #chase-banner.danger { color: #ff7a6b; }
     #chase-banner.stealth { color: #9ec8d8; }
     #chase-banner.open-ready { color: #9ce6ee; }
+    /* Borderless cinema subtitle for Danforth's spoken callouts */
+    #danforth-sub {
+      position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+      z-index: 6; pointer-events: none;
+      max-width: min(560px, 84vw);
+      font-size: 11.5px; letter-spacing: 0.04em; line-height: 1.4;
+      color: rgba(238, 232, 216, 0.96);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98), 0 0 14px rgba(0, 0, 0, 0.9);
+      opacity: 0; transition: opacity 0.22s ease;
+      text-align: center;
+      white-space: nowrap;
+    }
+    #danforth-sub.visible { opacity: 1; }
+    #danforth-sub .sub-speaker {
+      font-style: normal; font-size: 9.5px; letter-spacing: 0.18em;
+      text-transform: uppercase; color: #cfa96e; margin-right: 7px;
+    }
+    #danforth-sub .sub-line { font-style: italic; }
+    #danforth-sub.panic .sub-speaker { color: #ff8c7a; }
+    #danforth-sub.panic .sub-line { color: #ffb5a8; }
     #mini-flask, #mini-charge { display: none; cursor: pointer; }
     #mini-flask.has-item, #mini-charge.has-item { display: inline; }
     #mini-flask { color: #e2b46d; }
@@ -383,6 +403,7 @@
   </div>
 
   <div id="chase-banner"></div>
+  <div id="danforth-sub"><span class="sub-speaker">Danforth</span><span class="sub-line"></span></div>
   <button id="action-hint">[TAB] Journal &amp; Controls</button>
   <div id="toast"></div>
 
@@ -773,6 +794,8 @@
 
       const cb = document.getElementById("chase-banner");
       if (cb) { cb.textContent = ""; cb.className = ""; }
+      const ds = document.getElementById("danforth-sub");
+      if (ds) ds.className = "";
       document.getElementById("title-seed").textContent = `SEED: ${state.seed}`;
       document.getElementById("seed-badge").textContent = `SEED ${state.seed}`;
       updateHud();
@@ -949,9 +972,25 @@
         state.particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 26, life: 0.35 + Math.random()*0.35, size: Math.random()<0.5?1:2, color });
       }
     }
-    function floatText(x, y, text, color = "#dde3df") { state.floatTexts.push({ x, y, vy: -18, text, color, life: 1.0 }); }
+    function floatText(x, y, text, color = "#dde3df") {
+      let fy = y;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (!state.floatTexts.some(f => Math.abs(f.x - x) < 54 && Math.abs(f.y - fy) < 12)) break;
+        fy -= 12;
+      }
+      state.floatTexts.push({ x, y: fy, vy: -15, text, color, life: 1.05 });
+    }
     function showToast(msg, dur = 3.2) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("visible"); state.toastTimer = dur; }
-    function danforthSay(msg, dur = 2.6) { state.danforthCallout = msg; state.danforthCalloutTimer = dur; }
+    function danforthSay(msg, dur = 2.8) {
+      state.danforthCallout = msg;
+      state.danforthCalloutTimer = dur;
+      const el = document.getElementById("danforth-sub");
+      if (el) {
+        const line = el.querySelector(".sub-line");
+        if (line) line.textContent = `"${msg}"`;
+        el.className = "visible" + (state.danforthPanicked ? " panic" : "");
+      }
+    }
     function emitEcho(x, amount, maxR = 90) {
       state.echo = Math.min(100, state.echo + amount);
       state.ripples.push({ x, y: GROUND_Y - 4, r: 4, maxR, alpha: 0.9 });
@@ -962,7 +1001,7 @@
       state.invuln = 0.95; state.hurtTimer = 0.38; state.shake = Math.max(state.shake, 0.75); state.hitFlash = 0.5;
       state.heat = Math.max(0, state.heat - hLoss); state.sanity = Math.max(0, state.sanity - sLoss);
       state.danforthMorale = Math.max(0, state.danforthMorale - 12);
-      playDamage(); floatText(state.playerX, GROUND_Y - 58, msg, "#f26855"); updateHud();
+      playDamage(); floatText(state.playerX, GROUND_Y - 86, msg, "#f26855"); updateHud();
       if (state.heat <= 0) triggerEnding("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.");
       if (state.sanity <= 0) triggerEnding("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.");
     }
@@ -1013,7 +1052,7 @@
         state.shoggothX = Math.max(48, Math.min(state.worldW - 48, state.shoggothX + pushDir * 42));
         state.shoggothFlash = 2.0; state.shake = 0.5; playHit();
         spawnBurst(state.shoggothX - 10, GROUND_Y - 30, "#c93326", 12, 100);
-        floatText(state.shoggothX, GROUND_Y - 62, "REPELLED", "#f26855"); hit = true;
+        floatText(state.shoggothX, GROUND_Y - 88, "REPELLED", "#f26855"); hit = true;
       }
       if (state.elderThing && Math.abs(state.elderThing.x - hitX) < 44 && state.elderThing.retreat <= 0) {
         const pushDir = state.elderThing.x >= state.playerX ? 1 : -1;
@@ -1021,7 +1060,7 @@
         state.elderThing.dir = pushDir;
         playElderHum(state.elderThing.x);
         spawnBurst(state.elderThing.x, GROUND_Y - 40, "#7ce2e8", 12, 95);
-        floatText(state.elderThing.x, GROUND_Y - 76, "DRIVEN BACK", "#9ce6ee"); hit = true;
+        floatText(state.elderThing.x, GROUND_Y - 96, "DRIVEN BACK", "#9ce6ee"); hit = true;
       }
       if (hit) { spawnBurst(hitX, GROUND_Y - 32, "#f4fbff", 7, 120); state.shake = Math.max(state.shake, 0.3); emitEcho(hitX, 7, 85); updateHud(); }
     }
@@ -1044,7 +1083,7 @@
       state.battery = Math.min(100, state.battery + 50);
       playFlaskUse();
       spawnBurst(state.playerX, GROUND_Y - 36, "#f2b85c", 14, 72);
-      floatText(state.playerX, GROUND_Y - 58, "+45 HEAT · +50% BAT", "#f2b85c");
+      floatText(state.playerX, GROUND_Y - 86, "+45 HEAT · +50% BAT", "#f2b85c");
       updateHud();
     }
 
@@ -1098,7 +1137,7 @@
       state.sanity = Math.min(100, state.sanity + 8);
       playTone(340, 0.22, "sine", 0.05, 420, false);
       danforthSay("Right... I'm with you, Professor.", 2.6);
-      floatText(state.danforthX, GROUND_Y - 60, "STEADIED · +8 SAN", "#d8e6dc");
+      floatText(state.danforthX, GROUND_Y - 82, "STEADIED · +8 SAN", "#d8e6dc");
       updateHud();
       return true;
     }
@@ -1235,19 +1274,19 @@
 
     function interact(h) {
       if (!h || state.dialogueOpen || state.radioOpen || state.journalOpen || state.ended) return;
-      if (h.id === "stove") { state.heat = 100; state.battery = Math.min(100, state.battery + 40); state.danforthMorale = 100; state.danforthPanicked = false; playTone(220, 0.35, "sine", 0.06, 300); floatText(state.playerX, GROUND_Y - 56, "+HEAT · +BAT", "#b8843c"); updateHud(); openLog("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery.\n\nDanforth checks the climbing rope: \"Keep flares ready—and kill your lamp in dark alcoves if it finds us.\"", { tag: "Heat 100% · Battery +40%" }); return; }
+      if (h.id === "stove") { state.heat = 100; state.battery = Math.min(100, state.battery + 40); state.danforthMorale = 100; state.danforthPanicked = false; playTone(220, 0.35, "sine", 0.06, 300); floatText(state.playerX, GROUND_Y - 86, "+HEAT · +BAT", "#b8843c"); updateHud(); openLog("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery.\n\nDanforth checks the climbing rope: \"Keep flares ready—and kill your lamp in dark alcoves if it finds us.\"", { tag: "Heat 100% · Battery +40%" }); return; }
       if (h.kind === "flask") {
         if (state.crateLooted.has(h.id)) return;
         state.crateLooted.add(h.id); state.flasks++;
         playFlaskUse(); spawnBurst(h.x, GROUND_Y - 14, "#f2b85c", 10, 65);
-        floatText(h.x, GROUND_Y - 36, "+1 KEROSENE FLASK [Q]", "#f2b85c");
+        floatText(h.x, GROUND_Y - 82, "+1 KEROSENE FLASK [Q]", "#f2b85c");
         updateHud(); return;
       }
       if (h.kind === "charge") {
         if (state.crateLooted.has(h.id)) return;
         state.crateLooted.add(h.id); state.charges++;
         playTone(460, 0.2, "triangle", 0.06); spawnBurst(h.x, GROUND_Y - 14, "#f26855", 10, 65);
-        floatText(h.x, GROUND_Y - 36, "+1 BLASTING CHARGE [C]", "#ff8a73");
+        floatText(h.x, GROUND_Y - 82, "+1 BLASTING CHARGE [C]", "#ff8a73");
         updateHud(); return;
       }
       if (h.id.startsWith("crate")) {
@@ -1279,6 +1318,7 @@
     function triggerEnding(kind, title, text) {
       state.ended = true; state.escapeActive = false; toggleRadio(false); toggleJournal(false);
       const cb = document.getElementById("chase-banner"); if (cb) cb.className = "";
+      const ds = document.getElementById("danforth-sub"); if (ds) ds.className = "";
       document.getElementById("end-eyebrow").textContent = `SEED ${state.seed} · KILLS ${state.kills} · INSIGHT ${Math.round(state.insight)}%`;
       document.getElementById("end-title").textContent = title;
       document.getElementById("end-text").textContent = text;
@@ -1360,7 +1400,14 @@
       state.shoggothStun = Math.max(0, state.shoggothStun - dt);
       state.pipingPulse = Math.max(0, state.pipingPulse - dt * 0.9);
       state.unseenCd = Math.max(0, state.unseenCd - dt);
-      state.danforthCalloutTimer = Math.max(0, state.danforthCalloutTimer - dt);
+      if (state.danforthCalloutTimer > 0) {
+        state.danforthCalloutTimer = Math.max(0, state.danforthCalloutTimer - dt);
+        const ds = document.getElementById("danforth-sub");
+        if (ds) {
+          if (state.danforthCalloutTimer <= 0 || state.dialogueOpen || state.radioOpen || state.journalOpen || state.ended) ds.classList.remove("visible");
+          else ds.className = "visible" + (state.danforthPanicked ? " panic" : "");
+        }
+      }
       state.danforthCalloutCd = Math.max(0, state.danforthCalloutCd - dt);
       if (state.toastTimer > 0) { state.toastTimer -= dt; if (state.toastTimer <= 0) document.getElementById("toast").classList.remove("visible"); }
 
@@ -1547,7 +1594,7 @@
               state.unseenCd = 5.5;
               state.stealthEvades++;
               state.echo = Math.max(0, state.echo - 18);
-              floatText(state.playerX, GROUND_Y - 62, "UNSEEN", "#9ec8d8");
+              floatText(state.playerX, GROUND_Y - 86, "UNSEEN", "#9ec8d8");
             }
           }
         } else if (state.escapeActive) {
@@ -1625,7 +1672,7 @@
             playPenguinShriek(pg.x);
             emitEcho(pg.x, 30, 175);
             state.shoggothFlash = Math.max(state.shoggothFlash, 2.2);
-            floatText(pg.x, GROUND_Y - 58, "SHRIEK! +ECHO", "#d8e6f0");
+            floatText(pg.x, GROUND_Y - 78, "SHRIEK! +ECHO", "#d8e6f0");
             if (!state.danforthPanicked && state.danforthCalloutCd <= 0) {
               state.danforthCalloutCd = 4.0;
               danforthSay("Kill the lamp—it startled them!", 2.5);
@@ -1669,7 +1716,7 @@
             et.retreat = 4.0;
             et.dir = et.x >= fl.x ? 1 : -1;
             playElderHum(et.x);
-            floatText(et.x, GROUND_Y - 76, "REPELLED", "#9ce6ee");
+            floatText(et.x, GROUND_Y - 96, "REPELLED", "#9ce6ee");
           }
         }
       }
@@ -2108,18 +2155,7 @@
       drawExplorer(state.danforthX, state.danforthDir, true);
       drawExplorer(state.playerX, state.playerDir, false);
 
-      // Active Danforth diegetic callout whisper above his hood
-      if (state.danforthCalloutTimer > 0 && state.danforthCallout) {
-        const ca = Math.min(1, state.danforthCalloutTimer * 1.5);
-        ctx.save();
-        ctx.font = "italic 6.8px monospace";
-        ctx.textAlign = "center";
-        ctx.fillStyle = state.danforthPanicked ? `rgba(255, 132, 114, ${ca})` : `rgba(228, 220, 198, ${ca * 0.92})`;
-        ctx.fillText(`"${state.danforthCallout}"`, state.danforthX, GROUND_Y - 76);
-        ctx.restore();
-      }
-
-      // Snow, echo rings, blast shockwaves, piping sound arcs, combat particles & floating text
+      // Snow, echo rings, blast shockwaves, piping sound arcs & combat particles
       ctx.fillStyle = "rgba(228, 236, 240, 0.68)";
       for (const s of state.snow) { ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.65, 0, Math.PI * 2); ctx.fill(); }
       for (const rp of state.ripples) {
@@ -2143,9 +2179,6 @@
         }
       }
       for (const p of state.particles) { ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life); ctx.fillRect(p.x, p.y, p.size, p.size); }
-      ctx.globalAlpha = 1;
-      ctx.font = "bold 8px monospace"; ctx.textAlign = "center";
-      for (const f of state.floatTexts) { ctx.fillStyle = f.color; ctx.globalAlpha = Math.max(0, f.life); ctx.fillText(f.text, f.x, f.y); }
       ctx.globalAlpha = 1;
     }
 
@@ -2331,37 +2364,84 @@
       if (frostEl) frostEl.style.opacity = Math.max(0, Math.min(0.95, (68 - state.heat) / 62)).toFixed(3);
     }
 
+    function drawFloatTexts(sx, sy) {
+      if (!state.floatTexts.length) return;
+      ctx.save();
+      ctx.font = "bold 6.8px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 2.4;
+      for (const f of state.floatTexts) {
+        const fx = Math.max(24, Math.min(V_W - 24, f.x - state.cameraX + sx));
+        const fy = Math.max(18, f.y + sy);
+        const a = Math.max(0, Math.min(1, f.life * 1.25));
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = "rgba(6, 9, 12, 0.92)";
+        ctx.strokeText(f.text, fx, fy);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, fx, fy);
+      }
+      ctx.restore();
+    }
+
     function drawPrompts() {
       if (!state.started || state.dialogueOpen || state.radioOpen || state.journalOpen || state.ended) return;
-      let text = null, px = 0, py = 0;
+      let text = null, px = 0, py = 0, style = "warm", critical = false;
+      const inCombatAction = state.hurtTimer > 0 || state.hitFlash > 0.08 || state.swingTimer > 0;
       if (state.danforthPanicked && Math.abs(state.playerX - state.danforthX) < 52) {
         text = "[E] Steady Danforth";
-        px = state.danforthX - state.cameraX; py = GROUND_Y - 88;
+        px = state.danforthX - state.cameraX; py = GROUND_Y - 90;
+        style = "urgent"; critical = true;
       } else {
         const h = getNearestHotspot(52);
         if (h && !(h.id === "gate" && state.escapeActive) && !(state.escapeActive && (h.kind === "mural" || h.id === "specimen"))) {
           text = `[E] ${h.label}`;
-          px = h.x - state.cameraX; py = Math.min(h.y, GROUND_Y - 30) - 56;
+          px = h.x - state.cameraX; py = Math.min(h.y, GROUND_Y - 30) - 58;
         } else {
           const w = state.iceWalls.find(iw => Math.abs(iw.x - state.playerX) < 48);
           if (w) {
             text = state.charges > 0 ? "[C] Blast Ice Wall · [X] Chip" : "[X] Chip Ice Wall";
-            px = w.x - state.cameraX; py = GROUND_Y - 96;
-          } else if (!state.hidden && !state.escapeActive) {
+            px = w.x - state.cameraX; py = GROUND_Y - 102;
+          } else if (!state.hidden && !state.escapeActive && !inCombatAction) {
             const a = state.alcoves.find(al => Math.abs(al.x - state.playerX) < 28);
             if (a) {
               text = "[SHIFT + L] Hide in Shadow";
-              px = a.x - state.cameraX; py = GROUND_Y - 96;
+              px = a.x - state.cameraX; py = GROUND_Y - 104;
+              style = "stealth";
             }
           }
         }
       }
       if (!text) return;
-      ctx.font = "6.5px monospace";
+      ctx.save();
+      ctx.font = "5.6px monospace";
       const tw = ctx.measureText(text).width + 10;
-      ctx.fillStyle = "rgba(8, 12, 15, 0.72)"; ctx.fillRect(px - tw / 2, py - 6.5, tw, 13);
-      ctx.strokeStyle = "rgba(206, 188, 150, 0.45)"; ctx.lineWidth = 0.6; ctx.strokeRect(px - tw / 2, py - 6.5, tw, 13);
-      ctx.fillStyle = "rgba(238, 232, 218, 0.92)"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, px, py + 0.3);
+      px = Math.max(tw / 2 + 8, Math.min(V_W - tw / 2 - 8, px));
+      // Avoid overlapping any active combat/event floatText using exact measured widths
+      if (!critical && state.floatTexts.length) {
+        ctx.font = "bold 6.8px monospace";
+        const collides = state.floatTexts.some(f => {
+          const fx = Math.max(24, Math.min(V_W - 24, f.x - state.cameraX));
+          const fw = ctx.measureText(f.text).width + 6;
+          return Math.abs(fx - px) < (tw + fw) * 0.5 + 6 && Math.abs(f.y - py) < 20;
+        });
+        if (collides) { ctx.restore(); return; }
+        ctx.font = "5.6px monospace";
+      }
+      ctx.fillStyle = "rgba(7, 10, 13, 0.70)";
+      ctx.fillRect(px - tw / 2, py - 5.2, tw, 10.4);
+      ctx.strokeStyle = style === "stealth" ? "rgba(158, 200, 216, 0.42)"
+        : style === "urgent" ? "rgba(242, 118, 100, 0.52)"
+        : "rgba(206, 188, 150, 0.38)";
+      ctx.lineWidth = 0.5;
+      ctx.strokeRect(px - tw / 2, py - 5.2, tw, 10.4);
+      ctx.fillStyle = style === "stealth" ? "rgba(208, 232, 240, 0.92)"
+        : style === "urgent" ? "rgba(255, 198, 186, 0.95)"
+        : "rgba(236, 230, 216, 0.92)";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, px, py + 0.25);
+      ctx.restore();
     }
 
     function render() {
@@ -2372,6 +2452,7 @@
       ctx.save(); ctx.translate(-state.cameraX + sx, sy); drawWorld(); ctx.restore();
       drawForegroundParallax();
       drawVolumetricLighting();
+      drawFloatTexts(sx, sy);
       drawPrompts();
       ctx.restore();
     }
