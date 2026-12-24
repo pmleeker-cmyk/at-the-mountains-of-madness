@@ -76,95 +76,162 @@
       transition: background 0.12s ease;
     }
 
-    /* Weathered 1931 Miskatonic Field-Instrument Survey HUD */
+    /* Minimal Cinematic Horror HUD (borderless, whisper-quiet) */
     #hud {
       position: fixed; top: 0; left: 0; right: 0;
-      padding: 12px 16px;
+      padding: 16px 20px;
       display: flex; align-items: flex-start; justify-content: space-between;
-      gap: 10px; z-index: 5; pointer-events: none;
+      gap: 12px; z-index: 5; pointer-events: none;
       opacity: 0; transition: opacity 0.45s ease;
     }
     #hud.visible { opacity: 1; }
-    .hud-col { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: auto; }
-
-    .stat-box {
-      background: linear-gradient(180deg, rgba(16, 20, 23, 0.90), rgba(9, 12, 14, 0.92));
-      border: 1px solid rgba(192, 174, 140, 0.44);
-      box-shadow: inset 0 1px 0 rgba(235, 224, 198, 0.09), 0 2px 8px rgba(0, 0, 0, 0.48);
-      padding: 4px 8px;
-      display: flex; align-items: center; gap: 6px;
-      font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    .hud-vitals {
+      display: flex; flex-direction: column; gap: 6px;
+      min-width: 132px;
+      filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
     }
-    .stat-label { color: #cbb994; }
+    .vital-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+      transition: opacity 0.35s ease;
+    }
+    .vital-row.hidden-quiet { opacity: 0; }
+    .stat-label { color: rgba(214, 200, 172, 0.78); width: 32px; }
     .bar {
-      width: 54px; height: 6px;
-      background: rgba(6, 8, 10, 0.85);
-      border: 1px solid rgba(192, 174, 140, 0.24);
+      width: 78px; height: 3px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 1px;
       overflow: hidden;
     }
-    .bar-fill { height: 100%; width: 100%; transition: width 0.12s linear; }
-    .val { min-width: 24px; text-align: right; color: var(--snow); font-variant-numeric: tabular-nums; }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.14s linear; }
 
-    .compass-box {
-      display: flex; align-items: center; gap: 8px;
-      background: linear-gradient(180deg, rgba(16, 20, 23, 0.90), rgba(9, 12, 14, 0.92));
-      border: 1px solid rgba(192, 174, 140, 0.50);
-      box-shadow: inset 0 1px 0 rgba(235, 224, 198, 0.10), 0 2px 8px rgba(0, 0, 0, 0.48);
-      padding: 4px 9px; font-size: 10px;
+    .hud-right {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+      pointer-events: auto;
+      filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.88));
     }
-    #compass-svg { width: 22px; height: 22px; display: block; }
-    #zone-name { color: #eae2d0; letter-spacing: 0.09em; text-transform: uppercase; }
-    #seed-badge { color: #b8aa8c; font-size: 9px; letter-spacing: 0.12em; opacity: 0.85; }
+    .compass-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    #compass-svg { width: 18px; height: 18px; display: block; opacity: 0.85; }
+    #zone-name {
+      color: rgba(235, 228, 212, 0.90);
+      font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase;
+    }
+    .hud-micro-actions {
+      display: flex; align-items: center; gap: 10px;
+      opacity: 0.42; transition: opacity 0.2s ease;
+    }
+    .hud-micro-actions:hover { opacity: 0.95; }
+    .btn-micro {
+      background: none; border: none; padding: 0;
+      color: #d6cbb2; font-family: var(--mono);
+      font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+      cursor: pointer;
+    }
+    .btn-micro:hover { color: #ffffff; }
+    .btn-micro.active { color: #f2e8cf; }
 
+    /* Still used on Title / Ending / Radio modals */
     .btn-hud {
       background: linear-gradient(180deg, rgba(17, 21, 24, 0.90), rgba(9, 12, 14, 0.92));
       border: 1px solid rgba(192, 174, 140, 0.42);
-      box-shadow: inset 0 1px 0 rgba(235, 224, 198, 0.08), 0 2px 6px rgba(0, 0, 0, 0.42);
-      color: #eae2d0;
-      font-family: var(--mono);
-      font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase;
-      padding: 5px 8px; cursor: pointer;
+      color: #eae2d0; font-family: var(--mono);
+      font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 5px 9px; cursor: pointer;
     }
     .btn-hud:hover { background: #eae2d0; color: var(--ink); }
-    .btn-hud.flare-btn { border-color: rgba(210, 68, 52, 0.78); color: var(--flare-hi); }
-    .btn-hud.flare-btn:hover { background: var(--flare); color: var(--snow); }
-    .btn-hud.active { border-color: #d6c39a; }
 
+    /* Minimal Bottom Strip (borderless pips + subtle Tab toggle) */
     #pack-bar {
-      position: fixed; left: 16px; bottom: 14px; z-index: 5;
-      display: flex; gap: 5px; opacity: 0; transition: opacity 0.45s ease;
+      position: fixed; left: 20px; bottom: 16px; z-index: 5;
+      display: flex; align-items: center; gap: 14px;
+      font-size: 9.5px; letter-spacing: 0.13em; text-transform: uppercase;
+      color: rgba(214, 204, 184, 0.72);
+      filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.9));
+      opacity: 0; transition: opacity 0.45s ease;
     }
     #pack-bar.visible { opacity: 1; }
-    .slot {
-      min-width: 66px;
-      background: linear-gradient(180deg, rgba(15, 19, 22, 0.90), rgba(9, 12, 14, 0.92));
-      border: 1px solid rgba(192, 174, 140, 0.36);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42);
-      padding: 4px 7px; font-size: 9px; text-transform: uppercase;
-      letter-spacing: 0.08em; color: #bfb092;
+    .flare-pips {
+      display: inline-flex; align-items: center; gap: 4px;
+      cursor: pointer;
     }
-    .slot strong { display: block; color: var(--snow); font-size: 11px; margin-top: 2px; }
-    .slot.has-item { border-color: #d6c39a; }
-    .slot.flare-slot strong { color: var(--flare-hi); }
+    .flare-pip {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(242, 104, 85, 0.45);
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .flare-pip.lit {
+      background: var(--flare-hi);
+      border-color: #ff9c8f;
+      box-shadow: 0 0 6px rgba(242, 104, 85, 0.7);
+    }
+    .micro-sep { opacity: 0.35; }
+    .micro-val { color: rgba(236, 230, 216, 0.92); }
+    #mini-pick { color: #e8dcc0; display: none; }
+    #mini-pick.has-item { display: inline; }
 
     #action-hint {
-      position: fixed; right: 16px; bottom: 14px; z-index: 5;
-      font-size: 9.5px; letter-spacing: 0.09em; text-transform: uppercase;
-      color: rgba(212, 200, 174, 0.78);
-      background: rgba(9, 12, 14, 0.84);
-      border: 1px solid rgba(192, 174, 140, 0.30);
-      padding: 5px 9px; opacity: 0; transition: opacity 0.45s ease;
+      position: fixed; right: 20px; bottom: 16px; z-index: 5;
+      font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase;
+      color: rgba(214, 204, 184, 0.45);
+      background: none; border: none; padding: 0; cursor: pointer;
+      font-family: var(--mono);
+      filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.9));
+      opacity: 0; transition: opacity 0.25s ease, color 0.2s ease;
     }
     #action-hint.visible { opacity: 1; }
+    #action-hint:hover { color: rgba(242, 236, 222, 0.95); }
+
+    /* Toggleable [TAB] Field Journal & Controls Drawer */
+    #journal-modal {
+      position: fixed; inset: 0; z-index: 11;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(6, 9, 12, 0.72); backdrop-filter: blur(2px);
+      padding: 20px;
+    }
+    #journal-modal.open { display: flex; }
+    .journal-card {
+      width: min(460px, 92vw);
+      background: rgba(10, 14, 17, 0.95);
+      border: 1px solid rgba(202, 184, 146, 0.58);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.75);
+      padding: 18px 20px;
+    }
+    .journal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase;
+      color: #dfd2b6; border-bottom: 1px solid rgba(202, 184, 146, 0.22);
+      padding-bottom: 8px; margin-bottom: 12px;
+    }
+    .journal-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin-bottom: 14px;
+    }
+    .j-cell {
+      background: rgba(18, 24, 28, 0.65);
+      border: 1px solid rgba(202, 184, 146, 0.18);
+      padding: 7px 9px; font-size: 9px; letter-spacing: 0.12em;
+      text-transform: uppercase; color: rgba(196, 184, 158, 0.72);
+    }
+    .j-cell strong { display: block; margin-top: 3px; font-size: 12px; color: #ece6d8; }
+    .journal-keys {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px;
+      font-size: 10px; letter-spacing: 0.08em; color: rgba(204, 214, 218, 0.8);
+      border-top: 1px solid rgba(202, 184, 146, 0.18);
+      padding-top: 10px;
+    }
+    .journal-keys span { color: #e2cfa4; }
 
     #toast {
-      position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
       z-index: 6;
-      background: rgba(11, 14, 17, 0.95);
-      border: 1px solid rgba(206, 188, 152, 0.65);
+      background: rgba(10, 14, 17, 0.86);
+      border: 1px solid rgba(206, 188, 152, 0.42);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
       color: #eee6d6;
-      font-size: 11.5px; letter-spacing: 0.05em;
+      font-size: 11px; letter-spacing: 0.06em;
       padding: 6px 14px; opacity: 0; pointer-events: none;
       transition: opacity 0.25s ease; text-align: center; max-width: 90vw;
     }
@@ -249,48 +316,80 @@
     <div id="film-grain"></div>
   </div>
 
-  <!-- HUD -->
+  <!-- Minimal HUD -->
   <div id="hud">
-    <div class="hud-col">
-      <div class="stat-box"><span class="stat-label">Heat</span><div class="bar"><div class="bar-fill" id="bar-heat" style="background:var(--ochre);"></div></div><span class="val" id="val-heat">100</span></div>
-      <div class="stat-box"><span class="stat-label">San</span><div class="bar"><div class="bar-fill" id="bar-sanity" style="background:var(--snow);"></div></div><span class="val" id="val-sanity">100</span></div>
-      <div class="stat-box"><span class="stat-label">Ins</span><div class="bar"><div class="bar-fill" id="bar-insight" style="background:var(--frost); width:0%;"></div></div><span class="val" id="val-insight">0</span></div>
-      <div class="stat-box"><span class="stat-label">Echo</span><div class="bar"><div class="bar-fill" id="bar-echo" style="background:var(--flare); width:0%;"></div></div><span class="val" id="val-echo">0</span></div>
+    <div class="hud-vitals">
+      <div class="vital-row"><span class="stat-label">Heat</span><div class="bar"><div class="bar-fill" id="bar-heat" style="background:var(--ochre);"></div></div></div>
+      <div class="vital-row"><span class="stat-label">San</span><div class="bar"><div class="bar-fill" id="bar-sanity" style="background:var(--snow);"></div></div></div>
+      <div class="vital-row hidden-quiet" id="row-echo"><span class="stat-label" style="color:var(--flare-hi);">Echo</span><div class="bar"><div class="bar-fill" id="bar-echo" style="background:var(--flare); width:0%;"></div></div></div>
     </div>
 
-    <div class="hud-col">
-      <div class="compass-box">
+    <div class="hud-right">
+      <div class="compass-row">
         <svg id="compass-svg" viewBox="0 0 32 32">
-          <circle cx="16" cy="16" r="14" fill="none" stroke="#b8c4c9" stroke-width="1.5"/>
+          <circle cx="16" cy="16" r="14" fill="none" stroke="#c8bc9e" stroke-width="1.4"/>
           <g id="compass-needle" transform="rotate(0 16 16)">
             <polygon points="16,4 19,16 13,16" fill="#c93326"/>
             <polygon points="16,28 19,16 13,16" fill="#dde3df"/>
           </g>
         </svg>
-        <div>
-          <div id="zone-name">LAKE'S CAMP</div>
-          <div id="seed-badge">SEED 81S-000</div>
-        </div>
+        <div id="zone-name">LAKE'S CAMP</div>
       </div>
-      <button class="btn-hud active" id="btn-lamp">Lamp [L]</button>
-      <button class="btn-hud flare-btn" id="btn-flare">Flare [F] (<span id="flare-hud">3</span>)</button>
-      <button class="btn-hud" id="btn-radio">Radio [R]</button>
-      <button class="btn-hud" id="btn-mute">Audio: On</button>
+      <div class="hud-micro-actions">
+        <button class="btn-micro active" id="btn-lamp">Lamp [L]</button>
+        <span class="micro-sep">·</span>
+        <button class="btn-micro" id="btn-radio">Radio [R]</button>
+        <span class="micro-sep">·</span>
+        <button class="btn-micro" id="btn-mute">Audio</button>
+      </div>
     </div>
   </div>
 
-  <!-- Pack Bar -->
+  <!-- Minimal Pocket Strip -->
   <div id="pack-bar">
-    <div class="slot flare-slot">Flares<strong id="inv-flares">3 / 5</strong></div>
-    <div class="slot">Battery<strong id="inv-battery">100%</strong></div>
-    <div class="slot">Murals<strong id="inv-murals">0 / 3</strong></div>
-    <div class="slot" id="slot-pick">Tool<strong id="inv-pick">Empty</strong></div>
-    <div class="slot">Dash<strong id="inv-dash">READY</strong></div>
-    <div class="slot">Kills<strong id="inv-kills">0</strong></div>
+    <span class="flare-pips" id="btn-flare" title="Throw Flare [F]">
+      <span class="flare-pip lit"></span><span class="flare-pip lit"></span><span class="flare-pip lit"></span><span class="flare-pip"></span><span class="flare-pip"></span>
+    </span>
+    <span class="micro-sep">·</span>
+    <span>Lamp <span class="micro-val" id="mini-battery">100%</span></span>
+    <span class="micro-sep">·</span>
+    <span>Murals <span class="micro-val" id="mini-murals">0/3</span></span>
+    <span id="mini-pick"><span class="micro-sep">·&nbsp;</span>ICE PICK</span>
   </div>
 
-  <div id="action-hint">A/D Move · SPACE Dash · X / Click Swing Pick · F Throw Flare · E Inspect · SHIFT Sneak</div>
+  <button id="action-hint">[TAB] Journal &amp; Controls</button>
   <div id="toast"></div>
+
+  <!-- Field Journal & Controls Drawer [TAB] -->
+  <div id="journal-modal">
+    <div class="journal-card">
+      <div class="journal-head">
+        <span>FIELD JOURNAL · <span id="seed-badge">SEED 81S-000</span></span>
+        <button class="btn-hud" id="btn-close-journal">Close [Tab]</button>
+      </div>
+      <div class="journal-grid">
+        <div class="j-cell">Heat<strong id="val-heat">100%</strong></div>
+        <div class="j-cell">Sanity<strong id="val-sanity">100%</strong></div>
+        <div class="j-cell">Insight<strong id="val-insight">0%</strong></div>
+        <div class="j-cell">Echo<strong id="val-echo">0%</strong></div>
+        <div class="j-cell">Flares<strong id="inv-flares">3 / 5</strong></div>
+        <div class="j-cell">Battery<strong id="inv-battery">100%</strong></div>
+        <div class="j-cell">Murals<strong id="inv-murals">0 / 3</strong></div>
+        <div class="j-cell" id="slot-pick">Tool<strong id="inv-pick">Fists</strong></div>
+        <div class="j-cell">Severed<strong id="inv-kills">0</strong></div>
+      </div>
+      <div class="journal-keys">
+        <div><span>A / D</span> Move</div>
+        <div><span>SPACE</span> Dash (<em id="inv-dash" style="font-style:normal;color:#ece6d8;">READY</em>)</div>
+        <div><span>X / Click</span> Swing Ice Pick</div>
+        <div><span>F</span> Throw Crimson Flare</div>
+        <div><span>E</span> Inspect / Interact</div>
+        <div><span>SHIFT</span> Crouch &amp; Sneak</div>
+        <div><span>L</span> Toggle Headlamp</div>
+        <div><span>R</span> Shortwave Radio</div>
+      </div>
+    </div>
+  </div>
 
   <!-- Log / Dialogue -->
   <div id="log-panel">
@@ -759,12 +858,28 @@
     // -------------------------------------------------------------------------
     const getCurrentZone = () => state.zones.find(z => state.playerX >= z.x0 && state.playerX < z.x1) || state.zones[0];
     function updateHud() {
-      const sb = (id, vid, v) => { const c = Math.max(0, Math.min(100, Math.round(v))); document.getElementById(id).style.width = c + "%"; document.getElementById(vid).textContent = c; };
-      sb("bar-heat", "val-heat", state.heat); sb("bar-sanity", "val-sanity", state.sanity);
-      sb("bar-insight", "val-insight", state.insight); sb("bar-echo", "val-echo", state.echo);
-      document.getElementById("flare-hud").textContent = state.flares;
+      const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
+      const h = clamp(state.heat), s = clamp(state.sanity), ins = clamp(state.insight), ec = clamp(state.echo);
+      document.getElementById("bar-heat").style.width = h + "%";
+      document.getElementById("bar-sanity").style.width = s + "%";
+      document.getElementById("bar-echo").style.width = ec + "%";
+      document.getElementById("row-echo").classList.toggle("hidden-quiet", ec < 5);
+
+      document.getElementById("val-heat").textContent = h + "%";
+      document.getElementById("val-sanity").textContent = s + "%";
+      document.getElementById("val-insight").textContent = ins + "%";
+      document.getElementById("val-echo").textContent = ec + "%";
+
+      const pips = document.querySelectorAll("#btn-flare .flare-pip");
+      pips.forEach((p, idx) => p.classList.toggle("lit", idx < state.flares));
+
+      const bat = `${Math.round(state.battery)}%`;
+      document.getElementById("mini-battery").textContent = bat;
+      document.getElementById("mini-murals").textContent = `${state.muralsDecoded.size}/3`;
+      document.getElementById("mini-pick").classList.toggle("has-item", state.hasPickaxe);
+
       document.getElementById("inv-flares").textContent = `${state.flares} / 5`;
-      document.getElementById("inv-battery").textContent = `${Math.round(state.battery)}%`;
+      document.getElementById("inv-battery").textContent = bat;
       document.getElementById("inv-murals").textContent = `${state.muralsDecoded.size} / 3`;
       document.getElementById("inv-pick").textContent = state.hasPickaxe ? "Ice Pick" : "Fists";
       document.getElementById("slot-pick").classList.toggle("has-item", state.hasPickaxe);
@@ -773,7 +888,15 @@
       const z = getCurrentZone(); if (z) document.getElementById("zone-name").textContent = z.label;
       const lb = document.getElementById("btn-lamp");
       lb.classList.toggle("active", state.lampOn && state.battery > 0);
-      lb.textContent = state.lampOn && state.battery > 0 ? "Lamp [L]: On" : "Lamp [L]: Off";
+      lb.textContent = state.lampOn && state.battery > 0 ? "Lamp [L]" : "Lamp Off [L]";
+    }
+
+    const journalModal = document.getElementById("journal-modal");
+    function toggleJournal(force) {
+      if (!state.started || state.ended) return;
+      state.journalOpen = typeof force === "boolean" ? force : !state.journalOpen;
+      journalModal.classList.toggle("open", state.journalOpen);
+      if (state.journalOpen) { toggleRadio(false); closeLog(); updateHud(); }
     }
 
     const logPanel = document.getElementById("log-panel"), logTitle = document.getElementById("log-title"), logTag = document.getElementById("log-tag"), logText = document.getElementById("log-text"), logChoices = document.getElementById("log-choices"), logHint = document.getElementById("log-hint");
@@ -801,11 +924,11 @@
       else if (dA <= 0.4) { radioReadout.style.color = "#f26855"; radioReadout.textContent = `[SUBTERRANEAN · TEKELI-LI]\n"...the piping is inside the stone... IT HEARS YOU..."`; if (staticGain && !state.muted) staticGain.gain.value = 0.048; if (state.started && state.radioOpen) { emitEcho(state.playerX, 8, 70); playTekeliLi("mimic", 0.9); } }
       else { radioReadout.style.color = "#566873"; radioReadout.textContent = `[STATIC] Watch the signal bar to tune in broadcasts...`; if (staticGain && !state.muted) staticGain.gain.value = 0.04; }
     }
-    function toggleRadio(force) { if (!state.started || state.ended) return; state.radioOpen = typeof force === "boolean" ? force : !state.radioOpen; radioModal.classList.toggle("open", state.radioOpen); if (state.radioOpen) { closeLog(); updateRadioSignal(); } else if (staticGain) staticGain.gain.value = 0; }
+    function toggleRadio(force) { if (!state.started || state.ended) return; state.radioOpen = typeof force === "boolean" ? force : !state.radioOpen; radioModal.classList.toggle("open", state.radioOpen); if (state.radioOpen) { toggleJournal(false); closeLog(); updateRadioSignal(); } else if (staticGain) staticGain.gain.value = 0; }
     radioSlider.addEventListener("input", updateRadioSignal);
 
     function interact(h) {
-      if (!h || state.dialogueOpen || state.radioOpen || state.ended) return;
+      if (!h || state.dialogueOpen || state.radioOpen || state.journalOpen || state.ended) return;
       if (h.id === "stove") { state.heat = 100; state.battery = Math.min(100, state.battery + 40); playTone(220, 0.35, "sine", 0.06, 300); floatText(state.playerX, GROUND_Y - 56, "+HEAT · +BAT", "#b8843c"); updateHud(); openLog("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery.\n\nDanforth checks the climbing rope: \"Keep flares ready inside the basalt halls.\"", { tag: "Heat 100% · Battery +40%" }); return; }
       if (h.id.startsWith("crate")) { if (state.crateLooted.has(h.id)) { openLog(h.label, "Already emptied."); return; } state.crateLooted.add(h.id); state.flares = Math.min(5, state.flares + 1); state.battery = Math.min(100, state.battery + 30); playTone(460, 0.22, "triangle", 0.06); spawnBurst(h.x, GROUND_Y - 14, "#c93326", 9, 60); floatText(h.x, GROUND_Y - 34, "+1 FLARE", "#f26855"); updateHud(); return; }
       if (h.id === "sled") { if (state.hasPickaxe) { openLog("WRECKED SLED", "Splintered ash runners half-buried in hard snow."); return; } state.hasPickaxe = true; playHit(); spawnBurst(h.x, GROUND_Y - 18, "#dde3df", 12, 70); floatText(h.x, GROUND_Y - 38, "ICE PICK", "#dde3df"); updateHud(); openLog("WRECKED SLED · ICE PICK", "Tempered steel ice pick recovered.\n\nPress [X] or Click to swing—sever tendrils, shatter falling ice, and chip frost off the murals.", { tag: "Weapon Unlocked" }); return; }
@@ -826,7 +949,7 @@
     }
 
     function triggerEnding(kind, title, text) {
-      state.ended = true; toggleRadio(false);
+      state.ended = true; toggleRadio(false); toggleJournal(false);
       document.getElementById("end-eyebrow").textContent = `SEED ${state.seed} · KILLS ${state.kills} · INSIGHT ${Math.round(state.insight)}%`;
       document.getElementById("end-title").textContent = title;
       document.getElementById("end-text").textContent = text;
@@ -840,8 +963,9 @@
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase(); keys[k] = true;
       if (!state.started) { if (k === "enter" || k === " ") startGame(); return; }
+      if (k === "tab") { e.preventDefault(); toggleJournal(); return; }
       if (k === "m") toggleMute();
-      if (k === "escape" && state.radioOpen) { toggleRadio(false); return; }
+      if (k === "escape") { if (state.journalOpen) { toggleJournal(false); return; } if (state.radioOpen) { toggleRadio(false); return; } }
       if (k === "r") { toggleRadio(); return; }
       if (k === "l") { state.lampOn = !state.lampOn && state.battery > 0; playTone(state.lampOn ? 520 : 280, 0.07, "square", 0.04); updateHud(); return; }
       if (k === "f") { throwFlare(); return; }
@@ -851,12 +975,12 @@
     });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
     canvas.addEventListener("click", (e) => {
-      if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
+      if (!state.started || state.dialogueOpen || state.radioOpen || state.journalOpen || state.ended) return;
       initAudio(); const rect = canvas.getBoundingClientRect();
       const worldX = ((e.clientX - rect.left) / rect.width) * V_W + state.cameraX;
       state.playerDir = worldX >= state.playerX ? 1 : -1; swingPick();
     });
-    function toggleMute() { state.muted = !state.muted; document.getElementById("btn-mute").textContent = state.muted ? "Audio: Off" : "Audio: On"; if (windGain) windGain.gain.value = state.muted ? 0 : 0.08; if (staticGain && state.muted) staticGain.gain.value = 0; }
+    function toggleMute() { state.muted = !state.muted; document.getElementById("btn-mute").textContent = state.muted ? "Muted" : "Audio"; if (windGain) windGain.gain.value = state.muted ? 0 : 0.08; if (staticGain && state.muted) staticGain.gain.value = 0; }
     function startGame() { initAudio(); state.started = true; document.getElementById("title-overlay").classList.add("hidden"); document.getElementById("hud").classList.add("visible"); document.getElementById("pack-bar").classList.add("visible"); document.getElementById("action-hint").classList.add("visible"); playTekeliLi("beckon", 0.65); showToast(`Seed ${state.seed} — grab the Ice Pick & watch for tendrils.`, 4); updateHud(); }
 
     document.getElementById("btn-reroll").addEventListener("click", () => buildExpedition(randomSeedCode()));
@@ -868,6 +992,9 @@
     document.getElementById("btn-radio").addEventListener("click", () => toggleRadio());
     document.getElementById("btn-close-radio").addEventListener("click", () => toggleRadio(false));
     document.getElementById("btn-mute").addEventListener("click", toggleMute);
+    document.getElementById("action-hint").addEventListener("click", () => toggleJournal());
+    document.getElementById("btn-close-journal").addEventListener("click", () => toggleJournal(false));
+    journalModal.addEventListener("click", (e) => { if (e.target === journalModal) toggleJournal(false); });
 
     const getNearestHotspot = (dist = 52) => { let best = null, bd = dist; for (const h of state.hotspots) { const d = Math.abs(state.playerX - h.x); if (d < bd) { bd = d; best = h; } } return best; };
 
@@ -905,7 +1032,7 @@
 
       state.sneaking = !!keys["shift"];
       if (state.dashTimer > 0) { state.dashTimer -= dt; state.playerX = Math.max(24, Math.min(state.worldW - 24, state.playerX + state.dashDir * 240 * dt)); }
-      else if (!state.dialogueOpen && !state.radioOpen) {
+      else if (!state.dialogueOpen && !state.radioOpen && !state.journalOpen) {
         let move = 0; if (keys["a"] || keys["arrowleft"]) move -= 1; if (keys["d"] || keys["arrowright"]) move += 1;
         if (move !== 0) {
           state.playerX = Math.max(24, Math.min(state.worldW - 24, state.playerX + move * (state.sneaking ? 54 : 108) * dt));
@@ -1414,16 +1541,15 @@
     }
 
     function drawPrompts() {
-      if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
+      if (!state.started || state.dialogueOpen || state.radioOpen || state.journalOpen || state.ended) return;
       const h = getNearestHotspot(52); if (!h) return;
       const text = `[E] ${h.label}`;
-      ctx.font = "bold 7.5px monospace";
-      const tw = ctx.measureText(text).width + 14;
-      const px = h.x - state.cameraX, py = Math.min(h.y, GROUND_Y - 30) - 58;
-      ctx.fillStyle = "rgba(10, 14, 17, 0.92)"; ctx.fillRect(px - tw / 2, py - 8, tw, 16);
-      ctx.strokeStyle = "#c9b48a"; ctx.lineWidth = 0.9; ctx.strokeRect(px - tw / 2, py - 8, tw, 16);
-      ctx.strokeStyle = "rgba(201, 180, 138, 0.28)"; ctx.lineWidth = 0.5; ctx.strokeRect(px - tw / 2 + 1.5, py - 6.5, tw - 3, 13);
-      ctx.fillStyle = "#ebe4d2"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, px, py + 0.5);
+      ctx.font = "6.5px monospace";
+      const tw = ctx.measureText(text).width + 10;
+      const px = h.x - state.cameraX, py = Math.min(h.y, GROUND_Y - 30) - 56;
+      ctx.fillStyle = "rgba(8, 12, 15, 0.72)"; ctx.fillRect(px - tw / 2, py - 6.5, tw, 13);
+      ctx.strokeStyle = "rgba(206, 188, 150, 0.45)"; ctx.lineWidth = 0.6; ctx.strokeRect(px - tw / 2, py - 6.5, tw, 13);
+      ctx.fillStyle = "rgba(238, 232, 218, 0.92)"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, px, py + 0.3);
     }
 
     function render() {
