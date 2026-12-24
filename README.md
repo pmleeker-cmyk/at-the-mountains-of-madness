@@ -22,7 +22,7 @@ Rendered in **glacial monochrome with emergency flare crimson**, you lead Prof. 
 
 ## Download Desktop Apps
 
-Pre-built **Windows**, **macOS**, and **Linux** downloads are published automatically on the **[Releases page](https://github.com/pmleeker-cmyk/innsmouth-vigil/releases)**.
+Pre-built **Windows**, **macOS**, and **Linux** downloads are published automatically on the **[Releases page](https://github.com/pmleeker-cmyk/at-the-mountains-of-madness/releases)**.
 
 ## Controls
 
