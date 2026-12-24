@@ -529,6 +529,11 @@
       walkCycle: 0,
       stepTimer: 0,
       sneaking: false,
+      targetX: null,
+      targetInteractId: null,
+      shake: 0,
+      heartbeatTimer: 0,
+      breathPuffs: [],
 
       // Companion (Danforth)
       danforthX: 195,
@@ -555,7 +560,8 @@
       gateUnlocked: false,
       compassAngle: 0,
       shoggothFlash: 0,
-      shoggothX: 2290,
+      shoggothX: 2340,
+      shoggothStun: 0,
       nextPiping: 6.5,
       pipingPulse: 0,
       pipingOriginX: 2350,
@@ -1027,10 +1033,22 @@
       state.flareTimer = 8.2;
       state.flareX = state.playerX + state.playerDir * 55;
       state.nightBlind = 0;
+      state.shake = Math.max(state.shake, 0.55);
       playFlareIgnite();
-      emitEcho(state.flareX, 18, 320);
-      if (state.playerX > ZONE_RIDGE) state.shoggothFlash = 2.6;
-      showToast("Emergency flare ignited! Bright light reveals hidden details—and draws attention.", 3.5);
+      emitEcho(state.flareX, 14, 310);
+      if (state.playerX > ZONE_RIDGE) {
+        state.shoggothFlash = 3.0;
+        if (Math.abs(state.shoggothX - state.flareX) < 520) {
+          state.shoggothStun = 4.5;
+          state.shoggothX = Math.min(2420, state.shoggothX + 210);
+          playTekeliLi("swarm", 0.9);
+          showToast("Flare hit! The Shoggoth recoils shrieking into the dark!", 3.6);
+        } else {
+          showToast("Emergency flare ignited! Bright light reveals hidden details.", 3.5);
+        }
+      } else {
+        showToast("Emergency flare ignited! Bright light pierces the blizzard.", 3.2);
+      }
       updateHud();
     }
 
@@ -1314,10 +1332,29 @@
     document.getElementById("btn-close-radio").addEventListener("click", () => toggleRadio(false));
     document.getElementById("btn-mute").addEventListener("click", toggleMute);
 
-    canvas.addEventListener("click", () => {
+    canvas.addEventListener("click", (e) => {
       if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
-      const h = getNearestHotspot(120);
-      if (h) interact(h.id);
+      initAudio();
+      const rect = canvas.getBoundingClientRect();
+      const view = getView();
+      const sx = (e.clientX - rect.left) / rect.width;
+      const worldX = (sx * canvas.width) / view.scale + state.cameraX;
+      const worldY = ((e.clientY - rect.top) / rect.height) * ROOM_H;
+      const hit = hotspots.find(h =>
+        worldX >= h.x - h.w / 2 && worldX <= h.x + h.w / 2 &&
+        worldY >= h.y - h.h / 2 && worldY <= h.y + h.h / 2
+      );
+      if (hit) {
+        if (Math.abs(state.playerX - hit.x) <= 105) {
+          interact(hit.id);
+        } else {
+          state.targetX = Math.max(80, Math.min(WORLD_W - 80, hit.x));
+          state.targetInteractId = hit.id;
+        }
+      } else {
+        state.targetX = Math.max(80, Math.min(WORLD_W - 80, worldX));
+        state.targetInteractId = null;
+      }
     });
 
     function getNearestHotspot(dist = 115) {
@@ -1363,6 +1400,28 @@
         state.nightBlind = Math.max(0, state.nightBlind - dt * 0.4);
       }
       state.shoggothFlash = Math.max(0, state.shoggothFlash - dt * 0.7);
+      state.shoggothStun = Math.max(0, state.shoggothStun - dt);
+      state.shake = Math.max(0, state.shake - dt * 1.8);
+
+      // Breath vapor puffs in freezing air
+      if (Math.random() < dt * (state.playerX > ZONE_RUINS ? 1.4 : 2.8)) {
+        state.breathPuffs.push({
+          x: state.playerX + state.playerDir * 12,
+          y: GROUND_Y - 108,
+          r: 2.5,
+          vx: state.playerDir * 16 - (state.playerX > ZONE_RUINS ? 0 : 28),
+          vy: -14 - Math.random() * 10,
+          alpha: 0.42,
+        });
+      }
+      for (let i = state.breathPuffs.length - 1; i >= 0; i--) {
+        const bp = state.breathPuffs[i];
+        bp.x += bp.vx * dt;
+        bp.y += bp.vy * dt;
+        bp.r += 7 * dt;
+        bp.alpha -= 0.52 * dt;
+        if (bp.alpha <= 0) state.breathPuffs.splice(i, 1);
+      }
 
       // Echo ripples
       for (let i = state.ripples.length - 1; i >= 0; i--) {
@@ -1382,12 +1441,28 @@
 
       if (!state.started || state.ended) return;
 
-      // Movement
+      // Movement (keyboard OR click-to-walk)
       let move = 0;
       state.sneaking = !!keys["shift"];
       if (!state.dialogueOpen && !state.radioOpen) {
         if (keys["a"] || keys["arrowleft"]) move -= 1;
         if (keys["d"] || keys["arrowright"]) move += 1;
+        if (move !== 0) {
+          state.targetX = null;
+          state.targetInteractId = null;
+        } else if (state.targetX !== null) {
+          const diff = state.targetX - state.playerX;
+          if (Math.abs(diff) <= 10) {
+            state.targetX = null;
+            if (state.targetInteractId) {
+              const id = state.targetInteractId;
+              state.targetInteractId = null;
+              interact(id);
+            }
+          } else {
+            move = Math.sign(diff);
+          }
+        }
       }
 
       if (move !== 0) {
@@ -1436,7 +1511,34 @@
         state.battery = Math.max(0, state.battery - 0.62 * dt);
         if (state.battery <= 0) state.lampOn = false;
       }
-      state.echo = Math.max(0, state.echo - (inRuins ? 2.4 : 4.8) * dt);
+      state.echo = Math.max(0, state.echo - (inRuins ? 2.1 : 4.8) * dt);
+
+      // Active stalking Shoggoth inside the Elder City when Echo rises
+      if (inRuins && state.shoggothStun <= 0 && state.echo > 36) {
+        const chaseSpeed = 16 + (state.echo / 100) * 62;
+        if (state.shoggothX > state.playerX + 42) {
+          state.shoggothX -= chaseSpeed * dt;
+        }
+        if (Math.abs(state.shoggothX - state.playerX) < 62 && !state.ended) {
+          triggerEnding(
+            "echo",
+            "CONSUMED IN THE ABYSS",
+            "The piping surges to a deafening chorus right beside you. An undulating tide of black protoplasm and crimson eyes swallows the gallery—leaving only your dropped headlamp humming on the basalt."
+          );
+        }
+      } else if (!inRuins || state.echo < 18) {
+        state.shoggothX = Math.min(2390, state.shoggothX + 26 * dt);
+      }
+
+      // Stress heartbeat pulse when cold, low sanity, or Echo threat is high
+      const stress = state.heat < 35 || state.sanity < 42 || (inRuins && state.echo > 62);
+      if (stress && !state.ended) {
+        state.heartbeatTimer -= dt;
+        if (state.heartbeatTimer <= 0) {
+          state.heartbeatTimer = state.echo > 75 ? 0.56 : 0.92;
+          playTone(54, 0.14, "sine", 0.08, 30);
+        }
+      }
 
       // Autonomous distant musical piping drifting up from the Elder City
       state.pipingPulse = Math.max(0, state.pipingPulse - dt * 0.9);
@@ -1445,12 +1547,13 @@
         const tense = state.echo > 50 || state.insight >= 50;
         const variant = state.echo > 75 ? "swarm" : (tense ? "mimic" : "beckon");
         playTekeliLi(variant, inRuins ? 1.0 : 0.65);
+        state.shake = Math.max(state.shake, variant === "swarm" ? 0.45 : 0.22);
         state.nextPiping = inRuins ? (11 + Math.random() * 9) : (18 + Math.random() * 12);
         if (inRuins) {
           state.danforthMorale = Math.max(0, state.danforthMorale - 3);
           showToast(variant === "beckon"
             ? "Faint musical piping drifts up from deep inside the stone hall..."
-            : "TEKELI-LI! Danforth shudders—something is piping closer.", 3.5);
+            : "TEKELI-LI! Kill the lamp [L] or stun it with a flare [F]!", 3.6);
         }
       }
 
@@ -1486,187 +1589,388 @@
     // RENDERING — Stark Glacial Monochrome + Flare Crimson
     // -------------------------------------------------------------------------
     function drawBackground() {
-      // Polar Sky (Zones 1 & 2)
+      // Polar Sky (Zones 1 & 2) — crisp twilight Antarctic gradient
       const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      sky.addColorStop(0, "#101b24");
-      sky.addColorStop(0.55, "#2b3f4e");
-      sky.addColorStop(1, "#6f8998");
+      sky.addColorStop(0, "#0b141c");
+      sky.addColorStop(0.45, "#1f3240");
+      sky.addColorStop(0.82, "#496475");
+      sky.addColorStop(1, "#7b95a4");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, ZONE_RUINS + 20, GROUND_Y);
 
-      // Massive Jagged Black Mountains of Madness (Parallax-like silhouette)
-      ctx.fillStyle = "#18232c";
+      // Subtle polar stars at zenith
+      ctx.fillStyle = "rgba(234, 242, 246, 0.55)";
+      for (let i = 0; i < 34; i++) {
+        const sx = (i * 197 + 41) % (ZONE_RUINS - 40);
+        const sy = (i * 73 + 19) % 190;
+        const tw = 0.5 + 0.5 * Math.sin(state.time * 1.4 + i);
+        ctx.globalAlpha = 0.25 + tw * 0.5;
+        ctx.fillRect(sx, sy, (i % 4 === 0 ? 2.2 : 1.3), (i % 4 === 0 ? 2.2 : 1.3));
+      }
+      ctx.globalAlpha = 1;
+
+      // Far parallax Black Mountains of Madness (slower scroll = monumental scale!)
+      ctx.save();
+      ctx.translate(state.cameraX * 0.32, 0);
+      ctx.fillStyle = "#16222c";
       ctx.beginPath();
-      ctx.moveTo(0, GROUND_Y);
-      ctx.lineTo(140, 290); ctx.lineTo(290, 390); ctx.lineTo(480, 160);
-      ctx.lineTo(660, 320); ctx.lineTo(840, 120); ctx.lineTo(1060, 290);
-      ctx.lineTo(1260, 145); ctx.lineTo(1460, 260); ctx.lineTo(1600, GROUND_Y);
+      ctx.moveTo(-200, GROUND_Y);
+      ctx.lineTo(-40, 260); ctx.lineTo(140, 340); ctx.lineTo(310, 128);
+      ctx.lineTo(480, 290); ctx.lineTo(660, 96); ctx.lineTo(860, 265);
+      ctx.lineTo(1060, 118); ctx.lineTo(1260, 250); ctx.lineTo(1460, 140);
+      ctx.lineTo(1660, GROUND_Y);
       ctx.closePath();
       ctx.fill();
 
-      // Glacial snowcaps on ridges
-      ctx.fillStyle = "rgba(234, 242, 246, 0.24)";
+      // Impossibly ancient cyclopean black spires perched high on the distant peaks
+      ctx.fillStyle = "#0e171e";
+      const spires = [
+        [295, 138, 12, 54], [312, 128, 16, 68], [332, 142, 10, 48],
+        [648, 104, 14, 62], [668, 94, 18, 76], [690, 110, 11, 52],
+        [1048, 126, 15, 58], [1070, 116, 16, 70],
+      ];
+      spires.forEach(([sx, sy, sw, sh]) => {
+        ctx.fillRect(sx, sy - sh * 0.45, sw, sh);
+        ctx.fillStyle = "rgba(234,242,246,0.16)";
+        ctx.fillRect(sx, sy - sh * 0.45, 3, sh);
+        ctx.fillStyle = "#0e171e";
+      });
+
+      // Wind-swept snow plumes streaming off the tallest ridges
+      ctx.strokeStyle = "rgba(234, 242, 246, 0.22)";
+      ctx.lineWidth = 2;
+      [[312, 128], [668, 96], [1060, 118]].forEach(([px, py], i) => {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.quadraticCurveTo(px - 65, py + 8 + Math.sin(state.time * 1.6 + i) * 6, px - 140, py + 24);
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // Midground glacial ridge (strong silhouette contrast)
+      ctx.fillStyle = "#111b23";
       ctx.beginPath();
-      ctx.moveTo(480, 160); ctx.lineTo(435, 228); ctx.lineTo(525, 232); ctx.closePath();
-      ctx.moveTo(840, 120); ctx.lineTo(785, 200); ctx.lineTo(895, 206); ctx.closePath();
-      ctx.moveTo(1260, 145); ctx.lineTo(1210, 218); ctx.lineTo(1312, 214); ctx.closePath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(140, 385); ctx.lineTo(310, 425); ctx.lineTo(520, 330);
+      ctx.lineTo(740, 410); ctx.lineTo(960, 315); ctx.lineTo(1180, 380);
+      ctx.lineTo(1380, 295); ctx.lineTo(1595, 360); ctx.lineTo(1600, GROUND_Y);
+      ctx.closePath();
       ctx.fill();
+
+      // Pale glacial snow edge highlights
+      ctx.strokeStyle = "rgba(234, 242, 246, 0.25)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(520, 330); ctx.lineTo(440, 370);
+      ctx.moveTo(960, 315); ctx.lineTo(860, 362);
+      ctx.moveTo(1380, 295); ctx.lineTo(1275, 342);
+      ctx.stroke();
 
       // Zone 3: Cyclopean Elder Thing Black-Stone Hall
       const hallGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      hallGrad.addColorStop(0, "#05090c");
-      hallGrad.addColorStop(1, "#121a21");
+      hallGrad.addColorStop(0, "#04070a");
+      hallGrad.addColorStop(0.6, "#0c1319");
+      hallGrad.addColorStop(1, "#141f27");
       ctx.fillStyle = hallGrad;
       ctx.fillRect(ZONE_RUINS, 0, WORLD_W - ZONE_RUINS, GROUND_Y);
 
-      // Towering geometric pentagonal masonry ribs
-      ctx.strokeStyle = "rgba(166, 188, 201, 0.16)";
-      ctx.lineWidth = 3;
-      for (let x = ZONE_RUINS + 60; x < WORLD_W; x += 220) {
+      // Woodcut cross-hatch stone texture along the deep wall
+      ctx.strokeStyle = "rgba(166, 188, 201, 0.06)";
+      ctx.lineWidth = 1;
+      for (let x = ZONE_RUINS; x < WORLD_W; x += 28) {
+        ctx.beginPath(); ctx.moveTo(x, 60); ctx.lineTo(x + 12, GROUND_Y); ctx.stroke();
+      }
+      for (let y = 120; y < GROUND_Y; y += 64) {
+        ctx.beginPath(); ctx.moveTo(ZONE_RUINS, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
+      }
+
+      // Towering geometric pentagonal masonry ribs & hanging icicles
+      for (let x = ZONE_RUINS + 55; x < WORLD_W; x += 220) {
+        ctx.fillStyle = "rgba(8, 12, 16, 0.65)";
         ctx.beginPath();
-        ctx.moveTo(x - 40, GROUND_Y);
-        ctx.lineTo(x - 16, 140);
-        ctx.lineTo(x + 90, 50);
-        ctx.lineTo(x + 196, 140);
-        ctx.lineTo(x + 220, GROUND_Y);
+        ctx.moveTo(x - 42, GROUND_Y);
+        ctx.lineTo(x - 18, 140);
+        ctx.lineTo(x + 90, 42);
+        ctx.lineTo(x + 198, 140);
+        ctx.lineTo(x + 222, GROUND_Y);
+        ctx.lineTo(x + 196, GROUND_Y);
+        ctx.lineTo(x + 174, 152);
+        ctx.lineTo(x + 90, 74);
+        ctx.lineTo(x + 6, 152);
+        ctx.lineTo(x - 16, GROUND_Y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(166, 188, 201, 0.22)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Hanging frost icicles from the vault ribs
+        ctx.fillStyle = "rgba(195, 224, 236, 0.34)";
+        for (let ic = 0; ic < 5; ic++) {
+          const ix = x + 15 + ic * 38;
+          const ih = 18 + ((ic * 17 + x) % 34);
+          ctx.beginPath();
+          ctx.moveTo(ix - 3, 98);
+          ctx.lineTo(ix + 3, 98);
+          ctx.lineTo(ix, 98 + ih);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // Drifted snow spilling inside the entrance of the ruins
+      ctx.fillStyle = "rgba(210, 226, 235, 0.45)";
+      ctx.beginPath();
+      ctx.moveTo(ZONE_RUINS - 10, GROUND_Y);
+      ctx.quadraticCurveTo(ZONE_RUINS + 70, GROUND_Y - 14, ZONE_RUINS + 165, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ground: wind-swept snow vs obsidian floor slabs
+      const snowGrad = ctx.createLinearGradient(0, GROUND_Y, 0, ROOM_H);
+      snowGrad.addColorStop(0, "#d4e2ea");
+      snowGrad.addColorStop(0.35, "#a6bcc9");
+      snowGrad.addColorStop(1, "#5d7686");
+      ctx.fillStyle = snowGrad;
+      ctx.fillRect(0, GROUND_Y, ZONE_RUINS, ROOM_H - GROUND_Y);
+
+      // Subtle snowdrift ripples
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 2;
+      for (let x = 20; x < ZONE_RUINS - 60; x += 140) {
+        ctx.beginPath();
+        ctx.moveTo(x, GROUND_Y + 24);
+        ctx.quadraticCurveTo(x + 48, GROUND_Y + 14, x + 96, GROUND_Y + 26);
         ctx.stroke();
       }
 
-      // Ground: wind-swept snow vs obsidian floor slabs
-      ctx.fillStyle = "#c9d9e2";
-      ctx.fillRect(0, GROUND_Y, ZONE_RUINS, ROOM_H - GROUND_Y);
-      ctx.fillStyle = "#91a9b8";
-      ctx.fillRect(0, GROUND_Y + 34, ZONE_RUINS, ROOM_H - GROUND_Y);
-
-      ctx.fillStyle = "#182128";
+      ctx.fillStyle = "#162028";
       ctx.fillRect(ZONE_RUINS, GROUND_Y, WORLD_W - ZONE_RUINS, ROOM_H - GROUND_Y);
-      ctx.strokeStyle = "#0a0f14";
+      ctx.strokeStyle = "#080d12";
       ctx.lineWidth = 2;
-      for (let x = ZONE_RUINS; x < WORLD_W; x += 110) {
-        ctx.beginPath(); ctx.moveTo(x, GROUND_Y); ctx.lineTo(x - 40, ROOM_H); ctx.stroke();
+      for (let x = ZONE_RUINS; x < WORLD_W; x += 98) {
+        ctx.beginPath(); ctx.moveTo(x, GROUND_Y); ctx.lineTo(x - 36, ROOM_H); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(ZONE_RUINS, GROUND_Y + 26); ctx.lineTo(WORLD_W, GROUND_Y + 26); ctx.stroke();
+    }
+
+    function drawDetailedMural(mx, idx, decoded) {
+      const top = 248, w = 118, h = 204;
+      ctx.fillStyle = decoded ? "#182732" : "#0e161c";
+      ctx.fillRect(mx - w / 2, top, w, h);
+      ctx.strokeStyle = decoded ? "#79d2e6" : "#4b6270";
+      ctx.lineWidth = 2.8;
+      ctx.strokeRect(mx - w / 2, top, w, h);
+      ctx.strokeStyle = decoded ? "rgba(121, 210, 230, 0.35)" : "rgba(166,188,201,0.16)";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(mx - w / 2 + 6, top + 6, w - 12, h - 12);
+
+      ctx.save();
+      ctx.strokeStyle = decoded ? "#eaf2f6" : "rgba(166, 188, 201, 0.36)";
+      ctx.fillStyle = decoded ? "rgba(121, 210, 230, 0.25)" : "rgba(166, 188, 201, 0.12)";
+      ctx.lineWidth = 2;
+
+      if (idx === 0) {
+        // Mural I: Winged Star-Headed Beings descending from stars
+        for (let s = 0; s < 5; s++) {
+          ctx.fillRect(mx - 36 + s * 18, top + 20 + (s % 2) * 10, 2.5, 2.5);
+        }
+        // Central Elder Thing barrel + 5-point head + wings
+        ctx.beginPath(); ctx.ellipse(mx, top + 108, 12, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(mx - 12, top + 98); ctx.lineTo(mx - 36, top + 72); ctx.lineTo(mx - 22, top + 118); ctx.closePath();
+        ctx.moveTo(mx + 12, top + 98); ctx.lineTo(mx + 36, top + 72); ctx.lineTo(mx + 22, top + 118); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // 5-pointed star head
+        for (let p = 0; p < 5; p++) {
+          const a = -Math.PI / 2 + p * (Math.PI * 2 / 5);
+          ctx.beginPath(); ctx.moveTo(mx, top + 74); ctx.lineTo(mx + Math.cos(a) * 13, top + 74 + Math.sin(a) * 13); ctx.stroke();
+        }
+        // Distant geometric city base
+        ctx.beginPath();
+        ctx.moveTo(mx - 42, top + 178); ctx.lineTo(mx - 28, top + 150); ctx.lineTo(mx - 10, top + 178);
+        ctx.lineTo(mx + 12, top + 144); ctx.lineTo(mx + 38, top + 178);
+        ctx.stroke();
+      } else if (idx === 1) {
+        // Mural II: Swirling multi-eyed Shoggoth hauling cyclopean blocks
+        ctx.beginPath(); ctx.arc(mx - 8, top + 132, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(mx + 16, top + 118, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeRect(mx + 14, top + 70, 26, 26); // stone block lifted
+        // Eyes
+        ctx.fillStyle = decoded ? "#ff3b30" : "#eaf2f6";
+        [[-20, 128], [-6, 122], [4, 138], [-12, 146], [16, 114]].forEach(([ex, ey]) => {
+          ctx.beginPath(); ctx.arc(mx + ex, top + ey, 2.4, 0, Math.PI * 2); ctx.fill();
+        });
+        // Piping sound wave lines above
+        ctx.strokeStyle = decoded ? "#79d2e6" : "rgba(166,188,201,0.32)";
+        for (let r = 10; r <= 28; r += 9) {
+          ctx.beginPath(); ctx.arc(mx - 20, top + 72, r, 0.2, Math.PI * 0.85); ctx.stroke();
+        }
+      } else {
+        // Mural III: Rising black wave swallowing spiral tower + 5-point seal
+        ctx.beginPath();
+        ctx.moveTo(mx - 42, top + 178);
+        ctx.lineTo(mx - 24, top + 72);
+        ctx.lineTo(mx, top + 58);
+        ctx.lineTo(mx + 12, top + 178);
+        ctx.stroke();
+        // Rising wave
+        ctx.beginPath();
+        ctx.moveTo(mx - 46, top + 182);
+        ctx.bezierCurveTo(mx - 22, top + 98, mx + 22, top + 142, mx + 46, top + 84);
+        ctx.lineTo(mx + 46, top + 182); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Crimson warning seal star
+        ctx.strokeStyle = decoded ? "#ff3b30" : "rgba(255,59,48,0.45)";
+        ctx.beginPath();
+        for (let p = 0; p < 5; p++) {
+          const a = -Math.PI / 2 + (p * 2 % 5) * (Math.PI * 2 / 5);
+          const px = mx + 12 + Math.cos(a) * 18;
+          const py = top + 46 + Math.sin(a) * 18;
+          if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke();
+      }
+      ctx.restore();
+
+      // Thick ice crust overlay if still undecoded
+      if (!decoded) {
+        ctx.fillStyle = "rgba(220, 238, 248, 0.16)";
+        ctx.fillRect(mx - w / 2 + 4, top + 4, w - 8, h - 8);
       }
     }
 
     function drawProps() {
-      // 1) Lake's Tent & Kerosene Stove
+      // 1) Lake's Tent & Kerosene Stove (gentle flapping canvas!)
+      const flap = Math.sin(state.time * 7.5) * 3.5;
       ctx.fillStyle = "#dce6ec";
       ctx.beginPath();
-      ctx.moveTo(85, GROUND_Y);
-      ctx.lineTo(165, 355);
-      ctx.lineTo(245, GROUND_Y);
+      ctx.moveTo(82, GROUND_Y);
+      ctx.lineTo(165, 352);
+      ctx.lineTo(248 + flap, GROUND_Y);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = "#1b2833"; ctx.lineWidth = 3; ctx.stroke();
+      // Guy ropes
+      ctx.strokeStyle = "rgba(18, 28, 36, 0.7)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(165, 352); ctx.lineTo(50, GROUND_Y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(165, 352); ctx.lineTo(290, GROUND_Y); ctx.stroke();
       // Warm glowing door flap
-      ctx.fillStyle = "#f5a642";
+      const warmPulse = 0.88 + Math.sin(state.time * 8) * 0.1;
+      ctx.fillStyle = `rgba(245, 166, 66, ${warmPulse})`;
       ctx.beginPath();
-      ctx.moveTo(148, GROUND_Y);
-      ctx.lineTo(165, 452);
-      ctx.lineTo(182, GROUND_Y);
+      ctx.moveTo(146, GROUND_Y);
+      ctx.lineTo(165, 448);
+      ctx.lineTo(184, GROUND_Y);
       ctx.closePath();
       ctx.fill();
 
-      // Radio mast
+      // Radio mast with guy wire & blinking aviation beacon
       ctx.strokeStyle = "#0f171f"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(275, GROUND_Y); ctx.lineTo(275, 290); ctx.stroke();
-      ctx.fillStyle = Math.sin(state.time * 4) > 0 ? "#ff3b30" : "#5e1c18";
-      ctx.beginPath(); ctx.arc(275, 290, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(275, GROUND_Y); ctx.lineTo(275, 275); ctx.stroke();
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(275, 320); ctx.lineTo(235, GROUND_Y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(275, 320); ctx.lineTo(315, GROUND_Y); ctx.stroke();
+      ctx.fillStyle = Math.sin(state.time * 3.8) > 0 ? "#ff3b30" : "#5e1c18";
+      ctx.beginPath(); ctx.arc(275, 275, 4.5, 0, Math.PI * 2); ctx.fill();
 
       // 2) Supply Crate
       ctx.fillStyle = "#263440";
       ctx.fillRect(334, GROUND_Y - 52, 82, 52);
       ctx.strokeStyle = "#a6bcc9"; ctx.lineWidth = 2; ctx.strokeRect(334, GROUND_Y - 52, 82, 52);
+      ctx.beginPath(); ctx.moveTo(334, GROUND_Y - 52); ctx.lineTo(416, GROUND_Y); ctx.stroke();
       if (!state.crateLooted) {
         ctx.fillStyle = "#ff3b30";
         ctx.fillRect(352, GROUND_Y - 38, 12, 20);
       }
 
       // 3) Thawed Elder Thing Specimen on frosted tarp
-      ctx.fillStyle = "#91a9b8";
-      ctx.fillRect(558, GROUND_Y - 12, 114, 12);
-      ctx.fillStyle = "#111a21";
+      ctx.fillStyle = "#8ea6b5";
+      ctx.fillRect(556, GROUND_Y - 12, 118, 12);
+      ctx.fillStyle = "#0d161d";
       ctx.beginPath();
-      ctx.ellipse(615, GROUND_Y - 34, 34, 18, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(615, GROUND_Y - 34, 36, 18, -0.08, 0, Math.PI * 2);
       ctx.fill();
-      // Five-pointed radial silhouette wings
-      ctx.strokeStyle = "#2a3e4d"; ctx.lineWidth = 4;
+      ctx.strokeStyle = "#3a5263"; ctx.lineWidth = 3.5;
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + 0.3;
         ctx.beginPath();
-        ctx.moveTo(648, GROUND_Y - 36);
-        ctx.lineTo(648 + Math.cos(a) * 18, GROUND_Y - 36 + Math.sin(a) * 18);
+        ctx.moveTo(650, GROUND_Y - 36);
+        ctx.lineTo(650 + Math.cos(a) * 20, GROUND_Y - 36 + Math.sin(a) * 20);
         ctx.stroke();
       }
+      // Subtle frost highlight along ridged wing
+      ctx.strokeStyle = "rgba(234,242,246,0.45)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(585, GROUND_Y - 46); ctx.lineTo(632, GROUND_Y - 49); ctx.stroke();
 
       // 4) Wrecked Sled + Ice Pick
       ctx.fillStyle = "#1f2b36";
-      ctx.fillRect(1055, GROUND_Y - 26, 110, 26);
+      ctx.fillRect(1055, GROUND_Y - 26, 112, 26);
       ctx.strokeStyle = "#dce6ec"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(1045, GROUND_Y); ctx.lineTo(1180, GROUND_Y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(1042, GROUND_Y); ctx.lineTo(1182, GROUND_Y); ctx.stroke();
       if (!state.hasPickaxe) {
-        ctx.strokeStyle = "#79d2e6"; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(1098, GROUND_Y - 26); ctx.lineTo(1126, GROUND_Y - 62); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(1110, GROUND_Y - 62); ctx.lineTo(1140, GROUND_Y - 54); ctx.stroke();
+        const gleam = 0.75 + Math.sin(state.time * 4.5) * 0.25;
+        ctx.strokeStyle = `rgba(121, 210, 230, ${gleam})`; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(1098, GROUND_Y - 26); ctx.lineTo(1126, GROUND_Y - 64); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(1108, GROUND_Y - 64); ctx.lineTo(1142, GROUND_Y - 54); ctx.stroke();
       }
 
       // 5) Pentagonal Ice Breach (Transition Arch)
-      ctx.fillStyle = "#060b0f";
+      ctx.fillStyle = "#05090d";
       ctx.beginPath();
-      ctx.moveTo(1430, GROUND_Y);
-      ctx.lineTo(1415, 360);
-      ctx.lineTo(1505, 250);
-      ctx.lineTo(1595, 360);
-      ctx.lineTo(1580, GROUND_Y);
+      ctx.moveTo(1425, GROUND_Y);
+      ctx.lineTo(1410, 355);
+      ctx.lineTo(1505, 240);
+      ctx.lineTo(1600, 355);
+      ctx.lineTo(1585, GROUND_Y);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = "#7a93a3"; ctx.lineWidth = 4; ctx.stroke();
 
-      // 6) Three Elder Thing Bas-Relief Murals
+      // 6) Three Detailed Elder Thing Bas-Relief Murals
       ["mural1", "mural2", "mural3"].forEach((id, idx) => {
-        const mx = 1745 + idx * 220;
-        const decoded = state.muralsDecoded.has(id);
-        ctx.fillStyle = decoded ? "#1d2c36" : "#10181f";
-        ctx.fillRect(mx - 58, 250, 116, 200);
-        ctx.strokeStyle = decoded ? "#79d2e6" : "#4b6270";
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(mx - 58, 250, 116, 200);
-
-        // Star / geometric Elder relief carving
-        ctx.strokeStyle = decoded ? "#eaf2f6" : "rgba(166,188,201,0.35)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let p = 0; p < 5; p++) {
-          const a = -Math.PI / 2 + p * (Math.PI * 2 / 5) + idx * 0.4;
-          const px = mx + Math.cos(a) * 30;
-          const py = 335 + Math.sin(a) * 30;
-          if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.stroke();
-
-        // Frost overlay if undecoded
-        if (!decoded) {
-          ctx.fillStyle = "rgba(234, 242, 246, 0.14)";
-          ctx.fillRect(mx - 54, 254, 108, 192);
-        }
+        drawDetailedMural(1745 + idx * 220, idx, state.muralsDecoded.has(id));
       });
 
-      // 7) Shoggoth silhouette (revealed during flare flash or high echo!)
-      if (state.shoggothFlash > 0.05) {
-        const a = Math.min(0.92, state.shoggothFlash * 0.85);
+      // 7) Stalking Undulating Shoggoth (visible during flare flash, high echo, or proximity!)
+      const distS = Math.abs(state.shoggothX - state.playerX);
+      const visA = Math.max(
+        state.shoggothFlash * 0.85,
+        (state.playerX > ZONE_RUINS && state.echo > 55) ? (state.echo - 55) / 45 : 0,
+        (state.flareTimer > 0 && state.playerX > ZONE_RUINS) ? 0.92 : 0
+      );
+      if (visA > 0.05 && (state.playerX > ZONE_RIDGE || distS < 900)) {
         ctx.save();
-        ctx.globalAlpha = a;
-        ctx.fillStyle = "#030507";
+        ctx.globalAlpha = Math.min(0.96, visA);
         const sx = state.shoggothX;
+        const baseY = GROUND_Y - 68;
+        ctx.fillStyle = "#030507";
+        // Writhing undulating blobs & pseudopods
         ctx.beginPath();
-        ctx.arc(sx, GROUND_Y - 70, 68 + Math.sin(state.time * 9) * 8, 0, Math.PI * 2);
+        for (let i = 0; i <= 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          const wobble = Math.sin(state.time * (state.shoggothStun > 0 ? 18 : 6.5) + i * 2.1) * 14;
+          const r = 64 + wobble;
+          const px = sx + Math.cos(a) * (r * 1.15);
+          const py = baseY + Math.sin(a) * (r * 0.92);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
         ctx.fill();
-        // Blinking pale crimson/white eyes
-        for (let i = 0; i < 9; i++) {
-          const ex = sx + Math.sin(i * 2.1 + state.time * 3) * 44;
-          const ey = GROUND_Y - 72 + Math.cos(i * 1.7 + state.time * 2) * 36;
+        // Slick iridescent highlight rim
+        ctx.strokeStyle = state.shoggothStun > 0 ? "rgba(255, 110, 95, 0.75)" : "rgba(121, 210, 230, 0.28)";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Blinking crimson & frost eyes
+        for (let i = 0; i < 12; i++) {
+          const ex = sx + Math.sin(i * 2.3 + state.time * 2.6) * 48;
+          const ey = baseY + Math.cos(i * 1.9 + state.time * 2.1) * 38;
+          const blink = Math.sin(state.time * 4 + i * 1.7) > -0.65;
+          if (!blink) continue;
           ctx.fillStyle = i % 3 === 0 ? "#ff3b30" : "#eaf2f6";
-          ctx.beginPath(); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex, ey, i % 4 === 0 ? 4.2 : 2.6, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }
@@ -1675,24 +1979,68 @@
       const gx = 2435;
       ctx.fillStyle = "#06090c";
       ctx.beginPath();
-      ctx.moveTo(gx - 58, GROUND_Y);
-      ctx.lineTo(gx - 70, 355);
-      ctx.lineTo(gx, 245);
-      ctx.lineTo(gx + 70, 355);
-      ctx.lineTo(gx + 58, GROUND_Y);
+      ctx.moveTo(gx - 60, GROUND_Y);
+      ctx.lineTo(gx - 74, 350);
+      ctx.lineTo(gx, 238);
+      ctx.lineTo(gx + 74, 350);
+      ctx.lineTo(gx + 60, GROUND_Y);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = (state.muralsDecoded.size >= 2 || state.hasSpecimenNotes) ? "#ff3b30" : "#5e7585";
+      const gateReady = state.muralsDecoded.size >= 2 || state.hasSpecimenNotes;
+      ctx.strokeStyle = gateReady ? "#ff3b30" : "#5e7585";
       ctx.lineWidth = 4;
       ctx.stroke();
+      if (gateReady) {
+        const gp = 0.25 + Math.sin(state.time * 3.5) * 0.12;
+        ctx.fillStyle = `rgba(255, 59, 48, ${gp})`;
+        ctx.beginPath(); ctx.arc(gx, 390, 26, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawRopeAndBreath() {
+      // Climbing safety rope linking Dyer & Danforth
+      const sag = Math.min(28, Math.abs(state.playerX - state.danforthX) * 0.35);
+      ctx.strokeStyle = "rgba(195, 178, 148, 0.55)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(state.danforthX, GROUND_Y - 58);
+      ctx.quadraticCurveTo(
+        (state.danforthX + state.playerX) * 0.5,
+        GROUND_Y - 48 + sag,
+        state.playerX,
+        GROUND_Y - 58
+      );
+      ctx.stroke();
+
+      // Freezing breath vapor puffs
+      for (const p of state.breathPuffs) {
+        ctx.fillStyle = `rgba(234, 242, 246, ${Math.max(0, p.alpha)})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     function drawExplorer(x, dir, isDanforth) {
       const y = GROUND_Y;
-      const moving = !isDanforth && (keys["a"] || keys["d"] || keys["arrowleft"] || keys["arrowright"]) && !state.dialogueOpen && !state.radioOpen;
-      const bob = moving ? Math.abs(Math.sin(state.walkCycle)) * 4 : Math.sin(state.time * 2 + (isDanforth ? 1 : 0)) * 1;
+      const moving = !isDanforth && (keys["a"] || keys["d"] || keys["arrowleft"] || keys["arrowright"] || state.targetX !== null)
+        && !state.dialogueOpen && !state.radioOpen;
+      const bob = moving ? Math.abs(Math.sin(state.walkCycle)) * 4.5 : Math.sin(state.time * 2 + (isDanforth ? 1 : 0)) * 1;
+      const stride = moving ? Math.sin(state.walkCycle) * 10 : 0;
+
       ctx.save();
       ctx.translate(x, y);
+      // Ground shadow
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Expedition backpack
+      ctx.fillStyle = isDanforth ? "#24313b" : "#3a4d5c";
+      ctx.fillRect(dir > 0 ? -24 : 8, -90 - bob, 16, 42);
+
+      // Legs
+      ctx.fillStyle = "#0d141a";
+      ctx.fillRect(-9 + stride * 0.5, -28 - bob, 8, 28);
+      ctx.fillRect(1 - stride * 0.5, -28 - bob, 8, 28);
+
       // Polar parka silhouette
       ctx.fillStyle = isDanforth ? "#405361" : "#eaf2f6";
       ctx.beginPath();
@@ -1702,17 +2050,18 @@
       ctx.lineTo(-22, -26 - bob);
       ctx.closePath();
       ctx.fill();
-      // Legs
-      ctx.fillStyle = "#0d141a";
-      ctx.fillRect(-10, -28 - bob, 8, 28);
-      ctx.fillRect(2, -28 - bob, 8, 28);
+
       // Fur-trimmed hood
       ctx.fillStyle = isDanforth ? "#1f2b36" : "#0b1116";
       ctx.beginPath(); ctx.arc(dir * 2, -110 - bob, 13, 0, Math.PI * 2); ctx.fill();
+      // Goggles strap
+      ctx.fillStyle = "#79d2e6";
+      ctx.fillRect(dir > 0 ? 4 : -12, -113 - bob, 8, 4);
+
       // Headlamp glint on Dyer
       if (!isDanforth && state.lampOn && state.battery > 0) {
         ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(dir * 12, -112 - bob, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(dir * 13, -114 - bob, 3.8, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -1757,16 +2106,30 @@
 
       lightCtx.globalCompositeOperation = "destination-out";
 
-      // Headlamp beam
+      // Volumetric angled headlamp cone + soft personal halo
       if (state.lampOn && state.battery > 0) {
-        const px = (state.playerX - state.cameraX) * view.scale * sx;
-        const py = (GROUND_Y - 110) * view.scale * sy;
-        const bx = px + state.playerDir * 170 * view.scale * sx;
-        const g = lightCtx.createRadialGradient(bx, py, 16, bx, py, 290 * view.scale * sx);
-        g.addColorStop(0, "rgba(0,0,0,1)");
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        lightCtx.fillStyle = g;
-        lightCtx.beginPath(); lightCtx.arc(bx, py, 290 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
+        const px = (state.playerX - state.cameraX + state.playerDir * 12) * view.scale * sx;
+        const py = (GROUND_Y - 114) * view.scale * sy;
+        const reach = 380 * view.scale * sx * state.playerDir;
+        const cg = lightCtx.createLinearGradient(px, py, px + reach, py);
+        cg.addColorStop(0, "rgba(0,0,0,0.98)");
+        cg.addColorStop(0.65, "rgba(0,0,0,0.68)");
+        cg.addColorStop(1, "rgba(0,0,0,0)");
+        lightCtx.fillStyle = cg;
+        lightCtx.beginPath();
+        lightCtx.moveTo(px, py - 10 * view.scale * sy);
+        lightCtx.lineTo(px + reach, py - 145 * view.scale * sy);
+        lightCtx.lineTo(px + reach, py + 155 * view.scale * sy);
+        lightCtx.lineTo(px, py + 10 * view.scale * sy);
+        lightCtx.closePath();
+        lightCtx.fill();
+
+        // Soft personal radius around Dyer & Danforth
+        const hg = lightCtx.createRadialGradient(px, py + 24 * view.scale * sy, 8, px, py + 24 * view.scale * sy, 120 * view.scale * sx);
+        hg.addColorStop(0, "rgba(0,0,0,0.88)");
+        hg.addColorStop(1, "rgba(0,0,0,0)");
+        lightCtx.fillStyle = hg;
+        lightCtx.beginPath(); lightCtx.arc(px, py + 24 * view.scale * sy, 120 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
       }
 
       // Camp stove glow
@@ -1829,11 +2192,15 @@
     function render() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const view = getView();
+      const shakeX = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake * 14 : 0;
+      const shakeY = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake * 9 : 0;
+
       ctx.save();
       ctx.scale(view.scale, view.scale);
-      ctx.translate(-state.cameraX, 0);
+      ctx.translate(-state.cameraX + shakeX, shakeY);
       drawBackground();
       drawProps();
+      drawRopeAndBreath();
       drawExplorer(state.danforthX, state.danforthDir, true);
       drawExplorer(state.playerX, state.playerDir, false);
       drawSnowAndRipples();
@@ -1843,7 +2210,7 @@
 
       ctx.save();
       ctx.scale(view.scale, view.scale);
-      ctx.translate(-state.cameraX, 0);
+      ctx.translate(-state.cameraX + shakeX, shakeY);
       drawPrompts();
       ctx.restore();
     }
