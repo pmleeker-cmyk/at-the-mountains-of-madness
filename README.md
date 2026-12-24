@@ -1,4 +1,4 @@
-# At the Mountains of Madness *(v2.0.0)*
+# At the Mountains of Madness *(v2.1.0)*
 
 A stark Antarctic cosmic horror survival game inspired by H.P. Lovecraft's 1931 novella. *(Replaced the initial `Innsmouth Vigil` vertical slice.)*
 
@@ -8,6 +8,7 @@ Rendered in **glacial monochrome with emergency flare crimson**, you lead Prof. 
 
 ## Key Gameplay Mechanics
 
+- **Multi-Voice Alien Piping & Cavernous Acoustics (`v2.1.0`):** Breath-driven flute-pipe synthesizer with vibrato, formant sweeps, and dual damped stone-echo delays—featuring distant *beckoning* motifs, mimicked *"Tekeli-li!"* calls, and disharmonic *swarm* choruses that radiate faint sound arcs from the darkness.
 - **Body Heat vs. Headlamp & Noise:** Manage freezing wind chill at Lake's stove while toggling your headlamp (`L`) to conserve battery.
 - **Emergency Flares (`F`):** Ignite blinding crimson flares to reveal towering murals and lurking **Shoggoths**—followed by brief night-blindness.
 - **Analog Base-Camp Radio (`R`):** Tune a live shortwave frequency dial (`94.2`, `99.8`, `104.6 kHz`) with static noise, expedition clues, and eerie subterranean *"Tekeli-li!"* cries.
