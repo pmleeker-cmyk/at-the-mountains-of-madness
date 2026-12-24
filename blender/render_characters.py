@@ -459,6 +459,7 @@ def build_posed_character(is_danforth, pose, save_blend_path=None):
 
 
 def render_all():
+    only_new = os.environ.get("ONLY_NEW") == "1"
     dyer_poses = [
         ("dyer_idle.png",   ( 0.00, 0.08,  0.04, 0.08, -0.06, 0.10, -0.18, -0.45,  0.14, -0.32)),
         ("dyer_walk_0.png", (-0.02, 0.14, -0.42, 0.18,  0.36, 0.26,  0.16, -0.46, -0.30, -0.35)),
@@ -469,11 +470,19 @@ def render_all():
         ("dyer_walk_5.png", ( 0.02, 0.11, -0.22, 0.34,  0.12, 0.12,  0.06, -0.44, -0.16, -0.30)),
         ("dyer_swing.png",  (-0.02, 0.22, -0.30, 0.24,  0.28, 0.24, -1.42, -0.22,  0.42, -0.52)),
         ("dyer_dash.png",   (-0.05, 0.34, -0.48, 0.44,  0.48, 0.62,  0.38, -0.74, -0.44, -0.68)),
+        ("dyer_sneak.png",  (-0.14, 0.36, -0.56, 0.88,  0.24, 0.68, -0.12, -0.82,  0.18, -0.65)),
+        ("dyer_throw.png",  (-0.02, 0.28, -0.36, 0.22,  0.34, 0.30, -1.18, -0.12,  0.55, -0.50)),
+        ("dyer_hurt.png",   (-0.04,-0.24, -0.24, 0.34,  0.26, 0.22, -0.62, -0.78, -0.45, -0.65)),
     ]
     for i, (fname, pose) in enumerate(dyer_poses):
+        if only_new and fname not in ("dyer_sneak.png", "dyer_throw.png", "dyer_hurt.png"):
+            continue
         sc = build_posed_character(False, pose, save_blend_path=os.path.join(OUT_SCENES, "dyer.blend") if i == 0 else None)
         sc.render.filepath = os.path.join(OUT_RENDERS, fname)
         bpy.ops.render.render(write_still=True)
+
+    if only_new:
+        return
 
     dan_poses = [
         ("danforth_idle.png",   ( 0.00, 0.06,  0.04, 0.08, -0.06, 0.10, -0.52, -0.48,  0.14, -0.26)),
