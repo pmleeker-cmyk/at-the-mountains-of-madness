@@ -338,24 +338,24 @@ def build_posed_character(is_danforth, pose, save_blend_path=None):
 
     # --- 1) SEAMLESS CONTINUOUS HEAVY WINTER PARKA (mid-thigh hem -> belted waist -> shoulders -> collar) ---
     parka_rings = [
-        (*T(-0.02, 0, 0.62), 0.22, 0.22, lean * 0.35),   # Flared lower coat hem covering hips cleanly!
-        (*T(-0.01, 0, 0.76), 0.20, 0.205, lean * 0.55),  # Upper hip drape
+        (*T(-0.01, 0, 0.63), 0.25, 0.25, lean * 0.35),   # Flared lower coat hem covering hips cleanly!
+        (*T( 0.00, 0, 0.77), 0.22, 0.225, lean * 0.55),  # Upper hip drape
         (*T( 0.00, 0, 0.94), 0.165, 0.185, lean * 0.85), # Cinched belted waist
         (*T( 0.02, 0, 1.15), 0.185, 0.215, lean),        # Broad winter chest
         (*T( 0.02, 0, 1.36), 0.175, 0.235, lean),        # Broad hunched shoulders
         (*T( 0.03, 0, 1.46), 0.115, 0.135, lean),        # Neck / collar
     ]
-    build_lofted_parka("ParkaBody", parka_rings, mat_coat, disp=0.026)
+    build_lofted_parka("ParkaBody", parka_rings, mat_coat, disp=0.024)
 
     # Heavy leather belt & brass buckle + front storm flap + coat pockets
-    add_part("cyl", "Belt", T(0.0, 0, 0.94), (0.192, 0.210, 0.028), mat_leather, rot=(0, lean * 0.85, 0))
-    add_part("cube", "Buckle", T(0.192, 0, 0.94), (0.032, 0.062, 0.056), mat_brass, rot=(0, lean * 0.85, 0))
-    add_part("cube", "PocketF", T(0.11, -0.14, 0.79), (0.07, 0.08, 0.12), mat_coat, rot=(0, lean * 0.55, 0), disp=0.008)
+    add_part("cyl", "Belt", T(0.0, 0, 0.94), (0.194, 0.212, 0.028), mat_leather, rot=(0, lean * 0.85, 0))
+    add_part("cube", "Buckle", T(0.194, 0, 0.94), (0.032, 0.062, 0.056), mat_brass, rot=(0, lean * 0.85, 0))
+    add_part("cube", "PocketF", T(0.12, -0.155, 0.79), (0.07, 0.08, 0.12), mat_coat, rot=(0, lean * 0.55, 0), disp=0.008)
 
     # --- 2) CONTINUOUS JOINTED LEGS & LACED WINTER BOOTS (ZERO BALL JOINTS!) ---
     def build_leg(side_name, y_off, hip_a, knee_a):
-        hip = Vector((pelvis.x, y_off, pelvis.z - 0.06))
-        thigh_len = 0.40
+        hip = Vector((pelvis.x, y_off, pelvis.z - 0.10))
+        thigh_len = 0.36
         shin_len = 0.38
         # Forward leg swing: negative hip_a swings leg forward (+X), positive knee_a bends knee backward (-X)
         knee = hip + Vector((-math.sin(hip_a) * thigh_len, 0, -math.cos(hip_a) * thigh_len))
@@ -364,16 +364,16 @@ def build_posed_character(is_danforth, pose, save_blend_path=None):
         # Subtle mid-points for natural cloth hang
         mid_t = hip.lerp(knee, 0.52)
         mid_s = knee.lerp(ankle, 0.52)
-        add_smooth_limb(f"Leg_{side_name}", [hip, mid_t, knee, mid_s, ankle], [0.105, 0.095, 0.082, 0.072, 0.064], mat_pants, disp=0.016)
+        add_smooth_limb(f"Leg_{side_name}", [hip, mid_t, knee, mid_s, ankle], [0.086, 0.082, 0.076, 0.068, 0.060], mat_pants, disp=0.013)
         # Detailed winter snow boot aligned with shin angle
         foot_rot = (0, shin_a * 0.45, 0)
-        add_part("cyl", f"BootCuff_{side_name}", ankle + Vector((0, 0, 0.05)), (0.068, 0.065, 0.07), mat_boot, rot=foot_rot)
+        add_part("cyl", f"BootCuff_{side_name}", ankle + Vector((0, 0, 0.05)), (0.066, 0.064, 0.07), mat_boot, rot=foot_rot)
         foot_pos = ankle + Vector((0.055, 0, -0.025))
         add_part("sphere", f"BootVamp_{side_name}", foot_pos, (0.125, 0.064, 0.054), mat_boot, rot=foot_rot, disp=0.008)
         add_part("cube", f"BootSole_{side_name}", foot_pos + Vector((0, 0, -0.042)), (0.24, 0.13, 0.036), mat_face, rot=foot_rot)
 
-    build_leg("Front", -0.095, hf, kf)
-    build_leg("Back",   0.095, hb, kb)
+    build_leg("Front", -0.074, hf, kf)
+    build_leg("Back",   0.074, hb, kb)
 
     # --- 3) CONTINUOUS CURVED ARMS + FUR CUFFS + MITTENS + GEAR ---
     def build_arm(side_name, y_off, sh_a, el_a):
