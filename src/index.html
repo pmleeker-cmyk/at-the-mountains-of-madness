@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>At the Mountains of Madness — Expedition Log 1930</title>
+  <title>At the Mountains of Madness — Procedural Expedition</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
 
@@ -14,7 +14,6 @@
       --ink: #0a1015;
       --void: #04070a;
       --flare: #ff3b30;
-      --flare-soft: rgba(255, 59, 48, 0.25);
       --amber: #f5a642;
       --ice: #79d2e6;
       --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
@@ -29,388 +28,243 @@
       font-family: var(--mono);
     }
 
-    #game-wrap {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background: var(--void);
-    }
+    #game-wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: var(--void); }
+    canvas#scene { width: 100%; height: 100%; display: block; cursor: crosshair; }
 
-    canvas#scene {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* Polar vignette / frostbite edge */
     #frost-edge {
       pointer-events: none;
       position: fixed;
       inset: 0;
       z-index: 2;
       background: radial-gradient(ellipse at center, transparent 48%, rgba(4, 8, 12, 0.68) 100%);
-      transition: background 0.35s ease;
+      transition: background 0.25s ease;
     }
 
-    /* Minimal Expedition Survey HUD */
+    #damage-flash {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      background: rgba(255, 59, 48, 0);
+      transition: background 0.14s ease;
+    }
+
+    /* HUD */
     #hud {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      padding: 12px 18px;
+      top: 0; left: 0; right: 0;
+      padding: 12px 16px;
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       z-index: 5;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.6s ease;
-      background: linear-gradient(to bottom, rgba(4, 7, 10, 0.85), transparent);
+      transition: opacity 0.5s ease;
+      background: linear-gradient(to bottom, rgba(4, 7, 10, 0.88), transparent);
     }
     #hud.visible { opacity: 1; }
 
-    .hud-col {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      pointer-events: auto;
-    }
+    .hud-col { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; pointer-events: auto; }
 
     .stat-box {
-      background: rgba(8, 14, 19, 0.82);
-      border: 1px solid rgba(166, 188, 201, 0.38);
-      padding: 5px 9px;
+      background: rgba(8, 14, 19, 0.84);
+      border: 1px solid rgba(166, 188, 201, 0.36);
+      padding: 4px 8px;
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 11px;
+      gap: 6px;
+      font-size: 10.5px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
     .stat-label { color: var(--frost); }
-    .bar {
-      width: 66px;
-      height: 7px;
-      background: rgba(255,255,255,0.09);
-      border: 1px solid rgba(166, 188, 201, 0.35);
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      width: 100%;
-      transition: width 0.2s linear, background 0.3s ease;
-    }
-    .val { min-width: 30px; text-align: right; color: var(--snow); }
+    .bar { width: 58px; height: 7px; background: rgba(255,255,255,0.09); border: 1px solid rgba(166,188,201,0.32); overflow: hidden; }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.14s linear; }
+    .val { min-width: 26px; text-align: right; color: var(--snow); font-variant-numeric: tabular-nums; }
 
-    /* Compass widget */
     .compass-box {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(8, 14, 19, 0.84);
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(8, 14, 19, 0.86);
       border: 1px solid rgba(166, 188, 201, 0.42);
       padding: 4px 10px;
-      font-size: 11px;
+      font-size: 10px;
     }
-    #compass-svg { width: 26px; height: 26px; display: block; }
-    #zone-name { color: var(--snow); letter-spacing: 0.08em; text-transform: uppercase; font-size: 10px; }
+    #compass-svg { width: 24px; height: 24px; display: block; }
+    #zone-name { color: var(--snow); letter-spacing: 0.08em; text-transform: uppercase; }
+    #seed-badge { color: var(--ice); font-size: 10px; letter-spacing: 0.1em; opacity: 0.85; }
 
     .btn-hud {
       background: rgba(8, 14, 19, 0.84);
       border: 1px solid rgba(166, 188, 201, 0.4);
       color: var(--snow);
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 10.5px;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding: 6px 9px;
+      padding: 5px 8px;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
     }
     .btn-hud:hover { border-color: var(--snow); background: rgba(166, 188, 201, 0.16); }
-    .btn-hud.flare-btn { border-color: rgba(255, 59, 48, 0.7); color: #ffd4d1; }
-    .btn-hud.flare-btn:hover { background: rgba(255, 59, 48, 0.2); border-color: var(--flare); }
+    .btn-hud.flare-btn { border-color: rgba(255, 59, 48, 0.72); color: #ffd4d1; }
     .btn-hud.active { border-color: var(--ice); color: #d8f6fc; }
 
-    /* Compact Pack / Inventory bar */
+    /* Pack bar */
     #pack-bar {
       position: fixed;
-      left: 18px;
-      bottom: 16px;
+      left: 16px; bottom: 14px;
       z-index: 5;
-      display: flex;
-      gap: 6px;
+      display: flex; gap: 6px;
       opacity: 0;
-      transition: opacity 0.6s ease;
+      transition: opacity 0.5s ease;
     }
     #pack-bar.visible { opacity: 1; }
     .slot {
-      min-width: 74px;
+      min-width: 70px;
       background: rgba(8, 14, 19, 0.84);
       border: 1px solid rgba(166, 188, 201, 0.34);
-      padding: 5px 8px;
-      font-size: 10px;
+      padding: 4px 8px;
+      font-size: 9.5px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--frost);
     }
-    .slot strong { display: block; color: var(--snow); font-size: 12px; margin-top: 2px; font-weight: 600; }
+    .slot strong { display: block; color: var(--snow); font-size: 11.5px; margin-top: 2px; font-weight: 600; }
     .slot.has-item { border-color: var(--ice); }
     .slot.flare-slot strong { color: #ff7e76; }
 
-    /* Toast */
+    /* Action mini-hint bottom right */
+    #action-hint {
+      position: fixed;
+      right: 16px; bottom: 14px;
+      z-index: 5;
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: rgba(166, 188, 201, 0.72);
+      background: rgba(8, 14, 19, 0.72);
+      border: 1px solid rgba(166, 188, 201, 0.25);
+      padding: 6px 10px;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    #action-hint.visible { opacity: 1; }
+
     #toast {
       position: fixed;
-      top: 62px;
-      left: 50%;
-      transform: translateX(-50%);
+      top: 58px; left: 50%; transform: translateX(-50%);
       z-index: 6;
       background: rgba(6, 11, 15, 0.92);
-      border: 1px solid rgba(166, 188, 201, 0.45);
+      border: 1px solid rgba(166, 188, 201, 0.5);
       color: var(--snow);
       font-size: 12px;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       padding: 6px 14px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.35s ease;
+      transition: opacity 0.28s ease;
       text-align: center;
       max-width: 90vw;
     }
     #toast.visible { opacity: 1; }
 
-    /* Field Log / Dialogue Panel */
+    /* Log / Choice panel */
     #log-panel {
       position: fixed;
-      left: 50%;
-      bottom: 22px;
+      left: 50%; bottom: 20px;
       transform: translateX(-50%) translateY(14px);
-      width: min(760px, 92vw);
+      width: min(740px, 92vw);
       background: rgba(6, 11, 15, 0.95);
-      border: 2px solid rgba(234, 242, 246, 0.72);
-      box-shadow: 0 20px 60px rgba(0,0,0,0.9);
-      padding: 16px 20px 14px;
+      border: 2px solid rgba(234, 242, 246, 0.76);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92);
+      padding: 15px 18px 13px;
       z-index: 9;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.18s ease, transform 0.18s ease;
     }
-    #log-panel.open {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-      pointer-events: auto;
-    }
+    #log-panel.open { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
     #log-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase;
       color: var(--ice);
       border-bottom: 1px solid rgba(166, 188, 201, 0.25);
-      padding-bottom: 6px;
-      margin-bottom: 10px;
+      padding-bottom: 6px; margin-bottom: 9px;
     }
     #log-tag { color: var(--flare); }
-    #log-text {
-      font-size: 13.5px;
-      line-height: 1.62;
-      color: var(--snow);
-      white-space: pre-wrap;
-      min-height: 44px;
-    }
-    #log-choices {
-      margin-top: 12px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    #log-text { font-size: 13px; line-height: 1.6; color: var(--snow); white-space: pre-wrap; min-height: 40px; }
+    #log-choices { margin-top: 11px; display: flex; flex-wrap: wrap; gap: 8px; }
     .choice-btn {
       background: rgba(166, 188, 201, 0.08);
-      border: 1px solid rgba(234, 242, 246, 0.52);
+      border: 1px solid rgba(234, 242, 246, 0.55);
       color: var(--snow);
       font-family: var(--mono);
       font-size: 12px;
       padding: 7px 12px;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
     }
-    .choice-btn:hover { background: rgba(234, 242, 246, 0.18); border-color: #fff; }
-    .choice-btn.danger { border-color: rgba(255, 59, 48, 0.72); color: #ffd4d1; }
-    .choice-btn.danger:hover { background: rgba(255, 59, 48, 0.22); }
-    #log-hint {
-      margin-top: 8px;
-      font-size: 10px;
-      color: var(--frost);
-      text-align: right;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
+    .choice-btn:hover { background: rgba(234, 242, 246, 0.2); }
+    .choice-btn.danger { border-color: rgba(255, 59, 48, 0.78); color: #ffd4d1; }
+    .choice-btn.danger:hover { background: rgba(255, 59, 48, 0.24); }
+    #log-hint { margin-top: 8px; font-size: 10px; color: var(--frost); text-align: right; letter-spacing: 0.12em; text-transform: uppercase; }
 
-    /* Analog Base-Camp Radio Modal */
+    /* Analog Radio Modal */
     #radio-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 12;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(3, 6, 9, 0.8);
-      padding: 20px;
+      position: fixed; inset: 0; z-index: 12;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(3, 6, 9, 0.8); padding: 20px;
     }
     #radio-modal.open { display: flex; }
     .radio-card {
       width: min(460px, 92vw);
-      background: #091016;
-      border: 2px solid var(--frost);
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.92);
+      background: #091016; border: 2px solid var(--frost);
+      padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.92);
     }
-    .radio-card h2 {
-      font-size: 13px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--ice);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-    }
-    #radio-freq {
-      font-size: 32px;
-      letter-spacing: 0.12em;
-      color: var(--snow);
-      text-align: center;
-      background: #030608;
-      border: 1px solid rgba(166, 188, 201, 0.35);
-      padding: 10px;
-      margin-bottom: 14px;
-    }
-    #radio-slider {
-      width: 100%;
-      accent-color: var(--flare);
-      margin-bottom: 14px;
-      cursor: pointer;
-    }
-    #radio-readout {
-      min-height: 78px;
-      font-size: 12.5px;
-      line-height: 1.55;
-      color: var(--frost);
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(166, 188, 201, 0.22);
-      padding: 10px 12px;
-      white-space: pre-wrap;
-    }
-    .radio-tips {
-      margin-top: 10px;
-      font-size: 10px;
-      color: var(--slate);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      display: flex;
-      justify-content: space-between;
-    }
+    .radio-card h2 { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ice); display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    #radio-freq { font-size: 30px; letter-spacing: 0.12em; color: var(--snow); text-align: center; background: #030608; border: 1px solid rgba(166,188,201,0.35); padding: 9px; margin-bottom: 10px; }
+    #signal-meter { height: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(166,188,201,0.3); margin-bottom: 12px; overflow: hidden; }
+    #signal-fill { height: 100%; width: 5%; background: var(--flare); transition: width 0.08s linear, background 0.12s linear; }
+    #radio-slider { width: 100%; accent-color: var(--flare); margin-bottom: 12px; cursor: pointer; }
+    #radio-readout { min-height: 76px; font-size: 12px; line-height: 1.55; color: var(--frost); background: rgba(255,255,255,0.03); border: 1px solid rgba(166,188,201,0.22); padding: 10px 12px; white-space: pre-wrap; }
 
-    /* Fullscreen Title & Ending Overlays */
+    /* Overlays */
     .overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 16;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 28px;
+      position: fixed; inset: 0; z-index: 16;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 28px;
       background: linear-gradient(180deg, rgba(8, 15, 22, 0.94) 0%, rgba(3, 6, 9, 0.98) 100%);
-      transition: opacity 0.7s ease;
+      transition: opacity 0.55s ease;
     }
     .overlay.hidden { opacity: 0; pointer-events: none; }
-    .eyebrow {
-      font-size: 11px;
-      letter-spacing: 0.28em;
-      text-transform: uppercase;
-      color: var(--flare);
-      margin-bottom: 12px;
-    }
-    .overlay h1 {
-      font-size: clamp(26px, 5vw, 52px);
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--snow);
-      margin-bottom: 14px;
-      line-height: 1.15;
-    }
-    .overlay .sub {
-      max-width: 600px;
-      font-size: 13.5px;
-      line-height: 1.68;
-      color: var(--frost);
-      margin-bottom: 28px;
-    }
+    .eyebrow { font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--flare); margin-bottom: 10px; }
+    .overlay h1 { font-size: clamp(26px, 5vw, 50px); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--snow); margin-bottom: 12px; line-height: 1.15; }
+    .overlay .sub { max-width: 600px; font-size: 13px; line-height: 1.65; color: var(--frost); margin-bottom: 22px; }
+    .seed-row { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+    .seed-pill { background: rgba(121, 210, 230, 0.08); border: 1px solid var(--ice); color: var(--ice); padding: 8px 14px; font-size: 12px; letter-spacing: 0.14em; }
     .primary-btn {
-      background: transparent;
-      border: 2px solid var(--snow);
-      color: var(--snow);
-      font-family: var(--mono);
-      font-size: 13px;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      padding: 13px 30px;
-      cursor: pointer;
-      transition: background 0.18s, color 0.18s, border-color 0.18s;
+      background: transparent; border: 2px solid var(--snow); color: var(--snow);
+      font-family: var(--mono); font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase;
+      padding: 12px 28px; cursor: pointer; transition: background 0.15s, border-color 0.15s;
     }
-    .primary-btn:hover {
-      background: var(--flare);
-      border-color: var(--flare);
-      color: #fff;
-    }
-    .key-legend {
-      margin-top: 22px;
-      font-size: 10.5px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: rgba(166, 188, 201, 0.65);
-      line-height: 1.9;
-    }
+    .primary-btn:hover { background: var(--flare); border-color: var(--flare); color: #fff; }
+    .key-legend { margin-top: 20px; font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(166,188,201,0.68); line-height: 1.85; }
   </style>
 </head>
 <body>
   <div id="game-wrap">
     <canvas id="scene"></canvas>
     <div id="frost-edge"></div>
+    <div id="damage-flash"></div>
   </div>
 
-  <!-- Top Survey HUD -->
+  <!-- HUD -->
   <div id="hud">
     <div class="hud-col">
-      <div class="stat-box">
-        <span class="stat-label">Heat</span>
-        <div class="bar"><div class="bar-fill" id="bar-heat" style="background:var(--amber);"></div></div>
-        <span class="val" id="val-heat">100</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">Sanity</span>
-        <div class="bar"><div class="bar-fill" id="bar-sanity" style="background:var(--snow);"></div></div>
-        <span class="val" id="val-sanity">100</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">Insight</span>
-        <div class="bar"><div class="bar-fill" id="bar-insight" style="background:var(--ice); width:0%;"></div></div>
-        <span class="val" id="val-insight">0</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">Echo</span>
-        <div class="bar"><div class="bar-fill" id="bar-echo" style="background:var(--flare); width:0%;"></div></div>
-        <span class="val" id="val-echo">0</span>
-      </div>
+      <div class="stat-box"><span class="stat-label">Heat</span><div class="bar"><div class="bar-fill" id="bar-heat" style="background:var(--amber);"></div></div><span class="val" id="val-heat">100</span></div>
+      <div class="stat-box"><span class="stat-label">Sanity</span><div class="bar"><div class="bar-fill" id="bar-sanity" style="background:var(--snow);"></div></div><span class="val" id="val-sanity">100</span></div>
+      <div class="stat-box"><span class="stat-label">Insight</span><div class="bar"><div class="bar-fill" id="bar-insight" style="background:var(--ice); width:0%;"></div></div><span class="val" id="val-insight">0</span></div>
+      <div class="stat-box"><span class="stat-label">Echo</span><div class="bar"><div class="bar-fill" id="bar-echo" style="background:var(--flare); width:0%;"></div></div><span class="val" id="val-echo">0</span></div>
     </div>
 
     <div class="hud-col">
@@ -422,7 +276,10 @@
             <polygon points="16,28 19,16 13,16" fill="#eaf2f6"/>
           </g>
         </svg>
-        <span id="zone-name">LAKE'S CAMP</span>
+        <div>
+          <div id="zone-name">LAKE'S CAMP</div>
+          <div id="seed-badge">SEED 81S-000</div>
+        </div>
       </div>
       <button class="btn-hud active" id="btn-lamp">Lamp [L]</button>
       <button class="btn-hud flare-btn" id="btn-flare">Flare [F] (<span id="flare-hud">3</span>)</button>
@@ -431,74 +288,76 @@
     </div>
   </div>
 
-  <!-- Expedition Pack (Limited Inventory) -->
+  <!-- Expedition Pack -->
   <div id="pack-bar">
-    <div class="slot flare-slot">Flares<strong id="inv-flares">3 / 4</strong></div>
+    <div class="slot flare-slot">Flares<strong id="inv-flares">3 / 5</strong></div>
     <div class="slot">Battery<strong id="inv-battery">100%</strong></div>
     <div class="slot">Murals<strong id="inv-murals">0 / 3</strong></div>
-    <div class="slot" id="slot-pick">Tool<strong id="inv-pick">Empty</strong></div>
-    <div class="slot" id="slot-spec">Specimen<strong id="inv-spec">Unseen</strong></div>
-    <div class="slot">Danforth<strong id="inv-morale">100%</strong></div>
+    <div class="slot" id="slot-pick">Weapon<strong id="inv-pick">Empty</strong></div>
+    <div class="slot">Dash<strong id="inv-dash">READY</strong></div>
+    <div class="slot">Kills<strong id="inv-kills">0</strong></div>
   </div>
 
+  <div id="action-hint">A/D Move · SPACE Dash · X / Click Swing Pick · F Throw Flare · E Inspect · SHIFT Sneak</div>
   <div id="toast"></div>
 
-  <!-- Narrative / Inspection Panel -->
+  <!-- Log / Dialogue -->
   <div id="log-panel">
-    <div id="log-header">
-      <span id="log-title">FIELD LOG</span>
-      <span id="log-tag"></span>
-    </div>
+    <div id="log-header"><span id="log-title">FIELD LOG</span><span id="log-tag"></span></div>
     <div id="log-text"></div>
     <div id="log-choices"></div>
-    <div id="log-hint">Click or press Space / E</div>
+    <div id="log-hint">Click or press E / Enter</div>
   </div>
 
-  <!-- Analog Radio Tuner Modal -->
+  <!-- Analog Radio Modal -->
   <div id="radio-modal">
     <div class="radio-card">
-      <h2>
-        <span>ANALOG SHORTWAVE — REC-4</span>
-        <button class="btn-hud" id="btn-close-radio">Close [Esc]</button>
-      </h2>
+      <h2><span>ANALOG SHORTWAVE — REC-4</span><button class="btn-hud" id="btn-close-radio">Close [Esc]</button></h2>
       <div id="radio-freq">92.4 kHz</div>
+      <div id="signal-meter"><div id="signal-fill"></div></div>
       <input type="range" id="radio-slider" min="880" max="1080" step="2" value="924" />
-      <div id="radio-readout">[STATIC] ...white noise sweeps across the polar ridge...</div>
-      <div class="radio-tips">
-        <span>Tune slowly for signals</span>
-        <span>Known: 94.2 / 99.8 / 104.6</span>
-      </div>
+      <div id="radio-readout">[STATIC] Sweep the dial to lock onto expedition signals...</div>
     </div>
   </div>
 
-  <!-- Title Screen -->
+  <!-- Title Overlay -->
   <div id="title-overlay" class="overlay">
-    <div class="eyebrow">Miskatonic Antarctic Expedition · February 1931 · 81°S</div>
+    <div class="eyebrow">Miskatonic Antarctic Expedition · Seeded Procedural Run</div>
     <h1>At the Mountains<br />of Madness</h1>
     <p class="sub">
-      Beyond the black peaks taller than Everest, Lake's camp went silent after unearthing five-pointed specimens in the ice.
-      Manage body heat, headlamp battery, flares, and sound. Decode the Elder Thing murals with Danforth—before something answers in the dark.
+      No two descents are the same. Rooms, murals, supplies, hazards, and radio frequencies reshuffle every seed.
+      <strong>Dash past lunges</strong>, <strong>smash tendrils &amp; falling ice with your pick</strong>, and <strong>throw crimson flares</strong> to drive back the stalking Shoggoth.
     </p>
+    <div class="seed-row">
+      <span class="seed-pill" id="title-seed">SEED: 81S-492</span>
+      <button class="btn-hud" id="btn-reroll">Roll New Seed</button>
+    </div>
     <button class="primary-btn" id="btn-start">Begin Descent</button>
     <div class="key-legend">
-      A/D or Arrows: Walk &nbsp;·&nbsp; Shift: Sneak (Quiet) &nbsp;·&nbsp; E / Click: Inspect<br />
-      L: Toggle Headlamp &nbsp;·&nbsp; F: Fire Flare &nbsp;·&nbsp; R: Base-Camp Radio &nbsp;·&nbsp; M: Audio
+      A / D or Arrows: Walk &nbsp;·&nbsp; SPACE: Dash / Dodge &nbsp;·&nbsp; X or Click: Swing Ice Pick<br />
+      F: Throw Flare &nbsp;·&nbsp; E: Inspect &nbsp;·&nbsp; SHIFT: Sneak &nbsp;·&nbsp; L: Headlamp &nbsp;·&nbsp; R: Radio
     </div>
   </div>
 
-  <!-- Ending Screen -->
+  <!-- Ending Overlay -->
   <div id="ending-overlay" class="overlay hidden">
     <div class="eyebrow" id="end-eyebrow">EXPEDITION REPORT</div>
     <h1 id="end-title">—</h1>
     <p class="sub" id="end-text"></p>
-    <button class="primary-btn" id="btn-restart">Launch New Expedition</button>
+    <div style="display:flex; gap:12px;">
+      <button class="primary-btn" id="btn-replay-seed">Replay Same Seed</button>
+      <button class="primary-btn" id="btn-new-run" style="border-color:var(--ice); color:var(--ice);">New Random Seed</button>
+    </div>
   </div>
 
   <script>
     // =========================================================================
-    // AT THE MOUNTAINS OF MADNESS — Polar Survival Cosmic Horror
-    // Stark glacial monochrome + emergency flare crimson aesthetic.
-    // Cleanly commented vanilla JavaScript for easy reading & expansion.
+    // AT THE MOUNTAINS OF MADNESS — Procedural Action Edition
+    // Step 1 of Modular Lovecraft Engine:
+    //  • Deterministic seeded generator (unique room order, murals, loot, radio)
+    //  • Fast combat & survival action: Dash, Ice-Pick Swing, Thrown Flares,
+    //    Erupting Tendrils, Falling Icicles, and Lunging Shoggoth AI!
+    //  • Cavernous Web Audio + multi-voice alien piping ("Tekeli-li!")
     // =========================================================================
 
     const canvas = document.getElementById("scene");
@@ -506,363 +365,534 @@
     const lightCanvas = document.createElement("canvas");
     const lightCtx = lightCanvas.getContext("2d");
 
-    const WORLD_W = 2580;
     const ROOM_H = 680;
     const GROUND_Y = 548;
+    const ZONE_W = 620;
 
-    // Zone boundaries
-    const ZONE_RIDGE = 780;
-    const ZONE_RUINS = 1580;
+    // -------------------------------------------------------------------------
+    // SEEDED PRNG (Mulberry32)
+    // -------------------------------------------------------------------------
+    function hashSeed(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+    function makeRng(seedStr) {
+      let a = hashSeed(seedStr);
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function randomSeedCode() {
+      const lat = 78 + Math.floor(Math.random() * 11);
+      const num = 100 + Math.floor(Math.random() * 900);
+      return `${lat}S-${num}`;
+    }
+
+    // -------------------------------------------------------------------------
+    // MYTHOS MURAL POOL (drawn randomly per run!)
+    // -------------------------------------------------------------------------
+    const MURAL_POOL = [
+      { title: "ARRIVAL FROM THE STARS", text: "Winged star-headed beings descending from outer void onto a boiling Earth, raising vast five-pointed cities before humanity existed." },
+      { title: "CREATION OF THE SHOGGOTHS", text: "Viscous black masses shaped by hypnotic musical piping to haul cyclopean basalt blocks from the polar ocean." },
+      { title: "THE GREAT REBELLION", text: "Carvings show servant protoplasm imitating the masters' five-voiced piping—surging upward in a riot of crimson eyes." },
+      { title: "THE FINAL WARNING", text: "A tidal wave of black eyes sweeping a spiral stair beneath a five-pointed star seal meant never to be opened." },
+      { title: "WAR WITH THE STAR-SPAWN", text: "Colossal winged Elder Things battling strange octopus-headed titans from across the cosmos amid rising volcanic steam." },
+      { title: "THE SUBTERRANEAN SEA", text: "Far below the black masonry lies a warm, phosphorescent ocean teeming with blind albino life and ancient beacons." },
+    ];
 
     // -------------------------------------------------------------------------
     // GAME STATE
     // -------------------------------------------------------------------------
     const state = {
+      seed: randomSeedCode(),
       started: false,
       ended: false,
       time: 0,
       cameraX: 0,
+      worldW: 3600,
+      ruinsStartX: 1240,
+      gateX: 3420,
+
+      // Procedural layout
+      zones: [],
+      hotspots: [],
+      radioFreqs: { ship: 94.2, lake: 99.8, abyss: 104.6 },
 
       // Player (Prof. Dyer)
-      playerX: 250,
+      playerX: 210,
       playerDir: 1,
       walkCycle: 0,
       stepTimer: 0,
       sneaking: false,
-      targetX: null,
-      targetInteractId: null,
+      dashTimer: 0,
+      dashCd: 0,
+      dashDir: 1,
+      swingTimer: 0,
+      swingCd: 0,
+      invuln: 0,
       shake: 0,
-      heartbeatTimer: 0,
-      breathPuffs: [],
+      hitFlash: 0,
+      kills: 0,
 
       // Companion (Danforth)
-      danforthX: 195,
+      danforthX: 150,
       danforthDir: 1,
       danforthMorale: 100,
 
-      // Core Survival & Cosmic Mechanics
-      heat: 100,           // Body Heat (drops in wind; warms at Camp Stove)
-      sanity: 100,         // Mind steadiness (drops from horrors & deep insight)
-      insight: 0,          // Elder Thing understanding (rises from murals & specimen)
-      echo: 0,             // Sound / Shoggoth threat (0–100)
-      battery: 100,        // Headlamp battery
+      // Core stats
+      heat: 100,
+      sanity: 100,
+      insight: 0,
+      echo: 0,
+      battery: 100,
       lampOn: true,
-      flares: 3,           // Emergency red flares
-      flareTimer: 0,       // Active flare burn seconds
-      flareX: 0,
-      nightBlind: 0,       // Brief adjustment after flare fades
-
-      // Pack & Clues
+      flares: 3,
       hasPickaxe: false,
       hasSpecimenNotes: false,
       muralsDecoded: new Set(),
-      crateLooted: false,
-      gateUnlocked: false,
-      compassAngle: 0,
-      shoggothFlash: 0,
-      shoggothX: 2340,
-      shoggothStun: 0,
-      nextPiping: 6.5,
-      pipingPulse: 0,
-      pipingOriginX: 2350,
+      crateLooted: new Set(),
 
-      // Echo ripples
+      // Action entities
+      thrownFlares: [],     // { x, y, vx, vy, timer, stuck }
+      tendrils: [],         // { x, warnTimer, life, hp, maxHp, hitTimer, height }
+      icicles: [],          // { x, y, vy, warn, falling }
+      particles: [],        // { x, y, vx, vy, life, size, color }
+      floatTexts: [],       // { x, y, vy, text, color, life }
       ripples: [],
       snow: [],
-      dust: [],
+      breathPuffs: [],
+
+      // Stalking Shoggoth
+      shoggothX: 3200,
+      shoggothStun: 0,
+      shoggothFlash: 0,
+      shoggothLungeCd: 6,
+      shoggothLunging: 0,
+      nextTendril: 4.5,
+      nextIcicle: 3.2,
+      nextPiping: 6.0,
+      pipingPulse: 0,
+      pipingOriginX: 2800,
+      heartbeatTimer: 0,
 
       // UI
-      hoveredId: null,
       dialogueOpen: false,
       radioOpen: false,
       muted: false,
       toastTimer: 0,
-      radioNoiseTimer: 0,
     };
 
-    for (let i = 0; i < 160; i++) {
-      state.snow.push({
-        x: Math.random() * WORLD_W,
-        y: Math.random() * GROUND_Y,
-        r: 1 + Math.random() * 2.2,
-        vx: -140 - Math.random() * 140,
-        vy: 35 + Math.random() * 65,
+    // -------------------------------------------------------------------------
+    // BUILD PROCEDURAL EXPEDITION FROM SEED
+    // -------------------------------------------------------------------------
+    function buildExpedition(seedStr) {
+      state.seed = seedStr;
+      const rng = makeRng(seedStr);
+
+      // Randomize shortwave radio frequencies per seed
+      const pickFreq = (base, span) => Math.round((base + rng() * span) * 5) / 5;
+      state.radioFreqs = {
+        ship: pickFreq(90.2, 4.6),
+        lake: pickFreq(96.4, 4.6),
+        abyss: pickFreq(102.4, 4.8),
+      };
+
+      // Middle modular rooms shuffled every seed!
+      const middlePool = ["ridge", "wreck", "specimen", "mural", "mural", "anomaly", "mural"];
+      for (let i = middlePool.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [middlePool[i], middlePool[j]] = [middlePool[j], middlePool[i]];
+      }
+      // Guarantee wreck/pickaxe appears before most murals
+      const wreckIdx = middlePool.indexOf("wreck");
+      if (wreckIdx > 2) {
+        [middlePool[1], middlePool[wreckIdx]] = [middlePool[wreckIdx], middlePool[1]];
+      }
+
+      const zoneTypes = ["camp", ...middlePool, "gate"];
+      state.zones = [];
+      state.hotspots = [];
+      state.ruinsStartX = null;
+
+      // Shuffle mural lore cards
+      const loreDeck = [...MURAL_POOL];
+      for (let i = loreDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [loreDeck[i], loreDeck[j]] = [loreDeck[j], loreDeck[i]];
+      }
+
+      let x = 0;
+      let muralCount = 0;
+      zoneTypes.forEach((type, idx) => {
+        const indoor = ["mural", "anomaly", "gate"].includes(type);
+        if (indoor && state.ruinsStartX === null) state.ruinsStartX = x;
+        const z = { index: idx, type, x0: x, x1: x + ZONE_W, indoor, label: type.toUpperCase() };
+        state.zones.push(z);
+        const cx = x + ZONE_W * 0.5;
+
+        if (type === "camp") {
+          z.label = "LAKE'S CAMP";
+          state.hotspots.push({ id: "stove", label: "Camp Stove & Tent", x: x + 170, y: 455, w: 145, h: 190 });
+          state.hotspots.push({ id: "crate_camp", label: "Supply Crate", x: x + 410, y: 515, w: 90, h: 72 });
+        } else if (type === "ridge") {
+          z.label = "GLACIAL RIDGE";
+          state.hotspots.push({ id: "crate_ridge", label: "Frozen Cache", x: cx + (rng() - 0.5) * 140, y: 515, w: 90, h: 72 });
+        } else if (type === "wreck") {
+          z.label = "WRECKED SLED";
+          state.hotspots.push({ id: "sled", label: "Wrecked Sled (Ice Pick)", x: cx, y: 508, w: 130, h: 86 });
+        } else if (type === "specimen") {
+          z.label = "SPECIMEN TARP";
+          state.hotspots.push({ id: "specimen", label: "Thawed Elder Specimen", x: cx, y: 505, w: 122, h: 92 });
+        } else if (type === "anomaly") {
+          z.label = "MAGNETIC ANOMALY";
+          state.hotspots.push({ id: "crate_anom", label: "Dropped Pack", x: cx, y: 515, w: 86, h: 68 });
+        } else if (type === "mural") {
+          muralCount++;
+          z.label = `MURAL HALL ${muralCount}`;
+          const lore = loreDeck[(muralCount - 1) % loreDeck.length];
+          state.hotspots.push({
+            id: `mural_${muralCount}`,
+            kind: "mural",
+            muralIdx: (muralCount - 1) % 3,
+            label: `Mural ${muralCount}: ${lore.title}`,
+            lore,
+            x: cx,
+            y: 365,
+            w: 132,
+            h: 204,
+          });
+        } else if (type === "gate") {
+          z.label = "OBSIDIAN GATE";
+          state.gateX = x + 440;
+          state.hotspots.push({ id: "gate", label: "Five-Pointed Obsidian Gate", x: state.gateX, y: 390, w: 132, h: 300 });
+        }
+        x += ZONE_W;
       });
-    }
-    for (let i = 0; i < 50; i++) {
-      state.dust.push({
-        x: ZONE_RUINS + Math.random() * (WORLD_W - ZONE_RUINS),
-        y: 120 + Math.random() * (GROUND_Y - 140),
-        r: 0.8 + Math.random() * 1.6,
-        phase: Math.random() * Math.PI * 2,
+
+      if (state.ruinsStartX === null) state.ruinsStartX = ZONE_W * 3;
+      state.worldW = x;
+
+      // Reset run state
+      Object.assign(state, {
+        ended: false,
+        playerX: 220,
+        playerDir: 1,
+        cameraX: 0,
+        danforthX: 155,
+        danforthDir: 1,
+        danforthMorale: 100,
+        heat: 100,
+        sanity: 100,
+        insight: 0,
+        echo: 0,
+        battery: 100,
+        lampOn: true,
+        flares: 3,
+        hasPickaxe: false,
+        hasSpecimenNotes: false,
+        dashTimer: 0,
+        dashCd: 0,
+        swingTimer: 0,
+        swingCd: 0,
+        invuln: 0,
+        shake: 0,
+        hitFlash: 0,
+        kills: 0,
+        shoggothX: state.gateX - 180,
+        shoggothStun: 0,
+        shoggothFlash: 0,
+        shoggothLungeCd: 6.5,
+        shoggothLunging: 0,
+        nextTendril: 4.5,
+        nextIcicle: 3.0,
+        nextPiping: 5.5,
+        pipingPulse: 0,
+        dialogueOpen: false,
+        radioOpen: false,
       });
+      state.muralsDecoded.clear();
+      state.crateLooted.clear();
+      state.thrownFlares = [];
+      state.tendrils = [];
+      state.icicles = [];
+      state.particles = [];
+      state.floatTexts = [];
+      state.ripples = [];
+      state.breathPuffs = [];
+
+      // Snow particles across world width
+      state.snow = [];
+      for (let i = 0; i < 190; i++) {
+        state.snow.push({
+          x: Math.random() * state.worldW,
+          y: Math.random() * GROUND_Y,
+          r: 1 + Math.random() * 2.1,
+          vx: -145 - Math.random() * 145,
+          vy: 35 + Math.random() * 65,
+        });
+      }
+
+      document.getElementById("title-seed").textContent = `SEED: ${state.seed}`;
+      document.getElementById("seed-badge").textContent = `SEED ${state.seed}`;
+      updateHud();
     }
 
-    // Interactables across the 3 zones
-    const hotspots = [
-      { id: "stove",     label: "Camp Tent & Stove",         x: 165,  y: 455, w: 150, h: 190 },
-      { id: "crate",     label: "Expedition Supply Crate",   x: 375,  y: 515, w: 92,  h: 72  },
-      { id: "specimen",  label: "Thawed Elder Specimen",     x: 615,  y: 505, w: 118, h: 92  },
-      { id: "sled",      label: "Wrecked Sled & Gear",       x: 1110, y: 508, w: 126, h: 86  },
-      { id: "arch",      label: "Pentagonal Ice Breach",     x: 1475, y: 405, w: 120, h: 280 },
-      { id: "mural1",    label: "Mural I: Star-Arrival",     x: 1745, y: 365, w: 128, h: 190 },
-      { id: "mural2",    label: "Mural II: The Shoggoths",   x: 1965, y: 365, w: 128, h: 190 },
-      { id: "mural3",    label: "Mural III: Final Warning",  x: 2185, y: 365, w: 128, h: 190 },
-      { id: "gate",      label: "Five-Pointed Obsidian Gate",x: 2435, y: 390, w: 125, h: 300 },
-    ];
-
     // -------------------------------------------------------------------------
-    // PROCEDURAL WEB AUDIO — Cavernous Acoustics & Multi-Voice Alien Piping
-    // Emphasizes Lovecraft's musical piping ("Tekeli-li!") echoing in stone.
+    // WEB AUDIO — Cavernous Acoustics, Alien Piping & Combat Foley
     // -------------------------------------------------------------------------
-    let audioCtx = null;
-    let noiseBuffer = null;
-    let windGain = null;
-    let windFilter = null;
-    let staticGain = null;
-    let echoBus = null;
-    let echoGain = null;
+    let audioCtx = null, noiseBuffer = null, windGain = null, windFilter = null, staticGain = null, echoBus = null;
 
     function initAudio() {
-      if (audioCtx) {
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        return;
-      }
+      if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       audioCtx = new AC();
 
-      // Shared white noise buffer for wind, radio static, and pipe breath
       const size = audioCtx.sampleRate * 2.5;
       noiseBuffer = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
       for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
 
-      // Cavernous stone echo/reverb bus (dual damped feedback delays)
       echoBus = audioCtx.createGain();
       echoBus.gain.value = 0.85;
-      echoGain = audioCtx.createGain();
-      echoGain.gain.value = 0.34;
-
-      const d1 = audioCtx.createDelay(1.5);
-      const d2 = audioCtx.createDelay(1.5);
-      d1.delayTime.value = 0.38;
-      d2.delayTime.value = 0.67;
-
-      const fb1 = audioCtx.createGain(); fb1.gain.value = 0.48;
-      const fb2 = audioCtx.createGain(); fb2.gain.value = 0.42;
-
-      const damp1 = audioCtx.createBiquadFilter(); damp1.type = "lowpass"; damp1.frequency.value = 1450;
-      const damp2 = audioCtx.createBiquadFilter(); damp2.type = "lowpass"; damp2.frequency.value = 1100;
-
+      const echoOut = audioCtx.createGain(); echoOut.gain.value = 0.34;
+      const d1 = audioCtx.createDelay(1.5); d1.delayTime.value = 0.36;
+      const d2 = audioCtx.createDelay(1.5); d2.delayTime.value = 0.64;
+      const fb1 = audioCtx.createGain(); fb1.gain.value = 0.46;
+      const fb2 = audioCtx.createGain(); fb2.gain.value = 0.40;
+      const f1 = audioCtx.createBiquadFilter(); f1.type = "lowpass"; f1.frequency.value = 1400;
+      const f2 = audioCtx.createBiquadFilter(); f2.type = "lowpass"; f2.frequency.value = 1050;
       echoBus.connect(d1); echoBus.connect(d2);
-      d1.connect(damp1); damp1.connect(fb1); fb1.connect(d2);
-      d2.connect(damp2); damp2.connect(fb2); fb2.connect(d1);
-      damp1.connect(echoGain); damp2.connect(echoGain);
-      echoGain.connect(audioCtx.destination);
+      d1.connect(f1); f1.connect(fb1); fb1.connect(d2);
+      d2.connect(f2); f2.connect(fb2); fb2.connect(d1);
+      f1.connect(echoOut); f2.connect(echoOut); echoOut.connect(audioCtx.destination);
 
-      // Continuous howling katabatic wind
-      const windSrc = audioCtx.createBufferSource();
-      windSrc.buffer = noiseBuffer;
-      windSrc.loop = true;
+      const ws = audioCtx.createBufferSource(); ws.buffer = noiseBuffer; ws.loop = true;
+      windFilter = audioCtx.createBiquadFilter(); windFilter.type = "bandpass"; windFilter.frequency.value = 340; windFilter.Q.value = 3.2;
+      windGain = audioCtx.createGain(); windGain.gain.value = state.muted ? 0 : 0.08;
+      ws.connect(windFilter); windFilter.connect(windGain); windGain.connect(audioCtx.destination); ws.start();
 
-      windFilter = audioCtx.createBiquadFilter();
-      windFilter.type = "bandpass";
-      windFilter.frequency.value = 340;
-      windFilter.Q.value = 3.2;
-
-      windGain = audioCtx.createGain();
-      windGain.gain.value = state.muted ? 0 : 0.085;
-
-      windSrc.connect(windFilter);
-      windFilter.connect(windGain);
-      windGain.connect(audioCtx.destination);
-      windSrc.start();
-
-      // Radio static channel (only audible when radio open)
-      const stSrc = audioCtx.createBufferSource();
-      stSrc.buffer = noiseBuffer;
-      stSrc.loop = true;
-      const stFilter = audioCtx.createBiquadFilter();
-      stFilter.type = "highpass";
-      stFilter.frequency.value = 980;
-      staticGain = audioCtx.createGain();
-      staticGain.gain.value = 0;
-      stSrc.connect(stFilter);
-      stFilter.connect(staticGain);
-      staticGain.connect(audioCtx.destination);
-      stSrc.start();
+      const ss = audioCtx.createBufferSource(); ss.buffer = noiseBuffer; ss.loop = true;
+      const sf = audioCtx.createBiquadFilter(); sf.type = "highpass"; sf.frequency.value = 980;
+      staticGain = audioCtx.createGain(); staticGain.gain.value = 0;
+      ss.connect(sf); sf.connect(staticGain); staticGain.connect(audioCtx.destination); ss.start();
     }
 
     function playTone(freq, dur, type = "sine", vol = 0.08, endFreq = null, useEcho = false) {
       if (!audioCtx || state.muted) return;
       const now = audioCtx.currentTime;
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(freq, now);
-      if (endFreq !== null) o.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
       g.gain.setValueAtTime(vol, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      o.connect(g);
-      g.connect(audioCtx.destination);
+      o.connect(g); g.connect(audioCtx.destination);
       if (useEcho && echoBus) g.connect(echoBus);
       o.start(now); o.stop(now + dur + 0.04);
     }
 
-    function playChiselHit() {
+    function playSwing() { playTone(320, 0.12, "triangle", 0.07, 90, false); }
+    function playHit() { playTone(1650, 0.11, "square", 0.06, 480, true); playTone(180, 0.14, "sawtooth", 0.08, 60, true); }
+    function playDash() { playTone(260, 0.18, "triangle", 0.07, 520, false); }
+    function playDamage() { playTone(140, 0.28, "sawtooth", 0.12, 42, true); }
+
+    function schedulePipeNote(startT, startFreq, endFreq, dur, vol, detune = 0) {
       if (!audioCtx || state.muted) return;
-      playTone(1780, 0.14, "triangle", 0.07, 920, true);
-      playTone(2640, 0.19, "sine", 0.04, 1480, true);
-    }
-
-    function playFlareIgnite() {
-      if (!audioCtx || state.muted) return;
-      playTone(620, 0.25, "sawtooth", 0.08, 180, true);
-      playTone(210, 0.65, "triangle", 0.09, 70, true);
-    }
-
-    // Single breathy alien flute-pipe note with vibrato + stone echo
-    function schedulePipeNote(startT, startFreq, endFreq, dur, vol, detuneCents = 0) {
-      if (!audioCtx || state.muted) return;
-      const o1 = audioCtx.createOscillator();
-      const o2 = audioCtx.createOscillator();
-      const vib = audioCtx.createOscillator();
-      const vibG = audioCtx.createGain();
-      const filter = audioCtx.createBiquadFilter();
-      const gain = audioCtx.createGain();
-
-      o1.type = "triangle";
-      o2.type = "sawtooth";
-      o1.frequency.setValueAtTime(startFreq, startT);
-      o1.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startT + dur);
-      o2.frequency.setValueAtTime(startFreq * 1.007, startT);
-      o2.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq * 1.007), startT + dur);
-      o1.detune.value = detuneCents;
-      o2.detune.value = detuneCents + 6;
-
-      // Subtle eerie throat vibrato
-      vib.frequency.value = 5.4 + Math.random() * 1.8;
-      vibG.gain.value = startFreq * 0.018;
-      vib.connect(vibG);
-      vibG.connect(o1.frequency);
-      vibG.connect(o2.frequency);
-
-      // Formant bandpass gives hollow stone-flute vocal quality
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(startFreq * 1.35, startT);
-      filter.frequency.exponentialRampToValueAtTime(Math.max(120, endFreq * 1.25), startT + dur);
-      filter.Q.value = 4.5;
-
-      const mix2 = audioCtx.createGain();
-      mix2.gain.value = 0.28;
-
-      gain.gain.setValueAtTime(0.0001, startT);
-      gain.gain.linearRampToValueAtTime(vol, startT + Math.min(0.08, dur * 0.25));
-      gain.gain.setValueAtTime(vol * 0.88, startT + dur * 0.65);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startT + dur);
-
-      o1.connect(filter);
-      o2.connect(mix2); mix2.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      if (echoBus) gain.connect(echoBus);
-
-      // Breathy air rush accompanying the pipe note
-      if (noiseBuffer) {
-        const bn = audioCtx.createBufferSource();
-        bn.buffer = noiseBuffer;
-        const bf = audioCtx.createBiquadFilter();
-        bf.type = "bandpass"; bf.frequency.value = startFreq * 1.6; bf.Q.value = 6;
-        const bg = audioCtx.createGain();
-        bg.gain.setValueAtTime(0.0001, startT);
-        bg.gain.linearRampToValueAtTime(vol * 0.32, startT + 0.06);
-        bg.gain.exponentialRampToValueAtTime(0.0001, startT + dur);
-        bn.connect(bf); bf.connect(bg); bg.connect(audioCtx.destination);
-        if (echoBus) bg.connect(echoBus);
-        bn.start(startT); bn.stop(startT + dur + 0.05);
-      }
-
+      const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
+      const vib = audioCtx.createOscillator(), vg = audioCtx.createGain();
+      const f = audioCtx.createBiquadFilter(), g = audioCtx.createGain(), m2 = audioCtx.createGain();
+      o1.type = "triangle"; o2.type = "sawtooth";
+      o1.frequency.setValueAtTime(startFreq, startT); o1.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startT + dur);
+      o2.frequency.setValueAtTime(startFreq * 1.007, startT); o2.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq * 1.007), startT + dur);
+      o1.detune.value = detune; o2.detune.value = detune + 6;
+      vib.frequency.value = 5.6; vg.gain.value = startFreq * 0.018;
+      vib.connect(vg); vg.connect(o1.frequency); vg.connect(o2.frequency);
+      f.type = "bandpass"; f.frequency.setValueAtTime(startFreq * 1.3, startT); f.Q.value = 4.4;
+      m2.gain.value = 0.28;
+      g.gain.setValueAtTime(0.0001, startT);
+      g.gain.linearRampToValueAtTime(vol, startT + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, startT + dur);
+      o1.connect(f); o2.connect(m2); m2.connect(f); f.connect(g);
+      g.connect(audioCtx.destination); if (echoBus) g.connect(echoBus);
       o1.start(startT); o2.start(startT); vib.start(startT);
-      o1.stop(startT + dur + 0.06);
-      o2.stop(startT + dur + 0.06);
-      vib.stop(startT + dur + 0.06);
+      o1.stop(startT + dur + 0.05); o2.stop(startT + dur + 0.05); vib.stop(startT + dur + 0.05);
     }
 
-    // Main multi-voice alien piping trigger ("beckon", "mimic", or "swarm")
     function playTekeliLi(variant = "mimic", intensity = 1) {
       if (!audioCtx || state.muted) return;
       const now = audioCtx.currentTime;
       const v = Math.min(0.11, 0.065 * intensity);
-      state.pipingPulse = variant === "swarm" ? 2.4 : 1.6;
-      state.pipingOriginX = state.playerX > ZONE_RUINS ? Math.min(WORLD_W - 80, state.playerX + 260) : 2350;
+      state.pipingPulse = variant === "swarm" ? 2.4 : 1.5;
+      state.pipingOriginX = Math.min(state.worldW - 60, state.shoggothX);
 
       if (variant === "beckon") {
-        // Distant hollow five-note Elder Thing motif
-        const phrase = [
-          [0.00, 440, 466, 0.55],
-          [0.52, 554, 523, 0.65],
-          [1.10, 622, 587, 0.52],
-          [1.60, 493, 415, 0.95],
-        ];
-        phrase.forEach(([t, f1, f2, d]) => {
-          schedulePipeNote(now + t, f1, f2, d, v * 0.72, 0);
-        });
+        [[0, 440, 466, 0.5], [0.5, 554, 523, 0.6], [1.05, 622, 587, 0.5], [1.55, 493, 415, 0.9]]
+          .forEach(([t, a, b, d]) => schedulePipeNote(now + t, a, b, d, v * 0.7));
       } else if (variant === "swarm") {
-        // Disharmonic five-voiced chorus rising from the dark galleries
-        const bases = [523, 554, 659, 740, 415];
-        bases.forEach((b, idx) => {
-          schedulePipeNote(now + idx * 0.09, b, b * 0.62, 1.35, v * 0.55, (idx - 2) * 14);
-        });
-        schedulePipeNote(now + 0.55, 830, 520, 0.9, v * 0.68, -8);
+        [523, 554, 659, 740, 415].forEach((b, i) => schedulePipeNote(now + i * 0.08, b, b * 0.62, 1.25, v * 0.55, (i - 2) * 14));
       } else {
-        // Iconic mimicked "Te-ke-li-li!" downward sliding vocal pipe call
-        const calls = [
-          [0.00, 740, 690, 0.16],
-          [0.18, 660, 610, 0.18],
-          [0.37, 587, 495, 0.34],
-          [0.72, 523, 392, 0.42],
-          [1.14, 415, 290, 0.68],
-        ];
-        calls.forEach(([t, f1, f2, d]) => {
-          schedulePipeNote(now + t, f1, f2, d, v, 0);
-          schedulePipeNote(now + t + 0.02, f1 * 0.5, f2 * 0.5, d * 1.1, v * 0.35, 11);
-        });
-      }
-    }
-
-    function emitEcho(x, amount, radiusMax = 210) {
-      state.echo = Math.min(100, state.echo + amount);
-      state.ripples.push({ x, y: GROUND_Y - 12, r: 8, maxR: radiusMax, alpha: 0.9 });
-      if (state.echo >= 72 && state.playerX > ZONE_RIDGE) {
-        state.shoggothFlash = 1.8;
-        playTekeliLi(state.echo >= 86 ? "swarm" : "mimic", 1.15);
-        showToast("TEKELI-LI! The piping answers from the dark hall.", 3.6);
-      }
-      if (state.echo >= 100 && !state.ended) {
-        triggerEnding(
-          "echo",
-          "CONSUMED IN THE ABYSS",
-          "The musical piping swells until the basalt trembles. A rolling, protoplasmic mass of iridescent black eyes surges down the gallery, swallowing your headlamp beam while mimicking your own breath."
-        );
+        [[0, 740, 690, 0.16], [0.18, 660, 610, 0.18], [0.37, 587, 495, 0.34], [0.72, 523, 392, 0.42], [1.14, 415, 290, 0.65]]
+          .forEach(([t, a, b, d]) => {
+            schedulePipeNote(now + t, a, b, d, v, 0);
+            schedulePipeNote(now + t + 0.02, a * 0.5, b * 0.5, d * 1.1, v * 0.35, 11);
+          });
       }
     }
 
     // -------------------------------------------------------------------------
-    // UI HELPERS
+    // EFFECTS HELPERS
     // -------------------------------------------------------------------------
-    function showToast(msg, dur = 3.6) {
+    function spawnBurst(x, y, color, count = 12, speed = 170) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 35 + Math.random() * speed;
+        state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, life: 0.35 + Math.random() * 0.4, size: 2 + Math.random() * 3.5, color });
+      }
+    }
+    function floatText(x, y, text, color = "#eaf2f6") {
+      state.floatTexts.push({ x, y, vy: -42, text, color, life: 1.05 });
+    }
+    function showToast(msg, dur = 3.2) {
       const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("visible");
-      state.toastTimer = dur;
+      el.textContent = msg; el.classList.add("visible"); state.toastTimer = dur;
+    }
+    function emitEcho(x, amount, maxR = 220) {
+      state.echo = Math.min(100, state.echo + amount);
+      state.ripples.push({ x, y: GROUND_Y - 10, r: 8, maxR, alpha: 0.9 });
+      if (state.echo >= 78 && state.playerX > state.ruinsStartX - 300) {
+        state.shoggothFlash = 2.0;
+        playTekeliLi(state.echo >= 90 ? "swarm" : "mimic", 1.1);
+      }
+    }
+    function takeDamage(heatLoss, sanityLoss, msg) {
+      if (state.invuln > 0 || state.ended) return;
+      state.invuln = 0.95;
+      state.shake = Math.max(state.shake, 0.75);
+      state.hitFlash = 0.55;
+      state.heat = Math.max(0, state.heat - heatLoss);
+      state.sanity = Math.max(0, state.sanity - sanityLoss);
+      playDamage();
+      floatText(state.playerX, GROUND_Y - 125, msg, "#ff3b30");
+      updateHud();
+      if (state.heat <= 0) triggerEnding("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.");
+      if (state.sanity <= 0) triggerEnding("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.");
+    }
+
+    // -------------------------------------------------------------------------
+    // ACTION MECHANICS: DASH, ICE-PICK SWING, THROWN FLARES
+    // -------------------------------------------------------------------------
+    function triggerDash() {
+      if (!state.started || state.ended || state.dialogueOpen || state.radioOpen) return;
+      if (state.dashCd > 0) return;
+      state.dashDir = state.playerDir;
+      state.dashTimer = 0.22;
+      state.dashCd = 1.15;
+      state.invuln = Math.max(state.invuln, 0.28);
+      state.heat = Math.max(0, state.heat - 2);
+      playDash();
+      spawnBurst(state.playerX, GROUND_Y - 24, "#eaf2f6", 9, 130);
+      emitEcho(state.playerX, 5, 140);
+      updateHud();
+    }
+
+    function swingPick() {
+      if (!state.started || state.ended || state.dialogueOpen || state.radioOpen) return;
+      if (state.swingCd > 0) return;
+      state.swingTimer = 0.22;
+      state.swingCd = 0.36;
+      playSwing();
+
+      const hitX = state.playerX + state.playerDir * 58;
+      let hitAnything = false;
+
+      // Hit erupting tendrils!
+      for (let i = state.tendrils.length - 1; i >= 0; i--) {
+        const t = state.tendrils[i];
+        if (Math.abs(t.x - hitX) < 76) {
+          t.hp -= state.hasPickaxe ? 2 : 1;
+          t.hitTimer = 0.16;
+          hitAnything = true;
+          spawnBurst(t.x, GROUND_Y - 58, "#ff3b30", 12, 180);
+          playHit();
+          if (t.hp <= 0) {
+            state.tendrils.splice(i, 1);
+            state.kills++;
+            state.echo = Math.max(0, state.echo - 6);
+            floatText(t.x, GROUND_Y - 95, "SEVERED!", "#79d2e6");
+          } else {
+            floatText(t.x, GROUND_Y - 88, "CRACK!", "#eaf2f6");
+          }
+        }
+      }
+
+      // Smash nearby falling icicles mid-air!
+      for (let i = state.icicles.length - 1; i >= 0; i--) {
+        const ic = state.icicles[i];
+        if (ic.falling && Math.abs(ic.x - hitX) < 72 && ic.y > GROUND_Y - 170) {
+          spawnBurst(ic.x, ic.y, "#a6e4f2", 14, 210);
+          playHit();
+          floatText(ic.x, ic.y - 20, "SHATTERED!", "#79d2e6");
+          state.icicles.splice(i, 1);
+          hitAnything = true;
+        }
+      }
+
+      // Push back Shoggoth slightly if you bravely strike it with the Ice Pick!
+      if (Math.abs(state.shoggothX - hitX) < 95 && state.shoggothStun <= 0) {
+        state.shoggothX = Math.min(state.worldW - 120, state.shoggothX + 85);
+        state.shoggothFlash = 2.0;
+        state.shake = 0.5;
+        playHit();
+        spawnBurst(state.shoggothX - 24, GROUND_Y - 70, "#ff3b30", 14, 200);
+        floatText(state.shoggothX, GROUND_Y - 140, "REPELLED!", "#ff7e76");
+        hitAnything = true;
+      }
+
+      if (hitAnything) {
+        state.shake = Math.max(state.shake, 0.35);
+        emitEcho(hitX, 7, 180);
+        updateHud();
+      }
+    }
+
+    function throwFlare() {
+      if (!state.started || state.ended || state.dialogueOpen || state.radioOpen) return;
+      if (state.flares <= 0) { showToast("No emergency flares remaining!", 2.2); return; }
+      state.flares--;
+      state.thrownFlares.push({
+        x: state.playerX + state.playerDir * 18,
+        y: GROUND_Y - 96,
+        vx: state.playerDir * 440,
+        vy: -240,
+        timer: 8.5,
+        stuck: false,
+      });
+      state.shake = Math.max(state.shake, 0.4);
+      playTone(620, 0.25, "sawtooth", 0.08, 190, true);
+      emitEcho(state.playerX, 12, 300);
+      spawnBurst(state.playerX + state.playerDir * 24, GROUND_Y - 96, "#ff3b30", 12, 160);
+      updateHud();
+    }
+
+    // -------------------------------------------------------------------------
+    // HUD, DIALOGUE, RADIO
+    // -------------------------------------------------------------------------
+    function getCurrentZone() {
+      return state.zones.find(z => state.playerX >= z.x0 && state.playerX < z.x1) || state.zones[0];
     }
 
     function updateHud() {
-      const setBar = (id, valId, v) => {
-        const clamped = Math.max(0, Math.min(100, Math.round(v)));
-        document.getElementById(id).style.width = clamped + "%";
-        document.getElementById(valId).textContent = clamped;
+      const setBar = (id, vid, v) => {
+        const c = Math.max(0, Math.min(100, Math.round(v)));
+        document.getElementById(id).style.width = c + "%";
+        document.getElementById(vid).textContent = c;
       };
       setBar("bar-heat", "val-heat", state.heat);
       setBar("bar-sanity", "val-sanity", state.sanity);
@@ -870,50 +900,28 @@
       setBar("bar-echo", "val-echo", state.echo);
 
       document.getElementById("flare-hud").textContent = state.flares;
-      document.getElementById("inv-flares").textContent = `${state.flares} / 4`;
+      document.getElementById("inv-flares").textContent = `${state.flares} / 5`;
       document.getElementById("inv-battery").textContent = `${Math.round(state.battery)}%`;
       document.getElementById("inv-murals").textContent = `${state.muralsDecoded.size} / 3`;
-      document.getElementById("inv-pick").textContent = state.hasPickaxe ? "Ice Pick" : "Empty";
+      document.getElementById("inv-pick").textContent = state.hasPickaxe ? "Ice Pick" : "Fists";
       document.getElementById("slot-pick").classList.toggle("has-item", state.hasPickaxe);
-      document.getElementById("inv-spec").textContent = state.hasSpecimenNotes ? "Cataloged" : "Unseen";
-      document.getElementById("slot-spec").classList.toggle("has-item", state.hasSpecimenNotes);
-      document.getElementById("inv-morale").textContent = `${Math.round(state.danforthMorale)}%`;
+      document.getElementById("inv-dash").textContent = state.dashCd <= 0 ? "READY" : `${state.dashCd.toFixed(1)}s`;
+      document.getElementById("inv-kills").textContent = state.kills;
+      const z = getCurrentZone();
+      if (z) document.getElementById("zone-name").textContent = z.label;
 
-      const lampBtn = document.getElementById("btn-lamp");
-      lampBtn.classList.toggle("active", state.lampOn && state.battery > 0);
-      lampBtn.textContent = state.lampOn && state.battery > 0 ? "Lamp [L]: On" : "Lamp [L]: Off";
-
-      const z = document.getElementById("zone-name");
-      if (state.playerX < ZONE_RIDGE) z.textContent = "LAKE'S CAMP";
-      else if (state.playerX < ZONE_RUINS) z.textContent = "GLACIAL BREACH";
-      else z.textContent = "ELDER CITY";
+      const lb = document.getElementById("btn-lamp");
+      lb.classList.toggle("active", state.lampOn && state.battery > 0);
+      lb.textContent = state.lampOn && state.battery > 0 ? "Lamp [L]: On" : "Lamp [L]: Off";
     }
 
-    function changeSanity(d) {
-      state.sanity = Math.max(0, Math.min(100, state.sanity + d));
-      if (d < 0) state.danforthMorale = Math.max(0, state.danforthMorale + d * 0.65);
-      updateHud();
-      if (state.sanity <= 0 && !state.ended) {
-        closeLog();
-        triggerEnding(
-          "madness",
-          "THE FINAL WHISPER",
-          "You stop fighting the cold and lower the lamp. Danforth grabs your shoulder, staring past you into the five-pointed corridor, weeping and repeating a single syllable until the blizzard buries your tracks."
-        );
-      }
-    }
-
-    // -------------------------------------------------------------------------
-    // LOG / DIALOGUE BOX
-    // -------------------------------------------------------------------------
     const logPanel = document.getElementById("log-panel");
     const logTitle = document.getElementById("log-title");
     const logTag = document.getElementById("log-tag");
     const logText = document.getElementById("log-text");
     const logChoices = document.getElementById("log-choices");
     const logHint = document.getElementById("log-hint");
-    let logChoicesList = [];
-    let onLogClose = null;
+    let logChoicesList = [], onLogClose = null;
 
     function openLog(title, text, opts = {}) {
       state.dialogueOpen = true;
@@ -923,360 +931,176 @@
       logChoicesList = opts.choices || [];
       onLogClose = opts.onClose || null;
       logChoices.innerHTML = "";
-      if (logChoicesList.length > 0) {
+      if (logChoicesList.length) {
         logHint.style.display = "none";
         logChoicesList.forEach(c => {
           const b = document.createElement("button");
           b.className = "choice-btn" + (c.danger ? " danger" : "");
           b.textContent = c.label;
-          b.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (c.action) c.action();
-            else closeLog();
-          });
+          b.addEventListener("click", (e) => { e.stopPropagation(); c.action ? c.action() : closeLog(); });
           logChoices.appendChild(b);
         });
-      } else {
-        logHint.style.display = "block";
-      }
+      } else logHint.style.display = "block";
       logPanel.classList.add("open");
     }
-
     function closeLog() {
       if (!state.dialogueOpen) return;
       state.dialogueOpen = false;
       logPanel.classList.remove("open");
-      const cb = onLogClose;
-      onLogClose = null;
-      if (cb) cb();
+      const cb = onLogClose; onLogClose = null; if (cb) cb();
     }
-
     logPanel.addEventListener("click", (e) => {
-      if (e.target.classList.contains("choice-btn")) return;
-      if (logChoicesList.length === 0) closeLog();
+      if (!e.target.classList.contains("choice-btn") && logChoicesList.length === 0) closeLog();
     });
 
-    // -------------------------------------------------------------------------
-    // ANALOG SHORTWAVE RADIO TUNER
-    // -------------------------------------------------------------------------
+    // Analog Radio with randomized frequencies & signal strength meter!
     const radioModal = document.getElementById("radio-modal");
     const radioSlider = document.getElementById("radio-slider");
     const radioFreq = document.getElementById("radio-freq");
     const radioReadout = document.getElementById("radio-readout");
+    const signalFill = document.getElementById("signal-fill");
 
     function updateRadioSignal() {
       const f = Number(radioSlider.value) / 10;
       radioFreq.textContent = f.toFixed(1) + " kHz";
+      const dShip = Math.abs(f - state.radioFreqs.ship);
+      const dLake = Math.abs(f - state.radioFreqs.lake);
+      const dAbyss = Math.abs(f - state.radioFreqs.abyss);
+      const best = Math.min(dShip, dLake, dAbyss);
+      const strength = Math.max(4, Math.round(100 - best * 22));
+      signalFill.style.width = strength + "%";
+      signalFill.style.background = strength > 80 ? "#79d2e6" : (strength > 45 ? "#f5a642" : "#ff3b30");
 
-      if (Math.abs(f - 94.2) <= 0.4) {
+      if (dShip <= 0.4) {
         radioReadout.style.color = "#eaf2f6";
-        radioReadout.textContent = "[ARKHAM SHIP · CLEAR]\n\"Dyer, barometer dropping fast. A wrecked sled sits on the east glacial breach—recover the ice pick before descending into the basalt.\"";
-        if (staticGain && !state.muted) staticGain.gain.value = 0.015;
-      } else if (Math.abs(f - 99.8) <= 0.4) {
+        radioReadout.textContent = `[ARKHAM SHIP · LOCKED]\n"Dyer, watch for falling ice in the anomaly hall. Throw crimson flares [F] directly at the Shoggoth to stun and drive it back."`;
+        if (staticGain && !state.muted) staticGain.gain.value = 0.012;
+      } else if (dLake <= 0.4) {
         radioReadout.style.color = "#79d2e6";
-        radioReadout.textContent = "[LAKE'S LAST RECORDING]\n\"...five-pointed radial symmetry... soapstone carvings show they weren't monsters—they were scientists. Do NOT wake what waits behind the murals.\"";
-        if (staticGain && !state.muted) staticGain.gain.value = 0.025;
-        if (!state.hasSpecimenNotes) {
-          state.insight = Math.min(100, state.insight + 6);
-          updateHud();
-        }
-      } else if (Math.abs(f - 104.6) <= 0.4) {
+        radioReadout.textContent = `[LAKE'S LAST LOG · LOCKED]\n"...use the Ice Pick [X / Click] to sever the erupting tendrils before they drag you under! Decode the murals before opening the gate."`;
+        if (staticGain && !state.muted) staticGain.gain.value = 0.02;
+      } else if (dAbyss <= 0.4) {
         radioReadout.style.color = "#ff7e76";
-        radioReadout.textContent = "[UNKNOWN SUBTERRANEAN SOURCE]\n\"...TEKELI-LI! TEKELI-LI!...\"\nThe piping whistle sounds wet, massive, and coming from directly beneath your boots.";
-        if (staticGain && !state.muted) staticGain.gain.value = 0.05;
-        if (state.started && state.radioOpen) {
-          emitEcho(state.playerX, 8, 160);
-          playTekeliLi();
-        }
+        radioReadout.textContent = `[UNKNOWN SUBTERRANEAN · TEKELI-LI]\n"...the piping is inside the rocks... IT KNOWS OUR SEED..."`;
+        if (staticGain && !state.muted) staticGain.gain.value = 0.048;
+        if (state.started && state.radioOpen) { emitEcho(state.playerX, 8, 170); playTekeliLi("mimic", 0.9); }
       } else {
         radioReadout.style.color = "#8ea4b2";
-        radioReadout.textContent = "[STATIC]\n...wind hiss and crackling polar interference...";
-        if (staticGain && !state.muted) staticGain.gain.value = 0.045;
+        radioReadout.textContent = `[STATIC] Watch the signal bar above to tune in expedition broadcasts...`;
+        if (staticGain && !state.muted) staticGain.gain.value = 0.04;
       }
     }
-
     function toggleRadio(force) {
       if (!state.started || state.ended) return;
       state.radioOpen = typeof force === "boolean" ? force : !state.radioOpen;
       radioModal.classList.toggle("open", state.radioOpen);
-      if (state.radioOpen) {
-        closeLog();
-        updateRadioSignal();
-      } else if (staticGain) {
-        staticGain.gain.value = 0;
-      }
+      if (state.radioOpen) { closeLog(); updateRadioSignal(); }
+      else if (staticGain) staticGain.gain.value = 0;
     }
-
     radioSlider.addEventListener("input", updateRadioSignal);
 
-    // -------------------------------------------------------------------------
-    // ACTIONS: LAMP, FLARE, INTERACT
-    // -------------------------------------------------------------------------
-    function toggleLamp() {
-      if (!state.started || state.ended) return;
-      if (state.battery <= 0) {
-        showToast("Headlamp battery depleted. Use a flare [F] or return to camp.", 3);
-        return;
-      }
-      state.lampOn = !state.lampOn;
-      playTone(state.lampOn ? 520 : 280, 0.07, "square", 0.04);
-      updateHud();
-    }
+    // Interactions
+    function interact(h) {
+      if (!h || state.dialogueOpen || state.radioOpen || state.ended) return;
 
-    function fireFlare() {
-      if (!state.started || state.ended || state.dialogueOpen || state.radioOpen) return;
-      if (state.flares <= 0) {
-        showToast("No emergency flares remaining!", 2.5);
-        return;
-      }
-      state.flares--;
-      state.flareTimer = 8.2;
-      state.flareX = state.playerX + state.playerDir * 55;
-      state.nightBlind = 0;
-      state.shake = Math.max(state.shake, 0.55);
-      playFlareIgnite();
-      emitEcho(state.flareX, 14, 310);
-      if (state.playerX > ZONE_RIDGE) {
-        state.shoggothFlash = 3.0;
-        if (Math.abs(state.shoggothX - state.flareX) < 520) {
-          state.shoggothStun = 4.5;
-          state.shoggothX = Math.min(2420, state.shoggothX + 210);
-          playTekeliLi("swarm", 0.9);
-          showToast("Flare hit! The Shoggoth recoils shrieking into the dark!", 3.6);
-        } else {
-          showToast("Emergency flare ignited! Bright light reveals hidden details.", 3.5);
-        }
-      } else {
-        showToast("Emergency flare ignited! Bright light pierces the blizzard.", 3.2);
-      }
-      updateHud();
-    }
-
-    function interact(id) {
-      if (state.dialogueOpen || state.radioOpen || state.ended) return;
-
-      if (id === "stove") {
-        state.heat = 100;
-        state.danforthMorale = Math.min(100, state.danforthMorale + 15);
-        state.battery = Math.min(100, state.battery + 35);
-        playTone(190, 0.4, "sine", 0.06, 260);
+      if (h.id === "stove") {
+        state.heat = 100; state.battery = Math.min(100, state.battery + 40);
+        state.danforthMorale = Math.min(100, state.danforthMorale + 20);
+        playTone(220, 0.35, "sine", 0.06, 300);
+        floatText(state.playerX, GROUND_Y - 120, "+HEAT · +BATTERY", "#f5a642");
         updateHud();
-        openLog(
-          "LAKE'S CAMP · KEROSENE STOVE",
-          "The canvas tent snaps violently in the wind, but the sputtering stove restores your core heat and recharges your headlamp pack.\n\nDanforth huddles close: \"Are we really going past the black ridge, Dyer?\"",
-          {
-            tag: "Heat 100% · Battery +35%",
-            choices: [
-              {
-                label: "Reassure Danforth (+Morale)",
-                action: () => {
-                  state.danforthMorale = Math.min(100, state.danforthMorale + 12);
-                  updateHud();
-                  closeLog();
-                  showToast("Danforth steadies his grip on the survey rope.");
-                }
-              },
-              {
-                label: "Keep moving",
-                action: () => closeLog()
-              }
-            ]
-          }
-        );
+        openLog("LAKE'S CAMP · STOVE", "Warm kerosene heat restores your core temperature and tops up your headlamp pack.\n\nDanforth checks his rope: \"Keep flares ready inside the black halls.\"", { tag: "Heat 100% · Battery +40%" });
         return;
       }
 
-      if (id === "crate") {
-        if (!state.crateLooted) {
-          state.crateLooted = true;
-          state.flares = Math.min(4, state.flares + 1);
-          state.battery = 100;
-          playTone(440, 0.25, "triangle", 0.06);
-          updateHud();
-          openLog(
-            "EXPEDITION SUPPLY CRATE",
-            "Packed inside frost-rimmed straw: one spare magnesium flare and a fresh dry-cell battery.",
-            { tag: "+1 Flare · Battery 100%" }
-          );
-        } else {
-          openLog("EXPEDITION SUPPLY CRATE", "Only frozen rations and shattered specimen jars remain.");
-        }
+      if (h.id.startsWith("crate")) {
+        if (state.crateLooted.has(h.id)) { openLog(h.label, "Already emptied."); return; }
+        state.crateLooted.add(h.id);
+        state.flares = Math.min(5, state.flares + 1);
+        state.battery = Math.min(100, state.battery + 30);
+        playTone(460, 0.22, "triangle", 0.06);
+        spawnBurst(h.x, GROUND_Y - 35, "#ff3b30", 10, 120);
+        floatText(h.x, GROUND_Y - 75, "+1 FLARE · +30% BAT", "#79d2e6");
+        updateHud();
         return;
       }
 
-      if (id === "specimen") {
-        if (!state.hasSpecimenNotes) {
-          openLog(
-            "THAWED ELDER THING SPECIMEN",
-            "A six-foot, barrel-shaped organism with five ridged wings and a starfish head rests beneath hoarfrost. Lake's autopsy cut reveals astonishingly complex radial nerves—older than every vertebrate on Earth.",
-            {
-              tag: "Field Examination",
-              choices: [
-                {
-                  label: "Document anatomy (+Insight, -10 Sanity)",
-                  danger: true,
-                  action: () => {
-                    state.hasSpecimenNotes = true;
-                    state.insight = Math.min(100, state.insight + 25);
-                    playTone(160, 0.6, "sawtooth", 0.06, 95);
-                    changeSanity(-10);
-                    openLog(
-                      "SPECIMEN CATALOGED",
-                      "You sketch the five-pointed star arrangement matching the sealed city gate deeper in the mountains. Danforth quietly turns away from the tarp.",
-                      { tag: "+25 Insight · -10 Sanity" }
-                    );
-                  }
-                },
-                {
-                  label: "Cover the tarp and leave it",
-                  action: () => closeLog()
-                }
-              ]
-            }
-          );
-        } else {
-          openLog("THAWED ELDER THING SPECIMEN", "Its ridged black wings seem slightly more supple than when you first looked.");
-        }
+      if (h.id === "sled") {
+        if (state.hasPickaxe) { openLog("WRECKED SLED", "Nothing left but splintered ash runners."); return; }
+        state.hasPickaxe = true;
+        playHit();
+        spawnBurst(h.x, GROUND_Y - 40, "#79d2e6", 14, 150);
+        floatText(h.x, GROUND_Y - 82, "ICE PICK ACQUIRED!", "#79d2e6");
+        updateHud();
+        openLog("WRECKED SLED · ICE PICK", "You pry a tempered steel ice pick from the snowdrift.\n\nNow press [X] or Click to swing it—shatter tendrils, falling ice, and clear frost off the murals!", { tag: "Weapon + Tool Unlocked" });
         return;
       }
 
-      if (id === "sled") {
+      if (h.id === "specimen") {
+        if (state.hasSpecimenNotes) { openLog("ELDER SPECIMEN", "Already cataloged in your field log."); return; }
+        openLog("THAWED ELDER SPECIMEN", "A six-foot radial creature with five ridged wings. Studying its nerves gives critical Insight into the city gate—but shakes your nerves.", {
+          choices: [
+            { label: "Catalog Anatomy (+25 Insight, -8 Sanity)", danger: true, action: () => {
+              state.hasSpecimenNotes = true;
+              state.insight = Math.min(100, state.insight + 25);
+              state.sanity = Math.max(0, state.sanity - 8);
+              playTone(170, 0.5, "sawtooth", 0.06, 95);
+              updateHud(); closeLog();
+              floatText(h.x, GROUND_Y - 85, "+25 INSIGHT", "#79d2e6");
+            }},
+            { label: "Leave it covered", action: () => closeLog() }
+          ]
+        });
+        return;
+      }
+
+      if (h.kind === "mural") {
+        if (state.muralsDecoded.has(h.id)) { openLog(h.label, h.lore.text + "\n\n[DECODED]"); return; }
         if (!state.hasPickaxe) {
-          state.hasPickaxe = true;
-          emitEcho(state.playerX, 8, 170);
-          playTone(320, 0.25, "square", 0.05);
-          updateHud();
-          openLog(
-            "WRECKED SLED · EAST RIDGE",
-            "The lashed canvas ripped free during the whiteout. Half-buried in blue snow sits a tempered steel ice pick—essential for clearing ice off the ancient murals.",
-            { tag: "Acquired Ice Pick" }
-          );
-        } else {
-          openLog("WRECKED SLED", "The remaining gear is frozen solid into the ridge.");
-        }
-        return;
-      }
-
-      if (id === "arch") {
-        openLog(
-          "PENTAGONAL ICE BREACH",
-          "Where wind-carved glacier ends, impossibly precise black soapstone begins. Stepping deeper cuts off the blizzard—warming the air slightly, but trapping every sound you make."
-        );
-        return;
-      }
-
-      if (id === "mural1" || id === "mural2" || id === "mural3") {
-        const meta = {
-          mural1: {
-            title: "MURAL I · ARRIVAL FROM THE STARS",
-            text: "Chiseled into obsidian-slate: winged star-headed beings descending from outer void onto a young, boiling Earth—building vast geometric cities before life crawled ashore."
-          },
-          mural2: {
-            title: "MURAL II · CREATION OF THE SHOGGOTHS",
-            text: "Rows of viscous black masses shaped by hypnotic Elder Thing signals to haul cyclopean stone. Beneath the relief, faint scratches show the servants eventually learning to imitate their masters' piping cries."
-          },
-          mural3: {
-            title: "MURAL III · THE FINAL WARNING",
-            text: "The carving depicts a rising tide of eyes sweeping up a spiral stair—and a five-pointed star seal meant to keep the lower galleries shut forever."
-          }
-        }[id];
-
-        if (!state.muralsDecoded.has(id)) {
-          if (!state.hasPickaxe) {
-            openLog(meta.title, "A thick sheen of ancient frost obscures the relief. You'll need the Ice Pick from the wrecked sled on the ridge to chip it clear.");
-            return;
-          }
-          openLog(meta.title, meta.text, {
-            tag: "Chisel & Sketch?",
-            choices: [
-              {
-                label: "Chip frost & trace mural (+25 Insight, +Loud Echo)",
-                danger: true,
-                action: () => {
-                  state.muralsDecoded.add(id);
-                  state.insight = Math.min(100, state.insight + 25);
-                  playChiselHit();
-                  emitEcho(state.playerX, 22, 340);
-                  changeSanity(-12);
-                  closeLog();
-                  showToast(`Decoded ${state.muralsDecoded.size}/3 murals. Watch the Echo meter!`, 3.5);
-                }
-              },
-              { label: "Leave it untouched", action: () => closeLog() }
-            ]
-          });
-        } else {
-          openLog(meta.title, meta.text + "\n\n[ALREADY DECODED IN FIELD LOG]");
-        }
-        return;
-      }
-
-      if (id === "gate") {
-        if (state.muralsDecoded.size < 2 && !state.hasSpecimenNotes) {
-          openLog(
-            "FIVE-POINTED OBSIDIAN GATE",
-            "The towering pentagonal doorway hums faintly in the dark. You need to decode at least 2 Elder Thing murals (or catalog the thawed specimen + 1 mural) to understand the locking geometry."
-          );
+          openLog(h.label, "Frozen behind thick blue frost. Find the Wrecked Sled to recover the Ice Pick first!");
           return;
         }
-        openLog(
-          "FIVE-POINTED OBSIDIAN GATE",
-          "With your expedition notes in hand, the radial locking grooves finally make terrifying sense. Behind this threshold, the warm subterranean wind smells of abyssal salt—and a distant cry of \"Tekeli-li!\" rolls up the stair.",
-          {
-            tag: "Final Decision",
-            choices: [
-              {
-                label: "Seal the gate & flee with Danforth",
-                action: () => {
-                  closeLog();
-                  triggerEnding(
-                    "escape",
-                    "EXPEDITION SURVIVOR · 1931",
-                    "You wedge the steel pick into the radial seam, trigger a flare to blind whatever moves in the dark, and haul Danforth back through the blizzard to Lake's camp. The Miskatonic expedition flies out at dawn—swearing the world must never return to the Black Mountains."
-                  );
-                }
-              },
-              {
-                label: "Open the gate & step beyond",
-                danger: true,
-                action: () => {
-                  closeLog();
-                  triggerEnding(
-                    "insight",
-                    "BEYOND THE MOUNTAINS",
-                    "Insight outweighs fear. The five-pointed door rolls aside without a sound, revealing a phosphorescent sea beneath the Antarctic crust and towers stretching into infinity. Danforth turns back alone, carrying only your radio log as proof that humanity was never the first."
-                  );
-                }
-              }
-            ]
-          }
-        );
+        state.muralsDecoded.add(h.id);
+        state.insight = Math.min(100, state.insight + 28);
+        state.sanity = Math.max(0, state.sanity - 10);
+        playHit();
+        spawnBurst(h.x, 360, "#79d2e6", 18, 210);
+        emitEcho(h.x, 18, 320);
+        state.shake = 0.4;
+        floatText(h.x, 260, `MURAL ${state.muralsDecoded.size}/3 DECODED`, "#79d2e6");
+        updateHud();
+        openLog(h.label, h.lore.text, { tag: "+28 Insight · Loud Echo!" });
+        return;
+      }
+
+      if (h.id === "gate") {
+        if (state.muralsDecoded.size < 2 && !state.hasSpecimenNotes) {
+          openLog("FIVE-POINTED OBSIDIAN GATE", "You need at least 2 decoded murals (or the Specimen notes + 1 mural) to unlock the star geometry.");
+          return;
+        }
+        openLog("FIVE-POINTED OBSIDIAN GATE", "The massive pentagonal seal hums violently as piping rises from below. Choose your fate:", {
+          tag: "Final Decision",
+          choices: [
+            { label: "Seal the Gate & Flee with Danforth", action: () => {
+              closeLog();
+              triggerEnding("escape", "EXPEDITION SURVIVOR", `You jam the steel pick into the radial seam, toss a final flare into the dark, and haul Danforth back to the plane. Seed ${state.seed} sealed forever.`);
+            }},
+            { label: "Open the Gate & Step Beyond", danger: true, action: () => {
+              closeLog();
+              triggerEnding("insight", "BEYOND THE MOUNTAINS", `The five-pointed door rolls silently open onto a phosphorescent subterranean sea. Seed ${state.seed} recorded ${state.kills} tendrils severed and ${Math.round(state.insight)}% Insight.`);
+            }}
+          ]
+        });
       }
     }
 
     function triggerEnding(kind, title, text) {
       state.ended = true;
       toggleRadio(false);
-      document.getElementById("end-eyebrow").textContent =
-        `INSIGHT ${Math.round(state.insight)}% · SANITY ${Math.round(state.sanity)}% · MURALS ${state.muralsDecoded.size}/3`;
+      document.getElementById("end-eyebrow").textContent = `SEED ${state.seed} · KILLS ${state.kills} · INSIGHT ${Math.round(state.insight)}%`;
       document.getElementById("end-title").textContent = title;
       document.getElementById("end-text").textContent = text;
       document.getElementById("ending-overlay").classList.remove("hidden");
-    }
-
-    function resetGame() {
-      Object.assign(state, {
-        ended: false, playerX: 250, playerDir: 1, danforthX: 195, danforthMorale: 100,
-        heat: 100, sanity: 100, insight: 0, echo: 0, battery: 100, lampOn: true,
-        flares: 3, flareTimer: 0, nightBlind: 0,
-        hasPickaxe: false, hasSpecimenNotes: false, crateLooted: false, shoggothFlash: 0,
-        ripples: [], dialogueOpen: false, radioOpen: false,
-      });
-      state.muralsDecoded.clear();
-      document.getElementById("ending-overlay").classList.add("hidden");
-      closeLog();
-      updateHud();
-      showToast("Expedition reset. Check Lake's specimen and the east ridge.", 4);
     }
 
     // -------------------------------------------------------------------------
@@ -1286,26 +1110,31 @@
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       keys[k] = true;
-      if (!state.started) {
-        if (k === "enter" || k === " ") startGame();
-        return;
-      }
+      if (!state.started) { if (k === "enter" || k === " ") startGame(); return; }
       if (k === "m") toggleMute();
       if (k === "escape" && state.radioOpen) { toggleRadio(false); return; }
       if (k === "r") { toggleRadio(); return; }
-      if (k === "l") { toggleLamp(); return; }
-      if (k === "f") { fireFlare(); return; }
-
-      if (state.dialogueOpen) {
-        if ((k === " " || k === "e" || k === "enter") && logChoicesList.length === 0) closeLog();
-        return;
-      }
-      if (k === "e" || k === " ") {
+      if (k === "l") { state.lampOn = !state.lampOn && state.battery > 0; playTone(state.lampOn ? 520 : 280, 0.07, "square", 0.04); updateHud(); return; }
+      if (k === "f") { throwFlare(); return; }
+      if (k === " ") { e.preventDefault(); if (state.dialogueOpen && !logChoicesList.length) closeLog(); else triggerDash(); return; }
+      if (k === "x") { swingPick(); return; }
+      if (k === "e" || k === "enter") {
+        if (state.dialogueOpen) { if (!logChoicesList.length) closeLog(); return; }
         const h = getNearestHotspot(115);
-        if (h) interact(h.id);
+        if (h) interact(h);
       }
     });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+    canvas.addEventListener("click", (e) => {
+      if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
+      initAudio();
+      const rect = canvas.getBoundingClientRect();
+      const view = getView();
+      const worldX = ((e.clientX - rect.left) / rect.width) * view.viewW + state.cameraX;
+      state.playerDir = worldX >= state.playerX ? 1 : -1;
+      swingPick();
+    });
 
     function toggleMute() {
       state.muted = !state.muted;
@@ -1320,46 +1149,31 @@
       document.getElementById("title-overlay").classList.add("hidden");
       document.getElementById("hud").classList.add("visible");
       document.getElementById("pack-bar").classList.add("visible");
+      document.getElementById("action-hint").classList.add("visible");
+      playTekeliLi("beckon", 0.65);
+      showToast(`Seed ${state.seed} generated! Grab the Ice Pick & watch for tendrils.`, 4.2);
       updateHud();
-      showToast("Tune Radio [R] or examine the Specimen & East Ridge. Watch Heat & Echo!", 4.5);
     }
 
+    document.getElementById("btn-reroll").addEventListener("click", () => buildExpedition(randomSeedCode()));
     document.getElementById("btn-start").addEventListener("click", startGame);
-    document.getElementById("btn-restart").addEventListener("click", resetGame);
-    document.getElementById("btn-lamp").addEventListener("click", toggleLamp);
-    document.getElementById("btn-flare").addEventListener("click", fireFlare);
+    document.getElementById("btn-replay-seed").addEventListener("click", () => {
+      document.getElementById("ending-overlay").classList.add("hidden");
+      buildExpedition(state.seed);
+    });
+    document.getElementById("btn-new-run").addEventListener("click", () => {
+      document.getElementById("ending-overlay").classList.add("hidden");
+      buildExpedition(randomSeedCode());
+    });
+    document.getElementById("btn-lamp").addEventListener("click", () => { state.lampOn = !state.lampOn && state.battery > 0; updateHud(); });
+    document.getElementById("btn-flare").addEventListener("click", throwFlare);
     document.getElementById("btn-radio").addEventListener("click", () => toggleRadio());
     document.getElementById("btn-close-radio").addEventListener("click", () => toggleRadio(false));
     document.getElementById("btn-mute").addEventListener("click", toggleMute);
 
-    canvas.addEventListener("click", (e) => {
-      if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
-      initAudio();
-      const rect = canvas.getBoundingClientRect();
-      const view = getView();
-      const sx = (e.clientX - rect.left) / rect.width;
-      const worldX = (sx * canvas.width) / view.scale + state.cameraX;
-      const worldY = ((e.clientY - rect.top) / rect.height) * ROOM_H;
-      const hit = hotspots.find(h =>
-        worldX >= h.x - h.w / 2 && worldX <= h.x + h.w / 2 &&
-        worldY >= h.y - h.h / 2 && worldY <= h.y + h.h / 2
-      );
-      if (hit) {
-        if (Math.abs(state.playerX - hit.x) <= 105) {
-          interact(hit.id);
-        } else {
-          state.targetX = Math.max(80, Math.min(WORLD_W - 80, hit.x));
-          state.targetInteractId = hit.id;
-        }
-      } else {
-        state.targetX = Math.max(80, Math.min(WORLD_W - 80, worldX));
-        state.targetInteractId = null;
-      }
-    });
-
     function getNearestHotspot(dist = 115) {
       let best = null, bd = dist;
-      for (const h of hotspots) {
+      for (const h of state.hotspots) {
         const d = Math.abs(state.playerX - h.x);
         if (d < bd) { bd = d; best = h; }
       }
@@ -1368,10 +1182,8 @@
 
     function getView() {
       const scale = canvas.height / ROOM_H;
-      const viewW = canvas.width / scale;
-      return { scale, viewW };
+      return { scale, viewW: canvas.width / scale };
     }
-
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(window.innerWidth * dpr);
@@ -1383,838 +1195,477 @@
     resize();
 
     // -------------------------------------------------------------------------
-    // UPDATE
+    // UPDATE LOOP — Action, Hazards, Procedural Threats
     // -------------------------------------------------------------------------
     function update(dt) {
       state.time += dt;
-      if (state.toastTimer > 0) {
-        state.toastTimer -= dt;
-        if (state.toastTimer <= 0) document.getElementById("toast").classList.remove("visible");
-      }
-
-      // Flare burn & night-blindness transition
-      if (state.flareTimer > 0) {
-        state.flareTimer -= dt;
-        if (state.flareTimer <= 0) state.nightBlind = 1.0;
-      } else {
-        state.nightBlind = Math.max(0, state.nightBlind - dt * 0.4);
-      }
-      state.shoggothFlash = Math.max(0, state.shoggothFlash - dt * 0.7);
+      state.shake = Math.max(0, state.shake - dt * 1.9);
+      state.hitFlash = Math.max(0, state.hitFlash - dt * 2.2);
+      state.invuln = Math.max(0, state.invuln - dt);
+      state.dashCd = Math.max(0, state.dashCd - dt);
+      state.swingCd = Math.max(0, state.swingCd - dt);
+      state.swingTimer = Math.max(0, state.swingTimer - dt);
+      state.shoggothFlash = Math.max(0, state.shoggothFlash - dt * 0.6);
       state.shoggothStun = Math.max(0, state.shoggothStun - dt);
-      state.shake = Math.max(0, state.shake - dt * 1.8);
+      state.pipingPulse = Math.max(0, state.pipingPulse - dt * 0.9);
 
-      // Breath vapor puffs in freezing air
-      if (Math.random() < dt * (state.playerX > ZONE_RUINS ? 1.4 : 2.8)) {
-        state.breathPuffs.push({
-          x: state.playerX + state.playerDir * 12,
-          y: GROUND_Y - 108,
-          r: 2.5,
-          vx: state.playerDir * 16 - (state.playerX > ZONE_RUINS ? 0 : 28),
-          vy: -14 - Math.random() * 10,
-          alpha: 0.42,
-        });
-      }
-      for (let i = state.breathPuffs.length - 1; i >= 0; i--) {
-        const bp = state.breathPuffs[i];
-        bp.x += bp.vx * dt;
-        bp.y += bp.vy * dt;
-        bp.r += 7 * dt;
-        bp.alpha -= 0.52 * dt;
-        if (bp.alpha <= 0) state.breathPuffs.splice(i, 1);
+      if (state.toastTimer > 0) { state.toastTimer -= dt; if (state.toastTimer <= 0) document.getElementById("toast").classList.remove("visible"); }
+
+      // Snow
+      for (const s of state.snow) {
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        if (s.y > GROUND_Y) { s.y = -10; s.x = Math.random() * state.worldW; }
+        if (s.x < 0) s.x = state.worldW;
       }
 
-      // Echo ripples
+      // Particles & floating texts
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt; p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatTexts[i];
+        ft.y += ft.vy * dt; ft.life -= dt;
+        if (ft.life <= 0) state.floatTexts.splice(i, 1);
+      }
       for (let i = state.ripples.length - 1; i >= 0; i--) {
         const rp = state.ripples[i];
-        rp.r += 240 * dt;
-        rp.alpha -= 0.75 * dt;
+        rp.r += 240 * dt; rp.alpha -= 0.78 * dt;
         if (rp.alpha <= 0 || rp.r > rp.maxR) state.ripples.splice(i, 1);
-      }
-
-      // Snow particles
-      for (const s of state.snow) {
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        if (s.y > GROUND_Y) { s.y = -10; s.x = Math.random() * ZONE_RUINS; }
-        if (s.x < 0) s.x = ZONE_RUINS;
       }
 
       if (!state.started || state.ended) return;
 
-      // Movement (keyboard OR click-to-walk)
-      let move = 0;
+      const curZone = getCurrentZone();
+      const inRuins = curZone && curZone.indoor;
+
+      // Breath puffs
+      if (Math.random() < dt * (inRuins ? 1.3 : 2.6)) {
+        state.breathPuffs.push({ x: state.playerX + state.playerDir * 12, y: GROUND_Y - 108, r: 2.5, vx: state.playerDir * 14 - (inRuins ? 0 : 28), vy: -14, alpha: 0.42 });
+      }
+      for (let i = state.breathPuffs.length - 1; i >= 0; i--) {
+        const b = state.breathPuffs[i];
+        b.x += b.vx * dt; b.y += b.vy * dt; b.r += 7 * dt; b.alpha -= 0.55 * dt;
+        if (b.alpha <= 0) state.breathPuffs.splice(i, 1);
+      }
+
+      // Movement & Dash
       state.sneaking = !!keys["shift"];
-      if (!state.dialogueOpen && !state.radioOpen) {
+      if (state.dashTimer > 0) {
+        state.dashTimer -= dt;
+        state.playerX = Math.max(70, Math.min(state.worldW - 70, state.playerX + state.dashDir * 560 * dt));
+      } else if (!state.dialogueOpen && !state.radioOpen) {
+        let move = 0;
         if (keys["a"] || keys["arrowleft"]) move -= 1;
         if (keys["d"] || keys["arrowright"]) move += 1;
         if (move !== 0) {
-          state.targetX = null;
-          state.targetInteractId = null;
-        } else if (state.targetX !== null) {
-          const diff = state.targetX - state.playerX;
-          if (Math.abs(diff) <= 10) {
-            state.targetX = null;
-            if (state.targetInteractId) {
-              const id = state.targetInteractId;
-              state.targetInteractId = null;
-              interact(id);
-            }
-          } else {
-            move = Math.sign(diff);
+          const spd = state.sneaking ? 120 : 240;
+          state.playerX = Math.max(70, Math.min(state.worldW - 70, state.playerX + move * spd * dt));
+          state.playerDir = move;
+          state.walkCycle += dt * (state.sneaking ? 4.5 : 9.2);
+          state.stepTimer -= dt;
+          if (state.stepTimer <= 0) {
+            state.stepTimer = state.sneaking ? 0.62 : 0.36;
+            playTone(inRuins ? 128 : 220, inRuins ? 0.1 : 0.06, "triangle", state.sneaking ? 0.015 : 0.032, inRuins ? 58 : 85, inRuins);
+            if (!state.sneaking && inRuins) emitEcho(state.playerX, 1.8, 110);
           }
         }
       }
 
-      if (move !== 0) {
-        const speed = state.sneaking ? 115 : 225;
-        state.playerX = Math.max(80, Math.min(WORLD_W - 80, state.playerX + move * speed * dt));
-        state.playerDir = move;
-        state.walkCycle += dt * (state.sneaking ? 4.5 : 8.5);
-        state.stepTimer -= dt;
-        if (state.stepTimer <= 0) {
-          state.stepTimer = state.sneaking ? 0.62 : 0.38;
-          const inHall = state.playerX > ZONE_RUINS;
-          playTone(inHall ? 128 : 220, inHall ? 0.11 : 0.06, "triangle", state.sneaking ? 0.015 : 0.034, inHall ? 58 : 85, inHall);
-          if (!state.sneaking && inHall) {
-            emitEcho(state.playerX, 2.2, 115);
+      // Danforth follows
+      const dTarget = state.playerX - state.playerDir * 64;
+      const dDiff = dTarget - state.danforthX;
+      if (Math.abs(dDiff) > 8) { state.danforthX += Math.sign(dDiff) * Math.min(Math.abs(dDiff), 195 * dt); state.danforthDir = Math.sign(dDiff); }
+
+      // Thrown flares physics & burning
+      for (let i = state.thrownFlares.length - 1; i >= 0; i--) {
+        const fl = state.thrownFlares[i];
+        fl.timer -= dt;
+        if (!fl.stuck) {
+          fl.x += fl.vx * dt;
+          fl.y += fl.vy * dt;
+          fl.vy += 680 * dt;
+          fl.x = Math.max(60, Math.min(state.worldW - 60, fl.x));
+          if (fl.y >= GROUND_Y - 6) {
+            fl.y = GROUND_Y - 6;
+            fl.stuck = true;
+            spawnBurst(fl.x, fl.y, "#ff3b30", 12, 130);
+          }
+        }
+        // Incinerate nearby tendrils!
+        for (let j = state.tendrils.length - 1; j >= 0; j--) {
+          if (Math.abs(state.tendrils[j].x - fl.x) < 115) {
+            spawnBurst(state.tendrils[j].x, GROUND_Y - 45, "#ff3b30", 10, 150);
+            state.tendrils.splice(j, 1);
+            state.kills++;
+            floatText(fl.x, GROUND_Y - 95, "BURNED!", "#ff7e76");
+          }
+        }
+        // Stun & push back Shoggoth!
+        if (Math.abs(state.shoggothX - fl.x) < 165 && state.shoggothStun <= 0) {
+          state.shoggothStun = 4.2;
+          state.shoggothFlash = 3.0;
+          state.shoggothX = Math.min(state.worldW - 110, state.shoggothX + 240);
+          playTekeliLi("swarm", 0.95);
+          state.shake = Math.max(state.shake, 0.55);
+          floatText(fl.x, GROUND_Y - 125, "STUNNED!", "#ff3b30");
+        }
+        if (fl.timer <= 0) state.thrownFlares.splice(i, 1);
+      }
+
+      // Erupting Tendrils spawning & hazard logic (active outside camp!)
+      if (state.playerX > ZONE_W * 0.85 && !state.dialogueOpen && !state.radioOpen) {
+        state.nextTendril -= dt;
+        if (state.nextTendril <= 0 && state.tendrils.length < 3) {
+          state.nextTendril = inRuins ? (4.8 + Math.random() * 4.2) : (7.5 + Math.random() * 5);
+          const dir = Math.random() < 0.72 ? state.playerDir : -state.playerDir;
+          const tx = Math.max(ZONE_W, Math.min(state.worldW - 120, state.playerX + dir * (150 + Math.random() * 190)));
+          state.tendrils.push({ x: tx, warnTimer: 1.0, life: 9.0, hp: 2, maxHp: 2, hitTimer: 0, height: 0 });
+          playTone(95, 0.25, "sawtooth", 0.05, 55, inRuins);
+        }
+      }
+      for (let i = state.tendrils.length - 1; i >= 0; i--) {
+        const t = state.tendrils[i];
+        t.hitTimer = Math.max(0, t.hitTimer - dt);
+        if (t.warnTimer > 0) t.warnTimer -= dt;
+        else {
+          t.height = Math.min(92, t.height + 290 * dt);
+          t.life -= dt;
+          if (Math.abs(t.x - state.playerX) < 34) {
+            takeDamage(12, 10, "-12 HEAT · -10 SAN");
+          }
+          if (t.life <= 0) state.tendrils.splice(i, 1);
+        }
+      }
+
+      // Falling Icicles (inside Anomaly & Mural Halls!)
+      if (inRuins && !state.dialogueOpen && !state.radioOpen) {
+        state.nextIcicle -= dt;
+        if (state.nextIcicle <= 0) {
+          state.nextIcicle = (curZone.type === "anomaly" ? 1.8 : 3.8) + Math.random() * 2.5;
+          const ix = state.playerX + (Math.random() - 0.35) * 380;
+          state.icicles.push({ x: Math.max(state.ruinsStartX + 40, Math.min(state.worldW - 80, ix)), y: 92, vy: 0, warn: 0.78, falling: false });
+        }
+      }
+      for (let i = state.icicles.length - 1; i >= 0; i--) {
+        const ic = state.icicles[i];
+        if (ic.warn > 0) ic.warn -= dt;
+        else {
+          ic.falling = true;
+          ic.vy += 940 * dt;
+          ic.y += ic.vy * dt;
+          if (Math.abs(ic.x - state.playerX) < 28 && ic.y > GROUND_Y - 115 && ic.y < GROUND_Y) {
+            takeDamage(10, 6, "ICICLE HIT!");
+            spawnBurst(ic.x, ic.y, "#a6e4f2", 12, 180);
+            playHit();
+            state.icicles.splice(i, 1);
+            continue;
+          }
+          if (ic.y >= GROUND_Y) {
+            spawnBurst(ic.x, GROUND_Y - 4, "#a6e4f2", 9, 130);
+            playTone(420, 0.12, "triangle", 0.04, 180, true);
+            state.icicles.splice(i, 1);
           }
         }
       }
 
-      // Danforth trails calmly behind you
-      const desiredD = state.playerX - state.playerDir * 64;
-      const diffD = desiredD - state.danforthX;
-      if (Math.abs(diffD) > 8) {
-        state.danforthX += Math.sign(diffD) * Math.min(Math.abs(diffD), 175 * dt);
-        state.danforthDir = Math.sign(diffD);
-      }
-
-      // Survival: Body heat vs wind & stove
-      const inRuins = state.playerX > ZONE_RUINS;
-      const nearStove = Math.abs(state.playerX - 165) < 120;
-      if (nearStove) {
-        state.heat = Math.min(100, state.heat + 18 * dt);
-      } else {
-        const chill = inRuins ? 0.45 : 1.55;
-        state.heat = Math.max(0, state.heat - chill * dt);
-      }
-      if (state.heat <= 0 && !state.ended) {
-        triggerEnding(
-          "cold",
-          "FROZEN IN SILENCE",
-          "The katabatic wind finally drains the last warmth from your limbs. Danforth tries to drag you toward the kerosene stove, but the ridge claims you both beneath drifting white silence."
-        );
-      }
-
-      // Battery drain & echo decay
-      if (state.lampOn && state.battery > 0) {
-        state.battery = Math.max(0, state.battery - 0.62 * dt);
-        if (state.battery <= 0) state.lampOn = false;
-      }
-      state.echo = Math.max(0, state.echo - (inRuins ? 2.1 : 4.8) * dt);
-
-      // Active stalking Shoggoth inside the Elder City when Echo rises
-      if (inRuins && state.shoggothStun <= 0 && state.echo > 36) {
-        const chaseSpeed = 16 + (state.echo / 100) * 62;
-        if (state.shoggothX > state.playerX + 42) {
-          state.shoggothX -= chaseSpeed * dt;
+      // Active Stalking Shoggoth with lunges!
+      if (inRuins && state.shoggothStun <= 0) {
+        state.shoggothLungeCd -= dt;
+        if (state.shoggothLunging > 0) {
+          state.shoggothLunging -= dt;
+          const d = Math.sign(state.playerX - state.shoggothX);
+          state.shoggothX += d * 215 * dt;
+        } else {
+          const chase = 18 + (state.echo / 100) * 58;
+          if (Math.abs(state.shoggothX - state.playerX) > 48) {
+            state.shoggothX += Math.sign(state.playerX - state.shoggothX) * chase * dt;
+          }
+          if (state.shoggothLungeCd <= 0 && Math.abs(state.shoggothX - state.playerX) < 420) {
+            state.shoggothLungeCd = 6.5;
+            state.shoggothLunging = 0.65;
+            state.shoggothFlash = 2.0;
+            playTekeliLi("swarm", 1.0);
+            state.shake = 0.45;
+            showToast("SHOGGOTH LUNGE! Dash [SPACE] or throw a flare [F]!", 2.4);
+          }
         }
-        if (Math.abs(state.shoggothX - state.playerX) < 62 && !state.ended) {
-          triggerEnding(
-            "echo",
-            "CONSUMED IN THE ABYSS",
-            "The piping surges to a deafening chorus right beside you. An undulating tide of black protoplasm and crimson eyes swallows the gallery—leaving only your dropped headlamp humming on the basalt."
-          );
-        }
-      } else if (!inRuins || state.echo < 18) {
-        state.shoggothX = Math.min(2390, state.shoggothX + 26 * dt);
-      }
-
-      // Stress heartbeat pulse when cold, low sanity, or Echo threat is high
-      const stress = state.heat < 35 || state.sanity < 42 || (inRuins && state.echo > 62);
-      if (stress && !state.ended) {
-        state.heartbeatTimer -= dt;
-        if (state.heartbeatTimer <= 0) {
-          state.heartbeatTimer = state.echo > 75 ? 0.56 : 0.92;
-          playTone(54, 0.14, "sine", 0.08, 30);
+        if (Math.abs(state.shoggothX - state.playerX) < 52) {
+          takeDamage(22, 18, "SHOGGOTH STRIKE!");
+          state.shoggothX += state.playerX < state.shoggothX ? 110 : -110;
         }
       }
 
-      // Autonomous distant musical piping drifting up from the Elder City
-      state.pipingPulse = Math.max(0, state.pipingPulse - dt * 0.9);
+      // Heat, Battery, Echo, Ambient Piping
+      const nearStove = Math.abs(state.playerX - 170) < 120;
+      state.heat = nearStove ? Math.min(100, state.heat + 20 * dt) : Math.max(0, state.heat - (inRuins ? 0.35 : 1.25) * dt);
+      if (state.heat <= 0) takeDamage(1, 0, "HYPOTHERMIA!");
+      if (state.lampOn && state.battery > 0) { state.battery = Math.max(0, state.battery - 0.52 * dt); if (state.battery <= 0) state.lampOn = false; }
+      state.echo = Math.max(0, state.echo - 2.2 * dt);
+
       state.nextPiping -= dt;
-      if (state.nextPiping <= 0 && state.playerX > ZONE_RIDGE) {
-        const tense = state.echo > 50 || state.insight >= 50;
-        const variant = state.echo > 75 ? "swarm" : (tense ? "mimic" : "beckon");
-        playTekeliLi(variant, inRuins ? 1.0 : 0.65);
-        state.shake = Math.max(state.shake, variant === "swarm" ? 0.45 : 0.22);
-        state.nextPiping = inRuins ? (11 + Math.random() * 9) : (18 + Math.random() * 12);
-        if (inRuins) {
-          state.danforthMorale = Math.max(0, state.danforthMorale - 3);
-          showToast(variant === "beckon"
-            ? "Faint musical piping drifts up from deep inside the stone hall..."
-            : "TEKELI-LI! Kill the lamp [L] or stun it with a flare [F]!", 3.6);
-        }
+      if (state.nextPiping <= 0 && state.playerX > ZONE_W) {
+        playTekeliLi(state.echo > 65 ? "swarm" : (inRuins ? "mimic" : "beckon"), inRuins ? 0.95 : 0.6);
+        state.nextPiping = inRuins ? (11 + Math.random() * 8) : (18 + Math.random() * 10);
       }
 
-      // Wind audio modulation & shifting resonant gusts
-      if (windGain && !state.muted) {
-        windGain.gain.value = inRuins ? 0.022 : (0.075 + Math.sin(state.time * 0.45) * 0.025);
-        if (windFilter) {
-          windFilter.frequency.value = inRuins
-            ? (180 + Math.sin(state.time * 0.6) * 45)
-            : (320 + Math.sin(state.time * 0.55) * 140);
-        }
-      }
-
-      // Compass drift (spins wildly deeper in the Elder City!)
-      if (inRuins) {
-        state.compassAngle += (Math.sin(state.time * 2.2) * 180 + 95) * dt;
+      // Wind & compass
+      if (windGain && !state.muted) windGain.gain.value = inRuins ? 0.02 : (0.07 + Math.sin(state.time * 0.45) * 0.025);
+      if (curZone && (curZone.type === "anomaly" || inRuins)) {
+        state.compassAngle += (Math.sin(state.time * 2.8) * 210 + 110) * dt;
       } else {
-        const target = Math.atan2(0, 165 - state.playerX) * (180 / Math.PI) - 90;
-        state.compassAngle += (target - state.compassAngle) * Math.min(1, dt * 4);
+        state.compassAngle += ((180 - state.compassAngle) * Math.min(1, dt * 4));
       }
       document.getElementById("compass-needle").setAttribute("transform", `rotate(${state.compassAngle} 16 16)`);
 
-      // Camera smooth track
       const view = getView();
-      const targetCam = Math.max(0, Math.min(WORLD_W - view.viewW, state.playerX - view.viewW * 0.46));
+      const targetCam = Math.max(0, Math.min(state.worldW - view.viewW, state.playerX - view.viewW * 0.44));
       state.cameraX += (targetCam - state.cameraX) * Math.min(1, dt * 6);
 
-      // Subtle UI updates
-      if (Math.floor(state.time * 6) !== Math.floor((state.time - dt) * 6)) updateHud();
+      if (Math.floor(state.time * 10) !== Math.floor((state.time - dt) * 10)) updateHud();
     }
 
     // -------------------------------------------------------------------------
-    // RENDERING — Stark Glacial Monochrome + Flare Crimson
+    // RENDERING
     // -------------------------------------------------------------------------
-    function drawBackground() {
-      // Polar Sky (Zones 1 & 2) — crisp twilight Antarctic gradient
-      const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      sky.addColorStop(0, "#0b141c");
-      sky.addColorStop(0.45, "#1f3240");
-      sky.addColorStop(0.82, "#496475");
-      sky.addColorStop(1, "#7b95a4");
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, ZONE_RUINS + 20, GROUND_Y);
-
-      // Subtle polar stars at zenith
-      ctx.fillStyle = "rgba(234, 242, 246, 0.55)";
-      for (let i = 0; i < 34; i++) {
-        const sx = (i * 197 + 41) % (ZONE_RUINS - 40);
-        const sy = (i * 73 + 19) % 190;
-        const tw = 0.5 + 0.5 * Math.sin(state.time * 1.4 + i);
-        ctx.globalAlpha = 0.25 + tw * 0.5;
-        ctx.fillRect(sx, sy, (i % 4 === 0 ? 2.2 : 1.3), (i % 4 === 0 ? 2.2 : 1.3));
-      }
-      ctx.globalAlpha = 1;
-
-      // Far parallax Black Mountains of Madness (slower scroll = monumental scale!)
-      ctx.save();
-      ctx.translate(state.cameraX * 0.32, 0);
-      ctx.fillStyle = "#16222c";
-      ctx.beginPath();
-      ctx.moveTo(-200, GROUND_Y);
-      ctx.lineTo(-40, 260); ctx.lineTo(140, 340); ctx.lineTo(310, 128);
-      ctx.lineTo(480, 290); ctx.lineTo(660, 96); ctx.lineTo(860, 265);
-      ctx.lineTo(1060, 118); ctx.lineTo(1260, 250); ctx.lineTo(1460, 140);
-      ctx.lineTo(1660, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-
-      // Impossibly ancient cyclopean black spires perched high on the distant peaks
-      ctx.fillStyle = "#0e171e";
-      const spires = [
-        [295, 138, 12, 54], [312, 128, 16, 68], [332, 142, 10, 48],
-        [648, 104, 14, 62], [668, 94, 18, 76], [690, 110, 11, 52],
-        [1048, 126, 15, 58], [1070, 116, 16, 70],
-      ];
-      spires.forEach(([sx, sy, sw, sh]) => {
-        ctx.fillRect(sx, sy - sh * 0.45, sw, sh);
-        ctx.fillStyle = "rgba(234,242,246,0.16)";
-        ctx.fillRect(sx, sy - sh * 0.45, 3, sh);
-        ctx.fillStyle = "#0e171e";
-      });
-
-      // Wind-swept snow plumes streaming off the tallest ridges
-      ctx.strokeStyle = "rgba(234, 242, 246, 0.22)";
-      ctx.lineWidth = 2;
-      [[312, 128], [668, 96], [1060, 118]].forEach(([px, py], i) => {
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.quadraticCurveTo(px - 65, py + 8 + Math.sin(state.time * 1.6 + i) * 6, px - 140, py + 24);
-        ctx.stroke();
-      });
-      ctx.restore();
-
-      // Midground glacial ridge (strong silhouette contrast)
-      ctx.fillStyle = "#111b23";
-      ctx.beginPath();
-      ctx.moveTo(0, GROUND_Y);
-      ctx.lineTo(140, 385); ctx.lineTo(310, 425); ctx.lineTo(520, 330);
-      ctx.lineTo(740, 410); ctx.lineTo(960, 315); ctx.lineTo(1180, 380);
-      ctx.lineTo(1380, 295); ctx.lineTo(1595, 360); ctx.lineTo(1600, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-
-      // Pale glacial snow edge highlights
-      ctx.strokeStyle = "rgba(234, 242, 246, 0.25)";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(520, 330); ctx.lineTo(440, 370);
-      ctx.moveTo(960, 315); ctx.lineTo(860, 362);
-      ctx.moveTo(1380, 295); ctx.lineTo(1275, 342);
-      ctx.stroke();
-
-      // Zone 3: Cyclopean Elder Thing Black-Stone Hall
-      const hallGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      hallGrad.addColorStop(0, "#04070a");
-      hallGrad.addColorStop(0.6, "#0c1319");
-      hallGrad.addColorStop(1, "#141f27");
-      ctx.fillStyle = hallGrad;
-      ctx.fillRect(ZONE_RUINS, 0, WORLD_W - ZONE_RUINS, GROUND_Y);
-
-      // Woodcut cross-hatch stone texture along the deep wall
-      ctx.strokeStyle = "rgba(166, 188, 201, 0.06)";
-      ctx.lineWidth = 1;
-      for (let x = ZONE_RUINS; x < WORLD_W; x += 28) {
-        ctx.beginPath(); ctx.moveTo(x, 60); ctx.lineTo(x + 12, GROUND_Y); ctx.stroke();
-      }
-      for (let y = 120; y < GROUND_Y; y += 64) {
-        ctx.beginPath(); ctx.moveTo(ZONE_RUINS, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
-      }
-
-      // Towering geometric pentagonal masonry ribs & hanging icicles
-      for (let x = ZONE_RUINS + 55; x < WORLD_W; x += 220) {
-        ctx.fillStyle = "rgba(8, 12, 16, 0.65)";
-        ctx.beginPath();
-        ctx.moveTo(x - 42, GROUND_Y);
-        ctx.lineTo(x - 18, 140);
-        ctx.lineTo(x + 90, 42);
-        ctx.lineTo(x + 198, 140);
-        ctx.lineTo(x + 222, GROUND_Y);
-        ctx.lineTo(x + 196, GROUND_Y);
-        ctx.lineTo(x + 174, 152);
-        ctx.lineTo(x + 90, 74);
-        ctx.lineTo(x + 6, 152);
-        ctx.lineTo(x - 16, GROUND_Y);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.strokeStyle = "rgba(166, 188, 201, 0.22)";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Hanging frost icicles from the vault ribs
-        ctx.fillStyle = "rgba(195, 224, 236, 0.34)";
-        for (let ic = 0; ic < 5; ic++) {
-          const ix = x + 15 + ic * 38;
-          const ih = 18 + ((ic * 17 + x) % 34);
+    function drawWorld() {
+      // Zones backgrounds
+      for (const z of state.zones) {
+        if (z.x1 < state.cameraX - 80 || z.x0 > state.cameraX + 1800) continue;
+        if (!z.indoor) {
+          const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+          sky.addColorStop(0, "#0b141c"); sky.addColorStop(0.55, "#233947"); sky.addColorStop(1, "#6f8998");
+          ctx.fillStyle = sky; ctx.fillRect(z.x0, 0, ZONE_W + 2, GROUND_Y);
+          // Mountains silhouette
+          ctx.fillStyle = "#121d26";
           ctx.beginPath();
-          ctx.moveTo(ix - 3, 98);
-          ctx.lineTo(ix + 3, 98);
-          ctx.lineTo(ix, 98 + ih);
-          ctx.closePath();
-          ctx.fill();
+          ctx.moveTo(z.x0, GROUND_Y);
+          ctx.lineTo(z.x0 + 140, 280); ctx.lineTo(z.x0 + 280, 360); ctx.lineTo(z.x0 + 440, 175);
+          ctx.lineTo(z.x1, GROUND_Y); ctx.closePath(); ctx.fill();
+          // Ground snow
+          ctx.fillStyle = "#c9dae4"; ctx.fillRect(z.x0, GROUND_Y, ZONE_W + 2, ROOM_H - GROUND_Y);
+        } else {
+          const h = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+          h.addColorStop(0, "#04070a"); h.addColorStop(1, "#121c24");
+          ctx.fillStyle = h; ctx.fillRect(z.x0, 0, ZONE_W + 2, GROUND_Y);
+          // Pentagonal vault rib
+          ctx.strokeStyle = z.type === "anomaly" ? "rgba(121, 210, 230, 0.25)" : "rgba(166,188,201,0.18)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(z.x0 + 40, GROUND_Y); ctx.lineTo(z.x0 + 75, 140); ctx.lineTo(z.x0 + ZONE_W / 2, 42);
+          ctx.lineTo(z.x1 - 75, 140); ctx.lineTo(z.x1 - 40, GROUND_Y); ctx.stroke();
+          // Basalt floor
+          ctx.fillStyle = "#151f27"; ctx.fillRect(z.x0, GROUND_Y, ZONE_W + 2, ROOM_H - GROUND_Y);
+          ctx.strokeStyle = "#080d12"; ctx.lineWidth = 2;
+          for (let fx = z.x0; fx < z.x1; fx += 90) { ctx.beginPath(); ctx.moveTo(fx, GROUND_Y); ctx.lineTo(fx - 30, ROOM_H); ctx.stroke(); }
         }
       }
 
-      // Drifted snow spilling inside the entrance of the ruins
-      ctx.fillStyle = "rgba(210, 226, 235, 0.45)";
-      ctx.beginPath();
-      ctx.moveTo(ZONE_RUINS - 10, GROUND_Y);
-      ctx.quadraticCurveTo(ZONE_RUINS + 70, GROUND_Y - 14, ZONE_RUINS + 165, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-
-      // Ground: wind-swept snow vs obsidian floor slabs
-      const snowGrad = ctx.createLinearGradient(0, GROUND_Y, 0, ROOM_H);
-      snowGrad.addColorStop(0, "#d4e2ea");
-      snowGrad.addColorStop(0.35, "#a6bcc9");
-      snowGrad.addColorStop(1, "#5d7686");
-      ctx.fillStyle = snowGrad;
-      ctx.fillRect(0, GROUND_Y, ZONE_RUINS, ROOM_H - GROUND_Y);
-
-      // Subtle snowdrift ripples
-      ctx.strokeStyle = "rgba(255,255,255,0.45)";
-      ctx.lineWidth = 2;
-      for (let x = 20; x < ZONE_RUINS - 60; x += 140) {
-        ctx.beginPath();
-        ctx.moveTo(x, GROUND_Y + 24);
-        ctx.quadraticCurveTo(x + 48, GROUND_Y + 14, x + 96, GROUND_Y + 26);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = "#162028";
-      ctx.fillRect(ZONE_RUINS, GROUND_Y, WORLD_W - ZONE_RUINS, ROOM_H - GROUND_Y);
-      ctx.strokeStyle = "#080d12";
-      ctx.lineWidth = 2;
-      for (let x = ZONE_RUINS; x < WORLD_W; x += 98) {
-        ctx.beginPath(); ctx.moveTo(x, GROUND_Y); ctx.lineTo(x - 36, ROOM_H); ctx.stroke();
-      }
-      ctx.beginPath(); ctx.moveTo(ZONE_RUINS, GROUND_Y + 26); ctx.lineTo(WORLD_W, GROUND_Y + 26); ctx.stroke();
-    }
-
-    function drawDetailedMural(mx, idx, decoded) {
-      const top = 248, w = 118, h = 204;
-      ctx.fillStyle = decoded ? "#182732" : "#0e161c";
-      ctx.fillRect(mx - w / 2, top, w, h);
-      ctx.strokeStyle = decoded ? "#79d2e6" : "#4b6270";
-      ctx.lineWidth = 2.8;
-      ctx.strokeRect(mx - w / 2, top, w, h);
-      ctx.strokeStyle = decoded ? "rgba(121, 210, 230, 0.35)" : "rgba(166,188,201,0.16)";
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(mx - w / 2 + 6, top + 6, w - 12, h - 12);
-
-      ctx.save();
-      ctx.strokeStyle = decoded ? "#eaf2f6" : "rgba(166, 188, 201, 0.36)";
-      ctx.fillStyle = decoded ? "rgba(121, 210, 230, 0.25)" : "rgba(166, 188, 201, 0.12)";
-      ctx.lineWidth = 2;
-
-      if (idx === 0) {
-        // Mural I: Winged Star-Headed Beings descending from stars
-        for (let s = 0; s < 5; s++) {
-          ctx.fillRect(mx - 36 + s * 18, top + 20 + (s % 2) * 10, 2.5, 2.5);
+      // Hotspots
+      for (const h of state.hotspots) {
+        if (h.id === "stove") {
+          ctx.fillStyle = "#dce6ec";
+          ctx.beginPath(); ctx.moveTo(h.x - 82, GROUND_Y); ctx.lineTo(h.x, 355); ctx.lineTo(h.x + 82, GROUND_Y); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#f5a642";
+          ctx.beginPath(); ctx.moveTo(h.x - 18, GROUND_Y); ctx.lineTo(h.x, 452); ctx.lineTo(h.x + 18, GROUND_Y); ctx.closePath(); ctx.fill();
+        } else if (h.id.startsWith("crate")) {
+          ctx.fillStyle = "#263440"; ctx.fillRect(h.x - 40, GROUND_Y - 50, 80, 50);
+          ctx.strokeStyle = "#a6bcc9"; ctx.lineWidth = 2; ctx.strokeRect(h.x - 40, GROUND_Y - 50, 80, 50);
+          if (!state.crateLooted.has(h.id)) { ctx.fillStyle = "#ff3b30"; ctx.fillRect(h.x - 8, GROUND_Y - 36, 14, 22); }
+        } else if (h.id === "sled") {
+          ctx.fillStyle = "#1f2b36"; ctx.fillRect(h.x - 56, GROUND_Y - 26, 112, 26);
+          if (!state.hasPickaxe) {
+            ctx.strokeStyle = "#79d2e6"; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(h.x - 12, GROUND_Y - 26); ctx.lineTo(h.x + 14, GROUND_Y - 64); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(h.x - 2, GROUND_Y - 64); ctx.lineTo(h.x + 30, GROUND_Y - 54); ctx.stroke();
+          }
+        } else if (h.id === "specimen") {
+          ctx.fillStyle = "#8ea6b5"; ctx.fillRect(h.x - 58, GROUND_Y - 12, 116, 12);
+          ctx.fillStyle = "#0e171e"; ctx.beginPath(); ctx.ellipse(h.x, GROUND_Y - 34, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#3a5263"; ctx.lineWidth = 3.5;
+          for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(h.x + 30, GROUND_Y - 36); ctx.lineTo(h.x + 30 + Math.cos(a) * 18, GROUND_Y - 36 + Math.sin(a) * 18); ctx.stroke(); }
+        } else if (h.kind === "mural") {
+          const dec = state.muralsDecoded.has(h.id);
+          ctx.fillStyle = dec ? "#192935" : "#0e161d"; ctx.fillRect(h.x - 58, 250, 116, 200);
+          ctx.strokeStyle = dec ? "#79d2e6" : "#4b6270"; ctx.lineWidth = 2.8; ctx.strokeRect(h.x - 58, 250, 116, 200);
+          ctx.strokeStyle = dec ? "#eaf2f6" : "rgba(166,188,201,0.35)"; ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let p = 0; p < 5; p++) { const a = -Math.PI / 2 + p * (Math.PI * 2 / 5) + h.muralIdx * 0.5; const px = h.x + Math.cos(a) * 32, py = 335 + Math.sin(a) * 32; p === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+          ctx.closePath(); ctx.stroke();
+          if (!dec) { ctx.fillStyle = "rgba(220,238,248,0.16)"; ctx.fillRect(h.x - 54, 254, 108, 192); }
+        } else if (h.id === "gate") {
+          ctx.fillStyle = "#05080b";
+          ctx.beginPath(); ctx.moveTo(h.x - 62, GROUND_Y); ctx.lineTo(h.x - 76, 350); ctx.lineTo(h.x, 238); ctx.lineTo(h.x + 76, 350); ctx.lineTo(h.x + 62, GROUND_Y); ctx.closePath(); ctx.fill();
+          const ready = state.muralsDecoded.size >= 2 || state.hasSpecimenNotes;
+          ctx.strokeStyle = ready ? "#ff3b30" : "#5e7585"; ctx.lineWidth = 4; ctx.stroke();
         }
-        // Central Elder Thing barrel + 5-point head + wings
-        ctx.beginPath(); ctx.ellipse(mx, top + 108, 12, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(mx - 12, top + 98); ctx.lineTo(mx - 36, top + 72); ctx.lineTo(mx - 22, top + 118); ctx.closePath();
-        ctx.moveTo(mx + 12, top + 98); ctx.lineTo(mx + 36, top + 72); ctx.lineTo(mx + 22, top + 118); ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        // 5-pointed star head
-        for (let p = 0; p < 5; p++) {
-          const a = -Math.PI / 2 + p * (Math.PI * 2 / 5);
-          ctx.beginPath(); ctx.moveTo(mx, top + 74); ctx.lineTo(mx + Math.cos(a) * 13, top + 74 + Math.sin(a) * 13); ctx.stroke();
+      }
+
+      // Erupting Tendrils
+      for (const t of state.tendrils) {
+        if (t.warnTimer > 0) {
+          ctx.fillStyle = `rgba(255, 59, 48, ${0.4 + Math.sin(state.time * 32) * 0.35})`;
+          ctx.fillRect(t.x - 24, GROUND_Y - 6, 48, 8);
+        } else {
+          ctx.strokeStyle = t.hitTimer > 0 ? "#ffffff" : "#070b0f";
+          ctx.lineWidth = 18; ctx.lineCap = "round";
+          const sway = Math.sin(state.time * 9 + t.x) * 14;
+          ctx.beginPath(); ctx.moveTo(t.x, GROUND_Y); ctx.quadraticCurveTo(t.x + sway, GROUND_Y - t.height * 0.55, t.x - sway * 0.6, GROUND_Y - t.height); ctx.stroke();
+          ctx.fillStyle = "#ff3b30"; ctx.beginPath(); ctx.arc(t.x - sway * 0.4, GROUND_Y - t.height + 10, 4, 0, Math.PI * 2); ctx.fill();
         }
-        // Distant geometric city base
-        ctx.beginPath();
-        ctx.moveTo(mx - 42, top + 178); ctx.lineTo(mx - 28, top + 150); ctx.lineTo(mx - 10, top + 178);
-        ctx.lineTo(mx + 12, top + 144); ctx.lineTo(mx + 38, top + 178);
-        ctx.stroke();
-      } else if (idx === 1) {
-        // Mural II: Swirling multi-eyed Shoggoth hauling cyclopean blocks
-        ctx.beginPath(); ctx.arc(mx - 8, top + 132, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(mx + 16, top + 118, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.strokeRect(mx + 14, top + 70, 26, 26); // stone block lifted
-        // Eyes
-        ctx.fillStyle = decoded ? "#ff3b30" : "#eaf2f6";
-        [[-20, 128], [-6, 122], [4, 138], [-12, 146], [16, 114]].forEach(([ex, ey]) => {
-          ctx.beginPath(); ctx.arc(mx + ex, top + ey, 2.4, 0, Math.PI * 2); ctx.fill();
-        });
-        // Piping sound wave lines above
-        ctx.strokeStyle = decoded ? "#79d2e6" : "rgba(166,188,201,0.32)";
-        for (let r = 10; r <= 28; r += 9) {
-          ctx.beginPath(); ctx.arc(mx - 20, top + 72, r, 0.2, Math.PI * 0.85); ctx.stroke();
+      }
+
+      // Falling Icicles
+      for (const ic of state.icicles) {
+        if (ic.warn > 0) {
+          ctx.fillStyle = `rgba(121, 210, 230, ${0.5 + Math.sin(state.time * 30) * 0.3})`;
+          ctx.fillRect(ic.x - 3, ic.y, 6, 28);
+          ctx.strokeStyle = "rgba(121,210,230,0.35)"; ctx.setLineDash([4, 6]);
+          ctx.beginPath(); ctx.moveTo(ic.x, ic.y + 30); ctx.lineTo(ic.x, GROUND_Y); ctx.stroke(); ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = "#c8f0fa";
+          ctx.beginPath(); ctx.moveTo(ic.x - 8, ic.y - 26); ctx.lineTo(ic.x + 8, ic.y - 26); ctx.lineTo(ic.x, ic.y + 10); ctx.closePath(); ctx.fill();
         }
-      } else {
-        // Mural III: Rising black wave swallowing spiral tower + 5-point seal
-        ctx.beginPath();
-        ctx.moveTo(mx - 42, top + 178);
-        ctx.lineTo(mx - 24, top + 72);
-        ctx.lineTo(mx, top + 58);
-        ctx.lineTo(mx + 12, top + 178);
-        ctx.stroke();
-        // Rising wave
-        ctx.beginPath();
-        ctx.moveTo(mx - 46, top + 182);
-        ctx.bezierCurveTo(mx - 22, top + 98, mx + 22, top + 142, mx + 46, top + 84);
-        ctx.lineTo(mx + 46, top + 182); ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        // Crimson warning seal star
-        ctx.strokeStyle = decoded ? "#ff3b30" : "rgba(255,59,48,0.45)";
-        ctx.beginPath();
-        for (let p = 0; p < 5; p++) {
-          const a = -Math.PI / 2 + (p * 2 % 5) * (Math.PI * 2 / 5);
-          const px = mx + 12 + Math.cos(a) * 18;
-          const py = top + 46 + Math.sin(a) * 18;
-          if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.closePath(); ctx.stroke();
-      }
-      ctx.restore();
-
-      // Thick ice crust overlay if still undecoded
-      if (!decoded) {
-        ctx.fillStyle = "rgba(220, 238, 248, 0.16)";
-        ctx.fillRect(mx - w / 2 + 4, top + 4, w - 8, h - 8);
-      }
-    }
-
-    function drawProps() {
-      // 1) Lake's Tent & Kerosene Stove (gentle flapping canvas!)
-      const flap = Math.sin(state.time * 7.5) * 3.5;
-      ctx.fillStyle = "#dce6ec";
-      ctx.beginPath();
-      ctx.moveTo(82, GROUND_Y);
-      ctx.lineTo(165, 352);
-      ctx.lineTo(248 + flap, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#1b2833"; ctx.lineWidth = 3; ctx.stroke();
-      // Guy ropes
-      ctx.strokeStyle = "rgba(18, 28, 36, 0.7)"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(165, 352); ctx.lineTo(50, GROUND_Y); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(165, 352); ctx.lineTo(290, GROUND_Y); ctx.stroke();
-      // Warm glowing door flap
-      const warmPulse = 0.88 + Math.sin(state.time * 8) * 0.1;
-      ctx.fillStyle = `rgba(245, 166, 66, ${warmPulse})`;
-      ctx.beginPath();
-      ctx.moveTo(146, GROUND_Y);
-      ctx.lineTo(165, 448);
-      ctx.lineTo(184, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-
-      // Radio mast with guy wire & blinking aviation beacon
-      ctx.strokeStyle = "#0f171f"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(275, GROUND_Y); ctx.lineTo(275, 275); ctx.stroke();
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(275, 320); ctx.lineTo(235, GROUND_Y); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(275, 320); ctx.lineTo(315, GROUND_Y); ctx.stroke();
-      ctx.fillStyle = Math.sin(state.time * 3.8) > 0 ? "#ff3b30" : "#5e1c18";
-      ctx.beginPath(); ctx.arc(275, 275, 4.5, 0, Math.PI * 2); ctx.fill();
-
-      // 2) Supply Crate
-      ctx.fillStyle = "#263440";
-      ctx.fillRect(334, GROUND_Y - 52, 82, 52);
-      ctx.strokeStyle = "#a6bcc9"; ctx.lineWidth = 2; ctx.strokeRect(334, GROUND_Y - 52, 82, 52);
-      ctx.beginPath(); ctx.moveTo(334, GROUND_Y - 52); ctx.lineTo(416, GROUND_Y); ctx.stroke();
-      if (!state.crateLooted) {
-        ctx.fillStyle = "#ff3b30";
-        ctx.fillRect(352, GROUND_Y - 38, 12, 20);
       }
 
-      // 3) Thawed Elder Thing Specimen on frosted tarp
-      ctx.fillStyle = "#8ea6b5";
-      ctx.fillRect(556, GROUND_Y - 12, 118, 12);
-      ctx.fillStyle = "#0d161d";
-      ctx.beginPath();
-      ctx.ellipse(615, GROUND_Y - 34, 36, 18, -0.08, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#3a5263"; ctx.lineWidth = 3.5;
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + 0.3;
-        ctx.beginPath();
-        ctx.moveTo(650, GROUND_Y - 36);
-        ctx.lineTo(650 + Math.cos(a) * 20, GROUND_Y - 36 + Math.sin(a) * 20);
-        ctx.stroke();
-      }
-      // Subtle frost highlight along ridged wing
-      ctx.strokeStyle = "rgba(234,242,246,0.45)"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(585, GROUND_Y - 46); ctx.lineTo(632, GROUND_Y - 49); ctx.stroke();
-
-      // 4) Wrecked Sled + Ice Pick
-      ctx.fillStyle = "#1f2b36";
-      ctx.fillRect(1055, GROUND_Y - 26, 112, 26);
-      ctx.strokeStyle = "#dce6ec"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(1042, GROUND_Y); ctx.lineTo(1182, GROUND_Y); ctx.stroke();
-      if (!state.hasPickaxe) {
-        const gleam = 0.75 + Math.sin(state.time * 4.5) * 0.25;
-        ctx.strokeStyle = `rgba(121, 210, 230, ${gleam})`; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(1098, GROUND_Y - 26); ctx.lineTo(1126, GROUND_Y - 64); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(1108, GROUND_Y - 64); ctx.lineTo(1142, GROUND_Y - 54); ctx.stroke();
-      }
-
-      // 5) Pentagonal Ice Breach (Transition Arch)
-      ctx.fillStyle = "#05090d";
-      ctx.beginPath();
-      ctx.moveTo(1425, GROUND_Y);
-      ctx.lineTo(1410, 355);
-      ctx.lineTo(1505, 240);
-      ctx.lineTo(1600, 355);
-      ctx.lineTo(1585, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#7a93a3"; ctx.lineWidth = 4; ctx.stroke();
-
-      // 6) Three Detailed Elder Thing Bas-Relief Murals
-      ["mural1", "mural2", "mural3"].forEach((id, idx) => {
-        drawDetailedMural(1745 + idx * 220, idx, state.muralsDecoded.has(id));
-      });
-
-      // 7) Stalking Undulating Shoggoth (visible during flare flash, high echo, or proximity!)
-      const distS = Math.abs(state.shoggothX - state.playerX);
-      const visA = Math.max(
-        state.shoggothFlash * 0.85,
-        (state.playerX > ZONE_RUINS && state.echo > 55) ? (state.echo - 55) / 45 : 0,
-        (state.flareTimer > 0 && state.playerX > ZONE_RUINS) ? 0.92 : 0
-      );
-      if (visA > 0.05 && (state.playerX > ZONE_RIDGE || distS < 900)) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.96, visA);
-        const sx = state.shoggothX;
-        const baseY = GROUND_Y - 68;
-        ctx.fillStyle = "#030507";
-        // Writhing undulating blobs & pseudopods
+      // Stalking Shoggoth
+      if (state.playerX > state.ruinsStartX - 300 || state.shoggothFlash > 0.05) {
+        const sx = state.shoggothX, baseY = GROUND_Y - 68;
+        const a = Math.max(0.28, Math.min(0.96, state.shoggothFlash * 0.85 + (state.echo > 45 ? 0.5 : 0)));
+        ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = "#030507";
         ctx.beginPath();
         for (let i = 0; i <= 18; i++) {
-          const a = (i / 18) * Math.PI * 2;
-          const wobble = Math.sin(state.time * (state.shoggothStun > 0 ? 18 : 6.5) + i * 2.1) * 14;
-          const r = 64 + wobble;
-          const px = sx + Math.cos(a) * (r * 1.15);
-          const py = baseY + Math.sin(a) * (r * 0.92);
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          const ang = (i / 18) * Math.PI * 2;
+          const r = 64 + Math.sin(state.time * (state.shoggothStun > 0 ? 18 : 6.5) + i * 2) * 14;
+          const px = sx + Math.cos(ang) * r * 1.15, py = baseY + Math.sin(ang) * r * 0.92;
+          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
         }
-        ctx.closePath();
-        ctx.fill();
-        // Slick iridescent highlight rim
-        ctx.strokeStyle = state.shoggothStun > 0 ? "rgba(255, 110, 95, 0.75)" : "rgba(121, 210, 230, 0.28)";
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        // Blinking crimson & frost eyes
-        for (let i = 0; i < 12; i++) {
-          const ex = sx + Math.sin(i * 2.3 + state.time * 2.6) * 48;
-          const ey = baseY + Math.cos(i * 1.9 + state.time * 2.1) * 38;
-          const blink = Math.sin(state.time * 4 + i * 1.7) > -0.65;
-          if (!blink) continue;
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = state.shoggothStun > 0 ? "#ff6e5f" : "rgba(121,210,230,0.35)"; ctx.lineWidth = 2.5; ctx.stroke();
+        for (let i = 0; i < 11; i++) {
           ctx.fillStyle = i % 3 === 0 ? "#ff3b30" : "#eaf2f6";
-          ctx.beginPath(); ctx.arc(ex, ey, i % 4 === 0 ? 4.2 : 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(sx + Math.sin(i * 2.3 + state.time * 2.6) * 48, baseY + Math.cos(i * 1.9 + state.time * 2.1) * 38, i % 4 === 0 ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }
 
-      // 8) Five-Pointed Obsidian Gate
-      const gx = 2435;
-      ctx.fillStyle = "#06090c";
-      ctx.beginPath();
-      ctx.moveTo(gx - 60, GROUND_Y);
-      ctx.lineTo(gx - 74, 350);
-      ctx.lineTo(gx, 238);
-      ctx.lineTo(gx + 74, 350);
-      ctx.lineTo(gx + 60, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-      const gateReady = state.muralsDecoded.size >= 2 || state.hasSpecimenNotes;
-      ctx.strokeStyle = gateReady ? "#ff3b30" : "#5e7585";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      if (gateReady) {
-        const gp = 0.25 + Math.sin(state.time * 3.5) * 0.12;
-        ctx.fillStyle = `rgba(255, 59, 48, ${gp})`;
-        ctx.beginPath(); ctx.arc(gx, 390, 26, 0, Math.PI * 2); ctx.fill();
+      // Thrown flares
+      for (const fl of state.thrownFlares) {
+        ctx.fillStyle = "#ff3b30";
+        ctx.fillRect(fl.x - 5, fl.y - 4, 10, 8);
+        ctx.fillStyle = "#fff1ee";
+        ctx.beginPath(); ctx.arc(fl.x, fl.y, 4.5 + Math.sin(state.time * 28) * 1.5, 0, Math.PI * 2); ctx.fill();
       }
-    }
 
-    function drawRopeAndBreath() {
-      // Climbing safety rope linking Dyer & Danforth
-      const sag = Math.min(28, Math.abs(state.playerX - state.danforthX) * 0.35);
-      ctx.strokeStyle = "rgba(195, 178, 148, 0.55)";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(state.danforthX, GROUND_Y - 58);
-      ctx.quadraticCurveTo(
-        (state.danforthX + state.playerX) * 0.5,
-        GROUND_Y - 48 + sag,
-        state.playerX,
-        GROUND_Y - 58
-      );
-      ctx.stroke();
+      // Rope & breath
+      ctx.strokeStyle = "rgba(195,178,148,0.5)"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(state.danforthX, GROUND_Y - 56); ctx.lineTo(state.playerX, GROUND_Y - 56); ctx.stroke();
+      for (const b of state.breathPuffs) { ctx.fillStyle = `rgba(234,242,246,${Math.max(0, b.alpha)})`; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
 
-      // Freezing breath vapor puffs
-      for (const p of state.breathPuffs) {
-        ctx.fillStyle = `rgba(234, 242, 246, ${Math.max(0, p.alpha)})`;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      // Explorers
+      drawExplorer(state.danforthX, state.danforthDir, true);
+      drawExplorer(state.playerX, state.playerDir, false);
+
+      // Snow, ripples, piping arcs, particles, float texts
+      ctx.fillStyle = "rgba(234,242,246,0.7)";
+      for (const s of state.snow) { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); }
+      for (const rp of state.ripples) { ctx.strokeStyle = `rgba(255,59,48,${Math.max(0, rp.alpha)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.28, 0, 0, Math.PI * 2); ctx.stroke(); }
+      if (state.pipingPulse > 0.05) {
+        const ba = Math.min(0.55, state.pipingPulse * 0.35);
+        for (let i = 0; i < 4; i++) {
+          ctx.strokeStyle = `rgba(121,210,230,${ba * (1 - i * 0.2)})`; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(state.pipingOriginX, GROUND_Y - 120, 32 + i * 38 + ((state.time * 95) % 38), Math.PI * 0.65, Math.PI * 1.35); ctx.stroke();
+        }
       }
+      for (const p of state.particles) { ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life); ctx.fillRect(p.x, p.y, p.size, p.size); }
+      ctx.globalAlpha = 1;
+      ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
+      for (const ft of state.floatTexts) { ctx.fillStyle = ft.color; ctx.globalAlpha = Math.max(0, ft.life); ctx.fillText(ft.text, ft.x, ft.y); }
+      ctx.globalAlpha = 1;
     }
 
     function drawExplorer(x, dir, isDanforth) {
-      const y = GROUND_Y;
-      const moving = !isDanforth && (keys["a"] || keys["d"] || keys["arrowleft"] || keys["arrowright"] || state.targetX !== null)
-        && !state.dialogueOpen && !state.radioOpen;
-      const bob = moving ? Math.abs(Math.sin(state.walkCycle)) * 4.5 : Math.sin(state.time * 2 + (isDanforth ? 1 : 0)) * 1;
-      const stride = moving ? Math.sin(state.walkCycle) * 10 : 0;
-
-      ctx.save();
-      ctx.translate(x, y);
-      // Ground shadow
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
-      ctx.beginPath(); ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
-
-      // Expedition backpack
-      ctx.fillStyle = isDanforth ? "#24313b" : "#3a4d5c";
-      ctx.fillRect(dir > 0 ? -24 : 8, -90 - bob, 16, 42);
-
-      // Legs
-      ctx.fillStyle = "#0d141a";
-      ctx.fillRect(-9 + stride * 0.5, -28 - bob, 8, 28);
-      ctx.fillRect(1 - stride * 0.5, -28 - bob, 8, 28);
-
-      // Polar parka silhouette
-      ctx.fillStyle = isDanforth ? "#405361" : "#eaf2f6";
-      ctx.beginPath();
-      ctx.moveTo(-16, -98 - bob);
-      ctx.lineTo(16, -98 - bob);
-      ctx.lineTo(22, -26 - bob);
-      ctx.lineTo(-22, -26 - bob);
-      ctx.closePath();
-      ctx.fill();
-
-      // Fur-trimmed hood
-      ctx.fillStyle = isDanforth ? "#1f2b36" : "#0b1116";
-      ctx.beginPath(); ctx.arc(dir * 2, -110 - bob, 13, 0, Math.PI * 2); ctx.fill();
-      // Goggles strap
-      ctx.fillStyle = "#79d2e6";
-      ctx.fillRect(dir > 0 ? 4 : -12, -113 - bob, 8, 4);
-
-      // Headlamp glint on Dyer
-      if (!isDanforth && state.lampOn && state.battery > 0) {
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(dir * 13, -114 - bob, 3.8, 0, Math.PI * 2); ctx.fill();
+      const bob = !isDanforth && (keys["a"] || keys["d"] || keys["arrowleft"] || keys["arrowright"]) ? Math.abs(Math.sin(state.walkCycle)) * 4 : 0;
+      ctx.save(); ctx.translate(x, GROUND_Y);
+      ctx.fillStyle = isDanforth ? "#405361" : (state.dashTimer > 0 ? "#79d2e6" : "#eaf2f6");
+      ctx.beginPath(); ctx.moveTo(-16, -98 - bob); ctx.lineTo(16, -98 - bob); ctx.lineTo(22, -26 - bob); ctx.lineTo(-22, -26 - bob); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#0d141a"; ctx.fillRect(-9, -28 - bob, 8, 28); ctx.fillRect(1, -28 - bob, 8, 28);
+      ctx.fillStyle = isDanforth ? "#1f2b36" : "#0b1116"; ctx.beginPath(); ctx.arc(dir * 2, -110 - bob, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#79d2e6"; ctx.fillRect(dir > 0 ? 4 : -12, -113 - bob, 8, 4);
+      // Ice-pick swing arc!
+      if (!isDanforth && state.swingTimer > 0) {
+        ctx.strokeStyle = "#eaf2f6"; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.arc(dir * 18, -68 - bob, 52, dir > 0 ? -0.9 : Math.PI - 0.5, dir > 0 ? 0.5 : Math.PI + 0.9); ctx.stroke();
       }
       ctx.restore();
     }
 
-    function drawSnowAndRipples() {
-      ctx.fillStyle = "rgba(234, 242, 246, 0.72)";
-      for (const s of state.snow) {
-        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
-      }
-      // Echo sound rings
-      for (const rp of state.ripples) {
-        ctx.strokeStyle = `rgba(255, 59, 48, ${Math.max(0, rp.alpha)})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
-      }
-      // Faint musical piping wave arcs radiating out of the darkness
-      if (state.pipingPulse > 0.04) {
-        const baseA = Math.min(0.55, state.pipingPulse * 0.35);
-        for (let i = 0; i < 4; i++) {
-          const rad = 28 + i * 38 + ((state.time * 90) % 38);
-          ctx.strokeStyle = `rgba(121, 210, 230, ${baseA * (1 - i * 0.22)})`;
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(state.pipingOriginX, GROUND_Y - 120, rad, Math.PI * 0.65, Math.PI * 1.35);
-          ctx.stroke();
-        }
-      }
-    }
-
     function drawLighting(view) {
-      const lw = lightCanvas.width, lh = lightCanvas.height;
-      const sx = lw / canvas.width, sy = lh / canvas.height;
-      const inRuins = state.playerX > ZONE_RUINS;
-      const darkBase = inRuins ? 0.90 : 0.42;
-      const flareActive = state.flareTimer > 0;
-      const darkness = Math.min(0.95, darkBase + state.nightBlind * 0.42 - (flareActive ? 0.65 : 0));
+      const lw = lightCanvas.width, lh = lightCanvas.height, sx = lw / canvas.width, sy = lh / canvas.height;
+      const curZone = getCurrentZone();
+      const inRuins = curZone && curZone.indoor;
+      const darkness = inRuins ? 0.88 : 0.36;
 
       lightCtx.globalCompositeOperation = "source-over";
       lightCtx.clearRect(0, 0, lw, lh);
-      lightCtx.fillStyle = `rgba(3, 6, 9, ${Math.max(0.08, darkness)})`;
+      lightCtx.fillStyle = `rgba(3, 6, 9, ${darkness})`;
       lightCtx.fillRect(0, 0, lw, lh);
 
       lightCtx.globalCompositeOperation = "destination-out";
-
-      // Volumetric angled headlamp cone + soft personal halo
       if (state.lampOn && state.battery > 0) {
         const px = (state.playerX - state.cameraX + state.playerDir * 12) * view.scale * sx;
         const py = (GROUND_Y - 114) * view.scale * sy;
         const reach = 380 * view.scale * sx * state.playerDir;
         const cg = lightCtx.createLinearGradient(px, py, px + reach, py);
-        cg.addColorStop(0, "rgba(0,0,0,0.98)");
-        cg.addColorStop(0.65, "rgba(0,0,0,0.68)");
-        cg.addColorStop(1, "rgba(0,0,0,0)");
+        cg.addColorStop(0, "rgba(0,0,0,0.98)"); cg.addColorStop(1, "rgba(0,0,0,0)");
         lightCtx.fillStyle = cg;
-        lightCtx.beginPath();
-        lightCtx.moveTo(px, py - 10 * view.scale * sy);
-        lightCtx.lineTo(px + reach, py - 145 * view.scale * sy);
-        lightCtx.lineTo(px + reach, py + 155 * view.scale * sy);
-        lightCtx.lineTo(px, py + 10 * view.scale * sy);
-        lightCtx.closePath();
-        lightCtx.fill();
-
-        // Soft personal radius around Dyer & Danforth
-        const hg = lightCtx.createRadialGradient(px, py + 24 * view.scale * sy, 8, px, py + 24 * view.scale * sy, 120 * view.scale * sx);
-        hg.addColorStop(0, "rgba(0,0,0,0.88)");
-        hg.addColorStop(1, "rgba(0,0,0,0)");
-        lightCtx.fillStyle = hg;
-        lightCtx.beginPath(); lightCtx.arc(px, py + 24 * view.scale * sy, 120 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
+        lightCtx.beginPath(); lightCtx.moveTo(px, py - 10 * view.scale * sy); lightCtx.lineTo(px + reach, py - 145 * view.scale * sy); lightCtx.lineTo(px + reach, py + 155 * view.scale * sy); lightCtx.lineTo(px, py + 10 * view.scale * sy); lightCtx.closePath(); lightCtx.fill();
       }
-
-      // Camp stove glow
-      const tx = (165 - state.cameraX) * view.scale * sx;
-      const ty = (GROUND_Y - 70) * view.scale * sy;
-      const tg = lightCtx.createRadialGradient(tx, ty, 10, tx, ty, 240 * view.scale * sx);
-      tg.addColorStop(0, "rgba(0,0,0,0.92)");
-      tg.addColorStop(1, "rgba(0,0,0,0)");
-      lightCtx.fillStyle = tg;
-      lightCtx.beginPath(); lightCtx.arc(tx, ty, 240 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
-
+      for (const fl of state.thrownFlares) {
+        const fx = (fl.x - state.cameraX) * view.scale * sx, fy = fl.y * view.scale * sy;
+        const g = lightCtx.createRadialGradient(fx, fy, 12, fx, fy, 330 * view.scale * sx);
+        g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        lightCtx.fillStyle = g; lightCtx.beginPath(); lightCtx.arc(fx, fy, 330 * view.scale * sx, 0, Math.PI * 2); lightCtx.fill();
+      }
       ctx.drawImage(lightCanvas, 0, 0, canvas.width, canvas.height);
 
-      // Blazing crimson flare wash!
-      if (flareActive) {
-        const fx = (state.flareX - state.cameraX) * view.scale;
-        const fy = (GROUND_Y - 120) * view.scale;
-        const pulse = 0.85 + Math.sin(state.time * 24) * 0.12;
-        const fg = ctx.createRadialGradient(fx, fy, 12, fx, fy, 420 * view.scale * pulse);
-        fg.addColorStop(0, "rgba(255, 215, 210, 0.36)");
-        fg.addColorStop(0.35, "rgba(255, 59, 48, 0.24)");
-        fg.addColorStop(1, "rgba(255, 59, 48, 0)");
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = fg;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Crimson wash around active thrown flares
+      if (state.thrownFlares.length) {
+        ctx.save(); ctx.globalCompositeOperation = "lighter";
+        for (const fl of state.thrownFlares) {
+          const fx = (fl.x - state.cameraX) * view.scale, fy = fl.y * view.scale;
+          const fg = ctx.createRadialGradient(fx, fy, 8, fx, fy, 360 * view.scale);
+          fg.addColorStop(0, "rgba(255, 210, 200, 0.34)"); fg.addColorStop(0.4, "rgba(255, 59, 48, 0.2)"); fg.addColorStop(1, "rgba(255, 59, 48, 0)");
+          ctx.fillStyle = fg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
         ctx.restore();
       }
-
-      // Frostbite / cold edge indicator
-      const edge = document.getElementById("frost-edge");
-      if (state.heat < 35) {
-        edge.style.background = `radial-gradient(ellipse at center, transparent 32%, rgba(121, 210, 230, ${0.42 + (35 - state.heat) / 70}) 100%)`;
-      } else if (state.echo > 60) {
-        edge.style.background = `radial-gradient(ellipse at center, transparent 36%, rgba(120, 18, 18, 0.65) 100%)`;
-      } else {
-        edge.style.background = "radial-gradient(ellipse at center, transparent 48%, rgba(4, 8, 12, 0.68) 100%)";
-      }
+      document.getElementById("damage-flash").style.background = `rgba(255, 59, 48, ${Math.min(0.45, state.hitFlash)})`;
     }
 
     function drawPrompts() {
       if (!state.started || state.dialogueOpen || state.radioOpen || state.ended) return;
-      const h = getNearestHotspot(115);
-      if (!h) return;
+      const h = getNearestHotspot(115); if (!h) return;
       const text = `[E] ${h.label}`;
       ctx.font = "12px monospace";
-      const tw = ctx.measureText(text).width + 20;
-      const px = h.x, py = h.y - h.h * 0.42 - 16;
-      ctx.fillStyle = "rgba(6, 11, 15, 0.92)";
-      ctx.strokeStyle = "#eaf2f6";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(px - tw / 2, py - 13, tw, 24);
-      ctx.strokeRect(px - tw / 2, py - 13, tw, 24);
-      ctx.fillStyle = "#eaf2f6";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, px, py - 1);
+      const tw = ctx.measureText(text).width + 20, px = h.x, py = h.y - h.h * 0.42 - 16;
+      ctx.fillStyle = "rgba(6, 11, 15, 0.92)"; ctx.strokeStyle = "#eaf2f6"; ctx.lineWidth = 1.5;
+      ctx.fillRect(px - tw / 2, py - 13, tw, 24); ctx.strokeRect(px - tw / 2, py - 13, tw, 24);
+      ctx.fillStyle = "#eaf2f6"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, px, py - 1);
     }
 
     function render() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const view = getView();
-      const shakeX = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake * 14 : 0;
-      const shakeY = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake * 9 : 0;
-
-      ctx.save();
-      ctx.scale(view.scale, view.scale);
-      ctx.translate(-state.cameraX + shakeX, shakeY);
-      drawBackground();
-      drawProps();
-      drawRopeAndBreath();
-      drawExplorer(state.danforthX, state.danforthDir, true);
-      drawExplorer(state.playerX, state.playerDir, false);
-      drawSnowAndRipples();
-      ctx.restore();
-
+      const sx = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake * 14 : 0;
+      const sy = state.shake > 0.01 ? (Math.random() - 0.5) * state.shake * 9 : 0;
+      ctx.save(); ctx.scale(view.scale, view.scale); ctx.translate(-state.cameraX + sx, sy); drawWorld(); ctx.restore();
       drawLighting(view);
-
-      ctx.save();
-      ctx.scale(view.scale, view.scale);
-      ctx.translate(-state.cameraX + shakeX, shakeY);
-      drawPrompts();
-      ctx.restore();
+      ctx.save(); ctx.scale(view.scale, view.scale); ctx.translate(-state.cameraX + sx, sy); drawPrompts(); ctx.restore();
     }
 
+    buildExpedition(state.seed);
     let lastTs = performance.now();
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTs) / 1000);
