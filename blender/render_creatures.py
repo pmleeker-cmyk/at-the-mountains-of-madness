@@ -51,56 +51,75 @@ def build_penguin(frame=0):
     # Facing right (+X) in side-3/4 view matching Dyer/Danforth
     add_persp_cam(loc=(0.2, -5.6, 1.38), target=(0.0, 0.0, 1.24), lens=48.0)
 
-    mat_plumage = make_pbr("AlbinoPlumage", (0.70, 0.72, 0.70), roughness=0.80, bump_scale=20.0, bump_str=0.28)
-    mat_back = make_pbr("AlbinoBack", (0.42, 0.46, 0.48), roughness=0.76, bump_scale=18.0, bump_str=0.32)
-    mat_beak = make_pbr("PaleBeak", (0.36, 0.30, 0.27), roughness=0.45, bump_scale=10.0, bump_str=0.16)
-    mat_socket = make_pbr("EyeSocket", (0.28, 0.24, 0.25), roughness=0.70)
-    mat_eye = make_emit_mat("BlindMilkyEye", (0.86, 0.90, 0.88), strength=1.15)
-    mat_feet = make_pbr("PaleFeet", (0.40, 0.34, 0.32), roughness=0.68, bump_scale=12.0, bump_str=0.22)
+    mat_plumage = make_pbr("AlbinoPlumage", (0.58, 0.60, 0.57), roughness=0.86, coat=0.14, bump_scale=38.0, bump_str=0.68)
+    mat_back = make_pbr("AlbinoBack", (0.28, 0.32, 0.34), roughness=0.80, coat=0.18, bump_scale=34.0, bump_str=0.62)
+    mat_beak = make_pbr("PaleBeak", (0.26, 0.21, 0.19), roughness=0.42, coat=0.22, bump_scale=18.0, bump_str=0.35)
+    mat_socket = make_pbr("EyeSocket", (0.16, 0.14, 0.15), roughness=0.78, bump_scale=24.0, bump_str=0.30)
+    mat_eye = make_emit_mat("BlindMilkyEye", (0.82, 0.88, 0.85), strength=0.95)
+    mat_feet = make_pbr("PaleFeet", (0.30, 0.25, 0.24), roughness=0.72, bump_scale=20.0, bump_str=0.38)
 
     waddle = 0.06 if frame == 0 else -0.06
     step = 0.14 if frame == 0 else -0.14
 
     # Heavy pear-shaped torso lowered so legs anchor cleanly
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=26, ring_count=18, radius=0.58, location=(0.0, 0.0, 1.06))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=30, ring_count=20, radius=0.58, location=(0.0, 0.0, 1.06))
     body = bpy.context.active_object
     body.scale = (0.88, 0.80, 1.50)
     body.rotation_euler = (0.0, 0.09 + waddle * 0.4, 0.0)
-    add_displace(body, "PengBody", "CLOUDS", noise_scale=0.65, strength=0.05, subdiv=0)
+    add_displace(body, "PengBody", "STUCCI", noise_scale=0.38, strength=0.075, subdiv=0)
     set_smooth(body)
     body.data.materials.append(mat_plumage)
 
     # Darker slate-gray dorsal mantle for gaunt Lovecraftian silhouette
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, radius=0.56, location=(-0.15, 0.04, 1.12))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.56, location=(-0.16, 0.04, 1.12))
     back = bpy.context.active_object
     back.scale = (0.76, 0.72, 1.46)
     back.rotation_euler = (0.0, 0.11 + waddle * 0.4, 0.0)
+    add_displace(back, "PengBack", "CLOUDS", noise_scale=0.42, strength=0.055, subdiv=0)
     set_smooth(back)
     back.data.materials.append(mat_back)
 
+    # Mottled frost-caked chest ruff for extra gritty silhouette break
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=0.38, location=(0.14, 0.0, 1.66))
+    ruff = bpy.context.active_object
+    ruff.scale = (0.72, 0.78, 0.52)
+    add_displace(ruff, "PengRuff", "STUCCI", noise_scale=0.28, strength=0.06, subdiv=0)
+    set_smooth(ruff)
+    ruff.data.materials.append(mat_plumage)
+
     # Small hunched head leaning forward (blind listening posture)
     head_z = 2.02 + (0.02 if frame == 0 else -0.02)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=22, ring_count=16, radius=0.31, location=(0.16, 0.0, head_z))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=18, radius=0.31, location=(0.16, 0.0, head_z))
     head = bpy.context.active_object
     head.scale = (1.14, 0.90, 0.92)
     head.rotation_euler = (0.0, 0.22 + waddle * 0.3, 0.0)
+    add_displace(head, "PengHead", "CLOUDS", noise_scale=0.34, strength=0.032, subdiv=0)
     set_smooth(head)
     head.data.materials.append(mat_plumage)
 
-    # Long gaunt hooked Antarctic beak
-    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=0.095, radius2=0.015, depth=0.56, location=(0.60, 0.0, head_z - 0.04))
+    # Subtle weathered brow ridge casting shadow over the blind sockets
+    for sy in (-0.17, 0.17):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.082, location=(0.28, sy, head_z + 0.12))
+        brow = bpy.context.active_object
+        brow.scale = (1.45, 0.75, 0.42)
+        set_smooth(brow)
+        brow.data.materials.append(mat_back)
+
+    # Long gaunt hooked Antarctic beak with slight ridge displacement
+    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=0.098, radius2=0.014, depth=0.58, location=(0.61, 0.0, head_z - 0.05))
     beak = bpy.context.active_object
-    beak.rotation_euler = (0.0, math.pi * 0.56, 0.0)
+    beak.rotation_euler = (0.0, math.pi * 0.58, 0.0)
+    add_displace(beak, "PengBeak", "CLOUDS", noise_scale=0.30, strength=0.018, subdiv=0)
     set_smooth(beak)
     beak.data.materials.append(mat_beak)
 
     # Sunken dark-rimmed sockets + blank milky blind eyes
     for sy in (-0.19, 0.19):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.072, location=(0.28, sy * 0.98, head_z + 0.06))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.075, location=(0.28, sy * 0.98, head_z + 0.05))
         sock = bpy.context.active_object
         set_smooth(sock)
         sock.data.materials.append(mat_socket)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.042, location=(0.32, sy, head_z + 0.06))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.042, location=(0.32, sy, head_z + 0.05))
         eye = bpy.context.active_object
         set_smooth(eye)
         eye.data.materials.append(mat_eye)
@@ -239,6 +258,7 @@ if __name__ == "__main__":
     if os.environ.get("ONLY_ELDER") != "1":
         build_penguin(0)
         build_penguin(1)
-    build_elder_thing(0)
-    build_elder_thing(1)
-    print("All 4 new creature Cycles sprites rendered cleanly!")
+    if os.environ.get("ONLY_PENGUIN") != "1":
+        build_elder_thing(0)
+        build_elder_thing(1)
+    print("All requested creature Cycles sprites rendered cleanly!")
