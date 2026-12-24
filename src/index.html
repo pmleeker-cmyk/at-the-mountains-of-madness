@@ -9,15 +9,21 @@
 
     :root {
       --ink: #090c0e;
-      --soot: #171e23;
-      --slate: #2c3a43;
-      --fog: #566873;
-      --frost: #b8c4c9;
-      --snow: #dde3df;
+      --soot: #15191a;
+      --slate: #2b3438;
+      --fog: #5e6b6d;
+      --frost: #c2cbc7;
+      --snow: #e8e2d2;
+      --brass: #b89456;
+      --brass-hi: #dcc08a;
+      --brass-dim: rgba(184, 148, 86, 0.42);
+      --stamp-red: #b53a2e;
       --flare: #c93326;
       --flare-hi: #f26855;
       --ochre: #b8843c;
-      --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+      --serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+      --mono: "Courier New", Courier, ui-monospace, "Liberation Mono", monospace;
+      --paper-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E");
     }
 
     html, body {
@@ -134,13 +140,50 @@
 
     /* Still used on Title / Ending / Radio modals */
     .btn-hud {
-      background: linear-gradient(180deg, rgba(17, 21, 24, 0.90), rgba(9, 12, 14, 0.92));
-      border: 1px solid rgba(192, 174, 140, 0.42);
-      color: #eae2d0; font-family: var(--mono);
-      font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
-      padding: 5px 9px; cursor: pointer;
+      background: linear-gradient(180deg, rgba(44, 38, 28, 0.92), rgba(20, 18, 14, 0.96));
+      border: 1px solid var(--brass-dim);
+      box-shadow: inset 0 1px 0 rgba(232, 206, 152, 0.22), 0 2px 6px rgba(0, 0, 0, 0.45);
+      color: #ede3cb; font-family: var(--mono);
+      font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase;
+      padding: 5px 10px; cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
     }
-    .btn-hud:hover { background: #eae2d0; color: var(--ink); }
+    .btn-hud:hover { background: var(--brass); border-color: var(--brass-hi); color: #120f0b; }
+
+    /* Shared riveted-brass corner brackets for physical expedition dossiers */
+    .brass-frame {
+      position: relative;
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.82),
+        inset 0 0 0 1px rgba(220, 192, 138, 0.16),
+        inset 0 0 42px rgba(0, 0, 0, 0.55);
+    }
+    .brass-frame::before, .brass-frame::after {
+      content: ""; position: absolute; inset: 5px; pointer-events: none;
+      background:
+        linear-gradient(var(--brass-hi), var(--brass-hi)) top left / 10px 1.5px no-repeat,
+        linear-gradient(var(--brass-hi), var(--brass-hi)) top left / 1.5px 10px no-repeat,
+        linear-gradient(var(--brass-hi), var(--brass-hi)) top right / 10px 1.5px no-repeat,
+        linear-gradient(var(--brass-hi), var(--brass-hi)) top right / 1.5px 10px no-repeat,
+        linear-gradient(var(--brass-hi), var(--brass-hi)) bottom left / 10px 1.5px no-repeat,
+        linear-gradient(var(--brass-hi), var(--brass-hi)) bottom left / 1.5px 10px no-repeat,
+        linear-gradient(var(--brass-hi), var(--brass-hi)) bottom right / 10px 1.5px no-repeat,
+        linear-gradient(var(--brass-hi), var(--brass-hi)) bottom right / 1.5px 10px no-repeat;
+      opacity: 0.55;
+    }
+    .brass-frame::after {
+      inset: 3px; border: 1px solid rgba(184, 148, 86, 0.22); background: none; opacity: 1;
+    }
+    body.state-cold .journal-card,
+    body.state-cold #log-panel,
+    body.state-cold .radio-card {
+      box-shadow: 0 18px 46px rgba(0,0,0,0.82), inset 0 0 38px rgba(168,220,240,0.24), 0 0 18px rgba(154,210,232,0.14);
+    }
+    body.state-madness .journal-card,
+    body.state-madness #log-panel,
+    body.state-madness .radio-card {
+      box-shadow: 0 18px 48px rgba(0,0,0,0.92), inset 0 0 54px rgba(112,22,18,0.36);
+    }
 
     /* Minimal Bottom Strip (borderless pips + subtle Tab toggle) */
     #pack-bar {
@@ -184,147 +227,262 @@
     #action-hint.visible { opacity: 1; }
     #action-hint:hover { color: rgba(242, 236, 222, 0.95); }
 
-    /* Toggleable [TAB] Field Journal & Controls Drawer */
+    /* Toggleable [TAB] Open Leather Expedition Dossier */
     #journal-modal {
       position: fixed; inset: 0; z-index: 11;
       display: none; align-items: center; justify-content: center;
-      background: rgba(6, 9, 12, 0.72); backdrop-filter: blur(2px);
+      background: rgba(6, 7, 8, 0.78); backdrop-filter: blur(2.5px);
       padding: 20px;
     }
     #journal-modal.open { display: flex; }
     .journal-card {
-      width: min(460px, 92vw);
-      background: rgba(10, 14, 17, 0.95);
-      border: 1px solid rgba(202, 184, 146, 0.58);
-      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.75);
-      padding: 18px 20px;
+      width: min(500px, 94vw);
+      background:
+        var(--paper-grain),
+        linear-gradient(155deg, rgba(38, 32, 24, 0.97) 0%, rgba(20, 19, 17, 0.98) 58%, rgba(14, 15, 16, 0.99) 100%);
+      border: 1.5px solid rgba(184, 148, 86, 0.62);
+      padding: 20px 22px 18px;
     }
     .journal-head {
       display: flex; justify-content: space-between; align-items: center;
-      font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase;
-      color: #dfd2b6; border-bottom: 1px solid rgba(202, 184, 146, 0.22);
-      padding-bottom: 8px; margin-bottom: 12px;
+      font-family: var(--serif); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #f0e6cf;
+      border-bottom: 2px double rgba(184, 148, 86, 0.42);
+      padding-bottom: 9px; margin-bottom: 13px;
+    }
+    .journal-head #seed-badge {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em;
+      color: var(--brass-hi); padding: 2px 6px;
+      border: 1px solid rgba(184, 148, 86, 0.35);
+      background: rgba(12, 10, 8, 0.48);
     }
     .journal-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
       margin-bottom: 14px;
     }
     .j-cell {
-      background: rgba(18, 24, 28, 0.65);
-      border: 1px solid rgba(202, 184, 146, 0.18);
-      padding: 7px 9px; font-size: 9px; letter-spacing: 0.12em;
-      text-transform: uppercase; color: rgba(196, 184, 158, 0.72);
+      background:
+        var(--paper-grain),
+        linear-gradient(180deg, rgba(50, 42, 31, 0.42), rgba(22, 20, 17, 0.72));
+      border: 1px solid rgba(184, 148, 86, 0.24);
+      padding: 7px 9px; font-size: 8.5px; letter-spacing: 0.14em;
+      text-transform: uppercase; color: rgba(206, 190, 158, 0.74);
     }
-    .j-cell strong { display: block; margin-top: 3px; font-size: 12px; color: #ece6d8; }
+    .j-cell strong {
+      display: block; margin-top: 3px;
+      font-family: var(--serif); font-size: 13px; letter-spacing: 0.04em; color: #f2ead8;
+    }
     .journal-keys {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px;
-      font-size: 10px; letter-spacing: 0.08em; color: rgba(204, 214, 218, 0.8);
-      border-top: 1px solid rgba(202, 184, 146, 0.18);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px;
+      font-size: 9.8px; letter-spacing: 0.06em; color: rgba(214, 208, 192, 0.84);
+      border-top: 1px dashed rgba(184, 148, 86, 0.30);
       padding-top: 10px;
     }
-    .journal-keys span { color: #e2cfa4; }
+    .journal-keys span { color: var(--brass-hi); font-weight: bold; }
     .journal-controls {
-      margin-top: 10px; padding-top: 10px;
-      border-top: 1px solid rgba(202, 184, 146, 0.18);
+      margin-top: 11px; padding-top: 10px;
+      border-top: 1px dashed rgba(184, 148, 86, 0.28);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(204, 214, 218, 0.85);
+      font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(214, 206, 188, 0.86);
     }
     .vol-wrap { display: flex; align-items: center; gap: 8px; }
-    #vol-slider { width: 110px; accent-color: #d9a45c; cursor: pointer; }
+    #vol-slider { width: 116px; accent-color: var(--brass); cursor: pointer; }
     .journal-archive {
-      margin-top: 10px; padding-top: 9px;
-      border-top: 1px solid rgba(202, 184, 146, 0.18);
-      font-size: 9.5px; letter-spacing: 0.10em; color: rgba(196, 184, 158, 0.82);
+      margin-top: 11px; padding: 8px 10px;
+      border: 1px solid rgba(184, 148, 86, 0.26);
+      background: rgba(12, 11, 9, 0.45);
+      font-size: 9px; letter-spacing: 0.11em; text-transform: uppercase;
+      color: rgba(196, 182, 152, 0.82);
       display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: space-between;
     }
-    .journal-archive strong { color: #e8e0cc; }
+    .journal-archive strong { color: #f2e8d2; }
 
     #toast {
       position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
       z-index: 6;
-      background: rgba(10, 14, 17, 0.86);
-      border: 1px solid rgba(206, 188, 152, 0.42);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
-      color: #eee6d6;
-      font-size: 11px; letter-spacing: 0.06em;
-      padding: 6px 14px; opacity: 0; pointer-events: none;
+      background:
+        var(--paper-grain),
+        linear-gradient(180deg, rgba(34, 29, 22, 0.94), rgba(16, 15, 13, 0.96));
+      border: 1px solid rgba(184, 148, 86, 0.52);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+      color: #f0e6d0; font-family: var(--mono);
+      font-size: 10.5px; letter-spacing: 0.08em;
+      padding: 7px 16px; opacity: 0; pointer-events: none;
       transition: opacity 0.25s ease; text-align: center; max-width: 90vw;
     }
     #toast.visible { opacity: 1; }
 
-    /* Log / Choice panel */
+    /* Physical 1931 Field-Notebook Sheet / Clipboard (#log-panel) */
     #log-panel {
       position: fixed; left: 50%; bottom: 20px;
-      transform: translateX(-50%) translateY(12px);
-      width: min(720px, 92vw);
-      background: rgba(9, 12, 14, 0.96);
-      border: 2px solid var(--snow);
-      padding: 15px 18px 13px;
+      transform: translateX(-50%) translateY(14px);
+      width: min(740px, 93vw);
+      background:
+        linear-gradient(90deg, rgba(168, 56, 46, 0.28) 0 2px, transparent 2px) 34px 0 / 100% 100% no-repeat,
+        repeating-linear-gradient(180deg, transparent 0 23px, rgba(184, 148, 86, 0.11) 23px 24px),
+        var(--paper-grain),
+        linear-gradient(168deg, rgba(46, 38, 27, 0.97) 0%, rgba(25, 22, 17, 0.98) 65%, rgba(16, 15, 13, 0.99) 100%);
+      border: 1.5px solid rgba(184, 148, 86, 0.62);
+      padding: 18px 22px 15px 48px;
       z-index: 9; opacity: 0; pointer-events: none;
-      transition: opacity 0.16s ease, transform 0.16s ease;
+      transition: opacity 0.18s ease, transform 0.18s ease;
     }
     #log-panel.open { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
     #log-header {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase;
-      color: var(--frost);
-      border-bottom: 1px solid rgba(184, 196, 201, 0.28);
-      padding-bottom: 6px; margin-bottom: 9px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      border-bottom: 2px double rgba(184, 148, 86, 0.38);
+      padding-bottom: 7px; margin-bottom: 10px;
     }
-    #log-tag { color: var(--flare-hi); }
-    #log-text { font-size: 13px; line-height: 1.62; color: var(--snow); white-space: pre-wrap; min-height: 40px; }
-    #log-choices { margin-top: 11px; display: flex; flex-wrap: wrap; gap: 8px; }
+    #log-title {
+      font-family: var(--serif); font-size: 14px; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; color: #f4ebd6;
+    }
+    #log-tag {
+      font-family: var(--mono); font-size: 9px; font-weight: bold;
+      letter-spacing: 0.16em; text-transform: uppercase;
+      color: #f0897c; border: 1.5px solid rgba(181, 58, 46, 0.78);
+      padding: 2px 7px; transform: rotate(-1.5deg);
+      background: rgba(120, 26, 20, 0.18); white-space: nowrap;
+    }
+    #log-tag:empty { display: none; }
+    #log-text {
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.66;
+      color: #ece4d2; white-space: pre-wrap; min-height: 40px;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+    }
+    #log-choices { margin-top: 13px; display: flex; flex-wrap: wrap; gap: 8px; }
     .choice-btn {
-      background: transparent; border: 1px solid var(--frost);
-      color: var(--snow); font-family: var(--mono); font-size: 12px;
-      padding: 7px 12px; cursor: pointer;
+      background: linear-gradient(180deg, rgba(44, 38, 28, 0.85), rgba(20, 18, 14, 0.92));
+      border: 1px solid rgba(184, 148, 86, 0.48);
+      border-bottom: 2px solid rgba(184, 148, 86, 0.72);
+      color: #f0e7d2; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.05em;
+      padding: 7px 13px; cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
-    .choice-btn:hover { background: var(--snow); color: var(--ink); }
-    .choice-btn.danger { border-color: var(--flare); color: var(--flare-hi); }
-    .choice-btn.danger:hover { background: var(--flare); color: var(--snow); }
-    #log-hint { margin-top: 8px; font-size: 9.5px; color: var(--frost); text-align: right; letter-spacing: 0.12em; text-transform: uppercase; }
+    .choice-btn:hover { background: var(--brass); border-color: var(--brass-hi); color: #14110c; }
+    .choice-btn.danger { border-color: rgba(201, 51, 38, 0.72); border-bottom-color: var(--flare-hi); color: #ff9c8e; }
+    .choice-btn.danger:hover { background: var(--flare); border-color: #ff8e80; color: #fff8f2; }
+    #log-hint {
+      margin-top: 9px; font-family: var(--serif); font-style: italic; font-size: 10.5px;
+      color: rgba(212, 196, 162, 0.74); text-align: right; letter-spacing: 0.06em;
+    }
 
-    /* Analog Radio Modal */
+    /* 1931 Brushed-Bakelite & Brass Shortwave Radio Faceplate */
     #radio-modal {
       position: fixed; inset: 0; z-index: 12;
       display: none; align-items: center; justify-content: center;
-      background: rgba(6, 8, 10, 0.82); padding: 20px;
+      background: rgba(5, 6, 7, 0.82); backdrop-filter: blur(2.5px); padding: 20px;
     }
     #radio-modal.open { display: flex; }
-    .radio-card { width: min(440px, 92vw); background: var(--ink); border: 2px solid var(--snow); padding: 20px; }
-    .radio-card h2 { font-size: 11.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--frost); display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    #radio-freq { font-size: 30px; letter-spacing: 0.12em; color: var(--snow); text-align: center; border: 1px solid rgba(184,196,201,0.35); padding: 8px; margin-bottom: 10px; }
-    #signal-meter { height: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(184,196,201,0.3); margin-bottom: 12px; overflow: hidden; }
+    .radio-card {
+      width: min(468px, 94vw);
+      background:
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 4px),
+        var(--paper-grain),
+        linear-gradient(160deg, #27221d 0%, #151412 52%, #0e0e0e 100%);
+      border: 2px solid rgba(184, 148, 86, 0.65);
+      padding: 20px 22px;
+    }
+    .radio-card h2 {
+      font-family: var(--serif); font-size: 12.5px; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--brass-hi); display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(184, 148, 86, 0.30); padding-bottom: 8px; margin-bottom: 12px;
+    }
+    .radio-speaker {
+      height: 16px; margin-bottom: 12px;
+      background: repeating-linear-gradient(180deg, rgba(4,4,4,0.92) 0 2px, rgba(184,148,86,0.18) 2px 3.5px, transparent 3.5px 5.5px);
+      border: 1px solid rgba(184, 148, 86, 0.22);
+    }
+    #radio-freq {
+      font-family: var(--mono); font-size: 29px; font-weight: bold; letter-spacing: 0.14em;
+      color: #f7dca6; text-align: center;
+      background: linear-gradient(180deg, rgba(64, 42, 16, 0.85), rgba(26, 18, 8, 0.95));
+      border: 1.5px solid rgba(184, 148, 86, 0.58);
+      box-shadow: inset 0 0 22px rgba(242, 168, 66, 0.24), 0 0 12px rgba(242, 168, 66, 0.10);
+      padding: 9px; margin-bottom: 9px; text-shadow: 0 0 10px rgba(244, 178, 76, 0.55);
+    }
+    .dial-ticks {
+      height: 8px; margin-bottom: 4px;
+      background: repeating-linear-gradient(90deg, rgba(220, 192, 138, 0.55) 0 1px, transparent 1px 16px);
+      opacity: 0.72;
+    }
+    #signal-meter {
+      height: 6px; background: rgba(10, 8, 6, 0.9);
+      border: 1px solid rgba(184, 148, 86, 0.38); margin-bottom: 11px; overflow: hidden;
+    }
     #signal-fill { height: 100%; width: 5%; background: var(--flare); transition: width 0.08s linear; }
-    #radio-slider { width: 100%; accent-color: var(--flare); margin-bottom: 12px; cursor: pointer; }
-    #radio-readout { min-height: 74px; font-size: 12px; line-height: 1.55; color: var(--frost); border: 1px solid rgba(184,196,201,0.22); padding: 10px; white-space: pre-wrap; }
+    #radio-slider { width: 100%; accent-color: var(--brass); margin-bottom: 12px; cursor: pointer; }
+    #radio-readout {
+      min-height: 76px; font-family: var(--mono); font-size: 11.5px; line-height: 1.58;
+      color: #e4dbc6; background: rgba(12, 11, 9, 0.72);
+      border: 1px solid rgba(184, 148, 86, 0.28); padding: 10px 12px; white-space: pre-wrap;
+    }
 
-    /* Live Animated Title & Ending Overlays */
+    /* Live Animated Title & Recovered Miskatonic Telegram Overlays */
     .overlay {
       position: fixed; inset: 0; z-index: 16;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; padding: 28px;
-      background: rgba(9, 12, 14, 0.92);
+      background: rgba(9, 10, 11, 0.92);
       transition: opacity 0.55s ease;
     }
     #title-overlay {
-      background: linear-gradient(180deg, rgba(6, 9, 12, 0.34) 0%, rgba(6, 9, 12, 0.56) 52%, rgba(6, 9, 12, 0.86) 100%);
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+      background: radial-gradient(ellipse at center, rgba(16,15,13,0.24) 0%, rgba(7,8,9,0.68) 64%, rgba(5,6,7,0.90) 100%);
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
     }
     .overlay.hidden { opacity: 0; pointer-events: none; }
-    .eyebrow { font-size: 10px; letter-spacing: 0.30em; text-transform: uppercase; color: var(--flare-hi); margin-bottom: 10px; }
-    .overlay h1 { font-size: clamp(28px, 5.2vw, 54px); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--snow); margin-bottom: 12px; line-height: 1.1; }
-    .overlay .sub { max-width: 540px; font-size: 12.5px; line-height: 1.65; color: rgba(226, 232, 234, 0.9); margin-bottom: 22px; }
-    .seed-row { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
-    .seed-pill { background: rgba(9, 12, 14, 0.62); border: 1px solid rgba(214, 196, 158, 0.55); color: #ede5d4; padding: 7px 14px; font-size: 11.5px; letter-spacing: 0.15em; }
-    .primary-btn {
-      background: rgba(9, 12, 14, 0.58); border: 1.5px solid #e6decb; color: var(--snow);
-      font-family: var(--mono); font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase;
-      padding: 12px 28px; cursor: pointer;
-      backdrop-filter: blur(2px);
+    .eyebrow {
+      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.30em; text-transform: uppercase;
+      color: var(--brass-hi); margin-bottom: 12px;
+      border-bottom: 1px solid rgba(184, 148, 86, 0.34); padding-bottom: 6px;
     }
-    .primary-btn:hover { background: var(--flare); border-color: var(--flare); color: var(--snow); }
-    .key-legend { margin-top: 20px; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(212, 218, 222, 0.72); line-height: 1.9; }
+    .overlay h1 {
+      font-family: var(--serif); font-size: clamp(30px, 5.4vw, 56px); font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; color: #f4ecda;
+      margin-bottom: 14px; line-height: 1.08;
+    }
+    .overlay .sub {
+      max-width: 540px; font-family: var(--mono); font-size: 12px; line-height: 1.68;
+      color: rgba(232, 224, 206, 0.90); margin-bottom: 22px;
+    }
+    .seed-row { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+    .seed-pill {
+      background: var(--paper-grain), linear-gradient(180deg, rgba(36, 31, 23, 0.85), rgba(18, 16, 12, 0.92));
+      border: 1px solid rgba(184, 148, 86, 0.62); color: #f0e6d0;
+      padding: 7px 14px; font-size: 11px; letter-spacing: 0.16em;
+      box-shadow: inset 0 1px 0 rgba(220, 192, 138, 0.22);
+    }
+    .primary-btn {
+      background: var(--paper-grain), linear-gradient(180deg, rgba(56, 46, 32, 0.92), rgba(26, 22, 15, 0.96));
+      border: 1.5px solid var(--brass-hi);
+      box-shadow: inset 0 1px 0 rgba(242, 220, 172, 0.32), 0 6px 20px rgba(0, 0, 0, 0.65);
+      color: #f7f0df; font-family: var(--serif); font-size: 13px; font-weight: 700;
+      letter-spacing: 0.20em; text-transform: uppercase;
+      padding: 13px 30px; cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .primary-btn:hover { background: var(--brass); border-color: #f5dfb2; color: #14100b; }
+    .key-legend {
+      margin-top: 22px; font-size: 9.2px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: rgba(218, 208, 186, 0.72); line-height: 1.95;
+    }
+    .dispatch-card {
+      width: min(560px, 92vw);
+      background: var(--paper-grain), linear-gradient(162deg, rgba(38, 32, 24, 0.97) 0%, rgba(20, 18, 15, 0.98) 65%, rgba(14, 14, 13, 0.99) 100%);
+      border: 1.5px solid rgba(184, 148, 86, 0.65);
+      padding: 26px 28px 24px;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    #end-stamp {
+      font-family: var(--mono); font-size: 10px; font-weight: bold;
+      letter-spacing: 0.24em; text-transform: uppercase;
+      color: #ff8e80; border: 2px solid rgba(181, 58, 46, 0.85);
+      padding: 4px 12px; margin-bottom: 14px;
+      transform: rotate(-2.5deg); background: rgba(120, 26, 20, 0.18);
+    }
+    #end-stamp.ok {
+      color: #9ce6ee; border-color: rgba(108, 198, 210, 0.78); background: rgba(24, 88, 102, 0.20);
+    }
 
     /* Borderless top-center climax / stealth whisper banner */
     #chase-banner {
@@ -424,7 +582,7 @@
 
   <!-- Field Journal & Controls Drawer [TAB] -->
   <div id="journal-modal">
-    <div class="journal-card">
+    <div class="journal-card brass-frame">
       <div class="journal-head">
         <span>FIELD JOURNAL · <span id="seed-badge">SEED 81S-000</span></span>
         <button class="btn-hud" id="btn-close-journal">Close [Tab]</button>
@@ -469,7 +627,7 @@
   </div>
 
   <!-- Log / Dialogue -->
-  <div id="log-panel">
+  <div id="log-panel" class="brass-frame">
     <div id="log-header"><span id="log-title">FIELD LOG</span><span id="log-tag"></span></div>
     <div id="log-text"></div>
     <div id="log-choices"></div>
@@ -478,9 +636,11 @@
 
   <!-- Analog Radio -->
   <div id="radio-modal">
-    <div class="radio-card">
-      <h2><span>SHORTWAVE — REC-4</span><button class="btn-hud" id="btn-close-radio">Close [Esc]</button></h2>
+    <div class="radio-card brass-frame">
+      <h2><span>REC-4 · Shortwave</span><button class="btn-hud" id="btn-close-radio">Close [Esc]</button></h2>
+      <div class="radio-speaker" aria-hidden="true"></div>
       <div id="radio-freq">92.4 kHz</div>
+      <div class="dial-ticks" aria-hidden="true"></div>
       <div id="signal-meter"><div id="signal-fill"></div></div>
       <input type="range" id="radio-slider" min="880" max="1080" step="2" value="924" />
       <div id="radio-readout">[STATIC] Sweep the dial to lock onto expedition broadcasts...</div>
@@ -489,7 +649,7 @@
 
   <!-- Title Overlay -->
   <div id="title-overlay" class="overlay">
-    <div class="eyebrow">Miskatonic University Antarctic Expedition · 1931</div>
+    <div class="eyebrow">Miskatonic University · Dept. of Geology · 1931</div>
     <h1>At the Mountains<br />of Madness</h1>
     <p class="sub">
       Descend past Lake's Camp into cyclopean basalt halls. <strong>Hide in shadowed alcoves</strong> with your lamp killed,
@@ -508,12 +668,15 @@
 
   <!-- Ending Overlay -->
   <div id="ending-overlay" class="overlay hidden">
-    <div class="eyebrow" id="end-eyebrow">EXPEDITION REPORT</div>
-    <h1 id="end-title">—</h1>
-    <p class="sub" id="end-text"></p>
-    <div style="display:flex; gap:12px;">
-      <button class="primary-btn" id="btn-replay-seed">Replay Same Seed</button>
-      <button class="primary-btn" id="btn-new-run">New Random Seed</button>
+    <div class="dispatch-card brass-frame">
+      <div class="eyebrow" id="end-eyebrow">EXPEDITION REPORT</div>
+      <div id="end-stamp">DISPATCH RECEIVED</div>
+      <h1 id="end-title" style="font-size:clamp(24px,4vw,38px); margin-bottom:12px;">—</h1>
+      <p class="sub" id="end-text" style="margin-bottom:24px;"></p>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+        <button class="primary-btn" id="btn-replay-seed">Replay Same Seed</button>
+        <button class="primary-btn" id="btn-new-run">New Random Seed</button>
+      </div>
     </div>
   </div>
 
@@ -862,7 +1025,7 @@
       if (cb) { cb.textContent = ""; cb.className = ""; }
       const ds = document.getElementById("danforth-sub");
       if (ds) ds.className = "";
-      document.getElementById("title-seed").textContent = `SEED: ${state.seed}`;
+      document.getElementById("title-seed").textContent = `LOG: ${state.seed}`;
       document.getElementById("seed-badge").textContent = `SEED ${state.seed}`;
       updateHud();
     }
@@ -953,6 +1116,20 @@
         else if (k === "vault") playTone(52, 2.4, "sawtooth", 0.018, 44, true);
       }
     }
+
+    function playPaperRustle() {
+      if (!audioCtx || !noiseBuffer || state.muted) return;
+      const now = audioCtx.currentTime;
+      const ns = audioCtx.createBufferSource(); ns.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1650, now); bp.frequency.exponentialRampToValueAtTime(820, now + 0.14); bp.Q.value = 1.4;
+      const g = audioCtx.createGain(); g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.036, now + 0.03); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      ns.connect(bp); bp.connect(g); g.connect(masterGain || audioCtx.destination);
+      ns.start(now); ns.stop(now + 0.18);
+    }
+    const playBrassClick = (pitch = 640) => { playTone(pitch, 0.045, "square", 0.024, pitch * 0.65, false); playTone(pitch * 1.8, 0.03, "triangle", 0.018, pitch, false); };
+    const playStoneThud = () => { playTone(124, 0.16, "triangle", 0.065, 58, true); playTone(68, 0.22, "sine", 0.06, 42, true); };
 
     function createSpatialDest(worldX, maxDist = 420) {
       const dest = masterFilter || audioCtx.destination;
@@ -1274,6 +1451,8 @@
       document.getElementById("bar-sanity").style.width = s + "%";
       document.getElementById("bar-echo").style.width = ec + "%";
       document.getElementById("row-echo").classList.toggle("hidden-quiet", ec < 5);
+      document.body.classList.toggle("state-cold", h < 45);
+      document.body.classList.toggle("state-madness", s < 45);
 
       document.getElementById("val-heat").textContent = h + "%";
       document.getElementById("val-sanity").textContent = s + "%";
@@ -1335,7 +1514,9 @@
     const journalModal = document.getElementById("journal-modal");
     function toggleJournal(force) {
       if (!state.started || state.ended) return;
-      state.journalOpen = typeof force === "boolean" ? force : !state.journalOpen;
+      const next = typeof force === "boolean" ? force : !state.journalOpen;
+      if (next !== state.journalOpen) playPaperRustle();
+      state.journalOpen = next;
       journalModal.classList.toggle("open", state.journalOpen);
       if (state.journalOpen) { toggleRadio(false); closeLog(); updateHud(); }
     }
@@ -1343,15 +1524,16 @@
     const logPanel = document.getElementById("log-panel"), logTitle = document.getElementById("log-title"), logTag = document.getElementById("log-tag"), logText = document.getElementById("log-text"), logChoices = document.getElementById("log-choices"), logHint = document.getElementById("log-hint");
     let logChoicesList = [], onLogClose = null;
     function openLog(title, text, opts = {}) {
+      if (!state.dialogueOpen) playPaperRustle();
       state.dialogueOpen = true; logTitle.textContent = title; logTag.textContent = opts.tag || ""; logText.textContent = text;
       logChoicesList = opts.choices || []; onLogClose = opts.onClose || null; logChoices.innerHTML = "";
       if (logChoicesList.length) {
         logHint.style.display = "none";
-        logChoicesList.forEach(c => { const b = document.createElement("button"); b.className = "choice-btn" + (c.danger ? " danger" : ""); b.textContent = c.label; b.addEventListener("click", (e) => { e.stopPropagation(); c.action ? c.action() : closeLog(); }); logChoices.appendChild(b); });
+        logChoicesList.forEach(c => { const b = document.createElement("button"); b.className = "choice-btn" + (c.danger ? " danger" : ""); b.textContent = c.label; b.addEventListener("click", (e) => { e.stopPropagation(); playBrassClick(c.danger ? 420 : 620); c.action ? c.action() : closeLog(); }); logChoices.appendChild(b); });
       } else logHint.style.display = "block";
       logPanel.classList.add("open");
     }
-    function closeLog() { if (!state.dialogueOpen) return; state.dialogueOpen = false; logPanel.classList.remove("open"); const cb = onLogClose; onLogClose = null; if (cb) cb(); }
+    function closeLog() { if (!state.dialogueOpen) return; state.dialogueOpen = false; playPaperRustle(); logPanel.classList.remove("open"); const cb = onLogClose; onLogClose = null; if (cb) cb(); }
     logPanel.addEventListener("click", (e) => { if (!e.target.classList.contains("choice-btn") && logChoicesList.length === 0) closeLog(); });
 
     const radioModal = document.getElementById("radio-modal"), radioSlider = document.getElementById("radio-slider"), radioFreq = document.getElementById("radio-freq"), radioReadout = document.getElementById("radio-readout"), signalFill = document.getElementById("signal-fill");
@@ -1365,7 +1547,7 @@
       else if (dA <= 0.4) { radioReadout.style.color = "#f26855"; radioReadout.textContent = `[SUBTERRANEAN · TEKELI-LI]\n"...the piping is inside the stone... IT HEARS YOU..."`; if (staticGain && !state.muted) staticGain.gain.value = 0.048; if (state.started && state.radioOpen) { emitEcho(state.playerX, 8, 70); playTekeliLi("mimic", 0.9); } }
       else { radioReadout.style.color = "#566873"; radioReadout.textContent = `[STATIC] Watch the signal bar to tune in broadcasts...`; if (staticGain && !state.muted) staticGain.gain.value = 0.04; }
     }
-    function toggleRadio(force) { if (!state.started || state.ended) return; state.radioOpen = typeof force === "boolean" ? force : !state.radioOpen; radioModal.classList.toggle("open", state.radioOpen); if (state.radioOpen) { toggleJournal(false); closeLog(); updateRadioSignal(); } else if (staticGain) staticGain.gain.value = 0; }
+    function toggleRadio(force) { if (!state.started || state.ended) return; const next = typeof force === "boolean" ? force : !state.radioOpen; if (next !== state.radioOpen) playBrassClick(next ? 520 : 390); state.radioOpen = next; radioModal.classList.toggle("open", state.radioOpen); if (state.radioOpen) { toggleJournal(false); closeLog(); updateRadioSignal(); } else if (staticGain) staticGain.gain.value = 0; }
     radioSlider.addEventListener("input", updateRadioSignal);
 
     function startClimax(mode) {
@@ -1449,7 +1631,7 @@
                   label: g,
                   action: () => {
                     state.gateInput.push(g);
-                    playTone(260 + state.gateInput.length * 70, 0.14, "triangle", 0.05);
+                    playStoneThud(); playTone(260 + state.gateInput.length * 70, 0.14, "triangle", 0.05);
                     if (state.gateInput.length < 3) { openGateDial(); return; }
                     const ok = state.gateCode.every((c, i) => c === state.gateInput[i]);
                     if (ok) {
@@ -1584,7 +1766,14 @@
       recordEnding(kind);
       const cb = document.getElementById("chase-banner"); if (cb) cb.className = "";
       const ds = document.getElementById("danforth-sub"); if (ds) ds.className = "";
-      document.getElementById("end-eyebrow").textContent = `SEED ${state.seed} · KILLS ${state.kills} · INSIGHT ${Math.round(state.insight)}%`;
+      const stampEl = document.getElementById("end-stamp");
+      if (stampEl) {
+        const map = { escape: ["SURVIVED", "ok"], sea_true: ["WORLD UNSEALED", "ok"], insight: ["RECORDED", "ok"], cold: ["LOST · EXPOSURE", ""], madness: ["LOST · PSYCHOSIS", ""] };
+        const [lbl, cls] = map[kind] || ["FILED", ""];
+        stampEl.textContent = lbl;
+        stampEl.className = cls;
+      }
+      document.getElementById("end-eyebrow").textContent = `DISPATCH · LOG ${state.seed} · SEVERED ${state.kills} · INSIGHT ${Math.round(state.insight)}%`;
       document.getElementById("end-title").textContent = title;
       document.getElementById("end-text").textContent = text;
       document.getElementById("ending-overlay").classList.remove("hidden");
@@ -2834,11 +3023,11 @@
         if (collides) { ctx.restore(); return; }
         ctx.font = "5.6px monospace";
       }
-      ctx.fillStyle = "rgba(7, 10, 13, 0.70)";
+      ctx.fillStyle = "rgba(22, 18, 14, 0.80)";
       ctx.fillRect(px - tw / 2, py - 5.2, tw, 10.4);
       ctx.strokeStyle = style === "stealth" ? "rgba(158, 200, 216, 0.42)"
         : style === "urgent" ? "rgba(242, 118, 100, 0.52)"
-        : "rgba(206, 188, 150, 0.38)";
+        : "rgba(184, 148, 86, 0.56)";
       ctx.lineWidth = 0.5;
       ctx.strokeRect(px - tw / 2, py - 5.2, tw, 10.4);
       ctx.fillStyle = style === "stealth" ? "rgba(208, 232, 240, 0.92)"
