@@ -20,9 +20,21 @@ Rendered in **glacial monochrome with emergency flare crimson**, you lead Prof. 
 
 ---
 
-## Download Desktop Apps
+## Download Desktop Apps *(Auto-Updating!)*
 
 Pre-built **Windows**, **macOS**, and **Linux** downloads are published automatically on the **[Releases page](https://github.com/pmleeker-cmyk/at-the-mountains-of-madness/releases)**.
+
+**Starting with `v2.3.0`**, the desktop app automatically checks GitHub for the latest `src/index.html` every time you reopen it (with instant offline fallback)—so after installing once, new game updates appear the moment you reopen the app.
+
+### One-Line Terminal Launch *(always pulls the latest version)*
+- **macOS / Linux:**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/pmleeker-cmyk/at-the-mountains-of-madness/main/scripts/play.sh | bash
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  irm https://raw.githubusercontent.com/pmleeker-cmyk/at-the-mountains-of-madness/main/scripts/play.ps1 | iex
+  ```
 
 ## Controls
 

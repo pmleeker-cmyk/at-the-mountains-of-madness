@@ -1,6 +1,6 @@
 {
   "name": "at-the-mountains-of-madness",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "At the Mountains of Madness — A stark Antarctic cosmic horror survival game inspired by H.P. Lovecraft.",
   "main": "electron/main.js",
   "author": "pmleeker-cmyk",
