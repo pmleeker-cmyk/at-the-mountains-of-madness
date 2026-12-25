@@ -295,6 +295,12 @@ func _build_hud() -> void:
 func set_gameplay_visible(vis: bool) -> void:
 	if _hud_root:
 		_hud_root.visible = vis
+	if not vis:
+		for it in _float_items:
+			var lbl: Label = it["label"]
+			if is_instance_valid(lbl):
+				lbl.queue_free()
+		_float_items.clear()
 
 
 func refresh() -> void:

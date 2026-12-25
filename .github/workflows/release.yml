@@ -1,6 +1,9 @@
 name: Build & Release Native Desktop Apps (Godot 4.8)
 
 on:
+  pull_request:
+    branches:
+      - "main"
   push:
     tags:
       - "v*"
@@ -36,6 +39,7 @@ jobs:
   export:
     name: Export Native Binary (${{ matrix.target }})
     needs: verify
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
