@@ -30,7 +30,7 @@ func rebuild_all() -> void:
 	actors.rebuild_creatures()
 	_reset_timers()
 	hud.refresh()
-	modals.sync_title_controls()
+	modals.title.sync_title_controls()
 
 
 func _reset_timers() -> void:
@@ -44,7 +44,7 @@ func _on_chapter_entered(ch: int) -> void:
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
 	AudioEngine.play_sfx("chapter_chord")
-	modals.show_chapter_card()
+	modals.chapter_card.show_chapter_card()
 	if GameState.started and not GameState.ended:
 		var cp_lbl := "Chapter III: The Violet Rim" if ch == 3 else "Chapter II: Subterranean Sea"
 		GameState.save_run(cp_lbl)
@@ -58,7 +58,7 @@ func _on_state_changed() -> void:
 func start_expedition() -> void:
 	GameState.started = true
 	GameState.run_start_msec = Time.get_ticks_msec()
-	modals.hide_title()
+	modals.title.hide_title()
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_tekeli_li("beckon", 0.65, GameState.shoggoth_x - GameState.player_x)
 	var d_lbl: String = GameState.get_difficulty()["label"]
@@ -85,8 +85,8 @@ func resume_saved_expedition() -> bool:
 	actors.rebuild_creatures()
 	_reset_timers()
 	GameState.started = true
-	modals.hide_title()
-	modals.hide_ending()
+	modals.title.hide_title()
+	modals.ending.hide_ending()
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_sfx("paper")
 	if GameState.escape_active:
@@ -103,26 +103,26 @@ func save_and_return_to_title() -> void:
 	GameState.aim_active = false
 	GameState.aim_kind = ""
 	GameState.save_run("Field Journal")
-	modals.toggle_journal(false)
-	modals.toggle_radio(false)
-	modals.close_mural_rubbing()
-	modals.close_star_lock()
-	modals.close_log()
+	modals.journal.toggle_journal(false)
+	modals.radio.toggle_radio(false)
+	modals.rubbing.close_mural_rubbing()
+	modals.star_lock.close_star_lock()
+	modals.dialog.close_log()
 	GameState.started = false
 	hud.set_gameplay_visible(false)
-	modals.show_title()
+	modals.title.show_title()
 
 
 func restart_expedition(new_random_seed: bool) -> void:
 	if new_random_seed:
 		GameState.is_daily_dispatch = false
 	var target_seed := GameState.random_seed_code() if new_random_seed else GameState.seed_code
-	modals.close_star_lock()
-	modals.close_mural_rubbing()
+	modals.star_lock.close_star_lock()
+	modals.rubbing.close_mural_rubbing()
 	GameState.build_expedition(target_seed, GameState.difficulty)
 	rebuild_all()
 	GameState.started = true
-	modals.hide_ending()
+	modals.ending.hide_ending()
 	hud.set_gameplay_visible(true)
 	hud.refresh()
 
@@ -134,13 +134,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameState.chapter_transition_timer > 0.0:
 		if GameState.chapter_transition_timer < 2.0 and (event.is_action_pressed("interact") or event.is_action_pressed("dash") or event.is_action_pressed("ui_cancel")):
 			GameState.chapter_transition_timer = 0.0
-			modals.hide_chapter_card()
+			modals.chapter_card.hide_chapter_card()
 			hud.refresh()
 		return
 
 	if event.is_action_pressed("toggle_journal"):
 		player.cancel_aim()
-		modals.toggle_journal()
+		modals.journal.toggle_journal()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("toggle_mute"):
@@ -151,16 +151,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		if GameState.star_lock_open:
-			modals.close_star_lock()
+			modals.star_lock.close_star_lock()
 		elif GameState.mural_rubbing_open:
-			modals.close_mural_rubbing()
+			modals.rubbing.close_mural_rubbing()
 		elif GameState.journal_open:
-			modals.toggle_journal(false)
+			modals.journal.toggle_journal(false)
 		elif GameState.radio_open:
-			modals.toggle_radio(false)
+			modals.radio.toggle_radio(false)
 		elif GameState.dialogue_open:
 			GameState.gate_input.clear()
-			modals.close_log()
+			modals.dialog.close_log()
 		elif GameState.aim_active:
 			player.cancel_aim()
 		get_viewport().set_input_as_handled()
@@ -169,29 +169,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Tactile 3-Ring Concentric Five-Pointed Star-Lock controls
 	if GameState.star_lock_open:
 		if event.is_action_pressed("move_left"):
-			modals.rotate_star_lock_ring(-1)
+			modals.star_lock.rotate_star_lock_ring(-1)
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("move_right"):
-			modals.rotate_star_lock_ring(1)
+			modals.star_lock.rotate_star_lock_ring(1)
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("jump"):
-			modals.cycle_star_lock_ring(-1)
+			modals.star_lock.cycle_star_lock_ring(-1)
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("sneak"):
-			modals.cycle_star_lock_ring(1)
+			modals.star_lock.cycle_star_lock_ring(1)
 			get_viewport().set_input_as_handled()
 			return
 		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
-			modals.engage_star_lock()
+			modals.star_lock.engage_star_lock()
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventKey and event.pressed and not event.echo:
 			var skc: int = event.keycode
 			if skc >= KEY_1 and skc <= KEY_3:
-				modals.select_star_lock_ring(skc - KEY_1)
+				modals.star_lock.select_star_lock_ring(skc - KEY_1)
 				get_viewport().set_input_as_handled()
 				return
 		return
@@ -199,7 +199,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Interactive Charcoal Mural Rubbing controls: SPACE/E sweep, 1-5 glyph identification
 	if GameState.mural_rubbing_open:
 		if event.is_action_pressed("dash") or event.is_action_pressed("interact"):
-			modals.sweep_mural_charcoal()
+			modals.rubbing.sweep_mural_charcoal()
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -207,7 +207,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if mkc >= KEY_1 and mkc <= KEY_5:
 				var g_idx: int = mkc - KEY_1
 				if g_idx < GameState.SEAL_GLYPHS.size():
-					modals.guess_mural_glyph(String(GameState.SEAL_GLYPHS[g_idx]))
+					modals.rubbing.guess_mural_glyph(String(GameState.SEAL_GLYPHS[g_idx]))
 					get_viewport().set_input_as_handled()
 					return
 		return
@@ -216,13 +216,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameState.dialogue_open and event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.keycode
 		if kc >= KEY_1 and kc <= KEY_9:
-			if modals.select_log_choice(kc - KEY_1):
+			if modals.dialog.select_log_choice(kc - KEY_1):
 				get_viewport().set_input_as_handled()
 				return
 
 	if event.is_action_pressed("toggle_radio"):
 		player.cancel_aim()
-		modals.toggle_radio()
+		modals.radio.toggle_radio()
 		get_viewport().set_input_as_handled()
 		return
 
@@ -231,8 +231,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if GameState.dialogue_open:
 		if event.is_action_pressed("interact") or event.is_action_pressed("dash"):
-			if not modals.has_choices():
-				modals.close_log()
+			if not modals.dialog.has_choices():
+				modals.dialog.close_log()
 				get_viewport().set_input_as_handled()
 		return
 
@@ -320,7 +320,7 @@ func _process(delta: float) -> void:
 	if GameState.chapter_transition_timer > 0.0:
 		GameState.chapter_transition_timer = maxf(0.0, GameState.chapter_transition_timer - dt)
 		if GameState.chapter_transition_timer <= 0.0:
-			modals.hide_chapter_card()
+			modals.chapter_card.hide_chapter_card()
 			hud.refresh()
 			if GameState.chapter == 2 and not GameState.ended:
 				GameState.field_thought.emit("A warm subterranean ocean... four miles beneath the mountains.", 3.6)

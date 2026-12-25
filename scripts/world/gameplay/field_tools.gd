@@ -6,12 +6,15 @@ extends RefCounted
 ## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
 
 var game: MainGame
+
 var actors: Actors3D:
 	get:
 		return game.actors
+
 var hud: HudUI:
 	get:
 		return game.hud
+
 var world_builder: WorldBuilder3D:
 	get:
 		return game.world_builder

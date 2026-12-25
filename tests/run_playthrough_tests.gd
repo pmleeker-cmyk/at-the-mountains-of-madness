@@ -111,24 +111,24 @@ func _handle_screens() -> bool:
 		_release_all()
 		for _i in range(8):
 			_tap("dash") # sweep charcoal
-		var glyph := String(main.modals._rub_hotspot.get("glyph", ""))
+		var glyph := String(main.modals.rubbing._rub_hotspot.get("glyph", ""))
 		_tap_number(GameState.SEAL_GLYPHS.find(glyph))
 		return true
 	if GameState.star_lock_open:
 		_release_all()
 		for i in range(3):
-			main.modals.set_star_lock_ring_glyph(i, String(GameState.known_glyphs[i]))
+			main.modals.star_lock.set_star_lock_ring_glyph(i, String(GameState.known_glyphs[i]))
 		_tap("interact") # engage the lock
 		if GameState.star_lock_open:
 			_tap("ui_cancel")
 		return true
 	if GameState.dialogue_open:
 		_release_all()
-		if not main.modals.has_choices():
+		if not main.modals.dialog.has_choices():
 			_tap("interact")
 			return true
-		var title: String = main.modals._base_log_title
-		var n: int = main.modals._log_choices.size()
+		var title: String = main.modals.dialog._base_log_title
+		var n: int = main.modals.dialog._log_choices.size()
 		var pick := n - 1 # default: the "step away" choice
 		if title.contains("ALL BEACONS LIT"):
 			pick = _beacon_choice

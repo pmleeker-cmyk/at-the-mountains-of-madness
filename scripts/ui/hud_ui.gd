@@ -200,7 +200,7 @@ func _build_hud() -> void:
 	_radio_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
-			m.toggle_radio()
+			m.radio.toggle_radio()
 	)
 	actions.add_child(_radio_btn)
 
@@ -288,7 +288,7 @@ func _build_hud() -> void:
 	_journal_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
-			m.toggle_journal()
+			m.journal.toggle_journal()
 	)
 	_hud_root.add_child(_journal_btn)
 

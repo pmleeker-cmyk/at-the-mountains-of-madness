@@ -6,15 +6,19 @@ extends RefCounted
 ## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
 
 var game: MainGame
+
 var actors: Actors3D:
 	get:
 		return game.actors
+
 var hud: HudUI:
 	get:
 		return game.hud
+
 var world_builder: WorldBuilder3D:
 	get:
 		return game.world_builder
+var _heartbeat_timer: float = 0.0
 
 
 func _init(main_game: MainGame) -> void:
@@ -24,9 +28,6 @@ func _init(main_game: MainGame) -> void:
 func reset() -> void:
 	# Called whenever a run is built, resumed or restarted.
 	_heartbeat_timer = 0.0
-
-
-var _heartbeat_timer: float = 0.0
 
 
 func _move_shoggoth_step(step_dx: float, dt: float) -> void:

@@ -6,15 +6,19 @@ extends RefCounted
 ## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
 
 var game: MainGame
+
 var actors: Actors3D:
 	get:
 		return game.actors
+
 var hud: HudUI:
 	get:
 		return game.hud
+
 var modals: ModalsUI:
 	get:
 		return game.modals
+
 var world_builder: WorldBuilder3D:
 	get:
 		return game.world_builder
@@ -77,9 +81,9 @@ func _open_workbench_modal(title: String, is_stove: bool) -> void:
 			"label": "Temper & Sharpen Ice Pick (1 Flask -> 2x Ice Breach & Wider Mantle Reach)",
 			"action": _on_workbench_craft.bind("temper_pick", title, is_stove),
 		})
-	choices.append({"label": "Step Away from Workbench", "subtle": true, "action": modals.close_log})
+	choices.append({"label": "Step Away from Workbench", "subtle": true, "action": modals.dialog.close_log})
 	var tag := "Heat 100% · Battery +40% · Saved" if is_stove else "1931 Field Tinkering"
-	modals.open_log(title, intro + inv, tag, choices)
+	modals.dialog.open_log(title, intro + inv, tag, choices)
 
 
 func interact(h: Dictionary) -> void:
@@ -150,7 +154,7 @@ func interact(h: Dictionary) -> void:
 			var t_title: String = String(h.get("title", "STAR-ETCHED BASALT TABLET"))
 			var t_text: String = String(h.get("text", "Incised star-diagrams record elevated five-sided galleries above the shoggoth hauling-pits."))
 			if GameState.crates_looted.has(hid):
-				modals.open_log(t_title, t_text, "Transcribed", [])
+				modals.dialog.open_log(t_title, t_text, "Transcribed", [])
 				return
 			GameState.crates_looted[hid] = true
 			GameState.insight = minf(100.0, GameState.insight + 20.0)
@@ -160,10 +164,10 @@ func interact(h: Dictionary) -> void:
 			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.3)) + 1.35, "+20 INSIGHT · +1 FLARE", Color(0.61, 0.90, 0.93))
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
-			modals.open_log(t_title, "%s\n\n(+20 Insight · +1 Crimson Flare)" % t_text, "Upper Gallery Lore", [])
+			modals.dialog.open_log(t_title, "%s\n\n(+20 Insight · +1 Crimson Flare)" % t_text, "Upper Gallery Lore", [])
 		"crate":
 			if GameState.crates_looted.has(hid):
-				modals.open_log(String(h["label"]), "Already emptied.", "", [])
+				modals.dialog.open_log(String(h["label"]), "Already emptied.", "", [])
 				return
 			GameState.crates_looted[hid] = true
 			GameState.flares = mini(5, GameState.flares + 1)
@@ -180,16 +184,16 @@ func interact(h: Dictionary) -> void:
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
 			if hid == "crate_sea":
-				modals.open_log("MISKATONIC DROP KIT", "Waterproof tin sealed against the warm subterranean spray—dry crimson flares and an intact blasting charge.", bonus, [])
+				modals.dialog.open_log("MISKATONIC DROP KIT", "Waterproof tin sealed against the warm subterranean spray—dry crimson flares and an intact blasting charge.", bonus, [])
 			elif GameState.logs_read < GameState.LAKE_LOGS.size():
 				var idx := GameState.logs_read
 				GameState.logs_read += 1
 				var note: String = GameState.LAKE_LOGS[idx]
 				GameState.add_journal_note("lake_log_%d" % idx, "note", "RECOVERED FIELD NOTE (%d/4)" % (idx + 1), "Lake", note)
-				modals.open_log("RECOVERED FIELD NOTE", note, bonus, [])
+				modals.dialog.open_log("RECOVERED FIELD NOTE", note, bonus, [])
 		"sled":
 			if GameState.has_pickaxe:
-				modals.open_log("WRECKED SLED", "Splintered ash runners half-buried in hard snow.", "", [])
+				modals.dialog.open_log("WRECKED SLED", "Splintered ash runners half-buried in hard snow.", "", [])
 				return
 			GameState.has_pickaxe = true
 			GameState.charges += 1
@@ -197,14 +201,14 @@ func interact(h: Dictionary) -> void:
 			GameState.float_text_requested.emit(float(h["x"]), 2.2, "ICE PICK · +1 CHARGE", Color(0.87, 0.89, 0.87))
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
-			modals.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Press [V] to fire your 1931 Flash Camera, or hold [F] / [C] to aim throws.", "Ice Pick + Mantle + Charge", [])
+			modals.dialog.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Press [V] to fire your 1931 Flash Camera, or hold [F] / [C] to aim throws.", "Ice Pick + Mantle + Charge", [])
 		"specimen":
 			if GameState.has_specimen_notes:
-				modals.open_log("ELDER SPECIMEN", "Already cataloged in your Field Journal.", "", [])
+				modals.dialog.open_log("ELDER SPECIMEN", "Already cataloged in your Field Journal.", "", [])
 				return
-			modals.open_log("THAWED ELDER SPECIMEN", "Six-foot radial organism with five ridged wings. Studying its nerves reveals the gate's locking symmetry.", "", [
+			modals.dialog.open_log("THAWED ELDER SPECIMEN", "Six-foot radial organism with five ridged wings. Studying its nerves reveals the gate's locking symmetry.", "", [
 				{"label": "Catalog Anatomy (+25 Insight, -8 San)", "danger": true, "action": _on_catalog_specimen.bind(float(h["x"]))},
-				{"label": "Leave it covered", "subtle": true, "action": modals.close_log},
+				{"label": "Leave it covered", "subtle": true, "action": modals.dialog.close_log},
 			])
 		"mural":
 			var m_idx: int = int(h["mural_idx"])
@@ -213,18 +217,18 @@ func interact(h: Dictionary) -> void:
 			var lore: Dictionary = h["lore"]
 			var glyph: String = String(h["glyph"])
 			if GameState.murals_decoded.has(hid):
-				modals.open_log(String(h["label"]), "%s\n\n[DECODED · SEAL %s: %s]" % [lore["text"], rom, glyph], "", [])
+				modals.dialog.open_log(String(h["label"]), "%s\n\n[DECODED · SEAL %s: %s]" % [lore["text"], rom, glyph], "", [])
 				return
 			if not GameState.has_pickaxe:
-				modals.open_log(String(h["label"]), "Frozen behind thick frost. Recover the Ice Pick from the wrecked sled first.", "", [])
+				modals.dialog.open_log(String(h["label"]), "Frozen behind thick frost. Recover the Ice Pick from the wrecked sled first.", "", [])
 				return
-			modals.open_mural_rubbing(h, _complete_mural_decode.bind(h))
+			modals.rubbing.open_mural_rubbing(h, _complete_mural_decode.bind(h))
 		"gate":
 			if GameState.escape_active:
 				return
 			var murals_n := GameState.murals_decoded.size()
 			if murals_n < 2 and not (GameState.has_specimen_notes and murals_n >= 1):
-				modals.open_log("FIVE-POINTED GATE", "Decode at least 2 murals (or catalog the Elder Specimen + 1 mural) to understand the star lock.", "", [])
+				modals.dialog.open_log("FIVE-POINTED GATE", "Decode at least 2 murals (or catalog the Elder Specimen + 1 mural) to understand the star lock.", "", [])
 				return
 			if not GameState.gate_unlocked:
 				_open_star_lock_dial()
@@ -329,7 +333,7 @@ func _complete_mural_decode(h: Dictionary) -> void:
 	GameState.save_run("Mural %s (%s)" % [rom, glyph])
 	world_builder.refresh_prop_visuals()
 	hud.refresh()
-	modals.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s · Saved" % [GameState.murals_decoded.size(), rom, glyph], [])
+	modals.dialog.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s · Saved" % [GameState.murals_decoded.size(), rom, glyph], [])
 
 
 func _on_catalog_specimen(wx: float) -> void:
@@ -340,7 +344,7 @@ func _on_catalog_specimen(wx: float) -> void:
 	GameState.add_journal_note("specimen_notes", "mural", "ELDER THING ANATOMY", "+25 Insight", "Five-fold radial symmetry—tough leathery barrel torso, prismatic cilia, and star-headed sensory stalks. Its nervous geometry mirrors the five-pointed gate.")
 	world_builder.refresh_prop_visuals()
 	hud.refresh()
-	modals.close_log()
+	modals.dialog.close_log()
 	GameState.float_text_requested.emit(wx, 2.2, "+25 INS", Color(0.87, 0.89, 0.87))
 
 
@@ -348,7 +352,7 @@ func _open_beacon_decision() -> void:
 	# All three beacons lit. If this choice is dismissed with Esc, using any
 	# beacon again brings it back.
 	if GameState.insight >= 95.0:
-		modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, an ancient western stair rises above the cavern toward the Violet Rim.", "Chapter III Unlocked", [
+		modals.dialog.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, an ancient western stair rises above the cavern toward the Violet Rim.", "Chapter III Unlocked", [
 			{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
 			{"label": "Ascend the Western Stair to the Violet Rim (Chapter III)", "danger": true, "action": _on_ascend_violet_rim},
 		])
@@ -357,35 +361,35 @@ func _open_beacon_decision() -> void:
 
 
 func _on_beacon_ending_watch() -> void:
-	modals.close_log()
+	modals.dialog.close_log()
 	GameState.trigger_ending("sea_true", "LIGHT ON THE ABYSS", "All three ancient Elder Beacons flare across the subterranean sea, burning back the surging Shoggoth beneath a canopy of cyan light. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
 
 
 func _on_ascend_violet_rim() -> void:
-	modals.close_log()
+	modals.dialog.close_log()
 	GameState.enter_violet_rim()
 
 
 func _on_beacon_ending_insight() -> void:
-	modals.close_log()
+	modals.dialog.close_log()
 	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "From the shattered Violet Summit, all three Astral Survey Pylons lock onto the forbidden western horizon. Through forks of violet lightning towers a cyclopean range older and blacker than Earth itself. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
 
 
 func _on_gate_seal() -> void:
-	modals.close_log()
+	modals.dialog.close_log()
 	GameState.start_climax("seal")
 
 
 func _on_gate_open() -> void:
-	modals.close_log()
+	modals.dialog.close_log()
 	GameState.start_climax("open")
 
 
 func _open_gate_decision() -> void:
-	modals.open_log("FIVE-POINTED GATE", "The basalt star-wheels grind into alignment. Piping surges up from the abyss behind you:", "Final Decision", [
+	modals.dialog.open_log("FIVE-POINTED GATE", "The basalt star-wheels grind into alignment. Piping surges up from the abyss behind you:", "Final Decision", [
 		{"label": "Seal the Gate & Flee to Camp (Escape Chase)", "action": _on_gate_seal},
 		{"label": "Unseal the Gate & Descend (Chapter II)", "danger": true, "action": _on_gate_open},
-		{"label": "Step Back", "subtle": true, "action": modals.close_log},
+		{"label": "Step Back", "subtle": true, "action": modals.dialog.close_log},
 	])
 
 
@@ -402,4 +406,4 @@ func _on_star_lock_force() -> void:
 
 
 func _open_star_lock_dial() -> void:
-	modals.open_star_lock(_on_star_lock_aligned, _on_star_lock_force)
+	modals.star_lock.open_star_lock(_on_star_lock_aligned, _on_star_lock_force)

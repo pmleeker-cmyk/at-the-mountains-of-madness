@@ -59,15 +59,27 @@ scenes/
   main.tscn                       # Main 2.5D 3D world + PostFX + native CanvasLayer UI
 scripts/
   autoload/
-    game_state.gd                 # Chapters I-III, mutators, keybinds, plates, save data
+    game_state.gd                 # Run state, world layout per chapter, save/load, settings
     audio_engine.gd               # Procedural WAV synth, surface footsteps & Reverb bus
   world/
+    main_game.gd                  # The game scene: frame loop, input routing, run start/save/resume
+    gameplay/                     # What happens in a run, one file per concern:
+      player_controller.gd        #   movement, jumping, mantling, aiming throws
+      field_tools.gd              #   ice pick, flash camera & plates, flasks, crafting
+      hazards.gd                  #   gales, crevasses, vents, tendrils, icicles, flares & charges
+      predators.gd                #   Shoggoth AI, penguins, Elder Thing, predator clash
+      interactions.gd             #   everything the Interact key does
+      survival.gd                 #   heat, battery & echo drain, ambient sound
     world_builder.gd              # 3D Blender .glb bays, Violet Rim open-sky & parallax ranges
     actors_3d.gd                  # Dyer camera/pick rigs, Flying Elder Thing, Shoggoth lash
-    main_game.gd                  # Core loop, vertical counterplay, clashes, camera, crafting
   ui/
     hud_ui.gd                     # 1931 minimal HUD, surveyor strip, thermite/chalk throw arc
-    modals_ui.gd                  # Woodcut triptychs, Photo Plates, Keybinds, 3-Ring Star-Lock
+    modals_ui.gd                  # Owns every menu; builds the parts in menus/
+    menus/                        # One file per screen: title, chapter card, journal, radio,
+                                  #   dialog panel, ending, mural rubbing, star lock,
+                                  #   plus low-Sanity menu effects and shared style
+    widgets/                      # Drawn controls: rubbing slate, star-lock dial,
+                                  #   woodcut triptych, photo plate art
 assets/
   models/*.glb                    # Real-time glTF 2.0 3D models exported from Blender 4.0.2
   shaders/antarctic_noir.gdshader # Mignola ink-outline & chiaroscuro Sobel post-processing shader
@@ -76,6 +88,7 @@ blender/
   export_glb.py                   # Batch Blender 4.0.2 hero rig, creature & GLB generator
 tests/
   run_headless_tests.gd           # Automated Godot 4.8 headless verification suite
+  run_playthrough_tests.gd        # A bot plays whole runs to each of the five endings
 ```
 
 ---

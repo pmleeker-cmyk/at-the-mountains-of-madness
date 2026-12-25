@@ -5,6 +5,10 @@ extends RefCounted
 ## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
 
 var game: MainGame
+var _next_piping: float = 5.5
+var _next_drip: float = 2.4
+var _next_groan: float = 7.0
+var _next_crackle: float = 0.8
 
 
 func _init(main_game: MainGame) -> void:
@@ -17,12 +21,6 @@ func reset() -> void:
 	_next_drip = 2.4
 	_next_groan = 7.0
 	_next_crackle = 0.8
-
-
-var _next_piping: float = 5.5
-var _next_drip: float = 2.4
-var _next_groan: float = 7.0
-var _next_crackle: float = 0.8
 
 
 func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:

@@ -95,50 +95,50 @@ func _run_all() -> void:
 	main.start_expedition()
 	GameState.player_x = GameState.ruins_start_x + 8.0
 	GameState.shoggoth_x = GameState.player_x + 4.5
-	main.modals.toggle_journal(true)
+	main.modals.journal.toggle_journal(true)
 	var h0: float = GameState.heat
 	var b0: float = GameState.battery
 	var sx0: float = GameState.shoggoth_x
 	for _i in range(25):
 		main._process(0.05)
 	_assert(GameState.heat == h0 and GameState.battery == b0 and GameState.shoggoth_x == sx0, "Menu pause freezes threats and survival drain")
-	main.modals.toggle_journal(false)
+	main.modals.journal.toggle_journal(false)
 
 	# 3b. Sanity-driven menu psychosis tiers, phantom journal entry & clean recovery
 	GameState.sanity = 100.0
-	_assert(main.modals.get_psychosis_tier() == 0, "Lucid sanity (100%) stays at psychosis tier 0")
+	_assert(main.modals.psychosis.get_psychosis_tier() == 0, "Lucid sanity (100%) stays at psychosis tier 0")
 	GameState.sanity = 50.0
-	_assert(main.modals.get_psychosis_tier() == 1, "Unsettled sanity (50%) activates psychosis tier 1")
+	_assert(main.modals.psychosis.get_psychosis_tier() == 1, "Unsettled sanity (50%) activates psychosis tier 1")
 	GameState.sanity = 28.0
-	_assert(main.modals.get_psychosis_tier() == 2, "Fraying sanity (28%) activates psychosis tier 2")
-	main.modals.toggle_journal(true)
-	main.modals._process(0.4)
-	_assert(main.modals.has_phantom_journal_note(), "Low sanity injects phantom uncataloged entry in Field Notes")
-	main.modals.toggle_journal(false)
+	_assert(main.modals.psychosis.get_psychosis_tier() == 2, "Fraying sanity (28%) activates psychosis tier 2")
+	main.modals.journal.toggle_journal(true)
+	main.modals.psychosis.update(0.4)
+	_assert(main.modals.psychosis.has_phantom_journal_note(), "Low sanity injects phantom uncataloged entry in Field Notes")
+	main.modals.journal.toggle_journal(false)
 	GameState.sanity = 12.0
-	_assert(main.modals.get_psychosis_tier() == 3, "Fracturing sanity (12%) activates psychosis tier 3")
+	_assert(main.modals.psychosis.get_psychosis_tier() == 3, "Fracturing sanity (12%) activates psychosis tier 3")
 	GameState.sanity = 85.0
-	main.modals.toggle_journal(true)
-	_assert(main.modals.get_psychosis_tier() == 0 and not main.modals.has_phantom_journal_note(), "Restoring sanity clears menu psychosis and phantom notes")
-	main.modals.toggle_journal(false)
+	main.modals.journal.toggle_journal(true)
+	_assert(main.modals.psychosis.get_psychosis_tier() == 0 and not main.modals.psychosis.has_phantom_journal_note(), "Restoring sanity clears menu psychosis and phantom notes")
+	main.modals.journal.toggle_journal(false)
 
 	# 4. Shortwave Radio tactical payoffs (Arkham, Lake, Abyss)
 	GameState.sanity = 60.0
 	GameState.battery = 50.0
-	main.modals.toggle_radio(true)
-	main.modals.set_radio_frequency_khz(float(GameState.radio_freqs["ship"]))
+	main.modals.radio.toggle_radio(true)
+	main.modals.radio.set_radio_frequency_khz(float(GameState.radio_freqs["ship"]))
 	_assert(bool(GameState.radio_used["ship"]) and GameState.sanity > 60.0 and GameState.battery > 50.0, "Arkham frequency restores solo Sanity/Battery & logs note")
 
-	main.modals.set_radio_frequency_khz(float(GameState.radio_freqs["lake"]))
+	main.modals.radio.set_radio_frequency_khz(float(GameState.radio_freqs["lake"]))
 	var decoded_any := false
 	for g in GameState.known_glyphs:
 		if String(g) != "":
 			decoded_any = true
 	_assert(bool(GameState.radio_used["lake"]) and decoded_any, "Lake frequency decodes Star Seal glyph & cache zone")
 
-	main.modals.set_radio_frequency_khz(float(GameState.radio_freqs["abyss"]))
+	main.modals.radio.set_radio_frequency_khz(float(GameState.radio_freqs["abyss"]))
 	_assert(bool(GameState.radio_used["abyss"]) and GameState.sonar_ping_timer > 0.0, "Abyss frequency triggers Shoggoth sonar ping")
-	main.modals.toggle_radio(false)
+	main.modals.radio.toggle_radio(false)
 
 	# 5. Tactile 3-Ring Star-Lock dial: ring selection, rotation, wrong-seal Echo, & alignment unlock
 	GameState.murals_decoded["mural_1"] = true
@@ -150,29 +150,29 @@ func _run_all() -> void:
 			break
 	main.interactions.interact(gate_h)
 	_assert(GameState.star_lock_open and GameState.is_menu_paused(), "Interacting with locked Five-Pointed Gate opens tactile 3-ring Star-Lock dial")
-	main.modals.close_star_lock()
+	main.modals.star_lock.close_star_lock()
 	_assert(not GameState.star_lock_open, "Tactile 3-ring Star-Lock dial closes cleanly on Step Back / Esc")
 
 	main.interactions.interact(gate_h)
-	main.modals.select_star_lock_ring(1)
-	var before_spin: Array = main.modals.get_star_lock_glyphs().duplicate()
-	main.modals.rotate_star_lock_ring(1)
-	var after_spin: Array = main.modals.get_star_lock_glyphs().duplicate()
+	main.modals.star_lock.select_star_lock_ring(1)
+	var before_spin: Array = main.modals.star_lock.get_star_lock_glyphs().duplicate()
+	main.modals.star_lock.rotate_star_lock_ring(1)
+	var after_spin: Array = main.modals.star_lock.get_star_lock_glyphs().duplicate()
 	_assert(before_spin.size() == 3 and after_spin.size() == 3 and String(before_spin[1]) != String(after_spin[1]) and String(before_spin[0]) == String(after_spin[0]), "Spinning selected Star-Lock ring rotates only that concentric ring")
 
 	# Force a guaranteed wrong seal on Ring 0 and verify wrong-seal Echo without closing
 	var wrong_r0 := "EYE" if String(GameState.gate_code[0]) != "EYE" else "STAR"
-	main.modals.set_star_lock_ring_glyph(0, wrong_r0)
+	main.modals.star_lock.set_star_lock_ring_glyph(0, wrong_r0)
 	var echo_pre_lock := GameState.echo
-	var wrong_lock := main.modals.engage_star_lock()
+	var wrong_lock := main.modals.star_lock.engage_star_lock()
 	_assert((not wrong_lock) and GameState.star_lock_open and (not GameState.gate_unlocked) and GameState.echo >= echo_pre_lock + 15.0, "Misaligned 3-ring Star-Lock grinds stone and emits +16 Echo without closing")
 
 	# Align all 3 rings to gate_code and engage lock
 	for r_i in range(3):
-		main.modals.set_star_lock_ring_glyph(r_i, String(GameState.gate_code[r_i]))
-	var aligned_ok := main.modals.engage_star_lock()
+		main.modals.star_lock.set_star_lock_ring_glyph(r_i, String(GameState.gate_code[r_i]))
+	var aligned_ok := main.modals.star_lock.engage_star_lock()
 	_assert(aligned_ok and (not GameState.star_lock_open) and GameState.gate_unlocked and GameState.dialogue_open, "Aligning all 3 concentric rings unlocks Five-Pointed Gate and opens Final Decision")
-	main.modals.close_log()
+	main.modals.dialog.close_log()
 
 	# 6. Opened Five-Pointed Gate transitions automatically into 4-zone Chapter II (with multi-tier platforms)
 	GameState.start_climax("open")
@@ -201,8 +201,8 @@ func _run_all() -> void:
 	main.interactions.interact(b_spots[1])
 	main.interactions.interact(b_spots[2])
 	_assert(GameState.dialogue_open, "Lighting 3rd beacon with full Insight unlocks Chapter III Violet Rim choice")
-	main.modals.select_log_choice(1)
-	_assert(GameState.chapter == 3 and GameState.zones.size() == 4 and GameState.survey_pylons.size() == 3 and main.modals.get_chapter_triptych_story() == "chapter_3", "Ascending western stair enters 4-zone Chapter III (The Violet Rim) with Mignola woodcut triptych")
+	main.modals.dialog.select_log_choice(1)
+	_assert(GameState.chapter == 3 and GameState.zones.size() == 4 and GameState.survey_pylons.size() == 3 and main.modals.chapter_card.get_chapter_triptych_story() == "chapter_3", "Ascending western stair enters 4-zone Chapter III (The Violet Rim) with Mignola woodcut triptych")
 	for _i in range(65):
 		main._process(0.05)
 	_assert(GameState.chapter_transition_timer <= 0.0, "Chapter III transition card finishes cleanly")
@@ -215,7 +215,7 @@ func _run_all() -> void:
 		GameState.player_x = float(ps["x"])
 		GameState.player_y = float(ps.get("y", 0.0))
 		main.interactions.interact(ps)
-	_assert(GameState.ended and main.modals.get_ending_triptych_story() == "insight", "Attuning all 3 Astral Survey Pylons culminates in Beyond the Mountains ending with woodcut triptych")
+	_assert(GameState.ended and main.modals.ending.get_ending_triptych_story() == "insight", "Attuning all 3 Astral Survey Pylons culminates in Beyond the Mountains ending with woodcut triptych")
 
 	# 8. Bespoke Blender 4.0.2 Hero Rigs, Visible Ice Pick Toggle, Belt Lantern, Volumetric Cone & Landmarks
 	main.restart_expedition(false)
@@ -235,7 +235,7 @@ func _run_all() -> void:
 			break
 	GameState.player_x = float(sled_h["x"])
 	main.interactions.interact(sled_h)
-	main.modals.close_log()
+	main.modals.dialog.close_log()
 	main.actors.sync_visuals(0.05, false)
 	_assert(GameState.has_pickaxe and main.actors.is_ice_pick_visible(), "Recovering Ice Pick from Wrecked Sled toggles gleaming Rig_IcePick visible in Dyer's hand")
 
@@ -355,7 +355,7 @@ func _run_all() -> void:
 	GameState.flares = 2
 	main.interactions.interact(upper_h)
 	if GameState.dialogue_open:
-		main.modals.close_log()
+		main.modals.dialog.close_log()
 	_assert(String(upper_reach.get("id", "")) == String(upper_h["id"]) and (GameState.flares > 2 or GameState.charges > pre_charges or GameState.insight > pre_insight), "Reaching upper tier unlocks and loots elevated reward pickup")
 
 	# One-way platform drop-through returns Dyer cleanly to the ground floor
@@ -496,19 +496,19 @@ func _run_all() -> void:
 	main.interactions.interact(mural_h)
 	_assert(GameState.mural_rubbing_open and GameState.is_menu_paused(), "Interacting with undecoded mural opens charcoal rubbing slate and pauses threats")
 
-	main.modals.sweep_mural_charcoal()
-	main.modals.sweep_mural_charcoal()
-	_assert(main.modals.get_mural_clarity() > 0.25, "Sweeping charcoal uncovers frost and increases rubbing clarity")
+	main.modals.rubbing.sweep_mural_charcoal()
+	main.modals.rubbing.sweep_mural_charcoal()
+	_assert(main.modals.rubbing.get_mural_clarity() > 0.25, "Sweeping charcoal uncovers frost and increases rubbing clarity")
 
 	var target_glyph: String = String(mural_h["glyph"])
 	var wrong_glyph: String = "EYE" if target_glyph != "EYE" else "STAR"
 	var echo_before: float = GameState.echo
-	var wrong_ok := main.modals.guess_mural_glyph(wrong_glyph)
+	var wrong_ok := main.modals.rubbing.guess_mural_glyph(wrong_glyph)
 	_assert((not wrong_ok) and GameState.mural_rubbing_open and GameState.echo > echo_before, "Wrong glyph identification emits Echo without closing rubbing slate")
 
-	var right_ok := main.modals.guess_mural_glyph(target_glyph)
+	var right_ok := main.modals.rubbing.guess_mural_glyph(target_glyph)
 	_assert(right_ok and not GameState.mural_rubbing_open and GameState.murals_decoded.has(mural_h["id"]) and GameState.has_saved_run(), "Correct glyph decodes mural, awards Seal, and writes checkpoint save")
-	main.modals.close_log()
+	main.modals.dialog.close_log()
 
 	# Save-at-Camp & Quick-Resume full state round-trip (including elevated player_y)
 	var saved_seed: String = GameState.seed_code
@@ -608,10 +608,10 @@ func _run_all() -> void:
 	var snap_res: Dictionary = main.tools.trigger_camera_flash()
 	_assert(bool(snap_res.get("fired", false)) and bool(snap_res.get("stunned_shoggoth", false)) and GameState.shoggoth_windup == 0.0 and GameState.shoggoth_state == "STUNNED" and String(snap_res.get("plate_id", "")) != "", "Firing 1931 Flash Camera cancels Shoggoth coil, flash-stuns predator, and exposes Photographic Plate")
 	var arch_plates: Array = GameState.load_archive().get("plates", [])
-	main.modals.toggle_journal(true)
-	main.modals.select_journal_tab(2)
-	_assert(arch_plates.size() >= 1 and main.modals.get_displayed_plate_count() >= 1, "Exposed Photographic Plate persists in user://archive.json and renders in Journal Plates gallery")
-	main.modals.toggle_journal(false)
+	main.modals.journal.toggle_journal(true)
+	main.modals.journal.select_journal_tab(2)
+	_assert(arch_plates.size() >= 1 and main.modals.journal.get_displayed_plate_count() >= 1, "Exposed Photographic Plate persists in user://archive.json and renders in Journal Plates gallery")
+	main.modals.journal.toggle_journal(false)
 
 	# 21. Camp Stove & Field Workbench Tinkering (Thermite Flare, Flashbulbs, Charge & Tempered Pick)
 	GameState.flares = 3
@@ -692,7 +692,7 @@ func _run_regressions(main: MainGame) -> void:
 	for h in beacon_hs:
 		GameState.player_x = float(h["x"])
 		main.interactions.interact(h)
-	_assert(GameState.dialogue_open and main.modals.has_choices() and not GameState.ended, "Lighting all 3 beacons at 95%+ Insight offers the Stand Watch / Chapter III choice")
+	_assert(GameState.dialogue_open and main.modals.dialog.has_choices() and not GameState.ended, "Lighting all 3 beacons at 95%+ Insight offers the Stand Watch / Chapter III choice")
 	main._unhandled_input(_press("ui_cancel"))
 	_assert(not GameState.dialogue_open and not GameState.ended and GameState.chapter == 2, "Esc dismisses the all-beacons choice without ending the run")
 	GameState.player_x = float(beacon_hs[0]["x"])
@@ -700,11 +700,11 @@ func _run_regressions(main: MainGame) -> void:
 	var near_b := GameState.get_nearest_hotspot(2.9)
 	_assert(String(near_b.get("kind", "")) == "beacon", "Lit beacons stay usable once all three are lit")
 	main.interactions.interact(near_b)
-	_assert(GameState.dialogue_open and main.modals.has_choices(), "Using a beacon again reopens the dismissed all-beacons choice")
-	main.modals.select_log_choice(1)
+	_assert(GameState.dialogue_open and main.modals.dialog.has_choices(), "Using a beacon again reopens the dismissed all-beacons choice")
+	main.modals.dialog.select_log_choice(1)
 	_assert(GameState.chapter == 3 and not GameState.ended, "Reopened choice still ascends to Chapter III: The Violet Rim")
 	GameState.chapter_transition_timer = 0.0
-	main.modals.hide_chapter_card()
+	main.modals.chapter_card.hide_chapter_card()
 
 	# R2. Sanity drained to zero by murals & the specimen ends the run
 	GameState.set_mutator("shattered_mind", true)
@@ -715,7 +715,7 @@ func _run_regressions(main: MainGame) -> void:
 	for h in GameState.hotspots.duplicate():
 		if h.get("kind", "") == "mural":
 			main.interactions._complete_mural_decode(h)
-			main.modals.close_log()
+			main.modals.dialog.close_log()
 	main.interactions._on_catalog_specimen(0.0)
 	GameState.player_x = GameState.stove_x
 	_assert(GameState.sanity <= 0.0 and not GameState.ended, "Shattered Mind run reaches 0% Sanity from murals and the specimen")
@@ -752,7 +752,7 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.heat = 10.0
 	for _i in range(5):
 		main.interactions.interact(bench_h)
-		main.modals.close_log()
+		main.modals.dialog.close_log()
 	_assert(absf(GameState.heat - 28.0) < 0.01, "Field workbench gives +18 Heat once, not on every use")
 
 	# R5. Gate requirement matches its text: 2 murals, or the specimen + 1 mural
@@ -765,12 +765,12 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.has_specimen_notes = true
 	main.interactions.interact(gate_r)
 	var opened_specimen_only := GameState.star_lock_open
-	main.modals.close_star_lock()
-	main.modals.close_log()
+	main.modals.star_lock.close_star_lock()
+	main.modals.dialog.close_log()
 	GameState.murals_decoded["mural_1"] = true
 	main.interactions.interact(gate_r)
 	_assert(not opened_specimen_only and GameState.star_lock_open, "Star lock needs the specimen + 1 mural (specimen alone is not enough)")
-	main.modals.close_star_lock()
+	main.modals.star_lock.close_star_lock()
 
 	# R6. Cold ending text fits where Dyer dies
 	GameState.enter_subterranean_sea()

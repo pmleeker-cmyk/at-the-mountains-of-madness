@@ -6,12 +6,15 @@ extends RefCounted
 ## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
 
 var game: MainGame
+
 var actors: Actors3D:
 	get:
 		return game.actors
+
 var hud: HudUI:
 	get:
 		return game.hud
+var _step_timer: float = 0.0
 
 
 func _init(main_game: MainGame) -> void:
@@ -21,9 +24,6 @@ func _init(main_game: MainGame) -> void:
 func reset() -> void:
 	# Called whenever a run is built, resumed or restarted.
 	_step_timer = 0.0
-
-
-var _step_timer: float = 0.0
 
 
 func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:

@@ -6,18 +6,24 @@ extends RefCounted
 ## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
 
 var game: MainGame
+
 var actors: Actors3D:
 	get:
 		return game.actors
+
 var hud: HudUI:
 	get:
 		return game.hud
+
 var modals: ModalsUI:
 	get:
 		return game.modals
+
 var world_builder: WorldBuilder3D:
 	get:
 		return game.world_builder
+var _next_tendril: float = 4.5
+var _next_icicle: float = 3.0
 
 
 func _init(main_game: MainGame) -> void:
@@ -28,10 +34,6 @@ func reset() -> void:
 	# Called whenever a run is built, resumed or restarted.
 	_next_tendril = 4.5
 	_next_icicle = 3.0
-
-
-var _next_tendril: float = 4.5
-var _next_icicle: float = 3.0
 
 
 func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: bool, moving: bool) -> void:
@@ -343,7 +345,7 @@ func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 			GameState.float_text_requested.emit(float(sw["x"]), 2.4, "SECRET CACHE! +FLARE +FLASK", Color(0.95, 0.72, 0.36))
 			var body := "Behind the fractured basalt slab lies a sealed bronze canister from an earlier age—along with a dry flare, kerosene flask, and star-etched wax tablets.\n\n(+1 Flare · +1 Flask [Q] · +15 Insight)"
 			GameState.add_journal_note("secret_cache", "note", "SECRET MASONRY CACHE", "+15 Insight", body)
-			modals.open_log("SECRET MASONRY CACHE", body, "Hidden Chamber", [])
+			modals.dialog.open_log("SECRET MASONRY CACHE", body, "Hidden Chamber", [])
 
 	for i in range(actors.tendrils.size() - 1, -1, -1):
 		if absf(float(actors.tendrils[i]["x"]) - cx) < 7.0:
