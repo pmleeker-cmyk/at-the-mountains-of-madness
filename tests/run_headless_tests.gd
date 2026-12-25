@@ -148,12 +148,12 @@ func _run_all() -> void:
 		if h["id"] == "gate":
 			gate_h = h
 			break
-	main.interact(gate_h)
+	main.interactions.interact(gate_h)
 	_assert(GameState.star_lock_open and GameState.is_menu_paused(), "Interacting with locked Five-Pointed Gate opens tactile 3-ring Star-Lock dial")
 	main.modals.close_star_lock()
 	_assert(not GameState.star_lock_open, "Tactile 3-ring Star-Lock dial closes cleanly on Step Back / Esc")
 
-	main.interact(gate_h)
+	main.interactions.interact(gate_h)
 	main.modals.select_star_lock_ring(1)
 	var before_spin: Array = main.modals.get_star_lock_glyphs().duplicate()
 	main.modals.rotate_star_lock_ring(1)
@@ -197,9 +197,9 @@ func _run_all() -> void:
 		if h.get("kind", "") == "beacon":
 			b_spots.append(h)
 	_assert(b_spots.size() == 3, "Chapter II exposes all 3 Elder Beacon hotspots")
-	main.interact(b_spots[0])
-	main.interact(b_spots[1])
-	main.interact(b_spots[2])
+	main.interactions.interact(b_spots[0])
+	main.interactions.interact(b_spots[1])
+	main.interactions.interact(b_spots[2])
 	_assert(GameState.dialogue_open, "Lighting 3rd beacon with full Insight unlocks Chapter III Violet Rim choice")
 	main.modals.select_log_choice(1)
 	_assert(GameState.chapter == 3 and GameState.zones.size() == 4 and GameState.survey_pylons.size() == 3 and main.modals.get_chapter_triptych_story() == "chapter_3", "Ascending western stair enters 4-zone Chapter III (The Violet Rim) with Mignola woodcut triptych")
@@ -214,7 +214,7 @@ func _run_all() -> void:
 	for ps in p_spots:
 		GameState.player_x = float(ps["x"])
 		GameState.player_y = float(ps.get("y", 0.0))
-		main.interact(ps)
+		main.interactions.interact(ps)
 	_assert(GameState.ended and main.modals.get_ending_triptych_story() == "insight", "Attuning all 3 Astral Survey Pylons culminates in Beyond the Mountains ending with woodcut triptych")
 
 	# 8. Bespoke Blender 4.0.2 Hero Rigs, Visible Ice Pick Toggle, Belt Lantern, Volumetric Cone & Landmarks
@@ -234,7 +234,7 @@ func _run_all() -> void:
 			sled_h = h
 			break
 	GameState.player_x = float(sled_h["x"])
-	main.interact(sled_h)
+	main.interactions.interact(sled_h)
 	main.modals.close_log()
 	main.actors.sync_visuals(0.05, false)
 	_assert(GameState.has_pickaxe and main.actors.is_ice_pick_visible(), "Recovering Ice Pick from Wrecked Sled toggles gleaming Rig_IcePick visible in Dyer's hand")
@@ -286,11 +286,11 @@ func _run_all() -> void:
 			break
 	GameState.player_x = float(lever_h["x"])
 	GameState.player_y = 0.0
-	main.interact(lever_h)
+	main.interactions.interact(lever_h)
 	var bh0: Dictionary = GameState.bulkheads[0]
 	var bh_x: float = float(bh0["x"])
 	GameState.shoggoth_x = bh_x + 1.5
-	main._move_shoggoth_step(-2.0, 0.05)
+	main.predators._move_shoggoth_step(-2.0, 0.05)
 	_assert(bool(bh0["closed"]) and GameState.shoggoth_x >= bh_x + 1.3, "Dropped basalt bulkhead physically blocks Shoggoth advance")
 
 	# Erupting geothermal steam vent sears & stuns the Shoggoth
@@ -299,7 +299,7 @@ func _run_all() -> void:
 	sv0["shog_seared_cd"] = 0.0
 	GameState.shoggoth_stun = 0.0
 	GameState.shoggoth_x = float(sv0["x"]) + 0.4
-	main._update_weather_and_hazards(0.05, GameState.get_current_zone(), true, false)
+	main.hazards._update_weather_and_hazards(0.05, GameState.get_current_zone(), true, false)
 	_assert(GameState.shoggoth_stun > 0.0 and GameState.shoggoth_state == "STUNNED", "Erupting geothermal steam vent sears and stuns the Shoggoth")
 
 	# Diegetic Brass Surveyor's Strip & 3D floor echo-ripple rings active
@@ -334,7 +334,7 @@ func _run_all() -> void:
 	GameState.shoggoth_stun = 0.0
 	GameState.shoggoth_x = cw_mid_x
 	GameState.shoggoth_lunging = 0.35
-	main._update_shoggoth(0.05, true)
+	main.predators._update_shoggoth(0.05, true)
 	_assert(GameState.heat == heat_catwalk and GameState.sanity == san_catwalk, "Elevated basalt catwalk safely bypasses lunging Shoggoth below with zero contact damage")
 
 	# Upper-tier pickup cannot be reached from ground floor, and rewards vertical traversal on upper tier
@@ -353,7 +353,7 @@ func _run_all() -> void:
 	var pre_charges := GameState.charges
 	var pre_insight := GameState.insight
 	GameState.flares = 2
-	main.interact(upper_h)
+	main.interactions.interact(upper_h)
 	if GameState.dialogue_open:
 		main.modals.close_log()
 	_assert(String(upper_reach.get("id", "")) == String(upper_h["id"]) and (GameState.flares > 2 or GameState.charges > pre_charges or GameState.insight > pre_insight), "Reaching upper tier unlocks and loots elevated reward pickup")
@@ -362,7 +362,7 @@ func _run_all() -> void:
 	GameState.player_x = cw_mid_x
 	GameState.player_y = cw_y
 	GameState.player_grounded = true
-	var dropped := main.trigger_drop_through()
+	var dropped := main.player.trigger_drop_through()
 	for _i in range(28):
 		main._process(0.04)
 	_assert(dropped and GameState.player_grounded and absf(GameState.player_y) < 0.02, "One-way platform drop-through descends cleanly through catwalk to ground floor")
@@ -383,7 +383,7 @@ func _run_all() -> void:
 	GameState.player_dir = 1
 	GameState.player_grounded = true
 	var prev_mantles := GameState.mantles_performed
-	var jumped_for_mantle := main.trigger_jump()
+	var jumped_for_mantle := main.player.trigger_jump()
 	for _i in range(30):
 		main._process(0.035)
 	_assert(jumped_for_mantle and GameState.mantles_performed > prev_mantles and GameState.player_grounded and absf(GameState.player_y - lip_y) < 0.04 and GameState.player_x > lip_x, "Jumping near an elevated ledge with the Ice Pick hooks in and mantles Dyer smoothly onto the top surface")
@@ -396,7 +396,7 @@ func _run_all() -> void:
 	GameState.player_y = 0.0
 	GameState.player_grounded = true
 	GameState.player_dir = 1
-	var slid_into_tunnel := main.trigger_slide()
+	var slid_into_tunnel := main.player.trigger_slide()
 	for _i in range(8):
 		main._process(0.035)
 	_assert(slid_into_tunnel and GameState.in_low_tunnel and GameState.player_x > tun_x0 + 0.1, "Crouch-slide carries Dyer smoothly underneath low basalt arch culvert")
@@ -411,7 +411,7 @@ func _run_all() -> void:
 		main.actors.elder_node["retreat"] = 0.0
 		main.actors.elder_node["drone_cd"] = 0.0
 		var san_pre_tunnel := GameState.sanity
-		main._update_creatures(0.05)
+		main.predators._update_creatures(0.05)
 		_assert(float(main.actors.elder_node["alert"]) == 0.0 and GameState.sanity == san_pre_tunnel, "Low arch culvert conceals Dyer from Elder Thing sightline even with headlamp on")
 
 	# 13. Aimable Flare Throwing onto Upper Tiers + Dotted Chalk Trajectory + Persistent Scorch Marks
@@ -421,11 +421,11 @@ func _run_all() -> void:
 	GameState.player_grounded = true
 	GameState.flares = 3
 	main.actors.scorch_marks.clear()
-	var aim_started := main.begin_aim("flare")
-	main.aim_toward_world(cw_mid_x, cw_y + 0.14)
-	var arc_info := main.simulate_aim_arc()
+	var aim_started := main.player.begin_aim("flare")
+	main.player.aim_toward_world(cw_mid_x, cw_y + 0.14)
+	var arc_info := main.player.simulate_aim_arc()
 	_assert(aim_started and GameState.aim_active and String(arc_info.get("hit_platform", "")) != "" and (arc_info["points"] as PackedVector2Array).size() >= 6, "Holding [F] projects chalk ballistic parabola predicting upper-tier platform landing")
-	var thrown_ok := main.release_aimed_throw()
+	var thrown_ok := main.player.release_aimed_throw()
 	for _i in range(42):
 		main._process(0.035)
 	_assert(thrown_ok and (not GameState.aim_active) and main.actors.flares.size() > 0 and bool(main.actors.flares[0]["stuck"]) and float(main.actors.flares[0]["y"]) > 2.0, "Releasing aimed flare lobs it onto the elevated upper platform (y > 2.0m)")
@@ -458,16 +458,16 @@ func _run_all() -> void:
 	GameState.player_x = 12.0
 	GameState.player_dir = 1
 	GameState.player_vx = 6.0
-	var slide_ok := main.trigger_slide()
+	var slide_ok := main.player.trigger_slide()
 	_assert(slide_ok and GameState.slide_timer > 0.0 and GameState.player_vx >= 8.5, "Crouch-slide launches Dyer into low momentum slide")
 
-	var jump_ok := main.trigger_jump()
+	var jump_ok := main.player.trigger_jump()
 	main._process(0.05)
 	main._process(0.05)
 	_assert(jump_ok and not GameState.player_grounded and GameState.player_y > 0.5, "Slide-jump launches Dyer into dynamic airborne arc")
 
 	GameState.dash_cd = 0.0
-	main._trigger_dash()
+	main.player._trigger_dash()
 	_assert(GameState.air_dash_used and GameState.dash_timer > 0.0 and absf(GameState.player_vx) >= 14.0, "Midair dash boosts Dyer forward and flags air_dash_used until landing")
 
 	var cr0: Dictionary = GameState.crevasses[0]
@@ -476,7 +476,7 @@ func _run_all() -> void:
 	GameState.player_y = 0.9
 	GameState.dash_timer = 0.0
 	var heat_pre_vault := GameState.heat
-	main._update_weather_and_hazards(0.05, GameState.get_current_zone(), false, true)
+	main.hazards._update_weather_and_hazards(0.05, GameState.get_current_zone(), false, true)
 	_assert(GameState.heat >= heat_pre_vault - 0.1, "Airborne jump clears cracked glacial crevasse safely")
 
 	for _i in range(30):
@@ -493,7 +493,7 @@ func _run_all() -> void:
 			mural_h = h
 			break
 	_assert(not mural_h.is_empty(), "Chapter I includes undecoded Elder mural hotspot")
-	main.interact(mural_h)
+	main.interactions.interact(mural_h)
 	_assert(GameState.mural_rubbing_open and GameState.is_menu_paused(), "Interacting with undecoded mural opens charcoal rubbing slate and pauses threats")
 
 	main.modals.sweep_mural_charcoal()
@@ -543,7 +543,7 @@ func _run_all() -> void:
 	GameState.shoggoth_lash_active = 0.0
 	GameState.catwalk_linger_timer = 1.65
 	GameState.echo = 80.0
-	main._update_shoggoth(0.05, true)
+	main.predators._update_shoggoth(0.05, true)
 	main.actors.sync_visuals(0.05, false)
 	_assert(GameState.shoggoth_lash_windup > 0.0 and main.actors.shoggoth_lash_reticle != null and main.actors.shoggoth_lash_reticle.visible, "Lingering on elevated catwalk above hunting Shoggoth triggers telegraphed CATWALK_LASH & reticle")
 
@@ -551,7 +551,7 @@ func _run_all() -> void:
 	GameState.swing_cd = 0.0
 	GameState.shoggoth_lash_x = GameState.player_x + 1.2
 	GameState.shoggoth_lash_y = cw_y
-	main._swing_pick()
+	main.tools._swing_pick()
 	_assert(GameState.shoggoth_lash_windup == 0.0 and GameState.shoggoth_state == "STUNNED" and GameState.kills > kills_pre_lash, "Swinging Ice Pick on catwalk severs vertical Shoggoth lash pseudopod and stuns Shoggoth")
 
 	# 18. Articulated Flying Elder Thing Pursuit & Emergent Predator-vs-Predator Clash
@@ -565,7 +565,7 @@ func _run_all() -> void:
 		GameState.hidden_full = false
 		GameState.in_low_tunnel = false
 		for _i in range(18):
-			main._update_creatures(0.05)
+			main.predators._update_creatures(0.05)
 		_assert(float(et_ref["y"]) > 0.8, "Awakened Elder Thing beats wings and ascends toward upper galleries when Dyer climbs")
 
 		var ins_pre_clash := GameState.insight
@@ -575,7 +575,7 @@ func _run_all() -> void:
 		et_ref["x"] = (float(et_ref["min_x"]) + float(et_ref["max_x"])) * 0.5
 		GameState.player_x = maxf(GameState.ruins_start_x + 4.0, float(et_ref["x"]) - 5.0)
 		GameState.shoggoth_x = float(et_ref["x"]) + 1.4
-		main._update_creatures(0.05)
+		main.predators._update_creatures(0.05)
 		_assert(GameState.creature_clashes > clashes_pre and GameState.shoggoth_state == "STUNNED" and GameState.shoggoth_stun >= 4.5 and GameState.insight >= ins_pre_clash + 11.5, "Crossing Elder Thing & Shoggoth triggers emergent Predator Clash, stunning Shoggoth & awarding Insight")
 
 	# 19. Diegetic Surface-Material Acoustics & Viscous Shoggoth Tar Detection
@@ -583,16 +583,16 @@ func _run_all() -> void:
 	GameState.player_y = 0.0
 	GameState.player_grounded = true
 	main.actors.shoggoth_trails.clear()
-	_assert(main.detect_surface_material(false, false) == "snow", "Outdoor camp/glacier detects 'snow' surface acoustics")
+	_assert(main.player.detect_surface_material(false, false) == "snow", "Outdoor camp/glacier detects 'snow' surface acoustics")
 	GameState.player_x = float(GameState.crevasses[0]["x"])
-	_assert(main.detect_surface_material(false, false) == "ice", "Glacial crevasse bridge detects 'ice' surface acoustics")
+	_assert(main.player.detect_surface_material(false, false) == "ice", "Glacial crevasse bridge detects 'ice' surface acoustics")
 	GameState.player_x = cw_mid_x
 	GameState.player_y = cw_y
-	_assert(main.detect_surface_material(true, false) == "catwalk", "Elevated basalt platform detects hollow 'catwalk' acoustics")
+	_assert(main.player.detect_surface_material(true, false) == "catwalk", "Elevated basalt platform detects hollow 'catwalk' acoustics")
 	GameState.player_y = 0.0
-	_assert(main.detect_surface_material(true, false) == "basalt", "Ruins ground floor detects 'basalt' stone acoustics")
+	_assert(main.player.detect_surface_material(true, false) == "basalt", "Ruins ground floor detects 'basalt' stone acoustics")
 	main.actors.shoggoth_trails.append({"x": cw_mid_x, "life": 4.0, "max_life": 5.0})
-	_assert(main.detect_surface_material(true, false) == "tar", "Stepping onto Shoggoth slime trail detects viscous 'tar' drag surface")
+	_assert(main.player.detect_surface_material(true, false) == "tar", "Stepping onto Shoggoth slime trail detects viscous 'tar' drag surface")
 	main.actors.shoggoth_trails.clear()
 
 	# 20. 1931 Folding Bellows Flash Camera ([V]): Rig, Predator Stun, Plate Exposure & Journal Gallery
@@ -605,7 +605,7 @@ func _run_all() -> void:
 	GameState.shoggoth_x = GameState.player_x + 4.2
 	GameState.shoggoth_stun = 0.0
 	GameState.shoggoth_windup = 0.55
-	var snap_res: Dictionary = main.trigger_camera_flash()
+	var snap_res: Dictionary = main.tools.trigger_camera_flash()
 	_assert(bool(snap_res.get("fired", false)) and bool(snap_res.get("stunned_shoggoth", false)) and GameState.shoggoth_windup == 0.0 and GameState.shoggoth_state == "STUNNED" and String(snap_res.get("plate_id", "")) != "", "Firing 1931 Flash Camera cancels Shoggoth coil, flash-stuns predator, and exposes Photographic Plate")
 	var arch_plates: Array = GameState.load_archive().get("plates", [])
 	main.modals.toggle_journal(true)
@@ -622,21 +622,21 @@ func _run_all() -> void:
 	GameState.flashbulbs = 1
 	GameState.has_pickaxe = true
 	GameState.pick_tempered = false
-	var c_therm := main.craft_workbench_item("thermite")
-	var c_bulbs := main.craft_workbench_item("flashbulbs")
-	var c_chg := main.craft_workbench_item("charge")
-	var c_temp := main.craft_workbench_item("temper_pick")
+	var c_therm := main.tools.craft_workbench_item("thermite")
+	var c_bulbs := main.tools.craft_workbench_item("flashbulbs")
+	var c_chg := main.tools.craft_workbench_item("charge")
+	var c_temp := main.tools.craft_workbench_item("temper_pick")
 	_assert(c_therm and GameState.thermite_flares == 1 and c_bulbs and GameState.flashbulbs == 3 and c_chg and GameState.charges == 1 and c_temp and GameState.pick_tempered, "Field Workbench crafts Thermite Flare, recharges Flashbulbs, rigs Blasting Charge, and tempers Ice Pick")
 
-	main.begin_aim("flare")
-	main.release_aimed_throw()
+	main.player.begin_aim("flare")
+	main.player.release_aimed_throw()
 	_assert(GameState.thermite_flares == 0 and main.actors.flares.size() > 0 and bool(main.actors.flares[main.actors.flares.size() - 1].get("thermite", false)), "Throwing flare with Thermite stock launches long-burn cyan-white warming Thermite Flare")
 
 	GameState.ice_walls.append({"x": GameState.player_x + 1.4, "hp": 2.0})
 	var iw_count_pre := GameState.ice_walls.size()
 	GameState.swing_cd = 0.0
 	GameState.player_dir = 1
-	main._swing_pick()
+	main.tools._swing_pick()
 	_assert(GameState.ice_walls.size() == iw_count_pre - 1, "Tempered Ice Pick deals 2.2x breach damage and shatters a 2-HP glacial wall in one strike")
 
 	# 22. Expedition Mutators, Daily Polar Dispatch, Rebindable Controls & Ink Outline Weight Slider
@@ -691,7 +691,7 @@ func _run_regressions(main: MainGame) -> void:
 			beacon_hs.append(h)
 	for h in beacon_hs:
 		GameState.player_x = float(h["x"])
-		main.interact(h)
+		main.interactions.interact(h)
 	_assert(GameState.dialogue_open and main.modals.has_choices() and not GameState.ended, "Lighting all 3 beacons at 95%+ Insight offers the Stand Watch / Chapter III choice")
 	main._unhandled_input(_press("ui_cancel"))
 	_assert(not GameState.dialogue_open and not GameState.ended and GameState.chapter == 2, "Esc dismisses the all-beacons choice without ending the run")
@@ -699,7 +699,7 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.player_y = 0.0
 	var near_b := GameState.get_nearest_hotspot(2.9)
 	_assert(String(near_b.get("kind", "")) == "beacon", "Lit beacons stay usable once all three are lit")
-	main.interact(near_b)
+	main.interactions.interact(near_b)
 	_assert(GameState.dialogue_open and main.modals.has_choices(), "Using a beacon again reopens the dismissed all-beacons choice")
 	main.modals.select_log_choice(1)
 	_assert(GameState.chapter == 3 and not GameState.ended, "Reopened choice still ascends to Chapter III: The Violet Rim")
@@ -714,9 +714,9 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.has_pickaxe = true
 	for h in GameState.hotspots.duplicate():
 		if h.get("kind", "") == "mural":
-			main._complete_mural_decode(h)
+			main.interactions._complete_mural_decode(h)
 			main.modals.close_log()
-	main._on_catalog_specimen(0.0)
+	main.interactions._on_catalog_specimen(0.0)
 	GameState.player_x = GameState.stove_x
 	_assert(GameState.sanity <= 0.0 and not GameState.ended, "Shattered Mind run reaches 0% Sanity from murals and the specimen")
 	main._process(0.02)
@@ -751,7 +751,7 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.player_x = float(bench_h["x"])
 	GameState.heat = 10.0
 	for _i in range(5):
-		main.interact(bench_h)
+		main.interactions.interact(bench_h)
 		main.modals.close_log()
 	_assert(absf(GameState.heat - 28.0) < 0.01, "Field workbench gives +18 Heat once, not on every use")
 
@@ -763,12 +763,12 @@ func _run_regressions(main: MainGame) -> void:
 			break
 	GameState.player_x = GameState.gate_x
 	GameState.has_specimen_notes = true
-	main.interact(gate_r)
+	main.interactions.interact(gate_r)
 	var opened_specimen_only := GameState.star_lock_open
 	main.modals.close_star_lock()
 	main.modals.close_log()
 	GameState.murals_decoded["mural_1"] = true
-	main.interact(gate_r)
+	main.interactions.interact(gate_r)
 	_assert(not opened_specimen_only and GameState.star_lock_open, "Star lock needs the specimen + 1 mural (specimen alone is not enough)")
 	main.modals.close_star_lock()
 

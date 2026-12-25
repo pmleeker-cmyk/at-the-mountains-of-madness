@@ -1,0 +1,405 @@
+class_name Interactions
+extends RefCounted
+## Everything the Interact key does: stove, workbenches, crates, murals, the
+## specimen, the gate and its star lock, beacons, pylons and levers.
+##
+## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
+
+var game: MainGame
+var actors: Actors3D:
+	get:
+		return game.actors
+var hud: HudUI:
+	get:
+		return game.hud
+var modals: ModalsUI:
+	get:
+		return game.modals
+var world_builder: WorldBuilder3D:
+	get:
+		return game.world_builder
+
+
+func _init(main_game: MainGame) -> void:
+	game = main_game
+
+
+func _update_field_observations() -> void:
+	if GameState.callout_cd > 0.0 or GameState.hidden_full:
+		return
+	for h in GameState.hotspots:
+		var kind: String = h.get("kind", "")
+		if kind in ["flask", "charge", "crate", "bulkhead_lever"] and not GameState.crates_looted.has(h["id"]) and not GameState.spotted_caches.has(h["id"]):
+			var d := absf(float(h["x"]) - GameState.player_x)
+			if d < 7.8 and d > 2.4:
+				GameState.spotted_caches[h["id"]] = true
+				GameState.callout_cd = 8.0
+				var msg := "A brass counterweight lever ahead—could drop that bulkhead behind me." if kind == "bulkhead_lever" else ("Blasting charge resting by the masonry." if kind == "charge" else ("Kerosene flask left along the wall." if kind == "flask" else "Abandoned Miskatonic crate ahead."))
+				GameState.field_thought.emit(msg, 2.8)
+				break
+
+
+func _on_workbench_craft(recipe: String, title: String, is_stove: bool) -> void:
+	game.tools.craft_workbench_item(recipe)
+	_open_workbench_modal(title, is_stove)
+
+
+func _open_workbench_modal(title: String, is_stove: bool) -> void:
+	var pick_status := "TEMPERED (2x breach & wider mantle)" if GameState.pick_tempered else ("Ready to temper" if GameState.has_pickaxe else "Not yet recovered")
+	var intro := "Warm kerosene heat restores core temperature and tops up your headlamp battery. Checkpoint saved.\n\n" if is_stove else "A 1931 Miskatonic field vice, brass blowtorch, and reagent tin allow on-site expedition tinkering.\n\n"
+	var inv := "Stock: %d Flares · %d Thermite · %d Flasks · %d Charges · %d Flashbulbs · %d%% Battery\nIce Pick: %s" % [
+		GameState.flares,
+		GameState.thermite_flares,
+		GameState.flasks,
+		GameState.charges,
+		GameState.flashbulbs,
+		roundi(GameState.battery),
+		pick_status,
+	]
+	var choices: Array = []
+	if GameState.flares >= 1 and GameState.flasks >= 1 and GameState.thermite_flares < 4:
+		choices.append({
+			"label": "Bind Cyan-White Thermite Flare (1 Flare + 1 Flask -> +1 Long-Burn Warming Flare)",
+			"action": _on_workbench_craft.bind("thermite", title, is_stove),
+		})
+	if GameState.battery >= 20.0 and GameState.flashbulbs < 8:
+		choices.append({
+			"label": "Charge Magnesium Flashbulbs (-15% Battery -> +2 Camera Flashbulbs [V])",
+			"action": _on_workbench_craft.bind("flashbulbs", title, is_stove),
+		})
+	if GameState.flares >= 1 and GameState.flasks >= 1:
+		choices.append({
+			"label": "Rig Improvised Blasting Charge (1 Flare + 1 Flask -> +1 Charge [C])",
+			"action": _on_workbench_craft.bind("charge", title, is_stove),
+		})
+	if GameState.has_pickaxe and not GameState.pick_tempered and GameState.flasks >= 1:
+		choices.append({
+			"label": "Temper & Sharpen Ice Pick (1 Flask -> 2x Ice Breach & Wider Mantle Reach)",
+			"action": _on_workbench_craft.bind("temper_pick", title, is_stove),
+		})
+	choices.append({"label": "Step Away from Workbench", "subtle": true, "action": modals.close_log})
+	var tag := "Heat 100% · Battery +40% · Saved" if is_stove else "1931 Field Tinkering"
+	modals.open_log(title, intro + inv, tag, choices)
+
+
+func interact(h: Dictionary) -> void:
+	if h.is_empty() or GameState.is_menu_paused() or GameState.ended:
+		return
+	var hid: String = h["id"]
+	var kind: String = h.get("kind", "")
+
+	match kind:
+		"stove":
+			GameState.heat = 100.0
+			GameState.battery = minf(100.0, GameState.battery + 40.0)
+			GameState.save_run("Lake's Camp Stove")
+			AudioEngine.play_sfx("flask")
+			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT · SAVED", Color(0.72, 0.52, 0.24))
+			hud.refresh()
+			_open_workbench_modal("LAKE'S CAMP · STOVE & WORKBENCH", true)
+		"workbench":
+			# Each field workbench's blowtorch warms Dyer once; the camp stove is the only unlimited heat.
+			if not GameState.crates_looted.has(hid):
+				GameState.crates_looted[hid] = true
+				GameState.heat = minf(100.0, GameState.heat + 18.0)
+				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+18 HEAT", Color(0.72, 0.52, 0.24))
+			GameState.save_run(String(h.get("label", "Field Workbench")))
+			AudioEngine.play_sfx("brass")
+			hud.refresh()
+			_open_workbench_modal(String(h.get("label", "FIELD WORKBENCH")).to_upper(), false)
+		"flask":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.flasks += 1
+			AudioEngine.play_sfx("flask")
+			GameState.float_text_requested.emit(float(h["x"]), 2.0, "+1 KEROSENE FLASK [Q]", Color(0.95, 0.72, 0.36))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"charge":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.charges += 1
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), 2.0, "+1 BLASTING CHARGE [C]", Color(1.0, 0.54, 0.45))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"upper_flare":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.flares = mini(5, GameState.flares + 2)
+			GameState.insight = minf(100.0, GameState.insight + 6.0)
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.2)) + 1.25, "+2 FLARES · +6 INS", Color(0.95, 0.41, 0.33))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"upper_charge":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.charges += 1
+			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.battery = minf(100.0, GameState.battery + 25.0)
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.3)) + 1.25, "+1 CHARGE [C] · +1 FLARE", Color(1.0, 0.60, 0.41))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"elder_tablet":
+			var t_title: String = String(h.get("title", "STAR-ETCHED BASALT TABLET"))
+			var t_text: String = String(h.get("text", "Incised star-diagrams record elevated five-sided galleries above the shoggoth hauling-pits."))
+			if GameState.crates_looted.has(hid):
+				modals.open_log(t_title, t_text, "Transcribed", [])
+				return
+			GameState.crates_looted[hid] = true
+			GameState.insight = minf(100.0, GameState.insight + 20.0)
+			GameState.flares = mini(5, GameState.flares + 1)
+			AudioEngine.play_sfx("elder")
+			GameState.add_journal_note(hid, "mural", t_title, "+20 Insight", t_text)
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.3)) + 1.35, "+20 INSIGHT · +1 FLARE", Color(0.61, 0.90, 0.93))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log(t_title, "%s\n\n(+20 Insight · +1 Crimson Flare)" % t_text, "Upper Gallery Lore", [])
+		"crate":
+			if GameState.crates_looted.has(hid):
+				modals.open_log(String(h["label"]), "Already emptied.", "", [])
+				return
+			GameState.crates_looted[hid] = true
+			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.battery = minf(100.0, GameState.battery + 30.0)
+			var bonus := "+1 FLARE"
+			if hid == "crate_ridge":
+				GameState.flasks += 1
+				bonus = "+1 FLARE · +1 FLASK [Q]"
+			elif hid == "crate_anom" or hid == "crate_sea":
+				GameState.charges += 1
+				bonus = "+1 FLARE · +1 CHARGE [C]"
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), 2.1, bonus, Color(0.95, 0.41, 0.33))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			if hid == "crate_sea":
+				modals.open_log("MISKATONIC DROP KIT", "Waterproof tin sealed against the warm subterranean spray—dry crimson flares and an intact blasting charge.", bonus, [])
+			elif GameState.logs_read < GameState.LAKE_LOGS.size():
+				var idx := GameState.logs_read
+				GameState.logs_read += 1
+				var note: String = GameState.LAKE_LOGS[idx]
+				GameState.add_journal_note("lake_log_%d" % idx, "note", "RECOVERED FIELD NOTE (%d/4)" % (idx + 1), "Lake", note)
+				modals.open_log("RECOVERED FIELD NOTE", note, bonus, [])
+		"sled":
+			if GameState.has_pickaxe:
+				modals.open_log("WRECKED SLED", "Splintered ash runners half-buried in hard snow.", "", [])
+				return
+			GameState.has_pickaxe = true
+			GameState.charges += 1
+			AudioEngine.play_sfx("hit")
+			GameState.float_text_requested.emit(float(h["x"]), 2.2, "ICE PICK · +1 CHARGE", Color(0.87, 0.89, 0.87))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Press [V] to fire your 1931 Flash Camera, or hold [F] / [C] to aim throws.", "Ice Pick + Mantle + Charge", [])
+		"specimen":
+			if GameState.has_specimen_notes:
+				modals.open_log("ELDER SPECIMEN", "Already cataloged in your Field Journal.", "", [])
+				return
+			modals.open_log("THAWED ELDER SPECIMEN", "Six-foot radial organism with five ridged wings. Studying its nerves reveals the gate's locking symmetry.", "", [
+				{"label": "Catalog Anatomy (+25 Insight, -8 San)", "danger": true, "action": _on_catalog_specimen.bind(float(h["x"]))},
+				{"label": "Leave it covered", "subtle": true, "action": modals.close_log},
+			])
+		"mural":
+			var m_idx: int = int(h["mural_idx"])
+			var romans := ["I", "II", "III"]
+			var rom: String = romans[m_idx] if m_idx < 3 else "I"
+			var lore: Dictionary = h["lore"]
+			var glyph: String = String(h["glyph"])
+			if GameState.murals_decoded.has(hid):
+				modals.open_log(String(h["label"]), "%s\n\n[DECODED · SEAL %s: %s]" % [lore["text"], rom, glyph], "", [])
+				return
+			if not GameState.has_pickaxe:
+				modals.open_log(String(h["label"]), "Frozen behind thick frost. Recover the Ice Pick from the wrecked sled first.", "", [])
+				return
+			modals.open_mural_rubbing(h, _complete_mural_decode.bind(h))
+		"gate":
+			if GameState.escape_active:
+				return
+			var murals_n := GameState.murals_decoded.size()
+			if murals_n < 2 and not (GameState.has_specimen_notes and murals_n >= 1):
+				modals.open_log("FIVE-POINTED GATE", "Decode at least 2 murals (or catalog the Elder Specimen + 1 mural) to understand the star lock.", "", [])
+				return
+			if not GameState.gate_unlocked:
+				_open_star_lock_dial()
+			else:
+				_open_gate_decision()
+		"beacon":
+			var b_idx: int = int(h["beacon_idx"])
+			if b_idx < 0 or b_idx >= GameState.beacons.size():
+				return
+			if bool(GameState.beacons[b_idx]["lit"]):
+				if GameState.all_beacons_lit():
+					_open_beacon_decision()
+				return
+			GameState.beacons[b_idx]["lit"] = true
+			GameState.hit_stop = 0.04
+			GameState.insight = minf(100.0, GameState.insight + 15.0)
+			GameState.sanity = minf(100.0, GameState.sanity + 10.0)
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.8)
+			AudioEngine.play_sfx("beacon")
+			world_builder.refresh_prop_visuals()
+			var lit_count := 0
+			for b in GameState.beacons:
+				if b["lit"]:
+					lit_count += 1
+			GameState.float_text_requested.emit(float(h["x"]), 3.0, "BEACON %d/3 LIT" % lit_count, Color(0.61, 0.90, 0.93))
+			if lit_count >= 3:
+				_open_beacon_decision()
+			else:
+				GameState.shoggoth_flash = 2.6
+				AudioEngine.play_tekeli_li("swarm", 0.9, GameState.shoggoth_x - GameState.player_x)
+				var rem := 3 - lit_count
+				GameState.field_thought.emit("%d beacon%s left—the Shoggoth is surging faster!" % [rem, "" if rem == 1 else "s"], 2.8)
+			hud.refresh()
+		"pylon":
+			var p_idx: int = int(h.get("pylon_idx", -1))
+			if p_idx < 0 or p_idx >= GameState.survey_pylons.size() or bool(GameState.survey_pylons[p_idx]["attuned"]):
+				return
+			GameState.survey_pylons[p_idx]["attuned"] = true
+			GameState.hit_stop = 0.04
+			GameState.insight = minf(100.0, GameState.insight + 10.0)
+			GameState.sanity = minf(100.0, GameState.sanity + 10.0)
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.6)
+			GameState.shoggoth_lash_windup = 0.0
+			GameState.shoggoth_lash_active = 0.0
+			GameState.mirage_flash = 1.0
+			AudioEngine.play_sfx("beacon")
+			AudioEngine.play_sfx("mirage_thunder", -6.0)
+			world_builder.refresh_prop_visuals()
+			var att_count := 0
+			for p in GameState.survey_pylons:
+				if bool(p["attuned"]):
+					att_count += 1
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 2.8, "ASTRAL PYLON %d/3" % att_count, Color(0.78, 0.56, 1.0))
+			if att_count >= 3:
+				_on_beacon_ending_insight()
+			else:
+				GameState.shoggoth_flash = 2.6
+				var rem_p := 3 - att_count
+				GameState.field_thought.emit("%d Astral Pylon%s remaining along the shattered sky-bridges!" % [rem_p, "" if rem_p == 1 else "s"], 2.8)
+			hud.refresh()
+		"bulkhead_lever":
+			var bh_idx: int = int(h.get("bulkhead_idx", -1))
+			if bh_idx < 0 or bh_idx >= GameState.bulkheads.size():
+				return
+			var bh: Dictionary = GameState.bulkheads[bh_idx]
+			if bool(bh["closed"]) or bool(bh["broken"]):
+				return
+			bh["closed"] = true
+			bh["timer"] = 11.0
+			bh["hp"] = 3.0
+			GameState.bulkheads_sealed += 1
+			AudioEngine.play_sfx("stone")
+			GameState.shake = maxf(GameState.shake, 0.42)
+			GameState.emit_echo(float(bh["x"]), 10.0, 6.5)
+			actors.spawn_debris(float(bh["x"]), 0.6, Color(0.14, 0.17, 0.20), 8)
+			GameState.float_text_requested.emit(float(bh["x"]), 2.6, "BULKHEAD SEALED (11S)", Color(0.95, 0.72, 0.36))
+			if GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 4.5
+				GameState.field_thought.emit("That basalt slab won't hold it forever—keep moving!", 2.6)
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+
+
+func _complete_mural_decode(h: Dictionary) -> void:
+	var hid: String = String(h["id"])
+	if GameState.murals_decoded.has(hid):
+		return
+	var m_idx: int = int(h["mural_idx"])
+	var romans := ["I", "II", "III"]
+	var rom: String = romans[m_idx] if m_idx < 3 else "I"
+	var lore: Dictionary = h["lore"]
+	var glyph: String = String(h["glyph"])
+	GameState.murals_decoded[hid] = true
+	GameState.known_glyphs[m_idx] = glyph
+	GameState.insight = minf(100.0, GameState.insight + 28.0)
+	GameState.sanity = maxf(0.0, GameState.sanity - 10.0)
+	AudioEngine.play_sfx("hit")
+	GameState.emit_echo(float(h["x"]), 18.0, 8.0)
+	GameState.shake = 0.4
+	GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAL %s: %s" % [rom, glyph], Color(0.61, 0.90, 0.93))
+	GameState.add_journal_note(hid, "mural", String(h["label"]), "Seal %s: %s" % [rom, glyph], String(lore["text"]))
+	GameState.save_run("Mural %s (%s)" % [rom, glyph])
+	world_builder.refresh_prop_visuals()
+	hud.refresh()
+	modals.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s · Saved" % [GameState.murals_decoded.size(), rom, glyph], [])
+
+
+func _on_catalog_specimen(wx: float) -> void:
+	GameState.has_specimen_notes = true
+	GameState.insight = minf(100.0, GameState.insight + 25.0)
+	GameState.sanity = maxf(0.0, GameState.sanity - 8.0)
+	AudioEngine.play_sfx("elder")
+	GameState.add_journal_note("specimen_notes", "mural", "ELDER THING ANATOMY", "+25 Insight", "Five-fold radial symmetry—tough leathery barrel torso, prismatic cilia, and star-headed sensory stalks. Its nervous geometry mirrors the five-pointed gate.")
+	world_builder.refresh_prop_visuals()
+	hud.refresh()
+	modals.close_log()
+	GameState.float_text_requested.emit(wx, 2.2, "+25 INS", Color(0.87, 0.89, 0.87))
+
+
+func _open_beacon_decision() -> void:
+	# All three beacons lit. If this choice is dismissed with Esc, using any
+	# beacon again brings it back.
+	if GameState.insight >= 95.0:
+		modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, an ancient western stair rises above the cavern toward the Violet Rim.", "Chapter III Unlocked", [
+			{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
+			{"label": "Ascend the Western Stair to the Violet Rim (Chapter III)", "danger": true, "action": _on_ascend_violet_rim},
+		])
+	else:
+		_on_beacon_ending_watch()
+
+
+func _on_beacon_ending_watch() -> void:
+	modals.close_log()
+	GameState.trigger_ending("sea_true", "LIGHT ON THE ABYSS", "All three ancient Elder Beacons flare across the subterranean sea, burning back the surging Shoggoth beneath a canopy of cyan light. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+
+
+func _on_ascend_violet_rim() -> void:
+	modals.close_log()
+	GameState.enter_violet_rim()
+
+
+func _on_beacon_ending_insight() -> void:
+	modals.close_log()
+	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "From the shattered Violet Summit, all three Astral Survey Pylons lock onto the forbidden western horizon. Through forks of violet lightning towers a cyclopean range older and blacker than Earth itself. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+
+
+func _on_gate_seal() -> void:
+	modals.close_log()
+	GameState.start_climax("seal")
+
+
+func _on_gate_open() -> void:
+	modals.close_log()
+	GameState.start_climax("open")
+
+
+func _open_gate_decision() -> void:
+	modals.open_log("FIVE-POINTED GATE", "The basalt star-wheels grind into alignment. Piping surges up from the abyss behind you:", "Final Decision", [
+		{"label": "Seal the Gate & Flee to Camp (Escape Chase)", "action": _on_gate_seal},
+		{"label": "Unseal the Gate & Descend (Chapter II)", "danger": true, "action": _on_gate_open},
+		{"label": "Step Back", "subtle": true, "action": modals.close_log},
+	])
+
+
+func _on_star_lock_aligned() -> void:
+	GameState.gate_unlocked = true
+	GameState.float_text_requested.emit(GameState.gate_x, 2.8, "SEAL ALIGNED", Color(0.61, 0.90, 0.93))
+	_open_gate_decision()
+
+
+func _on_star_lock_force() -> void:
+	GameState.emit_echo(GameState.gate_x, 25.0, 10.5)
+	GameState.gate_unlocked = true
+	_open_gate_decision()
+
+
+func _open_star_lock_dial() -> void:
+	modals.open_star_lock(_on_star_lock_aligned, _on_star_lock_force)
