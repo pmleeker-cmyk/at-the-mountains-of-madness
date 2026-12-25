@@ -65,8 +65,8 @@ const JOY_BUTTON_NAMES := {
 	JOY_BUTTON_BACK: "BACK", JOY_BUTTON_GUIDE: "GUIDE", JOY_BUTTON_START: "START",
 	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
-	JOY_BUTTON_DPAD_UP: "D-UP", JOY_BUTTON_DPAD_DOWN: "D-DOWN",
-	JOY_BUTTON_DPAD_LEFT: "D-LEFT", JOY_BUTTON_DPAD_RIGHT: "D-RIGHT",
+	JOY_BUTTON_DPAD_UP: "D-PAD UP", JOY_BUTTON_DPAD_DOWN: "D-PAD DOWN",
+	JOY_BUTTON_DPAD_LEFT: "D-PAD LEFT", JOY_BUTTON_DPAD_RIGHT: "D-PAD RIGHT",
 }
 const JOY_TRIGGER_BASE := 100
 const JOY_TRIGGER_NAMES := {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}
@@ -558,19 +558,47 @@ func pad_label(action: String) -> String:
 	return "?"
 
 
-## Text as it should be shown: unchanged for keyboard and mouse, and with every
-## key hint such as [E] swapped for its controller button when a controller is in use.
+## The keyboard key an action is on, e.g. "E" or "SPACE".
+func key_label(action: String) -> String:
+	if InputMap.has_action(action):
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventKey:
+				return OS.get_keycode_string(_event_keycode(ev as InputEventKey)).to_upper()
+	return "?"
+
+
+## Text as it should be shown. Key hints such as [E] are swapped for the
+## action's controller button when a controller is in use, and for the player's
+## own key when they have rebound it. Otherwise the text is left as written.
 func key_text(text: String) -> String:
-	if not using_controller or not text.contains("["):
+	if not text.contains("[") or (not using_controller and custom_keybinds.is_empty()):
 		return text
-	for token in KEY_HINT_FIXED.keys():
-		text = text.replace(token, String(KEY_HINT_FIXED[token]))
-	for token in KEY_HINT_ACTIONS.keys():
-		if text.contains(token):
-			var names: Array[String] = []
-			for action in KEY_HINT_ACTIONS[token]:
-				names.append(pad_label(String(action)))
-			text = text.replace(token, "[%s]" % "+".join(names))
+	if using_controller:
+		for token in KEY_HINT_FIXED.keys():
+			text = text.replace(token, String(KEY_HINT_FIXED[token]))
+	# Longest hints first, and each swap is parked behind a placeholder, so a key
+	# that was just written in (say [E] for a rebound Dash) is not swapped again.
+	var tokens: Array = KEY_HINT_ACTIONS.keys()
+	tokens.sort_custom(func(a, b): return String(a).length() > String(b).length())
+	var swapped: Array[String] = []
+	for token in tokens:
+		if not text.contains(token):
+			continue
+		var actions: Array = KEY_HINT_ACTIONS[token]
+		if not using_controller:
+			var rebound := false
+			for action in actions:
+				if custom_keybinds.has(action):
+					rebound = true
+			if not rebound:
+				continue
+		var names: Array[String] = []
+		for action in actions:
+			names.append(pad_label(String(action)) if using_controller else key_label(String(action)))
+		text = text.replace(token, "\u0001%d\u0001" % swapped.size())
+		swapped.append("[%s]" % "+".join(names))
+	for i in range(swapped.size()):
+		text = text.replace("\u0001%d\u0001" % i, swapped[i])
 	return text
 
 
