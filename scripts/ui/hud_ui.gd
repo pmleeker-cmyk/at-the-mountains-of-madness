@@ -669,6 +669,9 @@ class _SurveyorStrip extends Control:
 		for h in GameState.hotspots:
 			var k: String = h.get("kind", "")
 			var hx := float(h["x"]) * inv * w
+			# Brattleboro radio band payoff: amber dot above each unlooted upper-tier cache
+			if GameState.upper_caches_marked and k in ["upper_flare", "upper_charge", "elder_tablet"] and not GameState.crates_looted.has(h["id"]):
+				draw_circle(Vector2(hx, cy - 5.2), 2.2, Color(0.96, 0.78, 0.36, 0.92))
 			if k == "mural":
 				var done := GameState.murals_decoded.has(h["id"])
 				var pts := PackedVector2Array([Vector2(hx, cy - 4.0), Vector2(hx + 3.5, cy), Vector2(hx, cy + 4.0), Vector2(hx - 3.5, cy)])

@@ -74,6 +74,13 @@ const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "toggle_journal", "label": "Field Journal"},
 ]
 
+# Extra shortwave bands hidden on the dial, beside Arkham, Lake and the Abyss.
+# Each is found once per run and gives a one-time payoff (see RadioScreen).
+const GHOST_BANDS: Array[String] = ["wilmarth", "devils_reef", "u29", "aurora", "yith_1935"]
+const RADIO_DIAL_MIN := 88.0
+const RADIO_DIAL_MAX := 108.0
+const RADIO_BAND_GAP := 1.0 # no two bands sit closer than this, so a lock is never ambiguous
+
 const SEAL_GLYPHS := ["STAR", "EYE", "WAVE", "WING", "SPIRE"]
 
 const MURAL_POOL := [
@@ -162,6 +169,8 @@ const RUN_SAVE_FIELDS := {
 	"known_glyphs": {},
 	"gate_unlocked": {},
 	"radio_used": {"fixed_keys": true},
+	"sonar_bonus_sec": {"min": 0.0},
+	"upper_caches_marked": {},
 	# Run statistics
 	"kills": {},
 	"creature_clashes": {},
@@ -286,6 +295,8 @@ var mirage_timer: float = 4.2
 var radio_freqs := {"ship": 94.2, "lake": 99.8, "abyss": 104.6}
 var radio_used := {"ship": false, "lake": false, "abyss": false}
 var sonar_ping_timer: float = 0.0
+var sonar_bonus_sec: float = 0.0 # Devil's Reef band: longer Shoggoth sonar pings
+var upper_caches_marked: bool = false # Brattleboro band: upper-tier caches shown on the surveyor strip
 
 # Solo Professor Dyer kinetic movement, multi-tier platforming, mantling & aimed tools
 var player_x: float = 6.2
@@ -721,8 +732,13 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 		"lake": snappedf(96.4 + rng.randf() * 4.6, 0.2),
 		"abyss": snappedf(102.4 + rng.randf() * 4.8, 0.2),
 	}
-	radio_used = {"ship": false, "lake": false, "abyss": false}
+	_place_ghost_bands()
+	radio_used = {}
+	for band in radio_freqs.keys():
+		radio_used[band] = false
 	sonar_ping_timer = 0.0
+	sonar_bonus_sec = 0.0
+	upper_caches_marked = false
 
 	var middle := ["ridge", "wreck", "specimen", "mural", "mural", "anomaly", "mural"]
 	_shuffle_array(middle, rng)
@@ -1312,6 +1328,35 @@ func enter_violet_rim() -> void:
 	)
 	chapter_entered.emit(3)
 	state_changed.emit()
+
+
+func _place_ghost_bands() -> void:
+	# Drops each ghost band into a free spot on the dial. This uses its own
+	# random stream, so the three core bands and the rest of the world come out
+	# exactly as they did before ghost bands existed.
+	var rng := make_rng(seed_code + "|ghost-bands")
+	for band in GHOST_BANDS:
+		var slots: Array[float] = []
+		var steps := roundi((RADIO_DIAL_MAX - RADIO_DIAL_MIN) / 0.2)
+		for i in range(1, steps):
+			var f := snappedf(RADIO_DIAL_MIN + float(i) * 0.2, 0.2)
+			var free := true
+			for other in radio_freqs.values():
+				if absf(f - float(other)) < RADIO_BAND_GAP - 0.001:
+					free = false
+					break
+			if free:
+				slots.append(f)
+		if not slots.is_empty():
+			radio_freqs[band] = slots[rng.randi_range(0, slots.size() - 1)]
+
+
+func ghost_bands_found() -> int:
+	var n := 0
+	for band in GHOST_BANDS:
+		if bool(radio_used.get(band, false)):
+			n += 1
+	return n
 
 
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
