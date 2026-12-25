@@ -14,6 +14,7 @@ var _next_piping: float = 5.5
 var _next_drip: float = 2.4
 var _next_groan: float = 7.0
 var _next_crackle: float = 0.8
+var _next_rats_scurry: float = 4.2
 var _heartbeat_timer: float = 0.0
 
 
@@ -39,6 +40,7 @@ func _reset_timers() -> void:
 	_next_drip = 2.4
 	_next_groan = 7.0
 	_next_crackle = 0.8
+	_next_rats_scurry = 4.2
 	_heartbeat_timer = 0.0
 
 
@@ -48,7 +50,16 @@ func _on_chapter_entered(_ch: int) -> void:
 	AudioEngine.play_sfx("chapter_chord")
 	modals.show_chapter_card()
 	if GameState.started and not GameState.ended:
-		GameState.save_run("Chapter II: Subterranean Sea")
+		var ck := "Chapter II: Subterranean Sea"
+		if GameState.act_branch == "miskatonic":
+			ck = "Act III: Miskatonic University"
+		elif GameState.act_branch == "u29_trench":
+			ck = "Act II-B: Wreck of U-29"
+		elif GameState.act_branch == "leng_plateau":
+			ck = "Finale: Plateau of Leng"
+		elif GameState.act_branch == "knyan_strata":
+			ck = "K'n-yan Stratum %d" % GameState.endless_stratum
+		GameState.save_run(ck)
 
 
 func _on_state_changed() -> void:
@@ -63,7 +74,10 @@ func start_expedition() -> void:
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_tekeli_li("beckon", 0.65, GameState.shoggoth_x - GameState.player_x)
 	var d_lbl: String = GameState.get_difficulty()["label"]
-	GameState.toast_requested.emit("Seed %s (%s) — recover the Ice Pick & watch for dark alcoves." % [GameState.seed_code, d_lbl], 3.8)
+	if GameState.act_branch == "miskatonic":
+		GameState.toast_requested.emit("Arkham, Autumn 1931 (%s) — seal all 3 Miskatonic Campus Wards!" % d_lbl, 4.0)
+	else:
+		GameState.toast_requested.emit("Seed %s (%s) — recover the Ice Pick & watch for dark alcoves." % [GameState.seed_code, d_lbl], 3.8)
 	hud.refresh()
 
 
@@ -79,8 +93,8 @@ func resume_saved_expedition() -> bool:
 	modals.hide_ending()
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_sfx("paper")
-	var ch_lbl := "Chapter II" if GameState.chapter == 2 else "Chapter I"
-	GameState.toast_requested.emit("Resumed Seed %s · %s (%d/3 decoded)" % [GameState.seed_code, ch_lbl, GameState.murals_decoded.size()], 3.6)
+	var ch_lbl := "Act III: Miskatonic" if GameState.act_branch == "miskatonic" else ("Chapter II" if GameState.chapter == 2 else "Chapter I")
+	GameState.toast_requested.emit("Resumed Seed %s · %s" % [GameState.seed_code, ch_lbl], 3.6)
 	hud.refresh()
 	return true
 
@@ -95,6 +109,7 @@ func save_and_return_to_title() -> void:
 	modals.toggle_radio(false)
 	modals.close_mural_rubbing()
 	modals.close_star_lock()
+	modals.close_mythos_puzzle()
 	modals.close_log()
 	GameState.started = false
 	hud.set_gameplay_visible(false)
@@ -150,7 +165,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.refresh()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if GameState.star_lock_open:
+		if GameState.mythos_puzzle_open:
+			modals.close_mythos_puzzle()
+		elif GameState.star_lock_open:
 			modals.close_star_lock()
 		elif GameState.mural_rubbing_open:
 			modals.close_mural_rubbing()
@@ -164,6 +181,40 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif GameState.aim_active:
 			cancel_aim()
 		get_viewport().set_input_as_handled()
+		return
+
+	# 5 Tactile Procedural Mythos Puzzle controls (Zann Pipe, Gilman Sextant, Yith Scroll, U-29 Hydrophone, Geology Assay)
+	if GameState.mythos_puzzle_open and modals.mythos_puzzles:
+		if event.is_action_pressed("move_left"):
+			modals.mythos_puzzles.adjust_x(-1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_right"):
+			modals.mythos_puzzles.adjust_x(1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("jump"):
+			modals.mythos_puzzles.adjust_y(1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("sneak"):
+			modals.mythos_puzzles.adjust_y(-1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("dash"):
+			modals.mythos_puzzles.trigger_aux_action()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			modals.mythos_puzzles.submit_attempt()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			var pkc: int = event.keycode
+			if pkc >= KEY_1 and pkc <= KEY_5:
+				modals.mythos_puzzles.select_slot(pkc - KEY_1)
+				get_viewport().set_input_as_handled()
+				return
 		return
 
 	# Tactile 3-Ring Concentric Five-Pointed Star-Lock controls
@@ -269,16 +320,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_lamp"):
 		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
+		if not GameState.lamp_on:
+			GameState.uv_mode = false
 		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 		hud.refresh()
+	elif event.is_action_pressed("toggle_uv"):
+		toggle_uv_filter()
+	elif event.is_action_pressed("cycle_flare"):
+		cycle_flare_type()
+	elif event.is_action_pressed("snap_camera"):
+		cancel_aim()
+		trigger_pickman_camera()
+	elif event.is_action_pressed("cycle_gadget"):
+		cycle_field_gadget()
+	elif event.is_action_pressed("use_gadget"):
+		use_field_gadget()
 	elif event.is_action_pressed("jump"):
-		if not GameState.in_low_tunnel:
+		if not try_witch_angle_fold(true) and not GameState.in_low_tunnel:
 			trigger_jump()
 	elif event.is_action_released("jump"):
 		if GameState.player_vy > 3.2:
 			GameState.player_vy *= 0.52
 	elif event.is_action_pressed("sneak"):
-		if GameState.player_grounded and GameState.player_y > 0.15 and absf(GameState.player_vx) < 3.8 and GameState.crouch_tap_timer > 0.0:
+		if try_witch_angle_fold(false):
+			pass
+		elif GameState.player_grounded and GameState.player_y > 0.15 and absf(GameState.player_vx) < 3.8 and GameState.crouch_tap_timer > 0.0:
 			trigger_drop_through()
 		else:
 			GameState.crouch_tap_timer = 0.34
@@ -313,28 +379,27 @@ func _process(delta: float) -> void:
 	GameState.shake = maxf(0.0, GameState.shake - dt * 2.0)
 	GameState.hit_flash = maxf(0.0, GameState.hit_flash - dt * 2.2)
 	GameState.sonar_ping_timer = maxf(0.0, GameState.sonar_ping_timer - dt)
+	GameState.camera_flash_timer = maxf(0.0, GameState.camera_flash_timer - dt)
 
 	if GameState.chapter_transition_timer > 0.0:
 		GameState.chapter_transition_timer = maxf(0.0, GameState.chapter_transition_timer - dt)
 		if GameState.chapter_transition_timer <= 0.0:
 			modals.hide_chapter_card()
 			hud.refresh()
-			if GameState.chapter == 2 and not GameState.ended:
+			if GameState.act_branch == "miskatonic" and not GameState.ended:
+				GameState.field_thought.emit("Miskatonic University is dark—the Museum Trapezohedron has awakened!", 3.8)
+				GameState.toast_requested.emit("ACT III: MISKATONIC UNIVERSITY — Engage all 3 Campus Wards [E]", 4.5)
+			elif GameState.chapter == 2 and not GameState.ended:
 				GameState.field_thought.emit("A warm subterranean ocean... four miles beneath the mountains.", 3.6)
 				GameState.toast_requested.emit("CHAPTER II: THE SUBTERRANEAN SEA — Ignite all 3 Elder Beacons [E]", 4.5)
 				AudioEngine.play_tekeli_li("beckon", 0.85, GameState.shoggoth_x - GameState.player_x)
 
 	var cur_zone := GameState.get_current_zone()
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
-	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
+	var is_sea: bool = String(cur_zone.get("type", "")) in ["sea", "u29_trench"]
 
 	world_builder.update_atmosphere(dt, cur_zone)
-
-	if _post_fx_rect and _post_fx_rect.material is ShaderMaterial:
-		var strain := clampf((65.0 - GameState.sanity) / 55.0, 0.0, 1.0)
-		if GameState.started and GameState.echo > 70.0:
-			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
-		(_post_fx_rect.material as ShaderMaterial).set_shader_parameter("sanity_strain", strain if GameState.started else 0.0)
+	_update_colour_shader_uniforms(dt)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)
@@ -365,6 +430,9 @@ func _process(delta: float) -> void:
 	GameState.jump_buffer = maxf(0.0, GameState.jump_buffer - dt)
 	GameState.drop_through_timer = maxf(0.0, GameState.drop_through_timer - dt)
 	GameState.crouch_tap_timer = maxf(0.0, GameState.crouch_tap_timer - dt)
+	GameState.portal_warp_cd = maxf(0.0, GameState.portal_warp_cd - dt)
+	GameState.thermal_cloak_timer = maxf(0.0, GameState.thermal_cloak_timer - dt)
+	GameState.thumper_scan_timer = maxf(0.0, GameState.thumper_scan_timer - dt)
 
 	var prev_x := GameState.player_x
 	var move_dir := Input.get_axis("move_left", "move_right")
@@ -536,10 +604,12 @@ func _process(delta: float) -> void:
 			AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
 			if _is_snow_surface(in_ruins):
 				actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
+			elif GameState.sanity < 28.0:
+				actors.spawn_phantom_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
 			if not GameState.sneaking and in_ruins:
 				GameState.emit_echo(GameState.player_x, 1.8, 3.2)
 
-	# Glacial ice wall & closed basalt bulkhead player collision (ground floor level; elevated catwalks vault above!)
+	# Glacial ice wall, closed basalt bulkhead, & Eryx refractive ice-glass barrier collision (ground floor; upper catwalks vault over!)
 	if GameState.player_y < 1.95:
 		for iw in GameState.ice_walls:
 			var wx: float = float(iw["x"])
@@ -559,29 +629,332 @@ func _process(delta: float) -> void:
 				if prev_x > bx + 0.75 and GameState.player_x < bx + 0.85:
 					GameState.player_x = bx + 0.85
 					GameState.player_vx = maxf(0.0, GameState.player_vx)
+		for ew in GameState.eryx_walls:
+			if not bool(ew.get("bypassed", false)):
+				var ex: float = float(ew["x"])
+				var bumped := false
+				if prev_x < ex - 0.55 and GameState.player_x > ex - 0.65:
+					GameState.player_x = ex - 0.65
+					GameState.player_vx = minf(0.0, GameState.player_vx)
+					bumped = true
+				elif prev_x > ex + 0.55 and GameState.player_x < ex + 0.65:
+					GameState.player_x = ex + 0.65
+					GameState.player_vx = maxf(0.0, GameState.player_vx)
+					bumped = true
+				if bumped and float(ew.get("revealed", 0.0)) <= 0.1 and not GameState.uv_mode:
+					ew["revealed"] = 2.4
+					AudioEngine.play_sfx("hit", -6.0, 1.35)
+					GameState.float_text_requested.emit(ex, 1.9, "ERYX REFRACTIVE WALL! [U] UV / [X] PICK", Color(0.61, 0.90, 0.93))
 
-	# Alcove stealth check (can slide or crouch cleanly into darkened alcoves on ground floor)
+	# Alcove stealth check (can slide or crouch cleanly into darkened alcoves on ground floor; Ammonia cloak also masks Dyer!)
 	var near_alcove: Dictionary = {}
 	if GameState.player_y < 0.35:
 		for a in GameState.alcoves:
 			if absf(GameState.player_x - float(a["x"])) < 1.65:
 				near_alcove = a
 				break
-	GameState.hidden = (not near_alcove.is_empty()) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
-	GameState.hidden_full = GameState.hidden and ((not GameState.lamp_on) or GameState.battery <= 0.0)
+	GameState.hidden = ((not near_alcove.is_empty()) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)) or GameState.thermal_cloak_timer > 0.0
+	GameState.hidden_full = (GameState.hidden and ((not GameState.lamp_on) or GameState.battery <= 0.0)) or GameState.thermal_cloak_timer > 0.0
 	if GameState.hidden_full or GameState.in_low_tunnel:
 		GameState.echo = maxf(0.0, GameState.echo - 8.5 * dt)
 
 	_update_weather_and_hazards(dt, cur_zone, in_ruins, moving)
+	_update_mythos_zones_and_hazards(dt, cur_zone, in_ruins, moving)
 	_update_field_observations()
 	_update_charges_and_flares(dt)
 	_update_tendrils_and_icicles(dt, cur_zone, in_ruins, is_sea)
 	_update_shoggoth(dt, in_ruins)
 	_update_creatures(dt)
+	_update_mythos_creatures(dt)
 	_update_survival_and_ambience(dt, cur_zone, in_ruins, is_sea)
 
 	actors.sync_visuals(dt, moving)
 	hud.update_dynamic(dt, actors.camera)
+
+
+func _update_colour_shader_uniforms(_dt: float) -> void:
+	if not _post_fx_rect or not (_post_fx_rect.material is ShaderMaterial):
+		return
+	var smat := _post_fx_rect.material as ShaderMaterial
+	var strain := clampf((65.0 - GameState.sanity) / 55.0, 0.0, 1.0)
+	if GameState.started and GameState.echo > 70.0:
+		strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
+	smat.set_shader_parameter("sanity_strain", strain if GameState.started else 0.0)
+
+	# Compute The Colour Out of Space non-noir magenta-chartreuse presence near Aerolite craters & drifting globules
+	var best_d := 999.0
+	var src_x := -999.0
+	var src_y := 1.2
+	for ar in GameState.aerolites:
+		var d := absf(float(ar["x"]) - GameState.player_x)
+		if d < best_d:
+			best_d = d
+			src_x = float(ar["x"])
+			src_y = 1.15
+	for cg in actors.colour_globules:
+		var d_cg := absf(float(cg["x"]) - GameState.player_x)
+		if d_cg < best_d:
+			best_d = d_cg
+			src_x = float(cg["x"])
+			src_y = float(cg["y"])
+
+	var strength := clampf(1.0 - best_d / 13.5, 0.0, 1.0) if (GameState.started and best_d < 13.5) else 0.0
+	GameState.colour_shader_strength = strength
+	GameState.colour_world_x = src_x
+	GameState.colour_world_y = src_y
+	smat.set_shader_parameter("colour_presence", strength)
+	if strength > 0.005 and actors and actors.camera:
+		var vp_size := get_viewport().get_visible_rect().size
+		if vp_size.x > 1.0 and vp_size.y > 1.0:
+			var sp := actors.camera.unproject_position(Vector3(src_x, src_y, 0.0))
+			var uv := Vector2(clampf(sp.x / vp_size.x, 0.05, 0.95), clampf(sp.y / vp_size.y, 0.05, 0.95))
+			smat.set_shader_parameter("colour_uv", uv)
+
+
+func try_witch_angle_fold(going_up: bool) -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused() or GameState.portal_warp_cd > 0.0:
+		return false
+	for wp in GameState.witch_portals:
+		if not bool(wp.get("active", true)):
+			continue
+		var wx: float = float(wp["x"])
+		if absf(GameState.player_x - wx) > 0.88:
+			continue
+		var y_low: float = float(wp.get("y_low", 0.0))
+		var y_high: float = float(wp.get("y_high", 2.34))
+		if going_up and absf(GameState.player_y - y_low) < 0.45:
+			GameState.portal_warp_cd = 0.85
+			GameState.player_x = wx + 0.45
+			GameState.player_y = y_high
+			GameState.player_vy = 0.0
+			GameState.player_grounded = true
+			GameState.sanity = maxf(1.0, GameState.sanity - 2.0)
+			AudioEngine.play_sfx("uv_hum")
+			actors.spawn_debris(wx, y_high + 0.4, Color(0.72, 0.38, 1.0), 6)
+			GameState.float_text_requested.emit(wx, y_high + 1.1, "37° FOLD!", Color(0.74, 0.46, 0.96))
+			return true
+		elif (not going_up) and absf(GameState.player_y - y_high) < 0.45:
+			GameState.portal_warp_cd = 0.85
+			GameState.player_x = wx + 0.45
+			GameState.player_y = y_low
+			GameState.player_vy = 0.0
+			GameState.player_grounded = true
+			GameState.active_platform_id = ""
+			GameState.sanity = maxf(1.0, GameState.sanity - 2.0)
+			AudioEngine.play_sfx("uv_hum")
+			actors.spawn_debris(wx, y_low + 0.5, Color(0.72, 0.38, 1.0), 6)
+			GameState.float_text_requested.emit(wx, y_low + 1.3, "143° FOLD!", Color(0.74, 0.46, 0.96))
+			return true
+	return false
+
+
+func toggle_uv_filter() -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return false
+	if not GameState.has_uv_lens:
+		GameState.toast_requested.emit("Tillinghast UV Quartz Filter not yet recovered.", 2.0)
+		return false
+	if GameState.battery <= 0.0:
+		GameState.toast_requested.emit("Headlamp battery depleted!", 2.0)
+		return false
+	if not GameState.lamp_on:
+		GameState.lamp_on = true
+	GameState.uv_mode = not GameState.uv_mode
+	if not GameState.uv_mode:
+		GameState.uv_continuous_time = 0.0
+	AudioEngine.play_sfx("uv_hum")
+	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "UV BEAM ON (2.4X BAT)" if GameState.uv_mode else "CARBIDE BEAM", Color(0.74, 0.46, 0.96) if GameState.uv_mode else Color(0.91, 0.89, 0.82))
+	hud.refresh()
+	return GameState.uv_mode
+
+
+func cycle_flare_type() -> String:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return GameState.active_flare_kind
+	GameState.active_flare_kind = "ibn_ghazi" if GameState.active_flare_kind == "crimson" else "crimson"
+	AudioEngine.play_sfx("brass", -5.0)
+	var lbl := "IBN-GHAZI SALT FLARE (%d)" % GameState.ibn_flares if GameState.active_flare_kind == "ibn_ghazi" else "CRIMSON FLARE (%d)" % GameState.flares
+	GameState.toast_requested.emit("Active Flare [F]: %s" % lbl, 2.0)
+	hud.refresh()
+	return GameState.active_flare_kind
+
+
+func trigger_pickman_camera() -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return false
+	if not GameState.has_camera:
+		GameState.toast_requested.emit("1931 Folding Plate Camera not yet recovered.", 2.0)
+		return false
+	if GameState.camera_plates <= 0:
+		GameState.toast_requested.emit("No unexposed glass plates remaining!", 2.0)
+		return false
+
+	GameState.camera_plates -= 1
+	GameState.exposed_plates += 1
+	GameState.camera_flash_timer = 0.30
+	GameState.shake = maxf(GameState.shake, 0.38)
+	AudioEngine.play_sfx("camera_flash")
+	GameState.emit_echo(GameState.player_x, 14.0, 8.5)
+
+	# 1. Tactical Magnesium Flash Cone: banishes Haunter, breaks Night-Gaunts, blinds Shoggoth/Mi-Go/Tendrils!
+	if GameState.haunter_manifest > 0.0:
+		GameState.haunter_manifest = 0.0
+		GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.7, "HAUNTER BANISHED!", Color(1.0, 0.92, 0.66))
+
+	var dir := GameState.player_dir
+	for ng in actors.night_gaunt_nodes:
+		if absf(float(ng["x"]) - GameState.player_x) < 8.5:
+			ng["retreat"] = 5.5
+			ng["swooping"] = false
+			GameState.float_text_requested.emit(float(ng["x"]), float(ng["y"]) + 0.6, "FLASH BLINDED!", Color(1.0, 0.92, 0.66))
+
+	for mg in actors.migo_nodes:
+		var mdx := float(mg["x"]) - GameState.player_x
+		if absf(mdx) < 9.0 and (1 if mdx >= 0.0 else -1) == dir:
+			mg["retreat"] = 5.0
+			if not GameState.photographed_ids.has("subj_migo"):
+				GameState.photographed_ids["subj_migo"] = true
+				GameState.insight = minf(100.0, GameState.insight + 8.0)
+
+	for pp in actors.polyp_nodes:
+		var pdx := float(pp["x"]) - GameState.player_x
+		if absf(pdx) < 9.5 and (1 if pdx >= 0.0 else -1) == dir:
+			pp["dusted"] = maxf(float(pp["dusted"]), 5.5)
+			if not GameState.photographed_ids.has("subj_polyp"):
+				GameState.photographed_ids["subj_polyp"] = true
+				GameState.insight = minf(100.0, GameState.insight + 8.0)
+
+	for j in range(actors.tendrils.size() - 1, -1, -1):
+		var tdx := float(actors.tendrils[j]["x"]) - GameState.player_x
+		if absf(tdx) < 5.2 and (1 if tdx >= 0.0 else -1) == dir:
+			(actors.tendrils[j]["node"] as Node3D).queue_free()
+			actors.tendrils.remove_at(j)
+			GameState.kills += 1
+
+	var sdx := GameState.shoggoth_x - GameState.player_x
+	if absf(sdx) < 9.2 and (1 if sdx >= 0.0 else -1) == dir:
+		GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.2)
+		GameState.shoggoth_windup = 0.0
+		GameState.shoggoth_lunging = 0.0
+		GameState.shoggoth_state = "STUNNED"
+		if not GameState.photographed_ids.has("subj_shoggoth"):
+			GameState.photographed_ids["subj_shoggoth"] = true
+			GameState.insight = minf(100.0, GameState.insight + 10.0)
+		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "FLASH STUNNED!", Color(1.0, 0.92, 0.66))
+
+	for ew in GameState.eryx_walls:
+		if absf(float(ew["x"]) - GameState.player_x) < 9.0:
+			ew["revealed"] = maxf(float(ew["revealed"]), 6.0)
+
+	# 2. Archival Photographic Evidence of nearby Murals, Specimens, Beacons, or Star-Spawn
+	var snapped_label := "PLATE EXPOSED (DEVELOP AT STOVE/DARKROOM)"
+	for h in GameState.hotspots:
+		var hk := String(h.get("kind", ""))
+		if hk in ["mural", "specimen", "elder_tablet", "trapezohedron_box", "u29_temple_shrine", "leng_finale", "beacon"]:
+			if absf(float(h["x"]) - GameState.player_x) < 6.5 and not GameState.photographed_ids.has(h["id"]):
+				GameState.photographed_ids[h["id"]] = true
+				GameState.insight = minf(100.0, GameState.insight + 8.0)
+				snapped_label = "EVIDENCE PLATE EXPOSED! (+8 INS)"
+				break
+	if GameState.star_spawn_x > 0.0 and absf(GameState.star_spawn_x - GameState.player_x) < 14.0 and not GameState.photographed_ids.has("star_spawn"):
+		GameState.photographed_ids["star_spawn"] = true
+		GameState.insight = minf(100.0, GameState.insight + 10.0)
+		snapped_label = "STAR-SPAWN PLATE EXPOSED! (+10 INS)"
+
+	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, snapped_label, Color(1.0, 0.92, 0.66))
+	hud.refresh()
+	return true
+
+
+func cycle_field_gadget() -> String:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return GameState.active_gadget
+	var order := ["ammonia", "thumper", "crookes"]
+	var cur_i := maxi(0, order.find(GameState.active_gadget))
+	GameState.active_gadget = String(order[(cur_i + 1) % order.size()])
+	AudioEngine.play_sfx("brass", -5.0)
+	var names := {
+		"ammonia": "Dr. Muñoz Ammonia Ampoule (%d)" % GameState.ammonia_ampoules,
+		"thumper": "Pabodie Geophone Thumper (%d)" % GameState.thumper_spikes,
+		"crookes": "Crookes Cathode-Ray Tube (%s)" % ("READY" if GameState.has_crookes_tube else "UNOWNED"),
+	}
+	GameState.toast_requested.emit("Active Gadget [G]: %s" % names[GameState.active_gadget], 2.2)
+	hud.refresh()
+	return GameState.active_gadget
+
+
+func use_field_gadget() -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return false
+	match GameState.active_gadget:
+		"ammonia":
+			if GameState.ammonia_ampoules <= 0:
+				GameState.toast_requested.emit("No Ammonia Cooling Ampoules left!", 2.0)
+				return false
+			GameState.ammonia_ampoules -= 1
+			GameState.heat = maxf(8.0, GameState.heat - 28.0)
+			GameState.thermal_cloak_timer = 12.0
+			AudioEngine.play_sfx("ammonia_hiss")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "THERMAL CLOAK (12S) · -28 HEAT", Color(0.61, 0.90, 0.93))
+			hud.refresh()
+			return true
+		"thumper":
+			if GameState.thumper_spikes <= 0:
+				GameState.toast_requested.emit("No Pabodie Geophone Thumpers left!", 2.0)
+				return false
+			GameState.thumper_spikes -= 1
+			GameState.thumper_scan_timer = 12.0
+			GameState.sonar_ping_timer = maxf(GameState.sonar_ping_timer, 9.0)
+			actors.spawn_thumper_spike(GameState.player_x, GameState.player_y)
+			AudioEngine.play_sfx("thumper_hit")
+			for ew in GameState.eryx_walls:
+				if absf(float(ew["x"]) - GameState.player_x) < 16.0:
+					ew["revealed"] = maxf(float(ew["revealed"]), 9.0)
+			GameState.shoggoth_investigate_x = GameState.player_x
+			GameState.shoggoth_investigate_timer = 9.0
+			if GameState.shoggoth_state == "STALK":
+				GameState.shoggoth_state = "INVESTIGATE"
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "GEOPHONE PLANTED (DECOY + SCAN)", Color(0.86, 0.75, 0.54))
+			hud.refresh()
+			return true
+		"crookes":
+			if not GameState.has_crookes_tube:
+				GameState.toast_requested.emit("Crookes Cathode-Ray Tube not yet recovered!", 2.0)
+				return false
+			if GameState.battery < 35.0:
+				GameState.toast_requested.emit("Need 35% Battery to fire Crookes Cathode-Ray Tube!", 2.2)
+				return false
+			GameState.battery = maxf(0.0, GameState.battery - 35.0)
+			if GameState.battery <= 0.0:
+				GameState.lamp_on = false
+				GameState.uv_mode = false
+			AudioEngine.play_sfx("crookes_zap")
+			GameState.shake = maxf(GameState.shake, 0.45)
+			GameState.emit_echo(GameState.player_x, 12.0, 7.5)
+			var hits := 0
+			for fp in GameState.fungal_patches:
+				if not bool(fp["purged"]) and absf(float(fp["x"]) - GameState.player_x) < 7.0:
+					fp["purged"] = true
+					hits += 1
+			for pp in actors.polyp_nodes:
+				if absf(float(pp["x"]) - GameState.player_x) < 8.5:
+					pp["stun"] = 5.5
+					pp["dusted"] = 8.0
+					var push_p := 1.0 if float(pp["x"]) >= GameState.player_x else -1.0
+					pp["x"] = clampf(float(pp["x"]) + push_p * 3.5, float(pp["min_x"]), float(pp["max_x"]))
+					hits += 1
+			for b_i in range(GameState.beacons.size()):
+				if not bool(GameState.beacons[b_i]["lit"]) and absf(float(GameState.beacons[b_i]["x"]) - GameState.player_x) < 6.5:
+					for h in GameState.hotspots:
+						if String(h.get("kind", "")) == "beacon" and int(h.get("beacon_idx", -1)) == b_i:
+							interact(h)
+							hits += 1
+							break
+			world_builder.refresh_prop_visuals()
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "CATHODE DISCHARGE! (%d HIT)" % hits if hits > 0 else "CATHODE DISCHARGE!", Color(0.42, 0.96, 1.0))
+			hud.refresh()
+			return true
+	return false
 
 
 func _find_supporting_platform(wx: float, wy: float) -> Dictionary:
@@ -669,10 +1042,26 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 	return false
 
 
+func _resolve_available_flare_kind() -> String:
+	if GameState.active_flare_kind == "ibn_ghazi":
+		if GameState.ibn_flares > 0:
+			return "ibn_ghazi"
+		elif GameState.flares > 0:
+			GameState.active_flare_kind = "crimson"
+			return "crimson"
+	else:
+		if GameState.flares > 0:
+			return "crimson"
+		elif GameState.ibn_flares > 0:
+			GameState.active_flare_kind = "ibn_ghazi"
+			return "ibn_ghazi"
+	return ""
+
+
 func begin_aim(kind: String) -> bool:
 	if not GameState.started or GameState.ended or GameState.is_menu_paused():
 		return false
-	if kind == "flare" and GameState.flares <= 0:
+	if kind == "flare" and _resolve_available_flare_kind() == "":
 		GameState.toast_requested.emit("No flares left!", 2.2)
 		return false
 	if kind == "charge" and GameState.charges <= 0:
@@ -732,13 +1121,17 @@ func release_aimed_throw() -> bool:
 	if absf(vx) > 0.10:
 		GameState.player_dir = 1 if vx >= 0.0 else -1
 	if kind == "flare":
-		if GameState.flares <= 0:
+		var fkind := _resolve_available_flare_kind()
+		if fkind == "":
 			hud.refresh()
 			return false
-		GameState.flares -= 1
+		if fkind == "ibn_ghazi":
+			GameState.ibn_flares -= 1
+		else:
+			GameState.flares -= 1
 		GameState.throw_timer = 0.30
 		var sx := clampf(GameState.player_x + float(GameState.player_dir) * 0.50, 1.2, GameState.world_len - 1.2)
-		actors.spawn_flare(sx, GameState.player_dir, vx, vy, GameState.player_y + 1.35)
+		actors.spawn_flare(sx, GameState.player_dir, vx, vy, GameState.player_y + 1.35, fkind)
 		GameState.shake = maxf(GameState.shake, 0.35)
 		AudioEngine.play_sfx("flare")
 		GameState.emit_echo(GameState.player_x, 12.0, 7.5)
@@ -801,7 +1194,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 	var diff := GameState.get_difficulty()
 
 	# 1. Katabatic Polar Whiteout Gusts (outdoor glacier zones only)
-	if not in_ruins and GameState.chapter == 1 and not GameState.escape_active:
+	if not in_ruins and (GameState.chapter == 1 or GameState.act_branch == "leng_plateau") and not GameState.escape_active:
 		GameState.gust_timer -= dt
 		if GameState.gust_state == "calm":
 			GameState.gust_intensity = lerpf(GameState.gust_intensity, 0.0, clampf(dt * 2.4, 0.0, 1.0))
@@ -865,7 +1258,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 		else:
 			cr["stress"] = maxf(0.0, float(cr["stress"]) - dt * 0.7)
 
-	# 3. Rhythmic Geothermal Steam Vents (warm pre-eruption; jump/dash past or lure Shoggoth into jet!)
+	# 3. Rhythmic Geothermal Steam Vents (warm pre-eruption; Ammonia cloak grants steam immunity!)
 	for sv in GameState.steam_vents:
 		var cyc: float = float(sv["cycle"])
 		var ph: float = fmod(float(sv["phase"]) + dt, cyc)
@@ -880,7 +1273,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 			AudioEngine.play_sfx("flare", -8.0)
 
 		if bool(sv["erupting"]):
-			if absf(GameState.player_x - vx) < 1.05 and GameState.dash_timer <= 0.0 and GameState.player_y < 1.15 and not GameState.hidden:
+			if absf(GameState.player_x - vx) < 1.05 and GameState.dash_timer <= 0.0 and GameState.player_y < 1.15 and not GameState.hidden and GameState.thermal_cloak_timer <= 0.0:
 				GameState.take_damage(10.0, 5.0, "SCALDED!")
 				GameState.player_x = clampf(GameState.player_x + (1.4 if GameState.player_x >= vx else -1.4), 1.5, GameState.world_len - 1.5)
 			for j in range(actors.tendrils.size() - 1, -1, -1):
@@ -903,7 +1296,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 				actors.spawn_debris(vx, 1.4, Color(0.55, 0.92, 0.96), 10)
 				GameState.shake = maxf(GameState.shake, 0.65)
 				GameState.float_text_requested.emit(vx, 2.5, "VENT SEARED! STUNNED", Color(0.61, 0.90, 0.93))
-		elif absf(GameState.player_x - vx) < 1.65:
+		elif absf(GameState.player_x - vx) < 1.65 and GameState.thermal_cloak_timer <= 0.0:
 			GameState.heat = minf(100.0, GameState.heat + 4.8 * dt)
 
 	# 4. Closed Five-Sided Basalt Portcullis Bulkhead timers
@@ -915,6 +1308,106 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 				AudioEngine.play_sfx("stone")
 				GameState.float_text_requested.emit(float(bh["x"]), 2.8, "BULKHEAD RISING", Color(0.72, 0.58, 0.34))
 				world_builder.refresh_prop_visuals()
+
+
+func _update_mythos_zones_and_hazards(dt: float, cur_zone: Dictionary, in_ruins: bool, moving: bool) -> void:
+	# 1. Eryx refractive barrier reveal decay & UV revelation
+	for ew in GameState.eryx_walls:
+		if float(ew.get("revealed", 0.0)) > 0.0:
+			ew["revealed"] = maxf(0.0, float(ew["revealed"]) - dt)
+		if GameState.uv_mode and GameState.lamp_on and absf(float(ew["x"]) - GameState.player_x) < 11.0:
+			ew["revealed"] = maxf(float(ew["revealed"]), 0.8)
+
+	# 2. Nameless City low-crawlway suction drafts (gentle wind resistance unless sliding/dashing)
+	for sd in GameState.suction_drafts:
+		if not bool(sd.get("sealed", false)) and GameState.player_y < 1.05:
+			if GameState.player_x >= float(sd["x0"]) and GameState.player_x <= float(sd["x1"]):
+				if GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
+					GameState.player_x = clampf(GameState.player_x - float(sd.get("force", 1.35)) * 0.55 * dt, 1.5, GameState.world_len - 1.5)
+
+	# 3. The Shunned House phosphorescent sub-floor fungal mold (leeches Heat & Sanity unless purged or Ammonia-cloaked)
+	for fp in GameState.fungal_patches:
+		if not bool(fp.get("purged", false)) and GameState.player_y < 0.45 and GameState.thermal_cloak_timer <= 0.0:
+			var half_fw: float = float(fp.get("w", 2.6)) * 0.5
+			if absf(GameState.player_x - float(fp["x"])) < half_fw:
+				GameState.heat = maxf(0.0, GameState.heat - 4.4 * dt)
+				GameState.sanity = maxf(0.0, GameState.sanity - 3.6 * dt)
+				if GameState.heat <= 0.0:
+					GameState.trigger_ending("cold", "FROZEN IN SILENCE", "The sub-floor phosphorescent mold drains the last warmth from your limbs.")
+					return
+				elif GameState.sanity <= 0.0:
+					GameState.trigger_ending("madness", "THE FINAL WHISPER", "Vapors rising from the yellow-cyan mold dissolve your memory into the cellar stones.")
+					return
+
+	# 4. The Haunter of the Dark — light-inversion darkness hunter in Trapezohedron vaults & 1935-HAUNTER
+	var ztype := String(cur_zone.get("type", ""))
+	var in_haunter_zone := (ztype == "trapezohedron") or (GameState.dossier == "1935-HAUNTER" and in_ruins)
+	if not in_haunter_zone:
+		for tr in GameState.trapezohedrons:
+			if bool(tr.get("active", true)) and absf(float(tr["x"]) - GameState.player_x) < 7.5:
+				in_haunter_zone = true
+				break
+	if in_haunter_zone:
+		var has_light := (GameState.lamp_on and GameState.battery > 0.0) or GameState.camera_flash_timer > 0.0
+		if not has_light:
+			for fl in actors.flares:
+				if absf(float(fl["x"]) - GameState.player_x) < 7.5:
+					has_light = true
+					break
+		if not has_light:
+			for b in GameState.beacons:
+				if bool(b["lit"]) and absf(float(b["x"]) - GameState.player_x) < 6.5:
+					has_light = true
+					break
+		if not has_light:
+			var prev_hm := GameState.haunter_manifest
+			GameState.haunter_manifest = minf(1.0, GameState.haunter_manifest + dt / 2.6)
+			if prev_hm < 0.45 and GameState.haunter_manifest >= 0.45:
+				AudioEngine.play_sfx("haunter_wings")
+				GameState.toast_requested.emit("THREE-LOBED EYE OVERHEAD — IGNITE HEADLAMP [L] OR FLARE [F]!", 2.4)
+			if GameState.haunter_manifest >= 1.0:
+				AudioEngine.play_sfx("haunter_wings")
+				GameState.take_damage(14.0, 20.0, "HAUNTER OF THE DARK! [L] LIGHT!")
+				GameState.haunter_manifest = 0.30
+		else:
+			if GameState.haunter_manifest >= 0.50:
+				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.6, "BANISHED BY LIGHT!", Color(0.95, 0.88, 0.62))
+			GameState.haunter_manifest = maxf(0.0, GameState.haunter_manifest - dt * 3.5)
+	else:
+		GameState.haunter_manifest = maxf(0.0, GameState.haunter_manifest - dt * 2.5)
+
+	# 5. Dormant Star-Spawn 38 Hz telepathic pulse in Chapter II (countered by standing near any Elder Beacon)
+	if GameState.star_spawn_x > 0.0:
+		if GameState.star_spawn_pulsing > 0.0:
+			GameState.star_spawn_pulsing = maxf(0.0, GameState.star_spawn_pulsing - dt)
+			if GameState.star_spawn_pulsing <= 0.0:
+				var near_beacon := GameState.hidden_full
+				for b in GameState.beacons:
+					if absf(float(b["x"]) - GameState.player_x) < 3.8:
+						near_beacon = true
+						break
+				if near_beacon:
+					GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "WARDED BY BEACON", Color(0.61, 0.90, 0.93))
+				else:
+					GameState.sanity = maxf(1.0, GameState.sanity - 9.0)
+					GameState.emit_echo(GameState.player_x, 10.0, 6.0)
+					GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "STAR-SPAWN PULSE! -9 SAN", Color(0.95, 0.41, 0.33))
+		else:
+			GameState.star_spawn_pulse_timer -= dt
+			if GameState.star_spawn_pulse_timer <= 0.0:
+				GameState.star_spawn_pulse_timer = 13.5
+				GameState.star_spawn_pulsing = 2.0
+				AudioEngine.play_sfx("star_pulse")
+				GameState.toast_requested.emit("STAR-SPAWN TELEPATHIC SWELL — STAND NEAR AN ELDER BEACON!", 2.5)
+
+	# 6. Plateau of Leng Pole-Star (*Polaris*) somnolence when standing motionless outdoors
+	if GameState.act_branch == "leng_plateau" and not in_ruins:
+		if not moving and GameState.dash_timer <= 0.0:
+			GameState.pole_star_somnolence = minf(1.0, GameState.pole_star_somnolence + dt * 0.16)
+			if GameState.pole_star_somnolence > 0.65:
+				GameState.sanity = maxf(1.0, GameState.sanity - 2.2 * dt)
+		else:
+			GameState.pole_star_somnolence = maxf(0.0, GameState.pole_star_somnolence - dt * 0.6)
 
 
 func _update_field_observations() -> void:
@@ -983,12 +1476,61 @@ func _update_charges_and_flares(dt: float) -> void:
 			fl["scorched"] = true
 			actors.spawn_scorch_mark(float(fl["x"]), maxf(0.0, float(fl["y"]) - 0.14), 0.68)
 
-		var fnode: Node3D = fl["node"]
-		fnode.position = Vector3(float(fl["x"]), float(fl["y"]), 0.25)
-		(fl["light"] as OmniLight3D).light_energy = 5.8 + sin(Time.get_ticks_msec() * 0.03) * 1.4
-
 		var fx: float = float(fl["x"])
 		var fy: float = float(fl["y"])
+		var fkind := String(fl.get("kind", "crimson"))
+
+		# Aerolite Crater supercharges flares passing through the Colour halo into Spectrum Flares!
+		if not bool(fl.get("supercharged", false)):
+			for ar in GameState.aerolites:
+				if absf(fx - float(ar["x"])) < 4.5:
+					fl["supercharged"] = true
+					fl["timer"] = float(fl["timer"]) + 5.0
+					(fl["light"] as OmniLight3D).light_color = Color(0.95, 0.28, 0.88)
+					(fl["light"] as OmniLight3D).omni_range = 17.5
+					GameState.float_text_requested.emit(fx, fy + 1.0, "SPECTRUM FLARE!", Color(0.95, 0.34, 0.88))
+					break
+
+		var fnode: Node3D = fl["node"]
+		fnode.position = Vector3(fx, fy, 0.25)
+		var base_e := 8.5 if bool(fl.get("supercharged", false)) else 5.8
+		(fl["light"] as OmniLight3D).light_energy = base_e + sin(Time.get_ticks_msec() * 0.03) * 1.4
+
+		# Reveal nearby Eryx refractive walls, burn Shunned fungal patches, and flush Rat-Things!
+		for ew in GameState.eryx_walls:
+			if absf(float(ew["x"]) - fx) < 5.5:
+				ew["revealed"] = maxf(float(ew["revealed"]), 2.5)
+		var dirty_props := false
+		for fp in GameState.fungal_patches:
+			if not bool(fp["purged"]) and fy < 1.2 and absf(float(fp["x"]) - fx) < 3.2:
+				fp["purged"] = true
+				dirty_props = true
+				GameState.float_text_requested.emit(float(fp["x"]), 1.2, "MOLD PURGED!", Color(0.61, 0.90, 0.93))
+		for rt in actors.rat_nodes:
+			if fy < 1.3 and absf(float(rt["x"]) - fx) < 4.2 and float(rt["flushed"]) <= 0.0:
+				rt["flushed"] = 10.0
+				GameState.float_text_requested.emit(float(rt["x"]), 1.1, "RAT-THING FLUSHED!", Color(0.95, 0.72, 0.36))
+
+		# Ibn-Ghazi chemical salt dust (or Spectrum Flare) coats invisible Flying Polyps & dispels Mi-Go voice lures!
+		if fkind == "ibn_ghazi" or bool(fl.get("supercharged", false)):
+			for pp in actors.polyp_nodes:
+				if absf(float(pp["x"]) - fx) < 5.8:
+					if float(pp["dusted"]) <= 0.2:
+						GameState.float_text_requested.emit(float(pp["x"]), 2.2, "POLYP EXPOSED!", Color(0.36, 0.96, 0.92))
+					pp["dusted"] = 9.5
+			for h in GameState.hotspots:
+				if String(h.get("kind", "")) == "migo_lure" and not bool(h.get("dispelled", false)) and absf(float(h["x"]) - fx) < 5.2:
+					h["dispelled"] = true
+					dirty_props = true
+					GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.2)) + 1.0, "ILLUSION DISPELLED!", Color(0.36, 0.96, 0.92))
+		for mg in actors.migo_nodes:
+			if absf(float(mg["x"]) - fx) < 4.8 and absf(float(mg["y"]) - fy) < 1.6 and float(mg["retreat"]) <= 0.0:
+				mg["retreat"] = 5.5
+				GameState.float_text_requested.emit(float(mg["x"]), float(mg["y"]) + 1.2, "MI-GO REPELLED!", Color(0.95, 0.72, 0.36))
+
+		if dirty_props:
+			world_builder.refresh_prop_visuals()
+
 		if fy < 1.65:
 			for j in range(actors.tendrils.size() - 1, -1, -1):
 				if absf(float(actors.tendrils[j]["x"]) - fx) < 3.0:
@@ -997,9 +1539,11 @@ func _update_charges_and_flares(dt: float) -> void:
 					GameState.kills += 1
 					GameState.float_text_requested.emit(fx, 1.6, "BURNED", Color(0.95, 0.41, 0.33))
 
-		if absf(GameState.shoggoth_x - fx) < 4.2 and fy < 2.15 and GameState.shoggoth_stun <= 0.0:
+		var stun_r := 5.8 if bool(fl.get("supercharged", false)) else 4.2
+		if absf(GameState.shoggoth_x - fx) < stun_r and fy < 2.15 and GameState.shoggoth_stun <= 0.0:
 			var push := 1.0 if GameState.shoggoth_x >= fx else -1.0
-			GameState.shoggoth_stun = 2.8 if GameState.escape_active else 4.2
+			var stun_dur := (4.2 if GameState.escape_active else 6.0) if bool(fl.get("supercharged", false)) else (2.8 if GameState.escape_active else 4.2)
+			GameState.shoggoth_stun = stun_dur
 			GameState.shoggoth_windup = 0.0
 			GameState.shoggoth_lunging = 0.0
 			GameState.shoggoth_state = "STUNNED"
@@ -1115,11 +1659,11 @@ func _move_shoggoth_step(step_dx: float, dt: float) -> void:
 func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 	var diff := GameState.get_difficulty()
 	var lit_beacons := 0
-	if GameState.chapter == 2:
+	if GameState.chapter >= 2:
 		for b in GameState.beacons:
 			if b["lit"]:
 				lit_beacons += 1
-	var ch2_mul := (1.0 + float(lit_beacons) * 0.28) if GameState.chapter == 2 else 1.0
+	var ch2_mul := (1.0 + float(lit_beacons) * 0.24) if GameState.chapter >= 2 else 1.0
 	var shog_mul: float = float(diff["shog_speed_mul"]) * ch2_mul
 
 	if GameState.shoggoth_investigate_timer > 0.0:
@@ -1207,7 +1751,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				GameState.take_damage(22.0, 18.0, "SHOGGOTH!")
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (2.8 if GameState.player_x < GameState.shoggoth_x else -2.8), 2.5, GameState.world_len - 2.5)
 
-	# Climax victory & Chapter II Gate Descent
+	# Climax victory & Chapter II Gate Descent (routes to Sea, Wreck of U-29, or Plateau of Leng!)
 	if GameState.escape_active:
 		if GameState.escape_mode == "seal" and GameState.player_x < 8.4:
 			GameState.trigger_ending("escape", "EXPEDITION SURVIVOR", "You outrun the collapsing basalt halls, sprint across the glacial drift back to Lake's Camp, and roar skyward into the polar gale. Seed %s sealed — %d severed." % [GameState.seed_code, GameState.kills])
@@ -1220,7 +1764,12 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 					AudioEngine.play_tekeli_li("beckon", 1.0, 0.0)
 					GameState.toast_requested.emit("THE FIVE-POINTED GATE HAS OPENED — STEP THROUGH!", 3.5)
 			elif GameState.player_x >= GameState.gate_x - 1.1:
-				GameState.enter_subterranean_sea()
+				if GameState.gate_route == "u29_trench":
+					GameState.enter_u29_trench()
+				elif GameState.gate_route == "leng_plateau":
+					GameState.enter_leng_plateau()
+				else:
+					GameState.enter_subterranean_sea()
 
 
 func _update_creatures(dt: float) -> void:
@@ -1275,36 +1824,212 @@ func _update_creatures(dt: float) -> void:
 				et["x"] = float(et["max_x"])
 				et["dir"] = -1
 			var ed := absf(float(et["x"]) - GameState.player_x)
-			var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir
-			if not GameState.hidden_full and not vertical_bypass and (lit or ed < 1.65):
-				et["alert"] = 2.0
-				et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
-				if float(et["drone_cd"]) <= 0.0:
-					et["drone_cd"] = 3.2
+			if GameState.elder_pacified:
+				# Reconciled via Erich Zann's 5-Reed Harmonic Pitch-Pipe — peaceful fellow scientist!
+				et["alert"] = 0.0
+				if ed < 3.2 and float(et["drone_cd"]) <= 0.0:
+					et["drone_cd"] = 7.5
+					if GameState.has_brain_cylinder and GameState.brain_cylinder_active:
+						GameState.field_thought.emit(MythosData.translate_alien_utterance("elder", "pacified"), 3.2)
+					else:
+						GameState.float_text_requested.emit(float(et["x"]), 2.6, "HARMONIC KINSHIP", Color(0.61, 0.90, 0.93))
+			else:
+				var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir
+				if not GameState.hidden_full and not vertical_bypass and (lit or ed < 1.65):
+					et["alert"] = 2.0
+					et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
+					if float(et["drone_cd"]) <= 0.0:
+						et["drone_cd"] = 3.2
+						AudioEngine.play_sfx("elder")
+						GameState.emit_echo(float(et["x"]), 12.0, 7.0)
+						GameState.take_damage(4.0, 12.0, "ELDER DRONE")
+						if GameState.callout_cd <= 0.0:
+							GameState.callout_cd = 4.5
+							var thought_msg := MythosData.translate_alien_utterance("elder", "alert") if (GameState.has_brain_cylinder and GameState.brain_cylinder_active) else "Douse the headlamp [L]—or slide through the low arch culvert!"
+							GameState.field_thought.emit(thought_msg, 2.6)
+		if not GameState.elder_pacified:
+			for fl in actors.flares:
+				if absf(float(et["x"]) - float(fl["x"])) < 5.2 and float(et["retreat"]) <= 0.0:
+					et["retreat"] = 4.0
+					et["dir"] = 1 if float(et["x"]) >= float(fl["x"]) else -1
 					AudioEngine.play_sfx("elder")
-					GameState.emit_echo(float(et["x"]), 12.0, 7.0)
-					GameState.take_damage(4.0, 12.0, "ELDER DRONE")
-					if GameState.callout_cd <= 0.0:
-						GameState.callout_cd = 4.5
-						GameState.field_thought.emit("Douse the headlamp [L]—or slide through the low arch culvert!", 2.4)
-		for fl in actors.flares:
-			if absf(float(et["x"]) - float(fl["x"])) < 5.2 and float(et["retreat"]) <= 0.0:
-				et["retreat"] = 4.0
-				et["dir"] = 1 if float(et["x"]) >= float(fl["x"]) else -1
-				AudioEngine.play_sfx("elder")
-				GameState.float_text_requested.emit(float(et["x"]), 2.6, "REPELLED", Color(0.61, 0.90, 0.93))
+					GameState.float_text_requested.emit(float(et["x"]), 2.6, "REPELLED", Color(0.61, 0.90, 0.93))
 		var enode: Node3D = et["node"]
 		enode.position = Vector3(float(et["x"]), sin(Time.get_ticks_msec() * 0.003) * 0.18, -0.45)
-		(et["glow"] as OmniLight3D).light_energy = 2.4 if float(et["alert"]) > 0.0 else 0.7
+		var eglow := et["glow"] as OmniLight3D
+		eglow.light_color = Color(0.86, 0.78, 0.44) if GameState.elder_pacified else Color(0.42, 0.88, 0.94)
+		eglow.light_energy = 1.35 if GameState.elder_pacified else (2.4 if float(et["alert"]) > 0.0 else 0.7)
+
+
+func _update_mythos_creatures(dt: float) -> void:
+	# 1. Pabodie Geophone Thumper Spikes (9s rhythmic seismic decoy)
+	for i in range(actors.thumper_nodes.size() - 1, -1, -1):
+		var th: Dictionary = actors.thumper_nodes[i]
+		th["life"] = float(th["life"]) - dt
+		th["beat"] = float(th["beat"]) - dt
+		if float(th["beat"]) <= 0.0:
+			th["beat"] = 1.65
+			var tx := float(th["x"])
+			AudioEngine.play_sfx("thumper_hit", -5.0)
+			actors.spawn_echo_ring(tx, 6.5)
+			GameState.shoggoth_investigate_x = tx
+			GameState.shoggoth_investigate_timer = 4.5
+			if GameState.shoggoth_state == "STALK":
+				GameState.shoggoth_state = "INVESTIGATE"
+		if float(th["life"]) <= 0.0:
+			if is_instance_valid(th.get("node")):
+				(th["node"] as Node3D).queue_free()
+			actors.thumper_nodes.remove_at(i)
+
+	# 2. Flying Polyps (*The Shadow Out of Time*): semi-invisible wind predator blocked by closed bulkheads; immune to crimson flare stun!
+	for pp in actors.polyp_nodes:
+		pp["dusted"] = maxf(0.0, float(pp.get("dusted", 0.0)) - dt)
+		pp["stun"] = maxf(0.0, float(pp.get("stun", 0.0)) - dt)
+		pp["wind_cd"] = maxf(0.0, float(pp.get("wind_cd", 0.0)) - dt)
+		pp["print_cd"] = maxf(0.0, float(pp.get("print_cd", 0.0)) - dt)
+		if float(pp["stun"]) > 0.0:
+			continue
+		var prev_px := float(pp["x"])
+		var next_px := prev_px + float(pp["dir"]) * 1.95 * dt
+		if next_px <= float(pp["min_x"]):
+			next_px = float(pp["min_x"])
+			pp["dir"] = 1
+		elif next_px >= float(pp["max_x"]):
+			next_px = float(pp["max_x"])
+			pp["dir"] = -1
+		for bh in GameState.bulkheads:
+			if bool(bh["closed"]) and not bool(bh["broken"]):
+				var bx := float(bh["x"])
+				if (prev_px < bx - 0.8 and next_px >= bx - 1.0) or (prev_px > bx + 0.8 and next_px <= bx + 1.0):
+					next_px = prev_px
+					pp["dir"] = -int(pp["dir"])
+					break
+		pp["x"] = next_px
+		if float(pp["print_cd"]) <= 0.0 and absf(next_px - GameState.player_x) < 16.0:
+			pp["print_cd"] = 1.45
+			actors.spawn_debris(next_px, 0.15, Color(0.54, 0.44, 0.76), 2)
+		var pd := absf(next_px - GameState.player_x)
+		if pd < 3.4 and not GameState.hidden_full and not GameState.in_low_tunnel and GameState.player_y < 1.95 and float(pp["wind_cd"]) <= 0.0:
+			pp["wind_cd"] = 3.6
+			AudioEngine.play_sfx("polyp_wind")
+			var push_dir := 1.0 if GameState.player_x >= next_px else -1.0
+			GameState.player_vx = push_dir * 7.2
+			GameState.take_damage(10.0, 12.0, "FLYING POLYP VORTEX!")
+
+	# 3. Mi-Go Fungoid Scouts (*The Whisperer in Darkness*): elevated catwalk sentry & buzzing voice mimicry
+	for mg in actors.migo_nodes:
+		mg["retreat"] = maxf(0.0, float(mg.get("retreat", 0.0)) - dt)
+		mg["mimic_cd"] = maxf(0.0, float(mg.get("mimic_cd", 0.0)) - dt)
+		var mspd := 3.6 if float(mg["retreat"]) > 0.0 else 1.45
+		mg["x"] = clampf(float(mg["x"]) + float(mg["dir"]) * mspd * dt, float(mg["min_x"]), float(mg["max_x"]))
+		if float(mg["x"]) <= float(mg["min_x"]) + 0.05:
+			mg["dir"] = 1
+		elif float(mg["x"]) >= float(mg["max_x"]) - 0.05:
+			mg["dir"] = -1
+		var md := absf(float(mg["x"]) - GameState.player_x)
+		if md < 10.5 and float(mg["mimic_cd"]) <= 0.0 and float(mg["retreat"]) <= 0.0:
+			mg["mimic_cd"] = 8.5
+			AudioEngine.play_sfx("migo_buzz", -6.0)
+			if GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 4.5
+				var m_msg := MythosData.translate_alien_utterance("migo", "mimic") if (GameState.has_brain_cylinder and GameState.brain_cylinder_active) else "A buzzing voice from the upper catwalk... imitating human speech!"
+				GameState.field_thought.emit(m_msg, 2.8)
+		# UV beam dispels Mi-Go fake crate lures automatically!
+		if GameState.uv_mode and GameState.lamp_on and String(mg.get("lure_id", "")) != "":
+			var lid := String(mg["lure_id"])
+			for h in GameState.hotspots:
+				if String(h["id"]) == lid and not bool(h.get("dispelled", false)) and absf(float(h["x"]) - GameState.player_x) < 10.0:
+					h["dispelled"] = true
+					if is_instance_valid(mg.get("lure_node")):
+						(mg["lure_node"] as Node3D).visible = false
+					world_builder.refresh_prop_visuals()
+					GameState.float_text_requested.emit(float(h["x"]), float(h["y"]) + 0.9, "MI-GO LURE EXPOSED!", Color(0.74, 0.46, 0.96))
+		if float(mg["retreat"]) <= 0.0 and not GameState.hidden_full and absf(GameState.player_y - float(mg["y"])) < 0.85 and md < 1.35:
+			mg["retreat"] = 2.6
+			mg["dir"] = -int(mg["dir"])
+			AudioEngine.play_sfx("migo_buzz")
+			GameState.take_damage(9.0, 11.0, "MI-GO NIPPER!")
+
+	# 4. Brown Jenkin / Rat-Thing Scurriers (*Dreams in the Witch House*): contest low crawlways unless flushed by fast Slide + Lamp ON or Flare!
+	for rt in actors.rat_nodes:
+		rt["flushed"] = maxf(0.0, float(rt.get("flushed", 0.0)) - dt)
+		rt["bite_cd"] = maxf(0.0, float(rt.get("bite_cd", 0.0)) - dt)
+		if float(rt["flushed"]) > 0.0:
+			continue
+		rt["x"] = clampf(float(rt["x"]) + float(rt["dir"]) * 2.5 * dt, float(rt["min_x"]), float(rt["max_x"]))
+		if float(rt["x"]) <= float(rt["min_x"]) + 0.04:
+			rt["dir"] = 1
+		elif float(rt["x"]) >= float(rt["max_x"]) - 0.04:
+			rt["dir"] = -1
+		var rd := absf(float(rt["x"]) - GameState.player_x)
+		if GameState.player_y < 0.95 and rd < 2.2 and GameState.slide_timer > 0.04 and GameState.lamp_on and GameState.battery > 0.0:
+			rt["flushed"] = 9.5
+			AudioEngine.play_sfx("rats_wall")
+			GameState.float_text_requested.emit(float(rt["x"]), 1.1, "RAT-THING FLUSHED!", Color(0.95, 0.88, 0.62))
+			continue
+		if GameState.in_low_tunnel and rd < 1.05 and float(rt["bite_cd"]) <= 0.0:
+			rt["bite_cd"] = 2.4
+			AudioEngine.play_sfx("rats_wall")
+			GameState.battery = maxf(0.0, GameState.battery - 10.0)
+			GameState.take_damage(7.0, 10.0, "RAT-THING! (SLIDE + LAMP!)")
+
+	# 5. Silent Night-Gaunts (*Dream-Quest*): zero-audio outdoor high-shelf swoopers broken by [X] Ice-Pick swing or [V] Camera Flash!
+	for ng in actors.night_gaunt_nodes:
+		ng["retreat"] = maxf(0.0, float(ng.get("retreat", 0.0)) - dt)
+		var target_ny := float(ng["home_y"])
+		if float(ng["retreat"]) > 0.0:
+			ng["swooping"] = false
+			target_ny = float(ng["home_y"]) + 1.5
+			ng["x"] = clampf(float(ng["x"]) + float(ng["dir"]) * 3.8 * dt, float(ng["min_x"]), float(ng["max_x"]))
+		else:
+			var on_shelf := GameState.player_y >= float(ng["shelf_y"]) - 0.45 and absf(GameState.player_x - float(ng["x"])) < 5.2
+			ng["swooping"] = on_shelf
+			if on_shelf:
+				var sdir := 1 if GameState.player_x >= float(ng["x"]) else -1
+				ng["dir"] = sdir
+				ng["x"] = move_toward(float(ng["x"]), GameState.player_x, 3.6 * dt)
+				target_ny = GameState.player_y + 0.85
+				if absf(float(ng["x"]) - GameState.player_x) < 1.05 and absf(float(ng["y"]) - (GameState.player_y + 0.85)) < 0.65:
+					ng["retreat"] = 3.8
+					GameState.player_vx = -float(sdir) * 6.8
+					GameState.take_damage(8.0, 10.0, "NIGHT-GAUNT GRAPPLE! [X] PICK!")
+			else:
+				ng["x"] = clampf(float(ng["x"]) + float(ng["dir"]) * 1.8 * dt, float(ng["min_x"]), float(ng["max_x"]))
+				if float(ng["x"]) <= float(ng["min_x"]) + 0.05:
+					ng["dir"] = 1
+				elif float(ng["x"]) >= float(ng["max_x"]) - 0.05:
+					ng["dir"] = -1
+		ng["y"] = lerpf(float(ng["y"]), target_ny, clampf(dt * 4.5, 0.0, 1.0))
+
+	# 6. Colour Out of Space drifting iridescent globules
+	for cg in actors.colour_globules:
+		cg["phase"] = float(cg["phase"]) + dt * 1.8
+		cg["x"] = clampf(float(cg["x"]) + float(cg["dir"]) * 1.15 * dt, float(cg["min_x"]), float(cg["max_x"]))
+		if float(cg["x"]) <= float(cg["min_x"]) + 0.05:
+			cg["dir"] = 1
+		elif float(cg["x"]) >= float(cg["max_x"]) - 0.05:
+			cg["dir"] = -1
+		cg["y"] = float(cg["base_y"]) + sin(float(cg["phase"])) * 0.55
+		if absf(float(cg["x"]) - GameState.player_x) < 0.95 and absf(float(cg["y"]) - (GameState.player_y + 1.0)) < 1.05 and GameState.invuln <= 0.0:
+			GameState.battery = maxf(0.0, GameState.battery - 14.0)
+			if GameState.battery <= 0.0:
+				GameState.lamp_on = false
+				GameState.uv_mode = false
+			GameState.take_damage(4.0, 9.0, "COLOUR DRAIN! -14% BAT")
 
 
 func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
 	var diff := GameState.get_difficulty()
-	var near_stove := GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 3.4
+	var is_miskatonic := GameState.act_branch == "miskatonic"
+	var near_stove := (GameState.chapter == 1 or is_miskatonic) and absf(GameState.player_x - GameState.stove_x) < 3.4
 	if is_sea:
 		GameState.heat = minf(100.0, GameState.heat + 0.9 * dt)
 	elif near_stove:
 		GameState.heat = minf(100.0, GameState.heat + 20.0 * dt)
+	elif is_miskatonic:
+		# Heated Arkham academic buildings drain core heat gently only in the deep catacombs
+		var cat_drain := 0.28 if String(cur_zone.get("type", "")) == "miskatonic_catacombs" else 0.06
+		GameState.heat = maxf(0.0, GameState.heat - cat_drain * float(diff["heat_drain"]) * dt)
 	else:
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var heat_mul: float = float(arch.get("heat_mul", 1.0))
@@ -1313,10 +2038,34 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			GameState.trigger_ending("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.")
 			return
 
+	# Battery drain: 2.4x when Tillinghast UV Filter is active; 2.2x inside Aerolite Colour crater radius!
+	var bat_mul := 1.0
+	if GameState.uv_mode and GameState.has_uv_lens and GameState.lamp_on:
+		bat_mul *= 2.4
+		GameState.uv_continuous_time += dt
+		if GameState.uv_continuous_time > 9.5:
+			GameState.sanity = maxf(1.0, GameState.sanity - 1.8 * dt)
+	else:
+		GameState.uv_continuous_time = maxf(0.0, GameState.uv_continuous_time - dt * 2.0)
+
+	for ar in GameState.aerolites:
+		if absf(float(ar["x"]) - GameState.player_x) < float(ar.get("radius", 4.4)):
+			bat_mul *= 2.2
+			break
+
 	if GameState.lamp_on and GameState.battery > 0.0:
-		GameState.battery = maxf(0.0, GameState.battery - 0.52 * float(diff["battery_drain"]) * dt)
+		GameState.battery = maxf(0.0, GameState.battery - 0.52 * bat_mul * float(diff["battery_drain"]) * dt)
 		if GameState.battery <= 0.0:
 			GameState.lamp_on = false
+			GameState.uv_mode = false
+	elif bat_mul > 1.8 and GameState.battery > 0.0:
+		# Aerolite meteoric field inductively bleeds a fraction of battery even with lamp off
+		GameState.battery = maxf(0.0, GameState.battery - 0.25 * dt)
+
+	# Cursed Mi-Go Brain-Cylinder whispers gently when standing completely motionless
+	if GameState.has_brain_cylinder and GameState.brain_cylinder_active and absf(GameState.player_vx) < 0.15:
+		GameState.sanity = maxf(1.0, GameState.sanity - 0.35 * dt)
+
 	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)
 
 	# First-entry solo hall archetype observation
@@ -1329,14 +2078,27 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 				GameState.callout_cd = 5.5
 				GameState.field_thought.emit(String(arch_d.get("note", "")), 3.0)
 
-	# Ambient SFX timers
-	if GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 8.5:
+	# Ambient SFX timers (including *The Rats in the Walls* sub-masonry proximity tell!)
+	if (GameState.chapter == 1 or is_miskatonic) and absf(GameState.player_x - GameState.stove_x) < 8.5:
 		_next_crackle -= dt
 		if _next_crackle <= 0.0:
 			AudioEngine.play_sfx("crackle", -10.0)
 			_next_crackle = randf_range(0.5, 1.4)
 
 	if in_ruins:
+		_next_rats_scurry -= dt
+		if _next_rats_scurry <= 0.0:
+			var near_secret := false
+			for sw in GameState.secret_walls:
+				if bool(sw["cracked"]) and absf(float(sw["x"]) - GameState.player_x) < 11.5:
+					near_secret = true
+					break
+			if near_secret or (GameState.hidden and GameState.sanity < 45.0):
+				AudioEngine.play_sfx("rats_wall", -7.0 if near_secret else -11.0)
+				_next_rats_scurry = randf_range(4.2, 7.5)
+			else:
+				_next_rats_scurry = 2.5
+
 		_next_drip -= dt
 		if _next_drip <= 0.0:
 			AudioEngine.play_sfx("drip", -12.0, randf_range(0.85, 1.25))
@@ -1348,7 +2110,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			_next_groan = randf_range(8.5, 16.0)
 
 	_next_piping -= dt
-	if _next_piping <= 0.0 and (GameState.chapter == 2 or GameState.player_x > GameState.ZONE_LEN):
+	if _next_piping <= 0.0 and (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN):
 		var variant := "swarm" if (GameState.echo > 65.0 or GameState.escape_active) else ("mimic" if in_ruins else "beckon")
 		AudioEngine.play_tekeli_li(variant, 0.95 if (in_ruins or GameState.escape_active) else 0.6, GameState.shoggoth_x - GameState.player_x)
 		_next_piping = randf_range(4.5, 7.5) if GameState.escape_active else (randf_range(11.0, 19.0) if in_ruins else randf_range(18.0, 28.0))
@@ -1402,6 +2164,19 @@ func _swing_pick() -> void:
 			else:
 				GameState.float_text_requested.emit(float(w["x"]), 2.0, "CRACK ([C] BLAST)" if GameState.charges > 0 else "CRACK", Color(0.66, 0.86, 0.91))
 
+	# Shatter refractive Eryx ice-glass barriers with 3 Ice-Pick strikes
+	for ew in GameState.eryx_walls:
+		if not bool(ew.get("bypassed", false)) and absf(float(ew["x"]) - hit_x) < 2.1:
+			ew["hp"] = float(ew.get("hp", 3.0)) - (1.2 if GameState.has_pickaxe else 0.4)
+			ew["revealed"] = 5.0
+			hit = true
+			AudioEngine.play_sfx("hit")
+			actors.spawn_debris(float(ew["x"]), 1.5, Color(0.62, 0.92, 1.0), 7)
+			if float(ew["hp"]) <= 0.0:
+				ew["bypassed"] = true
+				world_builder.refresh_prop_visuals()
+				GameState.float_text_requested.emit(float(ew["x"]), 2.2, "ERYX CRYSTAL SHATTERED!", Color(0.61, 0.90, 0.93))
+
 	for i in range(actors.tendrils.size() - 1, -1, -1):
 		var t: Dictionary = actors.tendrils[i]
 		if absf(float(t["x"]) - hit_x) < 2.1:
@@ -1427,6 +2202,31 @@ func _swing_pick() -> void:
 			actors.icicles.remove_at(i)
 			hit = true
 
+	# Break Night-Gaunt silent swoop on high outdoor shelves with mid-air / ledge Ice-Pick swing!
+	for ng in actors.night_gaunt_nodes:
+		if float(ng["retreat"]) <= 0.0 and absf(float(ng["x"]) - hit_x) < 2.4 and absf(float(ng["y"]) - (GameState.player_y + 1.1)) < 1.8:
+			ng["retreat"] = 6.5
+			ng["swooping"] = false
+			GameState.kills += 1
+			AudioEngine.play_sfx("hit")
+			actors.spawn_debris(float(ng["x"]), float(ng["y"]), Color(0.06, 0.06, 0.09), 7)
+			GameState.float_text_requested.emit(float(ng["x"]), float(ng["y"]) + 0.6, "NIGHT-GAUNT REPELLED!", Color(0.87, 0.89, 0.87))
+			hit = true
+
+	# Drive off Mi-Go Fungoid Scouts & smash fake voice-mimic lures on upper catwalks
+	for mg in actors.migo_nodes:
+		if float(mg["retreat"]) <= 0.0 and absf(float(mg["x"]) - hit_x) < 2.3 and absf(float(mg["y"]) - GameState.player_y) < 1.1:
+			mg["retreat"] = 5.8
+			mg["dir"] = 1 if float(mg["x"]) >= GameState.player_x else -1
+			GameState.kills += 1
+			AudioEngine.play_sfx("migo_buzz")
+			GameState.float_text_requested.emit(float(mg["x"]), float(mg["y"]) + 1.2, "MI-GO DRIVEN OFF!", Color(0.86, 0.54, 0.72))
+			hit = true
+
+	for pg in actors.penguin_nodes:
+		if absf(float(pg["x"]) - hit_x) < 1.4 and GameState.player_y < 0.8:
+			GameState.penguin_harmed = true
+
 	if absf(GameState.shoggoth_x - hit_x) < 2.6 and GameState.shoggoth_stun <= 0.0:
 		var push := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
 		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.5, 2.5, GameState.world_len - 2.5)
@@ -1436,7 +2236,7 @@ func _swing_pick() -> void:
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "REPELLED", Color(0.95, 0.41, 0.33))
 		hit = true
 
-	if not actors.elder_node.is_empty() and absf(float(actors.elder_node["x"]) - hit_x) < 2.5 and float(actors.elder_node["retreat"]) <= 0.0:
+	if not actors.elder_node.is_empty() and not GameState.elder_pacified and absf(float(actors.elder_node["x"]) - hit_x) < 2.5 and float(actors.elder_node["retreat"]) <= 0.0:
 		actors.elder_node["retreat"] = 3.2
 		actors.elder_node["dir"] = 1 if float(actors.elder_node["x"]) >= GameState.player_x else -1
 		AudioEngine.play_sfx("elder")
@@ -1450,12 +2250,16 @@ func _swing_pick() -> void:
 
 
 func _throw_flare() -> void:
-	if GameState.flares <= 0:
+	var fkind := _resolve_available_flare_kind()
+	if fkind == "":
 		GameState.toast_requested.emit("No flares left!", 2.2)
 		return
-	GameState.flares -= 1
+	if fkind == "ibn_ghazi":
+		GameState.ibn_flares -= 1
+	else:
+		GameState.flares -= 1
 	GameState.throw_timer = 0.3
-	actors.spawn_flare(GameState.player_x + float(GameState.player_dir) * 0.5, GameState.player_dir)
+	actors.spawn_flare(GameState.player_x + float(GameState.player_dir) * 0.5, GameState.player_dir, NAN, NAN, NAN, fkind)
 	GameState.shake = maxf(GameState.shake, 0.35)
 	AudioEngine.play_sfx("flare")
 	GameState.emit_echo(GameState.player_x, 12.0, 7.5)
@@ -1499,6 +2303,37 @@ func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 			actors.spawn_debris(iwx, 1.8, Color(0.62, 0.88, 0.98), 16)
 			GameState.float_text_requested.emit(iwx, 2.3, "BREACHED!", Color(0.79, 0.93, 0.97))
 			GameState.ice_walls.remove_at(i)
+
+	for ew in GameState.eryx_walls:
+		if not bool(ew.get("bypassed", false)) and absf(float(ew["x"]) - cx) < 6.2:
+			ew["bypassed"] = true
+			actors.spawn_debris(float(ew["x"]), 1.6, Color(0.62, 0.92, 1.0), 14)
+			GameState.float_text_requested.emit(float(ew["x"]), 2.3, "ERYX WALL BREACHED!", Color(0.61, 0.90, 0.93))
+
+	for fp in GameState.fungal_patches:
+		if not bool(fp["purged"]) and absf(float(fp["x"]) - cx) < 5.5:
+			fp["purged"] = true
+
+	for pp in actors.polyp_nodes:
+		if absf(float(pp["x"]) - cx) < 7.5:
+			pp["stun"] = 6.5
+			pp["dusted"] = 9.0
+			var p_push := 1.0 if float(pp["x"]) >= cx else -1.0
+			pp["x"] = clampf(float(pp["x"]) + p_push * 5.0, float(pp["min_x"]), float(pp["max_x"]))
+			AudioEngine.play_sfx("polyp_wind")
+			GameState.float_text_requested.emit(float(pp["x"]), 2.4, "POLYP BLAST-STUNNED!", Color(0.74, 0.46, 0.96))
+
+	for mg in actors.migo_nodes:
+		if absf(float(mg["x"]) - cx) < 6.5:
+			mg["retreat"] = 7.0
+
+	for rt in actors.rat_nodes:
+		if absf(float(rt["x"]) - cx) < 6.0:
+			rt["flushed"] = 12.0
+
+	for pg in actors.penguin_nodes:
+		if absf(float(pg["x"]) - cx) < 4.0:
+			GameState.penguin_harmed = true
 
 	for sw in GameState.secret_walls:
 		if bool(sw["cracked"]) and absf(float(sw["x"]) - cx) < 6.2:
@@ -1546,12 +2381,35 @@ func interact(h: Dictionary) -> void:
 	match kind:
 		"stove":
 			GameState.heat = 100.0
-			GameState.battery = minf(100.0, GameState.battery + 40.0)
-			GameState.save_run("Lake's Camp Stove")
+			GameState.battery = minf(100.0, GameState.battery + 45.0)
+			var extra_lines: Array[String] = []
+			if GameState.exposed_plates > 0:
+				var dev_n := GameState.exposed_plates
+				GameState.exposed_plates = 0
+				GameState.developed_plates += dev_n
+				var ins_gain := float(dev_n) * 20.0
+				GameState.insight = minf(100.0, GameState.insight + ins_gain)
+				GameState.unlock_curio("pickman_camera")
+				extra_lines.append("DARKROOM TRAY: Developed %d glass plate%s (+%d Insight)." % [dev_n, "" if dev_n == 1 else "s", roundi(ins_gain)])
+				if GameState.sanity < 50.0:
+					var creepy := "DARKROOM ANOMALY (Pickman's Lens): Behind the carved stone in Plate #%d stands a fifth stooped silhouette that was not visible to your naked eye when the magnesium fired." % GameState.developed_plates
+					extra_lines.append(creepy)
+					GameState.add_journal_note("pickman_plate_%d" % GameState.developed_plates, "mural", "DEVELOPED GLASS PLATE #%d" % GameState.developed_plates, "Pickman Anomaly", creepy)
+				else:
+					GameState.add_journal_note("plate_dev_%d" % GameState.developed_plates, "note", "DEVELOPED EXPEDITION PLATES (%d)" % GameState.developed_plates, "Photographic Proof", "Silver-gelatin negatives confirm five-fold pre-Cambrian architecture beyond all doubt.")
+			if GameState.ibn_ghazi_craft_unlocked and GameState.ibn_flares < 3:
+				GameState.ibn_flares += 1
+				extra_lines.append("ARMITAGE FORMULA: Synthesized +1 Ibn-Ghazi Chemical Salt Flare [T/F].")
+			var save_lbl := "Miskatonic Geology Lab" if GameState.act_branch == "miskatonic" else "Lake's Camp Stove"
+			GameState.save_run(save_lbl)
 			AudioEngine.play_sfx("flask")
 			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT · SAVED", Color(0.72, 0.52, 0.24))
 			hud.refresh()
-			modals.open_log("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery. Your expedition log is stamped and checkpointed at camp.\n\nKeep flares ready—and slide into darkened alcoves with your headlamp killed if the piping draws close.", "Heat 100% · Battery +40% · Saved", [])
+			var stove_title := "GEOLOGY HALL · BURNER & DARKROOM" if GameState.act_branch == "miskatonic" else "LAKE'S CAMP · STOVE & DARKROOM TRAY"
+			var stove_body := "Warm burner heat restores core temperature, recharges your headlamp battery, and checkpoints your journal."
+			if not extra_lines.is_empty():
+				stove_body += "\n\n" + "\n\n".join(extra_lines)
+			modals.open_log(stove_title, stove_body, "Heat 100% · Battery +45% · Saved", [])
 		"flask":
 			if GameState.crates_looted.has(hid):
 				return
@@ -1574,7 +2432,7 @@ func interact(h: Dictionary) -> void:
 			if GameState.crates_looted.has(hid):
 				return
 			GameState.crates_looted[hid] = true
-			GameState.flares = mini(5, GameState.flares + 2)
+			GameState.flares = mini(6, GameState.flares + 2)
 			GameState.insight = minf(100.0, GameState.insight + 6.0)
 			AudioEngine.play_sfx("brass")
 			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.2)) + 1.25, "+2 FLARES · +6 INS", Color(0.95, 0.41, 0.33))
@@ -1585,12 +2443,154 @@ func interact(h: Dictionary) -> void:
 				return
 			GameState.crates_looted[hid] = true
 			GameState.charges += 1
-			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.flares = mini(6, GameState.flares + 1)
 			GameState.battery = minf(100.0, GameState.battery + 25.0)
 			AudioEngine.play_sfx("brass")
 			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.3)) + 1.25, "+1 CHARGE [C] · +1 FLARE", Color(1.0, 0.60, 0.41))
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
+		"pickman_camera":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.has_camera = true
+			GameState.camera_plates += 4
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 2.0, "1931 PLATE CAMERA [V] (+4 PLATES)", Color(1.0, 0.92, 0.66))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("1931 FOLDING PLATE CAMERA ('PICKMAN'S LENS')", "Recovered a 1931 Graflex bellows camera with 4 glass plates and magnesium flash-powder pan.\n\nPress [V] to fire a blinding magnesium flash cone (banishes the Haunter of the Dark, breaks Night-Gaunts, stuns Shoggoths, and exposes archival glass plates). Develop exposed plates at any Camp Stove / Darkroom for +20 Insight each.", "Press [V] Flash & Snap", [])
+		"uv_lens_kit":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.has_uv_lens = true
+			GameState.battery = minf(100.0, GameState.battery + 25.0)
+			AudioEngine.play_sfx("uv_hum")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 2.0, "TILLINGHAST UV FILTER [U]", Color(0.74, 0.46, 0.96))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("TILLINGHAST UV QUARTZ HEADLAMP FILTER", "Ground violet quartz prism clip built from Crawford Tillinghast's 1920 optical notes.\n\nPress [U] to toggle ultraviolet headlamp illumination (2.4x battery drain)—exposing invisible Flying Polyps, refractive Eryx crystal barriers, Mi-Go illusions, and 37° non-Euclidean folds!", "Press [U] Toggle UV", [])
+		"ibn_ghazi_tin":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.ibn_flares += 2
+			GameState.ibn_ghazi_craft_unlocked = true
+			GameState.active_flare_kind = "ibn_ghazi"
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 1.8, "+2 IBN-GHAZI SALT FLARES [T/F]", Color(0.36, 0.96, 0.92))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("POWDER OF IBN-GHAZI CHEMICAL SALT FLARES", "Prepared from Dr. Henry Armitage's 1928 Dunwich notes.\n\nPress [T] to cycle between Crimson and Ibn-Ghazi Salt Flares, then hold/release [F] to lob. Blue-green particulate clouds coat invisible Flying Polyps for 9.5s and dispel Mi-Go illusions.", "+2 Ibn-Ghazi Flares [T/F]", [])
+		"ammonia_kit":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.ammonia_ampoules += 2
+			GameState.active_gadget = "ammonia"
+			AudioEngine.play_sfx("ammonia_hiss")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 1.9, "+2 AMMONIA AMPOULES [G]", Color(0.61, 0.90, 0.93))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("DR. MUÑOZ'S AMMONIA COOLING AMPOULES", "Volatile endothermic salts formulated by Dr. Muñoz (*Cool Air*).\n\nPress [G] (cycle gadgets with [B]) to snap an ampoule: instantly drops body Heat by -28% in exchange for 12s of complete thermal invisibility and immunity to scalding steam vents & Shunned mold.", "+2 Ammonia Ampoules [B/G]", [])
+		"thumper_kit":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.thumper_spikes += 2
+			GameState.active_gadget = "thumper"
+			AudioEngine.play_sfx("thumper_hit")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 1.9, "+2 GEOPHONE THUMPERS [G]", Color(0.86, 0.75, 0.54))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("PABODIE'S CLOCKWORK GEOPHONE THUMPER", "Spring-wound brass seismic spike from Prof. Frank Pabodie's drilling kit.\n\nPress [G] (cycle gadgets with [B]) to drive a 9-second rhythmic decoy spike into the stone—luring the Shoggoth away while revealing secret walls and Eryx barriers on your Surveyor Strip.", "+2 Geophone Spikes [B/G]", [])
+		"crookes_kit":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.has_crookes_tube = true
+			GameState.active_gadget = "crookes"
+			GameState.battery = minf(100.0, GameState.battery + 35.0)
+			AudioEngine.play_sfx("crookes_zap")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 1.9, "CROOKES CATHODE TUBE [G]", Color(0.42, 0.96, 1.0))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("CROOKES CATHODE-RAY DISCHARGE TUBE", "High-voltage vacuum discharge tube adapted from Miskatonic's Physics Wing.\n\nSelect with [B] and fire with [G] (-35% Battery) to blast away Shunned phosphorescent mold, stun wind-vortex Flying Polyps, and remotely ignite nearby Elder Beacons & Campus Wards!", "Crookes Tube [B/G]", [])
+		"brain_cylinder":
+			if GameState.crates_looted.has(hid):
+				modals.open_log("YUGGOTH BRASS BRAIN-CYLINDER", "Acoustic neural leads are currently %s." % ("ACTIVE" if GameState.brain_cylinder_active else "MUTED"), "Relic", [
+					{"label": "Mute Neural Leads" if GameState.brain_cylinder_active else "Reconnect Neural Leads", "action": _on_toggle_brain_cylinder},
+					{"label": "Step Back", "action": modals.close_log},
+				])
+				return
+			GameState.crates_looted[hid] = true
+			GameState.has_brain_cylinder = true
+			GameState.brain_cylinder_active = true
+			GameState.insight = minf(100.0, GameState.insight + 15.0)
+			GameState.unlock_curio("brain_cylinder")
+			AudioEngine.play_sfx("migo_buzz")
+			GameState.add_journal_note(hid, "mural", "MI-GO BRASS BRAIN-CYLINDER", "+15 Insight", "Ribbed rustless Yuggoth canister (*The Whisperer in Darkness*). Translates Elder Thing piping, Mi-Go buzzing, and Shoggoth mimicry into live English subtitles.")
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("YUGGOTH BRASS BRAIN-CYLINDER TRANSCEIVER", "A ribbed cylinder of alien lustre wired to twin ocular lenses and acoustic leads.\n\nTranslates Elder Thing piping, Mi-Go voice mimicry, and Shoggoth calls into English field thoughts (+15 Insight), at the cost of a faint telepathic hum while standing still.", "Live Alien Subtitles", [])
+		"museum_cabinet":
+			_open_museum_curio_cabinet()
+		"migo_lure":
+			h["dispelled"] = true
+			AudioEngine.play_sfx("migo_buzz")
+			GameState.emit_echo(float(h["x"]), 18.0, 8.0)
+			GameState.sanity = maxf(1.0, GameState.sanity - 6.0)
+			world_builder.refresh_prop_visuals()
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.2)) + 1.1, "VOICE-MIMIC TRAP! +18 ECHO", Color(0.95, 0.41, 0.33))
+			hud.refresh()
+		"zann_pipe", "gilman_sextant", "yith_scroll", "u29_hydrophone", "geology_assay":
+			if GameState.puzzle_locks.has(hid):
+				modals.open_log(String(h.get("label", "SOLVED APPARATUS")).to_upper(), "Already harmonized and recorded in your Field Journal.", "Completed", [])
+				return
+			modals.open_mythos_puzzle(kind, hid, _on_mythos_puzzle_solved.bind(kind, h))
+		"trapezohedron_box":
+			var first_look := not GameState.puzzle_locks.has(hid)
+			if first_look:
+				GameState.puzzle_locks[hid] = true
+				GameState.insight = minf(100.0, GameState.insight + 12.0)
+				GameState.add_journal_note(hid, "mural", "THE SHINING TRAPEZOHEDRON", "+12 Insight", "Asymmetric metal box crinkly with prehistoric Yuggoth characters. Inside rests a dark crimson-striated polyhedron suspended by golden rods—never extinguish your lamp for long beside it.")
+				hud.refresh()
+			var t_choices := []
+			if (not GameState.lamp_on) and GameState.insight >= 75.0:
+				t_choices.append({
+					"label": "Gaze into the Facets in Total Darkness (Three-Lobed Darkness)",
+					"danger": true,
+					"action": _on_ending_trapezohedron_dark
+				})
+			t_choices.append({"label": "Keep Light Burning & Step Back", "action": modals.close_log})
+			modals.open_log("ASYMMETRIC BOX · THE SHINING TRAPEZOHEDRON", "Suspended inside the crinkly Elder iron lid hangs a many-faceted dark crystal pulsing with crimson striations. Total darkness awakens the winging thing inside—yet at >=75% Insight with your headlamp extinguished [L], other worlds glimmer within its facets.", "Light-Inversion Relic", t_choices)
+		"u29_temple_shrine":
+			modals.open_log("GLOWING SEAFLOOR TEMPLE · WRECK OF U-29", "Beyond Klt. Karl Heinrich von Altberg-Ehrenstein's rusted 1917 submarine hull blazes a colonnaded phosphor temple carved with dolphins. A rhythmic golden gleam beckons from within—while three pressure sluice beacons remain along the trench.", "The Temple (1917)", [
+				{
+					"label": "Answer the Blinding Gleam & Enter the Shrine (The Ivory Dolphin)",
+					"danger": true,
+					"action": _on_ending_u29_temple
+				},
+				{"label": "Resist the Compulsion & Light the Trench Beacons", "action": modals.close_log},
+			])
+		"leng_finale":
+			var leng_choices := [
+				{
+					"label": "Sever the Kadath Rim & Return to Miskatonic University (Act III)",
+					"action": _on_launch_miskatonic_from_log
+				},
+				{
+					"label": "Seal the Western Pass & File the Leng Warning (The Plateau of Leng)",
+					"action": _on_ending_leng_mirage
+				},
+				{
+					"label": "Stand Watch Under the Winking Pole Star (Watchman of Olathoë)",
+					"danger": true,
+					"action": _on_ending_olathoe
+				},
+			]
+			modals.open_log("THRESHOLD OF UNKNOWN KADATH · 24,000 FT", "At the summit of the black western range higher than Everest, cold violet light pours across a five-dimensional precipice linking Leng, Antarctica, and an ancient well beneath Arkham, Massachusetts.", "Antarctic Climax", leng_choices)
 		"elder_tablet":
 			var t_title: String = String(h.get("title", "STAR-ETCHED BASALT TABLET"))
 			var t_text: String = String(h.get("text", "Incised star-diagrams record elevated five-sided galleries above the shoggoth hauling-pits."))
@@ -1599,7 +2599,7 @@ func interact(h: Dictionary) -> void:
 				return
 			GameState.crates_looted[hid] = true
 			GameState.insight = minf(100.0, GameState.insight + 20.0)
-			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.flares = mini(6, GameState.flares + 1)
 			AudioEngine.play_sfx("elder")
 			GameState.add_journal_note(hid, "mural", t_title, "+20 Insight", t_text)
 			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.3)) + 1.35, "+20 INSIGHT · +1 FLARE", Color(0.61, 0.90, 0.93))
@@ -1611,7 +2611,7 @@ func interact(h: Dictionary) -> void:
 				modals.open_log(String(h["label"]), "Already emptied.", "", [])
 				return
 			GameState.crates_looted[hid] = true
-			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.flares = mini(6, GameState.flares + 1)
 			GameState.battery = minf(100.0, GameState.battery + 30.0)
 			var bonus := "+1 FLARE"
 			if hid == "crate_ridge":
@@ -1626,12 +2626,22 @@ func interact(h: Dictionary) -> void:
 			hud.refresh()
 			if hid == "crate_sea":
 				modals.open_log("MISKATONIC DROP KIT", "Waterproof tin sealed against the warm subterranean spray—dry crimson flares and an intact blasting charge.", bonus, [])
-			elif GameState.logs_read < GameState.LAKE_LOGS.size():
+			elif GameState.logs_read < GameState.seeded_logs.size():
 				var idx := GameState.logs_read
 				GameState.logs_read += 1
-				var note: String = GameState.LAKE_LOGS[idx]
-				GameState.add_journal_note("lake_log_%d" % idx, "note", "RECOVERED FIELD NOTE (%d/4)" % (idx + 1), "Lake", note)
-				modals.open_log("RECOVERED FIELD NOTE", note, bonus, [])
+				var entry_d: Dictionary = GameState.seeded_logs[idx]
+				var deck_tag := String(entry_d.get("deck", "lake")).capitalize()
+				var note: String = String(entry_d.get("text", ""))
+				if deck_tag == "Armitage":
+					GameState.insight = minf(100.0, GameState.insight + 6.0)
+				GameState.add_journal_note("exp_log_%d" % idx, "note", "RECOVERED %s LOG (%d)" % [deck_tag.to_upper(), idx + 1], deck_tag, note)
+				modals.open_log("RECOVERED EXPEDITION LOG · %s" % deck_tag.to_upper(), note, bonus, [])
+			elif GameState.logs_read < GameState.LAKE_LOGS.size():
+				var idx2 := GameState.logs_read
+				GameState.logs_read += 1
+				var note2: String = GameState.LAKE_LOGS[idx2]
+				GameState.add_journal_note("lake_log_%d" % idx2, "note", "RECOVERED FIELD NOTE (%d/4)" % (idx2 + 1), "Lake", note2)
+				modals.open_log("RECOVERED FIELD NOTE", note2, bonus, [])
 		"sled":
 			if GameState.has_pickaxe:
 				modals.open_log("WRECKED SLED", "Splintered ash runners half-buried in hard snow.", "", [])
@@ -1689,20 +2699,16 @@ func interact(h: Dictionary) -> void:
 			for b in GameState.beacons:
 				if b["lit"]:
 					lit_count += 1
-			GameState.float_text_requested.emit(float(h["x"]), 3.0, "BEACON %d/3 LIT" % lit_count, Color(0.61, 0.90, 0.93))
+			var ward_word := "WARD" if GameState.act_branch == "miskatonic" else "BEACON"
+			GameState.float_text_requested.emit(float(h["x"]), 3.0, "%s %d/3 LIT" % [ward_word, lit_count], Color(0.61, 0.90, 0.93))
 			if lit_count >= 3:
-				if GameState.insight >= 95.0:
-					modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, the distant western mirage resolves into a range higher than Everest.", "Full Insight Unlocked", [
-						{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
-						{"label": "Chart the Western Mirage Beyond the Rim (Beyond the Mountains)", "danger": true, "action": _on_beacon_ending_insight},
-					])
-				else:
-					_on_beacon_ending_watch()
+				_handle_all_beacons_lit()
 			else:
 				GameState.shoggoth_flash = 2.6
 				AudioEngine.play_tekeli_li("swarm", 0.9, GameState.shoggoth_x - GameState.player_x)
 				var rem := 3 - lit_count
-				GameState.field_thought.emit("%d beacon%s left—the Shoggoth is surging faster!" % [rem, "" if rem == 1 else "s"], 2.8)
+				var noun := "campus ward" if GameState.act_branch == "miskatonic" else "beacon"
+				GameState.field_thought.emit("%d %s%s left—the protoplasm is surging faster!" % [rem, noun, "" if rem == 1 else "s"], 2.8)
 			hud.refresh()
 		"bulkhead_lever":
 			var bh_idx: int = int(h.get("bulkhead_idx", -1))
@@ -1725,6 +2731,172 @@ func interact(h: Dictionary) -> void:
 				GameState.field_thought.emit("That basalt slab won't hold it forever—keep moving!", 2.6)
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
+
+
+func _open_museum_curio_cabinet() -> void:
+	var arch := GameState.load_archive()
+	var unlocked: Array = arch.get("curios", ["none"])
+	var choices := []
+	for ck in MythosData.CURIO_ORDER:
+		if unlocked.has(ck):
+			var c_meta: Dictionary = MythosData.MUSEUM_CURIOS[ck]
+			var eq_tag := " [EQUIPPED]" if GameState.equipped_curio == ck else ""
+			choices.append({
+				"label": "%s%s" % [c_meta["name"], eq_tag],
+				"action": _on_equip_museum_curio.bind(String(ck))
+			})
+	choices.append({"label": "Close Cabinet", "action": modals.close_log})
+	modals.open_log(
+		"MISKATONIC MUSEUM · SPECIAL COLLECTIONS CABINET",
+		"Mahogany-and-brass exhibition case curating artifacts recovered from Ross Island, Vermont, Dunwich, and Arkham (%d / %d unlocked). Select an unlocked Curio to equip its field kit immediately:" % [unlocked.size(), MythosData.CURIO_ORDER.size()],
+		"Persistent Archive",
+		choices
+	)
+
+
+func _on_mythos_puzzle_solved(kind: String, h: Dictionary) -> void:
+	var hid := String(h["id"])
+	GameState.puzzle_locks[hid] = true
+	var hx := float(h["x"])
+	var hy := float(h.get("y", 0.0))
+
+	match kind:
+		"zann_pipe":
+			GameState.elder_pacified = true
+			GameState.insight = minf(100.0, GameState.insight + 18.0)
+			GameState.sanity = minf(100.0, GameState.sanity + 12.0)
+			GameState.echo = maxf(0.0, GameState.echo - 20.0)
+			GameState.add_journal_note(hid, "mural", "FIVE-REED HARMONIC RECONCILIATION", "+18 Insight", "Sounding the five-fold counter-chord flattened the void dissonance. Nearby Awakened Elder Things recognize you as a fellow mind of science.")
+			GameState.float_text_requested.emit(hx, hy + 2.0, "ELDER HARMONIZED! +18 INS", Color(0.61, 0.90, 0.93))
+			hud.refresh()
+			modals.open_log("FIVE-REED COUNTER-CHORD · ELDER RECONCILIATION", "Pure five-fold brass overtones echo down the vault. The Awakened Elder Thing lowers its radial stalks in unmistakable scientific recognition—men of another age!", "+18 Insight · +12 Sanity · Elder Reconciled", [])
+		"gilman_sextant":
+			GameState.folds_revealed = true
+			GameState.insight = minf(100.0, GameState.insight + 18.0)
+			for ew in GameState.eryx_walls:
+				ew["bypassed"] = true
+			world_builder.refresh_prop_visuals()
+			GameState.add_journal_note(hid, "mural", "NON-EUCLIDEAN 225° SEXTANT LOCK", "+18 Insight", "Walter Gilman's hyperbolic prism sight collapsed nearby refractive barriers and marked all 37° spatial folds on your Surveyor Strip.")
+			GameState.float_text_requested.emit(hx, hy + 2.0, "225° SPACE FOLDED! +18 INS", Color(0.74, 0.46, 0.96))
+			hud.refresh()
+			modals.open_log("GILMAN'S SEXTANT · 225° HYPERBOLIC ALIGNMENT", "As the horizon mirror and violet Elder prism lock onto 225°, refractive crystal barriers fold flat across the fourth dimension and every 37° shortcut illuminates on your Surveyor Strip!", "+18 Insight · Barriers Folded", [])
+		"yith_scroll":
+			GameState.insight = minf(100.0, GameState.insight + 22.0)
+			var revealed_g := ""
+			for i in range(3):
+				if String(GameState.known_glyphs[i]) == "" and i < GameState.gate_code.size():
+					GameState.known_glyphs[i] = String(GameState.gate_code[i])
+					revealed_g = " Seal %s is [ %s ]." % [["I", "II", "III"][i], GameState.gate_code[i]]
+					break
+			GameState.add_journal_note(hid, "mural", "YITHIAN CURVILINEAR SCROLL (1935)", "+22 Insight", "Beneath the pre-Cambrian wave-script lies a cursive English plate in your own 1935 handwriting addressed to Prof. Nathaniel Wingate Peaslee.%s" % revealed_g)
+			GameState.float_text_requested.emit(hx, hy + 2.0, "1935 SCROLL DECODED! +22 INS", Color(0.61, 0.90, 0.93))
+			hud.refresh()
+			var y_choices := []
+			if bool(GameState.radio_used.get("yith_1935", false)) or GameState.dossier == "1935-PEASLEE" or GameState.act_branch == "miskatonic":
+				y_choices.append({
+					"label": "Complete the Mind-Exchange to 1935 Australia (Shadow Out of Time)",
+					"danger": true,
+					"action": _on_ending_yith_displacement
+				})
+			y_choices.append({"label": "Seal Cylinder & Continue", "action": modals.close_log})
+			modals.open_log("YITHIAN CUSTODIAL SCROLL-CASE · YOUR 1935 HANDWRITING", "The three pre-Cambrian wave strips click into phase, exposing an English brass plate engraved in your own handwriting four years in the future:\n\n\"WILLIAM DYER — GREAT SANDY DESERT, JULY 1935. BEWARE THE WHISTLING UPWARD WINDS.\"%s" % revealed_g, "+22 Insight", y_choices)
+		"u29_hydrophone":
+			GameState.insight = minf(100.0, GameState.insight + 16.0)
+			GameState.sonar_ping_timer = 11.0
+			var pre_lit := false
+			for b in GameState.beacons:
+				if not bool(b["lit"]):
+					b["lit"] = true
+					pre_lit = true
+					break
+			if not pre_lit:
+				GameState.charges += 1
+			world_builder.refresh_prop_visuals()
+			GameState.add_journal_note(hid, "note", "U-29 HYDROPHONE BEARING LOCK", "+16 Insight", "1917 Kaiserliche Marine Morse ping triangulated the abyssal conduit and inductively charged the nearest sluice ward.")
+			GameState.float_text_requested.emit(hx, hy + 2.0, "HYDROPHONE LOCKED! +16 INS", Color(0.61, 0.90, 0.93))
+			hud.refresh()
+			var all_lit := GameState.beacons.size() >= 3 and bool(GameState.beacons[0]["lit"]) and bool(GameState.beacons[1]["lit"]) and bool(GameState.beacons[2]["lit"])
+			if pre_lit and all_lit:
+				_handle_all_beacons_lit()
+			else:
+				modals.open_log("U-29 BRASS HYDROPHONE · RESONANCE LOCKED", "Dual acoustic ear-tubes peak in unison as your Morse ping echoes back from the seafloor conduit.\n\n(+16 Insight · 11s Deep Sonar Lock · %s)" % ("1 Beacon/Ward Remotely Charged!" if pre_lit else "+1 Blasting Charge [C]"), "1917 Naval Array", [])
+		"geology_assay":
+			GameState.assay_buff = "tokl_shield"
+			GameState.insight = minf(100.0, GameState.insight + 16.0)
+			GameState.battery = minf(100.0, GameState.battery + 30.0)
+			GameState.ibn_flares += 1
+			GameState.add_journal_note(hid, "note", "1931 MINERALOGY ASSAY", "+16 Insight", "Specific-gravity & acid-streak classification isolated non-terrestrial metal—reinforcing your field coat (-20% damage taken) and yielding +1 Ibn-Ghazi flare.")
+			GameState.float_text_requested.emit(hx, hy + 2.0, "ASSAY COMPLETE! -20% DMG · +1 IBN", Color(0.86, 0.75, 0.54))
+			hud.refresh()
+			modals.open_log("DEPT. OF GEOLOGY · MINERALOGY ASSAY VERIFIED", "Your specific-gravity balance and acid-streak test isolate non-terrestrial Yuggoth-Innsmouth alloy.\n\n(+16 Insight · +30% Battery · +1 Ibn-Ghazi Flare · -20% Hazard Damage Shield)", "Assay Verified", [])
+
+
+func _handle_all_beacons_lit() -> void:
+	if GameState.act_branch == "miskatonic":
+		var mu_choices := [
+			{
+				"label": "Seal the Six-Thousand-Step Well & Save Arkham (Guardians of Miskatonic)",
+				"action": _on_ending_miskatonic_guardian
+			},
+		]
+		if GameState.elder_pacified and not GameState.penguin_harmed:
+			mu_choices.append({
+				"label": "Ratify the Miskatonic-Elder Scientific Accord (Men of Another Age)",
+				"action": _on_ending_elder_kinship
+			})
+		if GameState.developed_plates >= 2 and GameState.insight >= 85.0:
+			mu_choices.append({
+				"label": "Publish the Developed Plates to Halt Starkweather-Moore",
+				"danger": true,
+				"action": _on_ending_starkweather_warn
+			})
+		modals.open_log("MISKATONIC UNIVERSITY · ALL 3 CAMPUS WARDS ENGAGED", "Across Orne Memorial Library, the Physics Wing, and the Six-Thousand-Step Catacombs beneath Arkham, three Elder-Miskatonic wards flare against the storm, driving the surging protoplasm back down the abyssal conduit!", "Arkham Saved · Act III Finale", mu_choices)
+		return
+
+	if GameState.act_branch == "knyan_strata":
+		var next_s := GameState.endless_stratum + 1
+		var kn_choices := [
+			{
+				"label": "Descend Deeper into Stratum %d (%s)" % [next_s, "Red-Lit Yoth" if next_s == 2 else "Lightless N'kai"],
+				"danger": true,
+				"action": _on_descend_knyan.bind(next_s)
+			},
+			{
+				"label": "Seal the Subterranean Mound & File Dossier (Light on the Abyss)",
+				"action": _on_beacon_ending_watch
+			},
+		]
+		modals.open_log("STRATUM %d BRAZIERS KINDLED" % GameState.endless_stratum, "Cyan fire holds back the formless spawn of the lower crust. Will you seal this stratum or descend deeper toward N'kai?", "Endless Descent", kn_choices)
+		return
+
+	# Antarctic Act II (Subterranean Sea or Wreck of U-29): keep Choice 0 & Choice 1 intact for full backwards compatibility, plus v4.0.0 endings & Act III Miskatonic transition!
+	if GameState.insight >= 95.0 or GameState.elder_pacified or GameState.act_branch == "u29_trench":
+		var sea_choices := [
+			{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
+			{"label": "Chart the Western Mirage Beyond the Rim (Beyond the Mountains)", "danger": true, "action": _on_beacon_ending_insight},
+		]
+		if GameState.elder_pacified and not GameState.penguin_harmed:
+			sea_choices.append({
+				"label": "Parley with the Awakened Old Ones (Men of Another Age)",
+				"action": _on_ending_elder_kinship
+			})
+		if GameState.difficulty == "hard" and GameState.developed_plates >= 2 and GameState.insight >= 90.0:
+			sea_choices.append({
+				"label": "Transmit Photographic Proof Against Starkweather-Moore",
+				"action": _on_ending_starkweather_warn
+			})
+		sea_choices.append({
+			"label": "Ascend the Western Range to the Plateau of Leng (Antarctic Finale)",
+			"danger": true,
+			"action": _on_enter_leng_from_log
+		})
+		sea_choices.append({
+			"label": "Return to Miskatonic University, Arkham (Launch Act III Campaign)",
+			"action": _on_launch_miskatonic_from_log
+		})
+		modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. Beyond the sunless ocean, higher peaks and the long voyage back to Miskatonic University await.", "Act II Climax", sea_choices)
+	else:
+		_on_beacon_ending_watch()
 
 
 func _complete_mural_decode(h: Dictionary) -> void:
@@ -1773,6 +2945,77 @@ func _on_beacon_ending_insight() -> void:
 	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "Your decoded tablets and anatomical sketches unlock the Elder star-charts. Across the glowing sea rises a forbidden western range no human eye was meant to map. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
 
 
+func _on_toggle_brain_cylinder() -> void:
+	GameState.brain_cylinder_active = not GameState.brain_cylinder_active
+	modals.close_log()
+	hud.refresh()
+
+
+func _on_equip_museum_curio(curio_key: String) -> void:
+	GameState.equipped_curio = curio_key
+	GameState.save_settings()
+	GameState.apply_equipped_curio()
+	modals.close_log()
+	var c_short := String(MythosData.MUSEUM_CURIOS.get(curio_key, {}).get("short", curio_key)).to_upper()
+	GameState.float_text_requested.emit(GameState.player_x, 2.2, "EQUIPPED: %s" % c_short, Color(0.61, 0.90, 0.93))
+	hud.refresh()
+
+
+func _on_ending_trapezohedron_dark() -> void:
+	modals.close_log()
+	GameState.trigger_ending("trapezohedron_dark", "THREE-LOBED DARKNESS", "With your carbide lamp cold and full cosmic Insight unlocked, you stare deep into the Shining Trapezohedron. Worlds of dark spiral towers revolve across Yuggoth and beyond—and in the Arkham steeple-darkness, the Three-Lobed Burning Eye opens as your own.")
+
+
+func _on_ending_u29_temple() -> void:
+	modals.close_log()
+	GameState.trigger_ending("u29_temple", "THE IVORY DOLPHIN", "Like Klt. von Altberg-Ehrenstein before you, you lower your instruments and walk calmly through the phosphor colonnade where carved ivory dolphins smile beneath a sunless ocean.")
+
+
+func _on_ending_leng_mirage() -> void:
+	modals.close_log()
+	GameState.trigger_ending("leng_mirage", "THE PLATEAU OF LENG", "Standing at 24,000 feet above the subterranean sea where the western mirage meets Unknown Kadath, you topple the five-pointed threshold stone so nothing from Leng can follow you back to Ross Island.")
+
+
+func _on_ending_olathoe() -> void:
+	modals.close_log()
+	GameState.trigger_ending("madness", "WATCHMAN OF OLATHOË", "The cold Pole Star winks overhead like an evil eye, promising that Antarctica and 1931 are only a brief fever-dream before dawn breaks over marble Olathoë.")
+
+
+func _on_ending_yith_displacement() -> void:
+	modals.close_log()
+	GameState.trigger_ending("yith_displacement", "THE SHADOW OUT OF TIME", "Matching the 1935 radio drift to the Great Race's rustless cylinder projects your consciousness across four years into the black basalt vaults beneath the Great Sandy Desert—saving your Antarctic testimony beside Prof. Peaslee before the winds rise.")
+
+
+func _on_ending_miskatonic_guardian() -> void:
+	modals.close_log()
+	GameState.trigger_ending("miskatonic_guardian", "GUARDIANS OF MISKATONIC", "Orne Library's Necronomicon vault, the Tillinghast Physics Ward, and the Six-Thousand-Step Catacomb Conduit lock in blazing cyan harmony. With Armitage, Wilmarth, and Peaslee beside you in rainy Arkham, the Antarctic breach beneath Miskatonic University is sealed. Seed %s — %d%% Insight." % [GameState.seed_code, roundi(GameState.insight)])
+
+
+func _on_ending_elder_kinship() -> void:
+	modals.close_log()
+	GameState.trigger_ending("elder_kinship", "MEN OF ANOTHER AGE", "Through five-reed harmonic counter-piping and restraint toward their subterranean flock, the Awakened Elder Things salute you as a fellow scholar—radiates, vegetables, monsters, star-spawn, yet men of another age!")
+
+
+func _on_ending_starkweather_warn() -> void:
+	modals.close_log()
+	GameState.trigger_ending("starkweather_warn", "THE STARKWEATHER-MOORE DOSSIER", "Backed by %d developed darkroom glass plates and %d%% Miskatonic Insight, your Arkham Gazette dossier forces the cancellation of the Starkweather-Moore Antarctic expedition before humanity wakes the deeper abyss." % [GameState.developed_plates, roundi(GameState.insight)])
+
+
+func _on_descend_knyan(next_s: int) -> void:
+	modals.close_log()
+	GameState.enter_knyan_stratum(next_s, true)
+
+
+func _on_enter_leng_from_log() -> void:
+	modals.close_log()
+	GameState.enter_leng_plateau()
+
+
+func _on_launch_miskatonic_from_log() -> void:
+	modals.close_log()
+	launch_miskatonic_act()
+
+
 func _on_gate_seal() -> void:
 	modals.close_log()
 	GameState.start_climax("seal")
@@ -1784,9 +3027,14 @@ func _on_gate_open() -> void:
 
 
 func _open_gate_decision() -> void:
-	modals.open_log("FIVE-POINTED GATE", "The basalt star-wheels grind into alignment. Piping surges up from the abyss behind you:", "Final Decision", [
+	var dest_lbl := "Chapter II: Subterranean Sea"
+	if GameState.gate_route == "u29_trench":
+		dest_lbl = "Act II-B: Wreck of U-29 & Dagon Trench"
+	elif GameState.gate_route == "leng_plateau":
+		dest_lbl = "Antarctic Finale: Plateau of Leng"
+	modals.open_log("FIVE-POINTED GATE", "The basalt star-wheels grind into alignment [%s]. Piping surges up from the abyss behind you:" % dest_lbl, "Final Decision", [
 		{"label": "Seal the Gate & Flee to Camp (Escape Chase)", "action": _on_gate_seal},
-		{"label": "Unseal the Gate & Descend (Chapter II)", "danger": true, "action": _on_gate_open},
+		{"label": "Unseal the Gate & Descend (%s)" % dest_lbl, "danger": true, "action": _on_gate_open},
 		{"label": "Step Back", "subtle": true, "action": modals.close_log},
 	])
 
