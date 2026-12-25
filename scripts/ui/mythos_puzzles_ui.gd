@@ -460,15 +460,13 @@ func submit_attempt() -> bool:
 		return false
 
 	var solved_id := active_id
-	var solved_kind := active_kind
-	var solved_assay := assay_target
 	var cb := _on_solved
 	GameState.puzzle_locks[solved_id] = true
 	close_puzzle()
 	AudioEngine.play_sfx("dial_lock")
 	AudioEngine.play_sfx("beacon")
 	if cb.is_valid():
-		cb.call(solved_kind, solved_id, solved_assay)
+		cb.call()
 	return true
 
 
