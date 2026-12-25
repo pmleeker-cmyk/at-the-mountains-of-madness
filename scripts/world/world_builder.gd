@@ -24,6 +24,9 @@ var _ice_normal_tex: ImageTexture
 var _prop_nodes: Dictionary = {}
 var _ice_wall_nodes: Array[Node3D] = []
 var _secret_wall_nodes: Array[Node3D] = []
+var _crevasse_nodes: Array[Node3D] = []
+var _steam_vent_nodes: Array[Dictionary] = []
+var _bulkhead_nodes: Array[Dictionary] = []
 var _beacon_lights: Array[OmniLight3D] = []
 var _beacon_orbs: Array[MeshInstance3D] = []
 var _gate_light: OmniLight3D
@@ -187,6 +190,9 @@ func rebuild_world() -> void:
 	_prop_nodes.clear()
 	_ice_wall_nodes.clear()
 	_secret_wall_nodes.clear()
+	_crevasse_nodes.clear()
+	_steam_vent_nodes.clear()
+	_bulkhead_nodes.clear()
 	_beacon_lights.clear()
 	_beacon_orbs.clear()
 	_gate_light = null
@@ -292,6 +298,28 @@ func rebuild_world() -> void:
 		var snode := _build_secret_wall(float(sw["x"]))
 		_prop_root.add_child(snode)
 		_secret_wall_nodes.append(snode)
+
+	# Outdoor Glacial Windbreak Cairns (shelter during katabatic whiteout gusts)
+	for wb in GameState.windbreaks:
+		_prop_root.add_child(_build_windbreak(float(wb["x"])))
+
+	# Outdoor Glacial Crevasse Ice Bridges
+	for cr in GameState.crevasses:
+		var cnode := _build_crevasse(float(cr["x"]), float(cr["w"]))
+		_prop_root.add_child(cnode)
+		_crevasse_nodes.append(cnode)
+
+	# Indoor / Sea Geothermal Steam Vents
+	for sv in GameState.steam_vents:
+		var sv_dict := _build_steam_vent(float(sv["x"]))
+		_prop_root.add_child(sv_dict["root"])
+		_steam_vent_nodes.append(sv_dict)
+
+	# Five-Sided Basalt Portcullis Bulkheads
+	for bh in GameState.bulkheads:
+		var bh_dict := _build_bulkhead(float(bh["x"]))
+		_prop_root.add_child(bh_dict["root"])
+		_bulkhead_nodes.append(bh_dict)
 
 	refresh_prop_visuals()
 
@@ -485,7 +513,124 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			bl.position = Vector3(0.0, 3.35, 0.25)
 			root.add_child(bl)
 			_beacon_lights.append(bl)
+		"bulkhead_lever":
+			var base := _make_prism(0.32, 0.22, 0.95, 5, Color(0.09, 0.11, 0.13), 0.84, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
+			base.position = Vector3(0.0, 0.48, -0.35)
+			root.add_child(base)
+			var arm := _make_box(Vector3(0.08, 0.85, 0.08), Color(0.76, 0.56, 0.24), 0.34, 0.86, Color(0.92, 0.62, 0.22), 0.9, false)
+			arm.position = Vector3(0.0, 1.08, -0.30)
+			arm.rotation_degrees.z = 28.0
+			arm.name = "LeverArm"
+			root.add_child(arm)
+			var ll := OmniLight3D.new()
+			ll.light_color = Color(0.95, 0.68, 0.28)
+			ll.light_energy = 0.9
+			ll.omni_range = 4.2
+			ll.position = Vector3(0.0, 1.35, 0.1)
+			ll.name = "LeverLight"
+			root.add_child(ll)
 	return root
+
+
+func _build_windbreak(wx: float) -> Node3D:
+	# Stacked angular dark basalt cairn slabs with a 1931 crimson surveyor's wind pennant
+	var root := Node3D.new()
+	root.position = Vector3(wx, 0.0, -0.85)
+	var slab1 := _make_prism(0.72, 0.54, 1.65, 5, Color(0.08, 0.10, 0.12), 0.88, 0.05, Color.BLACK, 0.0, _stone_normal_tex)
+	slab1.position = Vector3(0.0, 0.82, 0.0)
+	slab1.rotation_degrees = Vector3(0.0, 18.0, 7.0)
+	root.add_child(slab1)
+	var slab2 := _make_prism(0.48, 0.32, 1.15, 5, Color(0.11, 0.14, 0.17), 0.86, 0.04, Color.BLACK, 0.0, _ice_normal_tex)
+	slab2.position = Vector3(-0.42, 0.58, 0.18)
+	slab2.rotation_degrees = Vector3(5.0, -24.0, -12.0)
+	root.add_child(slab2)
+	var pole := _make_prism(0.025, 0.02, 2.35, 5, Color(0.28, 0.20, 0.12), 0.85)
+	pole.position = Vector3(0.22, 1.18, 0.12)
+	pole.rotation_degrees.z = -6.0
+	root.add_child(pole)
+	var flag := _make_box(Vector3(0.48, 0.22, 0.03), Color(0.76, 0.18, 0.14), 0.90, 0.0, Color(0.82, 0.20, 0.15), 0.55, false)
+	flag.position = Vector3(0.46, 2.15, 0.12)
+	root.add_child(flag)
+	return root
+
+
+func _build_crevasse(wx: float, width: float) -> Node3D:
+	# Deep jagged dark chasm spanned by a thin cracked glacial ice crust
+	var root := Node3D.new()
+	root.position = Vector3(wx, 0.0, 0.0)
+	var chasm := _make_box(Vector3(width, 0.06, 3.2), Color(0.01, 0.015, 0.025), 0.95, 0.0, Color.BLACK, 0.0, false)
+	chasm.position = Vector3(0.0, 0.01, 0.0)
+	root.add_child(chasm)
+	for sgn in [-1.0, 1.0]:
+		var lip := _make_prism(0.26, 0.06, 0.65, 5, Color(0.46, 0.72, 0.84), 0.26, 0.05, Color(0.22, 0.48, 0.62), 0.18, _ice_normal_tex)
+		lip.position = Vector3(sgn * (width * 0.52), 0.22, -0.55)
+		lip.rotation_degrees = Vector3(0.0, 15.0 * sgn, -28.0 * sgn)
+		root.add_child(lip)
+	var bridge := _make_box(Vector3(width * 0.92, 0.08, 1.55), Color(0.54, 0.78, 0.90), 0.24, 0.05, Color(0.32, 0.62, 0.76), 0.32, false)
+	bridge.position = Vector3(0.0, 0.05, 0.05)
+	bridge.name = "Bridge"
+	root.add_child(bridge)
+	return root
+
+
+func _build_steam_vent(wx: float) -> Dictionary:
+	# Five-sided volcanic fissure ring + multi-tier billowing translucent steam vapor puffs
+	var root := Node3D.new()
+	root.position = Vector3(wx, 0.0, -0.15)
+	var ring := _make_prism(0.62, 0.46, 0.22, 5, Color(0.09, 0.11, 0.13), 0.86, 0.15, Color.BLACK, 0.0, _stone_normal_tex)
+	ring.position = Vector3(0.0, 0.10, 0.0)
+	root.add_child(ring)
+	var core := _make_prism(0.34, 0.28, 0.08, 5, Color(0.28, 0.72, 0.78), 0.4, 0.0, Color(0.34, 0.82, 0.88), 1.2)
+	core.position = Vector3(0.0, 0.18, 0.0)
+	root.add_child(core)
+
+	var plume := Node3D.new()
+	plume.position = Vector3(0.0, 0.2, 0.0)
+	var puff_specs := [
+		[0.45, 0.26, 0.34, 0.75, 0.44],
+		[1.25, 0.36, 0.46, 0.90, 0.34],
+		[2.15, 0.46, 0.56, 0.95, 0.25],
+		[3.05, 0.54, 0.68, 0.95, 0.16],
+	]
+	for idx in range(puff_specs.size()):
+		var sp: Array = puff_specs[idx]
+		var puff := _make_prism(sp[1], sp[2], sp[3], 6, Color(0.58, 0.86, 0.92), 0.92, 0.0, Color(0.28, 0.68, 0.76), 0.55)
+		var pmat := (puff.mesh as CylinderMesh).material as StandardMaterial3D
+		if pmat:
+			pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pmat.albedo_color = Color(0.62, 0.88, 0.94, sp[4])
+			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		puff.position = Vector3(sin(float(idx) * 2.1) * 0.12, sp[0], cos(float(idx) * 1.7) * 0.08)
+		puff.rotation_degrees.y = float(idx) * 38.0
+		plume.add_child(puff)
+	plume.visible = false
+	root.add_child(plume)
+
+	var vl := OmniLight3D.new()
+	vl.light_color = Color(0.45, 0.88, 0.94)
+	vl.light_energy = 0.45
+	vl.omni_range = 5.5
+	vl.position = Vector3(0.0, 1.1, 0.35)
+	root.add_child(vl)
+	return {"root": root, "plume": plume, "light": vl, "core": core}
+
+
+func _build_bulkhead(wx: float) -> Dictionary:
+	# Cyclopean basalt archway frame + heavy sliding five-sided portcullis slab
+	var root := Node3D.new()
+	root.position = Vector3(wx, 0.0, 0.0)
+	var header := _make_box(Vector3(1.15, 0.65, 3.2), Color(0.07, 0.09, 0.11), 0.88, 0.1)
+	header.position = Vector3(0.0, 4.15, -0.25)
+	root.add_child(header)
+	for sz in [-1.35, 1.15]:
+		var jamb := _make_prism(0.30, 0.24, 4.2, 5, Color(0.08, 0.10, 0.12), 0.86, 0.12, Color.BLACK, 0.0, _stone_normal_tex)
+		jamb.position = Vector3(0.0, 2.1, sz)
+		root.add_child(jamb)
+
+	var slab := _make_box(Vector3(0.68, 3.6, 2.35), Color(0.11, 0.14, 0.17), 0.82, 0.18, Color(0.28, 0.68, 0.76), 0.22)
+	slab.position = Vector3(0.0, 5.4, -0.1)
+	root.add_child(slab)
+	return {"root": root, "slab": slab}
 
 
 func _build_ice_wall(wx: float) -> Node3D:
@@ -560,6 +705,24 @@ func refresh_prop_visuals() -> void:
 			if ml:
 				var decoded := GameState.murals_decoded.has(hid)
 				ml.light_energy = 2.2 if decoded else 0.72
+		elif kind == "bulkhead_lever":
+			var bh_idx: int = int(h.get("bulkhead_idx", -1))
+			if bh_idx >= 0 and bh_idx < GameState.bulkheads.size():
+				var bh: Dictionary = GameState.bulkheads[bh_idx]
+				var arm := node.get_node_or_null("LeverArm") as Node3D
+				var ll := node.get_node_or_null("LeverLight") as OmniLight3D
+				var used := bool(bh["closed"]) or bool(bh["broken"])
+				if arm:
+					arm.rotation_degrees.z = -38.0 if used else 28.0
+				if ll:
+					ll.light_energy = 0.15 if used else 0.95
+
+	# Sync crevasse cracked ice bridges
+	for i in range(_crevasse_nodes.size()):
+		if i < GameState.crevasses.size() and is_instance_valid(_crevasse_nodes[i]):
+			var br := _crevasse_nodes[i].get_node_or_null("Bridge")
+			if br:
+				br.visible = not bool(GameState.crevasses[i]["cracked"])
 
 	# Sync ice walls & secret walls visibility
 	for i in range(_ice_wall_nodes.size()):
@@ -585,32 +748,78 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	_fx_time += delta
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
 	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
+	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
 
 	if _snow_particles:
 		_snow_particles.position.x = GameState.player_x
+		var pmat := _snow_particles.process_material as ParticleProcessMaterial
+		if pmat:
+			pmat.gravity = Vector3(-2.4 - gust * 11.5, -1.8, 0.0)
+			pmat.initial_velocity_min = 4.5 + gust * 7.5
+			pmat.initial_velocity_max = 7.5 + gust * 10.5
 		var qm := _snow_particles.draw_pass_1 as QuadMesh
 		if qm and qm.material is StandardMaterial3D:
 			var sm := qm.material as StandardMaterial3D
-			sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44) if is_sea else Color(0.84, 0.91, 0.96, 0.68)
+			sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44) if is_sea else Color(0.84, 0.91, 0.96, 0.68 + gust * 0.24)
 
 	# Slowly rotate faceted Chapter II Elder Beacon crystals
 	for i in range(_beacon_orbs.size()):
 		if is_instance_valid(_beacon_orbs[i]):
 			_beacon_orbs[i].rotation.y = _fx_time * (1.8 if (i < GameState.beacons.size() and GameState.beacons[i]["lit"]) else 0.45)
 
+	# Sync Geothermal Steam Vents (dormant glow -> telegraph hiss -> roaring billowing vapor plume)
+	for i in range(_steam_vent_nodes.size()):
+		if i < GameState.steam_vents.size():
+			var sv: Dictionary = GameState.steam_vents[i]
+			var vn: Dictionary = _steam_vent_nodes[i]
+			var plume: Node3D = vn["plume"]
+			var vl: OmniLight3D = vn["light"]
+			if is_instance_valid(plume) and is_instance_valid(vl):
+				if bool(sv["erupting"]):
+					plume.visible = true
+					var jitter := 1.0 + sin(_fx_time * 24.0 + float(i)) * 0.08
+					plume.scale = Vector3(1.0 * jitter, 1.0, 1.0 * jitter)
+					plume.position.y = 0.18
+					plume.rotation.y = _fx_time * 3.2
+					vl.light_color = Color(0.55, 0.95, 1.0)
+					vl.light_energy = 4.2 + sin(_fx_time * 24.0) * 0.5
+				elif bool(sv["telegraph"]):
+					plume.visible = true
+					var h := 0.24 + absf(sin(_fx_time * 16.0)) * 0.14
+					plume.scale = Vector3(0.7, h, 0.7)
+					plume.position.y = 0.18
+					plume.rotation.y = _fx_time * 1.6
+					vl.light_color = Color(0.95, 0.64, 0.26)
+					vl.light_energy = 1.8 + sin(_fx_time * 20.0) * 0.4
+				else:
+					plume.visible = false
+					vl.light_color = Color(0.32, 0.78, 0.84)
+					vl.light_energy = 0.45
+
+	# Sync sliding Five-Sided Basalt Portcullis Bulkheads
+	for i in range(_bulkhead_nodes.size()):
+		if i < GameState.bulkheads.size():
+			var bh: Dictionary = GameState.bulkheads[i]
+			var bn: Dictionary = _bulkhead_nodes[i]
+			var slab: MeshInstance3D = bn["slab"]
+			if is_instance_valid(slab):
+				slab.visible = not bool(bh["broken"])
+				var target_y := 1.80 if bool(bh["closed"]) else 5.45
+				slab.position.y = lerpf(slab.position.y, target_y, clampf(delta * 12.0, 0.0, 1.0))
+
 	if _world_env and _world_env.environment:
 		var env := _world_env.environment
-		var target_bg := Color(0.018, 0.068, 0.088) if is_sea else (Color(0.012, 0.018, 0.026) if in_ruins else Color(0.065, 0.105, 0.155))
+		var target_bg := Color(0.018, 0.068, 0.088) if is_sea else (Color(0.012, 0.018, 0.026) if in_ruins else Color(0.065, 0.105, 0.155).lerp(Color(0.18, 0.24, 0.30), gust * 0.65))
 		var target_amb := 0.22 if is_sea else (0.13 if in_ruins else 0.38)
-		var target_fog := 0.018 if is_sea else (0.022 if in_ruins else 0.013)
+		var target_fog := 0.018 if is_sea else (0.022 if in_ruins else 0.013 + gust * 0.032)
 		var t := clampf(delta * 3.0, 0.0, 1.0)
 		env.background_color = env.background_color.lerp(target_bg, t)
-		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10), t)
+		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10 + gust * 0.15), t)
 		env.ambient_light_energy = lerpf(env.ambient_light_energy, target_amb, t)
 		env.fog_density = lerpf(env.fog_density, target_fog, t)
 
 	if _sun_light:
-		var target_sun := 0.18 if is_sea else (0.08 if in_ruins else 1.42)
+		var target_sun := 0.18 if is_sea else (0.08 if in_ruins else 1.42 - gust * 0.35)
 		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * 3.0, 0.0, 1.0))
 
 	if _rim_light:
