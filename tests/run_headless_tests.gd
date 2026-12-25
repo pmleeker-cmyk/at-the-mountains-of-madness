@@ -854,3 +854,82 @@ func _run_regressions(main: MainGame) -> void:
 	var dmg_loaded := GameState.load_saved_run()
 	_assert(dmg_loaded and GameState.heat == 100.0 and GameState.flares == 5 and GameState.player_x <= GameState.world_len - 1.5 and GameState.sanity == 100.0 and typeof(GameState.journal_notes) == TYPE_ARRAY and typeof(GameState.murals_decoded) == TYPE_DICTIONARY, "Damaged save values are clamped to their limits or skipped")
 	GameState.clear_saved_run()
+
+	# R11. Ghost radio bands: placement, one-time payoffs, and no change to existing seeds
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	var core_rng := GameState.make_rng("81S-777")
+	var core_ship := snappedf(90.2 + core_rng.randf() * 4.6, 0.2)
+	var core_lake := snappedf(96.4 + core_rng.randf() * 4.6, 0.2)
+	var core_abyss := snappedf(102.4 + core_rng.randf() * 4.8, 0.2)
+	_assert(is_equal_approx(float(GameState.radio_freqs["ship"]), core_ship) and is_equal_approx(float(GameState.radio_freqs["lake"]), core_lake) and is_equal_approx(float(GameState.radio_freqs["abyss"]), core_abyss), "Arkham, Lake and Abyss bands sit where they did before ghost bands were added")
+	var spacing_ok := true
+	for seed_try in ["81S-777", "84S-412", "78S-100", "88S-999", "AB-12", "ZZZZZZZZZZZZ"]:
+		GameState.build_expedition(seed_try, "standard")
+		var placed: Array = GameState.radio_freqs.values()
+		if GameState.radio_freqs.size() != 3 + GameState.GHOST_BANDS.size():
+			spacing_ok = false
+		for i in range(placed.size()):
+			if float(placed[i]) <= GameState.RADIO_DIAL_MIN or float(placed[i]) >= GameState.RADIO_DIAL_MAX:
+				spacing_ok = false
+			for j in range(i + 1, placed.size()):
+				if absf(float(placed[i]) - float(placed[j])) < GameState.RADIO_BAND_GAP - 0.01:
+					spacing_ok = false
+	_assert(spacing_ok, "All %d radio bands land on the dial at least %.1f kHz apart on every seed tried" % [3 + GameState.GHOST_BANDS.size(), GameState.RADIO_BAND_GAP])
+
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	var ghost_a: Dictionary = GameState.radio_freqs.duplicate()
+	GameState.build_expedition("81S-777", "standard")
+	_assert(GameState.radio_freqs == ghost_a, "Ghost band frequencies are the same every time for the same seed")
+	main.rebuild_all()
+	main.start_expedition()
+	var rs = main.modals.radio
+	rs.toggle_radio(true)
+	GameState.battery = 20.0
+	GameState.lamp_on = false
+	GameState.insight = 0.0
+	GameState.sanity = 80.0
+	GameState.flares = 2
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["aurora"]))
+	_assert(GameState.battery == 100.0 and GameState.lamp_on and bool(GameState.radio_used["aurora"]), "Aurora band recharges the headlamp battery to 100%")
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["devils_reef"]))
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["abyss"]))
+	_assert(GameState.sonar_bonus_sec == 3.5 and GameState.sonar_ping_timer >= 8.4, "Devil's Reef band lengthens Shoggoth sonar pings by 3.5s")
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["wilmarth"]))
+	_assert(GameState.upper_caches_marked, "Brattleboro band marks upper-tier caches on the surveyor strip")
+	GameState.known_glyphs = ["", "", ""]
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["yith_1935"]))
+	_assert(String(GameState.known_glyphs[2]) == String(GameState.gate_code[2]), "1935 band reveals Star Seal III")
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["u29"]))
+	_assert(GameState.flares == 3, "U-29 band gives +1 Flare when there is no beacon to pre-charge")
+	var ins_once := GameState.insight
+	var san_once := GameState.sanity
+	for band in GameState.GHOST_BANDS:
+		rs.set_radio_frequency_khz(float(GameState.radio_freqs[band]))
+	_assert(GameState.ghost_bands_found() == GameState.GHOST_BANDS.size() and GameState.insight == ins_once and GameState.sanity == san_once and GameState.flares == 3, "Each ghost band pays out only once per run")
+	_assert(is_equal_approx(ins_once, 57.0), "Ghost bands together give +57 Insight (got %.1f)" % ins_once)
+	rs.toggle_radio(false)
+
+	# U-29 pre-charges a beacon in Chapter II, but never the last one
+	GameState.enter_subterranean_sea()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.radio_used["u29"] = false
+	rs.toggle_radio(true)
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["u29"]))
+	var lit_after_u29 := 0
+	for b in GameState.beacons:
+		if bool(b["lit"]):
+			lit_after_u29 += 1
+	_assert(lit_after_u29 == 1, "U-29 band pre-charges one Elder Beacon in Chapter II")
+	GameState.beacons[1]["lit"] = true
+	GameState.radio_used["u29"] = false
+	var flares_pre := GameState.flares
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["abyss"]))
+	rs.set_radio_frequency_khz(float(GameState.radio_freqs["u29"]))
+	_assert(not GameState.all_beacons_lit() and GameState.flares == mini(5, flares_pre + 1), "U-29 band never lights the last beacon; it gives a flare instead")
+	rs.toggle_radio(false)
+

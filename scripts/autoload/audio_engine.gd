@@ -351,6 +351,15 @@ func _synthesize_bank() -> void:
 	_sfx_streams["lamp_off"] = _make_wav(_gen_tone(0.07, 300.0, 210.0, "square", 0.22))
 	_sfx_streams["beacon"] = _make_wav(_gen_tone(0.55, 320.0, 640.0, "sine", 0.46))
 
+	# Ghost-band radio stings: high-voltage arc, buzzing voice, hydrophone ping
+	var zap := _gen_tone(0.26, 980.0, 210.0, "saw", 0.42)
+	_mix_into(zap, _gen_filtered_noise(0.22, 0.68, 0.44, true), 0.0)
+	_sfx_streams["crookes_zap"] = _make_wav(zap)
+	var migo := _gen_tone(0.48, 192.0, 168.0, "saw", 0.34)
+	_mix_into(migo, _gen_tone(0.44, 214.0, 184.0, "square", 0.20), 0.03)
+	_sfx_streams["migo_buzz"] = _make_wav(migo)
+	_sfx_streams["morse_ping"] = _make_wav(_gen_tone(0.14, 780.0, 770.0, "sine", 0.38))
+
 	var hook := _gen_tone(0.09, 2150.0, 880.0, "tri", 0.42)
 	_mix_into(hook, _gen_tone(0.11, 420.0, 180.0, "saw", 0.30))
 	_mix_into(hook, _gen_filtered_noise(0.07, 0.55, 0.26, true))
