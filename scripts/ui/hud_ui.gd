@@ -12,9 +12,11 @@ const COL_CYAN := Color(0.61, 0.90, 0.93)
 var _hud_root: Control
 var _damage_rect: ColorRect
 var _frost_rect: ColorRect
+var _sanity_rect: ColorRect
 
 var _heat_bar: ProgressBar
 var _san_bar: ProgressBar
+var _san_label: Label
 var _echo_row: HBoxContainer
 var _echo_bar: ProgressBar
 
@@ -22,6 +24,7 @@ var _zone_label: Label
 var _lamp_btn: Button
 var _radio_btn: Button
 var _mute_btn: Button
+var _journal_btn: Button
 
 var _pack_label: Label
 var _banner_label: Label
@@ -34,6 +37,7 @@ var _float_root: Control
 
 var _toast_timer: float = 0.0
 var _danforth_timer: float = 0.0
+var _hud_time: float = 0.0
 var _float_items: Array[Dictionary] = []
 
 
@@ -85,6 +89,12 @@ func _build_hud() -> void:
 	_frost_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_frost_rect)
 
+	_sanity_rect = ColorRect.new()
+	_sanity_rect.set_anchors_preset(PRESET_FULL_RECT)
+	_sanity_rect.color = Color(0.28, 0.04, 0.04, 0.0)
+	_sanity_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_sanity_rect)
+
 	_damage_rect = ColorRect.new()
 	_damage_rect.set_anchors_preset(PRESET_FULL_RECT)
 	_damage_rect.color = Color(0.80, 0.18, 0.14, 0.0)
@@ -123,6 +133,7 @@ func _build_hud() -> void:
 			_heat_bar = bar
 		elif spec[0] == "SAN":
 			_san_bar = bar
+			_san_label = lbl
 		else:
 			_echo_row = row
 			_echo_bar = bar
@@ -226,25 +237,25 @@ func _build_hud() -> void:
 	_hud_root.add_child(_pack_label)
 
 	# Bottom-right journal hint
-	var j_btn := Button.new()
-	j_btn.text = "[TAB] JOURNAL & NOTES"
-	j_btn.flat = true
-	j_btn.anchor_left = 1.0
-	j_btn.anchor_right = 1.0
-	j_btn.anchor_top = 1.0
-	j_btn.anchor_bottom = 1.0
-	j_btn.offset_left = -210
-	j_btn.offset_right = -20
-	j_btn.offset_top = -38
-	j_btn.offset_bottom = -12
-	j_btn.add_theme_font_size_override("font_size", 11)
-	j_btn.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.68))
-	j_btn.pressed.connect(func():
+	_journal_btn = Button.new()
+	_journal_btn.text = "[TAB] JOURNAL & NOTES"
+	_journal_btn.flat = true
+	_journal_btn.anchor_left = 1.0
+	_journal_btn.anchor_right = 1.0
+	_journal_btn.anchor_top = 1.0
+	_journal_btn.anchor_bottom = 1.0
+	_journal_btn.offset_left = -230
+	_journal_btn.offset_right = -20
+	_journal_btn.offset_top = -38
+	_journal_btn.offset_bottom = -12
+	_journal_btn.add_theme_font_size_override("font_size", 11)
+	_journal_btn.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.68))
+	_journal_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
 			m.toggle_journal()
 	)
-	_hud_root.add_child(j_btn)
+	_hud_root.add_child(_journal_btn)
 
 	# Danforth cinema subtitle
 	_danforth_label = Label.new()
@@ -331,6 +342,7 @@ func refresh() -> void:
 
 
 func update_dynamic(dt: float, cam: Camera3D) -> void:
+	_hud_time += dt
 	if _toast_timer > 0.0:
 		_toast_timer -= dt
 		if _toast_timer <= 0.0:
@@ -341,6 +353,24 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 
 	_damage_rect.color.a = clampf(GameState.hit_flash * 0.65, 0.0, 0.45)
 	_frost_rect.color.a = clampf((64.0 - GameState.heat) / 140.0, 0.0, 0.28)
+	if _sanity_rect:
+		if GameState.sanity < 45.0:
+			var strain := clampf((45.0 - GameState.sanity) / 45.0, 0.0, 1.0)
+			var pulse := 0.55 + 0.45 * sin(_hud_time * (2.4 + strain * 2.2))
+			_sanity_rect.color.a = strain * 0.16 * pulse
+		else:
+			_sanity_rect.color.a = 0.0
+	if _san_label:
+		var slip := GameState.sanity < 35.0 and fmod(_hud_time, 6.4) > 6.18
+		_san_label.text = ("CRACK" if GameState.sanity < 20.0 else "MIND") if slip else "SAN"
+		_san_label.add_theme_color_override("font_color", COL_FLARE_HI if (slip or GameState.sanity < 25.0) else Color(0.84, 0.79, 0.68, 0.85))
+	if _journal_btn:
+		if GameState.sanity < 20.0:
+			_journal_btn.text = "[TAB] JOURNAL · IT KNOWS"
+			_journal_btn.add_theme_color_override("font_color", Color(0.90, 0.52, 0.46, 0.82))
+		else:
+			_journal_btn.text = "[TAB] JOURNAL & NOTES"
+			_journal_btn.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.68))
 
 	# Update floating 3D->2D world texts
 	for i in range(_float_items.size() - 1, -1, -1):

@@ -6,6 +6,27 @@ const COL_BRASS := Color(0.72, 0.58, 0.34)
 const COL_BRASS_HI := Color(0.86, 0.75, 0.54)
 const COL_FLARE_HI := Color(0.95, 0.41, 0.33)
 const COL_CYAN := Color(0.61, 0.90, 0.93)
+const COL_BLOOD_BRASS := Color(0.66, 0.22, 0.19)
+
+const MARGINALIA_WHISPERS := [
+	"— wait. did I write this page?",
+	"— five-pointed. always five.",
+	"— do not count the footprints behind you.",
+	"— the ink is still wet.",
+	"— tekeli-li... it mimics the ink too.",
+	"— the mountain range beyond the range.",
+]
+
+const PHANTOM_NOTES := [
+	"We never left the plane. Why are the stars beneath the ice?",
+	"Five wings. Five notes. Do not turn off the lamp. Turn off the lamp.",
+	"Danforth keeps looking past my shoulder. There is nothing behind me. Do not check.",
+	"I counted my own footprints coming back up the stair. There were three sets.",
+]
+
+const JOURNAL_SLIPS := ["FIELD CONFESSION", "DO NOT LOOK BACK", "THE WALLS ARE PIPING"]
+const RADIO_SLIPS := ["IT IS LISTENING", "TEKELI-LI · CARRIER LOCK", "WHO IS SPEAKING"]
+const LOG_HINT_SLIPS := ["It remembers your handwriting", "Press Esc to wake up", "Do not turn the page"]
 
 var _title_overlay: ColorRect
 var _seed_input: LineEdit
@@ -15,7 +36,11 @@ var _btn_hard: Button
 var _chapter_card: ColorRect
 
 var _journal_overlay: ColorRect
+var _journal_card: PanelContainer
+var _journal_style: StyleBoxFlat
 var _journal_head: Label
+var _journal_close_btn: Button
+var _journal_whisper: Label
 var _tab_container: TabContainer
 var _status_label: Label
 var _seals_label: Label
@@ -23,27 +48,43 @@ var _notes_vbox: VBoxContainer
 var _vol_slider: HSlider
 var _vol_label: Label
 var _archive_label: Label
+var _base_journal_head: String = "FIELD JOURNAL"
 
 var _radio_overlay: ColorRect
+var _radio_card: PanelContainer
+var _radio_style: StyleBoxFlat
+var _radio_head: Label
+var _radio_close_btn: Button
 var _radio_freq_lbl: Label
 var _radio_meter: ProgressBar
 var _radio_slider: HSlider
 var _radio_readout: Label
 var _radio_bands_lbl: Label
+var _radio_base_strength: float = 5.0
 
 var _log_panel: PanelContainer
+var _log_style: StyleBoxFlat
 var _log_title: Label
 var _log_tag: Label
 var _log_body: Label
 var _log_choices_box: HFlowContainer
 var _log_hint: Label
+var _log_whisper: Label
 var _log_choices: Array = []
+var _base_log_title: String = ""
 
 var _ending_overlay: ColorRect
 var _end_eyebrow: Label
 var _end_stamp: Label
 var _end_title: Label
 var _end_body: Label
+
+# Psychosis animation state (always subtle & 100% usable)
+var _psy_time: float = 0.0
+var _slip_cd: float = 5.0
+var _slip_active: float = 0.0
+var _slip_variant: int = 0
+var _phantom_note_present: bool = false
 
 
 func _ready() -> void:
@@ -58,6 +99,135 @@ func _ready() -> void:
 
 	GameState.ending_triggered.connect(_on_ending_triggered)
 	sync_title_controls()
+
+
+func get_psychosis_tier() -> int:
+	if not GameState.started or GameState.ended:
+		return 0
+	var s := GameState.sanity
+	if s < 20.0:
+		return 3
+	if s < 40.0:
+		return 2
+	if s < 65.0:
+		return 1
+	return 0
+
+
+func get_psychosis_strain() -> float:
+	if not GameState.started or GameState.ended:
+		return 0.0
+	return clampf((65.0 - GameState.sanity) / 65.0, 0.0, 1.0)
+
+
+func has_phantom_journal_note() -> bool:
+	return _phantom_note_present
+
+
+func _process(delta: float) -> void:
+	_psy_time += delta
+	var tier := get_psychosis_tier()
+	var strain := get_psychosis_strain()
+
+	# Fleeting 0.22s header/hint slip-glitches at Tier 2–3 (never alters choices/glyphs/numbers)
+	if tier >= 2 and (GameState.journal_open or GameState.radio_open or GameState.dialogue_open):
+		if _slip_active > 0.0:
+			_slip_active = maxf(0.0, _slip_active - delta)
+		else:
+			_slip_cd -= delta
+			if _slip_cd <= 0.0:
+				_slip_active = 0.22 if tier == 2 else 0.28
+				_slip_cd = randf_range(4.8, 7.8) if tier == 2 else randf_range(3.2, 5.6)
+				_slip_variant = randi()
+	else:
+		_slip_active = 0.0
+
+	var pulse := 0.5 + 0.5 * sin(_psy_time * (2.2 + strain * 1.8))
+	var border_col := COL_BRASS.lerp(COL_BLOOD_BRASS, strain * (0.55 + 0.35 * pulse))
+	var tilt_deg := 0.0
+	if tier == 2:
+		tilt_deg = sin(_psy_time * 0.75) * 0.65
+	elif tier == 3:
+		tilt_deg = sin(_psy_time * 0.95) * 1.35 + sin(_psy_time * 3.1) * 0.18
+	var tilt_rad := deg_to_rad(tilt_deg)
+
+	# Journal psychosis styling
+	if _journal_card and _journal_overlay.visible:
+		_journal_card.pivot_offset = _journal_card.size * 0.5
+		_journal_card.rotation = lerpf(_journal_card.rotation, tilt_rad, clampf(delta * 5.0, 0.0, 1.0))
+		if _journal_style:
+			_journal_style.border_color = border_col
+			_journal_style.bg_color = Color(0.08, 0.075, 0.065, 0.97).lerp(Color(0.09, 0.055, 0.055, 0.98), strain * 0.65)
+		_apply_header_echo(_journal_head, strain, tier)
+		if _slip_active > 0.0:
+			_journal_head.text = JOURNAL_SLIPS[_slip_variant % JOURNAL_SLIPS.size()]
+			_journal_close_btn.text = "STAY HERE [TAB]" if tier == 3 else "CLOSE [TAB]"
+		else:
+			_journal_head.text = _base_journal_head
+			_journal_close_btn.text = "CLOSE [TAB]"
+		if _journal_whisper:
+			_journal_whisper.visible = tier >= 1
+			if tier >= 1:
+				var idx := int(floor(_psy_time / 9.0)) % MARGINALIA_WHISPERS.size()
+				_journal_whisper.text = MARGINALIA_WHISPERS[idx]
+				_journal_whisper.modulate.a = 0.48 + 0.32 * strain
+	elif _journal_card:
+		_journal_card.rotation = 0.0
+
+	# Radio psychosis styling
+	if _radio_card and _radio_overlay.visible:
+		_radio_card.pivot_offset = _radio_card.size * 0.5
+		_radio_card.rotation = lerpf(_radio_card.rotation, -tilt_rad * 0.85, clampf(delta * 5.0, 0.0, 1.0))
+		if _radio_style:
+			_radio_style.border_color = border_col
+			_radio_style.bg_color = Color(0.10, 0.09, 0.08, 0.98).lerp(Color(0.11, 0.06, 0.06, 0.98), strain * 0.6)
+		_apply_header_echo(_radio_head, strain, tier)
+		if _slip_active > 0.0:
+			_radio_head.text = RADIO_SLIPS[_slip_variant % RADIO_SLIPS.size()]
+		else:
+			_radio_head.text = "REC-4 · SHORTWAVE TRANSCEIVER"
+		# Phantom carrier twitch on the signal meter at low sanity
+		if tier >= 1 and _radio_meter:
+			var jitter := sin(_psy_time * 13.0) * sin(_psy_time * 5.7) * (3.5 * strain)
+			_radio_meter.value = clampf(_radio_base_strength + jitter, 4.0, 100.0)
+	elif _radio_card:
+		_radio_card.rotation = 0.0
+
+	# Field Log / Star Lock psychosis styling (keeps choices & glyphs rock-solid)
+	if _log_panel and _log_panel.visible:
+		_log_panel.pivot_offset = _log_panel.size * 0.5
+		_log_panel.rotation = lerpf(_log_panel.rotation, tilt_rad * 0.65, clampf(delta * 5.0, 0.0, 1.0))
+		if _log_style:
+			_log_style.border_color = border_col
+			_log_style.bg_color = Color(0.11, 0.095, 0.075, 0.97).lerp(Color(0.11, 0.065, 0.06, 0.98), strain * 0.6)
+		_apply_header_echo(_log_title, strain, tier)
+		if _slip_active > 0.0 and _log_choices.is_empty():
+			_log_hint.text = LOG_HINT_SLIPS[_slip_variant % LOG_HINT_SLIPS.size()]
+		else:
+			_log_hint.text = "Press E / Enter / Esc to close"
+		if _log_whisper:
+			_log_whisper.visible = tier >= 1 and _log_choices.is_empty()
+			if _log_whisper.visible:
+				var widx := (int(floor(_psy_time / 10.0)) + 2) % MARGINALIA_WHISPERS.size()
+				_log_whisper.text = MARGINALIA_WHISPERS[widx]
+				_log_whisper.modulate.a = 0.45 + 0.35 * strain
+	elif _log_panel:
+		_log_panel.rotation = 0.0
+
+
+func _apply_header_echo(lbl: Label, strain: float, tier: int) -> void:
+	if not lbl:
+		return
+	if tier >= 2:
+		var ox := roundi(sin(_psy_time * 2.4) * (1.5 + strain * 1.5))
+		var oy := roundi(cos(_psy_time * 1.9) * (1.0 + strain))
+		lbl.add_theme_color_override("font_shadow_color", Color(0.85, 0.16, 0.14, 0.32 + 0.25 * strain))
+		lbl.add_theme_constant_override("shadow_offset_x", ox if ox != 0 else 1)
+		lbl.add_theme_constant_override("shadow_offset_y", oy)
+	else:
+		lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.0))
+		lbl.add_theme_constant_override("shadow_offset_x", 0)
+		lbl.add_theme_constant_override("shadow_offset_y", 0)
 
 
 func _card_style(border_col: Color = COL_BRASS, bg_col: Color = Color(0.08, 0.075, 0.065, 0.97)) -> StyleBoxFlat:
@@ -298,14 +468,15 @@ func _build_journal() -> void:
 	center.set_anchors_preset(PRESET_FULL_RECT)
 	_journal_overlay.add_child(center)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(600, 440)
-	card.add_theme_stylebox_override("panel", _card_style())
-	center.add_child(card)
+	_journal_card = PanelContainer.new()
+	_journal_card.custom_minimum_size = Vector2(600, 456)
+	_journal_style = _card_style()
+	_journal_card.add_theme_stylebox_override("panel", _journal_style)
+	center.add_child(_journal_card)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	card.add_child(vb)
+	vb.add_theme_constant_override("separation", 10)
+	_journal_card.add_child(vb)
 
 	var top := HBoxContainer.new()
 	vb.add_child(top)
@@ -315,11 +486,11 @@ func _build_journal() -> void:
 	_journal_head.add_theme_color_override("font_color", COL_BRASS_HI)
 	top.add_child(_journal_head)
 
-	var close_b := Button.new()
-	close_b.text = "CLOSE [TAB]"
-	_style_button(close_b)
-	close_b.pressed.connect(func(): toggle_journal(false))
-	top.add_child(close_b)
+	_journal_close_btn = Button.new()
+	_journal_close_btn.text = "CLOSE [TAB]"
+	_style_button(_journal_close_btn)
+	_journal_close_btn.pressed.connect(func(): toggle_journal(false))
+	top.add_child(_journal_close_btn)
 
 	_tab_container = TabContainer.new()
 	_tab_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -393,6 +564,13 @@ func _build_journal() -> void:
 	)
 	ctrl_tab.add_child(fs_btn)
 
+	_journal_whisper = Label.new()
+	_journal_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_journal_whisper.add_theme_font_size_override("font_size", 11)
+	_journal_whisper.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32, 0.85))
+	_journal_whisper.visible = false
+	vb.add_child(_journal_whisper)
+
 	_archive_label = Label.new()
 	_archive_label.add_theme_font_size_override("font_size", 12)
 	_archive_label.add_theme_color_override("font_color", COL_BRASS_HI)
@@ -405,6 +583,8 @@ func toggle_journal(force = null) -> void:
 	var next: bool = (not GameState.journal_open) if force == null else bool(force)
 	if next != GameState.journal_open:
 		AudioEngine.play_sfx("paper")
+		if next and get_psychosis_tier() >= 2:
+			AudioEngine.play_sfx("pipe_beckon", -22.0, 0.94)
 	GameState.journal_open = next
 	_journal_overlay.visible = next
 	if next:
@@ -415,7 +595,8 @@ func toggle_journal(force = null) -> void:
 
 func _refresh_journal_content() -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
-	_journal_head.text = "FIELD JOURNAL · SEED %s · %s" % [GameState.seed_code, d_lbl]
+	_base_journal_head = "FIELD JOURNAL · SEED %s · %s" % [GameState.seed_code, d_lbl]
+	_journal_head.text = _base_journal_head
 	var morale_txt := "PANICKED" if GameState.danforth_panicked else ("SHAKEN" if GameState.danforth_morale < 60.0 else "STEADY")
 	var lit_b := 0
 	for b in GameState.beacons:
@@ -437,7 +618,30 @@ func _refresh_journal_content() -> void:
 
 	for c in _notes_vbox.get_children():
 		c.queue_free()
-	if GameState.journal_notes.is_empty():
+
+	# At Tier 2–3 Sanity, inject a subtle phantom entry written "in your own handwriting"
+	var tier := get_psychosis_tier()
+	_phantom_note_present = tier >= 2
+	if _phantom_note_present:
+		var pp := PanelContainer.new()
+		pp.add_theme_stylebox_override("panel", _card_style(COL_BLOOD_BRASS, Color(0.10, 0.04, 0.04, 0.92)))
+		var pvb := VBoxContainer.new()
+		pp.add_child(pvb)
+		var ph := Label.new()
+		ph.text = "UNCATALOGED ENTRY  [HANDWRITING MATCHES YOUR OWN]"
+		ph.add_theme_color_override("font_color", COL_FLARE_HI)
+		ph.add_theme_font_size_override("font_size", 11)
+		pvb.add_child(ph)
+		var pb := Label.new()
+		var p_idx := GameState.hash_seed(GameState.seed_code) % PHANTOM_NOTES.size()
+		pb.text = PHANTOM_NOTES[p_idx]
+		pb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pb.add_theme_font_size_override("font_size", 12)
+		pb.add_theme_color_override("font_color", Color(0.92, 0.78, 0.74, 0.92))
+		pvb.add_child(pb)
+		_notes_vbox.add_child(pp)
+
+	if GameState.journal_notes.is_empty() and not _phantom_note_present:
 		var empty := Label.new()
 		empty.text = "No expedition notes or mural transcriptions recorded yet."
 		empty.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66, 0.65))
@@ -480,27 +684,28 @@ func _build_radio() -> void:
 	center.set_anchors_preset(PRESET_FULL_RECT)
 	_radio_overlay.add_child(center)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(490, 320)
-	card.add_theme_stylebox_override("panel", _card_style(COL_BRASS, Color(0.10, 0.09, 0.08, 0.98)))
-	center.add_child(card)
+	_radio_card = PanelContainer.new()
+	_radio_card.custom_minimum_size = Vector2(490, 320)
+	_radio_style = _card_style(COL_BRASS, Color(0.10, 0.09, 0.08, 0.98))
+	_radio_card.add_theme_stylebox_override("panel", _radio_style)
+	center.add_child(_radio_card)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
-	card.add_child(vb)
+	_radio_card.add_child(vb)
 
 	var top := HBoxContainer.new()
 	vb.add_child(top)
-	var rh := Label.new()
-	rh.text = "REC-4 · SHORTWAVE TRANSCEIVER"
-	rh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rh.add_theme_color_override("font_color", COL_BRASS_HI)
-	top.add_child(rh)
-	var rclose := Button.new()
-	rclose.text = "CLOSE [ESC]"
-	_style_button(rclose)
-	rclose.pressed.connect(func(): toggle_radio(false))
-	top.add_child(rclose)
+	_radio_head = Label.new()
+	_radio_head.text = "REC-4 · SHORTWAVE TRANSCEIVER"
+	_radio_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_radio_head.add_theme_color_override("font_color", COL_BRASS_HI)
+	top.add_child(_radio_head)
+	_radio_close_btn = Button.new()
+	_radio_close_btn.text = "CLOSE [ESC]"
+	_style_button(_radio_close_btn)
+	_radio_close_btn.pressed.connect(func(): toggle_radio(false))
+	top.add_child(_radio_close_btn)
 
 	_radio_freq_lbl = Label.new()
 	_radio_freq_lbl.text = "92.4 kHz"
@@ -542,6 +747,8 @@ func toggle_radio(force = null) -> void:
 	var next: bool = (not GameState.radio_open) if force == null else bool(force)
 	if next != GameState.radio_open:
 		AudioEngine.play_sfx("brass")
+		if next and get_psychosis_tier() >= 2:
+			AudioEngine.play_sfx("pipe_beckon", -22.0, 0.90)
 	GameState.radio_open = next
 	_radio_overlay.visible = next
 	if next:
@@ -566,6 +773,7 @@ func update_radio_signal() -> void:
 	var d_a := absf(f - float(GameState.radio_freqs["abyss"]))
 	var best := minf(d_s, minf(d_l, d_a))
 	var strength := clampf(100.0 - best * 22.0, 4.0, 100.0)
+	_radio_base_strength = strength
 	_radio_meter.value = strength
 
 	if d_s <= 0.4:
@@ -622,8 +830,11 @@ func update_radio_signal() -> void:
 			AudioEngine.play_sfx("sonar")
 			AudioEngine.play_tekeli_li("mimic", 0.85, GameState.shoggoth_x - GameState.player_x)
 	else:
-		_radio_readout.text = "[STATIC] Watch the signal bar to lock onto Arkham, Lake, or subterranean frequencies..."
-		_radio_readout.add_theme_color_override("font_color", Color(0.45, 0.52, 0.56))
+		var static_msg := "[STATIC] Watch the signal bar to lock onto Arkham, Lake, or subterranean frequencies..."
+		if get_psychosis_tier() >= 2:
+			static_msg = "[STATIC] ...faint five-note breathing between the bands... Sweep the dial to lock a frequency."
+		_radio_readout.text = static_msg
+		_radio_readout.add_theme_color_override("font_color", Color(0.55, 0.46, 0.48) if get_psychosis_tier() >= 2 else Color(0.45, 0.52, 0.56))
 		AudioEngine.set_radio_static(0.045)
 
 	var s_txt := ("ARKHAM: %.1f" % float(GameState.radio_freqs["ship"])) if bool(GameState.radio_used["ship"]) else "ARKHAM: SCAN"
@@ -638,14 +849,15 @@ func _build_log_panel() -> void:
 	_log_panel.anchor_right = 0.84
 	_log_panel.anchor_top = 1.0
 	_log_panel.anchor_bottom = 1.0
-	_log_panel.offset_top = -250
+	_log_panel.offset_top = -260
 	_log_panel.offset_bottom = -22
-	_log_panel.add_theme_stylebox_override("panel", _card_style(COL_BRASS, Color(0.11, 0.095, 0.075, 0.97)))
+	_log_style = _card_style(COL_BRASS, Color(0.11, 0.095, 0.075, 0.97))
+	_log_panel.add_theme_stylebox_override("panel", _log_style)
 	_log_panel.visible = false
 	add_child(_log_panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 9)
 	_log_panel.add_child(vb)
 
 	var head := HBoxContainer.new()
@@ -673,18 +885,28 @@ func _build_log_panel() -> void:
 	_log_choices_box.add_theme_constant_override("v_separation", 8)
 	vb.add_child(_log_choices_box)
 
+	var foot := HBoxContainer.new()
+	vb.add_child(foot)
+	_log_whisper = Label.new()
+	_log_whisper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log_whisper.add_theme_font_size_override("font_size", 11)
+	_log_whisper.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32, 0.85))
+	_log_whisper.visible = false
+	foot.add_child(_log_whisper)
+
 	_log_hint = Label.new()
 	_log_hint.text = "Press E / Enter / Esc to close"
 	_log_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_log_hint.add_theme_font_size_override("font_size", 11)
 	_log_hint.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66, 0.75))
-	vb.add_child(_log_hint)
+	foot.add_child(_log_hint)
 
 
 func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 	if not GameState.dialogue_open:
 		AudioEngine.play_sfx("paper")
 	GameState.dialogue_open = true
+	_base_log_title = title
 	_log_title.text = title
 	_log_tag.text = tag
 	_log_body.text = body
@@ -695,10 +917,14 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 
 	if choices.size() > 0:
 		_log_hint.visible = false
+		var tier := get_psychosis_tier()
 		for idx in range(choices.size()):
 			var ch: Dictionary = choices[idx]
+			var lbl_txt := String(ch["label"])
+			if tier >= 3 and lbl_txt == "Step Back":
+				lbl_txt = "Step Back (don't look)"
 			var b := Button.new()
-			b.text = "[%d] %s" % [idx + 1, String(ch["label"])]
+			b.text = "[%d] %s" % [idx + 1, lbl_txt]
 			_style_button(b, bool(ch.get("danger", false)))
 			var captured_idx := idx
 			b.pressed.connect(func(): select_log_choice(captured_idx))

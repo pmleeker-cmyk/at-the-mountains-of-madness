@@ -79,6 +79,24 @@ func _run_all() -> void:
 	_assert(GameState.heat == h0 and GameState.battery == b0 and GameState.shoggoth_x == sx0 and GameState.danforth_morale == m0, "Menu pause freezes threats and survival drain")
 	main.modals.toggle_journal(false)
 
+	# 3b. Sanity-driven menu psychosis tiers, phantom journal entry & clean recovery
+	GameState.sanity = 100.0
+	_assert(main.modals.get_psychosis_tier() == 0, "Lucid sanity (100%) stays at psychosis tier 0")
+	GameState.sanity = 50.0
+	_assert(main.modals.get_psychosis_tier() == 1, "Unsettled sanity (50%) activates psychosis tier 1")
+	GameState.sanity = 28.0
+	_assert(main.modals.get_psychosis_tier() == 2, "Fraying sanity (28%) activates psychosis tier 2")
+	main.modals.toggle_journal(true)
+	main.modals._process(0.4)
+	_assert(main.modals.has_phantom_journal_note(), "Low sanity injects phantom uncataloged entry in Field Notes")
+	main.modals.toggle_journal(false)
+	GameState.sanity = 12.0
+	_assert(main.modals.get_psychosis_tier() == 3, "Fracturing sanity (12%) activates psychosis tier 3")
+	GameState.sanity = 85.0
+	main.modals.toggle_journal(true)
+	_assert(main.modals.get_psychosis_tier() == 0 and not main.modals.has_phantom_journal_note(), "Restoring sanity clears menu psychosis and phantom notes")
+	main.modals.toggle_journal(false)
+
 	# 4. Shortwave Radio tactical payoffs (Arkham, Lake, Abyss)
 	GameState.danforth_panicked = true
 	GameState.danforth_morale = 30.0
