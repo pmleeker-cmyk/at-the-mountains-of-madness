@@ -29,6 +29,12 @@ var _steam_vent_nodes: Array[Dictionary] = []
 var _bulkhead_nodes: Array[Dictionary] = []
 var _platform_nodes: Array[Node3D] = []
 var _low_tunnel_nodes: Array[Node3D] = []
+var _aerolite_nodes: Array[Dictionary] = []
+var _trapezohedron_nodes: Array[Dictionary] = []
+var _eryx_wall_nodes: Array[Dictionary] = []
+var _fungal_nodes: Array[Dictionary] = []
+var _witch_portal_nodes: Array[Dictionary] = []
+var _star_spawn_dict: Dictionary = {}
 var _parallax_skyline_root: Node3D
 var _beacon_lights: Array[OmniLight3D] = []
 var _beacon_orbs: Array[MeshInstance3D] = []
@@ -198,25 +204,39 @@ func rebuild_world() -> void:
 	_bulkhead_nodes.clear()
 	_platform_nodes.clear()
 	_low_tunnel_nodes.clear()
+	_aerolite_nodes.clear()
+	_trapezohedron_nodes.clear()
+	_eryx_wall_nodes.clear()
+	_fungal_nodes.clear()
+	_witch_portal_nodes.clear()
+	_star_spawn_dict.clear()
 	_parallax_skyline_root = null
 	_beacon_lights.clear()
 	_beacon_orbs.clear()
 	_gate_light = null
 
 	# Distant 2.5D parallax Elder City cyclopean towers silhouetted behind Lake's Camp & the Glacier
-	if GameState.chapter == 1:
+	if GameState.chapter == 1 or GameState.act_branch == "leng_plateau":
 		_parallax_skyline_root = _build_parallax_elder_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
 
-	# Deep dark bedrock under-plane dropped well below y=0.0 to eliminate all Z-fighting
+	# Deep dark bedrock / Arkham floor under-plane
 	var floor_mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(GameState.world_len + 28.0, 0.6, 16.0)
 	var fmat := StandardMaterial3D.new()
-	if GameState.chapter == 2:
+	if GameState.act_branch == "miskatonic":
+		fmat.albedo_color = Color(0.065, 0.052, 0.044)
+		fmat.roughness = 0.78
+		fmat.metallic_specular = 0.14
+	elif GameState.chapter == 2:
 		fmat.albedo_color = Color(0.035, 0.085, 0.105)
 		fmat.roughness = 0.44
 		fmat.metallic_specular = 0.25
+	elif GameState.act_branch == "leng_plateau":
+		fmat.albedo_color = Color(0.045, 0.050, 0.068)
+		fmat.roughness = 0.88
+		fmat.metallic_specular = 0.14
 	else:
 		fmat.albedo_color = Color(0.11, 0.14, 0.17)
 		fmat.roughness = 0.92
@@ -229,34 +249,41 @@ func rebuild_world() -> void:
 	fmat.uv1_scale = Vector3(0.36, 0.36, 0.36)
 	box.material = fmat
 	floor_mesh.mesh = box
-	floor_mesh.position = Vector3(GameState.world_len * 0.5, -0.52, 0.0)
+	floor_mesh.position = Vector3(GameState.world_len * 0.5, -0.26 if GameState.act_branch == "miskatonic" else -0.52, 0.0)
 	_zone_root.add_child(floor_mesh)
 
-	# Instantiate real 3D Blender .glb architecture for every seeded zone
+	# Instantiate 3D architecture for every seeded zone (Antarctica .glb bays, U-29/Leng extensions, or 1931 Miskatonic University)
 	for z in GameState.zones:
 		var ztype: String = z["type"]
 		var cx: float = float(z["x0"]) + GameState.ZONE_LEN * 0.5
-		var key := "glacier"
-		if ztype == "sea":
-			key = "sea"
-		elif ztype == "gate":
-			key = "gate"
-		elif ztype == "camp":
-			key = "camp"
-		elif bool(z["indoor"]):
-			key = "ruins" if int(z["index"]) % 2 == 0 else "ruins_b"
+		if ztype.begins_with("miskatonic"):
+			_zone_root.add_child(MythosWorldExt.build_miskatonic_bay(z, _stone_normal_tex))
+		else:
+			var key := "glacier"
+			if ztype in ["sea", "u29_trench"]:
+				key = "sea"
+			elif ztype == "gate":
+				key = "gate"
+			elif ztype == "camp":
+				key = "camp"
+			elif bool(z["indoor"]):
+				key = "ruins" if int(z["index"]) % 2 == 0 else "ruins_b"
 
-		if _loaded_scenes.has(key):
-			var inst: Node3D = _loaded_scenes[key].instantiate()
-			inst.position = Vector3(cx, 0.0, -2.2)
-			# Gently scale X so adjacent bays overlap cleanly with zero seam gaps
-			inst.scale = Vector3(0.76, 0.90, 0.85)
-			if ztype not in ["camp", "gate"] and int(z["index"]) % 2 == 1:
-				inst.scale.x *= -1.0
-			var use_tex: Texture2D = _ice_normal_tex if key in ["glacier", "camp"] else _stone_normal_tex
-			var min_r: float = 0.62 if key == "sea" else 0.88
-			_apply_surface_grit(inst, use_tex, 0.38, min_r)
-			_zone_root.add_child(inst)
+			if _loaded_scenes.has(key):
+				var inst: Node3D = _loaded_scenes[key].instantiate()
+				inst.position = Vector3(cx, 0.0, -2.2)
+				inst.scale = Vector3(0.76, 0.90, 0.85)
+				if ztype not in ["camp", "gate"] and int(z["index"]) % 2 == 1:
+					inst.scale.x *= -1.0
+				var use_tex: Texture2D = _ice_normal_tex if key in ["glacier", "camp"] else _stone_normal_tex
+				var min_r: float = 0.62 if key == "sea" else 0.88
+				_apply_surface_grit(inst, use_tex, 0.38, min_r)
+				_zone_root.add_child(inst)
+
+			if ztype == "u29_trench":
+				_zone_root.add_child(MythosWorldExt.build_u29_trench_bay(z, _stone_normal_tex))
+			elif ztype == "leng":
+				_zone_root.add_child(MythosWorldExt.build_leng_bay(z, _stone_normal_tex))
 
 		# Moody, calibrated architectural pool lights so carved star reliefs & arches read crisply
 		if ztype == "anomaly":
@@ -269,18 +296,23 @@ func rebuild_world() -> void:
 		elif z["archetype"] is Dictionary and not (z["archetype"] as Dictionary).is_empty():
 			var arch: Dictionary = z["archetype"]
 			var zl := OmniLight3D.new()
-			zl.light_color = arch["tint"].lightened(0.45)
+			zl.light_color = (arch["tint"] as Color).lightened(0.45)
 			zl.light_energy = 1.05
 			zl.omni_range = 9.5
 			zl.position = Vector3(cx, 4.0, -1.2)
 			_zone_root.add_child(zl)
-		elif ztype == "sea":
+		elif ztype in ["sea", "u29_trench"]:
 			var sl := OmniLight3D.new()
 			sl.light_color = Color(0.26, 0.78, 0.84)
 			sl.light_energy = 1.45
 			sl.omni_range = 13.0
 			sl.position = Vector3(cx, 1.5, -3.2)
 			_zone_root.add_child(sl)
+
+	# Colossal Dormant Star-Spawn silhouette in Chapter II background sea
+	if GameState.star_spawn_x > 0.0:
+		_star_spawn_dict = MythosWorldExt.build_star_spawn_silhouette(GameState.star_spawn_x, _stone_normal_tex)
+		_zone_root.add_child(_star_spawn_dict["root"])
 
 	# Shadowed basalt hiding alcoves (real prop_alcove.glb)
 	for a in GameState.alcoves:
@@ -291,19 +323,41 @@ func rebuild_world() -> void:
 			_apply_surface_grit(alc, _stone_normal_tex, 0.55, 0.84)
 			_prop_root.add_child(alc)
 
-	# Multi-tier 3D walkable platforms (five-sided basalt catwalks, crumbling stairs, glacial ice shelves)
+	# Multi-tier 3D walkable platforms (five-sided basalt catwalks, Orne Library balconies, stairs, glacial shelves)
 	for plat in GameState.platforms:
 		var pnode := _build_platform(plat)
 		_prop_root.add_child(pnode)
 		_platform_nodes.append(pnode)
 
-	# Low crawl / crouch-slide arch tunnels
+	# Low crawl / crouch-slide arch tunnels & Miskatonic dumbwaiter/attic shafts
 	for tun in GameState.low_tunnels:
 		var tnode := _build_low_tunnel(tun)
 		_prop_root.add_child(tnode)
 		_low_tunnel_nodes.append(tnode)
 
-	# Interactable 3D props (including elevated upper-tier pickups)
+	# v4.0.0 Mythos & Miskatonic 3D environmental structures
+	for ar in GameState.aerolites:
+		var ad := MythosWorldExt.build_aerolite(ar, _stone_normal_tex, _ice_normal_tex)
+		_prop_root.add_child(ad["root"])
+		_aerolite_nodes.append(ad)
+	for tr in GameState.trapezohedrons:
+		var td := MythosWorldExt.build_trapezohedron_pedestal(tr, _stone_normal_tex)
+		_prop_root.add_child(td["root"])
+		_trapezohedron_nodes.append(td)
+	for ew in GameState.eryx_walls:
+		var ed := MythosWorldExt.build_eryx_wall(ew, _ice_normal_tex)
+		_prop_root.add_child(ed["root"])
+		_eryx_wall_nodes.append(ed)
+	for fp in GameState.fungal_patches:
+		var fd := MythosWorldExt.build_fungal_patch(fp, _stone_normal_tex)
+		_prop_root.add_child(fd["root"])
+		_fungal_nodes.append(fd)
+	for wp in GameState.witch_portals:
+		var wd := MythosWorldExt.build_witch_portal(wp, _stone_normal_tex)
+		_prop_root.add_child(wd["root"])
+		_witch_portal_nodes.append(wd)
+
+	# Interactable 3D props (including elevated upper-tier pickups, 1931 tools, & puzzles)
 	for h in GameState.hotspots:
 		var node := _build_hotspot_prop(h)
 		if node:
@@ -595,6 +649,19 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			ll.position = Vector3(0.0, 1.35, 0.1)
 			ll.name = "LeverLight"
 			root.add_child(ll)
+		"migo_lure":
+			var lure_crate := _make_box(Vector3(0.74, 0.50, 0.56), Color(0.24, 0.16, 0.15), 0.86)
+			lure_crate.position = Vector3(0.0, 0.25, 0.0)
+			root.add_child(lure_crate)
+			var lure_glow := OmniLight3D.new()
+			lure_glow.light_color = Color(0.86, 0.42, 0.66)
+			lure_glow.light_energy = 1.05
+			lure_glow.omni_range = 3.8
+			lure_glow.position = Vector3(0.0, 0.65, 0.25)
+			root.add_child(lure_glow)
+		_:
+			var mprop := MythosWorldExt.build_mythos_hotspot_prop(kind, _stone_normal_tex)
+			root.add_child(mprop)
 	return root
 
 
@@ -656,12 +723,14 @@ func _build_parallax_elder_skyline() -> Node3D:
 
 
 func _build_platform(plat: Dictionary) -> Node3D:
+	var kind: String = String(plat.get("kind", "basalt_catwalk"))
+	if kind == "miskatonic_balcony":
+		return MythosWorldExt.build_miskatonic_platform(plat, _stone_normal_tex)
 	var x0: float = float(plat["x0"])
 	var x1: float = float(plat["x1"])
 	var py: float = float(plat["y"])
 	var w := maxf(1.2, x1 - x0)
 	var cx := (x0 + x1) * 0.5
-	var kind: String = String(plat.get("kind", "basalt_catwalk"))
 
 	var root := Node3D.new()
 	root.name = String(plat.get("id", "Platform"))
@@ -743,6 +812,8 @@ func _build_platform(plat: Dictionary) -> Node3D:
 
 
 func _build_low_tunnel(tun: Dictionary) -> Node3D:
+	if String(tun.get("kind", "")) == "miskatonic_shaft":
+		return MythosWorldExt.build_miskatonic_shaft(tun, _stone_normal_tex)
 	# Sunken five-sided cyclopean basalt arch with 1.15m low crawl/slide clearance underneath
 	var x0: float = float(tun["x0"])
 	var x1: float = float(tun["x1"])
@@ -924,14 +995,21 @@ func _build_secret_wall(wx: float) -> Node3D:
 
 
 func refresh_prop_visuals() -> void:
+	var one_shot_props := [
+		"flask", "charge", "upper_flare", "upper_charge", "elder_tablet",
+		"pickman_camera", "uv_lens_kit", "ibn_ghazi_tin", "ammonia_kit",
+		"thumper_kit", "crookes_kit", "brain_cylinder",
+	]
 	for h in GameState.hotspots:
 		var hid: String = h["id"]
 		if not _prop_nodes.has(hid):
 			continue
 		var node: Node3D = _prop_nodes[hid]
 		var kind: String = h.get("kind", "")
-		if kind in ["flask", "charge", "upper_flare", "upper_charge", "elder_tablet"]:
+		if kind in one_shot_props:
 			node.visible = not GameState.crates_looted.has(hid)
+		elif kind == "migo_lure":
+			node.visible = not bool(h.get("dispelled", false))
 		elif kind == "crate":
 			var glint := node.get_node_or_null("Glint")
 			if glint:
@@ -971,7 +1049,7 @@ func refresh_prop_visuals() -> void:
 			if br:
 				br.visible = not bool(GameState.crevasses[i]["cracked"])
 
-	# Sync ice walls & secret walls visibility
+	# Sync ice walls, secret walls, Shunned fungal mold, & Eryx refractive barriers
 	for i in range(_ice_wall_nodes.size()):
 		if is_instance_valid(_ice_wall_nodes[i]):
 			_ice_wall_nodes[i].visible = i < GameState.ice_walls.size()
@@ -979,8 +1057,14 @@ func refresh_prop_visuals() -> void:
 		if is_instance_valid(_secret_wall_nodes[i]):
 			var show_sw := i < GameState.secret_walls.size() and bool(GameState.secret_walls[i]["cracked"])
 			_secret_wall_nodes[i].visible = show_sw
+	for i in range(_fungal_nodes.size()):
+		if i < GameState.fungal_patches.size() and is_instance_valid(_fungal_nodes[i]["root"]):
+			(_fungal_nodes[i]["root"] as Node3D).visible = not bool(GameState.fungal_patches[i]["purged"])
+	for i in range(_eryx_wall_nodes.size()):
+		if i < GameState.eryx_walls.size() and is_instance_valid(_eryx_wall_nodes[i]["root"]):
+			(_eryx_wall_nodes[i]["root"] as Node3D).visible = not bool(GameState.eryx_walls[i]["bypassed"])
 
-	# Sync Chapter II Elder Beacons volumetric cyan illumination
+	# Sync Chapter II / Miskatonic Ward Beacons volumetric cyan illumination
 	for i in range(_beacon_lights.size()):
 		if i < GameState.beacons.size() and is_instance_valid(_beacon_lights[i]):
 			var lit: bool = GameState.beacons[i]["lit"]
@@ -994,11 +1078,13 @@ func refresh_prop_visuals() -> void:
 func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	_fx_time += delta
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
-	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
+	var ztype: String = String(cur_zone.get("type", ""))
+	var is_sea: bool = ztype in ["sea", "u29_trench"]
+	var is_miskatonic: bool = GameState.act_branch == "miskatonic"
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
 
 	if _parallax_skyline_root and is_instance_valid(_parallax_skyline_root):
-		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins)
+		_parallax_skyline_root.visible = ((GameState.chapter == 1 or GameState.act_branch == "leng_plateau") and not in_ruins)
 		if _parallax_skyline_root.visible:
 			_parallax_skyline_root.position.x = GameState.player_x * 0.56
 
@@ -1006,18 +1092,95 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		_snow_particles.position.x = GameState.player_x
 		var pmat := _snow_particles.process_material as ParticleProcessMaterial
 		if pmat:
-			pmat.gravity = Vector3(-2.4 - gust * 11.5, -1.8, 0.0)
-			pmat.initial_velocity_min = 4.5 + gust * 7.5
-			pmat.initial_velocity_max = 7.5 + gust * 10.5
+			if is_miskatonic:
+				# Wind-lashed Arkham autumn rain/mist outside leaded-glass campus windows
+				pmat.gravity = Vector3(-1.4, -7.2, 0.0)
+				pmat.initial_velocity_min = 4.0
+				pmat.initial_velocity_max = 6.2
+			else:
+				pmat.gravity = Vector3(-2.4 - gust * 11.5, -1.8, 0.0)
+				pmat.initial_velocity_min = 4.5 + gust * 7.5
+				pmat.initial_velocity_max = 7.5 + gust * 10.5
 		var qm := _snow_particles.draw_pass_1 as QuadMesh
 		if qm and qm.material is StandardMaterial3D:
 			var sm := qm.material as StandardMaterial3D
-			sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44) if is_sea else Color(0.84, 0.91, 0.96, 0.68 + gust * 0.24)
+			if is_miskatonic:
+				sm.albedo_color = Color(0.54, 0.68, 0.84, 0.30)
+			elif is_sea:
+				sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44)
+			else:
+				sm.albedo_color = Color(0.84, 0.91, 0.96, 0.68 + gust * 0.24)
 
-	# Slowly rotate faceted Chapter II Elder Beacon crystals
+	# Slowly rotate faceted Elder Beacon crystals
 	for i in range(_beacon_orbs.size()):
 		if is_instance_valid(_beacon_orbs[i]):
 			_beacon_orbs[i].rotation.y = _fx_time * (1.8 if (i < GameState.beacons.size() and GameState.beacons[i]["lit"]) else 0.45)
+
+	# Animate Aerolite Colour Out of Space orbiting shards
+	for ad in _aerolite_nodes:
+		if is_instance_valid(ad.get("orbit")):
+			(ad["orbit"] as Node3D).rotation.y = _fx_time * 1.15
+		if is_instance_valid(ad.get("core")):
+			(ad["core"] as Node3D).rotation.y = -_fx_time * 0.75
+		if is_instance_valid(ad.get("light")):
+			(ad["light"] as OmniLight3D).light_energy = 2.6 + sin(_fx_time * 3.8) * 0.65
+
+	# Animate Shining Trapezohedron dark crystal (pulses brighter in darkness!)
+	for td in _trapezohedron_nodes:
+		if is_instance_valid(td.get("crystal")):
+			var cr := td["crystal"] as Node3D
+			cr.rotation.y = _fx_time * 1.4
+			cr.position.y = 1.54 + sin(_fx_time * 2.4) * 0.06
+		if is_instance_valid(td.get("light")):
+			var dark_boost := 1.8 if (not GameState.lamp_on or GameState.haunter_manifest > 0.2) else 0.0
+			(td["light"] as OmniLight3D).light_energy = 1.45 + dark_boost + sin(_fx_time * 4.5) * 0.35
+
+	# Animate Eryx refractive ice-glass walls (nearly invisible until revealed by UV, echo, flare dust, or snow gust)
+	for i in range(_eryx_wall_nodes.size()):
+		if i < GameState.eryx_walls.size():
+			var ew: Dictionary = GameState.eryx_walls[i]
+			var ed: Dictionary = _eryx_wall_nodes[i]
+			var rev_t: float = float(ew.get("revealed", 0.0))
+			var vis_alpha := 0.06
+			var em_mult := 0.20
+			if GameState.uv_mode and GameState.lamp_on and absf(float(ew["x"]) - GameState.player_x) < 12.0:
+				vis_alpha = 0.76
+				em_mult = 2.6
+			elif rev_t > 0.0:
+				vis_alpha = clampf(0.18 + rev_t * 0.22, 0.18, 0.74)
+				em_mult = 1.9
+			elif gust > 0.35:
+				vis_alpha = 0.42
+				em_mult = 0.95
+			var mats: Array = ed["mats"]
+			for m in mats:
+				if m is StandardMaterial3D:
+					var smat := m as StandardMaterial3D
+					smat.albedo_color.a = lerpf(smat.albedo_color.a, vis_alpha, clampf(delta * 8.0, 0.0, 1.0))
+					smat.emission = Color(0.72, 0.38, 1.0) if GameState.uv_mode else Color(0.46, 0.88, 0.98)
+					smat.emission_energy_multiplier = em_mult
+
+	# Animate Witch-House 37-degree non-Euclidean fold portals
+	for wd in _witch_portal_nodes:
+		var lights: Array = wd.get("lights", [])
+		var boost := 2.4 if (GameState.uv_mode or GameState.folds_revealed) else 1.25
+		for l in lights:
+			if is_instance_valid(l):
+				(l as OmniLight3D).light_energy = boost + sin(_fx_time * 3.6) * 0.35
+
+	# Animate Dormant Star-Spawn 38 Hz telepathic pulse in Chapter II background sea
+	if not _star_spawn_dict.is_empty() and is_instance_valid(_star_spawn_dict.get("root")):
+		var pulsing := GameState.star_spawn_pulsing > 0.0
+		var sl: OmniLight3D = _star_spawn_dict["light"]
+		if is_instance_valid(sl):
+			sl.light_color = Color(0.95, 0.28, 0.34) if pulsing else Color(0.28, 0.88, 0.80)
+			sl.light_energy = (4.8 + sin(_fx_time * 22.0) * 1.4) if pulsing else 1.35
+		for eye in _star_spawn_dict.get("eyes", []):
+			if eye is MeshInstance3D and (eye as MeshInstance3D).mesh:
+				var em := ((eye as MeshInstance3D).mesh as SphereMesh).material as StandardMaterial3D
+				if em:
+					em.emission = Color(1.0, 0.26, 0.22) if pulsing else Color(0.32, 0.96, 0.84)
+					em.emission_energy_multiplier = 5.5 if pulsing else 1.6
 
 	# Sync Geothermal Steam Vents (dormant glow -> telegraph hiss -> roaring billowing vapor plume)
 	for i in range(_steam_vent_nodes.size()):
@@ -1061,9 +1224,9 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 
 	if _world_env and _world_env.environment:
 		var env := _world_env.environment
-		var target_bg := Color(0.018, 0.068, 0.088) if is_sea else (Color(0.012, 0.018, 0.026) if in_ruins else Color(0.065, 0.105, 0.155).lerp(Color(0.18, 0.24, 0.30), gust * 0.65))
-		var target_amb := 0.22 if is_sea else (0.13 if in_ruins else 0.38)
-		var target_fog := 0.018 if is_sea else (0.022 if in_ruins else 0.013 + gust * 0.032)
+		var target_bg := Color(0.022, 0.026, 0.042) if is_miskatonic else (Color(0.018, 0.068, 0.088) if is_sea else (Color(0.012, 0.018, 0.026) if in_ruins else Color(0.065, 0.105, 0.155).lerp(Color(0.18, 0.24, 0.30), gust * 0.65)))
+		var target_amb := 0.19 if is_miskatonic else (0.22 if is_sea else (0.13 if in_ruins else 0.38))
+		var target_fog := 0.017 if is_miskatonic else (0.018 if is_sea else (0.022 if in_ruins else 0.013 + gust * 0.032))
 		var t := clampf(delta * 3.0, 0.0, 1.0)
 		env.background_color = env.background_color.lerp(target_bg, t)
 		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10 + gust * 0.15), t)
@@ -1071,11 +1234,11 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		env.fog_density = lerpf(env.fog_density, target_fog, t)
 
 	if _sun_light:
-		var target_sun := 0.18 if is_sea else (0.08 if in_ruins else 1.42 - gust * 0.35)
+		var target_sun := 0.12 if is_miskatonic else (0.18 if is_sea else (0.08 if in_ruins else 1.42 - gust * 0.35))
 		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * 3.0, 0.0, 1.0))
 
 	if _rim_light:
-		var target_rim := 0.56 if is_sea else (0.36 if in_ruins else 0.74)
+		var target_rim := 0.44 if is_miskatonic else (0.56 if is_sea else (0.36 if in_ruins else 0.74))
 		_rim_light.light_energy = lerpf(_rim_light.light_energy, target_rim, clampf(delta * 3.0, 0.0, 1.0))
 
 	if _gate_light and is_instance_valid(_gate_light):

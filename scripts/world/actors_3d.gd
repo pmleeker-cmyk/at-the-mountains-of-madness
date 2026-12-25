@@ -6,6 +6,7 @@ var dyer_root: Node3D
 var dyer_mesh: Node3D
 var dyer_lamp: SpotLight3D
 var dyer_lamp_cone: MeshInstance3D
+var dyer_flash_light: SpotLight3D
 var dyer_halo: OmniLight3D
 var dyer_belt_lantern: OmniLight3D
 
@@ -18,6 +19,15 @@ var dynamic_root: Node3D
 
 var penguin_nodes: Array[Dictionary] = []
 var elder_node: Dictionary = {}
+var haunter_dict: Dictionary = {}
+var polyp_nodes: Array[Dictionary] = []
+var migo_nodes: Array[Dictionary] = []
+var rat_nodes: Array[Dictionary] = []
+var night_gaunt_nodes: Array[Dictionary] = []
+var colour_globules: Array[Dictionary] = []
+var thumper_nodes: Array[Dictionary] = []
+var phantom_footprints: Array[Dictionary] = []
+
 var flares: Array[Dictionary] = []
 var charges: Array[Dictionary] = []
 var tendrils: Array[Dictionary] = []
@@ -216,6 +226,18 @@ void fragment() {
 	dyer_belt_lantern.position = Vector3(-0.22, 0.95, 0.35)
 	dyer_root.add_child(dyer_belt_lantern)
 
+	# 1931 Pickman Folding Plate Camera magnesium flash-powder SpotLight3D cone
+	dyer_flash_light = SpotLight3D.new()
+	dyer_flash_light.light_color = Color(1.0, 0.96, 0.88)
+	dyer_flash_light.light_energy = 24.0
+	dyer_flash_light.spot_range = 17.5
+	dyer_flash_light.spot_angle = 44.0
+	dyer_flash_light.spot_attenuation = 1.1
+	dyer_flash_light.visible = false
+	dyer_flash_light.position = Vector3(0.32, 1.38, 0.20)
+	dyer_flash_light.rotation_degrees = Vector3(-3.0, -90.0, 0.0)
+	dyer_root.add_child(dyer_flash_light)
+
 
 func _build_shoggoth() -> void:
 	shoggoth_root = Node3D.new()
@@ -261,6 +283,14 @@ func rebuild_creatures() -> void:
 		c.queue_free()
 	penguin_nodes.clear()
 	elder_node.clear()
+	haunter_dict.clear()
+	polyp_nodes.clear()
+	migo_nodes.clear()
+	rat_nodes.clear()
+	night_gaunt_nodes.clear()
+	colour_globules.clear()
+	thumper_nodes.clear()
+	phantom_footprints.clear()
 	flares.clear()
 	charges.clear()
 	tendrils.clear()
@@ -272,12 +302,44 @@ func rebuild_creatures() -> void:
 	shoggoth_trails.clear()
 	_last_shog_trail_x = -999.0
 
-	var rng := GameState.make_rng(GameState.seed_code + "-CR-%d" % GameState.chapter)
+	# Strip any transient Mi-Go voice-mimicry fake crate lures before rebuilding
+	for i in range(GameState.hotspots.size() - 1, -1, -1):
+		if String(GameState.hotspots[i].get("kind", "")) == "migo_lure":
+			GameState.hotspots.remove_at(i)
 
-	if GameState.chapter == 1:
+	var rng := GameState.make_rng(GameState.seed_code + "-CR-%d-%s" % [GameState.chapter, GameState.act_branch])
+
+	# Always mount Haunter of the Dark rig (hidden until darkness timer manifests in Trapezohedron zones / 1935-HAUNTER)
+	haunter_dict = MythosWorldExt.build_haunter_rig()
+	dynamic_root.add_child(haunter_dict["node"])
+
+	if GameState.act_branch == "miskatonic":
+		# Act III: Miskatonic University (Arkham, Autumn 1931) creature roster
+		_spawn_penguin(GameState.ZONE_LEN * 4.0 + 9.2, GameState.ZONE_LEN * 4.0 + 5.2, GameState.world_len - 4.8, rng)
+		_spawn_elder_thing(GameState.ZONE_LEN + 8.6, GameState.ZONE_LEN * 0.55, GameState.ZONE_LEN * 2.35)
+		_spawn_flying_polyp(GameState.ZONE_LEN * 4.0 + 8.5, GameState.ZONE_LEN * 4.0 + 2.8, GameState.world_len - 3.6)
+		for plat in GameState.platforms:
+			var pid := String(plat.get("id", ""))
+			if pid in ["plat_mu_stacks_1", "plat_mu_skylight_3"]:
+				var px0 := float(plat["x0"]) + 0.8
+				var px1 := float(plat["x1"]) - 0.8
+				_spawn_migo_scout((px0 + px1) * 0.5, float(plat["y"]), px0, px1, pid == "plat_mu_skylight_3")
+	elif GameState.act_branch == "leng_plateau":
+		_spawn_elder_thing(GameState.ZONE_LEN + 9.5, GameState.ZONE_LEN + 3.2, GameState.ZONE_LEN * 2.0 - 2.4)
+		_spawn_flying_polyp(GameState.ZONE_LEN + 11.0, GameState.ZONE_LEN + 2.6, GameState.world_len - 4.0)
+		for plat in GameState.platforms:
+			if String(plat.get("kind", "")) == "ice_shelf":
+				_spawn_night_gaunt(plat)
+	elif GameState.chapter == 1:
 		var indoor_idx := 0
 		for z in GameState.zones:
-			if bool(z["indoor"]) and String(z["type"]) != "gate":
+			var zt := String(z["type"])
+			if zt == "aerolite":
+				_spawn_colour_globule(float(z["x0"]) + 6.0, float(z["x0"]) + 2.4, float(z["x1"]) - 2.4, 1.35)
+				_spawn_colour_globule(float(z["x0"]) + 11.2, float(z["x0"]) + 2.4, float(z["x1"]) - 2.4, 2.05)
+			elif zt == "anomaly":
+				_spawn_colour_globule(float(z["x0"]) + 8.0, float(z["x0"]) + 2.8, float(z["x1"]) - 2.8, 1.55)
+			if bool(z["indoor"]) and zt != "gate":
 				if indoor_idx < 3:
 					var px: float = float(z["x0"]) + 8.5 + float(indoor_idx) * 0.6
 					_spawn_penguin(px, float(z["x0"]) + 4.5, float(z["x1"]) - 1.8, rng)
@@ -287,10 +349,44 @@ func rebuild_creatures() -> void:
 			GameState.ruins_start_x + GameState.ZONE_LEN * 1.95,
 			GameState.gate_x - 6.0
 		)
+		_spawn_flying_polyp(
+			GameState.ruins_start_x + GameState.ZONE_LEN * 1.65,
+			GameState.ruins_start_x + GameState.ZONE_LEN * 0.95,
+			GameState.gate_x - 7.5
+		)
+		if GameState.dossier == "1935-PEASLEE":
+			_spawn_flying_polyp(
+				GameState.ruins_start_x + GameState.ZONE_LEN * 3.25,
+				GameState.ruins_start_x + GameState.ZONE_LEN * 2.35,
+				GameState.gate_x - 4.5
+			)
+		var migo_spawned := 0
+		var migo_cap := 2 if GameState.dossier == "1930-YUGGOTH" else 1
+		for plat in GameState.platforms:
+			var pkind := String(plat.get("kind", ""))
+			if pkind == "basalt_catwalk" and migo_spawned < migo_cap and float(plat["x0"]) >= GameState.ruins_start_x + GameState.ZONE_LEN * 0.8:
+				var mx0 := float(plat["x0"]) + 0.8
+				var mx1 := float(plat["x1"]) - 0.8
+				_spawn_migo_scout((mx0 + mx1) * 0.5, float(plat["y"]), mx0, mx1, migo_spawned == 0)
+				migo_spawned += 1
+			elif pkind == "ice_shelf" and String(plat.get("id", "")) in ["plat_specimen_ledge", "plat_aerolite_shelf"]:
+				_spawn_night_gaunt(plat)
 	else:
+		# Chapter II: Subterranean Sea / U-29 Trench / K'n-yan Strata
 		_spawn_penguin(GameState.ZONE_LEN + 8.4, GameState.ZONE_LEN + 5.2, GameState.ZONE_LEN * 2.0 - 2.0, rng)
 		_spawn_penguin(GameState.ZONE_LEN * 3.0 + 5.4, GameState.ZONE_LEN * 3.0 + 1.8, GameState.world_len - 5.2, rng)
 		_spawn_elder_thing(GameState.ZONE_LEN * 2.0 + 8.2, GameState.ZONE_LEN + 6.5, GameState.world_len - 5.2)
+		_spawn_flying_polyp(GameState.ZONE_LEN * 2.0 + 10.5, GameState.ZONE_LEN * 1.4, GameState.world_len - 4.5)
+		for plat in GameState.platforms:
+			if String(plat.get("id", "")) in ["plat_sea_viaduct_1", "plat_u29_colonnade_1", "plat_kn_1"]:
+				var sx0 := float(plat["x0"]) + 0.8
+				var sx1 := float(plat["x1"]) - 0.8
+				_spawn_migo_scout((sx0 + sx1) * 0.5, float(plat["y"]), sx0, sx1, true)
+
+	# Spawn Brown Jenkin / Rat-Thing scurriers inside any rat-infested low crawlways
+	for tun in GameState.low_tunnels:
+		if bool(tun.get("rat_infested", false)):
+			_spawn_rat_thing(tun)
 
 
 func _spawn_penguin(x: float, min_x: float, max_x: float, rng: RandomNumberGenerator) -> void:
@@ -345,7 +441,169 @@ func _spawn_elder_thing(x: float, min_x: float, max_x: float) -> void:
 	}
 
 
-func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = NAN, start_y: float = NAN) -> void:
+func _spawn_flying_polyp(x: float, min_x: float, max_x: float) -> void:
+	var rig := MythosWorldExt.build_flying_polyp_rig(_slime_normal_tex)
+	var root: Node3D = rig["node"]
+	root.position = Vector3(x, 0.0, -0.20)
+	dynamic_root.add_child(root)
+	polyp_nodes.append({
+		"node": root,
+		"rings": rig["rings"],
+		"mats": rig["mats"],
+		"light": rig["light"],
+		"x": x,
+		"min_x": min_x,
+		"max_x": max_x,
+		"dir": -1,
+		"vis_phase": 0.0,
+		"dusted": 0.0,
+		"stun": 0.0,
+		"wind_cd": 3.5,
+		"print_cd": 0.0,
+	})
+
+
+func _spawn_migo_scout(x: float, y: float, min_x: float, max_x: float, with_lure: bool = false) -> void:
+	var rig := MythosWorldExt.build_migo_scout_rig()
+	var root: Node3D = rig["node"]
+	root.position = Vector3(x, y, -0.18)
+	dynamic_root.add_child(root)
+	var lure_id := ""
+	var lure_node: Node3D = null
+	if with_lure:
+		lure_id = "migo_lure_%d" % migo_nodes.size()
+		var lx := clampf(x - 1.4, min_x, max_x)
+		lure_node = Node3D.new()
+		lure_node.position = Vector3(lx, y, -0.16)
+		var lbox := MythosWorldExt.make_box(Vector3(0.72, 0.48, 0.54), Color(0.24, 0.16, 0.15), 0.84)
+		lbox.position = Vector3(0.0, 0.24, 0.0)
+		lure_node.add_child(lbox)
+		var lg := OmniLight3D.new()
+		lg.light_color = Color(0.86, 0.42, 0.66)
+		lg.light_energy = 1.05
+		lg.omni_range = 3.6
+		lg.position = Vector3(0.0, 0.62, 0.22)
+		lure_node.add_child(lg)
+		dynamic_root.add_child(lure_node)
+		GameState.hotspots.append({
+			"id": lure_id,
+			"kind": "migo_lure",
+			"label": "Expedition Supply Cache (?)",
+			"x": lx,
+			"y": y,
+			"dispelled": false,
+		})
+	migo_nodes.append({
+		"node": root,
+		"head": rig["head"],
+		"wing_l": rig["wing_l"],
+		"wing_r": rig["wing_r"],
+		"glow": rig["glow"],
+		"x": x,
+		"y": y,
+		"min_x": min_x,
+		"max_x": max_x,
+		"dir": -1,
+		"retreat": 0.0,
+		"mimic_cd": 4.0,
+		"lure_id": lure_id,
+		"lure_node": lure_node,
+	})
+
+
+func _spawn_rat_thing(tun: Dictionary) -> void:
+	var rig := MythosWorldExt.build_rat_thing_rig()
+	var root: Node3D = rig["node"]
+	var tx0 := float(tun["x0"]) + 0.35
+	var tx1 := float(tun["x1"]) - 0.35
+	var rx := (tx0 + tx1) * 0.5
+	root.position = Vector3(rx, 0.0, 0.05)
+	dynamic_root.add_child(root)
+	rat_nodes.append({
+		"node": root,
+		"head": rig["head"],
+		"tunnel_id": String(tun.get("id", "")),
+		"x": rx,
+		"min_x": tx0,
+		"max_x": tx1,
+		"dir": 1,
+		"flushed": 0.0,
+		"bite_cd": 0.0,
+	})
+
+
+func _spawn_night_gaunt(plat: Dictionary) -> void:
+	var rig := MythosWorldExt.build_night_gaunt_rig()
+	var root: Node3D = rig["node"]
+	var px0 := float(plat["x0"])
+	var px1 := float(plat["x1"])
+	var py := float(plat["y"])
+	var gx := (px0 + px1) * 0.5
+	root.position = Vector3(gx, py + 1.45, -0.10)
+	dynamic_root.add_child(root)
+	night_gaunt_nodes.append({
+		"node": root,
+		"wing_l": rig["wing_l"],
+		"wing_r": rig["wing_r"],
+		"tail": rig["tail"],
+		"x": gx,
+		"y": py + 1.45,
+		"home_y": py + 1.45,
+		"shelf_y": py,
+		"min_x": px0 - 0.4,
+		"max_x": px1 + 0.4,
+		"dir": 1,
+		"swooping": false,
+		"retreat": 0.0,
+	})
+
+
+func _spawn_colour_globule(x: float, min_x: float, max_x: float, base_y: float) -> void:
+	var rig := MythosWorldExt.build_colour_globule()
+	var root: Node3D = rig["node"]
+	root.position = Vector3(x, base_y, 0.08)
+	dynamic_root.add_child(root)
+	colour_globules.append({
+		"node": root,
+		"outer": rig["outer"],
+		"inner": rig["inner"],
+		"light": rig["light"],
+		"x": x,
+		"y": base_y,
+		"base_y": base_y,
+		"min_x": min_x,
+		"max_x": max_x,
+		"dir": 1,
+		"phase": randf() * TAU,
+	})
+
+
+func spawn_thumper_spike(wx: float, wy: float) -> void:
+	var root := Node3D.new()
+	root.position = Vector3(wx, wy, 0.18)
+	var spike := MythosWorldExt.make_prism(0.025, 0.09, 0.52, 6, Color(0.76, 0.58, 0.28), 0.30, 0.88, Color(0.42, 0.92, 0.96), 1.4)
+	spike.position = Vector3(0.0, 0.26, 0.0)
+	root.add_child(spike)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.42, 0.92, 0.96)
+	light.light_energy = 1.6
+	light.omni_range = 5.5
+	light.position = Vector3(0.0, 0.55, 0.15)
+	root.add_child(light)
+	dynamic_root.add_child(root)
+	thumper_nodes.append({
+		"node": root,
+		"light": light,
+		"x": wx,
+		"y": wy,
+		"life": 9.0,
+		"beat": 0.15,
+	})
+
+
+func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = NAN, start_y: float = NAN, flare_kind: String = "") -> void:
+	var kind_use := flare_kind if flare_kind != "" else "crimson"
+	var is_ibn := (kind_use == "ibn_ghazi")
 	var root := Node3D.new()
 	var stick := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -354,19 +612,25 @@ func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = 
 	cm.height = 0.34
 	cm.radial_segments = 6
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.32, 0.24)
+	var stick_col := Color(0.36, 0.96, 0.92) if is_ibn else Color(1.0, 0.32, 0.24)
+	mat.albedo_color = stick_col
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.25, 0.18)
-	mat.emission_energy_multiplier = 6.0
+	mat.emission = stick_col
+	mat.emission_energy_multiplier = 6.2
 	cm.material = mat
 	stick.mesh = cm
 	stick.rotation_degrees.z = 90.0
 	root.add_child(stick)
 
+	if is_ibn:
+		var cloud := MythosWorldExt.make_octahedron(0.85, 0.95, 6, Color(0.32, 0.94, 0.90, 0.22), 0.2, 0.0, Color(0.36, 0.98, 0.94), 2.4, true)
+		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(cloud)
+
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.26, 0.20)
-	light.light_energy = 7.2
-	light.omni_range = 13.0
+	light.light_color = Color(0.34, 0.96, 0.92) if is_ibn else Color(1.0, 0.26, 0.20)
+	light.light_energy = 7.6 if is_ibn else 7.2
+	light.omni_range = 14.0 if is_ibn else 13.0
 	light.shadow_enabled = true
 	root.add_child(light)
 
@@ -379,11 +643,13 @@ func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = 
 	flares.append({
 		"node": root,
 		"light": light,
+		"kind": kind_use,
+		"supercharged": false,
 		"x": x,
 		"y": sy,
 		"vx": vx,
 		"vy": vy,
-		"timer": 8.5,
+		"timer": 9.5 if is_ibn else 8.5,
 		"stuck": false,
 		"scorched": false,
 		"lured_noticed": false,
@@ -504,6 +770,38 @@ func spawn_snow_footprint(wx: float, wy: float, dir: int) -> void:
 		var oldest: Dictionary = snow_footprints.pop_front()
 		if is_instance_valid(oldest["node"]):
 			(oldest["node"] as Node3D).queue_free()
+	if GameState.sanity < 28.0:
+		spawn_phantom_footprint(wx, wy, dir)
+
+
+func spawn_phantom_footprint(wx: float, wy: float, dir: int) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	var px := clampf(wx - float(dir) * 1.8, 1.0, GameState.world_len - 1.0)
+	if phantom_footprints.size() > 0:
+		var last_p: Dictionary = phantom_footprints[phantom_footprints.size() - 1]
+		if absf(float(last_p["x"]) - px) < 0.42:
+			return
+	var root := Node3D.new()
+	root.position = Vector3(px, wy + 0.018, 0.18 + float(_foot_step_side) * 0.09)
+	# Webbed 5-toed non-human print trailing 1.8m behind Dyer
+	var palm := MythosWorldExt.make_prism(0.17, 0.19, 0.022, 5, Color(0.22, 0.36, 0.42, 0.76), 0.90, 0.0, Color(0.24, 0.56, 0.62), 0.45, null, true)
+	palm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(palm)
+	for t_i in range(5):
+		var a := lerpf(-0.75, 0.75, float(t_i) / 4.0)
+		var tx := cos(a) * 0.22 * float(dir)
+		var tz := sin(a) * 0.18
+		var toe := MythosWorldExt.make_box(Vector3(0.06, 0.02, 0.04), Color(0.24, 0.44, 0.50, 0.78), 0.9, 0.0, Color(0.28, 0.62, 0.68), 0.5, null, true)
+		toe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		toe.position = Vector3(tx, 0.0, tz)
+		root.add_child(toe)
+	dynamic_root.add_child(root)
+	phantom_footprints.append({"node": root, "x": px, "y": wy})
+	if phantom_footprints.size() > 24:
+		var old_pf: Dictionary = phantom_footprints.pop_front()
+		if is_instance_valid(old_pf["node"]):
+			(old_pf["node"] as Node3D).queue_free()
 
 
 func spawn_scorch_mark(wx: float, wy: float, radius: float = 0.72) -> void:
@@ -778,27 +1076,131 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		else:
 			lamp_mul = 0.86 + sin(_time * 19.0) * 0.14 * stress
 	var lamp_active := GameState.lamp_on and GameState.battery > 0.0
+	var is_uv := lamp_active and GameState.uv_mode and GameState.has_uv_lens
 	dyer_lamp.visible = lamp_active
-	dyer_lamp.light_energy = 14.0 * lamp_mul
+	dyer_lamp.light_color = Color(0.74, 0.40, 1.0) if is_uv else Color(0.95, 0.97, 1.0)
+	dyer_lamp.light_energy = (11.5 if is_uv else 14.0) * lamp_mul
 	if dyer_lamp_cone:
 		dyer_lamp_cone.visible = lamp_active
 		if _lamp_cone_mat:
-			_lamp_cone_mat.set_shader_parameter("beam_energy", 0.265 * lamp_mul)
+			_lamp_cone_mat.set_shader_parameter("beam_color", Color(0.70, 0.36, 1.0, 1.0) if is_uv else Color(0.78, 0.91, 1.0, 1.0))
+			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.31 if is_uv else 0.265) * lamp_mul)
 	var lamp_y := 1.02 if (sliding or GameState.in_low_tunnel) else (1.30 if GameState.sneaking else 1.56 + bob * 0.6)
 	var lamp_pitch := -6.0 + clampf(GameState.player_vy * 1.6, -12.0, 12.0) + (sin(_walk_cycle * 2.0) * 1.4 if (moving and not airborne) else 0.0)
 	dyer_lamp.position = Vector3(0.28 * float(GameState.player_dir), lamp_y, 0.18)
 	dyer_lamp.rotation_degrees = Vector3(lamp_pitch, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
 	dyer_halo.light_energy = (1.25 * lamp_mul) if lamp_active else (0.16 if GameState.hidden_full else 0.42)
 
+	if dyer_flash_light:
+		var flash_on := GameState.camera_flash_timer > 0.0
+		dyer_flash_light.visible = flash_on
+		if flash_on:
+			dyer_flash_light.position = Vector3(0.32 * float(GameState.player_dir), lamp_y - 0.12, 0.22)
+			dyer_flash_light.rotation_degrees = Vector3(-3.0, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
+			dyer_flash_light.light_energy = 26.0 * clampf(GameState.camera_flash_timer / 0.28, 0.0, 1.0)
+
+	# Vanish phantom 5th footprints immediately when Dyer turns and shines his headlamp or camera flash on them!
+	if (lamp_active or GameState.camera_flash_timer > 0.0) and phantom_footprints.size() > 0:
+		for i in range(phantom_footprints.size() - 1, -1, -1):
+			var pf: Dictionary = phantom_footprints[i]
+			var pfx := float(pf["x"])
+			var facing_pf := (1 if pfx >= GameState.player_x else -1) == GameState.player_dir
+			if facing_pf and absf(pfx - GameState.player_x) < 8.0:
+				if is_instance_valid(pf["node"]):
+					(pf["node"] as Node3D).queue_free()
+				phantom_footprints.remove_at(i)
+
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:
 		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if (sliding or GameState.in_low_tunnel) else 0.96 + bob * 0.5, 0.36)
-		if GameState.hidden_full:
+		if GameState.hidden_full or GameState.thermal_cloak_timer > 0.0:
 			dyer_belt_lantern.light_energy = 0.18
 		elif GameState.hidden:
 			dyer_belt_lantern.light_energy = 0.85
 		else:
 			dyer_belt_lantern.light_energy = (2.4 + sin(_time * 9.5) * 0.22) * (0.85 + 0.15 * lamp_mul)
+
+	# Haunter of the Dark: Three-Lobed Burning Eye descending from vaulted ceiling in total darkness
+	if not haunter_dict.is_empty() and is_instance_valid(haunter_dict.get("node")):
+		var h_node := haunter_dict["node"] as Node3D
+		var hm := clampf(GameState.haunter_manifest, 0.0, 1.0)
+		h_node.visible = hm > 0.05
+		if h_node.visible:
+			h_node.position = Vector3(
+				GameState.player_x + sin(_time * 2.6) * 0.55,
+				lerpf(5.6, GameState.player_y + 1.85, hm),
+				0.05
+			)
+			var flap := sin(_time * (7.0 + hm * 8.0)) * 0.42
+			(haunter_dict["wing_l"] as Node3D).rotation.z = flap
+			(haunter_dict["wing_r"] as Node3D).rotation.z = -flap
+			(haunter_dict["eye"] as Node3D).rotation.z = sin(_time * 4.2) * 0.16
+			(haunter_dict["light"] as OmniLight3D).light_energy = hm * 4.6
+
+	# Flying Polyps: counter-rotating vortex rings & intermittent invisibility (exposed by UV beam or Ibn-Ghazi dust)
+	for pp in polyp_nodes:
+		if not is_instance_valid(pp.get("node")):
+			continue
+		var pnode := pp["node"] as Node3D
+		pnode.position = Vector3(float(pp["x"]), sin(_time * 3.1) * 0.08, -0.20)
+		var rings: Array = pp["rings"]
+		for r_i in range(rings.size()):
+			if is_instance_valid(rings[r_i]):
+				(rings[r_i] as Node3D).rotation.y = _time * (2.6 if r_i % 2 == 0 else -3.2)
+		var uv_hit := is_uv and absf(float(pp["x"]) - GameState.player_x) < 13.0 and ((1 if float(pp["x"]) >= GameState.player_x else -1) == GameState.player_dir)
+		var vis_a := 0.07 + maxf(0.0, sin(_time * 2.2 + float(pp["x"]))) * 0.14
+		if uv_hit or float(pp.get("dusted", 0.0)) > 0.0 or float(pp.get("stun", 0.0)) > 0.0:
+			vis_a = 0.86
+		for pm in pp["mats"]:
+			if pm is StandardMaterial3D:
+				(pm as StandardMaterial3D).albedo_color.a = lerpf((pm as StandardMaterial3D).albedo_color.a, vis_a, clampf(delta * 10.0, 0.0, 1.0))
+		if is_instance_valid(pp.get("light")):
+			(pp["light"] as OmniLight3D).light_energy = 2.4 if vis_a > 0.5 else 0.35
+
+	# Mi-Go Fungoid Scouts: buzzing 28 Hz dorsal wings & tilting spore head on elevated catwalks
+	for mg in migo_nodes:
+		if not is_instance_valid(mg.get("node")):
+			continue
+		var mnode := mg["node"] as Node3D
+		mnode.position = Vector3(float(mg["x"]), float(mg["y"]) + sin(_time * 5.2) * 0.05, -0.18)
+		mnode.rotation.y = 0.0 if int(mg["dir"]) >= 0 else PI
+		var buzz := sin(_time * 38.0) * 0.36
+		(mg["wing_l"] as Node3D).rotation.x = -0.32 + buzz
+		(mg["wing_r"] as Node3D).rotation.x = 0.32 - buzz
+		(mg["head"] as Node3D).rotation.z = sin(_time * 3.4) * 0.18
+
+	# Brown Jenkin / Rat-Thing Scurriers inside low crawlways
+	for rt in rat_nodes:
+		if not is_instance_valid(rt.get("node")):
+			continue
+		var rnode := rt["node"] as Node3D
+		var flushed := float(rt.get("flushed", 0.0)) > 0.0
+		rnode.visible = not flushed
+		if rnode.visible:
+			rnode.position = Vector3(float(rt["x"]), absf(sin(_time * 18.0)) * 0.05, 0.05)
+			rnode.rotation.y = 0.0 if int(rt["dir"]) >= 0 else PI
+			(rt["head"] as Node3D).rotation.y = sin(_time * 11.0) * 0.25
+
+	# Silent Night-Gaunts wheeling above high outdoor shelves
+	for ng in night_gaunt_nodes:
+		if not is_instance_valid(ng.get("node")):
+			continue
+		var gnode := ng["node"] as Node3D
+		gnode.position = Vector3(float(ng["x"]), float(ng["y"]), -0.10)
+		gnode.rotation.y = 0.0 if int(ng["dir"]) >= 0 else PI
+		var gflap := sin(_time * 5.6 + float(ng["x"])) * 0.44
+		(ng["wing_l"] as Node3D).rotation.x = -gflap
+		(ng["wing_r"] as Node3D).rotation.x = gflap
+		(ng["tail"] as Node3D).rotation.z = sin(_time * 6.8) * 0.32
+
+	# Colour Out of Space drifting iridescent globules
+	for cg in colour_globules:
+		if not is_instance_valid(cg.get("node")):
+			continue
+		var cnode := cg["node"] as Node3D
+		cnode.position = Vector3(float(cg["x"]), float(cg["y"]), 0.08)
+		(cg["outer"] as Node3D).rotation.y = _time * 1.6
+		(cg["inner"] as Node3D).rotation.x = -_time * 2.3
 
 	# Blind Albino Penguins: articulated webbed-foot stomp, flipper flare, & listening head-cock
 	for p in penguin_nodes:
@@ -824,7 +1226,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			(p["mesh"] as Node3D).rotation.x = w_sin * 0.07
 
 	# Living Shoggoth: protoplasmic breathing, tracking crimson eye-clusters, & reaching pseudopod pivots
-	var show_shog := (GameState.chapter == 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0)
+	var show_shog := (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0)
 	shoggoth_root.visible = show_shog
 	shoggoth_root.position = Vector3(GameState.shoggoth_x, 0.0, 0.05)
 	if GameState.shoggoth_windup > 0.0:
