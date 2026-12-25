@@ -996,3 +996,136 @@ func _run_regressions(main: MainGame) -> void:
 	_assert(GameState.load_saved_run(), "Run with a read note loads")
 	_assert(GameState.logs_read == 1 and GameState.favoured_log_deck == "armitage", "Resumed run keeps its deck and its place in it")
 
+	# R13. Controller: menus can be driven with D-pad, A and B; triggers work in play
+	GameState.reset_default_keybinds()
+	_assert(GameState.get_action_binding_label("use_flask").ends_with("LT") and GameState.get_action_binding_label("plant_charge").ends_with("RT"), "Flask is on the left trigger and Charge on the right trigger by default")
+	var pad_owner := {}
+	var pad_clash := ""
+	for item in GameState.REBINDABLE_ACTIONS:
+		var pad_lbl: String = GameState.get_action_binding_label(String(item["action"])).get_slice(" · ", 1)
+		if pad_lbl != "" and pad_owner.has(pad_lbl):
+			pad_clash = "%s shared by %s and %s" % [pad_lbl, pad_owner[pad_lbl], item["action"]]
+		pad_owner[pad_lbl] = item["action"]
+	_assert(pad_clash == "", "No two actions share a default controller button %s" % pad_clash)
+	GameState.rebind_action_joy_button("use_flask", JOY_BUTTON_LEFT_STICK, false)
+	var flask_has_trigger := false
+	for ev in InputMap.action_get_events("use_flask"):
+		if GameState._is_trigger_event(ev):
+			flask_has_trigger = true
+	_assert(not flask_has_trigger and GameState.get_action_binding_label("use_flask").ends_with("L3"), "Rebinding off a trigger removes the trigger")
+	GameState.rebind_action_joy_button("use_flask", GameState.JOY_TRIGGER_BASE + JOY_AXIS_TRIGGER_LEFT, false)
+	_assert(GameState.get_action_binding_label("use_flask").ends_with("LT"), "An action can be rebound onto a trigger")
+	GameState.reset_default_keybinds()
+
+	var mf: MenuFocus = main.modals.focus
+	var pad_a := InputEventJoypadButton.new()
+	pad_a.button_index = JOY_BUTTON_A
+	pad_a.pressed = true
+	var pad_b := InputEventJoypadButton.new()
+	pad_b.button_index = JOY_BUTTON_B
+	pad_b.pressed = true
+	var pad_y := InputEventJoypadButton.new()
+	pad_y.button_index = JOY_BUTTON_Y
+	pad_y.pressed = true
+	var pad_rb := InputEventJoypadButton.new()
+	pad_rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	pad_rb.pressed = true
+	var key_ev := InputEventKey.new()
+	key_ev.keycode = KEY_D
+	key_ev.pressed = true
+
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# Keyboard and mouse: nothing is highlighted on its own
+	mf.handle_input(key_ev)
+	main.modals.dialog.open_log("TEST", "Body", "", [{"label": "Break It", "danger": true, "action": func(): pass}, {"label": "Step Back"}])
+	mf.update(0.0)
+	_assert(not mf.using_controller and get_viewport().gui_get_focus_owner() == null, "With keyboard and mouse no menu button is highlighted automatically")
+	main.modals.dialog.close_log()
+
+	# Dialog choices
+	var picked := []
+	main.modals.dialog.open_log("TEST", "Body", "", [
+		{"label": "Break It", "danger": true, "action": func(): picked.append("danger")},
+		{"label": "Step Back", "action": func(): picked.append("safe")},
+	])
+	mf.handle_input(pad_rb)
+	mf.update(0.0)
+	var foc := get_viewport().gui_get_focus_owner()
+	_assert(mf.using_controller and foc is Button and (foc as Button).text.ends_with("Step Back"), "Controller highlights the first non-dangerous dialog choice")
+	mf.handle_input(pad_a)
+	_assert(picked == ["safe"], "A presses the highlighted choice")
+	mf.handle_input(pad_b)
+	_assert(not GameState.dialogue_open, "B backs out of a dialog")
+	mf.update(0.0)
+	_assert(get_viewport().gui_get_focus_owner() == null, "Highlight is cleared when play resumes")
+	_assert(main.modals.dialog._log_hint.text.contains("A or B"), "Key hints switch to controller wording")
+
+	# Radio dial
+	main.modals.radio.toggle_radio(true)
+	main.modals.radio.set_radio_frequency_khz(95.0)
+	main.modals.radio.drive_dial(1.0, 1.0 / 30.0)
+	_assert(is_equal_approx(main.modals.radio._radio_slider.value, 952.0), "One tap right moves the radio dial one notch")
+	for i in range(60):
+		main.modals.radio.drive_dial(1.0, 1.0 / 30.0)
+	var swept: float = main.modals.radio._radio_slider.value
+	_assert(swept > 1000.0, "Holding right sweeps the dial quickly (95.2 to %.1f in 2s)" % (swept / 10.0))
+	main.modals.radio.drive_dial(0.0, 1.0 / 30.0)
+	main.modals.radio.drive_dial(-1.0, 1.0 / 30.0)
+	_assert(is_equal_approx(main.modals.radio._radio_slider.value, swept - 2.0), "Releasing and tapping left steps back one notch")
+	mf.handle_input(pad_b)
+	_assert(not GameState.radio_open, "B closes the radio")
+
+	# Journal
+	main.modals.journal.toggle_journal(true)
+	mf.update(0.0)
+	_assert(get_viewport().gui_get_focus_owner() is TabBar, "Opening the journal highlights its tabs")
+	var tabs: TabContainer = main.modals.journal._tab_container
+	var tab_before := tabs.current_tab
+	mf.handle_input(pad_rb)
+	_assert(tabs.current_tab == posmod(tab_before + 1, tabs.get_tab_count()), "RB moves to the next journal tab")
+	main.modals.journal._rebind_btns["attack"].grab_focus()
+	main.modals._input(pad_a)
+	_assert(main.modals.journal.is_listening_for_rebind(), "A on a binding starts listening without binding A itself")
+	main.modals._input(pad_y)
+	_assert(not main.modals.journal.is_listening_for_rebind() and GameState.get_action_binding_label("attack").ends_with("Y"), "The next button pressed becomes the new binding")
+	GameState.reset_default_keybinds()
+	mf.handle_input(pad_b)
+	_assert(not GameState.journal_open, "B closes the journal")
+
+	# Mural rubbing
+	var pad_mural: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "mural" and pad_mural.is_empty():
+			pad_mural = h
+	var pad_decoded := [false]
+	main.modals.rubbing.open_mural_rubbing(pad_mural, func(): pad_decoded[0] = true)
+	mf.update(0.0)
+	foc = get_viewport().gui_get_focus_owner()
+	_assert(foc is Button and (foc as Button).text.begins_with("SWEEP"), "Rubbing screen highlights the Sweep button")
+	mf.handle_input(pad_a)
+	_assert(main.modals.rubbing.get_mural_clarity() > 0.0, "A sweeps charcoal")
+	mf.handle_input(pad_b)
+	_assert(not GameState.mural_rubbing_open and not pad_decoded[0], "B steps back from the rubbing")
+
+	# Star lock
+	var pad_forced := [false]
+	main.modals.star_lock.open_star_lock(func(): pass, func(): pad_forced[0] = true)
+	mf.update(0.0)
+	_assert(get_viewport().gui_get_focus_owner() == null, "Star lock is driven directly, with no highlight to get in the way")
+	mf.handle_input(pad_y)
+	_assert(pad_forced[0], "Y forces the star lock")
+	main.modals.star_lock.close_star_lock()
+
+	# Ending screen
+	GameState.trigger_ending("cold", "TEST", "Body")
+	mf.update(0.0)
+	foc = get_viewport().gui_get_focus_owner()
+	_assert(foc is Button and (foc as Button).text == "REPLAY SAME SEED", "Ending screen highlights Replay")
+	mf.handle_input(key_ev)
+	_assert(not mf.using_controller and main.modals.dialog._log_hint.text.contains("Esc"), "Pressing a key switches the hints back to keyboard wording")
+

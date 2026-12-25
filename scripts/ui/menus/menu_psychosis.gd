@@ -97,10 +97,10 @@ func update(delta: float) -> void:
 		_apply_header_echo(ui.journal._journal_head, strain, tier)
 		if _slip_active > 0.0:
 			ui.journal._journal_head.text = JOURNAL_SLIPS[_slip_variant % JOURNAL_SLIPS.size()]
-			ui.journal._journal_close_btn.text = "STAY HERE [TAB]" if tier == 3 else "CLOSE [TAB]"
+			ui.journal._journal_close_btn.text = ui.focus.hint("STAY HERE [TAB]", "STAY HERE [B]") if tier == 3 else ui.journal.close_label()
 		else:
 			ui.journal._journal_head.text = ui.journal._base_journal_head
-			ui.journal._journal_close_btn.text = "CLOSE [TAB]"
+			ui.journal._journal_close_btn.text = ui.journal.close_label()
 		if ui.journal._journal_whisper:
 			ui.journal._journal_whisper.visible = tier >= 1
 			if tier >= 1:
@@ -140,7 +140,7 @@ func update(delta: float) -> void:
 		if _slip_active > 0.0 and ui.dialog._log_choices.is_empty():
 			ui.dialog._log_hint.text = LOG_HINT_SLIPS[_slip_variant % LOG_HINT_SLIPS.size()]
 		else:
-			ui.dialog._log_hint.text = "Press E / Enter / Esc to close"
+			ui.dialog._log_hint.text = ui.dialog.close_hint()
 		if ui.dialog._log_whisper:
 			ui.dialog._log_whisper.visible = tier >= 1 and ui.dialog._log_choices.is_empty()
 			if ui.dialog._log_whisper.visible:

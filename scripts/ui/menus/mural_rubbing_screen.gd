@@ -17,6 +17,11 @@ var _rub_hotspot: Dictionary = {}
 var _rub_on_decoded: Callable
 
 
+var _back_btn: Button
+var _sweep_btn: Button
+var _instr_lbl: Label
+
+
 func _init(modals_ui: ModalsUI) -> void:
 	ui = modals_ui
 
@@ -53,13 +58,13 @@ func _build_mural_rubbing() -> void:
 	top.add_child(_rub_head)
 
 	var back_btn := Button.new()
-	back_btn.text = "STEP BACK [ESC]"
+	_back_btn = back_btn
 	MenuStyle.style_button(back_btn)
 	back_btn.pressed.connect(close_mural_rubbing)
 	top.add_child(back_btn)
 
 	var instr := Label.new()
-	instr.text = "Drag charcoal across the frosted relief (or press [SPACE] to sweep), then identify the carved Elder Seal."
+	_instr_lbl = instr
 	instr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	instr.add_theme_font_size_override("font_size", 12)
 	instr.add_theme_color_override("font_color", Color(0.84, 0.82, 0.76, 0.90))
@@ -106,7 +111,7 @@ func _build_mural_rubbing() -> void:
 	prog_row.add_child(_rub_clarity_bar)
 
 	var sweep_btn := Button.new()
-	sweep_btn.text = "SWEEP CHARCOAL [SPACE]"
+	_sweep_btn = sweep_btn
 	MenuStyle.style_button(sweep_btn, false, true)
 	sweep_btn.pressed.connect(sweep_mural_charcoal)
 	prog_row.add_child(sweep_btn)
@@ -153,11 +158,30 @@ func open_mural_rubbing(h: Dictionary, on_decoded: Callable) -> void:
 	_rub_head.text = "%s · CHARCOAL RUBBING (SEAL %s)" % [String(h.get("label", "ELDER MURAL")).to_upper(), rom]
 	_rub_slate.setup(String(h.get("glyph", "STAR")), GameState.hash_seed(GameState.seed_code + String(h.get("id", ""))))
 	_rub_clarity_bar.value = 0.0
-	_rub_status_lbl.text = "Drag mouse across the frosted basalt (or press [SPACE] to sweep), then pick [1–5]."
+	_rub_status_lbl.text = ui.focus.hint("Drag mouse across the frosted basalt (or press [SPACE] to sweep), then pick [1–5].", "Press [A] to sweep charcoal across the frosted basalt, then move down and pick the Seal.")
 	_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
 	GameState.mural_rubbing_open = true
 	_rub_overlay.visible = true
 	AudioEngine.play_sfx("paper")
+
+
+func refresh_hints() -> void:
+	if _back_btn:
+		_back_btn.text = ui.focus.hint("STEP BACK [ESC]", "STEP BACK [B]")
+	if _sweep_btn:
+		_sweep_btn.text = ui.focus.hint("SWEEP CHARCOAL [SPACE]", "SWEEP CHARCOAL [A]")
+	if _instr_lbl:
+		_instr_lbl.text = ui.focus.hint(
+			"Drag charcoal across the frosted relief (or press [SPACE] to sweep), then identify the carved Elder Seal.",
+			"Sweep charcoal across the frosted relief with [A], then move down to the Seals and identify the carved one.")
+
+
+func focus_root() -> Control:
+	return _rub_overlay
+
+
+func default_focus() -> Control:
+	return _sweep_btn
 
 
 func close_mural_rubbing() -> void:
@@ -184,7 +208,7 @@ func _on_rub_clarity_changed(clarity: float) -> void:
 	if _rub_clarity_bar:
 		_rub_clarity_bar.value = clampf(clarity * 100.0, 0.0, 100.0)
 	if clarity >= 0.55 and _rub_status_lbl:
-		_rub_status_lbl.text = "Carved relief emerging clearly (%d%%) — select the matching Seal glyph [1–5]." % roundi(clarity * 100.0)
+		_rub_status_lbl.text = "Carved relief emerging clearly (%d%%) — select the matching Seal glyph%s." % [roundi(clarity * 100.0), ui.focus.hint(" [1–5]", " below")]
 		_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
 
 

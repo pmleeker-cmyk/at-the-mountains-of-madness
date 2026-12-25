@@ -18,6 +18,9 @@ var _star_on_unlocked: Callable
 var _star_on_forced: Callable
 
 
+var _hint_btns: Dictionary = {}
+
+
 func _init(modals_ui: ModalsUI) -> void:
 	ui = modals_ui
 
@@ -54,7 +57,7 @@ func _build_star_lock() -> void:
 	top.add_child(_star_head)
 
 	var back_btn := Button.new()
-	back_btn.text = "STEP BACK [ESC]"
+	_hint_btns["back"] = back_btn
 	MenuStyle.style_button(back_btn)
 	back_btn.pressed.connect(close_star_lock)
 	top.add_child(back_btn)
@@ -93,7 +96,7 @@ func _build_star_lock() -> void:
 	vb.add_child(ctrl_row)
 
 	var ccw_btn := Button.new()
-	ccw_btn.text = "◀ SPIN [A]"
+	_hint_btns["ccw"] = ccw_btn
 	MenuStyle.style_button(ccw_btn)
 	ccw_btn.pressed.connect(func(): rotate_star_lock_ring(-1))
 	ctrl_row.add_child(ccw_btn)
@@ -105,22 +108,24 @@ func _build_star_lock() -> void:
 	ctrl_row.add_child(_star_ring_btn)
 
 	var cw_btn := Button.new()
-	cw_btn.text = "SPIN [D] ▶"
+	_hint_btns["cw"] = cw_btn
 	MenuStyle.style_button(cw_btn)
 	cw_btn.pressed.connect(func(): rotate_star_lock_ring(1))
 	ctrl_row.add_child(cw_btn)
 
 	var lock_btn := Button.new()
-	lock_btn.text = "ENGAGE SEAL [E / ENTER]"
+	_hint_btns["lock"] = lock_btn
 	MenuStyle.style_button(lock_btn, false, true)
 	lock_btn.pressed.connect(func(): engage_star_lock())
 	ctrl_row.add_child(lock_btn)
 
 	var force_btn := Button.new()
-	force_btn.text = "FORCE (+25 ECHO)"
+	_hint_btns["force"] = force_btn
 	MenuStyle.style_button(force_btn, true)
 	force_btn.pressed.connect(force_star_lock)
 	ctrl_row.add_child(force_btn)
+	for b in [back_btn, ccw_btn, _star_ring_btn, cw_btn, lock_btn, force_btn]:
+		b.focus_mode = Control.FOCUS_NONE
 
 	_star_whisper = Label.new()
 	_star_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -141,11 +146,26 @@ func open_star_lock(on_unlocked: Callable, on_forced: Callable) -> void:
 	_star_on_forced = on_forced
 	_star_dial.setup_from_gate()
 	_refresh_star_lock_labels()
-	_star_status_lbl.text = "Spin ring [A/D or Left/Right · Click/Drag], switch ring [W/S or 1–3], press [E/Enter] to lock."
+	_star_status_lbl.text = ui.focus.hint("Spin ring [A/D or Left/Right · Click/Drag], switch ring [W/S or 1–3], press [E/Enter] to lock.", "Spin ring [D-Pad or Stick Left/Right], switch ring [Up/Down], press [A] to lock.")
 	_star_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
 	GameState.star_lock_open = true
 	_star_overlay.visible = true
 	AudioEngine.play_sfx("stone")
+
+
+func refresh_hints() -> void:
+	if _hint_btns.is_empty():
+		return
+	_hint_btns["back"].text = ui.focus.hint("STEP BACK [ESC]", "STEP BACK [B]")
+	_hint_btns["ccw"].text = ui.focus.hint("◀ SPIN [A]", "◀ SPIN [LEFT]")
+	_hint_btns["cw"].text = ui.focus.hint("SPIN [D] ▶", "SPIN [RIGHT] ▶")
+	_hint_btns["lock"].text = ui.focus.hint("ENGAGE SEAL [E / ENTER]", "ENGAGE SEAL [A]")
+	_hint_btns["force"].text = ui.focus.hint("FORCE (+25 ECHO)", "FORCE [Y] (+25 ECHO)")
+	_refresh_star_lock_labels()
+
+
+func focus_root() -> Control:
+	return _star_overlay
 
 
 func close_star_lock() -> void:
@@ -166,8 +186,8 @@ func _refresh_star_lock_labels() -> void:
 		parts.append("%s: %s" % [rom[i], g if g != "" else "???"])
 	_star_clues_lbl.text = "DECODED SEALS  —   " + "   ·   ".join(parts)
 	if _star_ring_btn:
-		var rnames := ["RING I: OUTER [W/S · 1-3]", "RING II: MIDDLE [W/S · 1-3]", "RING III: INNER [W/S · 1-3]"]
-		_star_ring_btn.text = rnames[clampi(_star_dial.selected_ring, 0, 2)]
+		var rnames := ["RING I: OUTER", "RING II: MIDDLE", "RING III: INNER"]
+		_star_ring_btn.text = "%s %s" % [rnames[clampi(_star_dial.selected_ring, 0, 2)], ui.focus.hint("[W/S · 1-3]", "[UP/DOWN]")]
 
 
 func _on_star_dial_changed() -> void:

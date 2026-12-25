@@ -32,7 +32,7 @@ Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked For
 | Platform Drop-Through | `S` + `Space` (or double-tap `S`) | `LB` + `B` |
 | Dash / Air-Dash | `Space` | `B` |
 | Swing Ice Pick (or Sever Lash) | `X` | `X` |
-| 1931 Flash Camera (Stun & Plate) | `V` | `L3` (Button 8) |
+| 1931 Flash Camera (Stun & Plate) | `V` | `R3` (click right stick) |
 | Inspect / Interact / Workbench | `E` / `Enter` | `A` |
 | Aim & Throw Flare (Crimson/Thermite) | Hold `F` (Mouse / `W·A·S·D`), release | Hold `RB` + Right Stick |
 | Aim & Throw Blasting Charge | Hold `C` (Mouse / `W·A·S·D`), release | Hold `RT` + Right Stick |
@@ -40,8 +40,11 @@ Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked For
 | Toggle Carbide Headlamp | `L` | `Y` |
 | Shortwave Radio | `R` | `Start` |
 | Field Journal, Plates & Keybinds | `Tab` | `Back` / `Select` |
-| 3-Ring Star-Lock Dial | `1`–`3` or `W`/`S` ring · `A`/`D` or Drag spin · `E` lock | Click / Keys |
-| Close Modal / Cancel Aim or Rebind | `Esc` | — |
+| 3-Ring Star-Lock Dial | `1`–`3` or `W`/`S` ring · `A`/`D` or Drag spin · `E` lock | `D-Pad`/Stick `↑`/`↓` ring · `←`/`→` spin · `A` lock · `Y` force |
+| Menus: Move Highlight / Select / Back | Mouse · `Esc` backs out | `D-Pad` or Left Stick · `A` · `B` |
+| Tune Radio Dial | `A` / `D` or drag | `D-Pad` or Left Stick (hold to sweep) |
+| Journal Tabs / Scroll | Mouse | `LB` / `RB` · Right Stick |
+| Cancel Aim or Rebind | `Esc` | — |
 | Mute / Unmute Audio | `M` | — |
 
 ---

@@ -13,6 +13,9 @@ var _end_triptych: MignolaTriptychPanel
 var _end_body: Label
 
 
+var _replay_btn: Button
+
+
 func _init(modals_ui: ModalsUI) -> void:
 	ui = modals_ui
 
@@ -83,6 +86,7 @@ func _build_ending() -> void:
 			ui._main_game().restart_expedition(false)
 	)
 	btns.add_child(replay_btn)
+	_replay_btn = replay_btn
 
 	var new_btn := Button.new()
 	new_btn.text = "NEW RANDOM SEED"
@@ -122,6 +126,18 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	if _end_triptych:
 		_end_triptych.set_story(kind)
 	_ending_overlay.visible = true
+
+
+func is_showing() -> bool:
+	return _ending_overlay != null and _ending_overlay.visible
+
+
+func focus_root() -> Control:
+	return _ending_overlay
+
+
+func default_focus() -> Control:
+	return _replay_btn
 
 
 func hide_ending() -> void:

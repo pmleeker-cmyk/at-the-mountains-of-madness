@@ -41,11 +41,22 @@ static func btn_style(bg_col: Color, border_col: Color) -> StyleBoxFlat:
 	return sb
 
 
+## Bright frame drawn around whichever control the controller has highlighted.
+static func focus_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1.0, 0.93, 0.74, 0.10)
+	sb.border_color = COL_SNOW
+	sb.set_border_width_all(3)
+	sb.set_expand_margin_all(3.0)
+	return sb
+
+
 static func style_button(btn: Button, danger: bool = false, accent_cyan: bool = false) -> void:
 	var bc := COL_FLARE_HI if danger else (COL_CYAN if accent_cyan else COL_BRASS)
 	var bg := Color(0.08, 0.14, 0.16, 0.96) if accent_cyan else Color(0.14, 0.12, 0.09, 0.95)
 	btn.add_theme_stylebox_override("normal", btn_style(bg, bc))
 	btn.add_theme_stylebox_override("hover", btn_style(bc, COL_BRASS_HI))
 	btn.add_theme_stylebox_override("pressed", btn_style(bc.darkened(0.2), COL_BRASS_HI))
+	btn.add_theme_stylebox_override("focus", focus_style())
 	btn.add_theme_color_override("font_color", COL_FLARE_HI if danger else (COL_CYAN if accent_cyan else COL_SNOW))
 	btn.add_theme_color_override("font_hover_color", Color(0.06, 0.05, 0.04))

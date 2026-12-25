@@ -57,6 +57,19 @@ const MUTATOR_DEFS := {
 	},
 }
 
+# Controller names as printed on an Xbox pad. Triggers are stored in settings as
+# JOY_TRIGGER_BASE + axis, since they are analog axes and not buttons.
+const JOY_BUTTON_NAMES := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_BACK: "BACK", JOY_BUTTON_GUIDE: "GUIDE", JOY_BUTTON_START: "START",
+	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_DPAD_UP: "D-UP", JOY_BUTTON_DPAD_DOWN: "D-DOWN",
+	JOY_BUTTON_DPAD_LEFT: "D-LEFT", JOY_BUTTON_DPAD_RIGHT: "D-RIGHT",
+}
+const JOY_TRIGGER_BASE := 100
+const JOY_TRIGGER_NAMES := {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}
+
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "move_left", "label": "Move Left"},
 	{"action": "move_right", "label": "Move Right"},
@@ -498,20 +511,34 @@ func find_key_conflict(action: String, physical_kc: Key) -> String:
 	return ""
 
 
-func rebind_action_joy_button(action: String, btn: JoyButton, persist: bool = true) -> void:
+func _is_trigger_event(ev: InputEvent) -> bool:
+	return ev is InputEventJoypadMotion and JOY_TRIGGER_NAMES.has((ev as InputEventJoypadMotion).axis)
+
+
+## Binds an action to a controller button, or to a trigger when `code` is
+## JOY_TRIGGER_BASE + the trigger's axis. Replaces the action's previous button
+## or trigger; stick directions (movement) are kept.
+func rebind_action_joy_button(action: String, code: int, persist: bool = true) -> void:
 	if not InputMap.has_action(action):
 		return
 	var keep: Array[InputEvent] = []
 	for ev in InputMap.action_get_events(action):
-		if not (ev is InputEventJoypadButton):
+		if not (ev is InputEventJoypadButton) and not _is_trigger_event(ev):
 			keep.append(ev)
 	InputMap.action_erase_events(action)
 	for ev in keep:
 		InputMap.action_add_event(action, ev)
-	var jev := InputEventJoypadButton.new()
-	jev.button_index = btn
-	InputMap.action_add_event(action, jev)
-	custom_joybinds[action] = int(btn)
+	if code >= JOY_TRIGGER_BASE:
+		var tev := InputEventJoypadMotion.new()
+		tev.axis = (code - JOY_TRIGGER_BASE) as JoyAxis
+		tev.axis_value = 1.0
+		InputMap.action_add_event(action, tev)
+		InputMap.action_set_deadzone(action, 0.5)
+	else:
+		var jev := InputEventJoypadButton.new()
+		jev.button_index = code as JoyButton
+		InputMap.action_add_event(action, jev)
+	custom_joybinds[action] = code
 	if persist:
 		save_settings()
 		state_changed.emit()
@@ -544,9 +571,13 @@ func get_action_binding_label(action: String) -> String:
 				key_names.append(ks)
 		elif ev is InputEventJoypadButton:
 			var jev := ev as InputEventJoypadButton
-			var ps := "PAD %d" % int(jev.button_index)
+			var ps := String(JOY_BUTTON_NAMES.get(jev.button_index, "PAD %d" % int(jev.button_index)))
 			if not pad_names.has(ps) and pad_names.size() < 1:
 				pad_names.append(ps)
+		elif _is_trigger_event(ev):
+			var ts := String(JOY_TRIGGER_NAMES[(ev as InputEventJoypadMotion).axis])
+			if not pad_names.has(ts) and pad_names.size() < 1:
+				pad_names.append(ts)
 	var parts: Array[String] = []
 	if not key_names.is_empty():
 		parts.append("/".join(key_names))
@@ -1473,7 +1504,7 @@ func load_settings() -> void:
 			for act in cfg.get_section_keys("joybinds"):
 				var btn := int(cfg.get_value("joybinds", act, -1))
 				if btn >= 0:
-					rebind_action_joy_button(act, btn as JoyButton, false)
+					rebind_action_joy_button(act, btn, false)
 
 
 func save_settings() -> void:

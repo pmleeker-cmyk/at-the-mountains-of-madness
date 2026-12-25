@@ -16,6 +16,8 @@ var _radio_slider: HSlider
 var _radio_readout: Label
 var _radio_bands_lbl: Label
 var _ghost_payoff_shown: Dictionary = {} # the ghost band just unlocked and its payoff line
+var _tune_hold: float = 0.0 # how long left/right has been held on the dial
+var _tune_carry: float = 0.0 # fraction of a dial step not yet applied
 var _radio_base_strength: float = 5.0
 
 
@@ -52,7 +54,7 @@ func _build_radio() -> void:
 	_radio_head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	top.add_child(_radio_head)
 	_radio_close_btn = Button.new()
-	_radio_close_btn.text = "CLOSE [ESC]"
+	_radio_close_btn.focus_mode = Control.FOCUS_NONE
 	MenuStyle.style_button(_radio_close_btn)
 	_radio_close_btn.pressed.connect(func(): toggle_radio(false))
 	top.add_child(_radio_close_btn)
@@ -75,6 +77,7 @@ func _build_radio() -> void:
 	_radio_slider.max_value = 1080.0
 	_radio_slider.step = 2.0
 	_radio_slider.value = 924.0
+	_radio_slider.focus_mode = Control.FOCUS_NONE
 	_radio_slider.value_changed.connect(func(_v: float): update_radio_signal())
 	vb.add_child(_radio_slider)
 
@@ -109,6 +112,43 @@ func toggle_radio(force = null) -> void:
 		update_radio_signal()
 	else:
 		AudioEngine.set_radio_static(0.0)
+
+
+func refresh_hints() -> void:
+	if _radio_close_btn:
+		_radio_close_btn.text = ui.focus.hint("CLOSE [ESC]", "CLOSE [B]")
+	if GameState.radio_open:
+		update_radio_signal()
+
+
+func focus_root() -> Control:
+	return _radio_overlay
+
+
+func update(delta: float) -> void:
+	if GameState.radio_open:
+		drive_dial(Input.get_axis("move_left", "move_right"), delta)
+
+
+## Turns the dial while left/right is held (A/D, arrows, D-pad or left stick):
+## one notch at once, then slowly, then quickly, so a band can be both reached
+## and landed on. `axis` runs from -1 (left) to 1 (right).
+func drive_dial(axis: float, delta: float) -> void:
+	if absf(axis) < 0.3:
+		_tune_hold = 0.0
+		_tune_carry = 0.0
+		return
+	var notches := 0
+	if _tune_hold == 0.0:
+		notches = 1 if axis > 0.0 else -1
+	else:
+		var per_sec := 4.0 if _tune_hold < 0.7 else 22.0
+		_tune_carry += axis * per_sec * delta
+		notches = int(_tune_carry)
+		_tune_carry -= float(notches)
+	_tune_hold += delta
+	if notches != 0:
+		_radio_slider.value = clampf(_radio_slider.value + float(notches) * _radio_slider.step, _radio_slider.min_value, _radio_slider.max_value)
 
 
 func set_radio_frequency_khz(khz: float) -> void:
@@ -191,7 +231,7 @@ func update_radio_signal() -> void:
 	elif locked_band in GameState.GHOST_BANDS:
 		_tune_ghost_band(locked_band, f)
 	else:
-		var static_msg := "[STATIC] Sweep 88.0–108.0 kHz and watch the signal bar to lock Arkham, Lake, the Abyss, or fainter ghost relays..."
+		var static_msg := "[STATIC] Sweep 88.0–108.0 kHz %s and watch the signal bar to lock Arkham, Lake, the Abyss, or fainter ghost relays..." % ui.focus.hint("[A/D or drag]", "[D-Pad / Stick]")
 		if ui.psychosis.get_psychosis_tier() >= 2:
 			static_msg = "[STATIC] ...faint five-note breathing between the bands... Sweep the dial to lock a frequency."
 		_radio_readout.text = static_msg

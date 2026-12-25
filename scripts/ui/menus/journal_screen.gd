@@ -66,6 +66,62 @@ func handle_input(event: InputEvent) -> void:
 		_refresh_rebind_buttons()
 		ui.get_viewport().set_input_as_handled()
 		return
+	elif GameState._is_trigger_event(event) and (event as InputEventJoypadMotion).axis_value >= 0.6:
+		GameState.rebind_action_joy_button(_listening_action, GameState.JOY_TRIGGER_BASE + int((event as InputEventJoypadMotion).axis), true)
+		AudioEngine.play_sfx("brass")
+		_listening_action = ""
+		_refresh_rebind_buttons()
+		ui.get_viewport().set_input_as_handled()
+		return
+
+
+func is_listening_for_rebind() -> bool:
+	return _listening_action != "" and GameState.journal_open
+
+
+func refresh_hints() -> void:
+	if _journal_close_btn:
+		_journal_close_btn.text = close_label()
+
+
+func close_label() -> String:
+	return ui.focus.hint("CLOSE [TAB]", "CLOSE [B] · TABS [LB/RB]")
+
+
+func focus_root() -> Control:
+	return _journal_overlay
+
+
+func default_focus() -> Control:
+	return _tab_container.get_tab_bar() if _tab_container else null
+
+
+func step_tab(direction: int) -> void:
+	if _tab_container:
+		_tab_container.current_tab = posmod(_tab_container.current_tab + direction, _tab_container.get_tab_count())
+		AudioEngine.play_sfx("paper", -8.0)
+
+
+## Right stick scrolls the open tab.
+func update(delta: float) -> void:
+	if not GameState.journal_open or _tab_container == null:
+		return
+	var push := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(push) < 0.25:
+		return
+	var scroll := _find_scroll(_tab_container.get_current_tab_control())
+	if scroll:
+		scroll.scroll_vertical += roundi(push * 620.0 * delta)
+
+
+func _find_scroll(node: Node) -> ScrollContainer:
+	if node == null or node is ScrollContainer:
+		return node as ScrollContainer
+	for child in node.get_children():
+		var found := _find_scroll(child)
+		if found:
+			return found
+	return null
 
 
 func select_journal_tab(tab_idx: int) -> void:
@@ -99,7 +155,7 @@ func _refresh_rebind_buttons() -> void:
 			MenuStyle.style_button(btn, listening, not listening and (GameState.custom_keybinds.has(act) or GameState.custom_joybinds.has(act)))
 	if _rebind_status_lbl:
 		if _listening_action != "":
-			_rebind_status_lbl.text = "LISTENING FOR '%s' — Press any Key or Gamepad Button ([ESC] cancels)..." % _listening_action.to_upper()
+			_rebind_status_lbl.text = "LISTENING FOR '%s' — Press any Key, Gamepad Button or Trigger ([ESC] cancels)..." % _listening_action.to_upper()
 			_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 		else:
 			_rebind_status_lbl.text = "REBINDABLE CONTROLS — Click any binding to remap Keyboard or Gamepad:"
@@ -136,7 +192,6 @@ func _build_journal() -> void:
 	top.add_child(_journal_head)
 
 	_journal_close_btn = Button.new()
-	_journal_close_btn.text = "CLOSE [TAB]"
 	MenuStyle.style_button(_journal_close_btn)
 	_journal_close_btn.pressed.connect(func(): toggle_journal(false))
 	top.add_child(_journal_close_btn)

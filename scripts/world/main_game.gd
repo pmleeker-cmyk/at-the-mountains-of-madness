@@ -150,18 +150,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.refresh()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if GameState.star_lock_open:
-			modals.star_lock.close_star_lock()
-		elif GameState.mural_rubbing_open:
-			modals.rubbing.close_mural_rubbing()
-		elif GameState.journal_open:
-			modals.journal.toggle_journal(false)
-		elif GameState.radio_open:
-			modals.radio.toggle_radio(false)
-		elif GameState.dialogue_open:
-			GameState.gate_input.clear()
-			modals.dialog.close_log()
-		elif GameState.aim_active:
+		if not modals.close_top() and GameState.aim_active:
 			player.cancel_aim()
 		get_viewport().set_input_as_handled()
 		return
@@ -176,11 +165,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			modals.star_lock.rotate_star_lock_ring(1)
 			get_viewport().set_input_as_handled()
 			return
-		if event.is_action_pressed("jump"):
+		if event.is_action_pressed("jump") or event.is_action_pressed("ui_up"):
 			modals.star_lock.cycle_star_lock_ring(-1)
 			get_viewport().set_input_as_handled()
 			return
-		if event.is_action_pressed("sneak"):
+		if event.is_action_pressed("sneak") or event.is_action_pressed("ui_down"):
 			modals.star_lock.cycle_star_lock_ring(1)
 			get_viewport().set_input_as_handled()
 			return
