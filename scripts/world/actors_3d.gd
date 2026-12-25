@@ -13,6 +13,8 @@ var shoggoth_root: Node3D
 var shoggoth_mesh: Node3D
 var shoggoth_glow: OmniLight3D
 var shoggoth_sonar_ring: MeshInstance3D
+var shoggoth_lash_reticle: MeshInstance3D
+var shoggoth_lash_spike: MeshInstance3D
 
 var dynamic_root: Node3D
 
@@ -24,6 +26,7 @@ var tendrils: Array[Dictionary] = []
 var icicles: Array[Dictionary] = []
 var debris_chunks: Array[Dictionary] = []
 var echo_rings: Array[Dictionary] = []
+var camera_flashes: Array[Dictionary] = []
 var snow_footprints: Array[Dictionary] = []
 var scorch_marks: Array[Dictionary] = []
 var shoggoth_trails: Array[Dictionary] = []
@@ -78,6 +81,17 @@ func is_ice_pick_visible() -> bool:
 	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
 		return (_dyer_joints["Rig_IcePick"] as Node3D).visible
 	return false
+
+
+func is_field_camera_rigged() -> bool:
+	return _dyer_joints.has("Rig_FieldCamera") and is_instance_valid(_dyer_joints["Rig_FieldCamera"])
+
+
+func has_elder_flight_rig() -> bool:
+	if elder_node.is_empty() or not elder_node.has("joints"):
+		return false
+	var ej: Dictionary = elder_node["joints"]
+	return ej.has("Rig_WingLeft") and ej.has("Rig_WingRight") and ej.has("Rig_HeadStar")
 
 
 func _build_actor_normals() -> void:
@@ -255,6 +269,45 @@ func _build_shoggoth() -> void:
 	shoggoth_sonar_ring.visible = false
 	shoggoth_root.add_child(shoggoth_sonar_ring)
 
+	# Vertical Catwalk Lash warning ring & erupting protoplasmic column
+	shoggoth_lash_reticle = MeshInstance3D.new()
+	var ltorus := TorusMesh.new()
+	ltorus.inner_radius = 0.76
+	ltorus.outer_radius = 0.94
+	ltorus.rings = 10
+	ltorus.ring_segments = 5
+	var lrmat := StandardMaterial3D.new()
+	lrmat.albedo_color = Color(0.98, 0.22, 0.16, 0.88)
+	lrmat.emission_enabled = true
+	lrmat.emission = Color(1.0, 0.24, 0.16)
+	lrmat.emission_energy_multiplier = 3.8
+	lrmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lrmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ltorus.material = lrmat
+	shoggoth_lash_reticle.mesh = ltorus
+	shoggoth_lash_reticle.visible = false
+	add_child(shoggoth_lash_reticle)
+
+	shoggoth_lash_spike = MeshInstance3D.new()
+	var lcyl := CylinderMesh.new()
+	lcyl.top_radius = 0.08
+	lcyl.bottom_radius = 0.42
+	lcyl.height = 3.4
+	lcyl.radial_segments = 6
+	var lsmat := StandardMaterial3D.new()
+	lsmat.albedo_color = Color(0.025, 0.015, 0.025)
+	lsmat.roughness = 0.16
+	lsmat.normal_enabled = true
+	lsmat.normal_texture = _slime_normal_tex
+	lsmat.normal_scale = 1.35
+	lsmat.emission_enabled = true
+	lsmat.emission = Color(0.88, 0.14, 0.10)
+	lsmat.emission_energy_multiplier = 1.35
+	lcyl.material = lsmat
+	shoggoth_lash_spike.mesh = lcyl
+	shoggoth_lash_spike.visible = false
+	add_child(shoggoth_lash_spike)
+
 
 func rebuild_creatures() -> void:
 	for c in dynamic_root.get_children():
@@ -267,6 +320,7 @@ func rebuild_creatures() -> void:
 	icicles.clear()
 	debris_chunks.clear()
 	echo_rings.clear()
+	camera_flashes.clear()
 	snow_footprints.clear()
 	scorch_marks.clear()
 	shoggoth_trails.clear()
@@ -287,10 +341,13 @@ func rebuild_creatures() -> void:
 			GameState.ruins_start_x + GameState.ZONE_LEN * 1.95,
 			GameState.gate_x - 6.0
 		)
-	else:
+	elif GameState.chapter == 2:
 		_spawn_penguin(GameState.ZONE_LEN + 8.4, GameState.ZONE_LEN + 5.2, GameState.ZONE_LEN * 2.0 - 2.0, rng)
 		_spawn_penguin(GameState.ZONE_LEN * 3.0 + 5.4, GameState.ZONE_LEN * 3.0 + 1.8, GameState.world_len - 5.2, rng)
 		_spawn_elder_thing(GameState.ZONE_LEN * 2.0 + 8.2, GameState.ZONE_LEN + 6.5, GameState.world_len - 5.2)
+	else:
+		_spawn_penguin(GameState.ZONE_LEN + 9.2, GameState.ZONE_LEN + 5.5, GameState.ZONE_LEN * 2.0 - 2.0, rng)
+		_spawn_elder_thing(GameState.ZONE_LEN * 2.0 + 6.8, GameState.ZONE_LEN + 4.0, GameState.world_len - 4.5)
 
 
 func _spawn_penguin(x: float, min_x: float, max_x: float, rng: RandomNumberGenerator) -> void:
@@ -323,6 +380,8 @@ func _spawn_elder_thing(x: float, min_x: float, max_x: float) -> void:
 	var m := _load_glb("res://assets/models/creature_elder_thing.glb")
 	m.scale = Vector3(0.95, 0.95, 0.95)
 	_apply_actor_grit(m, _cloth_normal_tex, 1.8, 0.72)
+	var et_joints: Dictionary = {}
+	_collect_joints(m, et_joints)
 	root.add_child(m)
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(0.42, 0.88, 0.94)
@@ -334,39 +393,45 @@ func _spawn_elder_thing(x: float, min_x: float, max_x: float) -> void:
 	dynamic_root.add_child(root)
 	elder_node = {
 		"node": root,
+		"mesh": m,
+		"joints": et_joints,
 		"glow": glow,
 		"x": x,
+		"y": 0.0,
+		"target_y": 0.0,
 		"min_x": min_x,
 		"max_x": max_x,
 		"dir": -1,
 		"alert": 0.0,
 		"retreat": 0.0,
 		"drone_cd": 0.0,
+		"wing_phase": 0.0,
+		"clash_timer": 0.0,
 	}
 
 
-func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = NAN, start_y: float = NAN) -> void:
+func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = NAN, start_y: float = NAN, is_thermite: bool = false) -> void:
 	var root := Node3D.new()
 	var stick := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.045
-	cm.bottom_radius = 0.045
-	cm.height = 0.34
+	cm.top_radius = 0.048 if is_thermite else 0.045
+	cm.bottom_radius = 0.048 if is_thermite else 0.045
+	cm.height = 0.36 if is_thermite else 0.34
 	cm.radial_segments = 6
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.32, 0.24)
+	mat.albedo_color = Color(0.76, 0.96, 1.0) if is_thermite else Color(1.0, 0.32, 0.24)
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.25, 0.18)
-	mat.emission_energy_multiplier = 6.0
+	mat.emission = Color(0.62, 0.94, 1.0) if is_thermite else Color(1.0, 0.25, 0.18)
+	mat.emission_energy_multiplier = 7.8 if is_thermite else 6.0
 	cm.material = mat
 	stick.mesh = cm
 	stick.rotation_degrees.z = 90.0
 	root.add_child(stick)
 
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.26, 0.20)
-	light.light_energy = 7.2
-	light.omni_range = 13.0
+	light.light_color = Color(0.68, 0.95, 1.0) if is_thermite else Color(1.0, 0.26, 0.20)
+	light.light_energy = 9.4 if is_thermite else 7.2
+	light.omni_range = 15.5 if is_thermite else 13.0
 	light.shadow_enabled = true
 	root.add_child(light)
 
@@ -383,10 +448,69 @@ func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = 
 		"y": sy,
 		"vx": vx,
 		"vy": vy,
-		"timer": 8.5,
+		"timer": 14.0 if is_thermite else 8.5,
+		"thermite": is_thermite,
 		"stuck": false,
 		"scorched": false,
 		"lured_noticed": false,
+	})
+
+
+func spawn_camera_flash(wx: float, wy: float, dir: int) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	var root := Node3D.new()
+	var sgn := 1.0 if dir >= 0 else -1.0
+	root.position = Vector3(wx + sgn * 0.42, wy + 1.36, 0.26)
+
+	var cone := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	var cone_len := 7.4
+	cm.top_radius = 0.09
+	cm.bottom_radius = 2.25
+	cm.height = cone_len
+	cm.radial_segments = 18
+	cm.rings = 4
+	cm.cap_top = false
+	cm.cap_bottom = false
+
+	var fshader := Shader.new()
+	fshader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never;
+uniform vec4 flash_color : source_color = vec4(0.86, 0.94, 1.0, 1.0);
+uniform float flash_energy : hint_range(0.0, 1.0) = 0.36;
+void fragment() {
+	float rim = pow(max(0.0, dot(NORMAL, VIEW)), 1.95);
+	float near_fade = smoothstep(0.0, 0.06, UV.y);
+	float far_fade = pow(max(0.0, 1.0 - UV.y), 1.85);
+	ALBEDO = flash_color.rgb;
+	ALPHA = clamp(flash_energy * rim * near_fade * far_fade, 0.0, 1.0);
+}
+"""
+	var cmat := ShaderMaterial.new()
+	cmat.shader = fshader
+	cm.material = cmat
+	cone.mesh = cm
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cone.rotation_degrees = Vector3(0.0, 0.0, 90.0 if sgn > 0.0 else -90.0)
+	cone.position = Vector3(sgn * cone_len * 0.5, 0.0, 0.0)
+	root.add_child(cone)
+
+	var fl := OmniLight3D.new()
+	fl.light_color = Color(0.92, 0.97, 1.0)
+	fl.light_energy = 6.8
+	fl.omni_range = 11.5
+	fl.position = Vector3(sgn * 1.6, 0.18, 0.45)
+	root.add_child(fl)
+
+	dynamic_root.add_child(root)
+	camera_flashes.append({
+		"node": root,
+		"mat": cmat,
+		"light": fl,
+		"life": 0.34,
+		"max_life": 0.34,
 	})
 
 
@@ -744,7 +868,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var stride_a := clampf(speed_abs * 0.09, 0.0, 0.65) if moving else 0.0
 		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * stride_a * 0.72, anim_rate)
 
-	# Physical swinging brass belt storm-lantern rig pivot
+	# Physical swinging brass belt storm-lantern & 1931 Folding Bellows Camera rig pivots
 	var lantern_swing := -clampf(GameState.player_vx * float(GameState.player_dir) * 0.052, -0.42, 0.42)
 	if moving and not airborne:
 		lantern_swing += sin(_walk_cycle * 2.0) * 0.14
@@ -754,6 +878,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		lantern_swing += sin(_time * 2.3) * 0.04
 	_lerp_joint_z(_dyer_joints, "Rig_BeltLantern", lantern_swing, clampf(delta * 12.0, 0.0, 1.0))
 	_lerp_joint_x(_dyer_joints, "Rig_BeltLantern", sin(_time * 1.9 + _walk_cycle) * 0.08, clampf(delta * 10.0, 0.0, 1.0))
+
+	var cam_pose_z := 0.54 if GameState.camera_flash_timer > 0.0 else (sin(_walk_cycle) * 0.06 if moving else 0.0)
+	_lerp_joint_z(_dyer_joints, "Rig_FieldCamera", cam_pose_z, clampf(delta * 22.0, 0.0, 1.0))
 
 	var dyer_head_pitch := (-0.20 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0) + sin(_time * 1.4) * 0.04
 	if GameState.aim_active:
@@ -823,11 +950,43 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		if p.has("mesh") and is_instance_valid(p["mesh"]):
 			(p["mesh"] as Node3D).rotation.x = w_sin * 0.07
 
+	# Awakened Elder Thing: articulated membranous wingbeats, star-head tracking, & predator clash
+	if not elder_node.is_empty() and is_instance_valid(elder_node.get("node")):
+		var et_n := elder_node["node"] as Node3D
+		var et_y: float = float(elder_node.get("y", 0.0))
+		var et_alert: float = float(elder_node.get("alert", 0.0))
+		var et_clash: float = float(elder_node.get("clash_timer", 0.0))
+		var flying := et_y > 0.12 or et_alert > 0.30 or et_clash > 0.0
+		var wing_rate := 14.5 if et_clash > 0.0 else (10.8 if flying else 2.2)
+		var w_phase: float = float(elder_node.get("wing_phase", 0.0)) + delta * wing_rate
+		elder_node["wing_phase"] = w_phase
+		var hover_bob := sin(w_phase) * (0.11 if flying else 0.02)
+		et_n.position = Vector3(float(elder_node["x"]), et_y + hover_bob, -0.45)
+
+		if elder_node.has("joints"):
+			var ej: Dictionary = elder_node["joints"]
+			var flap_y := sin(w_phase) * (0.62 if flying else 0.14)
+			var flap_z := cos(w_phase) * (0.28 if flying else 0.05)
+			_lerp_joint_y(ej, "Rig_WingLeft", flap_y, clampf(delta * 18.0, 0.0, 1.0))
+			_lerp_joint_y(ej, "Rig_WingRight", -flap_y, clampf(delta * 18.0, 0.0, 1.0))
+			_lerp_joint_z(ej, "Rig_WingLeft", flap_z, clampf(delta * 16.0, 0.0, 1.0))
+			_lerp_joint_z(ej, "Rig_WingRight", -flap_z, clampf(delta * 16.0, 0.0, 1.0))
+			var star_pitch := sin(_time * 2.4) * 0.15 + (0.28 if et_clash > 0.0 else (0.16 if et_alert > 0.2 else 0.0))
+			_lerp_joint_z(ej, "Rig_HeadStar", star_pitch, clampf(delta * 10.0, 0.0, 1.0))
+			_lerp_joint_y(ej, "Rig_HeadStar", _time * (1.8 if et_clash > 0.0 else 0.45), clampf(delta * 6.0, 0.0, 1.0))
+			var tent_sway := -0.32 if flying else sin(_time * 1.8) * 0.08
+			_lerp_joint_z(ej, "Rig_Tentacles", tent_sway, clampf(delta * 10.0, 0.0, 1.0))
+		if elder_node.has("glow") and is_instance_valid(elder_node["glow"]):
+			var eg := elder_node["glow"] as OmniLight3D
+			eg.light_color = Color(0.76, 0.44, 1.0) if et_clash > 0.0 else Color(0.42, 0.88, 0.94)
+			eg.light_energy = 3.6 if et_clash > 0.0 else (1.75 if flying else 0.85)
+
 	# Living Shoggoth: protoplasmic breathing, tracking crimson eye-clusters, & reaching pseudopod pivots
-	var show_shog := (GameState.chapter == 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0)
+	var lashing := GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0
+	var show_shog := (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0 or lashing)
 	shoggoth_root.visible = show_shog
 	shoggoth_root.position = Vector3(GameState.shoggoth_x, 0.0, 0.05)
-	if GameState.shoggoth_windup > 0.0:
+	if GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0:
 		var w_jitter := sin(_time * 48.0) * 0.06
 		shoggoth_mesh.scale = Vector3(0.92 + w_jitter, 0.86 - w_jitter * 0.5, 1.14)
 		shoggoth_glow.light_energy = 8.5 + sin(_time * 36.0) * 2.0
@@ -838,15 +997,18 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			0.78 + cos(_time * rate * 0.85) * 0.04,
 			1.06
 		)
-		shoggoth_glow.light_energy = 5.6 if (GameState.shoggoth_stun > 0.0 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state in ["HUNT", "LUNGE"]) else 2.4
+		shoggoth_glow.light_energy = 5.6 if (GameState.shoggoth_stun > 0.0 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state in ["HUNT", "LUNGE"] or lashing) else 2.4
 
 	# Articulated tracking crimson eye-clusters & reaching pseudopods orienting toward Dyer
-	var tracking_dyer := (not GameState.hidden_full) and (GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"] or GameState.escape_active)
+	var tracking_dyer := (not GameState.hidden_full) and (GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"] or GameState.escape_active or lashing)
 	var dx_dyer := GameState.player_x - GameState.shoggoth_x
 	var dy_dyer := (GameState.player_y + 1.15) - 1.45
 	var target_eye_yaw := 0.0
 	var target_eye_pitch := 0.0
-	if tracking_dyer:
+	if lashing:
+		target_eye_yaw = clampf(atan2(GameState.shoggoth_lash_x - GameState.shoggoth_x, 2.0), -0.85, 0.85)
+		target_eye_pitch = -0.78
+	elif tracking_dyer:
 		target_eye_yaw = clampf(atan2(dx_dyer, 2.1), -0.85, 0.85)
 		target_eye_pitch = -clampf(atan2(dy_dyer, maxf(1.5, absf(dx_dyer) * 0.55)), -0.68, 0.78)
 	elif GameState.shoggoth_state == "INVESTIGATE" and GameState.shoggoth_investigate_x >= 0.0:
@@ -861,7 +1023,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	shoggoth_eye_pitch = lerpf(shoggoth_eye_pitch, target_eye_pitch, track_rate)
 	for c_i in range(3):
 		var ckey := "Rig_EyeCluster_%d" % c_i
-		var jitter_y := sin(_time * 19.0 + float(c_i) * 2.1) * (0.06 if GameState.shoggoth_windup > 0.0 else 0.015)
+		var jitter_y := sin(_time * 19.0 + float(c_i) * 2.1) * (0.06 if (GameState.shoggoth_windup > 0.0 or lashing) else 0.015)
 		_lerp_joint_y(_shoggoth_joints, ckey, shoggoth_eye_yaw + jitter_y, track_rate)
 		_lerp_joint_x(_shoggoth_joints, ckey, shoggoth_eye_pitch, track_rate)
 
@@ -874,7 +1036,11 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var writhe := sin(_time * (7.5 if tracking_dyer else 3.2) + float(p_i) * 1.35) * 0.18
 		var target_pz := writhe
 		var target_py := cos(_time * 2.8 + float(p_i)) * 0.14
-		if GameState.shoggoth_state == "WINDUP":
+		if GameState.shoggoth_lash_active > 0.0 and p_i in [0, 2, 4, 5]:
+			target_pz = -side_sgn * 1.18 + sin(_time * 32.0 + float(p_i)) * 0.08
+		elif GameState.shoggoth_lash_windup > 0.0 and p_i in [0, 2, 4, 5]:
+			target_pz = -side_sgn * 0.72 + sin(_time * 38.0 + float(p_i)) * 0.10
+		elif GameState.shoggoth_state == "WINDUP":
 			# Coil pseudopods tightly back before erupting forward!
 			target_pz = side_sgn * 0.48 + sin(_time * 38.0 + float(p_i)) * 0.08
 		elif GameState.shoggoth_state == "LUNGE" and facing_target:
@@ -887,10 +1053,46 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		_lerp_joint_z(_shoggoth_joints, pkey, target_pz, clampf(delta * 10.0, 0.0, 1.0))
 		_lerp_joint_y(_shoggoth_joints, pkey, target_py, clampf(delta * 8.0, 0.0, 1.0))
 
+	# Vertical Catwalk Lash warning ring & erupting tar pseudopod column
+	if shoggoth_lash_reticle and shoggoth_lash_spike:
+		shoggoth_lash_reticle.visible = lashing and show_shog
+		shoggoth_lash_spike.visible = lashing and show_shog
+		if lashing and show_shog:
+			var r_pulse := 0.85 + absf(sin(_time * 18.0)) * 0.28
+			shoggoth_lash_reticle.position = Vector3(GameState.shoggoth_lash_x, GameState.shoggoth_lash_y + 0.05, 0.22)
+			shoggoth_lash_reticle.scale = Vector3(r_pulse, 1.0, r_pulse)
+			if GameState.shoggoth_lash_active > 0.0:
+				var h_scale := clampf((GameState.shoggoth_lash_y + 1.15) / 3.4, 0.45, 1.35)
+				shoggoth_lash_spike.scale = Vector3(1.0, h_scale, 1.0)
+				shoggoth_lash_spike.position = Vector3(GameState.shoggoth_lash_x, (3.4 * h_scale) * 0.5, 0.16)
+			else:
+				var w_prog := 1.0 - clampf(GameState.shoggoth_lash_windup / 0.85, 0.0, 1.0)
+				var pre_scale := lerpf(0.18, 0.52, w_prog)
+				shoggoth_lash_spike.scale = Vector3(0.85, pre_scale, 0.85)
+				shoggoth_lash_spike.position = Vector3(lerpf(GameState.shoggoth_x, GameState.shoggoth_lash_x, w_prog), (3.4 * pre_scale) * 0.5, 0.16)
+
 	shoggoth_sonar_ring.visible = GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0
 	if shoggoth_sonar_ring.visible:
 		var pulse_s := 0.85 + fmod(_time * (4.0 if GameState.shoggoth_windup > 0.0 else 2.2), 1.4)
 		shoggoth_sonar_ring.scale = Vector3(pulse_s, pulse_s, pulse_s)
+
+	# Fade 1931 Folding Bellows Camera Magnesium Flash bursts
+	for i in range(camera_flashes.size() - 1, -1, -1):
+		var cf: Dictionary = camera_flashes[i]
+		cf["life"] = float(cf["life"]) - delta
+		var cfn: Node3D = cf["node"]
+		if float(cf["life"]) <= 0.0 or not is_instance_valid(cfn):
+			if is_instance_valid(cfn):
+				cfn.queue_free()
+			camera_flashes.remove_at(i)
+			continue
+		var c_prog := clampf(float(cf["life"]) / float(cf["max_life"]), 0.0, 1.0)
+		var cmat: ShaderMaterial = cf["mat"]
+		var cfl: OmniLight3D = cf["light"]
+		if cmat:
+			cmat.set_shader_parameter("flash_energy", c_prog * 0.36)
+		if is_instance_valid(cfl):
+			cfl.light_energy = c_prog * 6.8
 
 	# Fade transient viscous Shoggoth dark tar trail decals
 	for i in range(shoggoth_trails.size() - 1, -1, -1):

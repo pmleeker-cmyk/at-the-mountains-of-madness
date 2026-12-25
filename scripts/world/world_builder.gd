@@ -32,6 +32,8 @@ var _low_tunnel_nodes: Array[Node3D] = []
 var _parallax_skyline_root: Node3D
 var _beacon_lights: Array[OmniLight3D] = []
 var _beacon_orbs: Array[MeshInstance3D] = []
+var _pylon_lights: Array[OmniLight3D] = []
+var _pylon_orbs: Array[MeshInstance3D] = []
 var _gate_light: OmniLight3D
 var _fx_time: float = 0.0
 
@@ -201,11 +203,16 @@ func rebuild_world() -> void:
 	_parallax_skyline_root = null
 	_beacon_lights.clear()
 	_beacon_orbs.clear()
+	_pylon_lights.clear()
+	_pylon_orbs.clear()
 	_gate_light = null
 
-	# Distant 2.5D parallax Elder City cyclopean towers silhouetted behind Lake's Camp & the Glacier
+	# Distant 2.5D parallax skylines (Chapter I Elder City towers; Chapter III Range Beyond the Mountains)
 	if GameState.chapter == 1:
 		_parallax_skyline_root = _build_parallax_elder_skyline()
+		_zone_root.add_child(_parallax_skyline_root)
+	elif GameState.chapter == 3:
+		_parallax_skyline_root = _build_parallax_violet_rim_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
 
 	# Deep dark bedrock under-plane dropped well below y=0.0 to eliminate all Z-fighting
@@ -217,6 +224,10 @@ func rebuild_world() -> void:
 		fmat.albedo_color = Color(0.035, 0.085, 0.105)
 		fmat.roughness = 0.44
 		fmat.metallic_specular = 0.25
+	elif GameState.chapter == 3:
+		fmat.albedo_color = Color(0.032, 0.026, 0.055)
+		fmat.roughness = 0.78
+		fmat.metallic_specular = 0.18
 	else:
 		fmat.albedo_color = Color(0.11, 0.14, 0.17)
 		fmat.roughness = 0.92
@@ -232,10 +243,21 @@ func rebuild_world() -> void:
 	floor_mesh.position = Vector3(GameState.world_len * 0.5, -0.52, 0.0)
 	_zone_root.add_child(floor_mesh)
 
-	# Instantiate real 3D Blender .glb architecture for every seeded zone
+	# Instantiate real 3D Blender .glb or bespoke Violet Rim sky-causeway architecture for every seeded zone
 	for z in GameState.zones:
 		var ztype: String = z["type"]
 		var cx: float = float(z["x0"]) + GameState.ZONE_LEN * 0.5
+		if ztype == "rim":
+			var rim_bay := _build_violet_rim_bay(cx, int(z["index"]))
+			_zone_root.add_child(rim_bay)
+			var rl := OmniLight3D.new()
+			rl.light_color = Color(0.62, 0.38, 0.98)
+			rl.light_energy = 1.45
+			rl.omni_range = 13.5
+			rl.position = Vector3(cx, 2.7, -2.6)
+			_zone_root.add_child(rl)
+			continue
+
 		var key := "glacier"
 		if ztype == "sea":
 			key = "sea"
@@ -595,6 +617,164 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			ll.position = Vector3(0.0, 1.35, 0.1)
 			ll.name = "LeverLight"
 			root.add_child(ll)
+		"workbench":
+			# 1931 Miskatonic Field Tinkering Workbench: timber-and-iron chest, brass anvil vice, & cobalt kerosene blowtorch
+			var bench := _make_box(Vector3(1.18, 0.64, 0.72), Color(0.20, 0.14, 0.09), 0.86)
+			bench.position = Vector3(0.0, 0.32, -0.10)
+			root.add_child(bench)
+			var iron_top := _make_box(Vector3(1.24, 0.07, 0.76), Color(0.11, 0.12, 0.14), 0.46, 0.82, Color.BLACK, 0.0, false)
+			iron_top.position = Vector3(0.0, 0.67, -0.10)
+			root.add_child(iron_top)
+			var anvil := _make_prism(0.16, 0.11, 0.26, 5, Color(0.16, 0.18, 0.20), 0.35, 0.88)
+			anvil.position = Vector3(-0.34, 0.82, -0.05)
+			root.add_child(anvil)
+			var burner := _make_prism(0.10, 0.08, 0.24, 6, Color(0.76, 0.56, 0.22), 0.32, 0.88)
+			burner.position = Vector3(0.28, 0.81, -0.06)
+			root.add_child(burner)
+			var flame := _make_prism(0.06, 0.015, 0.18, 6, Color(0.45, 0.90, 1.0), 0.18, 0.0, Color(0.38, 0.88, 1.0), 3.6)
+			flame.position = Vector3(0.28, 1.01, -0.06)
+			root.add_child(flame)
+			var wbl := OmniLight3D.new()
+			wbl.light_color = Color(0.95, 0.74, 0.38)
+			wbl.light_energy = 1.95
+			wbl.omni_range = 5.8
+			wbl.position = Vector3(0.0, 1.25, 0.35)
+			root.add_child(wbl)
+		"pylon":
+			# Chapter III Five-Sided Obsidian & Violet-Amethyst Astral Survey Pylon
+			var p_plinth := _make_prism(0.72, 0.54, 0.38, 5, Color(0.05, 0.045, 0.08), 0.82, 0.28, Color.BLACK, 0.0, _stone_normal_tex)
+			p_plinth.position = Vector3(0.0, 0.19, -0.22)
+			root.add_child(p_plinth)
+			var p_shaft := _make_prism(0.40, 0.22, 1.75, 5, Color(0.07, 0.06, 0.11), 0.74, 0.32, Color.BLACK, 0.0, _stone_normal_tex)
+			p_shaft.position = Vector3(0.0, 1.22, -0.22)
+			root.add_child(p_shaft)
+			for sgn in [-1.0, 1.0]:
+				var prong := _make_prism(0.11, 0.035, 1.15, 5, Color(0.10, 0.08, 0.15), 0.65, 0.42)
+				prong.position = Vector3(sgn * 0.34, 2.38, -0.22)
+				prong.rotation_degrees.z = sgn * 11.0
+				root.add_child(prong)
+			var p_orb := MeshInstance3D.new()
+			var psm := SphereMesh.new()
+			psm.radius = 0.32
+			psm.height = 0.88
+			psm.radial_segments = 5
+			psm.rings = 2
+			var pmat := StandardMaterial3D.new()
+			pmat.albedo_color = Color(0.62, 0.34, 0.96)
+			pmat.roughness = 0.16
+			pmat.metallic = 0.18
+			pmat.emission_enabled = true
+			pmat.emission = Color(0.76, 0.44, 1.0)
+			pmat.emission_energy_multiplier = 0.85
+			psm.material = pmat
+			p_orb.mesh = psm
+			p_orb.position = Vector3(0.0, 2.48, -0.22)
+			root.add_child(p_orb)
+			_pylon_orbs.append(p_orb)
+
+			var pl := OmniLight3D.new()
+			pl.light_color = Color(0.76, 0.44, 1.0)
+			pl.light_energy = 0.85
+			pl.omni_range = 14.0
+			pl.position = Vector3(0.0, 2.55, 0.32)
+			root.add_child(pl)
+			_pylon_lights.append(pl)
+	return root
+
+
+func _build_violet_rim_bay(cx: float, z_idx: int) -> Node3D:
+	# Open-sky Chapter III cyclopean parapet & shattered colonnade framing the western mirage
+	var root := Node3D.new()
+	root.name = "VioletRimBay_%d" % z_idx
+	root.position = Vector3(cx, 0.0, 0.0)
+	var obs := Color(0.055, 0.050, 0.082)
+	var obs_dark := Color(0.032, 0.028, 0.052)
+	var trim_v := Color(0.62, 0.36, 0.96)
+
+	var causeway := _make_box(Vector3(GameState.ZONE_LEN + 0.45, 0.36, 5.2), obs, 0.84, 0.18)
+	causeway.position = Vector3(0.0, -0.18, -0.65)
+	root.add_child(causeway)
+
+	var curb := _make_box(Vector3(GameState.ZONE_LEN + 0.40, 0.24, 0.42), obs_dark, 0.78, 0.24)
+	curb.position = Vector3(0.0, 0.12, -2.85)
+	root.add_child(curb)
+
+	var inlay := _make_box(Vector3(GameState.ZONE_LEN - 0.6, 0.04, 0.10), trim_v, 0.34, 0.55, trim_v, 0.65, false)
+	inlay.position = Vector3(0.0, 0.02, -2.55)
+	root.add_child(inlay)
+
+	# Broken five-sided cyclopean pillars spaced wide apart so the western mirage peaks command the horizon
+	var pillar_offsets := [-6.2, -1.8, 2.4, 6.4]
+	for p_i in range(pillar_offsets.size()):
+		var px: float = pillar_offsets[p_i]
+		var ph: float = 2.9 + float(((z_idx + p_i) * 3) % 4) * 0.82
+		var col := _make_prism(0.48, 0.36, ph, 5, obs_dark, 0.84, 0.20, Color.BLACK, 0.0, _stone_normal_tex)
+		col.position = Vector3(px, ph * 0.5, -2.75)
+		col.rotation_degrees.y = float(p_i * 36 + z_idx * 18)
+		root.add_child(col)
+
+		var shard := _make_prism(0.32, 0.06, 0.95, 5, obs, 0.80, 0.22, Color.BLACK, 0.0, _stone_normal_tex)
+		shard.position = Vector3(px + 0.08, ph + 0.28, -2.75)
+		shard.rotation_degrees = Vector3(0.0, float(p_i) * 40.0, -14.0 if p_i % 2 == 0 else 16.0)
+		root.add_child(shard)
+
+	# Broken overhead Gothic-pentagonal arch rib framing the open violet sky
+	for sgn in [-1.0, 1.0]:
+		var rib := _make_box(Vector3(2.8, 0.36, 0.55), obs_dark, 0.84, 0.20)
+		rib.position = Vector3(sgn * 4.6, 4.35, -2.72)
+		rib.rotation_degrees.z = -sgn * 19.0
+		root.add_child(rib)
+	return root
+
+
+func _build_parallax_violet_rim_skyline() -> Node3D:
+	# Colossal Range Beyond the Mountains: monolithic jagged black peaks & violet mirage lightning fissures
+	var root := Node3D.new()
+	root.name = "ParallaxVioletRimSkyline"
+	root.position = Vector3(0.0, -1.2, -13.8)
+	var peak_col := Color(0.014, 0.010, 0.026)
+	var ridge_col := Color(0.024, 0.018, 0.044)
+	var vein_col := Color(0.70, 0.38, 1.0)
+
+	var peak_specs := [
+		[-6.0, 4.2, 13.5, -3.0],
+		[-0.5, 5.4, 16.8, -4.2],
+		[ 5.5, 4.8, 15.2, -2.6],
+		[11.8, 6.2, 18.6, -4.8],
+		[18.4, 4.9, 15.8, -3.1],
+		[24.6, 5.8, 17.6, -4.4],
+		[31.2, 5.1, 16.0, -2.8],
+		[37.8, 6.0, 18.2, -4.0],
+	]
+	for idx in range(peak_specs.size()):
+		var sp: Array = peak_specs[idx]
+		var px: float = sp[0]
+		var pr: float = sp[1]
+		var ph: float = sp[2]
+		var pz: float = sp[3]
+		var peak := _make_prism(pr, 0.14, ph, 5, peak_col if idx % 2 == 1 else ridge_col, 0.90, 0.12, Color.BLACK, 0.0, _stone_normal_tex)
+		peak.position = Vector3(px, ph * 0.46, pz)
+		peak.rotation_degrees = Vector3(0.0, float(idx) * 29.0, float((idx % 3) - 1) * 4.5)
+		root.add_child(peak)
+
+		# Carved non-Euclidean cyclopean citadel ramparts clinging to the impossible peaks
+		var bastion := _make_prism(pr * 0.32, pr * 0.24, ph * 0.26, 5, peak_col, 0.84, 0.20)
+		bastion.position = Vector3(px + 0.55, ph * 0.54, pz + 1.15)
+		bastion.rotation_degrees.y = float(idx) * 36.0
+		root.add_child(bastion)
+
+		var vein := _make_box(Vector3(0.14, ph * 0.34, 0.14), vein_col, 0.25, 0.0, vein_col, 1.85, false)
+		vein.position = Vector3(px + 0.42, ph * 0.62, pz + 1.48)
+		vein.rotation_degrees.z = -12.0 if idx % 2 == 0 else 14.0
+		root.add_child(vein)
+
+	# Glowing five-pointed astral mirage sigil suspended high in the western sky
+	for arm_i in range(5):
+		var ang := deg_to_rad(float(arm_i) * 72.0 - 90.0)
+		var ray := _make_box(Vector3(0.12, 2.35, 0.08), vein_col, 0.20, 0.0, vein_col, 2.4, false)
+		ray.position = Vector3(17.5 + cos(ang) * 1.15, 11.6 + sin(ang) * 1.15, -5.2)
+		ray.rotation.z = ang + PI * 0.5
+		root.add_child(ray)
 	return root
 
 
@@ -706,16 +886,17 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		trim.position = Vector3(0.0, -0.04, 0.64)
 		root.add_child(trim)
 	else:
-		# Elevated five-sided basalt catwalk (Ruins & Subterranean Sea)
+		# Elevated five-sided basalt catwalk (Ruins, Subterranean Sea, & Chapter III Violet Rim Sky-Bridge)
 		var is_sea := kind == "sea_catwalk"
-		var stone_col := Color(0.06, 0.10, 0.13) if is_sea else Color(0.09, 0.11, 0.14)
-		var trim_col := Color(0.28, 0.78, 0.86) if is_sea else Color(0.64, 0.48, 0.24)
+		var is_rim := kind == "rim_skybridge"
+		var stone_col := Color(0.055, 0.050, 0.088) if is_rim else (Color(0.06, 0.10, 0.13) if is_sea else Color(0.09, 0.11, 0.14))
+		var trim_col := Color(0.70, 0.40, 1.0) if is_rim else (Color(0.28, 0.78, 0.86) if is_sea else Color(0.64, 0.48, 0.24))
 		var deck := _make_box(Vector3(w, 0.26, 1.50), stone_col, 0.82, 0.16)
 		deck.position = Vector3(0.0, -0.13, 0.0)
 		root.add_child(deck)
 
-		# Carved front cornice strip + glowing Ice-Pick mantle brass/cyan edge brackets at x0 & x1
-		var cornice := _make_box(Vector3(w + 0.06, 0.06, 0.08), trim_col, 0.36, 0.68, trim_col, 0.75 if is_sea else 0.42, false)
+		# Carved front cornice strip + glowing Ice-Pick mantle brass/cyan/violet edge brackets at x0 & x1
+		var cornice := _make_box(Vector3(w + 0.06, 0.06, 0.08), trim_col, 0.36, 0.68, trim_col, 1.05 if is_rim else (0.75 if is_sea else 0.42), false)
 		cornice.position = Vector3(0.0, -0.05, 0.74)
 		root.add_child(cornice)
 
@@ -990,17 +1171,34 @@ func refresh_prop_visuals() -> void:
 				if sm and sm.material is StandardMaterial3D:
 					(sm.material as StandardMaterial3D).emission_energy_multiplier = 4.6 if lit else 0.55
 
+	# Sync Chapter III Astral Survey Pylons volumetric violet-cyan illumination
+	for i in range(_pylon_lights.size()):
+		if i < GameState.survey_pylons.size() and is_instance_valid(_pylon_lights[i]):
+			var att: bool = bool(GameState.survey_pylons[i]["attuned"])
+			_pylon_lights[i].light_energy = 5.8 if att else 0.85
+			_pylon_lights[i].light_color = Color(0.54, 0.88, 1.0) if att else Color(0.76, 0.44, 1.0)
+			if i < _pylon_orbs.size() and is_instance_valid(_pylon_orbs[i]):
+				var psm := _pylon_orbs[i].mesh as SphereMesh
+				if psm and psm.material is StandardMaterial3D:
+					var pm := psm.material as StandardMaterial3D
+					pm.emission = Color(0.56, 0.92, 1.0) if att else Color(0.76, 0.44, 1.0)
+					pm.emission_energy_multiplier = 4.8 if att else 0.85
+
 
 func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	_fx_time += delta
+	var ztype: String = String(cur_zone.get("type", ""))
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
-	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
+	var is_sea: bool = ztype == "sea"
+	var is_rim: bool = ztype == "rim"
+	var is_polar_night: bool = (not in_ruins) and GameState.is_mutator_active("polar_night")
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
+	var mirage := GameState.mirage_flash if is_rim else 0.0
 
 	if _parallax_skyline_root and is_instance_valid(_parallax_skyline_root):
-		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins)
+		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins) or GameState.chapter == 3
 		if _parallax_skyline_root.visible:
-			_parallax_skyline_root.position.x = GameState.player_x * 0.56
+			_parallax_skyline_root.position.x = GameState.player_x * (0.52 if GameState.chapter == 3 else 0.56)
 
 	if _snow_particles:
 		_snow_particles.position.x = GameState.player_x
@@ -1012,12 +1210,22 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		var qm := _snow_particles.draw_pass_1 as QuadMesh
 		if qm and qm.material is StandardMaterial3D:
 			var sm := qm.material as StandardMaterial3D
-			sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44) if is_sea else Color(0.84, 0.91, 0.96, 0.68 + gust * 0.24)
+			if is_rim:
+				sm.albedo_color = Color(0.76, 0.56, 1.0, 0.52 + mirage * 0.25)
+			elif is_sea:
+				sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44)
+			else:
+				sm.albedo_color = Color(0.84, 0.91, 0.96, 0.68 + gust * 0.24)
 
-	# Slowly rotate faceted Chapter II Elder Beacon crystals
+	# Slowly rotate faceted Chapter II Elder Beacon & Chapter III Astral Pylon crystals
 	for i in range(_beacon_orbs.size()):
 		if is_instance_valid(_beacon_orbs[i]):
 			_beacon_orbs[i].rotation.y = _fx_time * (1.8 if (i < GameState.beacons.size() and GameState.beacons[i]["lit"]) else 0.45)
+	for i in range(_pylon_orbs.size()):
+		if is_instance_valid(_pylon_orbs[i]):
+			var att := i < GameState.survey_pylons.size() and bool(GameState.survey_pylons[i]["attuned"])
+			_pylon_orbs[i].rotation.y = _fx_time * (2.2 if att else 0.65)
+			_pylon_orbs[i].position.y = 2.48 + sin(_fx_time * 2.4 + float(i)) * 0.07
 
 	# Sync Geothermal Steam Vents (dormant glow -> telegraph hiss -> roaring billowing vapor plume)
 	for i in range(_steam_vent_nodes.size()):
@@ -1061,22 +1269,48 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 
 	if _world_env and _world_env.environment:
 		var env := _world_env.environment
-		var target_bg := Color(0.018, 0.068, 0.088) if is_sea else (Color(0.012, 0.018, 0.026) if in_ruins else Color(0.065, 0.105, 0.155).lerp(Color(0.18, 0.24, 0.30), gust * 0.65))
-		var target_amb := 0.22 if is_sea else (0.13 if in_ruins else 0.38)
-		var target_fog := 0.018 if is_sea else (0.022 if in_ruins else 0.013 + gust * 0.032)
-		var t := clampf(delta * 3.0, 0.0, 1.0)
+		var target_bg: Color
+		var target_amb: float
+		var target_fog: float
+		if is_rim:
+			target_bg = Color(0.036, 0.022, 0.075).lerp(Color(0.24, 0.14, 0.42), mirage * 0.85)
+			target_amb = 0.24 + mirage * 0.28
+			target_fog = 0.014
+		elif is_sea:
+			target_bg = Color(0.018, 0.068, 0.088)
+			target_amb = 0.22
+			target_fog = 0.018
+		elif in_ruins:
+			target_bg = Color(0.012, 0.018, 0.026)
+			target_amb = 0.13
+			target_fog = 0.022
+		elif is_polar_night:
+			target_bg = Color(0.012, 0.020, 0.044).lerp(Color(0.05, 0.08, 0.14), gust * 0.5)
+			target_amb = 0.15
+			target_fog = 0.017 + gust * 0.032
+		else:
+			target_bg = Color(0.065, 0.105, 0.155).lerp(Color(0.18, 0.24, 0.30), gust * 0.65)
+			target_amb = 0.38
+			target_fog = 0.013 + gust * 0.032
+		var t := clampf(delta * (8.0 if mirage > 0.1 else 3.0), 0.0, 1.0)
 		env.background_color = env.background_color.lerp(target_bg, t)
-		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10 + gust * 0.15), t)
+		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10 + gust * 0.15 + mirage * 0.18), t)
 		env.ambient_light_energy = lerpf(env.ambient_light_energy, target_amb, t)
 		env.fog_density = lerpf(env.fog_density, target_fog, t)
 
 	if _sun_light:
-		var target_sun := 0.18 if is_sea else (0.08 if in_ruins else 1.42 - gust * 0.35)
-		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * 3.0, 0.0, 1.0))
+		var target_sun := 0.18 if is_sea else (0.08 if in_ruins else (0.14 if is_polar_night else 1.42 - gust * 0.35))
+		var target_sun_col := Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.84, 0.90, 0.98))
+		if is_rim:
+			target_sun = 0.32 + mirage * 1.85
+		_sun_light.light_color = _sun_light.light_color.lerp(target_sun_col, clampf(delta * 6.0, 0.0, 1.0))
+		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
 	if _rim_light:
-		var target_rim := 0.56 if is_sea else (0.36 if in_ruins else 0.74)
-		_rim_light.light_energy = lerpf(_rim_light.light_energy, target_rim, clampf(delta * 3.0, 0.0, 1.0))
+		var target_rim := (0.82 + mirage * 1.65) if is_rim else (0.56 if is_sea else (0.36 if in_ruins else 0.74))
+		var target_rim_col := Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94)
+		_rim_light.light_color = _rim_light.light_color.lerp(target_rim_col, clampf(delta * 6.0, 0.0, 1.0))
+		_rim_light.light_energy = lerpf(_rim_light.light_energy, target_rim, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
 	if _gate_light and is_instance_valid(_gate_light):
 		if GameState.escape_mode == "open":
