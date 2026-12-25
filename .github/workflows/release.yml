@@ -130,7 +130,8 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: export
-    if: always() && !cancelled() && startsWith(github.ref, 'refs/tags/v')
+    # Only publish when every platform exported; a failed export must not ship a partial release.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - name: Download all native platform builds

@@ -155,6 +155,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if kc != KEY_NONE:
+			var clash := GameState.find_key_conflict(_listening_action, kc)
+			if clash != "":
+				# Keep listening: one key cannot drive two actions.
+				AudioEngine.play_sfx("lamp_off", -6.0)
+				if _rebind_status_lbl:
+					_rebind_status_lbl.text = "[%s] is already used by '%s' — press a different key ([ESC] cancels)..." % [OS.get_keycode_string(kc).to_upper(), clash.to_upper()]
+				get_viewport().set_input_as_handled()
+				return
 			GameState.rebind_action_key(_listening_action, kc, true)
 			AudioEngine.play_sfx("brass")
 			_listening_action = ""
