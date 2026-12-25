@@ -1,0 +1,2 @@
+# Keep raw Blender source scenes out of Godot's asset importer.
+# Use `blender -b -P blender/export_glb.py` to export to assets/models/*.glb.

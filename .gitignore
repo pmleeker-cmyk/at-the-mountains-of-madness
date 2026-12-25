@@ -1,8 +1,14 @@
-node_modules/
+# Godot 4 generated cache & builds
+.godot/
+builds/
 dist/
-.DS_Store
-*.log
+*.tmp
+
+# Blender backups & temporary renders
+*.blend1
+*.blend2
 blender/renders/
 
-*.blend1
-__pycache__/
+# OS & editor files
+.DS_Store
+Thumbs.db
