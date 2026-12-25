@@ -12,6 +12,7 @@ var ending := EndingScreen.new(self)
 var rubbing := MuralRubbingScreen.new(self)
 var star_lock := StarLockScreen.new(self)
 var psychosis := MenuPsychosis.new(self)
+var focus := MenuFocus.new(self)
 
 
 func _ready() -> void:
@@ -28,6 +29,38 @@ func _ready() -> void:
 
 	GameState.ending_triggered.connect(ending._on_ending_triggered)
 	title.sync_title_controls()
+	focus.setup()
+	focus.device_changed.connect(refresh_hints)
+	refresh_hints()
+
+
+## Rewrites the key hints on every menu for the device in use.
+func refresh_hints() -> void:
+	title.refresh_hints()
+	journal.refresh_hints()
+	radio.refresh_hints()
+	dialog.refresh_hints()
+	rubbing.refresh_hints()
+	star_lock.refresh_hints()
+
+
+## Backs out of whichever menu is on top (Esc, or B on a controller).
+## Returns false if no menu was open.
+func close_top() -> bool:
+	if GameState.star_lock_open:
+		star_lock.close_star_lock()
+	elif GameState.mural_rubbing_open:
+		rubbing.close_mural_rubbing()
+	elif GameState.journal_open:
+		journal.toggle_journal(false)
+	elif GameState.radio_open:
+		radio.toggle_radio(false)
+	elif GameState.dialogue_open:
+		GameState.gate_input.clear()
+		dialog.close_log()
+	else:
+		return false
+	return true
 
 
 func _main_game() -> MainGame:
@@ -35,8 +68,15 @@ func _main_game() -> MainGame:
 
 
 func _input(event: InputEvent) -> void:
-	journal.handle_input(event)
+	# While the journal waits for a new binding, the next press belongs to it alone
+	if journal.is_listening_for_rebind():
+		journal.handle_input(event)
+	else:
+		focus.handle_input(event)
 
 
 func _process(delta: float) -> void:
 	psychosis.update(delta)
+	radio.update(delta)
+	journal.update(delta)
+	focus.update(delta)

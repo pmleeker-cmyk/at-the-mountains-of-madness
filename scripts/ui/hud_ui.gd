@@ -177,6 +177,7 @@ func _build_hud() -> void:
 	right_box.add_child(actions)
 
 	_lamp_btn = Button.new()
+	_lamp_btn.focus_mode = Control.FOCUS_NONE
 	_lamp_btn.text = "LAMP [L]"
 	_lamp_btn.flat = true
 	_lamp_btn.add_theme_font_size_override("font_size", 11)
@@ -192,6 +193,7 @@ func _build_hud() -> void:
 	actions.add_child(_lamp_btn)
 
 	_radio_btn = Button.new()
+	_radio_btn.focus_mode = Control.FOCUS_NONE
 	_radio_btn.text = "RADIO [R]"
 	_radio_btn.flat = true
 	_radio_btn.add_theme_font_size_override("font_size", 11)
@@ -205,6 +207,7 @@ func _build_hud() -> void:
 	actions.add_child(_radio_btn)
 
 	_mute_btn = Button.new()
+	_mute_btn.focus_mode = Control.FOCUS_NONE
 	_mute_btn.text = "AUDIO"
 	_mute_btn.flat = true
 	_mute_btn.add_theme_font_size_override("font_size", 11)
@@ -271,6 +274,7 @@ func _build_hud() -> void:
 
 	# Bottom-right journal hint
 	_journal_btn = Button.new()
+	_journal_btn.focus_mode = Control.FOCUS_NONE
 	_journal_btn.text = "[TAB] JOURNAL & NOTES"
 	_journal_btn.flat = true
 	_journal_btn.anchor_left = 1.0

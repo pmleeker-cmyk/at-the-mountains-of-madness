@@ -17,6 +17,9 @@ var _log_choices: Array = []
 var _base_log_title: String = ""
 
 
+var _choice_btns: Array[Button] = []
+
+
 func _init(modals_ui: ModalsUI) -> void:
 	ui = modals_ui
 
@@ -73,7 +76,6 @@ func _build_log_panel() -> void:
 	foot.add_child(_log_whisper)
 
 	_log_hint = Label.new()
-	_log_hint.text = "Press E / Enter / Esc to close"
 	_log_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_log_hint.add_theme_font_size_override("font_size", 11)
 	_log_hint.add_theme_color_override("font_color", Color(0.84, 0.78, 0.66, 0.75))
@@ -92,6 +94,7 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 
 	for c in _log_choices_box.get_children():
 		c.queue_free()
+	_choice_btns.clear()
 
 	if choices.size() > 0:
 		_log_hint.visible = false
@@ -107,10 +110,39 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 			var captured_idx := idx
 			b.pressed.connect(func(): select_log_choice(captured_idx))
 			_log_choices_box.add_child(b)
+			_choice_btns.append(b)
 	else:
 		_log_hint.visible = true
 
 	_log_panel.visible = true
+
+
+func refresh_hints() -> void:
+	if _log_hint:
+		_log_hint.text = close_hint()
+
+
+func close_hint() -> String:
+	return ui.focus.hint("Press E / Enter / Esc to close", "Press A or B to close")
+
+
+func focus_root() -> Control:
+	return _log_panel
+
+
+## With a controller the highlight starts on the first choice that is not marked
+## dangerous, so pressing A twice by habit never picks the drastic option.
+func default_focus() -> Control:
+	var fallback: Control = null
+	for idx in range(_choice_btns.size()):
+		var b := _choice_btns[idx]
+		if not is_instance_valid(b) or b.is_queued_for_deletion():
+			continue
+		if fallback == null:
+			fallback = b
+		if idx < _log_choices.size() and not bool(_log_choices[idx].get("danger", false)):
+			return b
+	return fallback
 
 
 func close_log() -> void:

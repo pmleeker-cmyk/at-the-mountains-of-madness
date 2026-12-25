@@ -7,6 +7,8 @@ extends RefCounted
 var ui: ModalsUI
 var _title_overlay: ColorRect
 var _seed_input: LineEdit
+var _start_btn: Button
+var _legend: Label
 var _btn_daily: Button
 var _btn_std: Button
 var _btn_hard: Button
@@ -177,6 +179,7 @@ func _build_title() -> void:
 	_btn_resume.add_theme_stylebox_override("pressed", MenuStyle.btn_style(MenuStyle.COL_CYAN.darkened(0.25), MenuStyle.COL_SNOW))
 	_btn_resume.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
 	_btn_resume.add_theme_color_override("font_hover_color", Color(0.05, 0.06, 0.07))
+	_btn_resume.add_theme_stylebox_override("focus", MenuStyle.focus_style())
 	_btn_resume.visible = false
 	_btn_resume.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
@@ -201,13 +204,33 @@ func _build_title() -> void:
 			ui._main_game().start_expedition()
 	)
 	start_wrap.add_child(start_btn)
+	_start_btn = start_btn
 
 	var legend := Label.new()
-	legend.text = "A/D: Run · W/Up: Jump & Mantle · S/SHIFT: Crouch & Slide · SPACE: Dash · X: Pick · V: 1931 Flash Camera\nE: Interact & Workbench · Hold F/C: Aim Flare/Charge · Q: Flask · L: Lamp · R: Radio · TAB: Journal"
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legend.add_theme_font_size_override("font_size", 11)
 	legend.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72, 0.78))
 	vbox.add_child(legend)
+	_legend = legend
+
+
+func refresh_hints() -> void:
+	if _legend:
+		_legend.text = ui.focus.hint(
+			"A/D: Run · W/Up: Jump & Mantle · S/SHIFT: Crouch & Slide · SPACE: Dash · X: Pick · V: 1931 Flash Camera\nE: Interact & Workbench · Hold F/C: Aim Flare/Charge · Q: Flask · L: Lamp · R: Radio · TAB: Journal",
+			"D-PAD / LEFT STICK: Choose · A: Select        In play — STICK: Run · D-PAD UP: Jump · LB: Crouch · B: Dash · X: Pick\nA: Interact · Hold RB/RT + RIGHT STICK: Aim Flare/Charge · LT: Flask · Y: Lamp · START: Radio · BACK: Journal")
+
+
+func is_showing() -> bool:
+	return _title_overlay != null and _title_overlay.visible
+
+
+func focus_root() -> Control:
+	return _title_overlay
+
+
+func default_focus() -> Control:
+	return _btn_resume if _btn_resume and _btn_resume.visible else _start_btn
 
 
 func sync_title_controls() -> void:
