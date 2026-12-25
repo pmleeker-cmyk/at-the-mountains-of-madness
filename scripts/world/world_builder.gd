@@ -78,6 +78,13 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh:
+			var aabb := mi.mesh.get_aabb()
+			var horiz_span := maxf(aabb.size.x, aabb.size.z)
+			var is_flat_floor := horiz_span > 1.2 and aabb.size.y < horiz_span * 0.20
+			var nlow := mi.name.to_lower()
+			if "floor" in nlow or "ground" in nlow or "snow" in nlow or "plane" in nlow or "water" in nlow:
+				is_flat_floor = true
+
 			for s in range(mi.mesh.get_surface_count()):
 				var src_mat := mi.get_active_material(s)
 				var mat: StandardMaterial3D
@@ -85,15 +92,20 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 					mat = (src_mat as StandardMaterial3D).duplicate()
 				else:
 					mat = StandardMaterial3D.new()
-				mat.normal_enabled = true
-				mat.normal_texture = normal_tex
-				mat.normal_scale = 0.72
-				mat.uv1_triplanar = true
-				mat.uv1_world_triplanar = true
-				mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
-				if not mat.emission_enabled and mat.metallic < 0.45:
-					mat.roughness = maxf(mat.roughness, min_roughness)
-					mat.metallic_specular = 0.16
+				var mlow := mat.resource_name.to_lower()
+				if "snow" in mlow or "water" in mlow or "floor" in mlow or "ground" in mlow:
+					is_flat_floor = true
+				# Keep emissive reef mist/glow smooth and un-bumped
+				if not mat.emission_enabled:
+					mat.normal_enabled = true
+					mat.normal_texture = normal_tex
+					mat.normal_scale = 0.14 if is_flat_floor else 0.74
+					mat.uv1_triplanar = true
+					mat.uv1_world_triplanar = true
+					mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+					if mat.metallic < 0.45:
+						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else min_roughness)
+						mat.metallic_specular = 0.08 if is_flat_floor else 0.16
 				mi.set_surface_override_material(s, mat)
 	for child in node.get_children():
 		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness)

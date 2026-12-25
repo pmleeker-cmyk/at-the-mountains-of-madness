@@ -28,9 +28,13 @@ var icicles: Array[Dictionary] = []
 
 var _time: float = 0.0
 var _walk_cycle: float = 0.0
+var _danforth_walk_cycle: float = 0.0
+var _prev_danforth_x: float = 3.6
 var _cam_x: float = 6.2
 var _cloth_normal_tex: ImageTexture
 var _slime_normal_tex: ImageTexture
+var _dyer_joints: Dictionary = {}
+var _danforth_joints: Dictionary = {}
 
 
 func _ready() -> void:
@@ -51,6 +55,13 @@ func _ready() -> void:
 	_build_danforth()
 	_build_shoggoth()
 	_build_rope()
+
+
+func _collect_joints(node: Node, out: Dictionary) -> void:
+	if node is Node3D and node.name.begins_with("Rig_"):
+		out[node.name] = node
+	for child in node.get_children():
+		_collect_joints(child, out)
 
 
 func _build_actor_normals() -> void:
@@ -117,6 +128,8 @@ func _build_dyer() -> void:
 
 	dyer_mesh = _load_glb("res://assets/models/char_dyer.glb")
 	_apply_actor_grit(dyer_mesh, _cloth_normal_tex, 2.0, 0.88, 0.14)
+	_dyer_joints.clear()
+	_collect_joints(dyer_mesh, _dyer_joints)
 	dyer_root.add_child(dyer_mesh)
 
 	# Tight, piercing 1931 carbide headlamp beam for brutal chiaroscuro contrast
@@ -148,6 +161,8 @@ func _build_danforth() -> void:
 	danforth_mesh = _load_glb("res://assets/models/char_danforth.glb")
 	danforth_mesh.scale = Vector3(0.96, 0.96, 0.96)
 	_apply_actor_grit(danforth_mesh, _cloth_normal_tex, 2.0, 0.88, 0.14)
+	_danforth_joints.clear()
+	_collect_joints(danforth_mesh, _danforth_joints)
 	danforth_root.add_child(danforth_mesh)
 
 	danforth_lantern = OmniLight3D.new()
@@ -243,12 +258,16 @@ func _spawn_penguin(x: float, min_x: float, max_x: float, rng: RandomNumberGener
 	var root := Node3D.new()
 	var m := _load_glb("res://assets/models/creature_penguin.glb")
 	m.scale = Vector3(0.85, 0.85, 0.85)
-	_apply_actor_grit(m, _cloth_normal_tex, 2.2, 0.82)
+	_apply_actor_grit(m, _cloth_normal_tex, 2.2, 0.90, 0.12)
+	var p_joints: Dictionary = {}
+	_collect_joints(m, p_joints)
 	root.add_child(m)
 	root.position = Vector3(x, 0.0, -0.35)
 	dynamic_root.add_child(root)
 	penguin_nodes.append({
 		"node": root,
+		"mesh": m,
+		"joints": p_joints,
 		"x": x,
 		"min_x": min_x,
 		"max_x": max_x,
@@ -403,26 +422,58 @@ func spawn_icicle(x: float, warn_time: float) -> void:
 	icicles.append({"node": root, "x": x, "y": 6.2, "vy": 0.0, "warn": warn_time, "falling": false})
 
 
+func _lerp_joint_z(joints: Dictionary, key: String, target_rad: float, rate: float) -> void:
+	if joints.has(key) and is_instance_valid(joints[key]):
+		var j := joints[key] as Node3D
+		j.rotation.z = lerpf(j.rotation.z, target_rad, rate)
+
+
+func _lerp_joint_x(joints: Dictionary, key: String, target_rad: float, rate: float) -> void:
+	if joints.has(key) and is_instance_valid(joints[key]):
+		var j := joints[key] as Node3D
+		j.rotation.x = lerpf(j.rotation.x, target_rad, rate)
+
+
 func sync_visuals(delta: float, moving: bool) -> void:
 	_time += delta
+	var anim_rate := clampf(delta * 14.0, 0.0, 1.0)
 	if moving and not GameState.is_menu_paused():
-		_walk_cycle += delta * (5.0 if GameState.sneaking else 9.5)
+		_walk_cycle += delta * (5.2 if GameState.sneaking else 9.8)
 
-	# Prof. Dyer 3D transform & procedural stride/crouch/swing animation
+	# Prof. Dyer 3D transform & articulated stride/crouch/pick-swing animation
 	var target_yaw := 0.0 if GameState.player_dir >= 0 else PI
 	dyer_root.position = Vector3(GameState.player_x, 0.0, 0.15 if not GameState.hidden else -1.15)
-	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
+	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, anim_rate)
 
-	var y_scale := 0.80 if GameState.sneaking else 1.0
-	var bob := absf(sin(_walk_cycle)) * 0.08 if moving else sin(_time * 1.8) * 0.015
+	var y_scale := 0.84 if GameState.sneaking else 1.0
+	var bob := absf(sin(_walk_cycle)) * 0.065 if moving else sin(_time * 1.8) * 0.012
 	dyer_mesh.scale = Vector3(1.0, lerpf(dyer_mesh.scale.y, y_scale, clampf(delta * 10.0, 0.0, 1.0)), 1.0)
 	dyer_mesh.position.y = bob
-	if GameState.swing_timer > 0.0:
-		dyer_mesh.rotation.z = -0.35 * float(GameState.player_dir) * (GameState.swing_timer / 0.2)
-	elif GameState.dash_timer > 0.0:
-		dyer_mesh.rotation.z = -0.25 * float(GameState.dash_dir)
+	if GameState.dash_timer > 0.0:
+		dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, -0.22 * float(GameState.dash_dir), anim_rate)
+	elif GameState.sneaking:
+		dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, -0.10 * float(GameState.player_dir), anim_rate)
 	else:
 		dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
+
+	var dyer_stride := (0.34 if GameState.sneaking else 0.56) if moving else 0.0
+	var dyer_sw := sin(_walk_cycle)
+	_lerp_joint_z(_dyer_joints, "Rig_HipFront", dyer_sw * dyer_stride, anim_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_HipBack", -dyer_sw * dyer_stride, anim_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_ArmBack", dyer_sw * dyer_stride * 0.72, anim_rate)
+	if GameState.swing_timer > 0.0:
+		var prog := 1.0 - clampf(GameState.swing_timer / 0.2, 0.0, 1.0)
+		var chop := lerpf(1.35, -0.78, prog)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", chop, clampf(delta * 28.0, 0.0, 1.0))
+	elif GameState.throw_timer > 0.0:
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.92, clampf(delta * 22.0, 0.0, 1.0))
+	else:
+		var rest_arm := 0.14 if GameState.has_pickaxe else 0.04
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * dyer_stride * 0.65, anim_rate)
+	var dyer_head_pitch := (-0.18 if GameState.sneaking else 0.0) + sin(_time * 1.4) * 0.04
+	if GameState.echo > 65.0 or GameState.sanity < 35.0:
+		dyer_head_pitch += 0.12
+	_lerp_joint_z(_dyer_joints, "Rig_Head", dyer_head_pitch, clampf(delta * 8.0, 0.0, 1.0))
 
 	# Headlamp real 3D SpotLight3D direction & ominous stress flicker
 	var stress := maxf(
@@ -444,11 +495,32 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_lamp.rotation_degrees = Vector3(-6.0, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
 	dyer_halo.light_energy = (1.15 * lamp_mul) if lamp_active else (0.18 if GameState.hidden_full else 0.42)
 
-	# Danforth 3D transform & lantern
-	var jitter := sin(_time * 42.0) * 0.05 if GameState.danforth_panicked else 0.0
+	# Danforth 3D transform, articulated stride, & pendulum brass lantern
+	var dan_speed := absf(GameState.danforth_x - _prev_danforth_x) / maxf(delta, 0.001)
+	_prev_danforth_x = GameState.danforth_x
+	var dan_moving := dan_speed > 0.25 and not GameState.is_menu_paused()
+	if dan_moving:
+		_danforth_walk_cycle += delta * clampf(dan_speed * 2.1, 4.5, 11.0)
+
+	var jitter := sin(_time * 42.0) * 0.04 if GameState.danforth_panicked else 0.0
 	danforth_root.position = Vector3(GameState.danforth_x + jitter, 0.0, -0.15 if not GameState.hidden else -1.25)
 	var dan_yaw := 0.0 if GameState.danforth_dir >= 0 else PI
 	danforth_mesh.rotation.y = lerp_angle(danforth_mesh.rotation.y, dan_yaw, clampf(delta * 10.0, 0.0, 1.0))
+	danforth_mesh.position.y = absf(sin(_danforth_walk_cycle)) * 0.055 if dan_moving else sin(_time * 1.9 + 0.8) * 0.012
+
+	var dan_stride := 0.50 if dan_moving else 0.0
+	var dan_sw := sin(_danforth_walk_cycle)
+	_lerp_joint_z(_danforth_joints, "Rig_HipFront", dan_sw * dan_stride, anim_rate)
+	_lerp_joint_z(_danforth_joints, "Rig_HipBack", -dan_sw * dan_stride, anim_rate)
+	_lerp_joint_z(_danforth_joints, "Rig_ArmBack", dan_sw * dan_stride * 0.72, anim_rate)
+	# Lantern arm held steady ahead, raised/trembling when Danforth panics
+	var lantern_arm := (0.42 + sin(_time * 22.0) * 0.08) if GameState.danforth_panicked else (0.20 + sin(_danforth_walk_cycle) * (0.12 if dan_moving else 0.02))
+	_lerp_joint_z(_danforth_joints, "Rig_ArmFront", lantern_arm, anim_rate)
+	var lantern_swing := (sin(_time * 26.0) * 0.18) if GameState.danforth_panicked else (-dan_sw * (0.24 if dan_moving else 0.0) + sin(_time * 2.6) * 0.05)
+	_lerp_joint_z(_danforth_joints, "Rig_Lantern", lantern_swing - lantern_arm * 0.75, anim_rate)
+	var dan_head := (sin(_time * 9.0) * 0.16) if GameState.danforth_panicked else (sin(_time * 1.3 + 1.1) * 0.06)
+	_lerp_joint_z(_danforth_joints, "Rig_Head", dan_head, clampf(delta * 8.0, 0.0, 1.0))
+
 	danforth_lantern.position = Vector3(0.45 * float(GameState.danforth_dir), 0.95, 0.35)
 	if GameState.hidden_full:
 		danforth_lantern.light_energy = 0.45
@@ -456,6 +528,30 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		danforth_lantern.light_energy = 2.2 + randf() * 1.6
 	else:
 		danforth_lantern.light_energy = 4.0 + sin(_time * 9.5) * 0.28
+
+	# Blind Albino Penguins: articulated webbed-foot stomp, flipper flare, & listening head-cock
+	for p in penguin_nodes:
+		if not p.has("joints") or not is_instance_valid(p["node"]):
+			continue
+		var pj: Dictionary = p["joints"]
+		var ph: float = float(p.get("phase", 0.0))
+		var st: float = float(p.get("startled", 0.0))
+		var w_sin := sin(ph)
+		var foot_amp := 0.44 if st > 0.0 else 0.28
+		_lerp_joint_z(pj, "Rig_FootFront", w_sin * foot_amp, anim_rate)
+		_lerp_joint_z(pj, "Rig_FootBack", -w_sin * foot_amp, anim_rate)
+		var flip_spread := 0.52 if st > 0.0 else 0.14
+		_lerp_joint_x(pj, "Rig_FlipperFront", flip_spread + sin(ph * 1.5) * 0.12, anim_rate)
+		_lerp_joint_x(pj, "Rig_FlipperBack", -(flip_spread + sin(ph * 1.5) * 0.12), anim_rate)
+		_lerp_joint_z(pj, "Rig_FlipperFront", -0.18 + w_sin * 0.14, anim_rate)
+		_lerp_joint_z(pj, "Rig_FlipperBack", -0.18 - w_sin * 0.14, anim_rate)
+		# Blind bird cocks its eyeless skull upward/sideways listening for footsteps
+		var head_pitch := (0.28 + sin(_time * 14.0) * 0.10) if st > 0.0 else (sin(_time * 1.6 + ph) * 0.14)
+		var head_roll := sin(_time * 2.1 + ph) * (0.22 if st > 0.0 else 0.12)
+		_lerp_joint_z(pj, "Rig_Head", head_pitch, clampf(delta * 7.0, 0.0, 1.0))
+		_lerp_joint_x(pj, "Rig_Head", head_roll, clampf(delta * 7.0, 0.0, 1.0))
+		if p.has("mesh") and is_instance_valid(p["mesh"]):
+			(p["mesh"] as Node3D).rotation.x = w_sin * 0.07
 
 	# Climbing rope connecting Dyer and Danforth
 	var p_pos := Vector3(GameState.player_x, 1.05, dyer_root.position.z)
