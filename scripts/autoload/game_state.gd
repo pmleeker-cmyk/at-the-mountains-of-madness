@@ -2,7 +2,7 @@ extends Node
 
 signal state_changed
 signal toast_requested(msg: String, duration: float)
-signal danforth_spoke(msg: String, duration: float)
+signal field_thought(msg: String, duration: float)
 signal float_text_requested(world_x: float, world_y: float, text: String, color: Color)
 signal log_requested(title: String, body: String, tag: String, choices: Array)
 signal ending_triggered(kind: String, title: String, body: String)
@@ -10,7 +10,7 @@ signal chapter_entered(chapter_num: int)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 
-const VERSION := "3.3.0"
+const VERSION := "3.4.0"
 const ZONE_LEN := 16.0
 const ENDINGS_TOTAL := 5
 
@@ -49,10 +49,10 @@ const MURAL_POOL := [
 ]
 
 const HALL_ARCHETYPES := [
-	{"key": "gallery", "name": "COLLAPSED GALLERY", "tint": Color(0.14, 0.17, 0.22), "icicle_mul": 0.72, "heat_mul": 1.0, "danforth": "Watch the ceiling—frost fractures everywhere."},
-	{"key": "specimen", "name": "SPECIMEN CHAMBER", "tint": Color(0.12, 0.34, 0.38), "icicle_mul": 1.1, "heat_mul": 1.0, "danforth": "Those stone tables... they dissected something here."},
-	{"key": "fissure", "name": "FLOODED FISSURE", "tint": Color(0.10, 0.24, 0.36), "icicle_mul": 1.0, "heat_mul": 1.35, "danforth": "Hear the drip? Black water right under the slabs."},
-	{"key": "vault", "name": "BASALT VAULT", "tint": Color(0.24, 0.13, 0.16), "icicle_mul": 1.2, "heat_mul": 0.92, "danforth": "Five-sided masonry... older than the ice itself."},
+	{"key": "gallery", "name": "COLLAPSED GALLERY", "tint": Color(0.14, 0.17, 0.22), "icicle_mul": 0.72, "heat_mul": 1.0, "note": "Frost fractures overhead—watch the ceiling."},
+	{"key": "specimen", "name": "SPECIMEN CHAMBER", "tint": Color(0.12, 0.34, 0.38), "icicle_mul": 1.1, "heat_mul": 1.0, "note": "Stone dissection slabs... forty million years untouched."},
+	{"key": "fissure", "name": "FLOODED FISSURE", "tint": Color(0.10, 0.24, 0.36), "icicle_mul": 1.0, "heat_mul": 1.35, "note": "Black water dripping right beneath these slabs."},
+	{"key": "vault", "name": "BASALT VAULT", "tint": Color(0.24, 0.13, 0.16), "icicle_mul": 1.2, "heat_mul": 0.92, "note": "Five-sided masonry... older than the Antarctic ice sheet."},
 ]
 
 const LAKE_LOGS := [
@@ -105,9 +105,19 @@ var radio_freqs := {"ship": 94.2, "lake": 99.8, "abyss": 104.6}
 var radio_used := {"ship": false, "lake": false, "abyss": false}
 var sonar_ping_timer: float = 0.0
 
-# Player & companion state
+# Solo Professor Dyer kinetic movement & combat state
 var player_x: float = 6.2
+var player_y: float = 0.0
+var player_vx: float = 0.0
+var player_vy: float = 0.0
 var player_dir: int = 1
+var player_grounded: bool = true
+var coyote_timer: float = 0.0
+var jump_buffer: float = 0.0
+var slide_timer: float = 0.0
+var land_squash: float = 0.0
+var turn_skid: float = 0.0
+var air_dash_used: bool = false
 var sneaking: bool = false
 var hidden: bool = false
 var hidden_full: bool = false
@@ -126,13 +136,7 @@ var shake: float = 0.0
 var hit_flash: float = 0.0
 var kills: int = 0
 var bulkheads_sealed: int = 0
-
-var danforth_x: float = 3.6
-var danforth_dir: int = 1
-var danforth_morale: float = 100.0
-var danforth_panicked: bool = false
-var danforth_callout_cd: float = 0.0
-var danforth_spare_flare: bool = true
+var callout_cd: float = 0.0
 
 # Survival stats & inventory
 var heat: float = 100.0
@@ -469,13 +473,18 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	chapter = 1
 	chapter_transition_timer = 0.0
 	player_x = 6.2
+	player_y = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
 	player_dir = 1
-	danforth_x = 3.6
-	danforth_dir = 1
-	danforth_morale = 100.0
-	danforth_panicked = false
-	danforth_callout_cd = 0.0
-	danforth_spare_flare = true
+	player_grounded = true
+	coyote_timer = 0.0
+	jump_buffer = 0.0
+	slide_timer = 0.0
+	land_squash = 0.0
+	turn_skid = 0.0
+	air_dash_used = false
+	callout_cd = 0.0
 	sneaking = false
 	hidden = false
 	hidden_full = false
@@ -598,10 +607,13 @@ func enter_subterranean_sea() -> void:
 		})
 
 	player_x = 4.0
+	player_y = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
 	player_dir = 1
-	danforth_x = 1.8
-	danforth_dir = 1
-	danforth_spare_flare = true
+	player_grounded = true
+	slide_timer = 0.0
+	air_dash_used = false
 	gust_state = "calm"
 	gust_intensity = 0.0
 	shoggoth_x = world_len - 6.0
@@ -653,7 +665,6 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	hit_flash = 0.55
 	heat = maxf(0.0, heat - h_loss * dmg_mul)
 	sanity = maxf(0.0, sanity - s_loss * dmg_mul)
-	danforth_morale = maxf(0.0, danforth_morale - 12.0 * dmg_mul)
 	AudioEngine.play_sfx("damage")
 	float_text_requested.emit(player_x, 2.2, msg, Color(0.95, 0.41, 0.33))
 	state_changed.emit()
@@ -675,13 +686,13 @@ func start_climax(mode: String) -> void:
 		ice_walls.clear()
 		shoggoth_x = minf(world_len - 2.5, gate_x + 1.5)
 		player_dir = -1
-		danforth_spoke.emit("RUN, DYER! BACK TO CAMP!", 3.2)
+		field_thought.emit("The hall is collapsing—run back to camp!", 3.2)
 		toast_requested.emit("THE HALL IS COLLAPSING — FLEE BACK TO LAKE'S CAMP!", 4.0)
 	else:
 		gate_open_timer = 11.0
 		gate_opened = false
 		shoggoth_x = maxf(ruins_start_x + 2.5, gate_x - 14.0)
-		danforth_spoke.emit("HOLD IT BACK UNTIL THE SEAL TURNS!", 3.2)
+		field_thought.emit("Hold the threshold until the five-pointed seal turns!", 3.2)
 		toast_requested.emit("FIVE-POINTED GATE UNSEALING — SURVIVE UNTIL IT OPENS!", 4.0)
 	state_changed.emit()
 
@@ -778,11 +789,6 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"chapter": chapter,
 		"player_x": player_x,
 		"player_dir": player_dir,
-		"danforth_x": danforth_x,
-		"danforth_dir": danforth_dir,
-		"danforth_morale": danforth_morale,
-		"danforth_panicked": danforth_panicked,
-		"danforth_spare_flare": danforth_spare_flare,
 		"heat": heat,
 		"sanity": sanity,
 		"insight": insight,
@@ -841,11 +847,12 @@ func load_saved_run() -> bool:
 
 	player_x = clampf(float(d.get("player_x", player_x)), 1.5, world_len - 1.5)
 	player_dir = int(d.get("player_dir", 1))
-	danforth_x = clampf(float(d.get("danforth_x", danforth_x)), 1.5, world_len - 1.5)
-	danforth_dir = int(d.get("danforth_dir", 1))
-	danforth_morale = float(d.get("danforth_morale", 100.0))
-	danforth_panicked = bool(d.get("danforth_panicked", false))
-	danforth_spare_flare = bool(d.get("danforth_spare_flare", true))
+	player_y = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_grounded = true
+	slide_timer = 0.0
+	air_dash_used = false
 	heat = clampf(float(d.get("heat", 100.0)), 1.0, 100.0)
 	sanity = clampf(float(d.get("sanity", 100.0)), 1.0, 100.0)
 	insight = clampf(float(d.get("insight", 0.0)), 0.0, 100.0)

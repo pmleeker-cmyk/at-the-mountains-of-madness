@@ -29,7 +29,7 @@ var _journal_btn: Button
 var _pack_label: Label
 var _banner_label: Label
 var _surveyor_strip: _SurveyorStrip
-var _danforth_label: Label
+var _thought_label: Label
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _prompt_panel: PanelContainer
@@ -37,7 +37,7 @@ var _prompt_label: Label
 var _float_root: Control
 
 var _toast_timer: float = 0.0
-var _danforth_timer: float = 0.0
+var _thought_timer: float = 0.0
 var _hud_time: float = 0.0
 var _float_items: Array[Dictionary] = []
 
@@ -49,7 +49,7 @@ func _ready() -> void:
 	set_gameplay_visible(false)
 
 	GameState.toast_requested.connect(_on_toast)
-	GameState.danforth_spoke.connect(_on_danforth)
+	GameState.field_thought.connect(_on_field_thought)
 	GameState.float_text_requested.connect(_on_float_text)
 
 
@@ -267,19 +267,19 @@ func _build_hud() -> void:
 	)
 	_hud_root.add_child(_journal_btn)
 
-	# Danforth cinema subtitle
-	_danforth_label = Label.new()
-	_danforth_label.anchor_left = 0.15
-	_danforth_label.anchor_right = 0.85
-	_danforth_label.anchor_top = 1.0
-	_danforth_label.anchor_bottom = 1.0
-	_danforth_label.offset_top = -66
-	_danforth_label.offset_bottom = -42
-	_danforth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_danforth_label.add_theme_font_size_override("font_size", 13)
-	_danforth_label.add_theme_color_override("font_color", COL_SNOW)
-	_danforth_label.visible = false
-	_hud_root.add_child(_danforth_label)
+	# Solo Dyer field observation subtitle
+	_thought_label = Label.new()
+	_thought_label.anchor_left = 0.15
+	_thought_label.anchor_right = 0.85
+	_thought_label.anchor_top = 1.0
+	_thought_label.anchor_bottom = 1.0
+	_thought_label.offset_top = -66
+	_thought_label.offset_bottom = -42
+	_thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_thought_label.add_theme_font_size_override("font_size", 13)
+	_thought_label.add_theme_color_override("font_color", COL_SNOW)
+	_thought_label.visible = false
+	_hud_root.add_child(_thought_label)
 
 	# World-projected interaction prompt
 	_prompt_panel = PanelContainer.new()
@@ -348,7 +348,7 @@ func refresh() -> void:
 			_banner_label.text = "THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
 			_banner_label.add_theme_color_override("font_color", COL_CYAN)
 	elif GameState.gust_state == "active":
-		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · CROUCH [SHIFT] OR SEEK CAIRN!"
+		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · SLIDE/CROUCH [S/SHIFT] OR SEEK CAIRN!"
 		_banner_label.add_theme_color_override("font_color", COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI)
 	elif GameState.gust_state == "warn":
 		_banner_label.text = "KATABATIC GALE RISING · TAKE COVER"
@@ -374,9 +374,9 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_toast_timer -= dt
 		if _toast_timer <= 0.0:
 			_toast_panel.visible = false
-	if _danforth_timer > 0.0:
-		_danforth_timer -= dt
-		_danforth_label.visible = _danforth_timer > 0.0 and not GameState.is_menu_paused() and not GameState.ended
+	if _thought_timer > 0.0:
+		_thought_timer -= dt
+		_thought_label.visible = _thought_timer > 0.0 and not GameState.is_menu_paused() and not GameState.ended
 
 	_damage_rect.color.a = clampf(GameState.hit_flash * 0.65, 0.0, 0.45)
 	_frost_rect.color.a = clampf((64.0 - GameState.heat) / 140.0 + GameState.gust_intensity * 0.14, 0.0, 0.34)
@@ -424,35 +424,31 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	var p_text := ""
 	var p_wx := GameState.player_x
 	var p_wy := 2.4
-	if GameState.danforth_panicked and absf(GameState.player_x - GameState.danforth_x) < 2.8:
-		p_text = "[E] Steady Danforth"
-		p_wx = GameState.danforth_x
+	var h := GameState.get_nearest_hotspot(2.9)
+	if not h.is_empty() and not (h["id"] == "gate" and GameState.escape_active):
+		p_text = "[E] %s" % h["label"]
+		p_wx = float(h["x"])
 	else:
-		var h := GameState.get_nearest_hotspot(2.9)
-		if not h.is_empty() and not (h["id"] == "gate" and GameState.escape_active):
-			p_text = "[E] %s" % h["label"]
-			p_wx = float(h["x"])
-		else:
-			var near_iw := false
-			for iw in GameState.ice_walls:
-				if absf(float(iw["x"]) - GameState.player_x) < 2.8:
-					p_text = "[C] Blast Ice Wall · [X] Chip" if GameState.charges > 0 else "[X] Chip Ice Wall"
-					p_wx = float(iw["x"])
+		var near_iw := false
+		for iw in GameState.ice_walls:
+			if absf(float(iw["x"]) - GameState.player_x) < 2.8:
+				p_text = "[C] Blast Ice Wall · [X] Chip" if GameState.charges > 0 else "[X] Chip Ice Wall"
+				p_wx = float(iw["x"])
+				near_iw = true
+				break
+		if not near_iw:
+			for cr in GameState.crevasses:
+				if absf(float(cr["x"]) - GameState.player_x) < 2.6:
+					p_text = "[W] Jump or [SPACE] Dash Crevasse" if bool(cr["cracked"]) else "[W] Jump · [S/SHIFT] Sneak Crevasse"
+					p_wx = float(cr["x"])
 					near_iw = true
 					break
-			if not near_iw:
-				for cr in GameState.crevasses:
-					if absf(float(cr["x"]) - GameState.player_x) < 2.5:
-						p_text = "[SPACE] Leap Cracked Crevasse" if bool(cr["cracked"]) else "[SHIFT] Sneak or [SPACE] Leap Crevasse"
-						p_wx = float(cr["x"])
-						near_iw = true
-						break
-			if not near_iw and not GameState.hidden and not GameState.escape_active:
-				for a in GameState.alcoves:
-					if absf(float(a["x"]) - GameState.player_x) < 1.65:
-						p_text = "[SHIFT + L] Hide in Shadow"
-						p_wx = float(a["x"])
-						break
+		if not near_iw and not GameState.hidden and not GameState.escape_active:
+			for a in GameState.alcoves:
+				if absf(float(a["x"]) - GameState.player_x) < 1.65:
+					p_text = "[S/SHIFT + L] Hide in Shadow"
+					p_wx = float(a["x"])
+					break
 
 	if p_text == "":
 		_prompt_panel.visible = false
@@ -472,11 +468,11 @@ func _on_toast(msg: String, duration: float) -> void:
 	_toast_timer = duration
 
 
-func _on_danforth(msg: String, duration: float) -> void:
-	_danforth_label.text = "DANFORTH: \"%s\"" % msg
-	_danforth_label.add_theme_color_override("font_color", COL_FLARE_HI if GameState.danforth_panicked else COL_SNOW)
-	_danforth_label.visible = true
-	_danforth_timer = duration
+func _on_field_thought(msg: String, duration: float) -> void:
+	_thought_label.text = "DYER: \"%s\"" % msg
+	_thought_label.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78, 0.92))
+	_thought_label.visible = true
+	_thought_timer = duration
 
 
 func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:

@@ -63,7 +63,7 @@ func _run_all() -> void:
 	_assert(GameState.gate_code == code1 and GameState.radio_freqs == freqs1, "Seeded expedition generation is deterministic")
 	_assert(GameState.flares == 2, "Polar Gale (Hard) difficulty starts with 2 flares")
 
-	# 3. Full menu pause freezes Shoggoth, heat, battery, and Danforth morale
+	# 3. Full menu pause freezes Shoggoth, heat, and battery
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()
 	main.start_expedition()
@@ -73,10 +73,9 @@ func _run_all() -> void:
 	var h0: float = GameState.heat
 	var b0: float = GameState.battery
 	var sx0: float = GameState.shoggoth_x
-	var m0: float = GameState.danforth_morale
 	for _i in range(25):
 		main._process(0.05)
-	_assert(GameState.heat == h0 and GameState.battery == b0 and GameState.shoggoth_x == sx0 and GameState.danforth_morale == m0, "Menu pause freezes threats and survival drain")
+	_assert(GameState.heat == h0 and GameState.battery == b0 and GameState.shoggoth_x == sx0, "Menu pause freezes threats and survival drain")
 	main.modals.toggle_journal(false)
 
 	# 3b. Sanity-driven menu psychosis tiers, phantom journal entry & clean recovery
@@ -98,11 +97,11 @@ func _run_all() -> void:
 	main.modals.toggle_journal(false)
 
 	# 4. Shortwave Radio tactical payoffs (Arkham, Lake, Abyss)
-	GameState.danforth_panicked = true
-	GameState.danforth_morale = 30.0
+	GameState.sanity = 60.0
+	GameState.battery = 50.0
 	main.modals.toggle_radio(true)
 	main.modals.set_radio_frequency_khz(float(GameState.radio_freqs["ship"]))
-	_assert(bool(GameState.radio_used["ship"]) and not GameState.danforth_panicked, "Arkham frequency steadies Danforth & logs note")
+	_assert(bool(GameState.radio_used["ship"]) and GameState.sanity > 60.0 and GameState.battery > 50.0, "Arkham frequency restores solo Sanity/Battery & logs note")
 
 	main.modals.set_radio_frequency_khz(float(GameState.radio_freqs["lake"]))
 	var decoded_any := false
@@ -158,12 +157,12 @@ func _run_all() -> void:
 	main.modals.select_log_choice(1)
 	_assert(GameState.ended, "Full-Insight Chapter II ending triggers cleanly")
 
-	# 8. Articulated 3D joint rigs on Dyer, Danforth, and sculpted blind albino penguins
-	_assert(main.actors._dyer_joints.size() >= 5, "Dyer articulated limb/head joint rig imported (5 joints)")
-	_assert(main.actors._danforth_joints.has("Rig_Lantern") and main.actors._danforth_joints.size() >= 6, "Danforth articulated limb/head/lantern joint rig imported (6 joints)")
+	# 8. Articulated 3D joint rigs on solo Dyer (with warm belt lantern) and sculpted blind albino penguins
+	_assert(main.actors._dyer_joints.size() >= 5 and main.actors.dyer_belt_lantern != null, "Solo Dyer articulated 5-joint rig and warm belt storm-lantern active")
+	_assert(main.actors.get_node_or_null("Danforth") == null, "Danforth companion NPC completely removed from scene")
 	_assert(main.actors.penguin_nodes.size() > 0 and (main.actors.penguin_nodes[0]["joints"] as Dictionary).size() >= 5, "Sculpted blind penguin articulated foot/flipper/head rig imported (5 joints)")
 
-	# 9. v3.2.0 Gameplay & Level Depth (hazards, katabatic gusts, bulkheads, steam vents, FSM, spare flare, surveyor strip)
+	# 9. v3.2.0 Gameplay & Level Depth (hazards, katabatic gusts, bulkheads, steam vents, FSM, surveyor strip)
 	main.restart_expedition(false)
 	_assert(GameState.crevasses.size() == 2 and GameState.windbreaks.size() >= 3 and GameState.steam_vents.size() == 3 and GameState.bulkheads.size() == 2, "Chapter I seeds crevasses, windbreaks, steam vents, and basalt bulkheads")
 
@@ -205,20 +204,41 @@ func _run_all() -> void:
 	main._update_weather_and_hazards(0.05, GameState.get_current_zone(), true, false)
 	_assert(GameState.shoggoth_stun > 0.0 and GameState.shoggoth_state == "STUNNED", "Erupting geothermal steam vent sears and stuns the Shoggoth")
 
-	# Danforth emergency spare flare toss during Shoggoth windup when Dyer has 0 flares
-	GameState.shoggoth_stun = 0.0
-	GameState.shoggoth_windup = 0.5
-	GameState.flares = 0
-	GameState.danforth_spare_flare = true
-	GameState.danforth_panicked = false
-	GameState.danforth_morale = 90.0
-	GameState.hidden_full = false
-	main._update_shoggoth(0.05, true)
-	_assert(GameState.flares == 1 and not GameState.danforth_spare_flare, "Steady Danforth tosses reserve spare flare during Shoggoth windup")
-
 	# Diegetic Brass Surveyor's Strip & 3D floor echo-ripple rings active
 	main.actors.spawn_debris(GameState.player_x, 1.0, Color(0.6, 0.8, 0.9), 4)
 	_assert(main.hud._surveyor_strip != null and main.actors.echo_rings.size() > 0 and main.actors.debris_chunks.size() > 0, "Brass Surveyor Strip, 3D floor echo rings, and shatter debris active")
+
+	# 9b. v3.4.0 Dynamic Kinetic Movement: jump arc, air-dash, crouch-slide, and crevasse vault
+	main.restart_expedition(false)
+	GameState.player_x = 12.0
+	GameState.player_dir = 1
+	GameState.player_vx = 6.0
+	var slide_ok := main.trigger_slide()
+	_assert(slide_ok and GameState.slide_timer > 0.0 and GameState.player_vx >= 8.5, "Crouch-slide launches Dyer into low momentum slide")
+
+	var jump_ok := main.trigger_jump()
+	main._process(0.05)
+	main._process(0.05)
+	_assert(jump_ok and not GameState.player_grounded and GameState.player_y > 0.5, "Slide-jump launches Dyer into dynamic airborne arc")
+
+	GameState.dash_cd = 0.0
+	main._trigger_dash()
+	_assert(GameState.air_dash_used and GameState.dash_timer > 0.0 and absf(GameState.player_vx) >= 14.0, "Midair dash boosts Dyer forward and flags air_dash_used until landing")
+
+	# Jumping cleanly vaults a cracked glacial crevasse without taking damage
+	var cr0: Dictionary = GameState.crevasses[0]
+	cr0["cracked"] = true
+	GameState.player_x = float(cr0["x"])
+	GameState.player_y = 0.9
+	GameState.dash_timer = 0.0
+	var heat_pre_vault := GameState.heat
+	main._update_weather_and_hazards(0.05, GameState.get_current_zone(), false, true)
+	_assert(GameState.heat >= heat_pre_vault - 0.1, "Airborne jump clears cracked glacial crevasse safely")
+
+	# Landing resets grounded state, air_dash_used, and triggers landing squash
+	for _i in range(30):
+		main._process(0.05)
+	_assert(GameState.player_grounded and not GameState.air_dash_used and GameState.player_y == 0.0, "Touchdown resets grounded state and refreshes air-dash")
 
 	# 10. v3.3.0 Interactive Charcoal Mural Rubbing & Save-at-Camp / Quick-Resume
 	GameState.clear_saved_run()

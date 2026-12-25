@@ -20,7 +20,7 @@ const MARGINALIA_WHISPERS := [
 const PHANTOM_NOTES := [
 	"We never left the plane. Why are the stars beneath the ice?",
 	"Five wings. Five notes. Do not turn off the lamp. Turn off the lamp.",
-	"Danforth keeps looking past my shoulder. There is nothing behind me. Do not check.",
+	"Something keeps matching my footsteps half a beat behind me. Do not check.",
 	"I counted my own footprints coming back up the stair. There were three sets.",
 ]
 
@@ -334,7 +334,7 @@ func _build_title() -> void:
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Descend past Lake's Camp into cyclopean basalt halls. Hide in shadowed alcoves with your lamp killed, steady Danforth when the piping rises, blast through glacial walls, and survive what waits beyond the Five-Pointed Gate."
+	sub.text = "Descend alone past Lake's Camp into cyclopean basalt halls. Leap cracked crevasses, slide into shadowed alcoves with your lamp killed, blast glacial walls, and survive what waits beyond the Five-Pointed Gate."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 13)
@@ -439,7 +439,7 @@ func _build_title() -> void:
 	start_wrap.add_child(start_btn)
 
 	var legend := Label.new()
-	legend.text = "A/D: Walk · SPACE: Dash · X: Pick · F: Flare · Q: Flask · C: Charge · SHIFT+L: Hide\nE: Interact / Steady Danforth · R: Radio · TAB: Journal · Full Gamepad Supported"
+	legend.text = "A/D: Run · W/Up: Jump · S/SHIFT: Crouch & Slide · SPACE: Dash / Air-Dash · X: Pick\nE: Interact · F: Flare · Q: Flask · C: Charge · L: Lamp · R: Radio · TAB: Journal"
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legend.add_theme_font_size_override("font_size", 11)
 	legend.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72, 0.78))
@@ -591,7 +591,7 @@ func _build_journal() -> void:
 	_tab_container.add_child(ctrl_tab)
 
 	var keys_lbl := Label.new()
-	keys_lbl.text = "A / D / Left Stick: Walk    |    SPACE / B: Dash\nX / Gamepad X: Ice Pick    |    F / RB: Crimson Flare\nQ / LT: Kerosene Flask     |    C / RT: Blasting Charge\nSHIFT + L / LB + Y: Hide in Shadow Alcove\nE / A: Interact & Steady Danforth    |    1-5: Select Choice\nR / Start: Shortwave Radio    |    TAB / Back: Field Journal"
+	keys_lbl.text = "A / D / Left Stick: Run    |    W / Up: Jump (Variable Height)\nS / SHIFT / Down: Crouch & Slide    |    SPACE / B: Dash / Air-Dash\nX / Gamepad X: Ice Pick    |    F / RB: Crimson Flare\nQ / LT: Kerosene Flask     |    C / RT: Blasting Charge\nS or SHIFT + L: Hide in Shadow Alcove\nE / A: Interact    |    R / Start: Shortwave Radio    |    TAB: Field Journal"
 	keys_lbl.add_theme_font_size_override("font_size", 12)
 	keys_lbl.add_theme_color_override("font_color", COL_SNOW)
 	ctrl_tab.add_child(keys_lbl)
@@ -670,14 +670,14 @@ func _refresh_journal_content() -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	_base_journal_head = "FIELD JOURNAL · SEED %s · %s" % [GameState.seed_code, d_lbl]
 	_journal_head.text = _base_journal_head
-	var morale_txt := "PANICKED" if GameState.danforth_panicked else ("SHAKEN" if GameState.danforth_morale < 60.0 else "STEADY")
+	var stealth_txt := "CONCEALED" if GameState.hidden_full else ("ALCOVE" if GameState.hidden else "EXPOSED")
 	var lit_b := 0
 	for b in GameState.beacons:
 		if b["lit"]:
 			lit_b += 1
 	var obj := ("Beacons: %d / 3" % lit_b) if GameState.chapter == 2 else ("Murals: %d / 3" % GameState.murals_decoded.size())
-	_status_label.text = "Heat: %d%%    |    Sanity: %d%%    |    Danforth: %s\nInsight: %d%%    |    Echo: %d%%    |    Battery: %d%%\nFlares: %d / 5    |    Flasks: %d    |    Charges: %d\nTool: %s    |    %s    |    Severed: %d" % [
-		roundi(GameState.heat), roundi(GameState.sanity), morale_txt,
+	_status_label.text = "Heat: %d%%    |    Sanity: %d%%    |    Stealth: %s\nInsight: %d%%    |    Echo: %d%%    |    Battery: %d%%\nFlares: %d / 5    |    Flasks: %d    |    Charges: %d\nTool: %s    |    %s    |    Severed: %d" % [
+		roundi(GameState.heat), roundi(GameState.sanity), stealth_txt,
 		roundi(GameState.insight), roundi(GameState.echo), roundi(GameState.battery),
 		GameState.flares, GameState.flasks, GameState.charges,
 		"Ice Pick" if GameState.has_pickaxe else "Fists", obj, GameState.kills,
@@ -854,14 +854,14 @@ func update_radio_signal() -> void:
 		var extra := ""
 		if not bool(GameState.radio_used["ship"]) and GameState.started and GameState.radio_open:
 			GameState.radio_used["ship"] = true
-			GameState.danforth_panicked = false
-			GameState.danforth_morale = minf(100.0, GameState.danforth_morale + 28.0)
-			GameState.sanity = minf(100.0, GameState.sanity + 8.0)
+			GameState.sanity = minf(100.0, GameState.sanity + 16.0)
+			GameState.battery = minf(100.0, GameState.battery + 25.0)
+			GameState.echo = maxf(0.0, GameState.echo - 15.0)
 			AudioEngine.play_sfx("flask")
-			extra = "\n\n[MORALE BOOST: Danforth steadied · +8 Sanity]"
-			GameState.add_journal_note("radio_ship", "note", "ARKHAM SHIP (%.1f kHz)" % float(GameState.radio_freqs["ship"]), "Radio Lock", "\"Hold steady, Dyer. Crouch in darkened alcoves with lamps off when it sweeps. Use blasting charges on glacial barriers and fractured masonry.\"")
+			extra = "\n\n[CARRIER STEADIED: +16 Sanity · +25% Battery · -15 Echo]"
+			GameState.add_journal_note("radio_ship", "note", "ARKHAM SHIP (%.1f kHz)" % float(GameState.radio_freqs["ship"]), "Radio Lock", "\"Hold steady, Dyer. Slide or crouch into darkened alcoves with your lamp off when it sweeps. Use blasting charges on glacial barriers and fractured masonry.\"")
 			GameState.state_changed.emit()
-		_radio_readout.text = "[ARKHAM SHIP · LOCKED]\n\"Dyer, crouch [SHIFT] in dark alcoves with your lamp off [L] to let it pass. Blast ice walls & cracked masonry with charges [C].\"%s" % extra
+		_radio_readout.text = "[ARKHAM SHIP · LOCKED]\n\"Dyer, crouch [S/SHIFT] in dark alcoves with your lamp off [L] to let it pass. Blast ice walls & cracked masonry with charges [C].\"%s" % extra
 		_radio_readout.add_theme_color_override("font_color", COL_SNOW)
 		AudioEngine.set_radio_static(0.015)
 	elif d_l <= 0.4:
