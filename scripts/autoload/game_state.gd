@@ -111,6 +111,126 @@ var settings_path: String = SETTINGS_PATH
 var archive_path: String = ARCHIVE_PATH
 var save_run_path: String = SAVE_RUN_PATH
 
+# ---------------------------------------------------------------------------
+# WHAT A CHECKPOINT SAVES
+#
+# Every variable in this script must appear in exactly one of the lists below.
+# The test suite fails if one is missing, so a new variable cannot be forgotten.
+#
+#   RUN_SAVE_HEADER    read first; decides which world gets rebuilt
+#   RUN_SAVE_FIELDS    saved and restored as they are   <- add new run state here
+#   WORLD_SAVE_FLAGS   one true/false per world object (a beacon being lit, ...)
+#   SAVE_EXEMPT_FIELDS deliberately not saved, with the reason
+#
+# Options for a RUN_SAVE_FIELDS entry:
+#   "min" / "max"   limits applied when loading
+#   "fixed_keys"    dictionary whose keys never change; only its true/false values load
+#   "int_set"       dictionary used as a set of whole numbers
+# ---------------------------------------------------------------------------
+const RUN_SAVE_HEADER: Array[String] = ["seed_code", "difficulty", "mutators", "is_daily_dispatch", "chapter"]
+
+const RUN_SAVE_FIELDS := {
+	# Where Dyer is
+	"player_x": {},
+	"player_y": {"min": 0.0},
+	"player_dir": {},
+	# Survival meters
+	"heat": {"min": 1.0, "max": 100.0},
+	"sanity": {"min": 1.0, "max": 100.0},
+	"insight": {"min": 0.0, "max": 100.0},
+	"echo": {"min": 0.0, "max": 100.0},
+	"battery": {"min": 0.0, "max": 100.0},
+	"lamp_on": {},
+	# Inventory & tools
+	"flares": {"min": 0, "max": 5},
+	"thermite_flares": {"min": 0, "max": 4},
+	"flasks": {"min": 0},
+	"charges": {"min": 0},
+	"flashbulbs": {"min": 0, "max": 8},
+	"photos_taken": {},
+	"has_pickaxe": {},
+	"pick_tempered": {},
+	"crafts_completed": {},
+	"has_specimen_notes": {},
+	# Discoveries & journal
+	"murals_decoded": {},
+	"crates_looted": {},
+	"spotted_caches": {},
+	"visited_zones": {"int_set": true},
+	"logs_read": {},
+	"journal_notes": {},
+	"known_glyphs": {},
+	"gate_unlocked": {},
+	"radio_used": {"fixed_keys": true},
+	# Run statistics
+	"kills": {},
+	"creature_clashes": {},
+	"bulkheads_sealed": {},
+	"mantles_performed": {},
+	"stealth_evades": {},
+	# The Shoggoth & the climax at the gate
+	"shoggoth_x": {},
+	"escape_active": {},
+	"escape_mode": {},
+	"gate_open_timer": {"min": 0.0},
+	"gate_opened": {},
+}
+
+const WORLD_SAVE_FLAGS: Array[Dictionary] = [
+	{"list": "beacons", "key": "lit", "save_as": "beacons_lit"},
+	{"list": "survey_pylons", "key": "attuned", "save_as": "pylons_attuned"},
+	{"list": "secret_walls", "key": "cracked", "save_as": "secret_cracked"},
+	{"list": "secret_walls", "key": "looted", "save_as": "secret_looted"},
+	{"list": "crevasses", "key": "cracked", "save_as": "crev_cracked"},
+	{"list": "bulkheads", "key": "broken", "save_as": "bh_broken"},
+]
+
+const SAVE_EXEMPT_FIELDS := {
+	"Settings, kept in settings.cfg instead": [
+		"volume", "muted", "outline_scale", "custom_keybinds", "custom_joybinds",
+		"_default_input_events", "settings_path", "archive_path", "save_run_path",
+	],
+	"Session flags, set by starting, resuming or ending a run": [
+		"started", "ended", "chapter_transition_timer",
+	],
+	"Saved in another form (elapsed time; number of ice walls left)": [
+		"run_start_msec", "ice_walls",
+	],
+	"World layout, rebuilt from the seed and chapter": [
+		"world_len", "ruins_start_x", "gate_x", "stove_x", "zones", "hotspots", "alcoves",
+		"windbreaks", "platforms", "low_tunnels", "radio_freqs", "gate_code",
+		"steam_vents",
+	],
+	"World objects whose saved part is listed in WORLD_SAVE_FLAGS": [
+		"beacons", "survey_pylons", "secret_walls", "crevasses", "bulkheads",
+	],
+	"Weather and ambience of the moment": [
+		"gust_state", "gust_timer", "gust_intensity", "sheltered_wind", "mirage_flash",
+		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x",
+	],
+	"Movement of the moment; Dyer resumes standing still": [
+		"player_vx", "player_vy", "player_grounded", "active_platform_id", "current_surface",
+		"drop_through_timer", "drop_through_from_y", "crouch_tap_timer", "mantle_timer",
+		"mantle_dur", "mantle_start_x", "mantle_start_y", "mantle_target_x", "mantle_target_y",
+		"mantle_ledge_x", "in_low_tunnel", "aim_active", "aim_kind", "aim_vx", "aim_vy",
+		"aim_hold_time", "coyote_timer", "jump_buffer", "slide_timer", "land_squash",
+		"turn_skid", "air_dash_used", "sneaking", "hidden", "hidden_full", "unseen_cd",
+		"dash_timer", "dash_cd", "dash_dir", "swing_timer", "swing_cd", "throw_timer",
+		"hurt_timer", "invuln", "hit_stop", "shake", "hit_flash", "callout_cd",
+		"camera_cd", "camera_flash_timer", "gate_input",
+	],
+	"Shoggoth behaviour of the moment; it resumes stalking from its saved position": [
+		"shoggoth_state", "shoggoth_investigate_x", "shoggoth_investigate_timer",
+		"shoggoth_windup", "shoggoth_stun", "shoggoth_flash", "shoggoth_lunge_cd",
+		"shoggoth_lunging", "shoggoth_patrol_dir", "shoggoth_lash_windup",
+		"shoggoth_lash_active", "shoggoth_lash_x", "shoggoth_lash_y", "shoggoth_lash_cd",
+		"catwalk_linger_timer", "elder_clash_cd",
+	],
+	"Open menus; a run resumes with every menu closed": [
+		"dialogue_open", "radio_open", "journal_open", "mural_rubbing_open", "star_lock_open",
+	],
+}
+
 # Persistent settings & accessibility
 var volume: float = 0.8
 var muted: bool = false
@@ -1363,84 +1483,82 @@ func get_saved_run_summary() -> Dictionary:
 func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 	if ended or not started:
 		return false
-	var beacons_lit := []
-	for b in beacons:
-		beacons_lit.append(bool(b["lit"]))
-	var pylons_attuned := []
-	for p in survey_pylons:
-		pylons_attuned.append(bool(p["attuned"]))
-	var secret_cracked := []
-	for sw in secret_walls:
-		secret_cracked.append(bool(sw["cracked"]))
-	var crev_cracked := []
-	for cr in crevasses:
-		crev_cracked.append(bool(cr["cracked"]))
-	var bh_broken := []
-	for bh in bulkheads:
-		bh_broken.append(bool(bh["broken"]))
-	var visited_keys := []
-	for k in visited_zones.keys():
-		visited_keys.append(int(k))
-
 	var snap := {
 		"version": VERSION,
 		"checkpoint": checkpoint_label,
-		"seed_code": seed_code,
-		"difficulty": difficulty,
-		"mutators": mutators,
-		"is_daily_dispatch": is_daily_dispatch,
-		"chapter": chapter,
-		"player_x": player_x,
-		"player_y": player_y,
-		"player_dir": player_dir,
-		"heat": heat,
-		"sanity": sanity,
-		"insight": insight,
-		"echo": echo,
-		"battery": battery,
-		"lamp_on": lamp_on,
-		"flares": flares,
-		"thermite_flares": thermite_flares,
-		"flasks": flasks,
-		"charges": charges,
-		"flashbulbs": flashbulbs,
-		"photos_taken": photos_taken,
-		"has_pickaxe": has_pickaxe,
-		"pick_tempered": pick_tempered,
-		"crafts_completed": crafts_completed,
-		"has_specimen_notes": has_specimen_notes,
-		"murals_decoded": murals_decoded,
-		"crates_looted": crates_looted,
-		"spotted_caches": spotted_caches,
-		"visited_zones": visited_keys,
-		"logs_read": logs_read,
-		"journal_notes": journal_notes,
-		"known_glyphs": known_glyphs,
-		"gate_unlocked": gate_unlocked,
-		"escape_active": escape_active,
-		"escape_mode": escape_mode,
-		"gate_open_timer": gate_open_timer,
-		"gate_opened": gate_opened,
-		"radio_used": radio_used,
-		"kills": kills,
-		"creature_clashes": creature_clashes,
-		"bulkheads_sealed": bulkheads_sealed,
-		"mantles_performed": mantles_performed,
-		"shoggoth_x": shoggoth_x,
-		"ice_wall_count": ice_walls.size(),
-		"beacons_lit": beacons_lit,
-		"pylons_attuned": pylons_attuned,
-		"secret_cracked": secret_cracked,
-		"crev_cracked": crev_cracked,
-		"bh_broken": bh_broken,
 		"elapsed_msec": maxi(0, Time.get_ticks_msec() - run_start_msec),
+		"ice_wall_count": ice_walls.size(),
 	}
+	for field in RUN_SAVE_HEADER:
+		snap[field] = get(field)
+	for field in RUN_SAVE_FIELDS.keys():
+		var spec: Dictionary = RUN_SAVE_FIELDS[field]
+		if bool(spec.get("int_set", false)):
+			var int_keys := []
+			for k in (get(field) as Dictionary).keys():
+				int_keys.append(int(k))
+			snap[field] = int_keys
+		else:
+			snap[field] = get(field)
+	for flag in WORLD_SAVE_FLAGS:
+		var flags := []
+		for obj in (get(String(flag["list"])) as Array):
+			flags.append(bool(obj[flag["key"]]))
+		snap[String(flag["save_as"])] = flags
+
 	var f := FileAccess.open(save_run_path, FileAccess.WRITE)
 	if not f:
 		return false
 	f.store_string(JSON.stringify(snap))
 	f.close()
 	return true
+
+
+func _load_run_field(field: String, value, spec: Dictionary) -> void:
+	# Copies one saved value into its variable, converted to the variable's own
+	# type. A value of the wrong kind (a damaged or hand-edited file) is skipped.
+	var cur = get(field)
+	var vt := typeof(value)
+	match typeof(cur):
+		TYPE_FLOAT:
+			if vt == TYPE_FLOAT or vt == TYPE_INT:
+				var fv := float(value)
+				if spec.has("min"):
+					fv = maxf(fv, float(spec["min"]))
+				if spec.has("max"):
+					fv = minf(fv, float(spec["max"]))
+				set(field, fv)
+		TYPE_INT:
+			if vt == TYPE_FLOAT or vt == TYPE_INT:
+				var iv := int(value)
+				if spec.has("min"):
+					iv = maxi(iv, int(spec["min"]))
+				if spec.has("max"):
+					iv = mini(iv, int(spec["max"]))
+				set(field, iv)
+		TYPE_BOOL:
+			if vt == TYPE_BOOL:
+				set(field, bool(value))
+		TYPE_STRING:
+			if vt == TYPE_STRING:
+				set(field, String(value))
+		TYPE_DICTIONARY:
+			var cur_d: Dictionary = cur
+			if bool(spec.get("int_set", false)):
+				# JSON has no integer keys, so these are stored as a list of numbers
+				if vt == TYPE_ARRAY:
+					cur_d.clear()
+					for k in value:
+						cur_d[int(k)] = true
+			elif bool(spec.get("fixed_keys", false)):
+				if vt == TYPE_DICTIONARY:
+					for k in cur_d.keys():
+						cur_d[k] = bool((value as Dictionary).get(k, false))
+			elif vt == TYPE_DICTIONARY:
+				set(field, (value as Dictionary).duplicate(true))
+		TYPE_ARRAY:
+			if vt == TYPE_ARRAY:
+				set(field, (value as Array).duplicate(true))
 
 
 func load_saved_run() -> bool:
@@ -1456,23 +1574,47 @@ func load_saved_run() -> bool:
 	if sc == "":
 		return false
 
-	var saved_mut: Dictionary = d.get("mutators", {})
-	for mk in mutators.keys():
-		mutators[mk] = bool(saved_mut.get(mk, false))
+	# 1. Rebuild the world this run was played in: mutators, seed, difficulty, chapter
+	_load_run_field("mutators", d.get("mutators", {}), {"fixed_keys": true})
 	is_daily_dispatch = bool(d.get("is_daily_dispatch", false))
-
 	build_expedition(sc, diff_k)
 	var saved_chap := int(d.get("chapter", 1))
 	if saved_chap == 2:
 		enter_subterranean_sea()
-		chapter_transition_timer = 0.0
 	elif saved_chap == 3:
 		enter_violet_rim()
-		chapter_transition_timer = 0.0
+	chapter_transition_timer = 0.0
 
-	player_x = clampf(float(d.get("player_x", player_x)), 1.5, world_len - 1.5)
-	player_dir = int(d.get("player_dir", 1))
-	player_y = maxf(0.0, float(d.get("player_y", 0.0)))
+	# 2. Lay the saved values over the fresh world
+	for field in RUN_SAVE_FIELDS.keys():
+		if d.has(field):
+			_load_run_field(field, d[field], RUN_SAVE_FIELDS[field])
+	for flag in WORLD_SAVE_FLAGS:
+		var objs: Array = get(String(flag["list"]))
+		var saved_flags = d.get(String(flag["save_as"]), [])
+		if typeof(saved_flags) == TYPE_ARRAY:
+			for i in range(mini(objs.size(), (saved_flags as Array).size())):
+				objs[i][flag["key"]] = bool(saved_flags[i])
+	var iw_target := int(d.get("ice_wall_count", ice_walls.size()))
+	while ice_walls.size() > iw_target:
+		ice_walls.pop_back()
+
+	# 3. Keep loaded values consistent with the rebuilt world and with each other
+	player_x = clampf(player_x, 1.5, world_len - 1.5)
+	shoggoth_x = clampf(shoggoth_x, 2.5, world_len - 2.5)
+	lamp_on = lamp_on and battery > 0.0
+	if known_glyphs.size() != 3:
+		known_glyphs = ["", "", ""]
+	for i in range(3):
+		known_glyphs[i] = String(known_glyphs[i])
+	# A chase in progress resumes as a chase (Chapter I only; later chapters have none)
+	if not (chapter == 1 and escape_active and escape_mode in ["seal", "open"]):
+		escape_active = false
+		escape_mode = ""
+		gate_open_timer = 0.0
+		gate_opened = false
+
+	# 4. Everything momentary starts from rest
 	player_vx = 0.0
 	player_vy = 0.0
 	player_grounded = true
@@ -1481,74 +1623,11 @@ func load_saved_run() -> bool:
 	aim_active = false
 	slide_timer = 0.0
 	air_dash_used = false
-	heat = clampf(float(d.get("heat", 100.0)), 1.0, 100.0)
-	sanity = clampf(float(d.get("sanity", 100.0)), 1.0, 100.0)
-	insight = clampf(float(d.get("insight", 0.0)), 0.0, 100.0)
-	echo = clampf(float(d.get("echo", 0.0)), 0.0, 100.0)
-	battery = clampf(float(d.get("battery", 100.0)), 0.0, 100.0)
-	lamp_on = bool(d.get("lamp_on", true)) and battery > 0.0
-	flares = clampi(int(d.get("flares", 3)), 0, 5)
-	thermite_flares = clampi(int(d.get("thermite_flares", 0)), 0, 4)
-	flasks = maxi(0, int(d.get("flasks", 0)))
-	charges = maxi(0, int(d.get("charges", 0)))
-	flashbulbs = clampi(int(d.get("flashbulbs", 3)), 0, 8)
-	photos_taken = (d.get("photos_taken", {}) as Dictionary).duplicate()
-	has_pickaxe = bool(d.get("has_pickaxe", false))
-	pick_tempered = bool(d.get("pick_tempered", false))
-	crafts_completed = int(d.get("crafts_completed", 0))
-	has_specimen_notes = bool(d.get("has_specimen_notes", false))
-
-	murals_decoded = (d.get("murals_decoded", {}) as Dictionary).duplicate()
-	crates_looted = (d.get("crates_looted", {}) as Dictionary).duplicate()
-	spotted_caches = (d.get("spotted_caches", {}) as Dictionary).duplicate()
-	visited_zones.clear()
-	for vk in d.get("visited_zones", []):
-		visited_zones[int(vk)] = true
-	logs_read = int(d.get("logs_read", 0))
-	journal_notes = (d.get("journal_notes", []) as Array).duplicate(true)
-	var kg: Array = d.get("known_glyphs", ["", "", ""])
-	if kg.size() >= 3:
-		known_glyphs = [String(kg[0]), String(kg[1]), String(kg[2])]
-	gate_unlocked = bool(d.get("gate_unlocked", false))
-	# A chase in progress resumes as a chase (Chapter I only; later chapters have none).
-	var saved_mode := String(d.get("escape_mode", ""))
-	escape_active = saved_chap == 1 and bool(d.get("escape_active", false)) and saved_mode in ["seal", "open"]
-	escape_mode = saved_mode if escape_active else ""
-	gate_open_timer = maxf(0.0, float(d.get("gate_open_timer", 0.0))) if escape_active else 0.0
-	gate_opened = escape_active and bool(d.get("gate_opened", false))
-	var ru: Dictionary = d.get("radio_used", {})
-	for rk in radio_used.keys():
-		radio_used[rk] = bool(ru.get(rk, false))
-	kills = int(d.get("kills", 0))
-	creature_clashes = int(d.get("creature_clashes", 0))
-	bulkheads_sealed = int(d.get("bulkheads_sealed", 0))
-	mantles_performed = int(d.get("mantles_performed", 0))
-	shoggoth_x = clampf(float(d.get("shoggoth_x", shoggoth_x)), 2.5, world_len - 2.5)
 	shoggoth_state = "STALK"
 	shoggoth_windup = 0.0
 	shoggoth_lunging = 0.0
 	shoggoth_lash_windup = 0.0
 	shoggoth_lash_active = 0.0
-
-	var iw_target := int(d.get("ice_wall_count", ice_walls.size()))
-	while ice_walls.size() > iw_target:
-		ice_walls.pop_back()
-	var bl_arr: Array = d.get("beacons_lit", [])
-	for i in range(mini(beacons.size(), bl_arr.size())):
-		beacons[i]["lit"] = bool(bl_arr[i])
-	var pl_arr: Array = d.get("pylons_attuned", [])
-	for i in range(mini(survey_pylons.size(), pl_arr.size())):
-		survey_pylons[i]["attuned"] = bool(pl_arr[i])
-	var sw_arr: Array = d.get("secret_cracked", [])
-	for i in range(mini(secret_walls.size(), sw_arr.size())):
-		secret_walls[i]["cracked"] = bool(sw_arr[i])
-	var cr_arr: Array = d.get("crev_cracked", [])
-	for i in range(mini(crevasses.size(), cr_arr.size())):
-		crevasses[i]["cracked"] = bool(cr_arr[i])
-	var bh_arr: Array = d.get("bh_broken", [])
-	for i in range(mini(bulkheads.size(), bh_arr.size())):
-		bulkheads[i]["broken"] = bool(bh_arr[i])
-
 	run_start_msec = Time.get_ticks_msec() - int(d.get("elapsed_msec", 0))
 	started = true
 	ended = false
@@ -1627,3 +1706,33 @@ func record_ending(kind: String) -> void:
 	if f:
 		f.store_string(JSON.stringify(arch))
 		f.close()
+
+
+func get_unclassified_save_fields() -> Array[String]:
+	# Variables of this script that no save list mentions, plus any mentioned twice.
+	# The test suite requires this to be empty.
+	var seen: Dictionary = {}
+	var problems: Array[String] = []
+	var listed: Array = []
+	listed.append_array(RUN_SAVE_HEADER)
+	listed.append_array(RUN_SAVE_FIELDS.keys())
+	for reason in SAVE_EXEMPT_FIELDS.keys():
+		listed.append_array(SAVE_EXEMPT_FIELDS[reason])
+	for field in listed:
+		if seen.has(field):
+			problems.append("%s (listed twice)" % field)
+		seen[field] = true
+	var declared: Dictionary = {}
+	for prop in (get_script() as Script).get_script_property_list():
+		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			declared[String(prop["name"])] = true
+	for field in declared.keys():
+		if not seen.has(field):
+			problems.append("%s (not in any save list)" % field)
+	for field in seen.keys():
+		if not declared.has(field):
+			problems.append("%s (listed, but no such variable)" % field)
+	for flag in WORLD_SAVE_FLAGS:
+		if not declared.has(String(flag["list"])):
+			problems.append("%s (WORLD_SAVE_FLAGS names a missing list)" % String(flag["list"]))
+	return problems
