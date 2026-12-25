@@ -1,32 +1,33 @@
-# At the Mountains of Madness *(v2.1.0)*
+# At the Mountains of Madness *(v2.7.0)*
 
-A stark Antarctic cosmic horror survival game inspired by H.P. Lovecraft's 1931 novella. *(Replaced the initial `Innsmouth Vigil` vertical slice.)*
+A stark Antarctic cosmic horror survival game inspired by H.P. Lovecraft's 1931 novella, featuring Blender 4.0 Cycles 2.5D art, volumetric lighting, spatial 3D Web Audio, seeded procedural expeditions, and a two-act descent.
 
-Rendered in **glacial monochrome with emergency flare crimson**, you lead Prof. Dyer and Danforth across three connected zones: **Lake's Forward Camp**, the **Glacial Breach**, and the **Elder Thing Cyclopean Hall**.
+Lead **Prof. Dyer** and **Danforth** from **Lake's Forward Camp** across the polar ridges, into the cyclopean halls of the **Elder Thing city**, and—if you dare unseal the **Five-Pointed Gate**—down to **Chapter II: The Subterranean Sea**.
 
 ---
 
 ## Key Gameplay Mechanics
 
-- **Multi-Voice Alien Piping & Cavernous Acoustics (`v2.1.0`):** Breath-driven flute-pipe synthesizer with vibrato, formant sweeps, and dual damped stone-echo delays—featuring distant *beckoning* motifs, mimicked *"Tekeli-li!"* calls, and disharmonic *swarm* choruses that radiate faint sound arcs from the darkness.
-- **Body Heat vs. Headlamp & Noise:** Manage freezing wind chill at Lake's stove while toggling your headlamp (`L`) to conserve battery.
-- **Emergency Flares (`F`):** Ignite blinding crimson flares to reveal towering murals and lurking **Shoggoths**—followed by brief night-blindness.
-- **Analog Base-Camp Radio (`R`):** Tune a live shortwave frequency dial (`94.2`, `99.8`, `104.6 kHz`) with static noise, expedition clues, and eerie subterranean *"Tekeli-li!"* cries.
-- **Mural Deciphering & Insight vs. Sanity:** Recover the Ice Pick from the wrecked sled, chip frost from three **Elder Thing** bas-reliefs, and balance rising **Insight** against crumbling **Sanity**.
-- **Echo / Sound Stealth:** Hold `Shift` to sneak quietly inside the stone halls; heavy footsteps, chiseling, and flares emit red echo rings that draw what waits in the dark.
-- **Non-Euclidean Compass Drift:** Your live HUD compass points back toward camp outside—and spins wildly inside the Elder Thing city.
-- **Companion Morale:** **Danforth** trails behind you; reassure him at camp and keep him steady.
-- **Multiple Endings:** Freeze in silence, be consumed by *Tekeli-li!*, seal the gate and flee with Danforth, or step beyond the Black Threshold.
+- **Two-Act Seeded Expeditions:** Enter or roll any expedition seed (`81S-492`) and choose **Expedition** or **Polar Gale (Hard)** mode. Every seed rearranges outdoor zones, procedural basalt hall archetypes, radio frequencies, murals, and the Star Lock glyph code.
+- **Stealth, Alcoves & Headlamp Discipline:** Hold `Shift` to sneak quietly; crouch inside shadowed basalt alcoves and kill your headlamp (`L`) to let the **Shoggoth** glide past unseen. Flash your lamp near **Giant Blind Albino Penguins** or the **Awakened Elder Thing** and they will shriek or drone back.
+- **Action Survival Combat & Tools:** Recover Lake's tempered **Ice Pick** (`X` / Click) to sever erupting tendrils, shatter falling icicles, and chip frost from murals; **Dash** (`Space`) through lunges; throw **Crimson Flares** (`F`) to stun or lure the Shoggoth; drink **Kerosene Flasks** (`Q`) for heat and battery; and plant **Blasting Charges** (`C`) to breach glacial barriers and hidden masonry caches.
+- **Tactical Shortwave Radio (`R`):** Sweep the bakelite dial to lock onto three live bands:
+  - **Arkham Ship:** Steadies Danforth's morale and restores Sanity once per expedition.
+  - **Lake's Relay:** Reveals the cracked masonry secret cache zone and decodes a missing Star Lock glyph.
+  - **Subterranean Abyss:** Triggers a directional Shoggoth sonar ping at the cost of Echo.
+- **Field Journal & Star Lock (`Tab`):** Review vitals, decoded Star Seal glyphs (`I / II / III`), collected field notes & mural transcriptions, controls, persistent audio settings, and your 5-ending expedition archive.
+- **Chapter II: The Subterranean Sea:** Unseal the Five-Pointed Gate, hold the threshold, and descend into a four-zone warm phosphorescent ocean to ignite three **Elder Beacons** while evading an escalating Shoggoth pursuit.
+- **Five Endings:** *Expedition Survivor*, *Light on the Abyss*, *Beyond the Mountains* (full Insight), *Frozen in Silence*, and *The Final Whisper*.
 
 ---
 
-## Download Desktop Apps *(Auto-Updating!)*
+## Download Desktop Apps *(Auto-Updating)*
 
 Pre-built **Windows**, **macOS**, and **Linux** downloads are published automatically on the **[Releases page](https://github.com/pmleeker-cmyk/at-the-mountains-of-madness/releases)**.
 
-**Starting with `v2.3.0`**, the desktop app automatically checks GitHub for the latest `src/index.html` every time you reopen it (with instant offline fallback)—so after installing once, new game updates appear the moment you reopen the app.
+The Electron desktop app starts instantaneously from its local/cached build and checks GitHub in the background using ETag caching so new game updates arrive automatically on your next launch.
 
-### One-Line Terminal Launch *(always pulls the latest version)*
+### One-Line Terminal Launch
 - **macOS / Linux:**
   ```bash
   curl -fsSL https://raw.githubusercontent.com/pmleeker-cmyk/at-the-mountains-of-madness/main/scripts/play.sh | bash
@@ -36,21 +37,58 @@ Pre-built **Windows**, **macOS**, and **Linux** downloads are published automati
   irm https://raw.githubusercontent.com/pmleeker-cmyk/at-the-mountains-of-madness/main/scripts/play.ps1 | iex
   ```
 
+---
+
 ## Controls
 
 | Action | Key |
 |---|---|
 | Walk | `A` / `D` or `←` / `→` |
-| Sneak (quiet) | Hold `Shift` |
-| Inspect / Interact | `E`, `Space`, or click |
+| Sneak / Hide in Shadow Alcove | Hold `Shift` (+ `L` to kill headlamp) |
+| Dash | `Space` |
+| Swing Ice Pick | `X` or Click |
+| Inspect / Interact / Steady Danforth | `E`, `Enter`, or Click hotspot |
+| Throw Crimson Flare | `F` |
+| Use Kerosene Flask | `Q` |
+| Plant Blasting Charge | `C` |
 | Toggle Headlamp | `L` |
-| Fire Emergency Flare | `F` |
 | Analog Shortwave Radio | `R` |
+| Field Journal, Notes & Settings | `Tab` |
+| Select Log / Star Lock Choice | `1`–`5` |
+| Close Modal / Step Back | `Esc` |
 | Mute / Unmute Audio | `M` |
 
-## Run from Source
+---
+
+## Development & Architecture
+
+Source files live modularly under `src/game/` and bundle into the single-file deliverable `src/index.html` (which preserves compatibility with the Electron background auto-updater):
+
+```text
+src/game/
+  template.html     # Semantic HTML layout & modals
+  styles.css        # 1931 Miskatonic brass/parchment/bakelite UI
+  assets.json       # Embedded Blender 4.0 Cycles sprites & backdrops
+  js/
+    constants.js    # Viewport, difficulty presets, PRNG, lore pools
+    state.js        # Game state, settings & archive persistence
+    audio.js        # Spatial 3D Web Audio & multi-voice piping synth
+    combat.js       # Combat, items, flares, blasting charges & feedback
+    world.js        # Seeded Act I & Chapter II world generators
+    ui.js           # HUD, Journal tabs/notes, Radio payoffs, Star Lock
+    update.js       # Simulation loop, menu pause & AI behaviors
+    render.js       # 2.5D Cycles renderer, volumetric lighting & prompts
+    main.js         # Asset loader, letterbox input mapping & RAF loop
+scripts/
+  build.js          # Zero-dependency bundler -> src/index.html
+  verify.js         # Automated integrity & gameplay regression checks
+```
+
+### Run & Test from Source
 
 ```bash
 npm install
-npm start
+npm run build   # Bundle src/game/* -> src/index.html
+npm test        # Run automated build, DOM, asset & logic verification
+npm start       # Build and launch the Electron desktop app
 ```
