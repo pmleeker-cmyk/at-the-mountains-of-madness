@@ -185,12 +185,21 @@ func interact(h: Dictionary) -> void:
 			hud.refresh()
 			if hid == "crate_sea":
 				modals.dialog.open_log("MISKATONIC DROP KIT", "Waterproof tin sealed against the warm subterranean spray—dry crimson flares and an intact blasting charge.", bonus, [])
-			elif GameState.logs_read < GameState.LAKE_LOGS.size():
+			elif GameState.logs_read < GameState.seeded_logs.size():
 				var idx := GameState.logs_read
 				GameState.logs_read += 1
-				var note: String = GameState.LAKE_LOGS[idx]
-				GameState.add_journal_note("lake_log_%d" % idx, "note", "RECOVERED FIELD NOTE (%d/4)" % (idx + 1), "Lake", note)
-				modals.dialog.open_log("RECOVERED FIELD NOTE", note, bonus, [])
+				var entry: Dictionary = GameState.seeded_logs[idx]
+				var deck := String(entry["deck"])
+				var note := String(entry["text"])
+				var author := deck.capitalize()
+				var deck_insight := float(ExpeditionLogs.DECK_INSIGHT.get(deck, 0.0))
+				var tag := bonus
+				if deck_insight > 0.0:
+					GameState.insight = minf(100.0, GameState.insight + deck_insight)
+					tag = "%s · +%d INSIGHT" % [bonus, roundi(deck_insight)]
+					hud.refresh()
+				GameState.add_journal_note("exp_log_%d" % idx, "note", "RECOVERED %s LOG (%d)" % [author.to_upper(), idx + 1], author, note)
+				modals.dialog.open_log("RECOVERED EXPEDITION LOG · %s" % author.to_upper(), note, tag, [])
 		"sled":
 			if GameState.has_pickaxe:
 				modals.dialog.open_log("WRECKED SLED", "Splintered ash runners half-buried in hard snow.", "", [])

@@ -933,3 +933,66 @@ func _run_regressions(main: MainGame) -> void:
 	_assert(not GameState.all_beacons_lit() and GameState.flares == mini(5, flares_pre + 1), "U-29 band never lights the last beacon; it gives a flare instead")
 	rs.toggle_radio(false)
 
+	# R12. Expedition log decks: dealt per seed, feature-gated notes held back, read from crates
+	var favoured_seen := {}
+	var deal_ok := true
+	for i in range(40):
+		GameState.build_expedition("LOG-%d" % i, "standard")
+		favoured_seen[GameState.favoured_log_deck] = true
+		var texts := {}
+		for entry in GameState.seeded_logs:
+			if not ExpeditionLogs.available(String(entry["deck"])).has(String(entry["text"])) or texts.has(entry["text"]):
+				deal_ok = false
+			texts[entry["text"]] = true
+		if GameState.seeded_logs.size() < 3 or String(GameState.seeded_logs[0]["deck"]) != GameState.favoured_log_deck:
+			deal_ok = false
+	_assert(deal_ok, "Every run is dealt at least 3 distinct notes, opening with its favoured author")
+	_assert(favoured_seen.size() == ExpeditionLogs.DECK_ORDER.size(), "All four authors come up as the favoured deck across 40 seeds (saw %d)" % favoured_seen.size())
+	var gated_total := 0
+	var gated_dealt := 0
+	for deck in ExpeditionLogs.DECK_ORDER:
+		_assert(ExpeditionLogs.DECKS[deck].size() == 4 and not ExpeditionLogs.available(deck).is_empty(), "%s deck has 4 notes and at least one that can be dealt today" % deck.capitalize())
+		for entry in ExpeditionLogs.DECKS[deck]:
+			if String(entry.get("needs", "")) != "" and not ExpeditionLogs.FEATURES_IN_GAME.has(String(entry["needs"])):
+				gated_total += 1
+				if ExpeditionLogs.available(deck).has(String(entry["text"])):
+					gated_dealt += 1
+	_assert(gated_dealt == 0, "Notes about features not in the game yet are never dealt (%d held back)" % gated_total)
+
+	GameState.build_expedition("81S-777", "standard")
+	var deal_a: Array = GameState.seeded_logs.duplicate(true)
+	var world_rng := GameState.make_rng("81S-777")
+	_assert(is_equal_approx(float(GameState.radio_freqs["ship"]), snappedf(90.2 + world_rng.randf() * 4.6, 0.2)), "Dealing log decks does not shift the rest of the seeded world")
+	GameState.build_expedition("81S-777", "standard")
+	_assert(GameState.seeded_logs == deal_a, "The same seed deals the same notes every time")
+
+	# Read a crate note, including an Armitage clipping's Insight
+	var armitage_seed := ""
+	for i in range(200):
+		GameState.build_expedition("ARM-%d" % i, "standard")
+		if GameState.favoured_log_deck == "armitage":
+			armitage_seed = "ARM-%d" % i
+			break
+	_assert(armitage_seed != "", "Found a seed that favours Armitage's clippings")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.insight = 10.0
+	var crate_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("id", "")) == "crate_camp":
+			crate_h = h
+	main.interactions.interact(crate_h)
+	var got_note := false
+	for n in GameState.journal_notes:
+		if String(n.get("id", "")) == "exp_log_0" and String(n.get("text", "")).begins_with("ARMITAGE"):
+			got_note = true
+	_assert(GameState.logs_read == 1 and is_equal_approx(GameState.insight, 16.0), "Crate hands out the run's first note; an Armitage clipping gives +6 Insight")
+	_assert(got_note, "The note is filed in the field journal")
+	main.modals.dialog.close_log()
+
+	# Notes carry on from the right place after save and resume
+	GameState.save_run()
+	GameState.build_expedition("OTHER-1", "standard")
+	_assert(GameState.load_saved_run(), "Run with a read note loads")
+	_assert(GameState.logs_read == 1 and GameState.favoured_log_deck == "armitage", "Resumed run keeps its deck and its place in it")
+
