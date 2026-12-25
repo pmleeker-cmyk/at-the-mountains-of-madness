@@ -32,8 +32,20 @@ var _title_overlay: ColorRect
 var _seed_input: LineEdit
 var _btn_std: Button
 var _btn_hard: Button
+var _btn_resume: Button
 
 var _chapter_card: ColorRect
+
+var _rub_overlay: ColorRect
+var _rub_card: PanelContainer
+var _rub_style: StyleBoxFlat
+var _rub_head: Label
+var _rub_clarity_bar: ProgressBar
+var _rub_status_lbl: Label
+var _rub_whisper: Label
+var _rub_slate: _MuralRubbingSlate
+var _rub_hotspot: Dictionary = {}
+var _rub_on_decoded: Callable
 
 var _journal_overlay: ColorRect
 var _journal_card: PanelContainer
@@ -92,6 +104,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_title()
 	_build_chapter_card()
+	_build_mural_rubbing()
 	_build_journal()
 	_build_radio()
 	_build_log_panel()
@@ -214,6 +227,23 @@ func _process(delta: float) -> void:
 	elif _log_panel:
 		_log_panel.rotation = 0.0
 
+	# Mural Rubbing Slate subtle psychosis styling (glyph buttons stay rock-solid)
+	if _rub_card and _rub_overlay.visible:
+		_rub_card.pivot_offset = _rub_card.size * 0.5
+		_rub_card.rotation = lerpf(_rub_card.rotation, tilt_rad * 0.55, clampf(delta * 5.0, 0.0, 1.0))
+		if _rub_style:
+			_rub_style.border_color = border_col
+			_rub_style.bg_color = Color(0.08, 0.075, 0.068, 0.98).lerp(Color(0.095, 0.055, 0.055, 0.98), strain * 0.6)
+		_apply_header_echo(_rub_head, strain, tier)
+		if _rub_whisper:
+			_rub_whisper.visible = tier >= 1
+			if tier >= 1:
+				var rwidx := (int(floor(_psy_time / 8.0)) + 1) % MARGINALIA_WHISPERS.size()
+				_rub_whisper.text = MARGINALIA_WHISPERS[rwidx]
+				_rub_whisper.modulate.a = 0.50 + 0.35 * strain
+	elif _rub_card:
+		_rub_card.rotation = 0.0
+
 
 func _apply_header_echo(lbl: Label, strain: float, tier: int) -> void:
 	if not lbl:
@@ -260,12 +290,13 @@ func _btn_style(bg_col: Color, border_col: Color) -> StyleBoxFlat:
 	return sb
 
 
-func _style_button(btn: Button, danger: bool = false) -> void:
-	var bc := COL_FLARE_HI if danger else COL_BRASS
-	btn.add_theme_stylebox_override("normal", _btn_style(Color(0.14, 0.12, 0.09, 0.95), bc))
+func _style_button(btn: Button, danger: bool = false, accent_cyan: bool = false) -> void:
+	var bc := COL_FLARE_HI if danger else (COL_CYAN if accent_cyan else COL_BRASS)
+	var bg := Color(0.08, 0.14, 0.16, 0.96) if accent_cyan else Color(0.14, 0.12, 0.09, 0.95)
+	btn.add_theme_stylebox_override("normal", _btn_style(bg, bc))
 	btn.add_theme_stylebox_override("hover", _btn_style(bc, COL_BRASS_HI))
 	btn.add_theme_stylebox_override("pressed", _btn_style(bc.darkened(0.2), COL_BRASS_HI))
-	btn.add_theme_color_override("font_color", COL_FLARE_HI if danger else COL_SNOW)
+	btn.add_theme_color_override("font_color", COL_FLARE_HI if danger else (COL_CYAN if accent_cyan else COL_SNOW))
 	btn.add_theme_color_override("font_hover_color", Color(0.06, 0.05, 0.04))
 
 
@@ -372,7 +403,24 @@ func _build_title() -> void:
 
 	var start_wrap := HBoxContainer.new()
 	start_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	start_wrap.add_theme_constant_override("separation", 12)
 	vbox.add_child(start_wrap)
+
+	_btn_resume = Button.new()
+	_btn_resume.text = "  RESUME EXPEDITION  "
+	_btn_resume.add_theme_font_size_override("font_size", 15)
+	_btn_resume.add_theme_stylebox_override("normal", _btn_style(Color(0.08, 0.14, 0.16, 0.96), COL_CYAN))
+	_btn_resume.add_theme_stylebox_override("hover", _btn_style(COL_CYAN, COL_SNOW))
+	_btn_resume.add_theme_stylebox_override("pressed", _btn_style(COL_CYAN.darkened(0.25), COL_SNOW))
+	_btn_resume.add_theme_color_override("font_color", COL_CYAN)
+	_btn_resume.add_theme_color_override("font_hover_color", Color(0.05, 0.06, 0.07))
+	_btn_resume.visible = false
+	_btn_resume.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		if _main_game():
+			_main_game().resume_saved_expedition()
+	)
+	start_wrap.add_child(_btn_resume)
 
 	var start_btn := Button.new()
 	start_btn.text = "  BEGIN DESCENT  "
@@ -404,6 +452,21 @@ func sync_title_controls() -> void:
 	if _btn_std and _btn_hard:
 		_btn_std.modulate = Color.WHITE if GameState.difficulty == "standard" else Color(0.65, 0.65, 0.65)
 		_btn_hard.modulate = Color.WHITE if GameState.difficulty == "hard" else Color(0.65, 0.65, 0.65)
+	if _btn_resume:
+		var sum := GameState.get_saved_run_summary()
+		if not sum.is_empty():
+			var ch := int(sum["chapter"])
+			var prog := ("BEACONS %d/3" % int(sum["beacons"])) if ch == 2 else ("MURALS %d/3" % int(sum["murals"]))
+			_btn_resume.text = "  RESUME %s · CH %s (%s)  " % [String(sum["seed_code"]), "II" if ch == 2 else "I", prog]
+			_btn_resume.visible = true
+		else:
+			_btn_resume.visible = false
+
+
+func show_title() -> void:
+	if _title_overlay:
+		sync_title_controls()
+		_title_overlay.visible = true
 
 
 func hide_title() -> void:
@@ -564,6 +627,15 @@ func _build_journal() -> void:
 	)
 	ctrl_tab.add_child(fs_btn)
 
+	var save_btn := Button.new()
+	save_btn.text = "SAVE EXPEDITION & RETURN TO TITLE"
+	_style_button(save_btn, false, true)
+	save_btn.pressed.connect(func():
+		if _main_game():
+			_main_game().save_and_return_to_title()
+	)
+	ctrl_tab.add_child(save_btn)
+
 	_journal_whisper = Label.new()
 	_journal_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_journal_whisper.add_theme_font_size_override("font_size", 11)
@@ -589,6 +661,7 @@ func toggle_journal(force = null) -> void:
 	_journal_overlay.visible = next
 	if next:
 		toggle_radio(false)
+		close_mural_rubbing()
 		close_log()
 		_refresh_journal_content()
 
@@ -753,6 +826,7 @@ func toggle_radio(force = null) -> void:
 	_radio_overlay.visible = next
 	if next:
 		toggle_journal(false)
+		close_mural_rubbing()
 		close_log()
 		update_radio_signal()
 	else:
@@ -1030,6 +1104,7 @@ func _build_ending() -> void:
 func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	toggle_journal(false)
 	toggle_radio(false)
+	close_mural_rubbing()
 	close_log()
 	hide_chapter_card()
 	var stamps := {
@@ -1052,3 +1127,437 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 func hide_ending() -> void:
 	if _ending_overlay:
 		_ending_overlay.visible = false
+
+
+# ── INTERACTIVE 1931 CHARCOAL MURAL RUBBING & GLYPH DECRYPTION ────────────────
+func _build_mural_rubbing() -> void:
+	_rub_overlay = ColorRect.new()
+	_rub_overlay.set_anchors_preset(PRESET_FULL_RECT)
+	_rub_overlay.color = Color(0.02, 0.024, 0.032, 0.84)
+	_rub_overlay.visible = false
+	add_child(_rub_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(PRESET_FULL_RECT)
+	_rub_overlay.add_child(center)
+
+	_rub_card = PanelContainer.new()
+	_rub_card.custom_minimum_size = Vector2(640, 468)
+	_rub_style = _card_style(COL_BRASS, Color(0.09, 0.082, 0.070, 0.98))
+	_rub_card.add_theme_stylebox_override("panel", _rub_style)
+	center.add_child(_rub_card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	_rub_card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	_rub_head = Label.new()
+	_rub_head.text = "BASALT RELIEF RUBBING · SEAL I"
+	_rub_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rub_head.add_theme_font_size_override("font_size", 15)
+	_rub_head.add_theme_color_override("font_color", COL_BRASS_HI)
+	top.add_child(_rub_head)
+
+	var back_btn := Button.new()
+	back_btn.text = "STEP BACK [ESC]"
+	_style_button(back_btn)
+	back_btn.pressed.connect(close_mural_rubbing)
+	top.add_child(back_btn)
+
+	var instr := Label.new()
+	instr.text = "Drag charcoal across the frosted relief (or press [SPACE] to sweep), then identify the carved Elder Seal."
+	instr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	instr.add_theme_font_size_override("font_size", 12)
+	instr.add_theme_color_override("font_color", Color(0.84, 0.82, 0.76, 0.90))
+	vb.add_child(instr)
+
+	var slate_frame := PanelContainer.new()
+	var sf_style := StyleBoxFlat.new()
+	sf_style.bg_color = Color(0.05, 0.055, 0.062, 1.0)
+	sf_style.border_color = Color(0.55, 0.45, 0.28, 0.90)
+	sf_style.set_border_width_all(2)
+	sf_style.set_content_margin_all(4)
+	slate_frame.add_theme_stylebox_override("panel", sf_style)
+	vb.add_child(slate_frame)
+
+	_rub_slate = _MuralRubbingSlate.new()
+	_rub_slate.custom_minimum_size = Vector2(592, 224)
+	_rub_slate.clarity_changed.connect(_on_rub_clarity_changed)
+	slate_frame.add_child(_rub_slate)
+
+	var prog_row := HBoxContainer.new()
+	prog_row.add_theme_constant_override("separation", 10)
+	vb.add_child(prog_row)
+
+	var c_lbl := Label.new()
+	c_lbl.text = "CHARCOAL CLARITY"
+	c_lbl.add_theme_font_size_override("font_size", 11)
+	c_lbl.add_theme_color_override("font_color", COL_BRASS_HI)
+	prog_row.add_child(c_lbl)
+
+	_rub_clarity_bar = ProgressBar.new()
+	_rub_clarity_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rub_clarity_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_rub_clarity_bar.max_value = 100.0
+	_rub_clarity_bar.show_percentage = false
+	_rub_clarity_bar.custom_minimum_size = Vector2(0, 10)
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.05, 0.055, 0.06, 0.95)
+	bar_bg.border_color = Color(0.35, 0.29, 0.19, 0.8)
+	bar_bg.set_border_width_all(1)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = COL_CYAN
+	_rub_clarity_bar.add_theme_stylebox_override("background", bar_bg)
+	_rub_clarity_bar.add_theme_stylebox_override("fill", bar_fill)
+	prog_row.add_child(_rub_clarity_bar)
+
+	var sweep_btn := Button.new()
+	sweep_btn.text = "SWEEP CHARCOAL [SPACE]"
+	_style_button(sweep_btn, false, true)
+	sweep_btn.pressed.connect(sweep_mural_charcoal)
+	prog_row.add_child(sweep_btn)
+
+	_rub_status_lbl = Label.new()
+	_rub_status_lbl.text = "Rub frost off the stone relief to reveal the incised Elder glyph."
+	_rub_status_lbl.add_theme_font_size_override("font_size", 12)
+	_rub_status_lbl.add_theme_color_override("font_color", COL_SNOW)
+	vb.add_child(_rub_status_lbl)
+
+	var g_row := HBoxContainer.new()
+	g_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	g_row.add_theme_constant_override("separation", 8)
+	vb.add_child(g_row)
+	for i in range(GameState.SEAL_GLYPHS.size()):
+		var g_name: String = String(GameState.SEAL_GLYPHS[i])
+		var gb := Button.new()
+		gb.text = "[%d] %s" % [i + 1, g_name]
+		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_button(gb)
+		gb.pressed.connect(guess_mural_glyph.bind(g_name))
+		g_row.add_child(gb)
+
+	_rub_whisper = Label.new()
+	_rub_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rub_whisper.add_theme_font_size_override("font_size", 11)
+	_rub_whisper.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32, 0.85))
+	_rub_whisper.visible = false
+	vb.add_child(_rub_whisper)
+
+
+func open_mural_rubbing(h: Dictionary, on_decoded: Callable) -> void:
+	if not GameState.started or GameState.ended:
+		return
+	toggle_journal(false)
+	toggle_radio(false)
+	close_log()
+	_rub_hotspot = h
+	_rub_on_decoded = on_decoded
+	var m_idx: int = int(h.get("mural_idx", 0))
+	var romans := ["I", "II", "III"]
+	var rom: String = romans[m_idx] if m_idx < 3 else "I"
+	_rub_head.text = "%s · CHARCOAL RUBBING (SEAL %s)" % [String(h.get("label", "ELDER MURAL")).to_upper(), rom]
+	_rub_slate.setup(String(h.get("glyph", "STAR")), GameState.hash_seed(GameState.seed_code + String(h.get("id", ""))))
+	_rub_clarity_bar.value = 0.0
+	_rub_status_lbl.text = "Drag mouse across the frosted basalt (or press [SPACE] to sweep), then pick [1–5]."
+	_rub_status_lbl.add_theme_color_override("font_color", COL_SNOW)
+	GameState.mural_rubbing_open = true
+	_rub_overlay.visible = true
+	AudioEngine.play_sfx("paper")
+
+
+func close_mural_rubbing() -> void:
+	if not GameState.mural_rubbing_open:
+		return
+	GameState.mural_rubbing_open = false
+	if _rub_overlay:
+		_rub_overlay.visible = false
+	_rub_hotspot = {}
+
+
+func sweep_mural_charcoal() -> void:
+	if not GameState.mural_rubbing_open or not _rub_slate:
+		return
+	_rub_slate.sweep_stroke()
+	AudioEngine.play_sfx("paper", -6.0)
+
+
+func get_mural_clarity() -> float:
+	return _rub_slate.get_clarity() if _rub_slate else 0.0
+
+
+func _on_rub_clarity_changed(clarity: float) -> void:
+	if _rub_clarity_bar:
+		_rub_clarity_bar.value = clampf(clarity * 100.0, 0.0, 100.0)
+	if clarity >= 0.55 and _rub_status_lbl:
+		_rub_status_lbl.text = "Carved relief emerging clearly (%d%%) — select the matching Seal glyph [1–5]." % roundi(clarity * 100.0)
+		_rub_status_lbl.add_theme_color_override("font_color", COL_CYAN)
+
+
+func guess_mural_glyph(glyph: String) -> bool:
+	if not GameState.mural_rubbing_open or _rub_hotspot.is_empty():
+		return false
+	var target_glyph: String = String(_rub_hotspot.get("glyph", ""))
+	if glyph == target_glyph:
+		var cb := _rub_on_decoded
+		close_mural_rubbing()
+		AudioEngine.play_sfx("beacon")
+		if cb.is_valid():
+			cb.call()
+		return true
+	# Wrong identification scrapes stone and emits Echo without closing the slate
+	AudioEngine.play_sfx("damage")
+	GameState.emit_echo(float(_rub_hotspot.get("x", GameState.player_x)), 10.0, 6.0)
+	_rub_status_lbl.text = "MISMATCH: '%s' does not fit the grooves — your pick rings against basalt (+10 Echo)." % glyph
+	_rub_status_lbl.add_theme_color_override("font_color", COL_FLARE_HI)
+	return false
+
+
+class _MuralRubbingSlate extends Control:
+	signal clarity_changed(clarity: float)
+
+	const COLS := 16
+	const ROWS := 8
+
+	var _glyph: String = "STAR"
+	var _cells: PackedFloat32Array = PackedFloat32Array()
+	var _dragging: bool = false
+	var _sweep_idx: int = 0
+	var _seed_hash: int = 0
+	var _last_sfx_ms: int = 0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_CROSS
+		_cells.resize(COLS * ROWS)
+		_cells.fill(0.0)
+
+	func setup(glyph: String, seed_hash: int) -> void:
+		_glyph = glyph
+		_seed_hash = seed_hash
+		_sweep_idx = 0
+		_dragging = false
+		_cells.resize(COLS * ROWS)
+		_cells.fill(0.0)
+		queue_redraw()
+
+	func get_clarity() -> float:
+		if _cells.is_empty():
+			return 0.0
+		var sum := 0.0
+		for v in _cells:
+			sum += v
+		return clampf(sum / float(_cells.size()), 0.0, 1.0)
+
+	func sweep_stroke() -> void:
+		# Deterministic tactile diagonal-horizontal charcoal pass for keyboard/gamepad & click button
+		var pass_idx := _sweep_idx % 4
+		_sweep_idx += 1
+		var target_row := 1.5 + float(pass_idx) * 1.75
+		for c in range(COLS):
+			var wave_r := target_row + sin(float(c) * 0.45 + float(pass_idx) * 1.3) * 0.9
+			_rub_grid_point(float(c) + 0.5, wave_r, 1.75, 0.72)
+		# Also lightly brush center glyph zone so 2–3 sweeps give sharp recognition
+		_rub_grid_point(float(COLS) * 0.5 + float(pass_idx - 1) * 1.6, float(ROWS) * 0.5, 2.3, 0.55)
+		clarity_changed.emit(get_clarity())
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = event.pressed
+			if event.pressed:
+				_rub_at_pos(event.position)
+				accept_event()
+		elif event is InputEventMouseMotion and _dragging:
+			_rub_at_pos(event.position)
+			accept_event()
+
+	func _rub_at_pos(pos: Vector2) -> void:
+		if size.x <= 1.0 or size.y <= 1.0:
+			return
+		var gx := clampf(pos.x / size.x, 0.0, 1.0) * float(COLS)
+		var gy := clampf(pos.y / size.y, 0.0, 1.0) * float(ROWS)
+		_rub_grid_point(gx, gy, 1.85, 0.46)
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _last_sfx_ms > 160:
+			_last_sfx_ms = now_ms
+			AudioEngine.play_sfx("paper", -12.0)
+		clarity_changed.emit(get_clarity())
+		queue_redraw()
+
+	func _rub_grid_point(gx: float, gy: float, radius: float, strength: float) -> void:
+		for r in range(ROWS):
+			for c in range(COLS):
+				var dx := (float(c) + 0.5) - gx
+				var dy := (float(r) + 0.5) - gy
+				var d := sqrt(dx * dx + dy * dy)
+				if d <= radius:
+					var falloff := 1.0 - (d / radius) * 0.65
+					var idx := r * COLS + c
+					_cells[idx] = clampf(_cells[idx] + strength * falloff, 0.0, 1.0)
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w <= 2.0 or h <= 2.0:
+			return
+
+		# 1. Dark basalt slate backing + subtle carved 5-sided architectural border lines
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.065, 0.075, 1.0), true)
+		var margin := 14.0
+		var frame_pts := PackedVector2Array([
+			Vector2(margin + 18.0, margin),
+			Vector2(w - margin - 18.0, margin),
+			Vector2(w - margin, margin + 22.0),
+			Vector2(w - margin, h - margin),
+			Vector2(margin, h - margin),
+			Vector2(margin, margin + 22.0),
+			Vector2(margin + 18.0, margin),
+		])
+		draw_polyline(frame_pts, Color(0.32, 0.28, 0.21, 0.55), 1.5, true)
+
+		# 2. Procedural 1931 engraved basalt chisel marks & Elder relief glyph in the center
+		var cx := w * 0.5
+		var cy := h * 0.52
+		var rad := minf(w * 0.22, h * 0.36)
+		_draw_carved_glyph(Vector2(cx, cy), rad)
+
+		# Subtle flanking Elder dot-work & surveyor scale ticks
+		for s in [-1.0, 1.0]:
+			var sx: float = cx + float(s) * (rad + 76.0)
+			draw_line(Vector2(sx, margin + 24.0), Vector2(sx, h - margin - 24.0), Color(0.28, 0.36, 0.40, 0.35), 1.0)
+			for k in range(5):
+				var ty := lerpf(margin + 36.0, h - margin - 36.0, float(k) / 4.0)
+				draw_line(Vector2(sx - 8.0, ty), Vector2(sx + 8.0, ty), Color(0.45, 0.62, 0.66, 0.45), 1.5)
+
+		# 3. Frost & unrubbed vellum overlay grid — rubbing scrapes away rime and deposits dark charcoal
+		var cw := w / float(COLS)
+		var ch := h / float(ROWS)
+		for r in range(ROWS):
+			for c in range(COLS):
+				var rub := _cells[r * COLS + c]
+				var cell_rect := Rect2(Vector2(float(c) * cw, float(r) * ch), Vector2(cw + 0.8, ch + 0.8))
+				var n := float(((c * 73 + r * 137 + _seed_hash) & 31)) / 31.0
+				if rub < 0.96:
+					var frost_alpha := clampf((1.0 - rub) * (0.90 + 0.08 * n), 0.0, 0.98)
+					var frost_col := Color(0.76 - 0.10 * n, 0.81 - 0.08 * n, 0.83 - 0.06 * n, frost_alpha)
+					draw_rect(cell_rect, frost_col, true)
+					# Hand-hatched rime / parchment grain lines
+					if frost_alpha > 0.25:
+						var p0 := cell_rect.position + Vector2(3.0, ch * (0.25 + 0.5 * n))
+						var p1 := cell_rect.position + Vector2(cw - 3.0, ch * (0.75 - 0.4 * n))
+						draw_line(p0, p1, Color(0.92, 0.95, 0.96, frost_alpha * 0.35), 1.0)
+				if rub > 0.12:
+					# Charcoal graphite dust along rubbed ridges
+					var grain_a := minf(rub, 1.0) * (0.14 + 0.10 * n)
+					var g0 := cell_rect.position + Vector2(2.0, 2.0 + n * (ch - 4.0))
+					var g1 := cell_rect.position + Vector2(cw - 2.0, ch - 2.0 - n * (ch - 4.0))
+					draw_line(g0, g1, Color(0.05, 0.05, 0.06, grain_a), 1.5)
+
+		# 4. Crisp vellum corner brackets
+		var corner_col := Color(0.72, 0.58, 0.34, 0.85)
+		draw_line(Vector2(6, 6), Vector2(22, 6), corner_col, 2.0)
+		draw_line(Vector2(6, 6), Vector2(6, 22), corner_col, 2.0)
+		draw_line(Vector2(w - 6, 6), Vector2(w - 22, 6), corner_col, 2.0)
+		draw_line(Vector2(w - 6, 6), Vector2(w - 6, 22), corner_col, 2.0)
+		draw_line(Vector2(6, h - 6), Vector2(22, h - 6), corner_col, 2.0)
+		draw_line(Vector2(6, h - 6), Vector2(6, h - 22), corner_col, 2.0)
+		draw_line(Vector2(w - 6, h - 6), Vector2(w - 22, h - 6), corner_col, 2.0)
+		draw_line(Vector2(w - 6, h - 6), Vector2(w - 6, h - 22), corner_col, 2.0)
+
+	func _draw_carved_glyph(center: Vector2, r: float) -> void:
+		var glow := Color(0.61, 0.90, 0.93, 0.42)
+		var ink := Color(0.93, 0.92, 0.86, 0.96)
+		var shadow := Color(0.02, 0.02, 0.03, 0.85)
+
+		match _glyph:
+			"STAR":
+				# Five-pointed Elder Star with inner pentagon & five-fold center dot
+				var outer := PackedVector2Array()
+				var star_pts := PackedVector2Array()
+				for i in range(5):
+					var ang := -PI * 0.5 + float(i) * TAU / 5.0
+					outer.append(center + Vector2(cos(ang), sin(ang)) * r)
+				for i in range(6):
+					var idx := (i * 2) % 5
+					star_pts.append(outer[idx])
+				draw_polyline(star_pts, glow, 7.0, true)
+				draw_polyline(star_pts, ink, 3.2, true)
+				var pent := PackedVector2Array()
+				for i in range(6):
+					var ang := -PI * 0.5 + float(i % 5) * TAU / 5.0 + PI / 5.0
+					pent.append(center + Vector2(cos(ang), sin(ang)) * (r * 0.42))
+				draw_polyline(pent, Color(0.72, 0.58, 0.34, 0.85), 2.0, true)
+				draw_circle(center, 5.0, ink)
+			"EYE":
+				# Almond Elder Eye with concentric iris, vertical slit pupil, and five radial lashes
+				var top_arc := PackedVector2Array()
+				var bot_arc := PackedVector2Array()
+				for i in range(17):
+					var t := lerpf(-1.0, 1.0, float(i) / 16.0)
+					var x := center.x + t * r * 1.18
+					var bend := (1.0 - t * t) * r * 0.62
+					top_arc.append(Vector2(x, center.y - bend))
+					bot_arc.append(Vector2(x, center.y + bend))
+				draw_polyline(top_arc, glow, 7.0, true)
+				draw_polyline(bot_arc, glow, 7.0, true)
+				draw_polyline(top_arc, ink, 3.2, true)
+				draw_polyline(bot_arc, ink, 3.2, true)
+				draw_arc(center, r * 0.36, 0.0, TAU, 28, ink, 2.8, true)
+				draw_line(center + Vector2(0, -r * 0.28), center + Vector2(0, r * 0.28), glow, 6.0, true)
+				draw_line(center + Vector2(0, -r * 0.28), center + Vector2(0, r * 0.28), ink, 2.6, true)
+				for i in range(-2, 3):
+					var a := -PI * 0.5 + float(i) * 0.34
+					draw_line(center + Vector2(cos(a), sin(a)) * (r * 0.72), center + Vector2(cos(a), sin(a)) * (r * 0.98), ink, 2.2, true)
+			"WAVE":
+				# Three stacked cyclopean subterranean sea waves with crested curls
+				for row in range(-1, 2):
+					var pts := PackedVector2Array()
+					var y0 := center.y + float(row) * (r * 0.44)
+					for i in range(25):
+						var t := float(i) / 24.0
+						var x := center.x + lerpf(-r * 1.15, r * 1.15, t)
+						var y := y0 - sin(t * TAU * 2.0 + float(row) * 0.6) * (r * 0.16)
+						pts.append(Vector2(x, y))
+					draw_polyline(pts, glow, 6.5, true)
+					draw_polyline(pts, ink, 3.0, true)
+			"WING":
+				# Five-ribbed Elder Thing fan-wing with scalloped membrane arch
+				var base := center + Vector2(0, r * 0.72)
+				var tips := PackedVector2Array()
+				for i in range(5):
+					var ang := lerpf(-PI * 0.86, -PI * 0.14, float(i) / 4.0)
+					var tip := base + Vector2(cos(ang), sin(ang)) * (r * 1.38)
+					tips.append(tip)
+					draw_line(base, tip, glow, 6.0, true)
+					draw_line(base, tip, ink, 2.8, true)
+				draw_polyline(tips, glow, 6.5, true)
+				draw_polyline(tips, ink, 3.0, true)
+				var mid := PackedVector2Array()
+				for t_pt in tips:
+					mid.append(base.lerp(t_pt, 0.58))
+				draw_polyline(mid, Color(0.72, 0.58, 0.34, 0.9), 2.0, true)
+				draw_circle(base, 5.5, ink)
+			"SPIRE":
+				# Stepped cyclopean five-sided basalt ziggurat & sharp obelisk crown
+				var spire := PackedVector2Array([
+					center + Vector2(-r * 0.85, r * 0.76),
+					center + Vector2(-r * 0.58, r * 0.20),
+					center + Vector2(-r * 0.36, r * 0.20),
+					center + Vector2(-r * 0.22, -r * 0.36),
+					center + Vector2(0.0, -r * 0.96),
+					center + Vector2(r * 0.22, -r * 0.36),
+					center + Vector2(r * 0.36, r * 0.20),
+					center + Vector2(r * 0.58, r * 0.20),
+					center + Vector2(r * 0.85, r * 0.76),
+					center + Vector2(-r * 0.85, r * 0.76),
+				])
+				draw_polyline(spire, glow, 7.0, true)
+				draw_polyline(spire, ink, 3.2, true)
+				draw_line(center + Vector2(0.0, -r * 0.92), center + Vector2(0.0, r * 0.72), Color(0.72, 0.58, 0.34, 0.85), 2.0, true)
+				draw_line(center + Vector2(-r * 0.56, r * 0.46), center + Vector2(r * 0.56, r * 0.46), ink, 2.2, true)
+				draw_rect(Rect2(center + Vector2(-r * 0.12, r * 0.36), Vector2(r * 0.24, r * 0.40)), shadow, true)
+			_:
+				draw_circle(center, r * 0.5, ink)
+

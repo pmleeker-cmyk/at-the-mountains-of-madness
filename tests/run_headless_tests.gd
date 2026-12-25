@@ -220,6 +220,51 @@ func _run_all() -> void:
 	main.actors.spawn_debris(GameState.player_x, 1.0, Color(0.6, 0.8, 0.9), 4)
 	_assert(main.hud._surveyor_strip != null and main.actors.echo_rings.size() > 0 and main.actors.debris_chunks.size() > 0, "Brass Surveyor Strip, 3D floor echo rings, and shatter debris active")
 
+	# 10. v3.3.0 Interactive Charcoal Mural Rubbing & Save-at-Camp / Quick-Resume
+	GameState.clear_saved_run()
+	main.restart_expedition(false)
+	GameState.has_pickaxe = true
+	var mural_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if h.get("kind", "") == "mural":
+			mural_h = h
+			break
+	_assert(not mural_h.is_empty(), "Chapter I includes undecoded Elder mural hotspot")
+	main.interact(mural_h)
+	_assert(GameState.mural_rubbing_open and GameState.is_menu_paused(), "Interacting with undecoded mural opens charcoal rubbing slate and pauses threats")
+
+	main.modals.sweep_mural_charcoal()
+	main.modals.sweep_mural_charcoal()
+	_assert(main.modals.get_mural_clarity() > 0.25, "Sweeping charcoal uncovers frost and increases rubbing clarity")
+
+	var target_glyph: String = String(mural_h["glyph"])
+	var wrong_glyph: String = "EYE" if target_glyph != "EYE" else "STAR"
+	var echo_before: float = GameState.echo
+	var wrong_ok := main.modals.guess_mural_glyph(wrong_glyph)
+	_assert((not wrong_ok) and GameState.mural_rubbing_open and GameState.echo > echo_before, "Wrong glyph identification emits Echo without closing rubbing slate")
+
+	var right_ok := main.modals.guess_mural_glyph(target_glyph)
+	_assert(right_ok and not GameState.mural_rubbing_open and GameState.murals_decoded.has(mural_h["id"]) and GameState.has_saved_run(), "Correct glyph decodes mural, awards Seal, and writes checkpoint save")
+	main.modals.close_log()
+
+	# Save-at-Camp & Quick-Resume full state round-trip
+	var saved_seed: String = GameState.seed_code
+	GameState.player_x = 34.5
+	GameState.flares = 4
+	GameState.flasks = 2
+	GameState.charges = 2
+	GameState.save_run("Verification Camp")
+	_assert(GameState.has_saved_run() and String(GameState.get_saved_run_summary().get("seed_code", "")) == saved_seed, "Expedition checkpoint writes summary metadata to user://save_run.json")
+
+	GameState.build_expedition("00N-000", "hard")
+	main.rebuild_all()
+	var resumed := main.resume_saved_expedition()
+	_assert(resumed and GameState.seed_code == saved_seed and absf(GameState.player_x - 34.5) < 0.01 and GameState.flares == 4 and GameState.flasks == 2 and GameState.murals_decoded.has(mural_h["id"]), "Quick-Resume faithfully restores seed, position, inventory, and decoded murals")
+
+	# Reaching an ending automatically clears the active checkpoint save
+	GameState.trigger_ending("escape", "TEST ESCAPE", "Clean ending clears active checkpoint.")
+	_assert(not GameState.has_saved_run(), "Reaching an expedition ending automatically clears the active save checkpoint")
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	main.queue_free()
 	await get_tree().process_frame

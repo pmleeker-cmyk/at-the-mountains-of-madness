@@ -47,6 +47,8 @@ func _on_chapter_entered(_ch: int) -> void:
 	actors.rebuild_creatures()
 	AudioEngine.play_sfx("chapter_chord")
 	modals.show_chapter_card()
+	if GameState.started and not GameState.ended:
+		GameState.save_run("Chapter II: Subterranean Sea")
 
 
 func _on_state_changed() -> void:
@@ -63,6 +65,37 @@ func start_expedition() -> void:
 	var d_lbl: String = GameState.get_difficulty()["label"]
 	GameState.toast_requested.emit("Seed %s (%s) — recover the Ice Pick & watch for dark alcoves." % [GameState.seed_code, d_lbl], 3.8)
 	hud.refresh()
+
+
+func resume_saved_expedition() -> bool:
+	if not GameState.load_saved_run():
+		GameState.toast_requested.emit("No expedition checkpoint found.", 2.4)
+		return false
+	world_builder.rebuild_world()
+	actors.rebuild_creatures()
+	_reset_timers()
+	GameState.started = true
+	modals.hide_title()
+	modals.hide_ending()
+	hud.set_gameplay_visible(true)
+	AudioEngine.play_sfx("paper")
+	var ch_lbl := "Chapter II" if GameState.chapter == 2 else "Chapter I"
+	GameState.toast_requested.emit("Resumed Seed %s · %s (%d/3 decoded)" % [GameState.seed_code, ch_lbl, GameState.murals_decoded.size()], 3.6)
+	hud.refresh()
+	return true
+
+
+func save_and_return_to_title() -> void:
+	if not GameState.started or GameState.ended:
+		return
+	GameState.save_run("Field Journal")
+	modals.toggle_journal(false)
+	modals.toggle_radio(false)
+	modals.close_mural_rubbing()
+	modals.close_log()
+	GameState.started = false
+	hud.set_gameplay_visible(false)
+	modals.show_title()
 
 
 func restart_expedition(new_random_seed: bool) -> void:
@@ -97,7 +130,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.refresh()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if GameState.journal_open:
+		if GameState.mural_rubbing_open:
+			modals.close_mural_rubbing()
+		elif GameState.journal_open:
 			modals.toggle_journal(false)
 		elif GameState.radio_open:
 			modals.toggle_radio(false)
@@ -105,6 +140,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameState.gate_input.clear()
 			modals.close_log()
 		get_viewport().set_input_as_handled()
+		return
+
+	# Interactive Charcoal Mural Rubbing controls: SPACE/E sweep, 1-5 glyph identification
+	if GameState.mural_rubbing_open:
+		if event.is_action_pressed("dash") or event.is_action_pressed("interact"):
+			modals.sweep_mural_charcoal()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			var mkc: int = event.keycode
+			if mkc >= KEY_1 and mkc <= KEY_5:
+				var g_idx: int = mkc - KEY_1
+				if g_idx < GameState.SEAL_GLYPHS.size():
+					modals.guess_mural_glyph(String(GameState.SEAL_GLYPHS[g_idx]))
+					get_viewport().set_input_as_handled()
+					return
 		return
 
 	# Number keys 1-9 for log / Star Lock choices
@@ -1016,10 +1067,11 @@ func interact(h: Dictionary) -> void:
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
 			GameState.danforth_morale = 100.0
 			GameState.danforth_panicked = false
+			GameState.save_run("Lake's Camp Stove")
 			AudioEngine.play_sfx("flask")
-			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT", Color(0.72, 0.52, 0.24))
+			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT · SAVED", Color(0.72, 0.52, 0.24))
 			hud.refresh()
-			modals.open_log("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery.\n\nDanforth checks the climbing rope: \"Keep flares ready—and kill your lamp in dark alcoves if it finds us.\"", "Heat 100% · Battery +40%", [])
+			modals.open_log("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery. Your expedition log is stamped and checkpointed at camp.\n\nDanforth checks the climbing rope: \"Keep flares ready—and kill your lamp in dark alcoves if it finds us.\"", "Heat 100% · Battery +40% · Saved", [])
 		"flask":
 			if GameState.crates_looted.has(hid):
 				return
@@ -1095,18 +1147,7 @@ func interact(h: Dictionary) -> void:
 			if not GameState.has_pickaxe:
 				modals.open_log(String(h["label"]), "Frozen behind thick frost. Recover the Ice Pick from the wrecked sled first.", "", [])
 				return
-			GameState.murals_decoded[hid] = true
-			GameState.known_glyphs[m_idx] = glyph
-			GameState.insight = minf(100.0, GameState.insight + 28.0)
-			GameState.sanity = maxf(0.0, GameState.sanity - 10.0)
-			AudioEngine.play_sfx("hit")
-			GameState.emit_echo(float(h["x"]), 18.0, 8.0)
-			GameState.shake = 0.4
-			GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAL %s: %s" % [rom, glyph], Color(0.61, 0.90, 0.93))
-			GameState.add_journal_note(hid, "mural", String(h["label"]), "Seal %s: %s" % [rom, glyph], String(lore["text"]))
-			world_builder.refresh_prop_visuals()
-			hud.refresh()
-			modals.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s" % [GameState.murals_decoded.size(), rom, glyph], [])
+			modals.open_mural_rubbing(h, _complete_mural_decode.bind(h))
 		"gate":
 			if GameState.escape_active:
 				return
@@ -1168,6 +1209,30 @@ func interact(h: Dictionary) -> void:
 				GameState.danforth_spoke.emit("That slab won't hold it forever—move!", 2.6)
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
+
+
+func _complete_mural_decode(h: Dictionary) -> void:
+	var hid: String = String(h["id"])
+	if GameState.murals_decoded.has(hid):
+		return
+	var m_idx: int = int(h["mural_idx"])
+	var romans := ["I", "II", "III"]
+	var rom: String = romans[m_idx] if m_idx < 3 else "I"
+	var lore: Dictionary = h["lore"]
+	var glyph: String = String(h["glyph"])
+	GameState.murals_decoded[hid] = true
+	GameState.known_glyphs[m_idx] = glyph
+	GameState.insight = minf(100.0, GameState.insight + 28.0)
+	GameState.sanity = maxf(0.0, GameState.sanity - 10.0)
+	AudioEngine.play_sfx("hit")
+	GameState.emit_echo(float(h["x"]), 18.0, 8.0)
+	GameState.shake = 0.4
+	GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAL %s: %s" % [rom, glyph], Color(0.61, 0.90, 0.93))
+	GameState.add_journal_note(hid, "mural", String(h["label"]), "Seal %s: %s" % [rom, glyph], String(lore["text"]))
+	GameState.save_run("Mural %s (%s)" % [rom, glyph])
+	world_builder.refresh_prop_visuals()
+	hud.refresh()
+	modals.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s · Saved" % [GameState.murals_decoded.size(), rom, glyph], [])
 
 
 func _on_catalog_specimen(wx: float) -> void:

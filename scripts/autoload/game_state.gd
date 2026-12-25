@@ -10,7 +10,7 @@ signal chapter_entered(chapter_num: int)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 
-const VERSION := "3.2.0"
+const VERSION := "3.3.0"
 const ZONE_LEN := 16.0
 const ENDINGS_TOTAL := 5
 
@@ -64,6 +64,7 @@ const LAKE_LOGS := [
 
 const SETTINGS_PATH := "user://settings.cfg"
 const ARCHIVE_PATH := "user://archive.json"
+const SAVE_RUN_PATH := "user://save_run.json"
 
 # Persistent settings
 var volume: float = 0.8
@@ -182,6 +183,7 @@ var piping_origin_x: float = 120.0
 var dialogue_open: bool = false
 var radio_open: bool = false
 var journal_open: bool = false
+var mural_rubbing_open: bool = false
 
 
 func _ready() -> void:
@@ -195,7 +197,7 @@ func get_difficulty() -> Dictionary:
 
 
 func is_menu_paused() -> bool:
-	return dialogue_open or radio_open or journal_open or chapter_transition_timer > 0.0
+	return dialogue_open or radio_open or journal_open or mural_rubbing_open or chapter_transition_timer > 0.0
 
 
 static func normalize_seed(raw: String) -> String:
@@ -537,6 +539,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	dialogue_open = false
 	radio_open = false
 	journal_open = false
+	mural_rubbing_open = false
 	run_start_msec = Time.get_ticks_msec()
 
 	state_changed.emit()
@@ -547,6 +550,7 @@ func enter_subterranean_sea() -> void:
 	escape_active = false
 	escape_mode = ""
 	gate_opened = false
+	mural_rubbing_open = false
 	chapter_transition_timer = 2.6
 
 	zones = [
@@ -691,6 +695,8 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 	dialogue_open = false
 	radio_open = false
 	journal_open = false
+	mural_rubbing_open = false
+	clear_saved_run()
 	record_ending(kind)
 	ending_triggered.emit(kind, title, body)
 	state_changed.emit()
@@ -712,6 +718,193 @@ func save_settings() -> void:
 	cfg.set_value("audio", "muted", muted)
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.save(SETTINGS_PATH)
+
+
+func has_saved_run() -> bool:
+	return FileAccess.file_exists(SAVE_RUN_PATH)
+
+
+func clear_saved_run() -> void:
+	if FileAccess.file_exists(SAVE_RUN_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_RUN_PATH))
+
+
+func get_saved_run_summary() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_RUN_PATH):
+		return {}
+	var txt := FileAccess.get_file_as_string(SAVE_RUN_PATH)
+	var parsed = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var d: Dictionary = parsed
+	var lit_b := 0
+	for bl in d.get("beacons_lit", []):
+		if bool(bl):
+			lit_b += 1
+	return {
+		"seed_code": String(d.get("seed_code", "")),
+		"difficulty": String(d.get("difficulty", "standard")),
+		"chapter": int(d.get("chapter", 1)),
+		"checkpoint": String(d.get("checkpoint", "Camp Log")),
+		"murals": (d.get("murals_decoded", {}) as Dictionary).size(),
+		"beacons": lit_b,
+	}
+
+
+func save_run(checkpoint_label: String = "Expedition Log") -> bool:
+	if ended or not started:
+		return false
+	var beacons_lit := []
+	for b in beacons:
+		beacons_lit.append(bool(b["lit"]))
+	var secret_cracked := []
+	for sw in secret_walls:
+		secret_cracked.append(bool(sw["cracked"]))
+	var crev_cracked := []
+	for cr in crevasses:
+		crev_cracked.append(bool(cr["cracked"]))
+	var bh_broken := []
+	for bh in bulkheads:
+		bh_broken.append(bool(bh["broken"]))
+	var visited_keys := []
+	for k in visited_zones.keys():
+		visited_keys.append(int(k))
+
+	var snap := {
+		"version": VERSION,
+		"checkpoint": checkpoint_label,
+		"seed_code": seed_code,
+		"difficulty": difficulty,
+		"chapter": chapter,
+		"player_x": player_x,
+		"player_dir": player_dir,
+		"danforth_x": danforth_x,
+		"danforth_dir": danforth_dir,
+		"danforth_morale": danforth_morale,
+		"danforth_panicked": danforth_panicked,
+		"danforth_spare_flare": danforth_spare_flare,
+		"heat": heat,
+		"sanity": sanity,
+		"insight": insight,
+		"echo": echo,
+		"battery": battery,
+		"lamp_on": lamp_on,
+		"flares": flares,
+		"flasks": flasks,
+		"charges": charges,
+		"has_pickaxe": has_pickaxe,
+		"has_specimen_notes": has_specimen_notes,
+		"murals_decoded": murals_decoded,
+		"crates_looted": crates_looted,
+		"spotted_caches": spotted_caches,
+		"visited_zones": visited_keys,
+		"logs_read": logs_read,
+		"journal_notes": journal_notes,
+		"known_glyphs": known_glyphs,
+		"gate_unlocked": gate_unlocked,
+		"radio_used": radio_used,
+		"kills": kills,
+		"bulkheads_sealed": bulkheads_sealed,
+		"shoggoth_x": shoggoth_x,
+		"ice_wall_count": ice_walls.size(),
+		"beacons_lit": beacons_lit,
+		"secret_cracked": secret_cracked,
+		"crev_cracked": crev_cracked,
+		"bh_broken": bh_broken,
+		"elapsed_msec": maxi(0, Time.get_ticks_msec() - run_start_msec),
+	}
+	var f := FileAccess.open(SAVE_RUN_PATH, FileAccess.WRITE)
+	if not f:
+		return false
+	f.store_string(JSON.stringify(snap))
+	f.close()
+	return true
+
+
+func load_saved_run() -> bool:
+	if not FileAccess.file_exists(SAVE_RUN_PATH):
+		return false
+	var txt := FileAccess.get_file_as_string(SAVE_RUN_PATH)
+	var parsed = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+	var sc := String(d.get("seed_code", ""))
+	var diff_k := String(d.get("difficulty", "standard"))
+	if sc == "":
+		return false
+
+	build_expedition(sc, diff_k)
+	if int(d.get("chapter", 1)) == 2:
+		enter_subterranean_sea()
+		chapter_transition_timer = 0.0
+
+	player_x = clampf(float(d.get("player_x", player_x)), 1.5, world_len - 1.5)
+	player_dir = int(d.get("player_dir", 1))
+	danforth_x = clampf(float(d.get("danforth_x", danforth_x)), 1.5, world_len - 1.5)
+	danforth_dir = int(d.get("danforth_dir", 1))
+	danforth_morale = float(d.get("danforth_morale", 100.0))
+	danforth_panicked = bool(d.get("danforth_panicked", false))
+	danforth_spare_flare = bool(d.get("danforth_spare_flare", true))
+	heat = clampf(float(d.get("heat", 100.0)), 1.0, 100.0)
+	sanity = clampf(float(d.get("sanity", 100.0)), 1.0, 100.0)
+	insight = clampf(float(d.get("insight", 0.0)), 0.0, 100.0)
+	echo = clampf(float(d.get("echo", 0.0)), 0.0, 100.0)
+	battery = clampf(float(d.get("battery", 100.0)), 0.0, 100.0)
+	lamp_on = bool(d.get("lamp_on", true)) and battery > 0.0
+	flares = clampi(int(d.get("flares", 3)), 0, 5)
+	flasks = maxi(0, int(d.get("flasks", 0)))
+	charges = maxi(0, int(d.get("charges", 0)))
+	has_pickaxe = bool(d.get("has_pickaxe", false))
+	has_specimen_notes = bool(d.get("has_specimen_notes", false))
+
+	murals_decoded = (d.get("murals_decoded", {}) as Dictionary).duplicate()
+	crates_looted = (d.get("crates_looted", {}) as Dictionary).duplicate()
+	spotted_caches = (d.get("spotted_caches", {}) as Dictionary).duplicate()
+	visited_zones.clear()
+	for vk in d.get("visited_zones", []):
+		visited_zones[int(vk)] = true
+	logs_read = int(d.get("logs_read", 0))
+	journal_notes = (d.get("journal_notes", []) as Array).duplicate(true)
+	var kg: Array = d.get("known_glyphs", ["", "", ""])
+	if kg.size() >= 3:
+		known_glyphs = [String(kg[0]), String(kg[1]), String(kg[2])]
+	gate_unlocked = bool(d.get("gate_unlocked", false))
+	var ru: Dictionary = d.get("radio_used", {})
+	for rk in radio_used.keys():
+		radio_used[rk] = bool(ru.get(rk, false))
+	kills = int(d.get("kills", 0))
+	bulkheads_sealed = int(d.get("bulkheads_sealed", 0))
+	shoggoth_x = clampf(float(d.get("shoggoth_x", shoggoth_x)), 2.5, world_len - 2.5)
+	shoggoth_state = "STALK"
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+
+	var iw_target := int(d.get("ice_wall_count", ice_walls.size()))
+	while ice_walls.size() > iw_target:
+		ice_walls.pop_back()
+	var bl_arr: Array = d.get("beacons_lit", [])
+	for i in range(mini(beacons.size(), bl_arr.size())):
+		beacons[i]["lit"] = bool(bl_arr[i])
+	var sw_arr: Array = d.get("secret_cracked", [])
+	for i in range(mini(secret_walls.size(), sw_arr.size())):
+		secret_walls[i]["cracked"] = bool(sw_arr[i])
+	var cr_arr: Array = d.get("crev_cracked", [])
+	for i in range(mini(crevasses.size(), cr_arr.size())):
+		crevasses[i]["cracked"] = bool(cr_arr[i])
+	var bh_arr: Array = d.get("bh_broken", [])
+	for i in range(mini(bulkheads.size(), bh_arr.size())):
+		bulkheads[i]["broken"] = bool(bh_arr[i])
+
+	run_start_msec = Time.get_ticks_msec() - int(d.get("elapsed_msec", 0))
+	started = true
+	ended = false
+	dialogue_open = false
+	radio_open = false
+	journal_open = false
+	mural_rubbing_open = false
+	state_changed.emit()
+	return true
 
 
 func load_archive() -> Dictionary:
