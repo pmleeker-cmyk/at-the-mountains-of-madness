@@ -18,6 +18,8 @@ var _base_log_title: String = ""
 
 
 var _choice_btns: Array[Button] = []
+var _raw_tag: String = "" # as passed in, before key hints are reworded
+var _raw_body: String = ""
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -88,6 +90,8 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 	GameState.dialogue_open = true
 	_base_log_title = title
 	_log_title.text = title
+	_raw_tag = tag
+	_raw_body = body
 	_log_tag.text = GameState.key_text(tag)
 	_log_body.text = GameState.key_text(body)
 	_log_choices = choices
@@ -98,14 +102,10 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 
 	if choices.size() > 0:
 		_log_hint.visible = false
-		var tier := ui.psychosis.get_psychosis_tier()
 		for idx in range(choices.size()):
 			var ch: Dictionary = choices[idx]
-			var lbl_txt := String(ch["label"])
-			if tier >= 3 and lbl_txt == "Step Back":
-				lbl_txt = "Step Back (don't look)"
 			var b := Button.new()
-			b.text = "[%d] %s" % [idx + 1, GameState.key_text(lbl_txt)]
+			b.text = _choice_text(idx)
 			MenuStyle.style_button(b, bool(ch.get("danger", false)))
 			var captured_idx := idx
 			b.pressed.connect(func(): select_log_choice(captured_idx))
@@ -117,9 +117,23 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 	_log_panel.visible = true
 
 
+func _choice_text(idx: int) -> String:
+	var lbl_txt := String(_log_choices[idx]["label"])
+	if ui.psychosis.get_psychosis_tier() >= 3 and lbl_txt == "Step Back":
+		lbl_txt = "Step Back (don't look)"
+	return "[%d] %s" % [idx + 1, GameState.key_text(lbl_txt)]
+
+
+## Rewords the hints, including those of a dialog that is open right now.
 func refresh_hints() -> void:
 	if _log_hint:
 		_log_hint.text = close_hint()
+	if GameState.dialogue_open and _log_tag:
+		_log_tag.text = GameState.key_text(_raw_tag)
+		_log_body.text = GameState.key_text(_raw_body)
+		for idx in range(mini(_choice_btns.size(), _log_choices.size())):
+			if is_instance_valid(_choice_btns[idx]):
+				_choice_btns[idx].text = _choice_text(idx)
 
 
 func close_hint() -> String:
