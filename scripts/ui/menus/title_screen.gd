@@ -15,6 +15,8 @@ var _btn_hard: Button
 var _btn_resume: Button
 var _mutator_btns: Dictionary = {}
 var _mutator_hint_lbl: Label
+var _options_btn: Button
+var _options_box: VBoxContainer
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -37,7 +39,7 @@ func _build_title() -> void:
 	center.add_child(vbox)
 
 	var eye := Label.new()
-	eye.text = "MISKATONIC UNIVERSITY · DEPT. OF GEOLOGY · 1931 · NATIVE v%s" % GameState.VERSION
+	eye.text = "MISKATONIC UNIVERSITY ANTARCTIC EXPEDITION · 1931"
 	eye.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eye.add_theme_font_size_override("font_size", 11)
 	eye.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
@@ -51,20 +53,37 @@ func _build_title() -> void:
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Descend alone past Lake's Camp into cyclopean basalt halls, sunless subterranean seas, and the shattered Violet Rim. Fire your 1931 flash camera, mantle ledges with your ice pick, and survive what stirs in the dark."
+	sub.text = "Lake's party went quiet beyond the mountains. Follow them into the ruins under the ice, learn what they found, and get out warm and sane."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", Color(0.88, 0.85, 0.78, 0.92))
 	vbox.add_child(sub)
 
+	# Seed, difficulty and mutators are tucked away until asked for
+	_options_btn = Button.new()
+	_options_btn.add_theme_font_size_override("font_size", 11)
+	MenuStyle.style_button(_options_btn)
+	_options_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_options_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		_options_box.visible = not _options_box.visible
+		sync_title_controls()
+	)
+	vbox.add_child(_options_btn)
+
+	_options_box = VBoxContainer.new()
+	_options_box.add_theme_constant_override("separation", 10)
+	_options_box.visible = false
+	vbox.add_child(_options_box)
+
 	var seed_row := HBoxContainer.new()
 	seed_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	seed_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(seed_row)
+	_options_box.add_child(seed_row)
 
 	var seed_lbl := Label.new()
-	seed_lbl.text = "EXPEDITION LOG:"
+	seed_lbl.text = "WORLD SEED:"
 	seed_lbl.add_theme_font_size_override("font_size", 12)
 	seed_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	seed_row.add_child(seed_lbl)
@@ -106,10 +125,10 @@ func _build_title() -> void:
 	var diff_row := HBoxContainer.new()
 	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	diff_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(diff_row)
+	_options_box.add_child(diff_row)
 
 	_btn_std = Button.new()
-	_btn_std.text = "EXPEDITION"
+	_btn_std.text = "STANDARD"
 	MenuStyle.style_button(_btn_std)
 	_btn_std.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
@@ -133,10 +152,10 @@ func _build_title() -> void:
 	var mut_row := HBoxContainer.new()
 	mut_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	mut_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(mut_row)
+	_options_box.add_child(mut_row)
 
 	var mut_lbl := Label.new()
-	mut_lbl.text = "MUTATORS:"
+	mut_lbl.text = "HARDER RULES:"
 	mut_lbl.add_theme_font_size_override("font_size", 11)
 	mut_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	mut_row.add_child(mut_lbl)
@@ -164,7 +183,7 @@ func _build_title() -> void:
 	_mutator_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mutator_hint_lbl.add_theme_font_size_override("font_size", 11)
 	_mutator_hint_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.80))
-	vbox.add_child(_mutator_hint_lbl)
+	_options_box.add_child(_mutator_hint_lbl)
 
 	var start_wrap := HBoxContainer.new()
 	start_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -205,6 +224,7 @@ func _build_title() -> void:
 	)
 	start_wrap.add_child(start_btn)
 	_start_btn = start_btn
+	vbox.move_child(start_wrap, sub.get_index() + 1)
 
 	var legend := Label.new()
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -217,8 +237,8 @@ func _build_title() -> void:
 func refresh_hints() -> void:
 	if _legend:
 		_legend.text = ui.focus.hint(
-			"A/D: Run · W/Up: Jump & Mantle · S/SHIFT: Crouch & Slide · SPACE: Dash · X: Pick · V: 1931 Flash Camera\nE: Interact & Workbench · Hold F/C: Aim Flare/Charge · Q: Flask · L: Lamp · R: Radio · TAB: Journal",
-			"D-PAD / LEFT STICK: Choose · A: Select        In play — STICK: Run · D-PAD UP: Jump · LB: Crouch · B: Dash · X: Pick\nA: Interact · Hold RB/RT + RIGHT STICK: Aim Flare/Charge · LT: Flask · Y: Lamp · START: Radio · BACK: Journal")
+			"A/D: Move · W: Jump · E: Use · SPACE: Dash · TAB: Journal, with every control listed inside",
+			"STICK: Move · A: Jump · X: Use · B: Dash · BACK: Journal, with every control listed inside")
 
 
 func is_showing() -> bool:
@@ -252,9 +272,16 @@ func sync_title_controls() -> void:
 			mb.modulate = Color.WHITE if active else Color(0.74, 0.72, 0.68)
 		if active:
 			active_descs.append(String(m_def["desc"]))
+	if _options_btn:
+		var d_name := "Hard" if GameState.difficulty == "hard" else "Standard"
+		var extra := ""
+		var extra_n := GameState.get_active_mutator_labels().size()
+		if extra_n > 0:
+			extra = " · %d harder rule%s" % [extra_n, "" if extra_n == 1 else "s"]
+		_options_btn.text = "  %s EXPEDITION OPTIONS · Seed %s · %s%s  " % ["▲" if _options_box.visible else "▼", GameState.seed_code, d_name, extra]
 	if _mutator_hint_lbl:
 		if active_descs.is_empty():
-			_mutator_hint_lbl.text = "Optional Mutators: Polar Night (0% daylight) · Shattered Mind (35% San) · Resonant Halls (+45% Echo)"
+			_mutator_hint_lbl.text = "Polar Night (0% daylight) · Shattered Mind (35% San) · Resonant Halls (+45% Echo)"
 			_mutator_hint_lbl.add_theme_color_override("font_color", Color(0.80, 0.76, 0.68, 0.72))
 		else:
 			_mutator_hint_lbl.text = "ACTIVE: " + "   |   ".join(active_descs)

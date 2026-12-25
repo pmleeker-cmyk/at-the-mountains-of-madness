@@ -22,6 +22,7 @@ var survival := Survival.new(self)
 func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
+	hud.actors = actors
 	rebuild_all()
 
 
@@ -65,7 +66,7 @@ func start_expedition() -> void:
 	var mut_lbls := GameState.get_active_mutator_labels()
 	var mut_suffix := (" · " + " + ".join(mut_lbls)) if not mut_lbls.is_empty() else ""
 	var dispatch_prefix := "DAILY DISPATCH " if GameState.is_daily_dispatch else "Seed "
-	GameState.toast_requested.emit("%s%s (%s%s) — recover the Ice Pick & watch for dark alcoves." % [dispatch_prefix, GameState.seed_code, d_lbl, mut_suffix], 4.0)
+	GameState.toast_requested.emit("%s%s (%s%s)" % [dispatch_prefix, GameState.seed_code, d_lbl, mut_suffix], 3.0)
 	hud.refresh()
 
 
@@ -134,7 +135,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if GameState.chapter_transition_timer > 0.0:
-		if GameState.chapter_transition_timer < 2.0 and (event.is_action_pressed("interact") or event.is_action_pressed("dash") or event.is_action_pressed("ui_cancel")):
+		if GameState.chapter_transition_timer < 2.0 and (_menu_confirm(event) or event.is_action_pressed("dash") or event.is_action_pressed("ui_cancel")):
 			GameState.chapter_transition_timer = 0.0
 			modals.chapter_card.hide_chapter_card()
 			hud.refresh()
@@ -164,14 +165,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			pz.adjust_x(-1)
 		elif event.is_action_pressed("move_right"):
 			pz.adjust_x(1)
-		elif event.is_action_pressed("jump") or event.is_action_pressed("ui_up"):
-			pz.adjust_y(1)
-		elif event.is_action_pressed("sneak") or event.is_action_pressed("ui_down"):
-			pz.adjust_y(-1)
-		elif event.is_action_pressed("dash"):
-			pz.trigger_aux_action()
-		elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+		elif _menu_confirm(event):
 			pz.submit_attempt()
+		elif _menu_step(event, "jump", "ui_up"):
+			pz.adjust_y(1)
+		elif _menu_step(event, "sneak", "ui_down"):
+			pz.adjust_y(-1)
+		elif _menu_step(event, "dash", ""):
+			pz.trigger_aux_action()
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_5:
 			pz.select_slot(event.keycode - KEY_1)
 		else:
@@ -189,16 +190,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			modals.star_lock.rotate_star_lock_ring(1)
 			get_viewport().set_input_as_handled()
 			return
-		if event.is_action_pressed("jump") or event.is_action_pressed("ui_up"):
+		if _menu_confirm(event):
+			modals.star_lock.engage_star_lock()
+			get_viewport().set_input_as_handled()
+			return
+		if _menu_step(event, "jump", "ui_up"):
 			modals.star_lock.cycle_star_lock_ring(-1)
 			get_viewport().set_input_as_handled()
 			return
-		if event.is_action_pressed("sneak") or event.is_action_pressed("ui_down"):
+		if _menu_step(event, "sneak", "ui_down"):
 			modals.star_lock.cycle_star_lock_ring(1)
-			get_viewport().set_input_as_handled()
-			return
-		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
-			modals.star_lock.engage_star_lock()
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -211,7 +212,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	# Interactive Charcoal Mural Rubbing controls: SPACE/E sweep, 1-5 glyph identification
 	if GameState.mural_rubbing_open:
-		if event.is_action_pressed("dash") or event.is_action_pressed("interact"):
+		if _menu_confirm(event) or _menu_step(event, "dash", ""):
 			modals.rubbing.sweep_mural_charcoal()
 			get_viewport().set_input_as_handled()
 			return
@@ -243,7 +244,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if GameState.dialogue_open:
-		if event.is_action_pressed("interact") or event.is_action_pressed("dash"):
+		if _menu_confirm(event) or _menu_step(event, "dash", ""):
 			if not modals.dialog.has_choices():
 				modals.dialog.close_log()
 				get_viewport().set_input_as_handled()
@@ -315,6 +316,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		var h := GameState.get_nearest_hotspot(2.9)
 		if not h.is_empty():
 			interactions.interact(h)
+
+
+## In a menu the controller's A button always confirms, whatever it does in
+## play (it jumps). On the keyboard the Use key and Enter confirm.
+func _menu_confirm(event: InputEvent) -> bool:
+	if event is InputEventJoypadButton:
+		return event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_A
+	if event is InputEventJoypadMotion:
+		return false
+	return event.is_action_pressed("interact") or event.is_action_pressed("ui_accept")
+
+
+## A keyboard play key that doubles as a menu key (W for up, Space for the
+## extra action), or the menu direction itself. Controller play buttons do not
+## double up, so jumping on A never also moves a dial.
+func _menu_step(event: InputEvent, play_action: String, ui_action: String) -> bool:
+	if ui_action != "" and event.is_action_pressed(ui_action):
+		return true
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return false
+	return event.is_action_pressed(play_action)
 
 
 func _process(delta: float) -> void:

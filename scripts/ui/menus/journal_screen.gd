@@ -385,7 +385,7 @@ func _build_journal() -> void:
 		bind_grid.add_child(cell)
 
 	var stick_note := Label.new()
-	stick_note.text = "Twin-Stick Aiming: Hold [F / RB] Flare or [C / RT] Charge and steer trajectory with Mouse, W/A/S/D, or Gamepad Right Stick."
+	stick_note.text = "Aiming: hold [F / LT] Flare or [C / RT] Charge, steer with Mouse, W/A/S/D or the Right Stick, and release to throw."
 	stick_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stick_note.add_theme_font_size_override("font_size", 11)
 	stick_note.add_theme_color_override("font_color", Color(0.80, 0.77, 0.70, 0.80))
@@ -446,11 +446,15 @@ func _refresh_journal_content() -> void:
 	elif GameState.chapter == 2:
 		obj = "Beacons: %d / 3" % lit_b
 	var pick_lbl := "Tempered Ice Pick" if (GameState.has_pickaxe and GameState.pick_tempered) else ("Ice Pick" if GameState.has_pickaxe else "Fists")
-	_status_label.text = "Heat: %d%%    |    Sanity: %d%%    |    Stealth: %s    |    Surface: %s\nInsight: %d%%    |    Echo: %d%%    |    Battery: %d%%    |    Flashbulbs [V]: %d\nFlares: %d / 5    |    Thermite: %d    |    Flasks: %d    |    Charges: %d\nTool: %s    |    %s    |    Severed: %d    |    Clashes: %d" % [
-		roundi(GameState.heat), roundi(GameState.sanity), stealth_txt, GameState.current_surface.to_upper(),
-		roundi(GameState.insight), roundi(GameState.echo), roundi(GameState.battery), GameState.flashbulbs,
-		GameState.flares, GameState.thermite_flares, GameState.flasks, GameState.charges,
-		pick_lbl, obj, GameState.kills, GameState.creature_clashes,
+	var goal_text := String(GameState.current_objective().get("text", "—"))
+	var pack_parts: Array[String] = ["Flares %d / 5" % GameState.flares, "Flasks %d" % GameState.flasks, "Charges %d" % GameState.charges, "Flashbulbs [V] %d" % GameState.flashbulbs]
+	if GameState.thermite_flares > 0:
+		pack_parts.append("Thermite %d" % GameState.thermite_flares)
+	_status_label.text = "GOAL          %s\n\nYOU            Heat %d%%   ·   Sanity %d%%   ·   Insight %d%%   ·   Lamp %d%%\nPACK          %s\nPROGRESS   %s   ·   Tool: %s   ·   %s" % [
+		goal_text,
+		roundi(GameState.heat), roundi(GameState.sanity), roundi(GameState.insight), roundi(GameState.battery),
+		"   ·   ".join(pack_parts),
+		obj, pick_lbl, stealth_txt.capitalize(),
 	]
 	_status_label.text = GameState.key_text(_status_label.text)
 	var rom := ["I", "II", "III"]

@@ -573,6 +573,7 @@ func spawn_tendril(x: float) -> void:
 	cone.position.y = 0.82
 	root.add_child(cone)
 
+	root.add_child(_danger_mark(0.95))
 	root.position = Vector3(x, 0.0, 0.1)
 	root.scale = Vector3(1.0, 0.08, 1.0)
 	dynamic_root.add_child(root)
@@ -599,7 +600,31 @@ func spawn_icicle(x: float, warn_time: float) -> void:
 
 	root.position = Vector3(x, 6.2, 0.0)
 	dynamic_root.add_child(root)
+	# Where it will land, marked on the floor from the moment it starts to shake
+	var mark := _danger_mark(0.85)
+	mark.top_level = true
+	root.add_child(mark)
+	mark.global_position = Vector3(x, 0.03, 0.15)
 	icicles.append({"node": root, "x": x, "y": 6.2, "vy": 0.0, "warn": warn_time, "falling": false})
+
+
+## A flat glowing red patch on the floor: "stand here and you get hurt".
+func _danger_mark(radius: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = 0.02
+	cm.radial_segments = 14
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.27, 0.10, 0.62)
+	cm.material = mat
+	mi.mesh = cm
+	mi.position.y = 0.03
+	mi.scale.z = 0.6
+	return mi
 
 
 func spawn_snow_footprint(wx: float, wy: float, dir: int) -> void:

@@ -22,6 +22,11 @@ var _stone_normal_tex: ImageTexture
 var _ice_normal_tex: ImageTexture
 
 var _prop_nodes: Dictionary = {}
+## The one colour that means "this will hurt you". Nothing helpful uses it.
+const COL_DANGER := Color(1.0, 0.27, 0.10)
+## Scenery that is not a barrier keeps its front face behind this depth.
+const LANE_BACK_Z := -0.12
+
 var _ice_wall_nodes: Array[Node3D] = []
 var _secret_wall_nodes: Array[Node3D] = []
 var _crevasse_nodes: Array[Node3D] = []
@@ -279,6 +284,7 @@ func rebuild_world() -> void:
 			var min_r: float = 0.62 if key == "sea" else 0.88
 			_apply_surface_grit(inst, use_tex, 0.38, min_r)
 			_zone_root.add_child(inst)
+			_clear_walk_lane(inst)
 
 		# Moody, calibrated architectural pool lights so carved star reliefs & arches read crisply
 		if ztype == "anomaly":
@@ -911,7 +917,9 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			var th := 0.55 + float((i * 3) % 4) * 0.18
 			var tooth := _make_prism(0.24, 0.03, th, 5, Color(0.42, 0.68, 0.82), 0.20, 0.05, Color(0.20, 0.46, 0.60), 0.18, _ice_normal_tex)
 			tooth.rotation_degrees.z = 180.0 + float((i % 3) - 1) * 6.0
-			tooth.position = Vector3(tx, -0.26 - th * 0.45, -0.22 + float(i % 2) * 0.35)
+			# Under a low step the icicles hang behind the walking lane, not in it
+			var tooth_z := -0.22 + float(i % 2) * 0.35 if py >= 1.8 else -0.55 - float(i % 2) * 0.2
+			tooth.position = Vector3(tx, -0.26 - th * 0.45, tooth_z)
 			root.add_child(tooth)
 	elif kind == "stair_step":
 		# Crumbling stepped five-sided basalt masonry treads leading up to upper catwalks
@@ -921,11 +929,13 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			var step_h := py * frac
 			var step_w := w / float(treads) + 0.14
 			var sx := -w * 0.5 + (float(t_i) + 0.5) * (w / float(treads))
-			var blk := _make_box(Vector3(step_w, step_h, 1.44), Color(0.09, 0.11, 0.14), 0.86, 0.12)
-			blk.position = Vector3(sx, -py + step_h * 0.5, -0.08)
+			# The treads stand behind the walking lane: the step is a ledge to jump
+			# onto, not a block, so nothing solid-looking is walked through.
+			var blk := _make_box(Vector3(step_w, step_h, 0.80), Color(0.09, 0.11, 0.14), 0.86, 0.12)
+			blk.position = Vector3(sx, -py + step_h * 0.5, -0.47)
 			root.add_child(blk)
 		var trim := _make_box(Vector3(w + 0.06, 0.07, 0.10), Color(0.58, 0.44, 0.22), 0.40, 0.78, Color(0.72, 0.54, 0.24), 0.45, false)
-		trim.position = Vector3(0.0, -0.04, 0.64)
+		trim.position = Vector3(0.0, -0.04, -0.03)
 		root.add_child(trim)
 	else:
 		# Elevated five-sided basalt catwalk (Ruins, Subterranean Sea, & Chapter III Violet Rim Sky-Bridge)
@@ -1002,10 +1012,28 @@ func _build_low_tunnel(tun: Dictionary) -> Node3D:
 	return root
 
 
+## Pushes back any piece of zone scenery that stands up out of the floor in the
+## plane the player walks in. Only real barriers (ice walls, shut bulkheads)
+## may stand there; a boulder you can walk through reads as a broken wall.
+func _clear_walk_lane(inst: Node3D) -> void:
+	var stack: Array = [inst]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var box: AABB = mi.global_transform * mi.get_aabb()
+		if box.end.z > LANE_BACK_Z and box.position.y < 0.5 and box.end.y > 0.6 and box.size.x < 8.0:
+			mi.global_position.z -= box.end.z - LANE_BACK_Z
+
+
 func _build_windbreak(wx: float) -> Node3D:
 	# Stacked angular dark basalt cairn slabs with a 1931 crimson surveyor's wind pennant
 	var root := Node3D.new()
-	root.position = Vector3(wx, 0.0, -0.85)
+	# Set well back: it is shelter to stand in front of, not something in the way.
+	root.position = Vector3(wx, 0.0, -1.75)
 	var slab1 := _make_prism(0.72, 0.54, 1.65, 5, Color(0.08, 0.10, 0.12), 0.88, 0.05, Color.BLACK, 0.0, _stone_normal_tex)
 	slab1.position = Vector3(0.0, 0.82, 0.0)
 	slab1.rotation_degrees = Vector3(0.0, 18.0, 7.0)
@@ -1018,7 +1046,8 @@ func _build_windbreak(wx: float) -> Node3D:
 	pole.position = Vector3(0.22, 1.18, 0.12)
 	pole.rotation_degrees.z = -6.0
 	root.add_child(pole)
-	var flag := _make_box(Vector3(0.48, 0.22, 0.03), Color(0.76, 0.18, 0.14), 0.90, 0.0, Color(0.82, 0.20, 0.15), 0.55, false)
+	# Pale survey pennant: red is kept for danger
+	var flag := _make_box(Vector3(0.48, 0.22, 0.03), Color(0.74, 0.90, 0.92), 0.90, 0.0, Color(0.61, 0.90, 0.93), 0.45, false)
 	flag.position = Vector3(0.46, 2.15, 0.12)
 	root.add_child(flag)
 	return root
@@ -1040,6 +1069,17 @@ func _build_crevasse(wx: float, width: float) -> Node3D:
 	bridge.position = Vector3(0.0, 0.05, 0.05)
 	bridge.name = "Bridge"
 	root.add_child(bridge)
+	# Danger marking: a glowing red line along each edge, and a red-flagged stake behind each
+	for sgn in [-1.0, 1.0]:
+		var edge := _make_box(Vector3(0.12, 0.05, 2.3), COL_DANGER.darkened(0.3), 0.8, 0.0, COL_DANGER, 0.7, false)
+		edge.position = Vector3(sgn * (width * 0.5 + 0.06), 0.07, 0.1)
+		root.add_child(edge)
+		var stake := _make_prism(0.03, 0.025, 1.25, 5, Color(0.30, 0.22, 0.14), 0.85)
+		stake.position = Vector3(sgn * (width * 0.5 + 0.18), 0.62, -0.75)
+		root.add_child(stake)
+		var warn_flag := _make_box(Vector3(0.40, 0.24, 0.03), COL_DANGER.darkened(0.3), 0.9, 0.0, COL_DANGER, 0.7, false)
+		warn_flag.position = Vector3(sgn * (width * 0.5 + 0.18) + 0.19, 1.12, -0.75)
+		root.add_child(warn_flag)
 	return root
 
 
@@ -1050,9 +1090,14 @@ func _build_steam_vent(wx: float) -> Dictionary:
 	var ring := _make_prism(0.62, 0.46, 0.22, 5, Color(0.09, 0.11, 0.13), 0.86, 0.15, Color.BLACK, 0.0, _stone_normal_tex)
 	ring.position = Vector3(0.0, 0.10, 0.0)
 	root.add_child(ring)
-	var core := _make_prism(0.34, 0.28, 0.08, 5, Color(0.28, 0.72, 0.78), 0.4, 0.0, Color(0.34, 0.82, 0.88), 1.2)
+	var core := _make_prism(0.34, 0.28, 0.08, 5, COL_DANGER.darkened(0.2), 0.4, 0.0, COL_DANGER, 1.6)
 	core.position = Vector3(0.0, 0.18, 0.0)
 	root.add_child(core)
+	# Danger marking: a red patch on the floor as wide as the scalding reach
+	var scorch := _make_prism(1.05, 1.05, 0.03, 10, COL_DANGER.darkened(0.35), 0.8, 0.0, COL_DANGER, 0.7)
+	scorch.position = Vector3(0.0, 0.03, 0.3)
+	scorch.scale.z = 0.62
+	root.add_child(scorch)
 
 	var plume := Node3D.new()
 	plume.position = Vector3(0.0, 0.2, 0.0)
@@ -1077,7 +1122,7 @@ func _build_steam_vent(wx: float) -> Dictionary:
 	root.add_child(plume)
 
 	var vl := OmniLight3D.new()
-	vl.light_color = Color(0.45, 0.88, 0.94)
+	vl.light_color = COL_DANGER
 	vl.light_energy = 0.45
 	vl.omni_range = 5.5
 	vl.position = Vector3(0.0, 1.1, 0.35)
@@ -1283,7 +1328,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 					plume.scale = Vector3(1.0 * jitter, 1.0, 1.0 * jitter)
 					plume.position.y = 0.18
 					plume.rotation.y = _fx_time * 3.2
-					vl.light_color = Color(0.55, 0.95, 1.0)
+					vl.light_color = Color(1.0, 0.55, 0.35)
 					vl.light_energy = 4.2 + sin(_fx_time * 24.0) * 0.5
 				elif bool(sv["telegraph"]):
 					plume.visible = true
@@ -1295,7 +1340,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 					vl.light_energy = 1.8 + sin(_fx_time * 20.0) * 0.4
 				else:
 					plume.visible = false
-					vl.light_color = Color(0.32, 0.78, 0.84)
+					vl.light_color = COL_DANGER
 					vl.light_energy = 0.45
 
 	# Sync sliding Five-Sided Basalt Portcullis Bulkheads
