@@ -36,11 +36,12 @@ jobs:
           unzip -q /tmp/godot.zip -d "$HOME/.local/godot"
           chmod +x "$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
 
-      - name: Import project resources and run headless verification suite
+      - name: Import project resources, run headless verification suite and playthrough suite
         run: |
           GODOT="$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
           "$GODOT" --headless --path . --import --quit
           "$GODOT" --headless --path . res://tests/test_runner.tscn
+          "$GODOT" --headless --path . res://tests/playthrough_runner.tscn
 
       - name: Verify Linux AppDir & macOS DMG packaging scripts
         run: |
