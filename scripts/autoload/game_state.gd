@@ -10,7 +10,7 @@ signal chapter_entered(chapter_num: int)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 
-const VERSION := "3.4.0"
+const VERSION := "3.5.0"
 const ZONE_LEN := 16.0
 const ENDINGS_TOTAL := 5
 
@@ -94,6 +94,8 @@ var crevasses: Array = []
 var windbreaks: Array = []
 var steam_vents: Array = []
 var bulkheads: Array = []
+var platforms: Array = []
+var low_tunnels: Array = []
 
 # Katabatic polar gale weather system (outdoor zones)
 var gust_state: String = "calm" # "calm", "warn", "active"
@@ -105,13 +107,31 @@ var radio_freqs := {"ship": 94.2, "lake": 99.8, "abyss": 104.6}
 var radio_used := {"ship": false, "lake": false, "abyss": false}
 var sonar_ping_timer: float = 0.0
 
-# Solo Professor Dyer kinetic movement & combat state
+# Solo Professor Dyer kinetic movement, multi-tier platforming, mantling & aimed tools
 var player_x: float = 6.2
 var player_y: float = 0.0
 var player_vx: float = 0.0
 var player_vy: float = 0.0
 var player_dir: int = 1
 var player_grounded: bool = true
+var active_platform_id: String = ""
+var drop_through_timer: float = 0.0
+var drop_through_from_y: float = 0.0
+var crouch_tap_timer: float = 0.0
+var mantle_timer: float = 0.0
+var mantle_dur: float = 0.28
+var mantle_start_x: float = 0.0
+var mantle_start_y: float = 0.0
+var mantle_target_x: float = 0.0
+var mantle_target_y: float = 0.0
+var mantle_ledge_x: float = 0.0
+var mantles_performed: int = 0
+var in_low_tunnel: bool = false
+var aim_active: bool = false
+var aim_kind: String = ""
+var aim_vx: float = 10.5
+var aim_vy: float = 6.2
+var aim_hold_time: float = 0.0
 var coyote_timer: float = 0.0
 var jump_buffer: float = 0.0
 var slide_timer: float = 0.0
@@ -188,6 +208,7 @@ var dialogue_open: bool = false
 var radio_open: bool = false
 var journal_open: bool = false
 var mural_rubbing_open: bool = false
+var star_lock_open: bool = false
 
 
 func _ready() -> void:
@@ -201,7 +222,7 @@ func get_difficulty() -> Dictionary:
 
 
 func is_menu_paused() -> bool:
-	return dialogue_open or radio_open or journal_open or mural_rubbing_open or chapter_transition_timer > 0.0
+	return dialogue_open or radio_open or journal_open or mural_rubbing_open or star_lock_open or chapter_transition_timer > 0.0
 
 
 static func normalize_seed(raw: String) -> String:
@@ -263,7 +284,7 @@ func get_nearest_hotspot(max_dist: float = 2.8) -> Dictionary:
 	var best_d := max_dist
 	for h in hotspots:
 		var kind: String = h.get("kind", "")
-		if (kind == "flask" or kind == "charge") and crates_looted.has(h["id"]):
+		if kind in ["flask", "charge", "upper_flare", "upper_charge", "elder_tablet"] and crates_looted.has(h["id"]):
 			continue
 		if kind == "beacon":
 			var b_idx: int = h["beacon_idx"]
@@ -275,7 +296,12 @@ func get_nearest_hotspot(max_dist: float = 2.8) -> Dictionary:
 				var bh: Dictionary = bulkheads[bh_idx]
 				if bool(bh["closed"]) or bool(bh["broken"]):
 					continue
-		var d: float = absf(player_x - float(h["x"]))
+		var hy: float = float(h.get("y", 0.0))
+		if absf(player_y - hy) > 1.35:
+			continue
+		var dx: float = player_x - float(h["x"])
+		var dy: float = (player_y - hy) * 0.85
+		var d: float = sqrt(dx * dx + dy * dy)
 		if d < best_d:
 			best_d = d
 			best = h
@@ -336,6 +362,8 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	windbreaks.clear()
 	steam_vents.clear()
 	bulkheads.clear()
+	platforms.clear()
+	low_tunnels.clear()
 	ruins_start_x = -1.0
 
 	var lore_deck := MURAL_POOL.duplicate()
@@ -383,9 +411,42 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 		if is_indoor and ztype != "gate":
 			alcoves.append({"x": x + 3.2, "w": 2.8})
 			if indoor_idx == 0:
-				hotspots.append({"id": "pickup_charge", "kind": "charge", "label": "Blasting Charge", "x": x + 13.0})
+				hotspots.append({"id": "pickup_charge", "kind": "charge", "label": "Blasting Charge", "x": x + 13.0, "y": 0.0})
+				# Multi-tier Bypass 1 (Ruins): crumbling five-sided stair + elevated basalt catwalk over steam vent & Shoggoth
+				platforms.append({"id": "plat_ruins_stair_0", "x0": x + 1.4, "x1": x + 3.8, "y": 1.22, "kind": "stair_step", "one_way": true})
+				platforms.append({"id": "plat_ruins_catwalk_0", "x0": x + 3.5, "x1": x + 12.2, "y": 2.38, "kind": "basalt_catwalk", "one_way": true})
+				hotspots.append({
+					"id": "upper_ruins_charge",
+					"kind": "upper_charge",
+					"label": "Upper Gallery Blasting Kit",
+					"x": x + 9.6,
+					"y": 2.38,
+				})
 			elif indoor_idx == 1:
-				hotspots.append({"id": "pickup_flask", "kind": "flask", "label": "Kerosene Flask", "x": x + 6.0})
+				hotspots.append({"id": "pickup_flask", "kind": "flask", "label": "Kerosene Flask", "x": x + 6.0, "y": 0.0})
+				# Multi-tier Bypass 2 (Ruins): Ice-Pick mantle basalt overpass stopping before the glacial ice wall
+				platforms.append({"id": "plat_ruins_catwalk_1", "x0": x + 2.6, "x1": x + 9.6, "y": 2.25, "kind": "basalt_catwalk", "one_way": true})
+			elif indoor_idx == 2:
+				# Multi-tier Bypass 3 (Ruins Elder Thing hall): sunken crawl/slide arch tunnel + upper five-sided gallery catwalk
+				low_tunnels.append({
+					"id": "tunnel_ruins_0",
+					"x0": x + 4.2,
+					"x1": x + 7.1,
+					"clearance": 1.15,
+					"top_y": 2.32,
+					"kind": "basalt_arch",
+				})
+				platforms.append({"id": "plat_ruins_stair_2", "x0": x + 1.4, "x1": x + 3.9, "y": 1.22, "kind": "stair_step", "one_way": true})
+				platforms.append({"id": "plat_ruins_catwalk_2", "x0": x + 3.8, "x1": x + 12.2, "y": 2.32, "kind": "basalt_catwalk", "one_way": true})
+				hotspots.append({
+					"id": "tablet_ruins_upper",
+					"kind": "elder_tablet",
+					"label": "Star-Etched Basalt Tablet",
+					"title": "CHRONICLE OF THE UPPER VAULTS",
+					"text": "Incised star-diagrams record how the Old Ones built elevated five-sided galleries above the shoggoth hauling-pits—and carved low maintenance culverts beneath their sentry arches.",
+					"x": x + 9.8,
+					"y": 2.32,
+				})
 			# Rhythmic geothermal steam fissure (warms when dormant; sears player or stuns Shoggoth when erupting)
 			if indoor_idx < 3:
 				steam_vents.append({
@@ -417,6 +478,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 					"bulkhead_idx": bh_idx,
 					"label": "Drop Basalt Bulkhead",
 					"x": lv_x,
+					"y": 0.0,
 				})
 			indoor_idx += 1
 
@@ -424,20 +486,39 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 			"camp":
 				z["label"] = "LAKE'S CAMP"
 				stove_x = x + 4.6
-				hotspots.append({"id": "stove", "kind": "stove", "label": "Camp Stove & Tent", "x": stove_x})
-				hotspots.append({"id": "crate_camp", "kind": "crate", "label": "Supply Crate", "x": x + 11.2})
+				hotspots.append({"id": "stove", "kind": "stove", "label": "Camp Stove & Tent", "x": stove_x, "y": 0.0})
+				hotspots.append({"id": "crate_camp", "kind": "crate", "label": "Supply Crate", "x": x + 11.2, "y": 0.0})
 			"ridge":
 				z["label"] = "GLACIAL RIDGE"
-				hotspots.append({"id": "crate_ridge", "kind": "crate", "label": "Frozen Cache", "x": cx + (rng.randf() - 0.5) * 2.4})
+				hotspots.append({"id": "crate_ridge", "kind": "crate", "label": "Frozen Cache", "x": cx + (rng.randf() - 0.5) * 2.4, "y": 0.0})
+				# Outdoor Glacial Ice Shelf bypass arching across the crevasse
+				platforms.append({"id": "plat_glacier_step", "x0": x + 3.8, "x1": x + 6.2, "y": 1.22, "kind": "ice_shelf", "one_way": true})
+				platforms.append({"id": "plat_glacier_shelf", "x0": x + 5.8, "x1": x + 13.8, "y": 2.30, "kind": "ice_shelf", "one_way": true})
+				hotspots.append({
+					"id": "upper_glacier_flares",
+					"kind": "upper_flare",
+					"label": "High Ridge Flare Tin",
+					"x": x + 10.4,
+					"y": 2.30,
+				})
 			"wreck":
 				z["label"] = "WRECKED SLED"
-				hotspots.append({"id": "sled", "kind": "sled", "label": "Wrecked Sled (Ice Pick)", "x": cx})
+				hotspots.append({"id": "sled", "kind": "sled", "label": "Wrecked Sled (Ice Pick)", "x": cx, "y": 0.0})
 			"specimen":
 				z["label"] = "SPECIMEN TARP"
-				hotspots.append({"id": "specimen", "kind": "specimen", "label": "Elder Thing Specimen", "x": cx})
+				hotspots.append({"id": "specimen", "kind": "specimen", "label": "Elder Thing Specimen", "x": cx, "y": 0.0})
+				# Ice-Pick Mantle Glacial Ledge (y=2.20 requires Ice-Pick Ledge Mantle from ground)
+				platforms.append({"id": "plat_specimen_ledge", "x0": x + 4.4, "x1": x + 11.6, "y": 2.20, "kind": "ice_shelf", "one_way": true})
+				hotspots.append({
+					"id": "upper_specimen_flares",
+					"kind": "upper_flare",
+					"label": "Surveyor Ice-Shelf Flares",
+					"x": x + 9.4,
+					"y": 2.20,
+				})
 			"anomaly":
 				z["label"] = "MAGNETIC ANOMALY"
-				hotspots.append({"id": "crate_anom", "kind": "crate", "label": "Dropped Pack", "x": cx})
+				hotspots.append({"id": "crate_anom", "kind": "crate", "label": "Dropped Pack", "x": cx, "y": 0.0})
 			"mural":
 				mural_count += 1
 				var arch: Dictionary = arch_deck[(mural_count - 1) % arch_deck.size()]
@@ -453,11 +534,12 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 					"label": "Mural %d: %s" % [mural_count, lore["title"]],
 					"lore": lore,
 					"x": cx,
+					"y": 0.0,
 				})
 			"gate":
 				z["label"] = "OBSIDIAN GATE"
 				gate_x = x + 11.2
-				hotspots.append({"id": "gate", "kind": "gate", "label": "Five-Pointed Gate", "x": gate_x})
+				hotspots.append({"id": "gate", "kind": "gate", "label": "Five-Pointed Gate", "x": gate_x, "y": 0.0})
 
 		zones.append(z)
 		x += ZONE_LEN
@@ -478,6 +560,18 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	player_vy = 0.0
 	player_dir = 1
 	player_grounded = true
+	active_platform_id = ""
+	drop_through_timer = 0.0
+	drop_through_from_y = 0.0
+	crouch_tap_timer = 0.0
+	mantle_timer = 0.0
+	mantles_performed = 0
+	in_low_tunnel = false
+	aim_active = false
+	aim_kind = ""
+	aim_vx = 10.5
+	aim_vy = 6.2
+	aim_hold_time = 0.0
 	coyote_timer = 0.0
 	jump_buffer = 0.0
 	slide_timer = 0.0
@@ -549,6 +643,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	radio_open = false
 	journal_open = false
 	mural_rubbing_open = false
+	star_lock_open = false
 	run_start_msec = Time.get_ticks_msec()
 
 	state_changed.emit()
@@ -560,6 +655,9 @@ func enter_subterranean_sea() -> void:
 	escape_mode = ""
 	gate_opened = false
 	mural_rubbing_open = false
+	star_lock_open = false
+	aim_active = false
+	aim_kind = ""
 	chapter_transition_timer = 2.6
 
 	zones = [
@@ -592,10 +690,31 @@ func enter_subterranean_sea() -> void:
 		{"x": ZONE_LEN * 2.0 + 6.6, "lit": false},
 		{"x": ZONE_LEN * 3.0 + 12.0, "lit": false},
 	]
+	# Chapter II Multi-tier Walkable Platforms & Low Slide Arch (3 High/Low tactical bypass routes)
+	platforms = [
+		{"id": "plat_sea_stair_0", "x0": ZONE_LEN + 1.2, "x1": ZONE_LEN + 3.8, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_sea_catwalk_0", "x0": ZONE_LEN + 3.5, "x1": ZONE_LEN + 10.4, "y": 2.35, "kind": "sea_catwalk", "one_way": true},
+		{"id": "plat_sea_viaduct_1", "x0": ZONE_LEN * 2.0 + 3.6, "x1": ZONE_LEN * 2.0 + 11.8, "y": 2.30, "kind": "sea_catwalk", "one_way": true},
+		{"id": "plat_sea_sentinel_2", "x0": ZONE_LEN * 3.0 + 2.6, "x1": ZONE_LEN * 3.0 + 10.2, "y": 2.25, "kind": "sea_catwalk", "one_way": true},
+	]
+	low_tunnels = [
+		{"id": "tunnel_sea_0", "x0": ZONE_LEN * 2.0 + 7.8, "x1": ZONE_LEN * 2.0 + 10.4, "clearance": 1.15, "top_y": 2.30, "kind": "sea_arch"},
+	]
 	hotspots = [
-		{"id": "crate_sea", "kind": "crate", "label": "Miskatonic Drop Kit", "x": 9.2},
-		{"id": "pickup_sea_flask", "kind": "flask", "label": "Kerosene Flask", "x": ZONE_LEN * 2.0 + 2.6},
-		{"id": "lever_sea_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Abyssal Bulkhead", "x": ZONE_LEN * 2.0 + 13.3},
+		{"id": "crate_sea", "kind": "crate", "label": "Miskatonic Drop Kit", "x": 9.2, "y": 0.0},
+		{"id": "pickup_sea_flask", "kind": "flask", "label": "Kerosene Flask", "x": ZONE_LEN * 2.0 + 2.6, "y": 0.0},
+		{"id": "lever_sea_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Abyssal Bulkhead", "x": ZONE_LEN * 2.0 + 13.3, "y": 0.0},
+		{"id": "upper_sea_cache", "kind": "upper_charge", "label": "Elevated Causeway Cache", "x": ZONE_LEN + 7.2, "y": 2.35},
+		{
+			"id": "tablet_sea_upper",
+			"kind": "elder_tablet",
+			"label": "Abyssal Star-Chart Tablet",
+			"title": "CHARTS OF THE SUNLESS TIDE",
+			"text": "Phosphorescent inlays map currents flowing beneath the continental ice cap toward an older abyssal trench where the first beacons were kindled.",
+			"x": ZONE_LEN * 2.0 + 8.8,
+			"y": 2.30,
+		},
+		{"id": "upper_sea_flares", "kind": "upper_flare", "label": "Sentinel Flare Bundle", "x": ZONE_LEN * 3.0 + 6.4, "y": 2.25},
 	]
 	for i in range(beacons.size()):
 		hotspots.append({
@@ -604,6 +723,7 @@ func enter_subterranean_sea() -> void:
 			"beacon_idx": i,
 			"label": "Light Elder Beacon %d" % (i + 1),
 			"x": beacons[i]["x"],
+			"y": 0.0,
 		})
 
 	player_x = 4.0
@@ -612,6 +732,11 @@ func enter_subterranean_sea() -> void:
 	player_vy = 0.0
 	player_dir = 1
 	player_grounded = true
+	active_platform_id = ""
+	drop_through_timer = 0.0
+	drop_through_from_y = 0.0
+	mantle_timer = 0.0
+	in_low_tunnel = false
 	slide_timer = 0.0
 	air_dash_used = false
 	gust_state = "calm"
@@ -629,6 +754,7 @@ func enter_subterranean_sea() -> void:
 	sanity = maxf(sanity, 58.0)
 	battery = maxf(battery, 50.0)
 	flares = maxi(flares, 2)
+	has_pickaxe = true
 
 	add_journal_note(
 		"chapter_2_sea",
@@ -666,7 +792,7 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	heat = maxf(0.0, heat - h_loss * dmg_mul)
 	sanity = maxf(0.0, sanity - s_loss * dmg_mul)
 	AudioEngine.play_sfx("damage")
-	float_text_requested.emit(player_x, 2.2, msg, Color(0.95, 0.41, 0.33))
+	float_text_requested.emit(player_x, player_y + 2.2, msg, Color(0.95, 0.41, 0.33))
 	state_changed.emit()
 	if heat <= 0.0:
 		trigger_ending("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.")
@@ -702,11 +828,13 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 		return
 	ended = true
 	escape_active = false
+	aim_active = false
 	chapter_transition_timer = 0.0
 	dialogue_open = false
 	radio_open = false
 	journal_open = false
 	mural_rubbing_open = false
+	star_lock_open = false
 	clear_saved_run()
 	record_ending(kind)
 	ending_triggered.emit(kind, title, body)
@@ -788,6 +916,7 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"difficulty": difficulty,
 		"chapter": chapter,
 		"player_x": player_x,
+		"player_y": player_y,
 		"player_dir": player_dir,
 		"heat": heat,
 		"sanity": sanity,
@@ -811,6 +940,7 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"radio_used": radio_used,
 		"kills": kills,
 		"bulkheads_sealed": bulkheads_sealed,
+		"mantles_performed": mantles_performed,
 		"shoggoth_x": shoggoth_x,
 		"ice_wall_count": ice_walls.size(),
 		"beacons_lit": beacons_lit,
@@ -847,10 +977,13 @@ func load_saved_run() -> bool:
 
 	player_x = clampf(float(d.get("player_x", player_x)), 1.5, world_len - 1.5)
 	player_dir = int(d.get("player_dir", 1))
-	player_y = 0.0
+	player_y = maxf(0.0, float(d.get("player_y", 0.0)))
 	player_vx = 0.0
 	player_vy = 0.0
 	player_grounded = true
+	mantle_timer = 0.0
+	drop_through_timer = 0.0
+	aim_active = false
 	slide_timer = 0.0
 	air_dash_used = false
 	heat = clampf(float(d.get("heat", 100.0)), 1.0, 100.0)
@@ -882,6 +1015,7 @@ func load_saved_run() -> bool:
 		radio_used[rk] = bool(ru.get(rk, false))
 	kills = int(d.get("kills", 0))
 	bulkheads_sealed = int(d.get("bulkheads_sealed", 0))
+	mantles_performed = int(d.get("mantles_performed", 0))
 	shoggoth_x = clampf(float(d.get("shoggoth_x", shoggoth_x)), 2.5, world_len - 2.5)
 	shoggoth_state = "STALK"
 	shoggoth_windup = 0.0
@@ -910,6 +1044,7 @@ func load_saved_run() -> bool:
 	radio_open = false
 	journal_open = false
 	mural_rubbing_open = false
+	star_lock_open = false
 	state_changed.emit()
 	return true
 

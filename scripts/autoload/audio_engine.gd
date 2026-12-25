@@ -277,6 +277,19 @@ func _synthesize_bank() -> void:
 	_sfx_streams["lamp_off"] = _make_wav(_gen_tone(0.07, 300.0, 210.0, "square", 0.22))
 	_sfx_streams["beacon"] = _make_wav(_gen_tone(0.55, 320.0, 640.0, "sine", 0.46))
 
+	var hook := _gen_tone(0.09, 2150.0, 880.0, "tri", 0.42)
+	_mix_into(hook, _gen_tone(0.11, 420.0, 180.0, "saw", 0.30))
+	_mix_into(hook, _gen_filtered_noise(0.07, 0.55, 0.26, true))
+	_sfx_streams["pick_hook"] = _make_wav(hook)
+
+	var dturn := _gen_tone(0.11, 165.0, 92.0, "tri", 0.38)
+	_mix_into(dturn, _gen_tone(0.04, 780.0, 520.0, "square", 0.16), 0.02)
+	_sfx_streams["dial_turn"] = _make_wav(dturn)
+
+	var dlock := _gen_tone(0.24, 190.0, 380.0, "sine", 0.42)
+	_mix_into(dlock, _gen_tone(0.18, 95.0, 62.0, "tri", 0.36))
+	_sfx_streams["dial_lock"] = _make_wav(dlock)
+
 	var chord := PackedFloat32Array()
 	chord.resize(int(2.1 * SAMPLE_RATE))
 	_mix_into(chord, _gen_tone(2.0, 146.8, 138.6, "sine", 0.32), 0.0)

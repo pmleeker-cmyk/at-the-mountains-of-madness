@@ -5,6 +5,7 @@ var camera: Camera3D
 var dyer_root: Node3D
 var dyer_mesh: Node3D
 var dyer_lamp: SpotLight3D
+var dyer_lamp_cone: MeshInstance3D
 var dyer_halo: OmniLight3D
 var dyer_belt_lantern: OmniLight3D
 
@@ -23,6 +24,12 @@ var tendrils: Array[Dictionary] = []
 var icicles: Array[Dictionary] = []
 var debris_chunks: Array[Dictionary] = []
 var echo_rings: Array[Dictionary] = []
+var snow_footprints: Array[Dictionary] = []
+var scorch_marks: Array[Dictionary] = []
+var shoggoth_trails: Array[Dictionary] = []
+
+var shoggoth_eye_yaw: float = 0.0
+var shoggoth_eye_pitch: float = 0.0
 
 var _time: float = 0.0
 var _walk_cycle: float = 0.0
@@ -33,7 +40,11 @@ var _cam_fov: float = 38.0
 var _cam_roll: float = 0.0
 var _cloth_normal_tex: ImageTexture
 var _slime_normal_tex: ImageTexture
+var _lamp_cone_mat: ShaderMaterial
 var _dyer_joints: Dictionary = {}
+var _shoggoth_joints: Dictionary = {}
+var _foot_step_side: int = 1
+var _last_shog_trail_x: float = -999.0
 
 
 func _ready() -> void:
@@ -61,6 +72,12 @@ func _collect_joints(node: Node, out: Dictionary) -> void:
 		out[node.name] = node
 	for child in node.get_children():
 		_collect_joints(child, out)
+
+
+func is_ice_pick_visible() -> bool:
+	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
+		return (_dyer_joints["Rig_IcePick"] as Node3D).visible
+	return false
 
 
 func _build_actor_normals() -> void:
@@ -129,6 +146,8 @@ func _build_dyer() -> void:
 	_apply_actor_grit(dyer_mesh, _cloth_normal_tex, 2.0, 0.88, 0.14)
 	_dyer_joints.clear()
 	_collect_joints(dyer_mesh, _dyer_joints)
+	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
+		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe
 	dyer_root.add_child(dyer_mesh)
 
 	# Tight, piercing 1931 carbide headlamp beam for brutal chiaroscuro contrast
@@ -142,6 +161,44 @@ func _build_dyer() -> void:
 	dyer_lamp.position = Vector3(0.25, 1.56, 0.15)
 	dyer_lamp.rotation_degrees = Vector3(-6.0, -90.0, 0.0)
 	dyer_root.add_child(dyer_lamp)
+
+	# Soft volumetric carbide headlamp cone mesh (Fresnel + longitudinal fade prevents Sobel outline artifacts)
+	dyer_lamp_cone = MeshInstance3D.new()
+	dyer_lamp_cone.name = "VolumetricHeadlampCone"
+	var cone_mesh := CylinderMesh.new()
+	var cone_len := 8.8
+	cone_mesh.top_radius = 0.085
+	cone_mesh.bottom_radius = 2.38
+	cone_mesh.height = cone_len
+	cone_mesh.radial_segments = 20
+	cone_mesh.rings = 4
+	cone_mesh.cap_top = false
+	cone_mesh.cap_bottom = false
+
+	var vshader := Shader.new()
+	vshader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never;
+uniform vec4 beam_color : source_color = vec4(0.78, 0.91, 1.0, 1.0);
+uniform float beam_energy : hint_range(0.0, 1.0) = 0.265;
+void fragment() {
+	float rim = pow(max(0.0, dot(NORMAL, VIEW)), 2.15);
+	float near_fade = smoothstep(0.0, 0.07, UV.y);
+	float far_fade = pow(max(0.0, 1.0 - UV.y), 1.95);
+	float dust = 0.90 + 0.10 * sin(UV.y * 24.0 - TIME * 2.2 + UV.x * 6.28318);
+	float alpha = clamp(beam_energy * rim * near_fade * far_fade * dust, 0.0, 1.0);
+	ALBEDO = beam_color.rgb;
+	ALPHA = alpha;
+}
+"""
+	_lamp_cone_mat = ShaderMaterial.new()
+	_lamp_cone_mat.shader = vshader
+	cone_mesh.material = _lamp_cone_mat
+	dyer_lamp_cone.mesh = cone_mesh
+	dyer_lamp_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dyer_lamp_cone.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	dyer_lamp_cone.position = Vector3(0.0, 0.0, -cone_len * 0.5 - 0.10)
+	dyer_lamp.add_child(dyer_lamp_cone)
 
 	# Subtle cool rim fill so Dyer's silhouette reads cleanly against dark stone
 	dyer_halo = OmniLight3D.new()
@@ -166,8 +223,10 @@ func _build_shoggoth() -> void:
 	add_child(shoggoth_root)
 
 	shoggoth_mesh = _load_glb("res://assets/models/creature_shoggoth.glb")
-	shoggoth_mesh.scale = Vector3(1.12, 1.12, 1.12)
-	_apply_actor_grit(shoggoth_mesh, _slime_normal_tex, 1.4, 0.26, 0.42)
+	shoggoth_mesh.scale = Vector3(1.06, 0.78, 1.06)
+	_apply_actor_grit(shoggoth_mesh, _slime_normal_tex, 1.4, 0.22, 0.46)
+	_shoggoth_joints.clear()
+	_collect_joints(shoggoth_mesh, _shoggoth_joints)
 	shoggoth_root.add_child(shoggoth_mesh)
 
 	shoggoth_glow = OmniLight3D.new()
@@ -208,6 +267,10 @@ func rebuild_creatures() -> void:
 	icicles.clear()
 	debris_chunks.clear()
 	echo_rings.clear()
+	snow_footprints.clear()
+	scorch_marks.clear()
+	shoggoth_trails.clear()
+	_last_shog_trail_x = -999.0
 
 	var rng := GameState.make_rng(GameState.seed_code + "-CR-%d" % GameState.chapter)
 
@@ -282,7 +345,7 @@ func _spawn_elder_thing(x: float, min_x: float, max_x: float) -> void:
 	}
 
 
-func spawn_flare(x: float, dir: int) -> void:
+func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = NAN, start_y: float = NAN) -> void:
 	var root := Node3D.new()
 	var stick := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -307,22 +370,27 @@ func spawn_flare(x: float, dir: int) -> void:
 	light.shadow_enabled = true
 	root.add_child(light)
 
-	root.position = Vector3(x, 1.35, 0.25)
+	var sy := (GameState.player_y + 1.35) if is_nan(start_y) else start_y
+	var vx := (float(dir) * 11.2) if is_nan(custom_vx) else custom_vx
+	var vy := 5.2 if is_nan(custom_vy) else custom_vy
+
+	root.position = Vector3(x, sy, 0.25)
 	dynamic_root.add_child(root)
 	flares.append({
 		"node": root,
 		"light": light,
 		"x": x,
-		"y": 1.35,
-		"vx": float(dir) * 11.2,
-		"vy": 5.2,
+		"y": sy,
+		"vx": vx,
+		"vy": vy,
 		"timer": 8.5,
 		"stuck": false,
+		"scorched": false,
 		"lured_noticed": false,
 	})
 
 
-func spawn_charge(x: float) -> void:
+func spawn_charge(x: float, custom_vx: float = 0.0, custom_vy: float = 0.0, start_y: float = NAN) -> void:
 	var root := Node3D.new()
 	var box := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -342,9 +410,21 @@ func spawn_charge(x: float) -> void:
 	light.omni_range = 6.0
 	root.add_child(light)
 
-	root.position = Vector3(x, 0.14, 0.2)
+	var ballistic := absf(custom_vx) > 0.05 or absf(custom_vy) > 0.05
+	var sy := ((GameState.player_y + 1.25) if ballistic else (GameState.player_y + 0.14)) if is_nan(start_y) else start_y
+
+	root.position = Vector3(x, sy, 0.2)
 	dynamic_root.add_child(root)
-	charges.append({"node": root, "light": light, "x": x, "timer": 1.45})
+	charges.append({
+		"node": root,
+		"light": light,
+		"x": x,
+		"y": sy,
+		"vx": custom_vx,
+		"vy": custom_vy,
+		"stuck": not ballistic,
+		"timer": 1.65 if ballistic else 1.45,
+	})
 
 
 func spawn_tendril(x: float) -> void:
@@ -398,6 +478,140 @@ func spawn_icicle(x: float, warn_time: float) -> void:
 	icicles.append({"node": root, "x": x, "y": 6.2, "vy": 0.0, "warn": warn_time, "falling": false})
 
 
+func spawn_snow_footprint(wx: float, wy: float, dir: int) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	if snow_footprints.size() > 0:
+		var last: Dictionary = snow_footprints[snow_footprints.size() - 1]
+		if absf(float(last["x"]) - wx) < 0.34 and absf(float(last["y"]) - wy) < 0.20:
+			return
+	_foot_step_side = -_foot_step_side
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.30, 0.024, 0.14)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.11, 0.16, 0.23, 0.74)
+	mat.roughness = 0.96
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.material = mat
+	mi.mesh = bm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(wx, wy + 0.014, 0.15 + float(_foot_step_side) * 0.075)
+	mi.rotation_degrees.y = 4.0 * float(_foot_step_side * dir)
+	dynamic_root.add_child(mi)
+	snow_footprints.append({"node": mi, "x": wx, "y": wy})
+	if snow_footprints.size() > 96:
+		var oldest: Dictionary = snow_footprints.pop_front()
+		if is_instance_valid(oldest["node"]):
+			(oldest["node"] as Node3D).queue_free()
+
+
+func spawn_scorch_mark(wx: float, wy: float, radius: float = 0.72) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	var root := Node3D.new()
+	root.position = Vector3(wx, wy + 0.018, 0.20)
+
+	var soot := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius * 1.08
+	cm.height = 0.018
+	cm.radial_segments = 10
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.015, 0.014, 0.016, 0.88)
+	smat.roughness = 0.96
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cm.material = smat
+	soot.mesh = cm
+	soot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(soot)
+
+	var ember := MeshInstance3D.new()
+	var ecm := CylinderMesh.new()
+	ecm.top_radius = radius * 0.36
+	ecm.bottom_radius = radius * 0.42
+	ecm.height = 0.022
+	ecm.radial_segments = 8
+	var emat := StandardMaterial3D.new()
+	emat.albedo_color = Color(0.45, 0.10, 0.06, 0.82)
+	emat.emission_enabled = true
+	emat.emission = Color(0.95, 0.26, 0.12)
+	emat.emission_energy_multiplier = 1.85
+	emat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ecm.material = emat
+	ember.mesh = ecm
+	ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ember)
+
+	dynamic_root.add_child(root)
+	scorch_marks.append({"node": root, "ember_mat": emat, "x": wx, "y": wy, "cool": 12.0})
+	if scorch_marks.size() > 48:
+		var old_s: Dictionary = scorch_marks.pop_front()
+		if is_instance_valid(old_s["node"]):
+			(old_s["node"] as Node3D).queue_free()
+
+
+func spawn_shoggoth_trail(wx: float, wy: float = 0.0) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	if absf(wx - _last_shog_trail_x) < 0.52:
+		return
+	_last_shog_trail_x = wx
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	var rad := randf_range(0.46, 0.74)
+	cm.top_radius = rad * 0.88
+	cm.bottom_radius = rad
+	cm.height = 0.032
+	cm.radial_segments = 7
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.012, 0.010, 0.016, 0.88)
+	mat.roughness = 0.12
+	mat.metallic = 0.10
+	mat.emission_enabled = true
+	mat.emission = Color(0.38, 0.05, 0.04)
+	mat.emission_energy_multiplier = 0.35
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cm.material = mat
+	mi.mesh = cm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(wx + randf_range(-0.14, 0.14), wy + 0.016, 0.05 + randf_range(-0.12, 0.14))
+	mi.scale = Vector3(1.25, 1.0, 0.82)
+	mi.rotation_degrees.y = randf_range(0.0, 360.0)
+	dynamic_root.add_child(mi)
+	shoggoth_trails.append({"node": mi, "mat": mat, "x": wx, "life": 4.8, "max_life": 4.8})
+	if shoggoth_trails.size() > 36:
+		var old_t: Dictionary = shoggoth_trails.pop_front()
+		if is_instance_valid(old_t["node"]):
+			(old_t["node"] as Node3D).queue_free()
+
+
+func spawn_mantle_sparks(wx: float, wy: float) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	for _i in range(7):
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.07, 0.035, 0.035)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.82, 0.42)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.72, 0.28)
+		mat.emission_energy_multiplier = 4.2
+		bm.material = mat
+		mi.mesh = bm
+		mi.position = Vector3(wx, wy + 0.06, 0.32)
+		dynamic_root.add_child(mi)
+		debris_chunks.append({
+			"node": mi,
+			"vel": Vector3(randf_range(-3.2, 3.2), randf_range(2.2, 5.4), randf_range(-1.2, 1.8)),
+			"spin": Vector3(randf_range(-14.0, 14.0), randf_range(-14.0, 14.0), randf_range(-14.0, 14.0)),
+			"life": 0.36,
+			"max_life": 0.36,
+		})
+
+
 func _lerp_joint_z(joints: Dictionary, key: String, target_rad: float, rate: float) -> void:
 	if joints.has(key) and is_instance_valid(joints[key]):
 		var j := joints[key] as Node3D
@@ -410,17 +624,28 @@ func _lerp_joint_x(joints: Dictionary, key: String, target_rad: float, rate: flo
 		j.rotation.x = lerpf(j.rotation.x, target_rad, rate)
 
 
+func _lerp_joint_y(joints: Dictionary, key: String, target_rad: float, rate: float) -> void:
+	if joints.has(key) and is_instance_valid(joints[key]):
+		var j := joints[key] as Node3D
+		j.rotation.y = lerpf(j.rotation.y, target_rad, rate)
+
+
 func sync_visuals(delta: float, moving: bool) -> void:
 	_time += delta
 	var anim_rate := clampf(delta * 16.0, 0.0, 1.0)
 	var speed_abs := absf(GameState.player_vx)
 	var sliding := GameState.slide_timer > 0.0
-	var airborne := not GameState.player_grounded
-	if moving and not airborne and not sliding and not GameState.is_menu_paused():
+	var mantling := GameState.mantle_timer > 0.0
+	var airborne := (not GameState.player_grounded) and (not mantling)
+	if moving and not airborne and not sliding and not mantling and not GameState.is_menu_paused():
 		var cycle_rate := clampf(speed_abs * 1.55, 3.8, 13.5)
 		_walk_cycle += delta * cycle_rate
 
-	# Prof. Dyer 3D transform: vertical jump arc, velocity lean, squash-and-stretch, & articulated joints
+	# Toggle gleaming Ice Pick attachment in Dyer's right hand once recovered
+	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
+		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe
+
+	# Prof. Dyer 3D transform: vertical jump/catwalk height, velocity lean, squash-and-stretch, & articulated joints
 	var target_yaw := 0.0 if GameState.player_dir >= 0 else PI
 	var target_z := -1.15 if GameState.hidden else 0.15
 	dyer_root.position.x = GameState.player_x
@@ -428,15 +653,18 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_root.position.z = lerpf(dyer_root.position.z, target_z, clampf(delta * 12.0, 0.0, 1.0))
 	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * 18.0, 0.0, 1.0))
 
-	# Expressive squash-and-stretch (jump stretch, landing impact squash, low slide crouch)
+	# Expressive squash-and-stretch (jump stretch, landing impact squash, low crawl/slide crouch)
 	var target_sy := 1.0
 	var target_sx := 1.0
-	if sliding:
-		target_sy = 0.64
+	if sliding or GameState.in_low_tunnel:
+		target_sy = 0.62
 		target_sx = 1.12
 	elif GameState.sneaking:
 		target_sy = 0.80
 		target_sx = 1.05
+	elif mantling:
+		target_sy = 1.05
+		target_sx = 0.98
 	elif airborne:
 		var stretch := clampf(GameState.player_vy * 0.012, -0.05, 0.09)
 		target_sy = 1.0 + stretch
@@ -451,13 +679,15 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_mesh.scale.z = lerpf(dyer_mesh.scale.z, target_sx, clampf(delta * 16.0, 0.0, 1.0))
 
 	var bob := 0.0
-	if not airborne and not sliding:
+	if not airborne and not sliding and not mantling:
 		bob = absf(sin(_walk_cycle)) * clampf(speed_abs * 0.011, 0.0, 0.085) if moving else sin(_time * 1.8) * 0.012
 	dyer_mesh.position.y = bob
 
-	# Kinetic body lean (dash dive, athletic slide, momentum run lean, turn-skid counter-lean)
+	# Kinetic body lean (mantle haul, dash dive, athletic slide, momentum run lean)
 	var target_lean := 0.0
-	if GameState.dash_timer > 0.0:
+	if mantling:
+		target_lean = -0.26 * float(GameState.player_dir)
+	elif GameState.dash_timer > 0.0:
 		target_lean = -0.30 * float(GameState.dash_dir)
 	elif sliding:
 		target_lean = -0.38 * float(GameState.player_dir)
@@ -471,9 +701,14 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		target_lean = -clampf(GameState.player_vx * 0.022, -0.16, 0.16)
 	dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, target_lean, clampf(delta * 14.0, 0.0, 1.0))
 
-	# Articulated limb rig responding to sprint, jump apex/fall, slide, and overhead pick-chop
+	# Articulated limb rig responding to sprint, jump, mantle haul, aimed throw, slide, and overhead pick-chop
 	var dyer_sw := sin(_walk_cycle)
-	if sliding:
+	if mantling:
+		var m_prog := 1.0 - clampf(GameState.mantle_timer / maxf(0.05, GameState.mantle_dur), 0.0, 1.0)
+		_lerp_joint_z(_dyer_joints, "Rig_HipFront", lerpf(0.85, 0.15, m_prog), clampf(delta * 26.0, 0.0, 1.0))
+		_lerp_joint_z(_dyer_joints, "Rig_HipBack", lerpf(-0.45, -0.10, m_prog), clampf(delta * 26.0, 0.0, 1.0))
+		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", lerpf(0.95, 0.10, m_prog), clampf(delta * 26.0, 0.0, 1.0))
+	elif sliding:
 		_lerp_joint_z(_dyer_joints, "Rig_HipFront", 0.72, anim_rate)
 		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -0.52, anim_rate)
 		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", -0.58, anim_rate)
@@ -488,10 +723,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -dyer_sw * dyer_stride, anim_rate)
 		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", dyer_sw * dyer_stride * 0.78, anim_rate)
 
-	if GameState.swing_timer > 0.0:
+	if mantling:
+		var m_prog2 := 1.0 - clampf(GameState.mantle_timer / maxf(0.05, GameState.mantle_dur), 0.0, 1.0)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", lerpf(1.32, 0.24, m_prog2), clampf(delta * 28.0, 0.0, 1.0))
+	elif GameState.swing_timer > 0.0:
 		var prog := 1.0 - clampf(GameState.swing_timer / 0.2, 0.0, 1.0)
 		var chop := lerpf(1.42, -0.82, prog)
 		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", chop, clampf(delta * 30.0, 0.0, 1.0))
+	elif GameState.aim_active:
+		var aim_pitch := clampf(atan2(GameState.aim_vy, maxf(1.5, absf(GameState.aim_vx))), -0.25, 1.25)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.55 + aim_pitch * 0.65, clampf(delta * 20.0, 0.0, 1.0))
 	elif GameState.throw_timer > 0.0:
 		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.96, clampf(delta * 24.0, 0.0, 1.0))
 	elif airborne:
@@ -503,14 +744,27 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var stride_a := clampf(speed_abs * 0.09, 0.0, 0.65) if moving else 0.0
 		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * stride_a * 0.72, anim_rate)
 
-	var dyer_head_pitch := (-0.20 if (GameState.sneaking or sliding) else 0.0) + sin(_time * 1.4) * 0.04
-	if airborne:
+	# Physical swinging brass belt storm-lantern rig pivot
+	var lantern_swing := -clampf(GameState.player_vx * float(GameState.player_dir) * 0.052, -0.42, 0.42)
+	if moving and not airborne:
+		lantern_swing += sin(_walk_cycle * 2.0) * 0.14
+	elif airborne or mantling:
+		lantern_swing += clampf(GameState.player_vy * 0.035, -0.28, 0.28)
+	else:
+		lantern_swing += sin(_time * 2.3) * 0.04
+	_lerp_joint_z(_dyer_joints, "Rig_BeltLantern", lantern_swing, clampf(delta * 12.0, 0.0, 1.0))
+	_lerp_joint_x(_dyer_joints, "Rig_BeltLantern", sin(_time * 1.9 + _walk_cycle) * 0.08, clampf(delta * 10.0, 0.0, 1.0))
+
+	var dyer_head_pitch := (-0.20 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0) + sin(_time * 1.4) * 0.04
+	if GameState.aim_active:
+		dyer_head_pitch = clampf(atan2(GameState.aim_vy, maxf(2.0, absf(GameState.aim_vx))) * 0.35, -0.15, 0.35)
+	elif airborne:
 		dyer_head_pitch += clampf(GameState.player_vy * 0.025, -0.18, 0.18)
 	if GameState.echo > 65.0 or GameState.sanity < 35.0:
 		dyer_head_pitch += 0.12
 	_lerp_joint_z(_dyer_joints, "Rig_Head", dyer_head_pitch, clampf(delta * 10.0, 0.0, 1.0))
 
-	# Headlamp real 3D SpotLight3D direction, jump/stride pitch sweep & ominous stress flicker
+	# Headlamp real 3D SpotLight3D + soft volumetric cone mesh, pitch sweep & ominous stress flicker
 	var stress := maxf(
 		maxf((GameState.echo - 65.0) / 35.0 if GameState.echo > 65.0 else 0.0,
 		(45.0 - GameState.sanity) / 45.0 if GameState.sanity < 45.0 else 0.0),
@@ -526,15 +780,19 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var lamp_active := GameState.lamp_on and GameState.battery > 0.0
 	dyer_lamp.visible = lamp_active
 	dyer_lamp.light_energy = 14.0 * lamp_mul
-	var lamp_y := 1.02 if sliding else (1.30 if GameState.sneaking else 1.56 + bob * 0.6)
+	if dyer_lamp_cone:
+		dyer_lamp_cone.visible = lamp_active
+		if _lamp_cone_mat:
+			_lamp_cone_mat.set_shader_parameter("beam_energy", 0.265 * lamp_mul)
+	var lamp_y := 1.02 if (sliding or GameState.in_low_tunnel) else (1.30 if GameState.sneaking else 1.56 + bob * 0.6)
 	var lamp_pitch := -6.0 + clampf(GameState.player_vy * 1.6, -12.0, 12.0) + (sin(_walk_cycle * 2.0) * 1.4 if (moving and not airborne) else 0.0)
 	dyer_lamp.position = Vector3(0.28 * float(GameState.player_dir), lamp_y, 0.18)
 	dyer_lamp.rotation_degrees = Vector3(lamp_pitch, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
 	dyer_halo.light_energy = (1.25 * lamp_mul) if lamp_active else (0.16 if GameState.hidden_full else 0.42)
 
-	# Warm antique brass belt storm-lantern clipped at Dyer's hip (dims cleanly in stealth)
+	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:
-		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if sliding else 0.96 + bob * 0.5, 0.36)
+		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if (sliding or GameState.in_low_tunnel) else 0.96 + bob * 0.5, 0.36)
 		if GameState.hidden_full:
 			dyer_belt_lantern.light_energy = 0.18
 		elif GameState.hidden:
@@ -558,7 +816,6 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		_lerp_joint_x(pj, "Rig_FlipperBack", -(flip_spread + sin(ph * 1.5) * 0.12), anim_rate)
 		_lerp_joint_z(pj, "Rig_FlipperFront", -0.18 + w_sin * 0.14, anim_rate)
 		_lerp_joint_z(pj, "Rig_FlipperBack", -0.18 - w_sin * 0.14, anim_rate)
-		# Blind bird cocks its eyeless skull upward/sideways listening for footsteps
 		var head_pitch := (0.28 + sin(_time * 14.0) * 0.10) if st > 0.0 else (sin(_time * 1.6 + ph) * 0.14)
 		var head_roll := sin(_time * 2.1 + ph) * (0.22 if st > 0.0 else 0.12)
 		_lerp_joint_z(pj, "Rig_Head", head_pitch, clampf(delta * 7.0, 0.0, 1.0))
@@ -566,29 +823,103 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		if p.has("mesh") and is_instance_valid(p["mesh"]):
 			(p["mesh"] as Node3D).rotation.x = w_sin * 0.07
 
-	# Shoggoth 3D transform, lunge-windup coil telegraph, protoplasmic breathing & sonar ring
+	# Living Shoggoth: protoplasmic breathing, tracking crimson eye-clusters, & reaching pseudopod pivots
 	var show_shog := (GameState.chapter == 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0)
 	shoggoth_root.visible = show_shog
 	shoggoth_root.position = Vector3(GameState.shoggoth_x, 0.0, 0.05)
 	if GameState.shoggoth_windup > 0.0:
-		# Tight coiled crouch + violent crimson flash before lunging!
-		var w_jitter := sin(_time * 48.0) * 0.08
-		shoggoth_mesh.scale = Vector3(0.92 + w_jitter, 1.32 - w_jitter, 1.24)
+		var w_jitter := sin(_time * 48.0) * 0.06
+		shoggoth_mesh.scale = Vector3(0.92 + w_jitter, 0.86 - w_jitter * 0.5, 1.14)
 		shoggoth_glow.light_energy = 8.5 + sin(_time * 36.0) * 2.0
 	else:
 		var rate := 14.0 if GameState.shoggoth_stun > 0.0 else (6.5 if GameState.shoggoth_state == "HUNT" else 3.4)
 		shoggoth_mesh.scale = Vector3(
-			1.12 + sin(_time * rate) * 0.07,
-			1.12 + cos(_time * rate * 0.85) * 0.06,
-			1.12
+			1.06 + sin(_time * rate) * 0.06,
+			0.78 + cos(_time * rate * 0.85) * 0.04,
+			1.06
 		)
-		shoggoth_glow.light_energy = 5.6 if (GameState.shoggoth_stun > 0.0 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state == "HUNT") else 2.4
+		shoggoth_glow.light_energy = 5.6 if (GameState.shoggoth_stun > 0.0 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state in ["HUNT", "LUNGE"]) else 2.4
+
+	# Articulated tracking crimson eye-clusters & reaching pseudopods orienting toward Dyer
+	var tracking_dyer := (not GameState.hidden_full) and (GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"] or GameState.escape_active)
+	var dx_dyer := GameState.player_x - GameState.shoggoth_x
+	var dy_dyer := (GameState.player_y + 1.15) - 1.45
+	var target_eye_yaw := 0.0
+	var target_eye_pitch := 0.0
+	if tracking_dyer:
+		target_eye_yaw = clampf(atan2(dx_dyer, 2.1), -0.85, 0.85)
+		target_eye_pitch = -clampf(atan2(dy_dyer, maxf(1.5, absf(dx_dyer) * 0.55)), -0.68, 0.78)
+	elif GameState.shoggoth_state == "INVESTIGATE" and GameState.shoggoth_investigate_x >= 0.0:
+		target_eye_yaw = clampf(atan2(GameState.shoggoth_investigate_x - GameState.shoggoth_x, 2.4), -0.70, 0.70)
+		target_eye_pitch = sin(_time * 2.5) * 0.12
+	else:
+		target_eye_yaw = sin(_time * 1.4) * 0.28 + float(GameState.shoggoth_patrol_dir) * 0.22
+		target_eye_pitch = cos(_time * 1.1) * 0.14
+
+	var track_rate := clampf(delta * (14.0 if tracking_dyer else 5.5), 0.0, 1.0)
+	shoggoth_eye_yaw = lerpf(shoggoth_eye_yaw, target_eye_yaw, track_rate)
+	shoggoth_eye_pitch = lerpf(shoggoth_eye_pitch, target_eye_pitch, track_rate)
+	for c_i in range(3):
+		var ckey := "Rig_EyeCluster_%d" % c_i
+		var jitter_y := sin(_time * 19.0 + float(c_i) * 2.1) * (0.06 if GameState.shoggoth_windup > 0.0 else 0.015)
+		_lerp_joint_y(_shoggoth_joints, ckey, shoggoth_eye_yaw + jitter_y, track_rate)
+		_lerp_joint_x(_shoggoth_joints, ckey, shoggoth_eye_pitch, track_rate)
+
+	# 6 reaching pseudopods: indices 0,1,4 on -X (left); indices 2,3,5 on +X (right)
+	for p_i in range(6):
+		var pkey := "Rig_Pseudopod_%d" % p_i
+		var is_right_side := p_i in [2, 3, 5]
+		var side_sgn := 1.0 if is_right_side else -1.0
+		var facing_target := tracking_dyer and ((dx_dyer >= 0.0 and is_right_side) or (dx_dyer < 0.0 and not is_right_side))
+		var writhe := sin(_time * (7.5 if tracking_dyer else 3.2) + float(p_i) * 1.35) * 0.18
+		var target_pz := writhe
+		var target_py := cos(_time * 2.8 + float(p_i)) * 0.14
+		if GameState.shoggoth_state == "WINDUP":
+			# Coil pseudopods tightly back before erupting forward!
+			target_pz = side_sgn * 0.48 + sin(_time * 38.0 + float(p_i)) * 0.08
+		elif GameState.shoggoth_state == "LUNGE" and facing_target:
+			var elev := clampf(dy_dyer * 0.25, -0.15, 0.58)
+			target_pz = -side_sgn * (0.44 - elev * 0.5) + writhe * 0.5
+			target_py = side_sgn * 0.18
+		elif facing_target:
+			var elev_h := clampf(dy_dyer * 0.28, -0.10, 0.62)
+			target_pz = -side_sgn * (0.24 - elev_h * 0.75) + writhe
+		_lerp_joint_z(_shoggoth_joints, pkey, target_pz, clampf(delta * 10.0, 0.0, 1.0))
+		_lerp_joint_y(_shoggoth_joints, pkey, target_py, clampf(delta * 8.0, 0.0, 1.0))
+
 	shoggoth_sonar_ring.visible = GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0
 	if shoggoth_sonar_ring.visible:
 		var pulse_s := 0.85 + fmod(_time * (4.0 if GameState.shoggoth_windup > 0.0 else 2.2), 1.4)
 		shoggoth_sonar_ring.scale = Vector3(pulse_s, pulse_s, pulse_s)
 
-	# Update tumbling 3D shatter debris chunks
+	# Fade transient viscous Shoggoth dark tar trail decals
+	for i in range(shoggoth_trails.size() - 1, -1, -1):
+		var tr: Dictionary = shoggoth_trails[i]
+		tr["life"] = float(tr["life"]) - delta
+		var tn: MeshInstance3D = tr["node"]
+		if float(tr["life"]) <= 0.0 or not is_instance_valid(tn):
+			if is_instance_valid(tn):
+				tn.queue_free()
+			shoggoth_trails.remove_at(i)
+			continue
+		var frac := clampf(float(tr["life"]) / float(tr["max_life"]), 0.0, 1.0)
+		var tmat: StandardMaterial3D = tr["mat"]
+		if tmat:
+			tmat.albedo_color.a = frac * 0.86
+			tmat.emission_energy_multiplier = frac * 0.35
+		tn.scale = Vector3(1.25 + (1.0 - frac) * 0.25, 1.0, 0.82 + (1.0 - frac) * 0.18)
+
+	# Cool ember glow on persistent scorched flare/blast floor marks (charred soot scar persists!)
+	for sm_it in scorch_marks:
+		if float(sm_it["cool"]) > 0.0:
+			sm_it["cool"] = maxf(0.0, float(sm_it["cool"]) - delta)
+			var emat: StandardMaterial3D = sm_it["ember_mat"]
+			if emat:
+				var c_frac := float(sm_it["cool"]) / 12.0
+				emat.emission_energy_multiplier = c_frac * 1.85
+				emat.albedo_color.a = 0.25 + c_frac * 0.57
+
+	# Update tumbling 3D shatter debris chunks & mantle sparks
 	for i in range(debris_chunks.size() - 1, -1, -1):
 		var d: Dictionary = debris_chunks[i]
 		d["life"] = float(d["life"]) - delta
@@ -628,7 +959,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		if mat:
 			mat.albedo_color.a = (1.0 - prog) * 0.72
 
-	# Dynamic kinetic camera: velocity look-ahead, jump vertical follow, stealth zoom, FOV punch & roll
+	# Dynamic kinetic camera: velocity look-ahead, catwalk/jump vertical framing, aiming zoom, FOV punch & roll
 	var target_cam_x: float
 	var target_cam_y := 2.55
 	var target_cam_z := 11.4
@@ -638,11 +969,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		target_cam_x = 6.2 + sin(_time * 0.25) * 0.85
 	else:
 		var vel_lead := clampf(GameState.player_vx * 0.28, -2.4, 2.4)
-		target_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.15 + vel_lead, 7.2, maxf(7.2, GameState.world_len - 7.2))
-		target_cam_y = 2.55 + GameState.player_y * 0.34 - (0.14 if (GameState.sneaking or sliding) else 0.0)
+		var aim_lead := clampf(GameState.aim_vx * 0.16, -2.2, 2.2) if GameState.aim_active else 0.0
+		target_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.15 + vel_lead + aim_lead, 7.2, maxf(7.2, GameState.world_len - 7.2))
+		target_cam_y = 2.55 + GameState.player_y * 0.56 - (0.14 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0)
 		if GameState.hidden:
 			target_cam_z = 10.45
 			target_fov = 35.5
+		elif GameState.player_y > 1.4 or GameState.aim_active:
+			# Pull camera slightly back on elevated catwalks or while aiming so both upper catwalk & ground threats stay framed!
+			target_cam_z = 12.15
+			target_fov = 40.5
 		elif GameState.dash_timer > 0.0 or sliding or GameState.escape_active:
 			target_cam_z = 11.75
 			target_fov = 41.5

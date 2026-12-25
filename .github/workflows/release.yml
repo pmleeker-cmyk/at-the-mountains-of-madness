@@ -82,6 +82,10 @@ jobs:
           "$GODOT" --headless --path . --import --quit
           "$GODOT" --headless --path . --export-release "${{ matrix.preset }}" "${{ matrix.out_file }}"
           if [ "${{ matrix.target }}" = "linux" ]; then
+            chmod +x "${{ matrix.out_file }}"
+            cp icon.png "${{ matrix.out_dir }}/icon.png"
+            cp build/install-desktop-entry.sh "${{ matrix.out_dir }}/install-desktop-entry.sh"
+            chmod +x "${{ matrix.out_dir }}/install-desktop-entry.sh"
             tar -czf "dist/${{ matrix.archive }}" -C "${{ matrix.out_dir }}" .
           elif [ "${{ matrix.target }}" = "windows" ]; then
             (cd "${{ matrix.out_dir }}" && zip -q -r "../../dist/${{ matrix.archive }}" .)
