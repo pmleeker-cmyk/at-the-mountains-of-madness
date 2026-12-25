@@ -163,6 +163,63 @@ func _run_all() -> void:
 	_assert(main.actors._danforth_joints.has("Rig_Lantern") and main.actors._danforth_joints.size() >= 6, "Danforth articulated limb/head/lantern joint rig imported (6 joints)")
 	_assert(main.actors.penguin_nodes.size() > 0 and (main.actors.penguin_nodes[0]["joints"] as Dictionary).size() >= 5, "Sculpted blind penguin articulated foot/flipper/head rig imported (5 joints)")
 
+	# 9. v3.2.0 Gameplay & Level Depth (hazards, katabatic gusts, bulkheads, steam vents, FSM, spare flare, surveyor strip)
+	main.restart_expedition(false)
+	_assert(GameState.crevasses.size() == 2 and GameState.windbreaks.size() >= 3 and GameState.steam_vents.size() == 3 and GameState.bulkheads.size() == 2, "Chapter I seeds crevasses, windbreaks, steam vents, and basalt bulkheads")
+
+	# Katabatic gust shelters behind windbreak cairn
+	GameState.player_x = float(GameState.windbreaks[0]["x"])
+	GameState.gust_state = "active"
+	GameState.gust_timer = 3.0
+	main._process(0.05)
+	_assert(GameState.sheltered_wind, "Standing near basalt windbreak cairn shelters Dyer from katabatic gusts")
+
+	# Shoggoth INVESTIGATE state misdirection on loud echo
+	GameState.player_x = GameState.ruins_start_x + 4.0
+	GameState.shoggoth_x = GameState.ruins_start_x + 18.0
+	GameState.shoggoth_state = "STALK"
+	GameState.echo = 10.0
+	GameState.emit_echo(GameState.ruins_start_x + 26.0, 18.0, 8.0)
+	_assert(GameState.shoggoth_state == "INVESTIGATE" and absf(GameState.shoggoth_investigate_x - (GameState.ruins_start_x + 26.0)) < 0.1, "Loud echo directs Shoggoth FSM into INVESTIGATE state at sound coordinates")
+
+	# Pulling basalt bulkhead lever drops slab and physically blocks Shoggoth
+	var lever_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if h.get("kind", "") == "bulkhead_lever":
+			lever_h = h
+			break
+	GameState.player_x = float(lever_h["x"])
+	main.interact(lever_h)
+	var bh0: Dictionary = GameState.bulkheads[0]
+	var bh_x: float = float(bh0["x"])
+	GameState.shoggoth_x = bh_x + 1.5
+	main._move_shoggoth_step(-2.0, 0.05)
+	_assert(bool(bh0["closed"]) and GameState.shoggoth_x >= bh_x + 1.3, "Dropped basalt bulkhead physically blocks Shoggoth advance")
+
+	# Erupting geothermal steam vent sears & stuns the Shoggoth
+	var sv0: Dictionary = GameState.steam_vents[0]
+	sv0["phase"] = float(sv0["cycle"]) - 1.0
+	sv0["shog_seared_cd"] = 0.0
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_x = float(sv0["x"]) + 0.4
+	main._update_weather_and_hazards(0.05, GameState.get_current_zone(), true, false)
+	_assert(GameState.shoggoth_stun > 0.0 and GameState.shoggoth_state == "STUNNED", "Erupting geothermal steam vent sears and stuns the Shoggoth")
+
+	# Danforth emergency spare flare toss during Shoggoth windup when Dyer has 0 flares
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_windup = 0.5
+	GameState.flares = 0
+	GameState.danforth_spare_flare = true
+	GameState.danforth_panicked = false
+	GameState.danforth_morale = 90.0
+	GameState.hidden_full = false
+	main._update_shoggoth(0.05, true)
+	_assert(GameState.flares == 1 and not GameState.danforth_spare_flare, "Steady Danforth tosses reserve spare flare during Shoggoth windup")
+
+	# Diegetic Brass Surveyor's Strip & 3D floor echo-ripple rings active
+	main.actors.spawn_debris(GameState.player_x, 1.0, Color(0.6, 0.8, 0.9), 4)
+	_assert(main.hud._surveyor_strip != null and main.actors.echo_rings.size() > 0 and main.actors.debris_chunks.size() > 0, "Brass Surveyor Strip, 3D floor echo rings, and shatter debris active")
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	main.queue_free()
 	await get_tree().process_frame

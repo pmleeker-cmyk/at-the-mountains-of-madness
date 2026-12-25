@@ -28,6 +28,7 @@ var _journal_btn: Button
 
 var _pack_label: Label
 var _banner_label: Label
+var _surveyor_strip: _SurveyorStrip
 var _danforth_label: Label
 var _toast_panel: PanelContainer
 var _toast_label: Label
@@ -198,22 +199,31 @@ func _build_hud() -> void:
 	)
 	actions.add_child(_mute_btn)
 
-	# Top-center banner (climax / stealth / Chapter II)
+	# Top-center banner (climax / stealth / weather / windup / Chapter II)
 	_banner_label = Label.new()
 	_banner_label.anchor_left = 0.2
 	_banner_label.anchor_right = 0.8
-	_banner_label.offset_top = 18
-	_banner_label.offset_bottom = 44
+	_banner_label.offset_top = 14
+	_banner_label.offset_bottom = 36
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_label.add_theme_font_size_override("font_size", 13)
+	_banner_label.add_theme_font_size_override("font_size", 12)
 	_hud_root.add_child(_banner_label)
 
-	# Toast notification
+	# 1931 Brass Surveyor's Bearing Strip (diegetic expedition traverse & sonar strip)
+	_surveyor_strip = _SurveyorStrip.new()
+	_surveyor_strip.anchor_left = 0.28
+	_surveyor_strip.anchor_right = 0.72
+	_surveyor_strip.offset_top = 38
+	_surveyor_strip.offset_bottom = 58
+	_surveyor_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_surveyor_strip)
+
+	# Toast notification (shifted neatly below the surveyor strip)
 	_toast_panel = PanelContainer.new()
 	_toast_panel.anchor_left = 0.22
 	_toast_panel.anchor_right = 0.78
-	_toast_panel.offset_top = 52
-	_toast_panel.offset_bottom = 84
+	_toast_panel.offset_top = 64
+	_toast_panel.offset_bottom = 96
 	_toast_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.08, 0.07, 0.94), Color(0.72, 0.58, 0.34, 0.65)))
 	_toast_panel.visible = false
 	_hud_root.add_child(_toast_panel)
@@ -317,7 +327,10 @@ func refresh() -> void:
 		parts.append("CHARGE [C] %d" % GameState.charges)
 	_pack_label.text = "  ·  ".join(parts)
 
-	if GameState.escape_active and GameState.escape_mode == "seal":
+	if GameState.shoggoth_windup > 0.0:
+		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE] OR FLARE [F]!"
+		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
+	elif GameState.escape_active and GameState.escape_mode == "seal":
 		var dist := maxi(0, roundi(GameState.player_x - GameState.stove_x))
 		_banner_label.text = "COLLAPSE IN PROGRESS · FLEE TO LAKE'S CAMP (%dM)" % dist
 		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
@@ -328,6 +341,12 @@ func refresh() -> void:
 		else:
 			_banner_label.text = "THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
 			_banner_label.add_theme_color_override("font_color", COL_CYAN)
+	elif GameState.gust_state == "active":
+		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · CROUCH [SHIFT] OR SEEK CAIRN!"
+		_banner_label.add_theme_color_override("font_color", COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI)
+	elif GameState.gust_state == "warn":
+		_banner_label.text = "KATABATIC GALE RISING · TAKE COVER"
+		_banner_label.add_theme_color_override("font_color", COL_OCHRE)
 	elif GameState.hidden_full:
 		_banner_label.text = "HIDDEN IN SHADOW"
 		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
@@ -339,6 +358,8 @@ func refresh() -> void:
 		_banner_label.add_theme_color_override("font_color", COL_CYAN)
 	else:
 		_banner_label.text = ""
+	if _surveyor_strip:
+		_surveyor_strip.queue_redraw()
 
 
 func update_dynamic(dt: float, cam: Camera3D) -> void:
@@ -352,7 +373,7 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_danforth_label.visible = _danforth_timer > 0.0 and not GameState.is_menu_paused() and not GameState.ended
 
 	_damage_rect.color.a = clampf(GameState.hit_flash * 0.65, 0.0, 0.45)
-	_frost_rect.color.a = clampf((64.0 - GameState.heat) / 140.0, 0.0, 0.28)
+	_frost_rect.color.a = clampf((64.0 - GameState.heat) / 140.0 + GameState.gust_intensity * 0.14, 0.0, 0.34)
 	if _sanity_rect:
 		if GameState.sanity < 45.0:
 			var strain := clampf((45.0 - GameState.sanity) / 45.0, 0.0, 1.0)
@@ -371,6 +392,9 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		else:
 			_journal_btn.text = "[TAB] JOURNAL & NOTES"
 			_journal_btn.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.68))
+	if _surveyor_strip:
+		_surveyor_strip.pulse_time = _hud_time
+		_surveyor_strip.queue_redraw()
 
 	# Update floating 3D->2D world texts
 	for i in range(_float_items.size() - 1, -1, -1):
@@ -410,6 +434,13 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 					p_wx = float(iw["x"])
 					near_iw = true
 					break
+			if not near_iw:
+				for cr in GameState.crevasses:
+					if absf(float(cr["x"]) - GameState.player_x) < 2.5:
+						p_text = "[SPACE] Leap Cracked Crevasse" if bool(cr["cracked"]) else "[SHIFT] Sneak or [SPACE] Leap Crevasse"
+						p_wx = float(cr["x"])
+						near_iw = true
+						break
 			if not near_iw and not GameState.hidden and not GameState.escape_active:
 				for a in GameState.alcoves:
 					if absf(float(a["x"]) - GameState.player_x) < 1.65:
@@ -451,3 +482,61 @@ func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:
 	lbl.add_theme_constant_override("outline_size", 3)
 	_float_root.add_child(lbl)
 	_float_items.append({"label": lbl, "wx": wx, "wy": wy, "life": 1.1})
+
+
+class _SurveyorStrip extends Control:
+	var pulse_time: float = 0.0
+
+	func _draw() -> void:
+		if not GameState.started or GameState.world_len <= 1.0:
+			return
+		var w := size.x
+		var cy := size.y * 0.52
+		var inv := 1.0 / GameState.world_len
+
+		# Subtle dark backdrop plate + thin antique brass hairline
+		draw_rect(Rect2(0.0, cy - 5.5, w, 11.0), Color(0.05, 0.05, 0.05, 0.58), true)
+		draw_line(Vector2(0.0, cy), Vector2(w, cy), Color(0.72, 0.58, 0.34, 0.52), 1.0)
+
+		# Zone dividers (brighter cyan-brass notch at Ruins entrance)
+		for z in GameState.zones:
+			var zx := float(z["x0"]) * inv * w
+			var is_ruins_start := GameState.chapter == 1 and absf(float(z["x0"]) - GameState.ruins_start_x) < 0.5
+			draw_line(Vector2(zx, cy - (5.0 if is_ruins_start else 3.0)), Vector2(zx, cy + (5.0 if is_ruins_start else 3.0)), Color(0.61, 0.90, 0.93, 0.72) if is_ruins_start else Color(0.72, 0.58, 0.34, 0.36), 1.0)
+
+		# Hiding alcoves (tiny dark recessed brackets below line)
+		for a in GameState.alcoves:
+			var ax := float(a["x"]) * inv * w
+			draw_line(Vector2(ax - 2.0, cy + 4.5), Vector2(ax + 2.0, cy + 4.5), Color(0.55, 0.72, 0.80, 0.55), 1.5)
+
+		# Basalt Bulkheads (vertical brass gates)
+		for bh in GameState.bulkheads:
+			if not bool(bh["broken"]):
+				var bx := float(bh["x"]) * inv * w
+				var col := Color(0.95, 0.72, 0.36, 0.95) if bool(bh["closed"]) else Color(0.72, 0.58, 0.34, 0.65)
+				draw_line(Vector2(bx, cy - 4.5), Vector2(bx, cy + 4.5), col, 2.0)
+
+		# Murals (Chapter I) or Elder Beacons (Chapter II)
+		for h in GameState.hotspots:
+			var k: String = h.get("kind", "")
+			var hx := float(h["x"]) * inv * w
+			if k == "mural":
+				var done := GameState.murals_decoded.has(h["id"])
+				var pts := PackedVector2Array([Vector2(hx, cy - 4.0), Vector2(hx + 3.5, cy), Vector2(hx, cy + 4.0), Vector2(hx - 3.5, cy)])
+				draw_colored_polygon(pts, Color(0.61, 0.90, 0.93, 0.95) if done else Color(0.32, 0.58, 0.66, 0.55))
+			elif k == "beacon":
+				var b_idx: int = int(h.get("beacon_idx", -1))
+				var lit := b_idx >= 0 and b_idx < GameState.beacons.size() and bool(GameState.beacons[b_idx]["lit"])
+				var pts2 := PackedVector2Array([Vector2(hx, cy - 4.5), Vector2(hx + 4.0, cy), Vector2(hx, cy + 4.5), Vector2(hx - 4.0, cy)])
+				draw_colored_polygon(pts2, Color(0.45, 0.96, 0.98, 1.0) if lit else Color(0.30, 0.55, 0.60, 0.55))
+
+		# Shoggoth sonar / shriek / windup blip (only when revealed!)
+		if GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_flash > 0.1 or GameState.shoggoth_windup > 0.0 or GameState.escape_active:
+			var sx := clampf(GameState.shoggoth_x * inv, 0.0, 1.0) * w
+			var p := 0.55 + 0.45 * sin(pulse_time * 12.0)
+			draw_circle(Vector2(sx, cy), 3.8 + p * 1.6, Color(0.95, 0.24, 0.18, 0.85))
+
+		# Prof. Dyer crisp ivory surveyor triangle
+		var px := clampf(GameState.player_x * inv, 0.0, 1.0) * w
+		var tri := PackedVector2Array([Vector2(px, cy - 6.5), Vector2(px + 4.2, cy + 1.5), Vector2(px - 4.2, cy + 1.5)])
+		draw_colored_polygon(tri, Color(0.94, 0.92, 0.84, 1.0))

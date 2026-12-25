@@ -25,6 +25,8 @@ var flares: Array[Dictionary] = []
 var charges: Array[Dictionary] = []
 var tendrils: Array[Dictionary] = []
 var icicles: Array[Dictionary] = []
+var debris_chunks: Array[Dictionary] = []
+var echo_rings: Array[Dictionary] = []
 
 var _time: float = 0.0
 var _walk_cycle: float = 0.0
@@ -55,6 +57,8 @@ func _ready() -> void:
 	_build_danforth()
 	_build_shoggoth()
 	_build_rope()
+
+	GameState.echo_emitted.connect(spawn_echo_ring)
 
 
 func _collect_joints(node: Node, out: Dictionary) -> void:
@@ -232,6 +236,8 @@ func rebuild_creatures() -> void:
 	charges.clear()
 	tendrils.clear()
 	icicles.clear()
+	debris_chunks.clear()
+	echo_rings.clear()
 
 	var rng := GameState.make_rng(GameState.seed_code + "-CR-%d" % GameState.chapter)
 
@@ -561,21 +567,67 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	rope_mesh.position = mid + Vector3(0.0, -minf(0.32, span * 0.06), 0.0)
 	rope_mesh.scale = Vector3(maxf(0.1, span), 1.0, 1.0)
 
-	# Shoggoth 3D transform, protoplasmic breathing & sonar ring
-	var show_shog := (GameState.chapter == 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0)
+	# Shoggoth 3D transform, lunge-windup coil telegraph, protoplasmic breathing & sonar ring
+	var show_shog := (GameState.chapter == 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0)
 	shoggoth_root.visible = show_shog
 	shoggoth_root.position = Vector3(GameState.shoggoth_x, 0.0, 0.05)
-	var rate := 14.0 if GameState.shoggoth_stun > 0.0 else 3.4
-	shoggoth_mesh.scale = Vector3(
-		1.12 + sin(_time * rate) * 0.07,
-		1.12 + cos(_time * rate * 0.85) * 0.06,
-		1.12
-	)
-	shoggoth_glow.light_energy = 5.2 if (GameState.shoggoth_stun > 0.0 or GameState.escape_active or GameState.sonar_ping_timer > 0.0) else 2.2
-	shoggoth_sonar_ring.visible = GameState.sonar_ping_timer > 0.0
+	if GameState.shoggoth_windup > 0.0:
+		# Tight coiled crouch + violent crimson flash before lunging!
+		var w_jitter := sin(_time * 48.0) * 0.08
+		shoggoth_mesh.scale = Vector3(0.92 + w_jitter, 1.32 - w_jitter, 1.24)
+		shoggoth_glow.light_energy = 8.5 + sin(_time * 36.0) * 2.0
+	else:
+		var rate := 14.0 if GameState.shoggoth_stun > 0.0 else (6.5 if GameState.shoggoth_state == "HUNT" else 3.4)
+		shoggoth_mesh.scale = Vector3(
+			1.12 + sin(_time * rate) * 0.07,
+			1.12 + cos(_time * rate * 0.85) * 0.06,
+			1.12
+		)
+		shoggoth_glow.light_energy = 5.6 if (GameState.shoggoth_stun > 0.0 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state == "HUNT") else 2.4
+	shoggoth_sonar_ring.visible = GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0
 	if shoggoth_sonar_ring.visible:
-		var pulse_s := 0.85 + fmod(_time * 2.2, 1.4)
+		var pulse_s := 0.85 + fmod(_time * (4.0 if GameState.shoggoth_windup > 0.0 else 2.2), 1.4)
 		shoggoth_sonar_ring.scale = Vector3(pulse_s, pulse_s, pulse_s)
+
+	# Update tumbling 3D shatter debris chunks
+	for i in range(debris_chunks.size() - 1, -1, -1):
+		var d: Dictionary = debris_chunks[i]
+		d["life"] = float(d["life"]) - delta
+		var dn: Node3D = d["node"]
+		if float(d["life"]) <= 0.0 or not is_instance_valid(dn):
+			if is_instance_valid(dn):
+				dn.queue_free()
+			debris_chunks.remove_at(i)
+			continue
+		var vel: Vector3 = d["vel"]
+		vel.y -= 18.0 * delta
+		d["vel"] = vel
+		dn.position += vel * delta
+		if dn.position.y < 0.06:
+			dn.position.y = 0.06
+			vel.y = absf(vel.y) * 0.35
+			vel.x *= 0.72
+			d["vel"] = vel
+		dn.rotation += (d["spin"] as Vector3) * delta
+		var s := clampf(float(d["life"]) / float(d["max_life"]), 0.0, 1.0)
+		dn.scale = Vector3(s, s, s)
+
+	# Update expanding in-world floor echo-ripple rings
+	for i in range(echo_rings.size() - 1, -1, -1):
+		var er: Dictionary = echo_rings[i]
+		er["life"] = float(er["life"]) - delta
+		var rn: MeshInstance3D = er["node"]
+		if float(er["life"]) <= 0.0 or not is_instance_valid(rn):
+			if is_instance_valid(rn):
+				rn.queue_free()
+			echo_rings.remove_at(i)
+			continue
+		var prog := 1.0 - (float(er["life"]) / float(er["max_life"]))
+		var rad := lerpf(0.35, float(er["max_radius"]), prog)
+		rn.scale = Vector3(rad, 1.0, rad)
+		var mat := (rn.mesh as TorusMesh).material as StandardMaterial3D
+		if mat:
+			mat.albedo_color.a = (1.0 - prog) * 0.72
 
 	# Camera tracking + look-ahead + trauma shake
 	var target_cam_x: float
@@ -587,3 +639,60 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var sx := (randf() - 0.5) * GameState.shake * 0.45 if GameState.shake > 0.01 else 0.0
 	var sy := (randf() - 0.5) * GameState.shake * 0.32 if GameState.shake > 0.01 else 0.0
 	camera.position = Vector3(_cam_x + sx, 2.55 + sy, 11.4)
+
+
+func spawn_debris(wx: float, wy: float, color: Color, count: int = 8) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	for _i in range(count):
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(randf_range(0.12, 0.26), randf_range(0.08, 0.22), randf_range(0.10, 0.20))
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.roughness = 0.72
+		bm.material = mat
+		mi.mesh = bm
+		mi.position = Vector3(wx + randf_range(-0.35, 0.35), wy + randf_range(-0.25, 0.45), randf_range(-0.3, 0.4))
+		dynamic_root.add_child(mi)
+		var life := randf_range(0.55, 0.95)
+		debris_chunks.append({
+			"node": mi,
+			"vel": Vector3(randf_range(-4.5, 4.5), randf_range(2.6, 6.8), randf_range(-1.8, 2.2)),
+			"spin": Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0)),
+			"life": life,
+			"max_life": life,
+		})
+
+
+func spawn_echo_ring(wx: float, radius: float = 5.5) -> void:
+	if not is_instance_valid(dynamic_root) or not GameState.started:
+		return
+	if echo_rings.size() >= 6:
+		return
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.92
+	tm.outer_radius = 1.0
+	tm.rings = 10
+	tm.ring_segments = 4
+	var mat := StandardMaterial3D.new()
+	var is_danger := radius >= 8.0 or GameState.echo >= 68.0
+	var col := Color(0.95, 0.36, 0.28, 0.72) if is_danger else Color(0.72, 0.86, 0.92, 0.60)
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = Color(col.r, col.g, col.b)
+	mat.emission_energy_multiplier = 2.4
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.material = mat
+	mi.mesh = tm
+	mi.position = Vector3(wx, 0.08, 0.15)
+	mi.scale = Vector3(0.35, 1.0, 0.35)
+	dynamic_root.add_child(mi)
+	echo_rings.append({
+		"node": mi,
+		"life": 0.65,
+		"max_life": 0.65,
+		"max_radius": clampf(radius * 0.55, 1.8, 5.2),
+	})

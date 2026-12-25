@@ -10,7 +10,7 @@ signal chapter_entered(chapter_num: int)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 
-const VERSION := "3.0.0"
+const VERSION := "3.2.0"
 const ZONE_LEN := 16.0
 const ENDINGS_TOTAL := 5
 
@@ -89,6 +89,16 @@ var alcoves: Array = []
 var ice_walls: Array = []
 var secret_walls: Array = []
 var beacons: Array = []
+var crevasses: Array = []
+var windbreaks: Array = []
+var steam_vents: Array = []
+var bulkheads: Array = []
+
+# Katabatic polar gale weather system (outdoor zones)
+var gust_state: String = "calm" # "calm", "warn", "active"
+var gust_timer: float = 11.0
+var gust_intensity: float = 0.0
+var sheltered_wind: bool = false
 
 var radio_freqs := {"ship": 94.2, "lake": 99.8, "abyss": 104.6}
 var radio_used := {"ship": false, "lake": false, "abyss": false}
@@ -114,12 +124,14 @@ var hit_stop: float = 0.0
 var shake: float = 0.0
 var hit_flash: float = 0.0
 var kills: int = 0
+var bulkheads_sealed: int = 0
 
 var danforth_x: float = 3.6
 var danforth_dir: int = 1
 var danforth_morale: float = 100.0
 var danforth_panicked: bool = false
 var danforth_callout_cd: float = 0.0
+var danforth_spare_flare: bool = true
 
 # Survival stats & inventory
 var heat: float = 100.0
@@ -146,8 +158,12 @@ var known_glyphs: Array = ["", "", ""]
 var gate_input: Array = []
 var gate_unlocked: bool = false
 
-# Climax & threats
+# Shoggoth 4-state Predator FSM & Climax
 var shoggoth_x: float = 132.0
+var shoggoth_state: String = "STALK" # STALK, INVESTIGATE, HUNT, WINDUP, LUNGE, STUNNED
+var shoggoth_investigate_x: float = -1.0
+var shoggoth_investigate_timer: float = 0.0
+var shoggoth_windup: float = 0.0
 var shoggoth_stun: float = 0.0
 var shoggoth_flash: float = 0.0
 var shoggoth_lunge_cd: float = 6.5
@@ -247,6 +263,12 @@ func get_nearest_hotspot(max_dist: float = 2.8) -> Dictionary:
 			var b_idx: int = h["beacon_idx"]
 			if b_idx >= 0 and b_idx < beacons.size() and beacons[b_idx]["lit"]:
 				continue
+		if kind == "bulkhead_lever":
+			var bh_idx: int = int(h.get("bulkhead_idx", -1))
+			if bh_idx >= 0 and bh_idx < bulkheads.size():
+				var bh: Dictionary = bulkheads[bh_idx]
+				if bool(bh["closed"]) or bool(bh["broken"]):
+					continue
 		var d: float = absf(player_x - float(h["x"]))
 		if d < best_d:
 			best_d = d
@@ -304,6 +326,10 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	ice_walls.clear()
 	secret_walls.clear()
 	beacons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	bulkheads.clear()
 	ruins_start_x = -1.0
 
 	var lore_deck := MURAL_POOL.duplicate()
@@ -318,6 +344,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	var x := 0.0
 	var mural_count := 0
 	var indoor_idx := 0
+	var outdoor_idx := 0
 	for idx in range(zone_types.size()):
 		var ztype: String = zone_types[idx]
 		var is_indoor := ztype in ["mural", "anomaly", "gate"]
@@ -334,12 +361,57 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 		}
 		var cx := x + ZONE_LEN * 0.5
 
+		if not is_indoor and ztype != "camp":
+			# Glacial windbreak cairn for sheltering during katabatic polar whiteout gusts
+			windbreaks.append({"x": x + 2.6})
+			if outdoor_idx < 2:
+				# Cracked ice bridge spanning a dark glacial crevasse (cross with Sneak [SHIFT] or Dash [SPACE])
+				crevasses.append({
+					"x": x + 12.6,
+					"w": 2.0,
+					"stress": 0.0,
+					"cracked": false,
+				})
+			outdoor_idx += 1
+
 		if is_indoor and ztype != "gate":
 			alcoves.append({"x": x + 3.2, "w": 2.8})
 			if indoor_idx == 0:
 				hotspots.append({"id": "pickup_charge", "kind": "charge", "label": "Blasting Charge", "x": x + 13.0})
 			elif indoor_idx == 1:
 				hotspots.append({"id": "pickup_flask", "kind": "flask", "label": "Kerosene Flask", "x": x + 6.0})
+			# Rhythmic geothermal steam fissure (warms when dormant; sears player or stuns Shoggoth when erupting)
+			if indoor_idx < 3:
+				steam_vents.append({
+					"x": x + 10.8,
+					"phase": float(indoor_idx) * 2.1 + rng.randf() * 0.8,
+					"cycle": 6.6,
+					"telegraph": false,
+					"erupting": false,
+					"shog_seared_cd": 0.0,
+				})
+			# Ancient five-sided basalt portcullis bulkhead + counterweight lever
+			if indoor_idx == 0 or indoor_idx == 2:
+				var bh_idx := bulkheads.size()
+				var bh_x := x + 14.6
+				var lv_x := x + 13.7
+				bulkheads.append({
+					"id": "bulkhead_%d" % bh_idx,
+					"x": bh_x,
+					"lever_x": lv_x,
+					"closed": false,
+					"timer": 0.0,
+					"hp": 3.0,
+					"broken": false,
+					"drop_y": 0.0,
+				})
+				hotspots.append({
+					"id": "lever_%d" % bh_idx,
+					"kind": "bulkhead_lever",
+					"bulkhead_idx": bh_idx,
+					"label": "Drop Basalt Bulkhead",
+					"x": lv_x,
+				})
 			indoor_idx += 1
 
 		match ztype:
@@ -350,7 +422,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 				hotspots.append({"id": "crate_camp", "kind": "crate", "label": "Supply Crate", "x": x + 11.2})
 			"ridge":
 				z["label"] = "GLACIAL RIDGE"
-				hotspots.append({"id": "crate_ridge", "kind": "crate", "label": "Frozen Cache", "x": cx + (rng.randf() - 0.5) * 3.8})
+				hotspots.append({"id": "crate_ridge", "kind": "crate", "label": "Frozen Cache", "x": cx + (rng.randf() - 0.5) * 2.4})
 			"wreck":
 				z["label"] = "WRECKED SLED"
 				hotspots.append({"id": "sled", "kind": "sled", "label": "Wrecked Sled (Ice Pick)", "x": cx})
@@ -401,6 +473,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	danforth_morale = 100.0
 	danforth_panicked = false
 	danforth_callout_cd = 0.0
+	danforth_spare_flare = true
 	sneaking = false
 	hidden = false
 	hidden_full = false
@@ -417,6 +490,12 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	shake = 0.0
 	hit_flash = 0.0
 	kills = 0
+	bulkheads_sealed = 0
+
+	gust_state = "calm"
+	gust_timer = 11.0
+	gust_intensity = 0.0
+	sheltered_wind = false
 
 	heat = 100.0
 	sanity = 100.0
@@ -441,6 +520,10 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	gate_unlocked = false
 
 	shoggoth_x = gate_x - 6.5
+	shoggoth_state = "STALK"
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	shoggoth_windup = 0.0
 	shoggoth_stun = 0.0
 	shoggoth_flash = 0.0
 	shoggoth_lunge_cd = 6.0
@@ -482,6 +565,15 @@ func enter_subterranean_sea() -> void:
 	]
 	ice_walls.clear()
 	secret_walls.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents = [
+		{"x": ZONE_LEN + 7.6, "phase": 0.4, "cycle": 6.2, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
+		{"x": ZONE_LEN * 3.0 + 3.8, "phase": 3.2, "cycle": 6.2, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
+	]
+	bulkheads = [
+		{"id": "bulkhead_sea_0", "x": ZONE_LEN * 2.0 + 14.2, "lever_x": ZONE_LEN * 2.0 + 13.3, "closed": false, "timer": 0.0, "hp": 3.0, "broken": false, "drop_y": 0.0},
+	]
 	beacons = [
 		{"x": ZONE_LEN + 11.6, "lit": false},
 		{"x": ZONE_LEN * 2.0 + 6.6, "lit": false},
@@ -490,6 +582,7 @@ func enter_subterranean_sea() -> void:
 	hotspots = [
 		{"id": "crate_sea", "kind": "crate", "label": "Miskatonic Drop Kit", "x": 9.2},
 		{"id": "pickup_sea_flask", "kind": "flask", "label": "Kerosene Flask", "x": ZONE_LEN * 2.0 + 2.6},
+		{"id": "lever_sea_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Abyssal Bulkhead", "x": ZONE_LEN * 2.0 + 13.3},
 	]
 	for i in range(beacons.size()):
 		hotspots.append({
@@ -504,7 +597,14 @@ func enter_subterranean_sea() -> void:
 	player_dir = 1
 	danforth_x = 1.8
 	danforth_dir = 1
+	danforth_spare_flare = true
+	gust_state = "calm"
+	gust_intensity = 0.0
 	shoggoth_x = world_len - 6.0
+	shoggoth_state = "STALK"
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	shoggoth_windup = 0.0
 	shoggoth_stun = 3.2
 	shoggoth_lunge_cd = 6.5
 	shoggoth_lunging = 0.0
@@ -528,6 +628,11 @@ func enter_subterranean_sea() -> void:
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	echo = minf(100.0, echo + amount)
 	echo_emitted.emit(wx, radius)
+	if amount >= 6.0 and (chapter == 2 or player_x > ruins_start_x - 10.0):
+		shoggoth_investigate_x = wx
+		shoggoth_investigate_timer = 7.5
+		if shoggoth_state == "STALK":
+			shoggoth_state = "INVESTIGATE"
 	if echo >= 78.0 and (chapter == 2 or player_x > ruins_start_x - 6.0):
 		shoggoth_flash = 2.0
 		AudioEngine.play_tekeli_li("swarm" if echo >= 90.0 else "mimic", 1.0, shoggoth_x - player_x)
