@@ -27,16 +27,16 @@ Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked For
 | Action | Default Keyboard / Mouse | Default Gamepad |
 |---|---|---|
 | Run | `A` / `D` or `←` / `→` | Left Stick / D-Pad |
-| Jump & Ice-Pick Ledge Mantle | `W` / `↑` (variable height) | `D-Pad Up` |
+| Jump & Ice-Pick Ledge Mantle | `W` / `↑` (variable height) | `A` |
 | Crouch / Slide / Low Arch Culvert | `S` / `Shift` / `↓` | `LB` |
 | Platform Drop-Through | `S` + `Space` (or double-tap `S`) | `LB` + `B` |
 | Dash / Air-Dash | `Space` | `B` |
-| Swing Ice Pick (or Sever Lash) | `X` | `X` |
+| Swing Ice Pick (or Sever Lash) | `X` | `RB` |
 | 1931 Flash Camera (Stun & Plate) | `V` | `R3` (click right stick) |
-| Inspect / Interact / Workbench | `E` / `Enter` | `A` |
-| Aim & Throw Flare (Crimson/Thermite) | Hold `F` (Mouse / `W·A·S·D`), release | Hold `RB` + Right Stick |
+| Inspect / Interact / Workbench | `E` / `Enter` | `X` |
+| Aim & Throw Flare (Crimson/Thermite) | Hold `F` (Mouse / `W·A·S·D`), release | Hold `LT` + Right Stick |
 | Aim & Throw Blasting Charge | Hold `C` (Mouse / `W·A·S·D`), release | Hold `RT` + Right Stick |
-| Use Kerosene Flask | `Q` | `LT` |
+| Use Kerosene Flask | `Q` | `D-Pad Up` |
 | Toggle Carbide Headlamp | `L` | `Y` |
 | Shortwave Radio | `R` | `Start` |
 | Field Journal, Plates & Keybinds | `Tab` | `Back` / `Select` |

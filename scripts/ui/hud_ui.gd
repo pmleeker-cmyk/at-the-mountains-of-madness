@@ -36,6 +36,12 @@ var _toast_panel: PanelContainer
 var _toast_label: Label
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
+var _danger_panel: PanelContainer
+var _danger_label: Label
+var _danger_style_hot: StyleBox
+var _danger_style_calm: StyleBox
+var _objective_label: Label
+var actors: Actors3D # set by MainGame; the HUD reads rising tendrils and falling ice from it
 var _float_root: Control
 var _aim_overlay: _AimTrajectoryOverlay
 
@@ -243,12 +249,25 @@ func _build_hud() -> void:
 	_surveyor_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_surveyor_strip)
 
-	# Toast notification (shifted neatly below the surveyor strip)
+	# What to do next, always on screen, under the strip whose gold pointer shows where
+	_objective_label = Label.new()
+	_objective_label.anchor_left = 0.2
+	_objective_label.anchor_right = 0.8
+	_objective_label.offset_top = 60
+	_objective_label.offset_bottom = 80
+	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective_label.add_theme_font_size_override("font_size", 13)
+	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
+	_objective_label.add_theme_color_override("font_outline_color", ink_out)
+	_objective_label.add_theme_constant_override("outline_size", 4)
+	_hud_root.add_child(_objective_label)
+
+	# Toast notification (below the goal line)
 	_toast_panel = PanelContainer.new()
 	_toast_panel.anchor_left = 0.22
 	_toast_panel.anchor_right = 0.78
-	_toast_panel.offset_top = 64
-	_toast_panel.offset_bottom = 96
+	_toast_panel.offset_top = 86
+	_toast_panel.offset_bottom = 118
 	_toast_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.08, 0.07, 0.94), Color(0.72, 0.58, 0.34, 0.65)))
 	_toast_panel.visible = false
 	_hud_root.add_child(_toast_panel)
@@ -322,6 +341,18 @@ func _build_hud() -> void:
 	_prompt_label.add_theme_font_size_override("font_size", 12)
 	_prompt_label.add_theme_color_override("font_color", COL_SNOW)
 	_prompt_panel.add_child(_prompt_label)
+
+	# World-projected danger warning (red: never used for anything helpful)
+	_danger_panel = PanelContainer.new()
+	_danger_style_hot = _make_panel_style(Color(0.16, 0.04, 0.03, 0.90), COL_FLARE_HI)
+	_danger_style_calm = _make_panel_style(Color(0.08, 0.07, 0.06, 0.86), Color(0.72, 0.58, 0.34, 0.72))
+	_danger_panel.add_theme_stylebox_override("panel", _danger_style_hot)
+	_danger_panel.visible = false
+	_hud_root.add_child(_danger_panel)
+	_danger_label = Label.new()
+	_danger_label.add_theme_font_size_override("font_size", 12)
+	_danger_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.80))
+	_danger_panel.add_child(_danger_label)
 
 
 func set_gameplay_visible(vis: bool) -> void:
@@ -523,6 +554,9 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 			lbl.position = p2 - lbl.size * 0.5
 			lbl.modulate.a = clampf(float(it["life"]) * 1.4, 0.0, 1.0)
 
+	_update_objective()
+	_update_danger_tag(cam)
+
 	# Diegetic interaction prompt projected over the nearest 3D object
 	if not GameState.started or GameState.is_menu_paused() or GameState.ended or not cam or GameState.aim_active:
 		_prompt_panel.visible = false
@@ -545,14 +579,6 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 				p_wy = 2.35
 				near_iw = true
 				break
-		if not near_iw and GameState.player_y < 0.8:
-			for cr in GameState.crevasses:
-				if absf(float(cr["x"]) - GameState.player_x) < 2.6:
-					p_text = "[W] Jump or [SPACE] Dash Crevasse" if bool(cr["cracked"]) else "[W] Jump · [S/SHIFT] Sneak Crevasse"
-					p_wx = float(cr["x"])
-					p_wy = 2.25
-					near_iw = true
-					break
 		if not near_iw and GameState.player_y < 0.5 and not GameState.in_low_tunnel:
 			for tun in GameState.low_tunnels:
 				var tx0: float = float(tun["x0"])
@@ -599,8 +625,92 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		var screen_pos := cam.unproject_position(Vector3(p_wx, p_wy, 0.0))
 		_prompt_panel.position = Vector2(
 			clampf(screen_pos.x - _prompt_panel.size.x * 0.5, 16.0, get_viewport_rect().size.x - _prompt_panel.size.x - 16.0),
-			clampf(screen_pos.y - 36.0, 72.0, get_viewport_rect().size.y - 100.0)
+			clampf(screen_pos.y - 36.0, 124.0, get_viewport_rect().size.y - 100.0)
 		)
+	_keep_tags_apart()
+
+
+## The goal line under the vitals: what to do, which way, and how far.
+func _update_objective() -> void:
+	var obj := GameState.current_objective()
+	if obj.is_empty():
+		_objective_label.text = ""
+		return
+	var text := "GOAL  ·  " + String(obj["text"])
+	var ox := float(obj.get("x", -1.0))
+	if ox >= 0.0:
+		var gap := ox - GameState.player_x
+		if absf(gap) < 2.5:
+			text += "  ·  HERE"
+		else:
+			text += "  ·  %d M %s" % [roundi(absf(gap)), "▶" if gap > 0.0 else "◀"]
+	_objective_label.text = text
+
+
+## The nearest thing about to hurt the player: {"text", "x", "y"}, or empty.
+func nearest_danger() -> Dictionary:
+	var px := GameState.player_x
+	var best := {}
+	var best_d := INF
+	if GameState.player_y < 0.8:
+		for cr in GameState.crevasses:
+			var d := absf(float(cr["x"]) - px)
+			if d < 5.5 and d < best_d:
+				best_d = d
+				best = {"x": float(cr["x"]), "y": 1.7, "text": "! OPEN CREVASSE · JUMP [W]" if bool(cr["cracked"]) else "! THIN ICE · JUMP [W] OR CREEP [S/SHIFT]"}
+	if GameState.player_y < 1.15:
+		for sv in GameState.steam_vents:
+			var d := absf(float(sv["x"]) - px)
+			if d < 5.0 and d < best_d:
+				best_d = d
+				var vent_text := "STEAM VENT · QUIET, CROSS NOW"
+				if bool(sv["erupting"]):
+					vent_text = "! STEAM ERUPTING · WAIT"
+				elif bool(sv["telegraph"]):
+					vent_text = "! STEAM ABOUT TO BURST · KEEP BACK"
+				best = {"x": float(sv["x"]), "y": 2.0, "text": vent_text, "calm": not vent_text.begins_with("!")}
+	if actors:
+		if GameState.player_y < 0.65:
+			for t in actors.tendrils:
+				var d := absf(float(t["x"]) - px)
+				if d < 4.0 and d < best_d:
+					best_d = d
+					best = {"x": float(t["x"]), "y": 2.2, "text": "! TENDRIL · STEP AWAY"}
+		for ic in actors.icicles:
+			var d := absf(float(ic["x"]) - px)
+			if d < 2.6 and d < best_d:
+				best_d = d
+				best = {"x": float(ic["x"]), "y": GameState.player_y + 2.6, "text": "! FALLING ICE · MOVE"}
+	return best
+
+
+func _update_danger_tag(cam: Camera3D) -> void:
+	var danger := {}
+	if GameState.started and not GameState.ended and not GameState.is_menu_paused() and cam:
+		danger = nearest_danger()
+	if danger.is_empty():
+		_danger_panel.visible = false
+		return
+	_danger_label.text = GameState.key_text(String(danger["text"]))
+	var calm := bool(danger.get("calm", false))
+	_danger_panel.add_theme_stylebox_override("panel", _danger_style_calm if calm else _danger_style_hot)
+	_danger_label.add_theme_color_override("font_color", COL_BRASS_HI if calm else Color(1.0, 0.86, 0.80))
+	_danger_panel.visible = true
+	var sp := cam.unproject_position(Vector3(float(danger["x"]), float(danger["y"]), 0.0))
+	var view := get_viewport_rect().size
+	_danger_panel.position = Vector2(
+		clampf(sp.x - _danger_panel.size.x * 0.5, 16.0, view.x - _danger_panel.size.x - 16.0),
+		clampf(sp.y - 30.0, 124.0, view.y - 130.0))
+
+
+## Keeps the danger tag clear of the interaction prompt when both are showing.
+func _keep_tags_apart() -> void:
+	if not (_danger_panel.visible and _prompt_panel.visible):
+		return
+	var a := Rect2(_danger_panel.position, _danger_panel.size).grow(4.0)
+	var b := Rect2(_prompt_panel.position, _prompt_panel.size)
+	if a.intersects(b):
+		_danger_panel.position.y = _prompt_panel.position.y - _danger_panel.size.y - 8.0
 
 
 func _on_toast(msg: String, duration: float) -> void:
@@ -713,6 +823,14 @@ class _SurveyorStrip extends Control:
 			var sx := clampf(GameState.shoggoth_x * inv, 0.0, 1.0) * w
 			var p := 0.55 + 0.45 * sin(pulse_time * 12.0)
 			draw_circle(Vector2(sx, cy), 3.8 + p * 1.6, Color(0.95, 0.24, 0.18, 0.85))
+
+		# Where the current goal is: a bright gold pointer above the line
+		var goal_x := float(GameState.current_objective().get("x", -1.0))
+		if goal_x >= 0.0:
+			var gx := clampf(goal_x * inv, 0.0, 1.0) * w
+			var bob := sin(pulse_time * 4.0) * 1.2
+			var goal_tri := PackedVector2Array([Vector2(gx - 4.5, cy - 13.0 + bob), Vector2(gx + 4.5, cy - 13.0 + bob), Vector2(gx, cy - 6.0 + bob)])
+			draw_colored_polygon(goal_tri, Color(1.0, 0.84, 0.36, 1.0))
 
 		# Prof. Dyer crisp ivory surveyor triangle (shifts up when standing on elevated catwalk/shelf)
 		var px := clampf(GameState.player_x * inv, 0.0, 1.0) * w

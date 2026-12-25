@@ -998,7 +998,8 @@ func _run_regressions(main: MainGame) -> void:
 
 	# R13. Controller: menus can be driven with D-pad, A and B; triggers work in play
 	GameState.reset_default_keybinds()
-	_assert(GameState.get_action_binding_label("use_flask").ends_with("LT") and GameState.get_action_binding_label("plant_charge").ends_with("RT"), "Flask is on the left trigger and Charge on the right trigger by default")
+	_assert(GameState.get_action_binding_label("throw_flare").ends_with("LT") and GameState.get_action_binding_label("plant_charge").ends_with("RT"), "Flare is on the left trigger and Charge on the right trigger by default")
+	_assert(GameState.pad_label("jump") == "A" and GameState.pad_label("interact") == "X" and GameState.pad_label("attack") == "RB" and GameState.pad_label("dash") == "B", "Controller defaults: A jumps, X uses, RB swings the pick, B dashes")
 	var pad_owner := {}
 	var pad_clash := ""
 	for item in GameState.REBINDABLE_ACTIONS:
@@ -1134,9 +1135,9 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.set_using_controller(false)
 	_assert(GameState.key_text("[E] Supply Crate · DASH [SPACE]") == "[E] Supply Crate · DASH [SPACE]", "Keyboard prompts are shown exactly as written")
 	GameState.set_using_controller(true)
-	_assert(GameState.key_text("[E] Supply Crate") == "[A] Supply Crate", "Controller: [E] becomes [A]")
-	_assert(GameState.key_text("DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!") == "DASH [B], DROP [LB+B], FLASH [R3], OR PICK [X]!", "Controller: a whole banner is reworded")
-	_assert(GameState.key_text("[S/SHIFT + L] Hide · FLASK [Q] 2 · CHARGE [C] 1 · [W] Jump") == "[LB+Y] Hide · FLASK [LT] 2 · CHARGE [RT] 1 · [D-PAD UP] Jump", "Controller: combined keys and triggers are reworded")
+	_assert(GameState.key_text("[E] Supply Crate") == "[X] Supply Crate", "Controller: [E] becomes [X]")
+	_assert(GameState.key_text("DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!") == "DASH [B], DROP [LB+B], FLASH [R3], OR PICK [RB]!", "Controller: a whole banner is reworded")
+	_assert(GameState.key_text("[S/SHIFT + L] Hide · FLASK [Q] 2 · CHARGE [C] 1 · [W] Jump") == "[LB+Y] Hide · FLASK [D-PAD UP] 2 · CHARGE [RT] 1 · [A] Jump", "Controller: combined keys and triggers are reworded")
 	_assert(GameState.key_text("[STATIC] [1] STAR [INTEL DECODED] [Lake]") == "[STATIC] [1] STAR [INTEL DECODED] [Lake]", "Bracketed text that is not a key is left alone")
 	GameState.rebind_action_joy_button("interact", JOY_BUTTON_Y, false)
 	_assert(GameState.key_text("[E] Supply Crate") == "[Y] Supply Crate", "Prompts follow a rebound controller button")
@@ -1173,11 +1174,11 @@ func _run_regressions(main: MainGame) -> void:
 	main.hud.refresh()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_assert(main.hud._pack_label.text.contains("FLASK [LT]") and main.hud._pack_label.text.contains("CHARGE [RT]") and main.hud._lamp_btn.text.ends_with("[Y]") and main.hud._journal_btn.text.begins_with("[BACK]"), "HUD shows controller buttons when a controller is in use")
+	_assert(main.hud._pack_label.text.contains("FLASK [D-PAD UP]") and main.hud._pack_label.text.contains("CHARGE [RT]") and main.hud._lamp_btn.text.ends_with("[Y]") and main.hud._journal_btn.text.begins_with("[BACK]"), "HUD shows controller buttons when a controller is in use")
 	GameState.toast_requested.emit("Dash [SPACE]!", 1.0)
 	_assert(main.hud._toast_label.text == "Dash [B]!", "Toasts are reworded")
 	main.modals.dialog.open_log("T", "Press [X] to swing the pick.", "+1 FLASK [Q]", [])
-	_assert(main.modals.dialog._log_body.text == "Press [X] to swing the pick." and main.modals.dialog._log_tag.text == "+1 FLASK [LT]", "Dialogs are reworded")
+	_assert(main.modals.dialog._log_body.text == "Press [RB] to swing the pick." and main.modals.dialog._log_tag.text == "+1 FLASK [D-PAD UP]", "Dialogs are reworded")
 	main.modals.dialog.close_log()
 	GameState.set_using_controller(false)
 	_assert(main.hud._pack_label.text.contains("FLASK [Q]") and main.hud._lamp_btn.text.ends_with("[L]"), "HUD switches back to keys when the keyboard is used")
@@ -1192,13 +1193,13 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.dialog.open_log("T", "Press [E].", "+1 FLASK [Q]", [{"label": "Rig Charge [C]"}])
 	_assert(main.modals.dialog._log_body.text == "Press [G]." and main.modals.dialog._log_tag.text == "+1 FLASK [Q]", "An open dialog shows the rebound key")
 	GameState.set_using_controller(true)
-	_assert(main.modals.dialog._log_body.text == "Press [A]." and main.modals.dialog._log_tag.text == "+1 FLASK [LT]" and main.modals.dialog._choice_btns[0].text == "[1] Rig Charge [RT]", "Switching to a controller rewords the dialog that is already open")
+	_assert(main.modals.dialog._log_body.text == "Press [X]." and main.modals.dialog._log_tag.text == "+1 FLASK [D-PAD UP]" and main.modals.dialog._choice_btns[0].text == "[1] Rig Charge [RT]", "Switching to a controller rewords the dialog that is already open")
 	GameState.set_using_controller(false)
 	_assert(main.modals.dialog._log_body.text == "Press [G].", "Switching back rewords it again")
 	main.modals.dialog.close_log()
 	GameState.reset_default_keybinds()
 	_assert(GameState.key_text("[E] Supply Crate") == "[E] Supply Crate", "Resetting bindings restores the written hints")
-	_assert(GameState.pad_label("jump") == "D-PAD UP", "D-pad directions are spelled out")
+	_assert(GameState.pad_label("use_flask") == "D-PAD UP", "D-pad directions are spelled out")
 
 	# R16. Apparatus puzzles: placement, solving, rewards, save, controller
 	GameState.set_using_controller(false)
@@ -1335,4 +1336,243 @@ func _run_regressions(main: MainGame) -> void:
 	main.interactions._on_puzzle_solved("u29_hydrophone", {"id": "test_hydro_2", "x": 10.0})
 	_assert(not GameState.all_beacons_lit() and GameState.charges == charges_pre + 1, "Hydrophone never lights the last beacon; it gives a charge instead")
 	main.modals.dialog.close_log()
+
+	# R17. Playtest round 1: A jumps, scenery out of the lane, dangers marked, goal shown
+	GameState.set_using_controller(false)
+	GameState.reset_default_keybinds()
+	GameState.hazard_tips_seen.clear()
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.modals.ending.hide_ending()
+	for i in range(3):
+		await get_tree().process_frame
+
+	# Controller layout in play
+	var pad_dup := InputEventJoypadButton.new()
+	pad_dup.button_index = JOY_BUTTON_DPAD_UP
+	pad_dup.pressed = true
+	GameState.player_y = 0.0
+	GameState.player_vy = 0.0
+	GameState.player_grounded = true
+	GameState.flasks = 1
+	GameState.heat = 40.0
+	main._unhandled_input(pad_dup)
+	_assert(GameState.player_grounded and is_zero_approx(GameState.player_vy) and GameState.flasks == 0, "Controller: D-pad Up no longer jumps; it uses a flask")
+	main._unhandled_input(pad_a)
+	_assert(GameState.player_vy > 0.0 and not GameState.player_grounded, "Controller: A jumps")
+	GameState.player_y = 0.0
+	GameState.player_vy = 0.0
+	GameState.player_grounded = true
+	var stove_spot: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h["kind"]) == "sled":
+			stove_spot = h
+	GameState.player_x = float(stove_spot["x"])
+	main._unhandled_input(pad_x)
+	_assert(GameState.has_pickaxe and is_zero_approx(GameState.player_vy), "Controller: X uses what is in front of you")
+
+	# A confirms inside menus and never also acts as jump there
+	main.modals.dialog.open_log("T", "Body", "", [])
+	mf.handle_input(pad_a)
+	if GameState.dialogue_open:
+		main._unhandled_input(pad_a)
+	_assert(not GameState.dialogue_open and is_zero_approx(GameState.player_vy) and GameState.player_grounded, "Controller: A closes a dialog without making Dyer jump")
+	pzs.open_puzzle("gilman_sextant", "test_pad_a", func(): pass)
+	pzs.align_to_solution_for_assist()
+	var prism_before := pzs.sextant_prism
+	mf.handle_input(pad_a)
+	main._unhandled_input(pad_a)
+	_assert(not GameState.mythos_puzzle_open and GameState.puzzle_locks.has("test_pad_a") and pzs.sextant_prism == prism_before, "Controller: A confirms a puzzle and does not also move its dial")
+	main.modals.dialog.close_log()
+	GameState.set_using_controller(false)
+
+	# Nothing solid-looking stands in the walking lane except real barriers and hazards
+	var lane_note := ""
+	for chapter_try in [1, 2, 3]:
+		if chapter_try == 2:
+			GameState.enter_subterranean_sea()
+		elif chapter_try == 3:
+			GameState.enter_violet_rim()
+		main.rebuild_all()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		await get_tree().process_frame
+		var allowed: Array = []
+		allowed.append_array(main.world_builder._ice_wall_nodes)
+		allowed.append_array(main.world_builder._secret_wall_nodes)
+		for vn in main.world_builder._steam_vent_nodes:
+			allowed.append(vn["root"])
+		for bn in main.world_builder._bulkhead_nodes:
+			allowed.append(bn["root"])
+		var stack: Array = [main.world_builder]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			if n in allowed:
+				continue
+			for c in n.get_children():
+				stack.append(c)
+			var mi := n as MeshInstance3D
+			if mi == null or mi.mesh == null or not mi.is_visible_in_tree():
+				continue
+			var box: AABB = mi.global_transform * mi.get_aabb()
+			if box.position.z < 0.30 and box.end.z > 0.0 and box.position.y < 0.5 and box.end.y > 0.7 and box.size.x > 0.3 and box.size.x < 8.0:
+				lane_note = "chapter %d: %s at x=%.1f" % [chapter_try, mi.get_parent().name, box.get_center().x]
+	_assert(lane_note == "", "No walk-through scenery stands in the walking lane in any chapter %s" % lane_note)
+
+	# Real barriers still stop Dyer
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var wall_x := float(GameState.ice_walls[0]["x"])
+	GameState.player_x = wall_x - 1.2
+	GameState.player_y = 0.0
+	GameState.player_vx = 0.0
+	GameState.invuln = 99.0
+	Input.action_press("move_right")
+	for i in range(50):
+		await get_tree().process_frame
+	Input.action_release("move_right")
+	_assert(GameState.player_x < wall_x - 0.9 and GameState.player_x > wall_x - 1.0, "An ice wall still stops Dyer (stopped %.2f short of it)" % (wall_x - GameState.player_x))
+
+	# The goal line
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var goal := GameState.current_objective()
+	var sled_x := -1.0
+	var mural_xs: Array = []
+	for h in GameState.hotspots:
+		if String(h["kind"]) == "sled":
+			sled_x = float(h["x"])
+		elif String(h["kind"]) == "mural":
+			mural_xs.append(h)
+	_assert(String(goal["text"]).contains("Ice Pick") and is_equal_approx(float(goal["x"]), sled_x), "Goal at the start: find the Ice Pick, pointing at the sled")
+	main.hud.update_dynamic(0.016, main.actors.camera)
+	_assert(main.hud._objective_label.text.begins_with("GOAL") and main.hud._objective_label.text.contains("▶") and main.hud._objective_label.text.contains(" M "), "HUD shows the goal with distance and direction: %s" % main.hud._objective_label.text)
+	GameState.player_x = sled_x + 30.0
+	main.hud.update_dynamic(0.016, main.actors.camera)
+	_assert(main.hud._objective_label.text.contains("◀"), "The goal arrow points back when the goal is behind")
+	GameState.player_x = sled_x
+	main.hud.update_dynamic(0.016, main.actors.camera)
+	_assert(main.hud._objective_label.text.ends_with("HERE"), "The goal line says HERE on arrival")
+	GameState.has_pickaxe = true
+	goal = GameState.current_objective()
+	_assert(String(goal["text"]).contains("murals") and String(goal["text"]).contains("0 of 2") and is_equal_approx(float(goal["x"]), float(mural_xs[0]["x"])), "Goal after the pick: decode murals, pointing at the nearest")
+	GameState.murals_decoded[mural_xs[0]["id"]] = true
+	goal = GameState.current_objective()
+	_assert(String(goal["text"]).contains("1 of 2") and is_equal_approx(float(goal["x"]), float(mural_xs[1]["x"])), "A decoded mural is skipped; the goal moves to the next")
+	GameState.murals_decoded[mural_xs[1]["id"]] = true
+	goal = GameState.current_objective()
+	_assert(String(goal["text"]).contains("star lock") and is_equal_approx(float(goal["x"]), GameState.gate_x), "Goal after two murals: the star lock on the gate")
+	GameState.gate_unlocked = true
+	_assert(String(GameState.current_objective()["text"]).contains("choice"), "Goal once the lock is open: choose at the gate")
+	GameState.start_climax("seal")
+	goal = GameState.current_objective()
+	_assert(String(goal["text"]).contains("Camp") and is_equal_approx(float(goal["x"]), GameState.stove_x), "Goal during the escape: run back to camp")
+	main.modals.journal.toggle_journal(true)
+	_assert(main.modals.journal._status_label.text.begins_with("GOAL") and main.modals.journal._status_label.text.contains("Camp"), "The journal's status page leads with the goal")
+	main.modals.journal.toggle_journal(false)
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.enter_subterranean_sea()
+	main.rebuild_all()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	goal = GameState.current_objective()
+	_assert(String(goal["text"]).contains("Beacons (0 of 3)") and float(goal["x"]) > 0.0, "Goal in Chapter II: light the beacons")
+	for b in GameState.beacons:
+		b["lit"] = true
+	_assert(String(GameState.current_objective()["text"]).contains("decide") and float(GameState.current_objective()["x"]) > 0.0, "Goal with all beacons lit: return to one and decide")
+	GameState.enter_violet_rim()
+	main.rebuild_all()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(String(GameState.current_objective()["text"]).contains("Pylons (0 of 3)") and float(GameState.current_objective()["x"]) > 0.0, "Goal in Chapter III: attune the pylons")
+	GameState.ended = true
+	_assert(GameState.current_objective().is_empty(), "No goal is shown once the run has ended")
+	GameState.ended = false
+
+	# Danger tags and first-time explanations
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_y = 0.0
+	GameState.player_x = float(GameState.crevasses[0]["x"]) - 3.0
+	var tag := main.hud.nearest_danger()
+	_assert(String(tag.get("text", "")).contains("THIN ICE") and is_equal_approx(float(tag["x"]), float(GameState.crevasses[0]["x"])), "A danger tag marks thin ice ahead")
+	GameState.crevasses[0]["cracked"] = true
+	_assert(String(main.hud.nearest_danger().get("text", "")).contains("OPEN CREVASSE"), "The tag changes once the ice has broken")
+	GameState.player_x = float(GameState.crevasses[0]["x"]) - 12.0
+	_assert(main.hud.nearest_danger().is_empty(), "No danger tag when nothing dangerous is near")
+	var vent: Dictionary = GameState.steam_vents[0]
+	GameState.player_x = float(vent["x"]) - 3.0
+	vent["erupting"] = false
+	vent["telegraph"] = false
+	tag = main.hud.nearest_danger()
+	_assert(String(tag["text"]).contains("CROSS NOW") and bool(tag.get("calm", false)), "A quiet steam vent is tagged as safe to cross")
+	vent["telegraph"] = true
+	_assert(String(main.hud.nearest_danger()["text"]).contains("ABOUT TO BURST") and not bool(main.hud.nearest_danger().get("calm", false)), "A vent about to blow is tagged as danger")
+	vent["telegraph"] = false
+	vent["erupting"] = true
+	_assert(String(main.hud.nearest_danger()["text"]).contains("ERUPTING"), "An erupting vent is tagged as danger")
+	vent["erupting"] = false
+	GameState.player_x = float(GameState.ice_walls[0]["x"]) - 6.0
+	main.actors.spawn_icicle(GameState.player_x + 1.0, 5.0)
+	_assert(String(main.hud.nearest_danger().get("text", "")).contains("FALLING ICE"), "Falling ice overhead is tagged")
+	GameState.set_using_controller(true)
+	GameState.player_x = float(GameState.crevasses[1]["x"]) - 3.0
+	main.hud.update_dynamic(0.016, main.actors.camera)
+	_assert(main.hud._danger_panel.visible and main.hud._danger_label.text.contains("JUMP [A]"), "Danger tags name the controller button: %s" % main.hud._danger_label.text)
+	GameState.set_using_controller(false)
+
+	var toasts: Array = []
+	var catch_toast := func(msg: String, _dur: float): toasts.append(msg)
+	GameState.toast_requested.connect(catch_toast)
+	GameState.invuln = 0.0
+	GameState.take_damage(1.0, 0.0, "SCALDED!")
+	GameState.invuln = 0.0
+	GameState.take_damage(1.0, 0.0, "SCALDED!")
+	_assert(toasts.size() == 1 and String(toasts[0]).contains("STEAM VENTS"), "The first scald explains steam vents, once only")
+	GameState.invuln = 0.0
+	GameState.take_damage(1.0, 0.0, "CREVASSE!")
+	GameState.invuln = 0.0
+	GameState.take_damage(1.0, 0.0, "ICE CRACKED!")
+	_assert(toasts.size() == 2 and String(toasts[1]).contains("CREVASSE"), "Both crevasse harms share one explanation")
+	GameState.toast_requested.disconnect(catch_toast)
+	var tips_ok := true
+	for src_path in ["res://scripts/world/gameplay/hazards.gd", "res://scripts/world/gameplay/predators.gd"]:
+		var src := FileAccess.get_file_as_string(src_path)
+		var rx := RegEx.new()
+		rx.compile("take_damage\\([^\"]*\"([^\"]+)\"")
+		for m in rx.search_all(src):
+			if not GameState.HAZARD_TIPS.has(m.get_string(1)):
+				tips_ok = false
+				print("    no explanation for: ", m.get_string(1))
+	_assert(tips_ok, "Every source of harm has a first-time explanation")
+
+	# Title screen keeps its options tucked away
+	GameState.started = false
+	main.hud.set_gameplay_visible(false)
+	var ts: TitleScreen = main.modals.title
+	ts.show_title()
+	_assert(ts.is_showing() and not ts._options_box.visible and not ts._seed_input.is_visible_in_tree() and ts._start_btn.is_visible_in_tree(), "Title screen opens with only Begin and one options button")
+	_assert(ts._options_btn.text.contains(GameState.seed_code) and ts._options_btn.text.contains("Standard"), "The options button shows the seed and difficulty in use")
+	ts._options_btn.pressed.emit()
+	_assert(ts._options_box.visible and ts._seed_input.is_visible_in_tree() and ts._btn_hard.is_visible_in_tree(), "Pressing it reveals seed, difficulty and harder rules")
+	ts._btn_hard.pressed.emit()
+	ts.sync_title_controls() # the game does this itself after rebuilding the world
+	_assert(GameState.difficulty == "hard" and ts._options_btn.text.contains("Hard"), "Choosing Hard shows on the options button")
+	ts._btn_std.pressed.emit()
+	ts._options_btn.pressed.emit()
+	_assert(not ts._options_box.visible and GameState.difficulty == "standard", "Pressing it again tucks them away")
 

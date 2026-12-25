@@ -97,6 +97,20 @@ const KEY_HINT_FIXED := {
 	"[MOUSE / W·A·S·D / R-STICK]": "[RIGHT STICK]",
 }
 
+## Shown once, the first time each kind of harm lands, keyed by the word that
+## floats over the player when it does.
+const HAZARD_TIPS := {
+	"CREVASSE!": "THIN ICE HIDES A CREVASSE. Jump [W] over it, or crouch [S/SHIFT] to creep across.",
+	"ICE CRACKED!": "THIN ICE HIDES A CREVASSE. Jump [W] over it, or crouch [S/SHIFT] to creep across.",
+	"SCALDED!": "STEAM VENTS BURN WHILE THEY ERUPT. Wait for the burst to end, then cross.",
+	"TENDRIL!": "BLACK TENDRILS RISE FROM THE FLOOR. Step aside when one starts to push up.",
+	"ICICLE!": "ICE FALLS FROM THE ROOF. Move out from under it while it is still shaking.",
+	"BLAST!": "THAT WAS YOUR OWN BLASTING CHARGE. Throw it, then back well away.",
+	"SHOGGOTH!": "THE SHOGGOTH HUNTS BY NOISE AND LIGHT. Dash [SPACE] clear, then hide in a dark alcove with the lamp off [L].",
+	"CATWALK GRASP!": "THE SHOGGOTH CAN REACH THE CATWALKS. Dash [SPACE] clear when it coils.",
+	"ELDER DRONE": "THE ELDER THING'S PIPING WEARS AT YOUR MIND. Put out the lamp [L] or keep your distance.",
+}
+
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "move_left", "label": "Move Left"},
 	{"action": "move_right", "label": "Move Right"},
@@ -238,7 +252,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
-		"started", "ended", "chapter_transition_timer", "using_controller",
+		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -286,6 +300,7 @@ var difficulty: String = "standard"
 var outline_scale: float = 1.0
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
+var hazard_tips_seen: Dictionary = {} # which first-time danger explanations have been shown this session
 var using_controller: bool = false # which device the player touched last; picks the wording of key hints
 var _default_input_events: Dictionary = {}
 
@@ -1587,6 +1602,9 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	sanity = maxf(0.0, sanity - s_loss * dmg_mul)
 	AudioEngine.play_sfx("damage")
 	float_text_requested.emit(player_x, player_y + 2.2, msg, Color(0.95, 0.41, 0.33))
+	if HAZARD_TIPS.has(msg) and not hazard_tips_seen.has(HAZARD_TIPS[msg]):
+		hazard_tips_seen[HAZARD_TIPS[msg]] = true
+		toast_requested.emit(String(HAZARD_TIPS[msg]), 6.5)
 	state_changed.emit()
 	check_vitals()
 
@@ -1613,6 +1631,66 @@ func check_vitals() -> bool:
 		trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
 		return true
 	return false
+
+
+## What the player should be doing right now, for the HUD and the journal:
+## "text" says it, and "x" is where to go (-1.0 when there is nowhere to go).
+func current_objective() -> Dictionary:
+	if not started or ended:
+		return {}
+	if escape_active:
+		if escape_mode == "seal":
+			return {"text": "Run back to Lake's Camp before the halls collapse", "x": stove_x}
+		if not gate_opened:
+			return {"text": "Stay alive until the gate finishes opening", "x": -1.0}
+		return {"text": "Step through the open gate", "x": gate_x}
+	if chapter == 1:
+		if not has_pickaxe:
+			return {"text": "Find the Ice Pick at the wrecked sled", "x": _objective_x("sled")}
+		var murals_n := murals_decoded.size()
+		if murals_n < 2 and not (has_specimen_notes and murals_n >= 1):
+			return {"text": "Decode the wall murals in the ruins (%d of 2)" % murals_n, "x": _objective_x("mural")}
+		if not gate_unlocked:
+			return {"text": "Open the star lock on the Five-Pointed Gate", "x": gate_x}
+		return {"text": "Make your choice at the Five-Pointed Gate", "x": gate_x}
+	if chapter == 2:
+		var lit_n := 0
+		for b in beacons:
+			if bool(b["lit"]):
+				lit_n += 1
+		if lit_n < beacons.size():
+			return {"text": "Light the Elder Beacons (%d of %d)" % [lit_n, beacons.size()], "x": _objective_x("beacon")}
+		return {"text": "Return to a beacon and decide", "x": _objective_x("beacon")}
+	var att_n := 0
+	for p in survey_pylons:
+		if bool(p["attuned"]):
+			att_n += 1
+	return {"text": "Attune the Astral Pylons (%d of %d)" % [att_n, survey_pylons.size()], "x": _objective_x("pylon")}
+
+
+## Where the nearest thing of this kind that still needs doing is, or -1.0.
+func _objective_x(kind: String) -> float:
+	var best_x := -1.0
+	var best_d := INF
+	var beacons_done := all_beacons_lit()
+	for h in hotspots:
+		if String(h.get("kind", "")) != kind:
+			continue
+		if kind == "mural" and murals_decoded.has(h["id"]):
+			continue
+		if kind == "beacon" and not beacons_done:
+			var b_idx := int(h.get("beacon_idx", -1))
+			if b_idx >= 0 and b_idx < beacons.size() and bool(beacons[b_idx]["lit"]):
+				continue
+		if kind == "pylon":
+			var p_idx := int(h.get("pylon_idx", -1))
+			if p_idx >= 0 and p_idx < survey_pylons.size() and bool(survey_pylons[p_idx]["attuned"]):
+				continue
+		var d := absf(float(h["x"]) - player_x)
+		if d < best_d:
+			best_d = d
+			best_x = float(h["x"])
+	return best_x
 
 
 func start_climax(mode: String) -> void:

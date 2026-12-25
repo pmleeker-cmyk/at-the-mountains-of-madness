@@ -88,7 +88,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 			if GameState.dash_timer > 0.0 or GameState.player_y > 0.25:
 				continue
 			if bool(cr["cracked"]):
-				GameState.take_damage(12.0, 5.0, "CREVASSE! [W] JUMP / [SPACE]")
+				GameState.take_damage(12.0, 5.0, "CREVASSE!")
 				GameState.player_x = cx - (half_w + 0.55) if GameState.player_dir >= 0 else cx + (half_w + 0.55)
 				GameState.player_vx = 0.0
 				actors.spawn_debris(cx, 0.4, Color(0.54, 0.78, 0.90), 6)
@@ -99,7 +99,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 					AudioEngine.play_sfx("hit")
 					actors.spawn_debris(cx, 0.35, Color(0.56, 0.82, 0.94), 10)
 					GameState.emit_echo(cx, 12.0, 6.0)
-					GameState.take_damage(10.0, 5.0, "ICE CRACKED! [W] JUMP")
+					GameState.take_damage(10.0, 5.0, "ICE CRACKED!")
 					world_builder.refresh_prop_visuals()
 		else:
 			cr["stress"] = maxf(0.0, float(cr["stress"]) - dt * 0.7)
@@ -274,7 +274,7 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 			t["life"] = float(t["life"]) - dt
 			(t["node"] as Node3D).scale.y = float(t["height"])
 			if not GameState.hidden_full and GameState.player_y < 0.65 and absf(float(t["x"]) - GameState.player_x) < 0.95:
-				GameState.take_damage(12.0, 10.0, "-HEAT / -SAN")
+				GameState.take_damage(12.0, 10.0, "TENDRIL!")
 			if float(t["life"]) <= 0.0:
 				(t["node"] as Node3D).queue_free()
 				actors.tendrils.remove_at(i)
