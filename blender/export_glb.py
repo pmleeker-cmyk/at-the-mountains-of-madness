@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 """
-Export all Blender 4.0 scenes in blender/scenes/*.blend into crisp, gritty
-Godot 4 glTF 2.0 binary (.glb) assets under assets/models/.
+Export all Blender 4.0.2 scenes in blender/scenes/*.blend into crisp, gritty
+Godot 4.8 glTF 2.0 binary (.glb) assets under assets/models/.
 
-Enhancements for stark 1931 Lovecraftian aesthetic (anti-soft / anti-clay):
-- Applies angular Edge-Split faceting + subtle craggy stone fracture on
-  environments, mountains, ruins, and alcoves so silhouettes look chiseled.
-- Overrides washed-out procedural MIX colors with a curated high-contrast
-  1931 polar expedition palette (deep olive/navy wool, oiled leather,
-  obsidian basalt, bone-grey weathered albino penguin).
+v3.5.0 Hero Assets, Living Creatures & 1931 Landmarks:
+- Hero Prof. Dyer (char_dyer.glb): sharpened Mignola parka drapery folds & storm
+  placket, multi-loop backpack mountaineering rope coil, physical swinging brass
+  belt storm-lantern rig (Rig_BeltLantern), and toggleable gleaming forged-steel
+  Ice Pick rig (Rig_IcePick) attached to Dyer's right hand.
+- Living Shoggoth (creature_shoggoth.glb): sculpted wet obsidian-tar protoplasm
+  with 6 articulated reaching pseudopod pivots (Rig_Pseudopod_0..5) and 3
+  tracking crimson eye-cluster pivots (Rig_EyeCluster_0..2).
+- 1931 Landmarks: wrecked 1931 Antarctic high-wing ski-plane fuselage half-buried
+  at Lake's Camp (env_camp.glb) and colossal distant Elder City five-sided
+  cyclopean towers silhouetted behind the mountains (env_camp.glb & env_glacier.glb).
 """
 
 import os
 import math
+import random
 import bpy
 import bmesh
 from mathutils import Vector
@@ -41,8 +47,8 @@ EXPORT_MAP = [
 PALETTE_OVERRIDES = {
     "DyerParka": ((0.065, 0.085, 0.062, 1.0), 0.94, 0.0),
     "DyerPants": ((0.032, 0.038, 0.044, 1.0), 0.92, 0.0),
-    "DyerScarf": ((0.22, 0.038, 0.030, 1.0), 0.95, 0.0),
-    "DyerFur": ((0.14, 0.11, 0.085, 1.0), 0.98, 0.0),
+    "DyerScarf": ((0.24, 0.040, 0.032, 1.0), 0.95, 0.0),
+    "DyerFur": ((0.15, 0.115, 0.088, 1.0), 0.98, 0.0),
     "DanforthParka": ((0.038, 0.052, 0.072, 1.0), 0.94, 0.0),
     "DanforthCoat": ((0.038, 0.052, 0.072, 1.0), 0.94, 0.0),
     "DanforthPants": ((0.028, 0.032, 0.036, 1.0), 0.92, 0.0),
@@ -50,18 +56,18 @@ PALETTE_OVERRIDES = {
     "Ushanka": ((0.09, 0.065, 0.048, 1.0), 0.95, 0.0),
     "Balaclava": ((0.045, 0.048, 0.052, 1.0), 0.95, 0.0),
     "Boot": ((0.035, 0.024, 0.018, 1.0), 0.58, 0.05),
-    "Leather": ((0.065, 0.038, 0.022, 1.0), 0.52, 0.04),
-    "Brass": ((0.55, 0.36, 0.14, 1.0), 0.34, 0.92),
-    "Steel": ((0.42, 0.48, 0.54, 1.0), 0.28, 0.94),
+    "Leather": ((0.068, 0.040, 0.023, 1.0), 0.52, 0.04),
+    "Brass": ((0.58, 0.39, 0.15, 1.0), 0.32, 0.92),
+    "Steel": ((0.52, 0.59, 0.66, 1.0), 0.22, 0.95),
     "Canvas": ((0.20, 0.16, 0.11, 1.0), 0.95, 0.0),
-    "Wood": ((0.075, 0.050, 0.032, 1.0), 0.90, 0.0),
+    "Wood": ((0.082, 0.054, 0.034, 1.0), 0.88, 0.0),
     "AntarcticSnow": ((0.58, 0.66, 0.74, 1.0), 0.90, 0.0),
     "MountainSlate": ((0.068, 0.090, 0.112, 1.0), 0.90, 0.04),
     "RuinsBasalt": ((0.062, 0.074, 0.086, 1.0), 0.88, 0.05),
     "DeepWall": ((0.038, 0.046, 0.056, 1.0), 0.90, 0.04),
     "CarvedRelief": ((0.16, 0.19, 0.22, 1.0), 0.80, 0.06),
     "GlacialIce": ((0.28, 0.44, 0.54, 1.0), 0.28, 0.05),
-    "WetTar": ((0.012, 0.014, 0.018, 1.0), 0.18, 0.06),
+    "WetTar": ((0.012, 0.014, 0.018, 1.0), 0.16, 0.08),
     "PenguinBody": ((0.48, 0.50, 0.49, 1.0), 0.94, 0.0),
     "PenguinBelly": ((0.60, 0.61, 0.58, 1.0), 0.94, 0.0),
     "Albino": ((0.52, 0.54, 0.52, 1.0), 0.94, 0.0),
@@ -88,7 +94,6 @@ def eval_color_socket(sock, depth=0):
         elems = node.color_ramp.elements
         if not elems:
             return (0.25, 0.28, 0.30, 1.0)
-        # Bias toward darker stop for stark contrast
         e0 = elems[0].color
         e1 = elems[-1].color
         return (e0[0] * 0.65 + e1[0] * 0.35, e0[1] * 0.65 + e1[1] * 0.35, e0[2] * 0.65 + e1[2] * 0.35, 1.0)
@@ -97,7 +102,6 @@ def eval_color_socket(sock, depth=0):
         b_sock = node.inputs[7] if len(node.inputs) > 7 else node.inputs[2]
         ca = eval_color_socket(a_sock, depth + 1)
         cb = eval_color_socket(b_sock, depth + 1)
-        # Prefer primary cloth/stone base over snow-frost mix
         return tuple(ca[i] * 0.72 + cb[i] * 0.28 for i in range(4))
     if node.type == "MIX_RGB":
         ca = eval_color_socket(node.inputs[1], depth + 1)
@@ -123,7 +127,6 @@ def apply_gritty_materials(out_name):
         metal = bsdf.inputs.get("Metallic")
         norm = bsdf.inputs.get("Normal")
 
-        # Unlink unsupported procedural nodes
         for sock in (bc, rough, norm):
             if sock and sock.is_linked and sock.links[0].from_node.type not in ("TEX_IMAGE", "NORMAL_MAP"):
                 col = eval_color_socket(sock) if sock == bc else None
@@ -132,7 +135,6 @@ def apply_gritty_materials(out_name):
                 if sock == bc and col:
                     sock.default_value = col
 
-        # Apply curated stark 1931 overrides
         matched = False
         for key, (rgba, r_val, m_val) in PALETTE_OVERRIDES.items():
             if key.lower() in mat.name.lower():
@@ -145,14 +147,12 @@ def apply_gritty_materials(out_name):
                 matched = True
                 break
 
-        # Character-specific fallback for Danforth's coat if named Parka/Coat/Cloth
         if not matched and "danforth" in out_name and any(k in mat.name.lower() for k in ("parka", "coat", "jacket", "cloth")):
             if bc:
                 bc.default_value = (0.042, 0.056, 0.078, 1.0)
             if rough:
                 rough.default_value = 0.94
 
-        # Ensure emissive materials retain crisp glow color
         em_str = bsdf.inputs.get("Emission Strength")
         em_col = bsdf.inputs.get("Emission Color")
         if em_str and em_str.default_value > 0.01 and em_col and not em_col.is_linked:
@@ -170,30 +170,28 @@ def sharpen_geometry(out_name, is_env):
     for obj in bpy.data.objects:
         if obj.type != "MESH" or not obj.data:
             continue
+        if obj.name.startswith(("SkiPlane_", "ElderCity_", "IcePick_", "BeltLantern_", "BackpackRope_", "ParkaFold_")):
+            # Bespoke v3.5.0 hero meshes already have crisp flat-faceted normals
+            continue
         mesh = obj.data
-        # Keep Shoggoth organic & glossy; harden architecture, mountains, alcove, and gear!
         if is_shoggoth:
             continue
 
-        # Subtle deterministic crag chisel on large rocks/mountains/basalt/alcoves
         if is_env or "alcove" in out_name:
             bm = bmesh.new()
             bm.from_mesh(mesh)
             for v in bm.verts:
-                # Deterministic faceted stone micro-chisel
                 co = v.co
                 n = math.sin(co.x * 3.7 + co.y * 2.3) * math.cos(co.z * 4.1 - co.x * 1.9)
                 amp = 0.035 if is_env else 0.025
                 v.co.x += n * amp
                 v.co.y += math.cos(co.x * 2.9 + co.z * 3.3) * amp
-            # Flat-shade every polygon on environments & alcoves for chiseled brutalist stone planes!
             for f in bm.faces:
                 f.smooth = False
             bm.to_mesh(mesh)
             bm.free()
             mesh.update()
         elif is_penguin or is_char or "elder_thing" in out_name:
-            # Break smooth round silhouettes on penguin & Elder Thing via angular Decimate + flat shading
             if is_penguin and len(mesh.polygons) > 80:
                 dec = obj.modifiers.new(name="AngularFacet", type="DECIMATE")
                 dec.ratio = 0.16
@@ -202,9 +200,23 @@ def sharpen_geometry(out_name, is_env):
                 dec.ratio = 0.35
             elif is_char and len(mesh.polygons) > 120:
                 dec = obj.modifiers.new(name="CrispPoly", type="DECIMATE")
-                dec.ratio = 0.42
+                dec.ratio = 0.44
             bm = bmesh.new()
             bm.from_mesh(mesh)
+            if obj.name == "ParkaBody" and "dyer" in out_name:
+                # Carve deep Mignola-esque vertical & waist-cinch drapery folds into Dyer's parka
+                for v in bm.verts:
+                    ang = math.atan2(v.co.y, v.co.x)
+                    hem_w = max(0.0, min(1.0, (0.98 - v.co.z) / 0.34))
+                    chest_w = max(0.0, 1.0 - abs(v.co.z - 1.16) / 0.22)
+                    pleat = math.sin(ang * 7.0 + v.co.z * 4.5) * 0.018 * hem_w
+                    cinch = -0.014 * max(0.0, 1.0 - abs(v.co.z - 0.94) / 0.07)
+                    crease = math.cos(ang * 5.0 - v.co.z * 6.0) * 0.011 * chest_w
+                    rad = max(0.001, math.hypot(v.co.x, v.co.y))
+                    delta_r = pleat + cinch + crease
+                    v.co.x += (v.co.x / rad) * delta_r
+                    v.co.y += (v.co.y / rad) * delta_r
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             for f in bm.faces:
                 f.smooth = False
             bm.to_mesh(mesh)
@@ -226,8 +238,8 @@ def _make_mat(name, rgba, roughness=0.9, metallic=0.0, emission=None, em_strengt
     return mat
 
 
-def _loft_rings(name, rings, mat, cap_bottom=True, cap_top=True):
-    """Build a crisp flat-shaded angular lofted mesh from a list of (center, rx, ry, z_tilt) or vertex rings."""
+def _loft_rings(name, rings, mat, cap_bottom=True, cap_top=True, smooth=False):
+    """Build a crisp lofted mesh from a list of vertex rings."""
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     vert_rings = []
@@ -247,7 +259,7 @@ def _loft_rings(name, rings, mat, cap_bottom=True, cap_top=True):
         bm.faces.new(vert_rings[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for f in bm.faces:
-        f.smooth = False
+        f.smooth = smooth
     bm.to_mesh(mesh)
     bm.free()
     obj = bpy.data.objects.new(name, mesh)
@@ -256,8 +268,30 @@ def _loft_rings(name, rings, mat, cap_bottom=True, cap_top=True):
     return obj
 
 
-def _make_ellipse_ring(cx, cy, cz, rx, ry, sides=8, pinch_front=0.0, flatten_back=0.0, z_slope=0.0):
+def _add_faceted_box(name, center, size, mat, rot=(0.0, 0.0, 0.0)):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=center, rotation=rot)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = size
+    for p in obj.data.polygons:
+        p.use_smooth = False
+    obj.data.materials.append(mat)
+    return obj
+
+
+def _add_faceted_cyl(name, center, r1, r2, depth, verts, mat, rot=(0.0, 0.0, 0.0), smooth=False):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=depth, location=center, rotation=rot)
+    obj = bpy.context.active_object
+    obj.name = name
+    for p in obj.data.polygons:
+        p.use_smooth = smooth
+    obj.data.materials.append(mat)
+    return obj
+
+
+def _make_ellipse_ring(cx, cy, cz, rx, ry, sides=8, pinch_front=0.0, flatten_back=0.0, z_slope=0.0, rot_z=0.0):
     pts = []
+    cz_c, cz_s = math.cos(rot_z), math.sin(rot_z)
     for i in range(sides):
         ang = (i / sides) * math.tau
         ca = math.cos(ang)
@@ -269,7 +303,9 @@ def _make_ellipse_ring(cx, cy, cz, rx, ry, sides=8, pinch_front=0.0, flatten_bac
         if ca < 0.0 and flatten_back != 0.0:
             px *= (1.0 - flatten_back * (-ca))
         pz = cz + px * z_slope
-        pts.append((cx + px, cy + py, pz))
+        rx_p = px * cz_c - py * cz_s
+        ry_p = px * cz_s + py * cz_c
+        pts.append((cx + rx_p, cy + ry_p, pz))
     return pts
 
 
@@ -279,6 +315,523 @@ def _parent_to_pivot(pivot, objs):
     for o in objs:
         o.parent = pivot
         o.matrix_parent_inverse = inv
+
+
+# ---------------------------------------------------------------------------
+# v3.5.0 HERO PROF. DYER UPGRADE (Parka Folds, Rope Coil, Belt Lantern & Pick)
+# ---------------------------------------------------------------------------
+def upgrade_hero_dyer():
+    """Upgrade Dyer with sharp Mignola parka folds, prominent rope coil, physical belt storm-lantern, and toggleable gleaming Ice Pick."""
+    # Remove legacy always-visible tiny axe & small single rope loop
+    for old_name in ("AxeShaft", "AxePick", "Rope"):
+        old_obj = bpy.data.objects.get(old_name)
+        if old_obj:
+            bpy.data.objects.remove(old_obj, do_unlink=True)
+
+    mat_parka = _make_mat("DyerParkaHero", (0.068, 0.088, 0.064, 1.0), 0.93, 0.0)
+    mat_leather = _make_mat("DyerLeatherHero", (0.068, 0.040, 0.022, 1.0), 0.50, 0.05)
+    mat_rope = _make_mat("MountaineeringRope", (0.36, 0.29, 0.19, 1.0), 0.92, 0.0)
+    mat_brass = _make_mat("AntiqueBrassHero", (0.66, 0.46, 0.17, 1.0), 0.28, 0.94)
+    mat_amber = _make_mat(
+        "BeltLanternFlame",
+        (1.0, 0.68, 0.24, 1.0),
+        0.14,
+        0.0,
+        emission=(1.0, 0.58, 0.18, 1.0),
+        em_strength=7.5,
+    )
+    mat_ash = _make_mat("IcePickAshWood", (0.16, 0.10, 0.055, 1.0), 0.80, 0.0)
+    mat_steel = _make_mat(
+        "GleamingPickSteel",
+        (0.76, 0.84, 0.92, 1.0),
+        0.16,
+        0.96,
+        emission=(0.38, 0.56, 0.72, 1.0),
+        em_strength=0.35,
+    )
+
+    # 1. Crisp angular Mignola storm-placket lapel, cross-chest strap, & flared hem pleats
+    _add_faceted_box("ParkaFold_Placket", (0.185, -0.03, 1.12), (0.036, 0.075, 0.44), mat_parka, rot=(0.0, 0.08, 0.0))
+    for bz in (0.99, 1.11, 1.23, 1.34):
+        _add_faceted_cyl(f"ParkaFold_Toggle_{int(bz*100)}", (0.205, -0.03, bz), 0.012, 0.010, 0.038, 5, mat_brass, rot=(math.pi * 0.5, 0.0, 0.0))
+    _add_faceted_box("ParkaFold_CrossStrap", (0.01, -0.01, 1.16), (0.37, 0.40, 0.042), mat_leather, rot=(0.24, 0.08, -0.18))
+
+    for idx, ang in enumerate((-1.95, -1.25, -0.55, 1.15, 2.25)):
+        hx = math.cos(ang) * 0.215
+        hy = math.sin(ang) * 0.215
+        _add_faceted_cyl(
+            f"ParkaFold_Pleat_{idx}",
+            (hx, hy, 0.75),
+            0.036,
+            0.016,
+            0.27,
+            5,
+            mat_parka,
+            rot=(-math.sin(ang) * 0.14, math.cos(ang) * 0.14, ang),
+        )
+
+    # 2. Prominent Multi-Turn Backpack Mountaineering Rope Coil + Leather Cinch Straps
+    for loop_idx in range(4):
+        y_off = -0.145 - loop_idx * 0.020
+        rx = 0.125 + (loop_idx % 2) * 0.008
+        rz = 0.165 + (loop_idx % 2) * 0.008
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=1.0,
+            minor_radius=0.14,
+            major_segments=14,
+            minor_segments=6,
+            location=(-0.235, y_off, 1.185),
+            rotation=(math.pi * 0.5, 0.10, 0.08),
+        )
+        tor = bpy.context.active_object
+        tor.name = f"BackpackRope_Coil_{loop_idx}"
+        tor.scale = (rx, rz, 0.15)
+        for p in tor.data.polygons:
+            p.use_smooth = False
+        tor.data.materials.append(mat_rope)
+
+    _add_faceted_box("BackpackRope_StrapTop", (-0.235, -0.175, 1.335), (0.045, 0.095, 0.035), mat_leather)
+    _add_faceted_box("BackpackRope_StrapBot", (-0.235, -0.175, 1.030), (0.045, 0.095, 0.035), mat_leather)
+    _add_faceted_cyl("BackpackRope_BrassRing", (-0.235, -0.220, 1.010), 0.026, 0.026, 0.012, 6, mat_brass)
+
+    # 3. Physical Swinging Brass Belt Storm-Lantern meshes (grouped under Rig_BeltLantern in rig_explorer_joints)
+    lx, ly, lz = -0.115, -0.235, 0.805
+    _add_faceted_cyl("BeltLantern_Hook", (lx, ly + 0.02, lz + 0.115), 0.010, 0.008, 0.065, 5, mat_brass, rot=(0.25, 0.0, 0.0))
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=0.048,
+        minor_radius=0.007,
+        major_segments=10,
+        minor_segments=5,
+        location=(lx, ly, lz + 0.072),
+        rotation=(math.pi * 0.5, 0.0, 0.0),
+    )
+    bail = bpy.context.active_object
+    bail.name = "BeltLantern_Bail"
+    for p in bail.data.polygons:
+        p.use_smooth = False
+    bail.data.materials.append(mat_brass)
+
+    _add_faceted_cyl("BeltLantern_Vent", (lx, ly, lz + 0.078), 0.026, 0.016, 0.035, 6, mat_brass)
+    _add_faceted_cyl("BeltLantern_Cap", (lx, ly, lz + 0.052), 0.058, 0.036, 0.028, 6, mat_brass)
+    _add_faceted_cyl("BeltLantern_Core", (lx, ly, lz), 0.040, 0.036, 0.088, 6, mat_amber)
+    _add_faceted_cyl("BeltLantern_Base", (lx, ly, lz - 0.054), 0.054, 0.060, 0.030, 6, mat_brass)
+    for g_idx in range(4):
+        ga = g_idx * (math.pi * 0.5) + math.pi * 0.25
+        _add_faceted_cyl(
+            f"BeltLantern_Cage_{g_idx}",
+            (lx + math.cos(ga) * 0.048, ly + math.sin(ga) * 0.048, lz),
+            0.005,
+            0.005,
+            0.095,
+            4,
+            mat_brass,
+        )
+
+    # 4. Toggleable Gleaming Tempered-Steel 1931 Ice Pick in Dyer's Right Hand (Mitten_Front ~ 0.244, -0.220, 0.786)
+    hx, hy, hz = 0.244, -0.220, 0.786
+    shaft_pitch = math.radians(66.0)  # Tilted briskly forward-and-up from right fist
+    dir_x = math.sin(shaft_pitch)
+    dir_z = math.cos(shaft_pitch)
+
+    # Ash shaft + leather grip + bottom steel spike ferrule
+    shaft_mid = (hx + dir_x * 0.20, hy, hz + dir_z * 0.20)
+    _add_faceted_cyl("IcePick_Shaft", shaft_mid, 0.021, 0.019, 0.68, 6, mat_ash, rot=(0.0, shaft_pitch, 0.0))
+    grip_mid = (hx + dir_x * 0.02, hy, hz + dir_z * 0.02)
+    _add_faceted_cyl("IcePick_Grip", grip_mid, 0.025, 0.024, 0.19, 6, mat_leather, rot=(0.0, shaft_pitch, 0.0))
+    butt_pos = (hx - dir_x * 0.17, hy, hz - dir_z * 0.17)
+    _add_faceted_cyl("IcePick_Spike", butt_pos, 0.018, 0.003, 0.09, 5, mat_steel, rot=(0.0, shaft_pitch + math.pi, 0.0))
+
+    # Forged steel head collar + gleaming curved pick spike + rear adze blade
+    head_pos = Vector((hx + dir_x * 0.52, hy, hz + dir_z * 0.52))
+    _add_faceted_box("IcePick_Collar", head_pos, (0.075, 0.052, 0.068), mat_steel, rot=(0.0, shaft_pitch, 0.0))
+
+    perp = Vector((dir_z, 0.0, -dir_x)).normalized()  # Downward-forward strike vector
+    shaft_v = Vector((dir_x, 0.0, dir_z)).normalized()
+    blade_rings = []
+    blade_profile = [
+        (0.02,  0.00, 0.024, 0.018),
+        (0.11, -0.01, 0.022, 0.015),
+        (0.22, -0.05, 0.016, 0.011),
+        (0.31, -0.11, 0.008, 0.006),
+        (0.36, -0.16, 0.002, 0.002),
+    ]
+    for along_p, along_s, rw, rt in blade_profile:
+        c = head_pos + perp * along_p + shaft_v * along_s
+        ring = [
+            (c.x - shaft_v.x * rw, c.y - rt, c.z - shaft_v.z * rw),
+            (c.x + shaft_v.x * rw, c.y - rt * 0.4, c.z + shaft_v.z * rw),
+            (c.x + shaft_v.x * rw, c.y + rt * 0.4, c.z + shaft_v.z * rw),
+            (c.x - shaft_v.x * rw, c.y + rt, c.z - shaft_v.z * rw),
+        ]
+        blade_rings.append(ring)
+    _loft_rings("IcePick_Blade", blade_rings, mat_steel)
+
+    adze_pos = head_pos - perp * 0.085 + shaft_v * 0.01
+    _add_faceted_box("IcePick_Adze", adze_pos, (0.12, 0.058, 0.022), mat_steel, rot=(0.0, shaft_pitch + math.pi * 0.5, 0.0))
+
+
+# ---------------------------------------------------------------------------
+# v3.5.0 LIVING SHOGGOTH (Articulated Pseudopods & Tracking Crimson Eye-Clusters)
+# ---------------------------------------------------------------------------
+def build_living_shoggoth():
+    """Re-sculpt Shoggoth with glossy ridged obsidian-tar core, 6 reaching pseudopod pivots, and 3 tracking crimson eye-clusters."""
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+
+    mat_tar = _make_mat("WetTar", (0.012, 0.014, 0.018, 1.0), 0.14, 0.08)
+    mat_crest = _make_mat("TarCrest", (0.024, 0.022, 0.030, 1.0), 0.20, 0.10)
+    mat_socket = _make_mat("FleshSocket", (0.045, 0.010, 0.012, 1.0), 0.26, 0.04)
+    mat_eye_red = _make_mat(
+        "CrimsonEye",
+        (0.88, 0.08, 0.05, 1.0),
+        0.06,
+        0.0,
+        emission=(1.0, 0.16, 0.08, 1.0),
+        em_strength=4.2,
+    )
+    mat_eye_amber = _make_mat(
+        "PaleProtoplasmEye",
+        (0.76, 0.42, 0.26, 1.0),
+        0.08,
+        0.0,
+        emission=(0.88, 0.34, 0.16, 1.0),
+        em_strength=1.8,
+    )
+    mat_pupil = _make_mat("ObsidianPupil", (0.004, 0.004, 0.006, 1.0), 0.04, 0.10)
+
+    # 1. Surging Multi-Lobed Obsidian-Tar Core Body (grounded cleanly from z=0.0 to z=2.55)
+    core_specs = [
+        ( 0.00,  0.00, 0.04, 1.32, 1.08),
+        ( 0.02, -0.04, 0.42, 1.44, 1.18),
+        (-0.04, -0.08, 0.96, 1.30, 1.10),
+        ( 0.05, -0.10, 1.52, 1.14, 0.98),
+        (-0.02, -0.06, 2.04, 0.86, 0.76),
+        ( 0.00,  0.00, 2.42, 0.44, 0.38),
+    ]
+    core_rings = []
+    for r_idx, (cx, cy, cz, rx, ry) in enumerate(core_specs):
+        pts = []
+        sides = 14
+        for i in range(sides):
+            ang = (i / sides) * math.tau
+            fold = 1.0 + 0.14 * math.sin(ang * 5.0 + r_idx * 0.8) + 0.07 * math.cos(ang * 3.0 - r_idx)
+            pts.append((cx + math.cos(ang) * rx * fold, cy + math.sin(ang) * ry * fold, cz))
+        core_rings.append(pts)
+    _loft_rings("Shoggoth_CoreMass", core_rings, mat_tar, smooth=True)
+
+    # Secondary surging shoulder/flank tar billows & dorsal spines for dramatic silhouette
+    flank_lobes = [
+        (-0.78, -0.14, 0.82, 0.74, 0.62, 0.68),
+        ( 0.80, -0.12, 0.86, 0.72, 0.60, 0.70),
+        (-0.54, -0.22, 1.66, 0.58, 0.52, 0.62),
+        ( 0.56, -0.20, 1.62, 0.56, 0.50, 0.60),
+        ( 0.00, -0.34, 0.64, 0.76, 0.58, 0.54),
+    ]
+    for idx, (lx, ly, lz, sx, sy, sz) in enumerate(flank_lobes):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(lx, ly, lz))
+        lb = bpy.context.active_object
+        lb.name = f"Shoggoth_Lobe_{idx}"
+        lb.scale = (sx, sy, sz)
+        bm = bmesh.new()
+        bm.from_mesh(lb.data)
+        for v in bm.verts:
+            w = math.sin(v.co.x * 5.1 + idx) * math.cos(v.co.z * 4.7 - v.co.y * 3.8)
+            v.co += v.normal * (w * 0.14)
+        for f in bm.faces:
+            f.smooth = True
+        bm.to_mesh(lb.data)
+        bm.free()
+        lb.data.materials.append(mat_tar if idx % 2 == 0 else mat_crest)
+
+    # 2. Six Articulated Reaching Pseudopod Pivots (Rig_Pseudopod_0..5)
+    # Left & Right, Upper & Lower + Sweeping Fore-Tentacles so it reaches toward Dyer in any direction or elevation!
+    pseudopod_defs = [
+        # (idx, base_pos, tip_offsets)
+        (0, (-0.78, -0.22, 1.76), [(-0.45, -0.10, 0.24), (-0.98, -0.18, 0.52), (-1.45, -0.14, 0.78), (-1.78, -0.08, 0.64)]),
+        (1, (-0.92, -0.28, 0.96), [(-0.52, -0.14, 0.08), (-1.08, -0.22, 0.20), (-1.58, -0.18, 0.36), (-1.88, -0.10, 0.22)]),
+        (2, ( 0.78, -0.22, 1.76), [( 0.45, -0.10, 0.24), ( 0.98, -0.18, 0.52), ( 1.45, -0.14, 0.78), ( 1.78, -0.08, 0.64)]),
+        (3, ( 0.92, -0.28, 0.96), [( 0.52, -0.14, 0.08), ( 1.08, -0.22, 0.20), ( 1.58, -0.18, 0.36), ( 1.88, -0.10, 0.22)]),
+        (4, (-0.46, -0.52, 1.32), [(-0.36, -0.34, 0.16), (-0.76, -0.54, 0.38), (-1.12, -0.48, 0.62), (-1.32, -0.36, 0.84)]),
+        (5, ( 0.46, -0.52, 1.32), [( 0.36, -0.34, 0.16), ( 0.76, -0.54, 0.38), ( 1.12, -0.48, 0.62), ( 1.32, -0.36, 0.84)]),
+    ]
+    radii_steps = [0.24, 0.18, 0.12, 0.065, 0.022]
+    for p_idx, base, offs in pseudopod_defs:
+        piv = bpy.data.objects.new(f"Rig_Pseudopod_{p_idx}", None)
+        piv.location = base
+        bpy.context.collection.objects.link(piv)
+
+        pts = [base] + [(base[0] + ox, base[1] + oy, base[2] + oz) for (ox, oy, oz) in offs]
+        arm_rings = []
+        for s_i, (px, py, pz) in enumerate(pts):
+            rad = radii_steps[s_i]
+            arm_rings.append(_make_ellipse_ring(px, py, pz, rad, rad * 0.88, sides=7))
+        arm_obj = _loft_rings(f"Pseudopod_Arm_{p_idx}", arm_rings, mat_tar, smooth=True)
+
+        # Barbed tar claw-hook & sensory mini-eye near pseudopod joint
+        mid_pt = pts[2]
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.055, location=(mid_pt[0], mid_pt[1] - 0.09, mid_pt[2]))
+        peye = bpy.context.active_object
+        peye.name = f"Pseudopod_Eye_{p_idx}"
+        peye.data.materials.append(mat_eye_red)
+        _parent_to_pivot(piv, [arm_obj, peye])
+
+    # 3. Three Articulated Tracking Crimson Eye-Clusters (Rig_EyeCluster_0..2)
+    # Facing -Y in Blender (+Z toward camera in Godot) so rotating Y (yaw) & X (pitch) aims eyes directly at Dyer!
+    cluster_defs = [
+        # (idx, pivot_pos, sub_eyes: [(dx, dy, dz, radius, is_crimson)])
+        (0, ( 0.00, -0.78, 1.88), [
+            ( 0.00, -0.22,  0.02, 0.125, True),
+            (-0.18, -0.17, -0.09, 0.082, True),
+            ( 0.18, -0.17, -0.07, 0.085, True),
+            ( 0.02, -0.16,  0.17, 0.068, False),
+        ]),
+        (1, (-0.52, -0.80, 1.32), [
+            (-0.04, -0.20,  0.00, 0.110, True),
+            ( 0.13, -0.16,  0.09, 0.076, True),
+            (-0.16, -0.14, -0.10, 0.070, False),
+        ]),
+        (2, ( 0.52, -0.80, 1.32), [
+            ( 0.04, -0.20,  0.00, 0.110, True),
+            (-0.13, -0.16,  0.09, 0.076, True),
+            ( 0.16, -0.14, -0.10, 0.070, False),
+        ]),
+    ]
+    for c_idx, c_pos, sub_eyes in cluster_defs:
+        piv = bpy.data.objects.new(f"Rig_EyeCluster_{c_idx}", None)
+        piv.location = c_pos
+        bpy.context.collection.objects.link(piv)
+        c_parts = []
+
+        # Protruding fleshy tar stalk mound anchoring the eye-cluster
+        stalk_rings = [
+            _make_ellipse_ring(c_pos[0], c_pos[1] + 0.10, c_pos[2], 0.28, 0.18, sides=8),
+            _make_ellipse_ring(c_pos[0], c_pos[1] - 0.08, c_pos[2], 0.24, 0.16, sides=8),
+            _make_ellipse_ring(c_pos[0], c_pos[1] - 0.18, c_pos[2], 0.16, 0.12, sides=8),
+        ]
+        c_parts.append(_loft_rings(f"EyeCluster_Stalk_{c_idx}", stalk_rings, mat_crest, smooth=True))
+
+        for e_i, (edx, edy, edz, er, is_crim) in enumerate(sub_eyes):
+            ex, ey, ez = c_pos[0] + edx, c_pos[1] + edy, c_pos[2] + edz
+            bpy.ops.mesh.primitive_torus_add(
+                major_radius=er * 1.10,
+                minor_radius=er * 0.36,
+                major_segments=12,
+                minor_segments=6,
+                location=(ex, ey + 0.02, ez),
+                rotation=(math.pi * 0.5, 0.0, 0.0),
+            )
+            rim = bpy.context.active_object
+            rim.name = f"EyeCluster_Rim_{c_idx}_{e_i}"
+            c_parts.append(rim)
+            rim.data.materials.append(mat_socket)
+
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=er, location=(ex, ey, ez))
+            orb = bpy.context.active_object
+            orb.name = f"EyeCluster_Orb_{c_idx}_{e_i}"
+            for p in orb.data.polygons:
+                p.use_smooth = True
+            orb.data.materials.append(mat_eye_red if is_crim else mat_eye_amber)
+            c_parts.append(orb)
+
+            # Vertical predatory obsidian slit pupil
+            _add_faceted_box(
+                f"EyeCluster_Pupil_{c_idx}_{e_i}",
+                (ex, ey - er * 0.88, ez),
+                (er * 0.26, er * 0.24, er * 0.92),
+                mat_pupil,
+            )
+            c_parts.append(bpy.context.active_object)
+
+        _parent_to_pivot(piv, c_parts)
+
+    # Ambient secondary body eyes studding the flanks so every angle gleams with crimson eyes
+    flank_eyes = [
+        (-0.98, -0.45, 1.48, 0.075),
+        ( 0.98, -0.45, 1.48, 0.075),
+        ( 0.00, -0.96, 0.82, 0.090),
+        (-0.36, -0.68, 2.22, 0.068),
+        ( 0.36, -0.68, 2.22, 0.068),
+    ]
+    for f_i, (fx, fy, fz, fr) in enumerate(flank_eyes):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=fr, location=(fx, fy, fz))
+        fo = bpy.context.active_object
+        fo.name = f"Shoggoth_FlankEye_{f_i}"
+        fo.data.materials.append(mat_eye_red if f_i % 2 == 0 else mat_eye_amber)
+
+
+# ---------------------------------------------------------------------------
+# v3.5.0 1931 LANDMARKS (Wrecked Antarctic Ski-Plane & Elder City Skyline)
+# ---------------------------------------------------------------------------
+def _add_distant_elder_city_towers(y_dist=25.5, scale_mul=1.0):
+    """Sculpt colossal five-sided Elder City cyclopean towers, stepped ziggurats, & broken sky-bridges behind the mountains."""
+    mat_tower = _make_mat("ElderCity_Obsidian", (0.024, 0.032, 0.044, 1.0), 0.88, 0.08)
+    mat_slit = _make_mat(
+        "ElderCity_Slit",
+        (0.14, 0.36, 0.44, 1.0),
+        0.45,
+        0.0,
+        emission=(0.20, 0.56, 0.68, 1.0),
+        em_strength=0.65,
+    )
+
+    # (x, y, base_r, height, tiers)
+    towers = [
+        (-13.8, y_dist + 2.5, 2.1 * scale_mul, 16.8 * scale_mul, 3),
+        ( -6.4, y_dist + 1.2, 2.5 * scale_mul, 20.5 * scale_mul, 4),
+        (  0.4, y_dist + 3.2, 2.9 * scale_mul, 23.2 * scale_mul, 4),
+        (  6.8, y_dist + 1.5, 2.4 * scale_mul, 19.4 * scale_mul, 3),
+        ( 13.6, y_dist + 2.8, 2.0 * scale_mul, 16.2 * scale_mul, 3),
+    ]
+    for t_idx, (tx, ty, br, th, tiers) in enumerate(towers):
+        rings = []
+        for k in range(tiers + 1):
+            frac = k / tiers
+            z0 = -1.5 + frac * th * 0.82
+            rad = br * (1.0 - frac * 0.56)
+            rings.append(_make_ellipse_ring(tx, ty, z0, rad, rad * 0.88, sides=5, rot_z=t_idx * 0.35))
+            if k < tiers:
+                z1 = -1.5 + (frac + 0.84 / tiers) * th * 0.82
+                rings.append(_make_ellipse_ring(tx, ty, z1, rad * 0.92, rad * 0.82, sides=5, rot_z=t_idx * 0.35))
+        # Five-pointed crown spire
+        rings.append(_make_ellipse_ring(tx, ty, th, br * 0.06, br * 0.06, sides=5, rot_z=t_idx * 0.35))
+        _loft_rings(f"ElderCity_Tower_{t_idx}", rings, mat_tower)
+
+        # Vertical recessed cyclopean slit on central megastructures
+        if t_idx in (1, 2, 3):
+            _add_faceted_box(
+                f"ElderCity_Slit_{t_idx}",
+                (tx, ty - br * 0.72, th * 0.58),
+                (0.16 * scale_mul, 0.14 * scale_mul, th * 0.22),
+                mat_slit,
+            )
+
+    # Broken high cyclopean sky-bridge viaduct spans linking the monolithic spires
+    for b_idx, (x0, x1, bz) in enumerate(((-6.2, -0.4, 13.6 * scale_mul), (0.8, 6.5, 12.4 * scale_mul))):
+        mid_x = (x0 + x1) * 0.5
+        span = abs(x1 - x0)
+        _add_faceted_box(
+            f"ElderCity_BridgeL_{b_idx}",
+            (x0 + span * 0.20, y_dist + 2.0, bz),
+            (span * 0.36, 0.75 * scale_mul, 0.65 * scale_mul),
+            mat_tower,
+            rot=(0.0, -0.08, 0.0),
+        )
+        _add_faceted_box(
+            f"ElderCity_BridgeR_{b_idx}",
+            (x1 - span * 0.18, y_dist + 2.0, bz - 0.25),
+            (span * 0.32, 0.75 * scale_mul, 0.62 * scale_mul),
+            mat_tower,
+            rot=(0.0, 0.11, 0.0),
+        )
+
+
+def upgrade_camp_landmarks():
+    """Add wrecked 1931 Antarctic high-wing ski-plane fuselage at Lake's Camp + distant Elder City cyclopean towers."""
+    mat_alu = _make_mat("SkiPlane_Duralumin", (0.34, 0.38, 0.42, 1.0), 0.44, 0.78)
+    mat_dark_metal = _make_mat("SkiPlane_EngineIron", (0.07, 0.08, 0.09, 1.0), 0.48, 0.85)
+    mat_stripe = _make_mat("SkiPlane_MiskatonicRed", (0.48, 0.09, 0.07, 1.0), 0.68, 0.08)
+    mat_glass = _make_mat("SkiPlane_CockpitGlass", (0.08, 0.14, 0.18, 1.0), 0.22, 0.35)
+    mat_wood = _make_mat("SkiPlane_HickorySki", (0.12, 0.08, 0.05, 1.0), 0.84, 0.0)
+    mat_snow = _make_mat("SkiPlane_SnowDrift", (0.58, 0.66, 0.74, 1.0), 0.90, 0.0)
+
+    # Position in Lake's Camp open snow clearing behind tent & Dyer so full propeller-to-tail silhouette is unobstructed
+    piv = bpy.data.objects.new("SkiPlane_WreckRoot", None)
+    piv.location = (1.05, 3.35, 0.60)
+    piv.rotation_euler = (math.radians(13.0), math.radians(-14.0), math.radians(-15.0))
+    bpy.context.collection.objects.link(piv)
+    parts = []
+
+    # 1. Corrugated 1931 Trimotor/Monoplane Fuselage (nose buried left-forward, tail rising right-back)
+    fuse_specs = [
+        (-2.65, 0.0, 0.05, 0.38, 0.38),  # radial engine nose mount
+        (-1.85, 0.0, 0.08, 0.62, 0.68),  # cockpit nose
+        (-0.85, 0.0, 0.12, 0.74, 0.82),  # cabin forward
+        ( 0.65, 0.0, 0.12, 0.68, 0.76),  # cabin aft
+        ( 2.35, 0.0, 0.16, 0.42, 0.48),  # tail boom
+        ( 3.75, 0.0, 0.22, 0.18, 0.24),  # empennage tip
+    ]
+    fuse_rings = []
+    for fx, fy, fz, ry, rz in fuse_specs:
+        ring = [
+            (fx, fy - ry, fz - rz * 0.75),
+            (fx, fy - ry * 1.04, fz + rz * 0.25),
+            (fx, fy - ry * 0.78, fz + rz),
+            (fx, fy + ry * 0.78, fz + rz),
+            (fx, fy + ry * 1.04, fz + rz * 0.25),
+            (fx, fy + ry, fz - rz * 0.75),
+        ]
+        fuse_rings.append(ring)
+    parts.append(_loft_rings("SkiPlane_Fuselage", fuse_rings, mat_alu))
+
+    # Miskatonic crimson polar identification band & cabin windows
+    parts.append(_add_faceted_box("SkiPlane_Stripe", (0.75, 0.0, 0.14), (1.35, 1.44, 0.42), mat_stripe))
+    parts.append(_add_faceted_box("SkiPlane_Cockpit", (-1.32, 0.0, 0.56), (0.92, 1.16, 0.46), mat_glass, rot=(0.0, 0.28, 0.0)))
+
+    # 2. Radial Engine Cowling + Bent 3-Blade Metal Propeller
+    parts.append(_add_faceted_cyl("SkiPlane_Engine", (-2.82, 0.0, 0.05), 0.46, 0.42, 0.48, 9, mat_dark_metal, rot=(0.0, math.pi * 0.5, 0.0)))
+    parts.append(_add_faceted_cyl("SkiPlane_Spinner", (-3.12, 0.0, 0.05), 0.14, 0.04, 0.24, 6, mat_alu, rot=(0.0, -math.pi * 0.5, 0.0)))
+    for b_i in range(3):
+        ba = b_i * (math.tau / 3.0) + 0.35
+        by = math.cos(ba) * 0.62
+        bz = 0.05 + math.sin(ba) * 0.62
+        bend = 0.32 if b_i == 1 else 0.06
+        parts.append(_add_faceted_box(
+            f"SkiPlane_PropBlade_{b_i}",
+            (-3.16 + bend * 0.2, by, bz),
+            (0.05, 1.15, 0.14),
+            mat_dark_metal,
+            rot=(ba, bend, 0.0),
+        ))
+
+    # 3. High Braced Antarctic Wing (dramatically canted, port wingtip fractured)
+    parts.append(_add_faceted_box("SkiPlane_WingMain", (-0.45, -0.35, 0.96), (1.58, 7.60, 0.16), mat_alu, rot=(0.05, 0.0, 0.04)))
+    parts.append(_add_faceted_box("SkiPlane_WingTipRed", (-0.45, -3.55, 1.02), (1.52, 1.15, 0.18), mat_stripe, rot=(0.05, 0.0, 0.04)))
+    for s_sgn in (-1.0, 1.0):
+        parts.append(_add_faceted_cyl(
+            f"SkiPlane_Strut_{int(s_sgn + 2)}",
+            (-0.45, s_sgn * 1.45, 0.36),
+            0.045,
+            0.045,
+            1.75,
+            5,
+            mat_dark_metal,
+            rot=(s_sgn * 0.68, 0.0, 0.0),
+        ))
+
+    # 4. Towering Vertical Tail Fin & Rudder + Horizontal Stabilizer
+    tail_rings = [
+        [(2.75, -0.06, 0.28), (3.82, -0.06, 0.24), (3.82, 0.06, 0.24), (2.75, 0.06, 0.28)],
+        [(3.25, -0.04, 1.68), (3.88, -0.04, 1.56), (3.88, 0.04, 1.56), (3.25, 0.04, 1.68)],
+    ]
+    parts.append(_loft_rings("SkiPlane_TailFin", tail_rings, mat_alu))
+    parts.append(_add_faceted_box("SkiPlane_RudderStripe", (3.72, 0.0, 0.96), (0.34, 0.11, 1.18), mat_stripe))
+    parts.append(_add_faceted_box("SkiPlane_HorizStab", (3.45, 0.0, 0.34), (0.76, 2.55, 0.10), mat_alu))
+
+    # 5. Hickory & Steel Polar Landing Skis + Wind-Carved Snowdrift Burying the Nose
+    for k_i, ky in enumerate((-0.92, 0.92)):
+        parts.append(_add_faceted_box(f"SkiPlane_Ski_{k_i}", (-0.55, ky, -0.78), (2.45, 0.32, 0.09), mat_wood, rot=(0.0, -0.14, 0.0)))
+        parts.append(_add_faceted_cyl(f"SkiPlane_GearLeg_{k_i}", (-0.55, ky * 0.68, -0.36), 0.05, 0.05, 0.95, 5, mat_dark_metal, rot=(ky * 0.34, 0.0, 0.0)))
+
+    bpy.context.view_layer.update()
+    for p in parts:
+        p.parent = piv
+
+    # Snowbank drift piled around buried nose & starboard ski
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(3.2, 4.3, 0.05))
+    drift = bpy.context.active_object
+    drift.name = "SkiPlane_NoseSnowbank"
+    drift.scale = (2.3, 1.6, 0.72)
+    for poly in drift.data.polygons:
+        poly.use_smooth = False
+    drift.data.materials.append(mat_snow)
+
+    # Colossal distant Elder City cyclopean towers rising behind the Camp's Black Mountains
+    _add_distant_elder_city_towers(y_dist=28.5, scale_mul=1.12)
+
+
+def upgrade_glacier_landmarks():
+    """Add colossal distant Elder City five-sided cyclopean towers & sky-bridges silhouetted behind the glacier peaks."""
+    _add_distant_elder_city_towers(y_dist=18.5, scale_mul=0.92)
 
 
 def build_sculpted_penguin():
@@ -293,19 +846,17 @@ def build_sculpted_penguin():
     mat_blind = _make_mat("BlindMilkyEye", (0.68, 0.72, 0.70, 1.0), 0.25, 0.0)
     mat_feet = _make_mat("PaleFeet", (0.32, 0.27, 0.23, 1.0), 0.88, 0.0)
 
-    # 1. Hunched, forward-leaning muscular torso with keeled sternum & tail counterweight
     torso_specs = [
-        (-0.28, 0.0, 0.24, 0.24, 0.22, 0.02, 0.10, -0.18),  # low tail/rump base
-        (-0.08, 0.0, 0.44, 0.40, 0.35, 0.06, 0.05, -0.08),  # broad heavy hips
-        ( 0.02, 0.0, 0.76, 0.46, 0.39, 0.12, 0.06,  0.00),  # lower belly / chest
-        ( 0.06, 0.0, 1.12, 0.48, 0.40, 0.16, 0.08,  0.08),  # protruding keeled sternum
-        ( 0.00, 0.0, 1.48, 0.43, 0.37, 0.08, 0.14,  0.16),  # hunched upper shoulders
-        ( 0.08, 0.0, 1.72, 0.28, 0.25, 0.04, 0.10,  0.12),  # thick hunched neck base
+        (-0.28, 0.0, 0.24, 0.24, 0.22, 0.02, 0.10, -0.18),
+        (-0.08, 0.0, 0.44, 0.40, 0.35, 0.06, 0.05, -0.08),
+        ( 0.02, 0.0, 0.76, 0.46, 0.39, 0.12, 0.06,  0.00),
+        ( 0.06, 0.0, 1.12, 0.48, 0.40, 0.16, 0.08,  0.08),
+        ( 0.00, 0.0, 1.48, 0.43, 0.37, 0.08, 0.14,  0.16),
+        ( 0.08, 0.0, 1.72, 0.28, 0.25, 0.04, 0.10,  0.12),
     ]
     torso_rings = [_make_ellipse_ring(*s[:5], sides=8, pinch_front=s[5], flatten_back=s[6], z_slope=s[7]) for s in torso_specs]
     _loft_rings("Penguin_Torso", torso_rings, mat_plumage)
 
-    # Angular dark-ash dorsal mantle draped over the hunched spine & shoulders
     mantle_specs = [
         (-0.34, 0.0, 0.22, 0.20, 0.20, -0.06, 0.0, -0.22),
         (-0.20, 0.0, 0.56, 0.32, 0.34, -0.10, 0.0, -0.08),
@@ -316,7 +867,6 @@ def build_sculpted_penguin():
     mantle_rings = [_make_ellipse_ring(*s[:5], sides=8, pinch_front=s[5], flatten_back=s[6], z_slope=s[7]) for s in mantle_specs]
     _loft_rings("Penguin_Mantle", mantle_rings, mat_mantle)
 
-    # Stiff angular tail-brace pointing down-back
     tail_rings = [
         _make_ellipse_ring(-0.24, 0.0, 0.34, 0.18, 0.16, sides=6),
         _make_ellipse_ring(-0.44, 0.0, 0.18, 0.12, 0.11, sides=6),
@@ -324,7 +874,6 @@ def build_sculpted_penguin():
     ]
     _loft_rings("Penguin_Tail", tail_rings, mat_mantle)
 
-    # 2. Articulated Head & Craned Neck (Rig_Head)
     rig_head = bpy.data.objects.new("Rig_Head", None)
     rig_head.location = (0.08, 0.0, 1.68)
     bpy.context.collection.objects.link(rig_head)
@@ -339,14 +888,12 @@ def build_sculpted_penguin():
     ]
     head_parts.append(_loft_rings("Penguin_Skull", neck_rings, mat_plumage))
 
-    # Heavy bony brow ridge over sunken eyeless sockets
     brow_rings = [
         _make_ellipse_ring(0.32, 0.0, 2.16, 0.18, 0.25, sides=6),
         _make_ellipse_ring(0.36, 0.0, 2.23, 0.15, 0.23, sides=6),
     ]
     head_parts.append(_loft_rings("Penguin_Brow", brow_rings, mat_mantle))
 
-    # Recessed black hollow sockets + tiny vestigial blind milky eyes
     for side, sy in (("Front", -0.17), ("Back", 0.17)):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.065, location=(0.35, sy, 2.11))
         sock = bpy.context.active_object
@@ -361,7 +908,6 @@ def build_sculpted_penguin():
         orb.data.materials.append(mat_blind)
         head_parts.append(orb)
 
-    # Wicked two-part hooked prehistoric beak (slightly open in a silent shriek)
     beak_u_rings = [
         _make_ellipse_ring(0.42, 0.0, 2.09, 0.08, 0.10, sides=5),
         _make_ellipse_ring(0.66, 0.0, 2.06, 0.055, 0.065, sides=5),
@@ -378,7 +924,6 @@ def build_sculpted_penguin():
     head_parts.append(_loft_rings("Beak_Lower", beak_l_rings, mat_beak))
     _parent_to_pivot(rig_head, head_parts)
 
-    # 3. Articulated Swept-Back Angular Flippers (Rig_FlipperFront, Rig_FlipperBack)
     for side, sy in (("Front", -0.36), ("Back", 0.36)):
         sgn = -1.0 if sy < 0 else 1.0
         piv = bpy.data.objects.new(f"Rig_Flipper{side}", None)
@@ -393,7 +938,6 @@ def build_sculpted_penguin():
         fl_obj = _loft_rings(f"Flipper_{side}", fl_rings, mat_mantle)
         _parent_to_pivot(piv, [fl_obj])
 
-    # 4. Articulated Heavy Legs & Splayed Three-Toed Webbed Feet (Rig_FootFront, Rig_FootBack)
     for side, sy, sx in (("Front", -0.20, 0.06), ("Back", 0.20, -0.06)):
         piv = bpy.data.objects.new(f"Rig_Foot{side}", None)
         piv.location = (sx, sy, 0.36)
@@ -405,7 +949,6 @@ def build_sculpted_penguin():
         ]
         parts.append(_loft_rings(f"Ankle_{side}", leg_rings, mat_feet))
 
-        # Three forward-splayed webbed toes
         for ti, (tx, ty) in enumerate(((0.34, -0.10), (0.38, 0.0), (0.34, 0.10))):
             toe_rings = [
                 _make_ellipse_ring(sx + 0.04, sy + ty * 0.3, 0.07, 0.05, 0.045, sides=5),
@@ -413,7 +956,6 @@ def build_sculpted_penguin():
                 _make_ellipse_ring(sx + tx, sy + ty, 0.025, 0.02, 0.018, sides=5),
             ]
             parts.append(_loft_rings(f"Toe_{side}_{ti}", toe_rings, mat_feet))
-        # Flat webbing wedge
         web_rings = [
             _make_ellipse_ring(sx + 0.16, sy, 0.025, 0.14, 0.13, sides=6),
             _make_ellipse_ring(sx + 0.16, sy, 0.055, 0.12, 0.11, sides=6),
@@ -426,6 +968,7 @@ def rig_explorer_joints(out_name, origin_offset):
     """Group named explorer meshes under clean anatomical Empty joint pivots for Godot 4 procedural articulation."""
     dx, dy, dz = origin_offset
     is_danforth = "danforth" in out_name
+    is_dyer = "dyer" in out_name
 
     def _mk(name, loc):
         e = bpy.data.objects.new(name, None)
@@ -438,9 +981,9 @@ def rig_explorer_joints(out_name, origin_offset):
     rig_arm_f = _mk("Rig_ArmFront", (0.05, -0.20, 1.36))
     rig_arm_b = _mk("Rig_ArmBack", (0.05, 0.20, 1.36))
     rig_head = _mk("Rig_Head", (0.08, 0.0, 1.48))
-    rig_lantern = None
-    if is_danforth:
-        rig_lantern = _mk("Rig_Lantern", (0.44, -0.22, 0.89))
+    rig_lantern = _mk("Rig_Lantern", (0.44, -0.22, 0.89)) if is_danforth else None
+    rig_belt_lantern = _mk("Rig_BeltLantern", (-0.115, -0.215, 0.925)) if is_dyer else None
+    rig_ice_pick = _mk("Rig_IcePick", (0.244, -0.220, 0.786)) if is_dyer else None
 
     buckets = {
         "hip_f": [],
@@ -449,6 +992,8 @@ def rig_explorer_joints(out_name, origin_offset):
         "arm_b": [],
         "head": [],
         "lantern": [],
+        "belt_lantern": [],
+        "ice_pick": [],
     }
 
     for obj in list(bpy.data.objects):
@@ -461,6 +1006,10 @@ def rig_explorer_joints(out_name, origin_offset):
             buckets["hip_b"].append(obj)
         elif is_danforth and n in ("Bail", "LBase", "LCap", "LCore"):
             buckets["lantern"].append(obj)
+        elif is_dyer and n.startswith("BeltLantern_"):
+            buckets["belt_lantern"].append(obj)
+        elif is_dyer and n.startswith("IcePick_"):
+            buckets["ice_pick"].append(obj)
         elif n in ("Arm_Front", "ShoulderCap_Front", "Cuff_Front", "Mitten_Front", "AxePick", "AxeShaft"):
             buckets["arm_f"].append(obj)
         elif n in ("Arm_Back", "ShoulderCap_Back", "Cuff_Back", "Mitten_Back"):
@@ -476,6 +1025,11 @@ def rig_explorer_joints(out_name, origin_offset):
     if rig_lantern:
         _parent_to_pivot(rig_lantern, buckets["lantern"])
         _parent_to_pivot(rig_arm_f, [rig_lantern])
+    if rig_belt_lantern:
+        _parent_to_pivot(rig_belt_lantern, buckets["belt_lantern"])
+    if rig_ice_pick:
+        _parent_to_pivot(rig_ice_pick, buckets["ice_pick"])
+        _parent_to_pivot(rig_arm_f, [rig_ice_pick])
 
 
 def upgrade_sea_biome():
@@ -497,7 +1051,6 @@ def upgrade_sea_biome():
         em_strength=0.95,
     )
 
-    # Distant jagged obsidian sea-stacks rising out of the subterranean ocean
     stacks = [
         (-13.5, 16.5, 8.2, 2.2, 1.8),
         ( -8.2, 21.0, 10.5, 2.8, 2.2),
@@ -515,7 +1068,6 @@ def upgrade_sea_biome():
         ]
         _loft_rings(f"SeaStack_{idx}", rings, mat_stack)
 
-    # Broken sunken cyclopean viaduct span connecting mid sea-stacks
     arch_rings = [
         _make_ellipse_ring(-8.5, 19.5, 4.4, 0.7, 0.8, sides=5),
         _make_ellipse_ring(-3.0, 19.5, 5.1, 0.6, 0.7, sides=5),
@@ -523,7 +1075,6 @@ def upgrade_sea_biome():
     ]
     _loft_rings("SeaViaductSpan", arch_rings, mat_stack)
 
-    # Irregular low-slung phosphorescent reef-vent mist mounds (broken behind stacks — no flat laser bar!)
     vents = [
         (-10.8, 23.5, 3.8, 0.75),
         ( -5.2, 24.5, 4.4, 1.05),
@@ -555,18 +1106,31 @@ def strip_non_mesh_objects(is_env):
 
 
 def normalize_character_origin(out_name):
-    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
-    if not meshes:
+    # Exclude extended weapons/pseudopods from X/Y origin centering so Dyer's spine stays at X=0!
+    core_meshes = [
+        o for o in bpy.data.objects
+        if o.type == "MESH" and not o.name.startswith(("IcePick_", "BeltLantern_", "BackpackRope_", "Pseudopod_"))
+    ]
+    all_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    if not all_meshes:
         return (0.0, 0.0, 0.0)
+    ref_meshes = core_meshes if core_meshes else all_meshes
     min_x, max_x = 1e9, -1e9
     min_y, max_y = 1e9, -1e9
     min_z = 1e9
-    for o in meshes:
+    for o in ref_meshes:
         for c in o.bound_box:
             w = o.matrix_world @ Vector(c)
             min_x = min(min_x, w.x); max_x = max(max_x, w.x)
             min_y = min(min_y, w.y); max_y = max(max_y, w.y)
+    for o in all_meshes:
+        if o.name.startswith(("IcePick_", "BeltLantern_", "Pseudopod_")):
+            continue
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
             min_z = min(min_z, w.z)
+    if min_z > 1e8:
+        min_z = 0.0
     dx = -(min_x + max_x) * 0.5
     dy = -(min_y + max_y) * 0.5
     dz = 0.0 if "elder_thing" in out_name else -min_z
@@ -587,10 +1151,18 @@ def export_all():
         bpy.ops.wm.open_mainfile(filepath=src_path)
         if "penguin" in out_name:
             build_sculpted_penguin()
+        elif "shoggoth" in out_name:
+            build_living_shoggoth()
         else:
             apply_gritty_materials(out_name)
             strip_non_mesh_objects(is_env)
-            if "env_sea" in out_name:
+            if "char_dyer" in out_name:
+                upgrade_hero_dyer()
+            elif "env_camp" in out_name:
+                upgrade_camp_landmarks()
+            elif "env_glacier" in out_name:
+                upgrade_glacier_landmarks()
+            elif "env_sea" in out_name:
                 upgrade_sea_biome()
             sharpen_geometry(out_name, is_env)
         if not is_env:

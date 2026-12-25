@@ -1,44 +1,44 @@
-# At the Mountains of Madness *(v3.0.0 — Native Godot 4 Edition)*
+# At the Mountains of Madness *(v3.5.0 — Native Godot 4.8 Edition)*
 
-A **100% native desktop 2.5D Antarctic cosmic horror survival game** built in **Godot 4.8** using real 3D **Blender 4.0** environments, dynamic hardware shadows & volumetric headlamp beams, procedural spatial audio, full keyboard + gamepad support, and standalone Windows/macOS/Linux executables *(zero browser, zero Electron)*.
+A **100% native desktop 2.5D Antarctic cosmic horror survival game** built in **Godot 4.8** using real 3D **Blender 4.0** environments, Mignola-style chiaroscuro ink-outline rendering, volumetric carbide headlamp cones, multi-tier vertical platforming & Ice-Pick ledge mantling, procedural spatial audio, full keyboard + mouse + gamepad support, and standalone Linux/Windows/macOS executables *(zero browser, zero Electron)*.
 
-Lead **Prof. Dyer** and **Danforth** from **Lake's Forward Camp** across the polar ridges, into the cyclopean halls of the **Elder Thing city**, and—if you unseal the **Five-Pointed Gate**—down into **Chapter II: The Subterranean Sea**.
-
----
-
-## Key Gameplay & Engine Features
-
-- **True 2.5D Real-Time 3D Engine (Godot 4.8 + Blender 4.0):** All 12 Blender scenes (`env_camp`, `env_glacier`, `env_ruins`, `env_ruins_b`, `env_gate`, `env_sea`, `prop_alcove`, `char_dyer`, `char_danforth`, `creature_shoggoth`, `creature_penguin`, `creature_elder_thing`) run natively in 3D space with real-time `SpotLight3D` headlamp beams, `OmniLight3D` brass storm lanterns, blazing crimson flares, glowing cyan Elder Beacons, Filmic tonemapping, glow bloom, exponential fog, and 3D `GPUParticles3D` Antarctic snow.
-- **Native Procedural Audio Engine (`AudioEngine`):** Pre-synthesized 16-bit PCM `AudioStreamWAV` bank with real-time Master Bus `AudioEffectLowPassFilter` (muffles acoustics when hidden in shadow alcoves or paused) and cavernous `AudioEffectReverb` — featuring multi-voice *"Tekeli-li!"* alien piping, polar gale loops, stove crackle, footsteps, explosions, and radio static.
-- **Two-Act Seeded Expeditions:** Enter or roll any seed (`81S-492`) and choose **Expedition** or **Polar Gale (Hard)** mode.
-- **Stealth, Alcoves & Headlamp Discipline:** Crouch (`Shift` / `LB`) inside shadowed basalt alcoves and kill your headlamp (`L` / `Y`) to let the **Shoggoth** glide past unseen while avoiding **Giant Blind Albino Penguins** and the **Awakened Elder Thing**.
-- **Tactical Shortwave Radio (`R` / `Start`):**
-  - **Arkham Ship:** Steadies Danforth's morale and restores Sanity once per expedition.
-  - **Lake's Relay:** Reveals the cracked masonry secret cache zone and decodes a missing Star Lock glyph.
-  - **Subterranean Abyss:** Pings the Shoggoth's exact distance, direction, and pulsing 3D crimson sonar ring at the cost of Echo.
-- **Tabbed Field Journal (`Tab` / `Back`):** Review vitals, decoded Star Seal glyphs (`I / II / III`), collected field notes & mural transcriptions, persistent audio settings, and your **5-ending expedition archive**.
-- **Chapter II: The Subterranean Sea:** Unseal the Five-Pointed Gate, hold the threshold, and descend into a four-zone warm subterranean ocean to ignite three **Elder Beacons** against an escalating Shoggoth pursuit.
-- **Five Endings:** *Expedition Survivor*, *Light on the Abyss*, *Beyond the Mountains* (full Insight), *Frozen in Silence*, and *The Final Whisper*.
+Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked Forward Camp** across the katabatic polar ridges, over multi-tier cyclopean catwalks and low basalt culverts inside the **Elder Thing city**, and—if you align the **Five-Pointed Star-Lock**—down into **Chapter II: The Subterranean Sea**.
 
 ---
 
-## Controls (Keyboard & Gamepad)
+## Key v3.5.0 Gameplay & Engine Features
 
-| Action | Keyboard | Gamepad |
+- **Multi-Tier Vertical Platforming & Ice-Pick Ledge Mantling:** Traverse elevated five-sided basalt catwalks, crumbling stone stairways, glacial ice shelves, and low crawl/slide culverts across Chapter I & Chapter II—vaulting over the patrolling **Shoggoth** or sliding beneath an **Awakened Elder Thing**'s sightline. Includes one-way platform drop-through (`S`/`Down` + `Space` or double-tap `S`) and **Ice-Pick Ledge Mantling** (jumping near an elevated lip hooks the forged-steel pick in with sparks & hauls Dyer smoothly onto the ledge) leading to rewarding upper-tier flare, blasting-charge, and Star-Tablet caches.
+- **Bespoke Blender 4.0.2 Hero Assets & Living Creatures:**
+  - **Prof. Dyer (`char_dyer.glb`):** Carved heavy-parka folds, backpack rope coil, physical swinging brass belt storm-lantern (`Rig_BeltLantern`), and a gleaming forged-steel **Ice Pick** (`Rig_IcePick`) attached to Dyer's right hand once recovered.
+  - **Living Shoggoth (`creature_shoggoth.glb`):** Articulated reaching pseudopods (`Rig_Pseudopod_0..5`) and tracking crimson eye-clusters (`Rig_EyeCluster_0..2`) that orient toward Dyer's elevation during `HUNT` / `WINDUP` / `LUNGE`, leaving transient viscous tar trails across the stone.
+  - **1931 Antarctic Landmarks:** Wrecked 1931 high-wing Antarctic ski-plane fuselage at Lake's Camp and colossal distant parallax **Elder City** five-sided towers silhouetted behind the glacier.
+- **Tactile 3-Ring Star-Lock Dial & Interactive Charcoal Rubbing:** Scrape frost off Elder murals with charcoal, then rotate a concentric **3-ring basalt-and-brass Five-Pointed Star-Lock** (`A`/`D` or mouse drag/wheel to spin rings, `W`/`S` or `1`–`3` to switch rings, `E`/`Enter` to engage) with subtle, 100% readable Sanity psychosis effects.
+- **Aimable Flare & Blasting Charge Throwing + Volumetric Atmosphere:** Hold `F` (Crimson Flare) or `C` (Blasting Charge) to project a subtle dotted chalk parabola trajectory (steered with mouse cursor or `W`/`A`/`S`/`D`) onto upper ledges or behind the Shoggoth before releasing to throw—complete with a soft volumetric carbide headlamp beam, persistent snow footprints, and scorched floor marks.
+- **Native Procedural Audio Engine (`AudioEngine`):** Pre-synthesized 16-bit PCM `AudioStreamWAV` bank with real-time Master Bus `AudioEffectLowPassFilter` and cavernous `AudioEffectReverb` — featuring multi-voice *"Tekeli-li!"* alien piping, ice-pick hook clinks, basalt wheel clicks, polar gale loops, and Bakelite shortwave static.
+- **Seamless Linux Desktop Launcher:** Linux `.tar.gz` releases bundle `icon.png` and one-command `./install-desktop-entry.sh` to install `~/.local/share/applications/mountains-of-madness.desktop` automatically.
+
+---
+
+## Controls (Keyboard, Mouse & Gamepad)
+
+| Action | Keyboard / Mouse | Gamepad |
 |---|---|---|
-| Walk | `A` / `D` or `←` / `→` | Left Stick / D-Pad |
-| Sneak / Hide in Alcove | Hold `Shift` (+ `L` lamp off) | Hold `LB` (+ `Y`) |
-| Dash | `Space` | `B` |
+| Run | `A` / `D` or `←` / `→` | Left Stick / D-Pad |
+| Jump & Ice-Pick Ledge Mantle | `W` / `↑` (variable height) | `D-Pad Up` |
+| Crouch / Slide / Low Arch Culvert | `S` / `Shift` / `↓` | `LB` |
+| Platform Drop-Through | `S` + `Space` (or double-tap `S`) | `LB` + `B` |
+| Dash / Air-Dash | `Space` | `B` |
 | Swing Ice Pick | `X` | `X` |
-| Inspect / Interact / Steady Danforth | `E` / `Enter` | `A` |
-| Throw Crimson Flare | `F` | `RB` |
+| Inspect / Interact / Lock Ring | `E` / `Enter` | `A` |
+| Aim & Throw Crimson Flare | Hold `F` (steer Mouse / `W·A·S·D`), release | `RB` |
+| Aim & Throw Blasting Charge | Hold `C` (steer Mouse / `W·A·S·D`), release | `RT` |
 | Use Kerosene Flask | `Q` | `LT` |
-| Plant Blasting Charge | `C` | `RT` |
-| Toggle Headlamp | `L` | `Y` |
+| Toggle Carbide Headlamp | `L` | `Y` |
 | Shortwave Radio | `R` | `Start` |
 | Field Journal & Notes | `Tab` | `Back` / `Select` |
-| Select Log / Star Lock Choice | `1`–`5` | Click |
-| Close Modal / Step Back | `Esc` | — |
+| 3-Ring Star-Lock Dial | `1`–`3` or `W`/`S` ring · `A`/`D` or Drag spin · `E` lock | Click / Keys |
+| Close Modal / Cancel Aim | `Esc` | — |
 | Mute / Unmute Audio | `M` | — |
 
 ---
@@ -46,28 +46,31 @@ Lead **Prof. Dyer** and **Danforth** from **Lake's Forward Camp** across the pol
 ## Project Layout
 
 ```text
-project.godot                     # Godot 4.8 project, autoloads, keyboard + gamepad InputMap
+project.godot                     # Godot 4.8 project (v3.5.0), autoloads, InputMap
 export_presets.cfg                # Native Linux, Windows (.exe), and macOS (.zip) presets
+build/
+  install-desktop-entry.sh        # One-command Linux .desktop launcher installer
 scenes/
-  main.tscn                       # Main 2.5D 3D world + native CanvasLayer UI scene
+  main.tscn                       # Main 2.5D 3D world + PostFX + native CanvasLayer UI
 scripts/
   autoload/
-    game_state.gd                 # Seeded world blueprint, difficulty, vitals, Journal, save data
+    game_state.gd                 # Seeded world, multi-tier platforms/tunnels, vitals, save data
     audio_engine.gd               # Native procedural WAV synth + LowPassFilter & Reverb bus
   world/
-    world_builder.gd              # 3D Blender .glb zone assembly, dynamic lights, fog, snow
-    actors_3d.gd                  # Dyer, Danforth, Shoggoth, Penguins, Elder Thing, 2.5D camera
-    main_game.gd                  # Core loop, menu pause, combat, AI, Star Lock & Chapter II
+    world_builder.gd              # 3D Blender .glb zones, parallax Elder skyline, multi-tier catwalks
+    actors_3d.gd                  # Solo Dyer rigs, Living Shoggoth tracking rigs, volumetric cone, decals
+    main_game.gd                  # Core loop, platform physics, ledge mantling, aimed throws, AI
   ui/
-    hud_ui.gd                     # 1931 minimal HUD, subtitles & 3D-projected prompts
-    modals_ui.gd                  # Title, Tabbed Journal, Bakelite Radio, Star Lock, Endings
+    hud_ui.gd                     # 1931 minimal HUD, dotted chalk throw arc & 3D-projected prompts
+    modals_ui.gd                  # Title, Journal, Bakelite Radio, Charcoal Rubbing, 3-Ring Star-Lock
 assets/
-  models/*.glb                    # 12 real-time glTF 2.0 3D models exported from Blender 4.0
+  models/*.glb                    # Real-time glTF 2.0 3D models exported from Blender 4.0.2
+  shaders/antarctic_noir.gdshader # Mignola ink-outline & chiaroscuro Sobel post-processing shader
 blender/
   scenes/*.blend                  # Editable source Blender 4.0 3D scenes
-  export_glb.py                   # One-command batch Blender -> GLB exporter
+  export_glb.py                   # Batch Blender 4.0.2 hero rig, landmark & GLB generator
 tests/
-  run_headless_tests.gd           # Automated Godot 4 headless verification suite
+  run_headless_tests.gd           # Automated Godot 4.8 headless verification suite
 ```
 
 ---
@@ -75,13 +78,16 @@ tests/
 ## Development & Building Locally
 
 1. **Open in Godot 4.8:** Open `project.godot` in Godot 4.8 and press **F5** to play natively.
-2. **Re-export edited Blender scenes:**
+2. **Re-export Blender 4.0.2 scenes:**
    ```bash
-   blender -b -P blender/export_glb.py
+   blender -b --python-exit-code 1 -P blender/export_glb.py
    ```
 3. **Run headless verification tests:**
    ```bash
    godot --headless --path . --import --quit
    godot --headless --path . res://tests/test_runner.tscn
    ```
-4. **Download Pre-Built Native Binaries:** Standalone Windows, macOS, and Linux builds are published automatically on the **[Releases page](https://github.com/pmleeker-cmyk/at-the-mountains-of-madness/releases)**.
+4. **Install Linux Desktop Launcher (from extracted release archive):**
+   ```bash
+   ./install-desktop-entry.sh
+   ```

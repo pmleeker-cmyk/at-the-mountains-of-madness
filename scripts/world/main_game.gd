@@ -88,10 +88,13 @@ func resume_saved_expedition() -> bool:
 func save_and_return_to_title() -> void:
 	if not GameState.started or GameState.ended:
 		return
+	GameState.aim_active = false
+	GameState.aim_kind = ""
 	GameState.save_run("Field Journal")
 	modals.toggle_journal(false)
 	modals.toggle_radio(false)
 	modals.close_mural_rubbing()
+	modals.close_star_lock()
 	modals.close_log()
 	GameState.started = false
 	hud.set_gameplay_visible(false)
@@ -100,6 +103,8 @@ func save_and_return_to_title() -> void:
 
 func restart_expedition(new_random_seed: bool) -> void:
 	var target_seed := GameState.random_seed_code() if new_random_seed else GameState.seed_code
+	modals.close_star_lock()
+	modals.close_mural_rubbing()
 	GameState.build_expedition(target_seed, GameState.difficulty)
 	rebuild_all()
 	GameState.started = true
@@ -120,6 +125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("toggle_journal"):
+		cancel_aim()
 		modals.toggle_journal()
 		get_viewport().set_input_as_handled()
 		return
@@ -130,7 +136,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.refresh()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if GameState.mural_rubbing_open:
+		if GameState.star_lock_open:
+			modals.close_star_lock()
+		elif GameState.mural_rubbing_open:
 			modals.close_mural_rubbing()
 		elif GameState.journal_open:
 			modals.toggle_journal(false)
@@ -139,7 +147,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif GameState.dialogue_open:
 			GameState.gate_input.clear()
 			modals.close_log()
+		elif GameState.aim_active:
+			cancel_aim()
 		get_viewport().set_input_as_handled()
+		return
+
+	# Tactile 3-Ring Concentric Five-Pointed Star-Lock controls
+	if GameState.star_lock_open:
+		if event.is_action_pressed("move_left"):
+			modals.rotate_star_lock_ring(-1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("move_right"):
+			modals.rotate_star_lock_ring(1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("jump"):
+			modals.cycle_star_lock_ring(-1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("sneak"):
+			modals.cycle_star_lock_ring(1)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			modals.engage_star_lock()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			var skc: int = event.keycode
+			if skc >= KEY_1 and skc <= KEY_3:
+				modals.select_star_lock_ring(skc - KEY_1)
+				get_viewport().set_input_as_handled()
+				return
 		return
 
 	# Interactive Charcoal Mural Rubbing controls: SPACE/E sweep, 1-5 glyph identification
@@ -158,7 +198,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 		return
 
-	# Number keys 1-9 for log / Star Lock choices
+	# Number keys 1-9 for log choices
 	if GameState.dialogue_open and event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.keycode
 		if kc >= KEY_1 and kc <= KEY_9:
@@ -167,6 +207,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 	if event.is_action_pressed("toggle_radio"):
+		cancel_aim()
 		modals.toggle_radio()
 		get_viewport().set_input_as_handled()
 		return
@@ -184,29 +225,63 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameState.is_menu_paused():
 		return
 
-	if event.is_action_pressed("toggle_lamp"):
+	# Mouse cursor trajectory steering while holding [F] Flare or [C] Blasting Charge
+	if GameState.aim_active and event is InputEventMouseMotion and actors and actors.camera:
+		var mpos: Vector2 = (event as InputEventMouseMotion).position
+		var ray_o := actors.camera.project_ray_origin(mpos)
+		var ray_d := actors.camera.project_ray_normal(mpos)
+		if absf(ray_d.z) > 0.001:
+			var t_plane := (0.22 - ray_o.z) / ray_d.z
+			if t_plane > 0.0:
+				var hit_p := ray_o + ray_d * t_plane
+				aim_toward_world(hit_p.x, maxf(0.14, hit_p.y))
+		return
+
+	if event.is_action_released("throw_flare") and GameState.aim_active and GameState.aim_kind == "flare":
+		release_aimed_throw()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_released("plant_charge") and GameState.aim_active and GameState.aim_kind == "charge":
+		release_aimed_throw()
+		get_viewport().set_input_as_handled()
+		return
+
+	if event.is_action_pressed("throw_flare"):
+		begin_aim("flare")
+	elif event.is_action_pressed("plant_charge"):
+		begin_aim("charge")
+	elif GameState.aim_active and (event.is_action_pressed("jump") or event.is_action_pressed("sneak")):
+		# While holding F/C, W/S steers throw elevation in _process() instead of jumping/sliding
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_lamp"):
 		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
 		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 		hud.refresh()
 	elif event.is_action_pressed("jump"):
-		trigger_jump()
+		if not GameState.in_low_tunnel:
+			trigger_jump()
 	elif event.is_action_released("jump"):
 		if GameState.player_vy > 3.2:
 			GameState.player_vy *= 0.52
 	elif event.is_action_pressed("sneak"):
-		if GameState.player_grounded and absf(GameState.player_vx) >= 4.0 and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
-			trigger_slide()
-	elif event.is_action_pressed("throw_flare"):
-		_throw_flare()
+		if GameState.player_grounded and GameState.player_y > 0.15 and absf(GameState.player_vx) < 3.8 and GameState.crouch_tap_timer > 0.0:
+			trigger_drop_through()
+		else:
+			GameState.crouch_tap_timer = 0.34
+			if GameState.player_grounded and absf(GameState.player_vx) >= 4.0 and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
+				trigger_slide()
 	elif event.is_action_pressed("use_flask"):
 		_use_flask()
-	elif event.is_action_pressed("plant_charge"):
-		_plant_charge()
 	elif event.is_action_pressed("dash"):
-		_trigger_dash()
+		if GameState.player_grounded and GameState.player_y > 0.15 and Input.is_action_pressed("sneak"):
+			trigger_drop_through()
+		elif not GameState.in_low_tunnel:
+			_trigger_dash()
 	elif event.is_action_pressed("attack"):
+		cancel_aim()
 		_swing_pick()
 	elif event.is_action_pressed("interact"):
+		cancel_aim()
 		var h := GameState.get_nearest_hotspot(2.9)
 		if not h.is_empty():
 			interact(h)
@@ -274,104 +349,213 @@ func _process(delta: float) -> void:
 	GameState.land_squash = maxf(0.0, GameState.land_squash - dt)
 	GameState.turn_skid = maxf(0.0, GameState.turn_skid - dt)
 	GameState.jump_buffer = maxf(0.0, GameState.jump_buffer - dt)
+	GameState.drop_through_timer = maxf(0.0, GameState.drop_through_timer - dt)
+	GameState.crouch_tap_timer = maxf(0.0, GameState.crouch_tap_timer - dt)
 
 	var prev_x := GameState.player_x
 	var move_dir := Input.get_axis("move_left", "move_right")
-	GameState.sneaking = Input.is_action_pressed("sneak")
-
-	# Coyote time & buffered jump execution
-	if GameState.player_grounded:
-		GameState.coyote_timer = 0.12
-	else:
-		GameState.coyote_timer = maxf(0.0, GameState.coyote_timer - dt)
-	if GameState.jump_buffer > 0.0:
-		_try_consume_jump()
-
-	# Horizontal momentum, snow/stone traction, dash, and athletic crouch-slide
+	var was_in_tunnel := _is_inside_low_tunnel(prev_x, GameState.player_y)
+	GameState.sneaking = Input.is_action_pressed("sneak") or was_in_tunnel
 	var puff_col := Color(0.66, 0.78, 0.86) if not in_ruins else Color(0.24, 0.27, 0.30)
-	if GameState.dash_timer > 0.0:
-		GameState.dash_timer = maxf(0.0, GameState.dash_timer - dt)
-		GameState.player_vx = float(GameState.dash_dir) * 15.2
-		if randf() < dt * 24.0:
-			actors.spawn_debris(GameState.player_x - float(GameState.dash_dir) * 0.35, GameState.player_y + 0.12, puff_col, 1)
-	elif GameState.slide_timer > 0.0:
-		GameState.slide_timer = maxf(0.0, GameState.slide_timer - dt)
-		var slide_drag := 13.5 if not in_ruins else 17.0
-		GameState.player_vx = move_toward(GameState.player_vx, float(GameState.player_dir) * 2.2, slide_drag * dt)
-		if randf() < dt * 22.0:
-			actors.spawn_debris(GameState.player_x - float(GameState.player_dir) * 0.25, 0.08, puff_col, 1)
-	else:
-		var max_spd := 3.0 if GameState.sneaking else (7.6 if GameState.escape_active else 6.8)
-		var target_vx := signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0
-		if absf(move_dir) > 0.12:
-			var desired_dir := 1 if move_dir > 0.0 else -1
-			if GameState.player_grounded and desired_dir * GameState.player_vx < -2.4:
-				GameState.turn_skid = 0.15
-				actors.spawn_debris(GameState.player_x, 0.08, puff_col, 2)
-			GameState.player_dir = desired_dir
-		var accel := (36.0 if GameState.player_grounded else 22.0)
-		var decel := ((28.0 if not in_ruins else 38.0) if GameState.player_grounded else 10.0)
-		var rate := accel if absf(target_vx) > 0.05 else decel
-		GameState.player_vx = move_toward(GameState.player_vx, target_vx, rate * dt)
 
-	GameState.player_x = clampf(GameState.player_x + GameState.player_vx * dt, 1.5, GameState.world_len - 1.5)
-
-	# Vertical gravity, jump arc, & crisp touchdown feedback
-	var was_grounded := GameState.player_grounded
-	if not GameState.player_grounded or GameState.player_vy > 0.0:
-		var grav := 10.0 if GameState.dash_timer > 0.0 else 24.5
-		GameState.player_vy -= grav * dt
-		GameState.player_y += GameState.player_vy * dt
-		if GameState.player_y <= 0.0:
-			var impact := absf(GameState.player_vy)
-			GameState.player_y = 0.0
-			GameState.player_vy = 0.0
+	# Active Ice-Pick Ledge Mantling climb interpolation
+	if GameState.mantle_timer > 0.0:
+		GameState.mantle_timer = maxf(0.0, GameState.mantle_timer - dt)
+		var prog := 1.0 - (GameState.mantle_timer / maxf(0.05, GameState.mantle_dur))
+		var y_t := clampf(prog / 0.72, 0.0, 1.0)
+		y_t = 1.0 - pow(1.0 - y_t, 2.0)
+		var x_t := 1.0 - pow(1.0 - clampf(prog, 0.0, 1.0), 2.2)
+		GameState.player_y = lerpf(GameState.mantle_start_y, GameState.mantle_target_y, y_t)
+		GameState.player_x = lerpf(GameState.mantle_start_x, GameState.mantle_target_x, x_t)
+		GameState.player_vx = 0.0
+		GameState.player_vy = 0.0
+		if GameState.mantle_timer <= 0.0:
+			GameState.player_x = GameState.mantle_target_x
+			GameState.player_y = GameState.mantle_target_y
 			GameState.player_grounded = true
 			GameState.air_dash_used = false
-			if not was_grounded:
-				GameState.land_squash = 0.18
-				AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
-				actors.spawn_debris(GameState.player_x, 0.08, puff_col, 4)
-				if impact > 6.5 and in_ruins and not GameState.sneaking:
-					GameState.emit_echo(GameState.player_x, 4.0, 4.2)
+			GameState.land_squash = 0.14
+			AudioEngine.play_footstep(in_ruins, is_sea, true)
+			if _is_snow_surface(in_ruins):
+				actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
+	else:
+		# Aimed Flare / Blasting Charge trajectory steering while holding [F] or [C]
+		if GameState.aim_active:
+			GameState.aim_hold_time += dt
+			var steer_y := (1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("sneak") else 0.0)
+			if absf(move_dir) > 0.08:
+				GameState.aim_vx = clampf(GameState.aim_vx + move_dir * 16.5 * dt, -15.5, 15.5)
+				if absf(GameState.aim_vx) > 0.35:
+					GameState.player_dir = 1 if GameState.aim_vx >= 0.0 else -1
+			if absf(steer_y) > 0.08:
+				GameState.aim_vy = clampf(GameState.aim_vy + steer_y * 13.5 * dt, -2.5, 14.2)
 
-	var moving := absf(GameState.player_vx) > 0.45
+		# Coyote time & buffered jump execution
+		if GameState.player_grounded:
+			GameState.coyote_timer = 0.12
+		else:
+			GameState.coyote_timer = maxf(0.0, GameState.coyote_timer - dt)
+		if GameState.jump_buffer > 0.0 and not GameState.in_low_tunnel and not GameState.aim_active:
+			_try_consume_jump()
+
+		# Horizontal momentum, snow/stone traction, dash, and athletic crouch-slide
+		if GameState.dash_timer > 0.0:
+			GameState.dash_timer = maxf(0.0, GameState.dash_timer - dt)
+			GameState.player_vx = float(GameState.dash_dir) * 15.2
+			if randf() < dt * 24.0:
+				actors.spawn_debris(GameState.player_x - float(GameState.dash_dir) * 0.35, GameState.player_y + 0.12, puff_col, 1)
+		elif GameState.slide_timer > 0.0:
+			GameState.slide_timer = maxf(0.0, GameState.slide_timer - dt)
+			var slide_drag := 13.5 if not in_ruins else 17.0
+			GameState.player_vx = move_toward(GameState.player_vx, float(GameState.player_dir) * 2.2, slide_drag * dt)
+			if randf() < dt * 22.0:
+				actors.spawn_debris(GameState.player_x - float(GameState.player_dir) * 0.25, GameState.player_y + 0.08, puff_col, 1)
+		elif GameState.aim_active and GameState.player_grounded:
+			GameState.player_vx = move_toward(GameState.player_vx, 0.0, 34.0 * dt)
+		else:
+			var max_spd := 3.0 if GameState.sneaking else (7.6 if GameState.escape_active else 6.8)
+			var target_vx := signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0
+			if absf(move_dir) > 0.12:
+				var desired_dir := 1 if move_dir > 0.0 else -1
+				if GameState.player_grounded and desired_dir * GameState.player_vx < -2.4:
+					GameState.turn_skid = 0.15
+					actors.spawn_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 2)
+				GameState.player_dir = desired_dir
+			var accel := (36.0 if GameState.player_grounded else 22.0)
+			var decel := ((28.0 if not in_ruins else 38.0) if GameState.player_grounded else 10.0)
+			var rate := accel if absf(target_vx) > 0.05 else decel
+			GameState.player_vx = move_toward(GameState.player_vx, target_vx, rate * dt)
+
+		GameState.player_x = clampf(GameState.player_x + GameState.player_vx * dt, 1.5, GameState.world_len - 1.5)
+
+		# Low crawl/slide arch lintel collision (blocks upright walking; allows crouch/slide underneath)
+		for tun in GameState.low_tunnels:
+			var tx0: float = float(tun["x0"])
+			var tx1: float = float(tun["x1"])
+			var clr: float = float(tun.get("clearance", 1.15))
+			if GameState.player_y < clr - 0.10 and not GameState.sneaking and GameState.slide_timer <= 0.0 and not was_in_tunnel:
+				if prev_x <= tx0 - 0.18 and GameState.player_x > tx0 - 0.22:
+					GameState.player_x = tx0 - 0.22
+					GameState.player_vx = minf(0.0, GameState.player_vx)
+				elif prev_x >= tx1 + 0.18 and GameState.player_x < tx1 + 0.22:
+					GameState.player_x = tx1 + 0.22
+					GameState.player_vx = maxf(0.0, GameState.player_vx)
+
+		# Check if Dyer walked off an elevated one-way platform edge
+		if GameState.player_grounded and GameState.player_y > 0.02:
+			var sup := _find_supporting_platform(GameState.player_x, GameState.player_y)
+			if sup.is_empty():
+				GameState.player_grounded = false
+				GameState.active_platform_id = ""
+			else:
+				GameState.active_platform_id = String(sup.get("id", ""))
+
+		# Vertical gravity, one-way elevated platform landing, Ice-Pick ledge mantling & crisp touchdown
+		var was_grounded := GameState.player_grounded
+		if not GameState.player_grounded or GameState.player_vy > 0.0:
+			var prev_y := GameState.player_y
+			var grav := 10.0 if GameState.dash_timer > 0.0 else 24.5
+			GameState.player_vy -= grav * dt
+			GameState.player_y += GameState.player_vy * dt
+
+			if GameState.drop_through_timer > 0.0 and GameState.player_y < GameState.drop_through_from_y - 0.42:
+				GameState.drop_through_timer = 0.0
+
+			# One-way elevated platform top-surface landing
+			if GameState.player_vy <= 0.0:
+				var best_plat := {}
+				var best_py := -999.0
+				for plat in GameState.platforms:
+					var py: float = float(plat["y"])
+					if GameState.drop_through_timer > 0.0 and absf(py - GameState.drop_through_from_y) < 0.22:
+						continue
+					if GameState.player_x >= float(plat["x0"]) - 0.22 and GameState.player_x <= float(plat["x1"]) + 0.22:
+						if prev_y >= py - 0.12 and GameState.player_y <= py and py > best_py:
+							best_py = py
+							best_plat = plat
+				if not best_plat.is_empty():
+					var p_impact := absf(GameState.player_vy)
+					GameState.player_y = best_py
+					GameState.player_vy = 0.0
+					GameState.player_grounded = true
+					GameState.active_platform_id = String(best_plat.get("id", ""))
+					GameState.air_dash_used = false
+					if not was_grounded:
+						GameState.land_squash = 0.16
+						AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+						actors.spawn_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 3)
+						if _is_snow_surface(in_ruins):
+							actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
+						if p_impact > 6.8 and in_ruins and not GameState.sneaking:
+							GameState.emit_echo(GameState.player_x, 3.2, 3.8)
+
+			# Ice-Pick Ledge Mantling check near upper platform lips
+			if not GameState.player_grounded and GameState.has_pickaxe and GameState.drop_through_timer <= 0.0:
+				try_ledge_mantle(move_dir)
+
+			# Main ground floor touchdown
+			if not GameState.player_grounded and GameState.mantle_timer <= 0.0 and GameState.player_y <= 0.0:
+				var impact := absf(GameState.player_vy)
+				GameState.player_y = 0.0
+				GameState.player_vy = 0.0
+				GameState.player_grounded = true
+				GameState.active_platform_id = ""
+				GameState.air_dash_used = false
+				if not was_grounded:
+					GameState.land_squash = 0.18
+					AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+					actors.spawn_debris(GameState.player_x, 0.08, puff_col, 4)
+					if _is_snow_surface(in_ruins):
+						actors.spawn_snow_footprint(GameState.player_x, 0.0, GameState.player_dir)
+					if impact > 6.5 and in_ruins and not GameState.sneaking:
+						GameState.emit_echo(GameState.player_x, 4.0, 4.2)
+
+	GameState.in_low_tunnel = _is_inside_low_tunnel(GameState.player_x, GameState.player_y)
+	if GameState.in_low_tunnel:
+		GameState.sneaking = true
+
+	var moving := absf(GameState.player_vx) > 0.45 and GameState.mantle_timer <= 0.0
 	if moving and GameState.player_grounded and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
 		_step_timer -= dt
 		if _step_timer <= 0.0:
 			_step_timer = 0.56 if GameState.sneaking else clampf(2.0 / maxf(absf(GameState.player_vx), 2.5), 0.24, 0.44)
 			AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+			if _is_snow_surface(in_ruins):
+				actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
 			if not GameState.sneaking and in_ruins:
 				GameState.emit_echo(GameState.player_x, 1.8, 3.2)
 
-	# Glacial ice wall & closed basalt bulkhead player collision
-	for iw in GameState.ice_walls:
-		var wx: float = float(iw["x"])
-		if prev_x < wx - 0.85 and GameState.player_x > wx - 0.95:
-			GameState.player_x = wx - 0.95
-			GameState.player_vx = minf(0.0, GameState.player_vx)
-		if prev_x > wx + 0.85 and GameState.player_x < wx + 0.95:
-			GameState.player_x = wx + 0.95
-			GameState.player_vx = maxf(0.0, GameState.player_vx)
-	for bh in GameState.bulkheads:
-		if bool(bh["closed"]) and not bool(bh["broken"]):
-			var bx: float = float(bh["x"])
-			if prev_x < bx - 0.75 and GameState.player_x > bx - 0.85:
-				GameState.player_x = bx - 0.85
+	# Glacial ice wall & closed basalt bulkhead player collision (ground floor level; elevated catwalks vault above!)
+	if GameState.player_y < 1.95:
+		for iw in GameState.ice_walls:
+			var wx: float = float(iw["x"])
+			if prev_x < wx - 0.85 and GameState.player_x > wx - 0.95:
+				GameState.player_x = wx - 0.95
 				GameState.player_vx = minf(0.0, GameState.player_vx)
-			if prev_x > bx + 0.75 and GameState.player_x < bx + 0.85:
-				GameState.player_x = bx + 0.85
+			if prev_x > wx + 0.85 and GameState.player_x < wx + 0.95:
+				GameState.player_x = wx + 0.95
 				GameState.player_vx = maxf(0.0, GameState.player_vx)
+	if GameState.player_y < 2.05:
+		for bh in GameState.bulkheads:
+			if bool(bh["closed"]) and not bool(bh["broken"]):
+				var bx: float = float(bh["x"])
+				if prev_x < bx - 0.75 and GameState.player_x > bx - 0.85:
+					GameState.player_x = bx - 0.85
+					GameState.player_vx = minf(0.0, GameState.player_vx)
+				if prev_x > bx + 0.75 and GameState.player_x < bx + 0.85:
+					GameState.player_x = bx + 0.85
+					GameState.player_vx = maxf(0.0, GameState.player_vx)
 
-	# Alcove stealth check (can slide or crouch cleanly into darkened alcoves)
+	# Alcove stealth check (can slide or crouch cleanly into darkened alcoves on ground floor)
 	var near_alcove: Dictionary = {}
-	for a in GameState.alcoves:
-		if absf(GameState.player_x - float(a["x"])) < 1.65:
-			near_alcove = a
-			break
+	if GameState.player_y < 0.35:
+		for a in GameState.alcoves:
+			if absf(GameState.player_x - float(a["x"])) < 1.65:
+				near_alcove = a
+				break
 	GameState.hidden = (not near_alcove.is_empty()) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
 	GameState.hidden_full = GameState.hidden and ((not GameState.lamp_on) or GameState.battery <= 0.0)
-	if GameState.hidden_full:
+	if GameState.hidden_full or GameState.in_low_tunnel:
 		GameState.echo = maxf(0.0, GameState.echo - 8.5 * dt)
 
 	_update_weather_and_hazards(dt, cur_zone, in_ruins, moving)
@@ -386,8 +570,183 @@ func _process(delta: float) -> void:
 	hud.update_dynamic(dt, actors.camera)
 
 
-func trigger_jump() -> bool:
+func _find_supporting_platform(wx: float, wy: float) -> Dictionary:
+	for plat in GameState.platforms:
+		var py: float = float(plat["y"])
+		if absf(py - wy) <= 0.14 and wx >= float(plat["x0"]) - 0.24 and wx <= float(plat["x1"]) + 0.24:
+			return plat
+	return {}
+
+
+func _is_inside_low_tunnel(wx: float, wy: float) -> bool:
+	for tun in GameState.low_tunnels:
+		var clr: float = float(tun.get("clearance", 1.15))
+		if wy < clr - 0.05 and wx > float(tun["x0"]) - 0.16 and wx < float(tun["x1"]) + 0.16:
+			return true
+	return false
+
+
+func _is_snow_surface(in_ruins: bool) -> bool:
+	if GameState.chapter == 1 and not in_ruins and GameState.player_y <= 0.08:
+		return true
+	if GameState.player_y > 0.10:
+		var sup := _find_supporting_platform(GameState.player_x, GameState.player_y)
+		if not sup.is_empty() and String(sup.get("kind", "")) == "ice_shelf":
+			return true
+	return false
+
+
+func trigger_drop_through() -> bool:
 	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return false
+	if not GameState.player_grounded or GameState.player_y <= 0.15:
+		return false
+	var sup := _find_supporting_platform(GameState.player_x, GameState.player_y)
+	if not sup.is_empty() and not bool(sup.get("one_way", true)):
+		return false
+	GameState.drop_through_from_y = GameState.player_y
+	GameState.drop_through_timer = 0.28
+	GameState.crouch_tap_timer = 0.0
+	GameState.player_grounded = false
+	GameState.active_platform_id = ""
+	GameState.player_y = maxf(0.0, GameState.player_y - 0.08)
+	GameState.player_vy = -1.8
+	AudioEngine.play_sfx("dash", -11.0)
+	return true
+
+
+func try_ledge_mantle(move_dir: float = 0.0) -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return false
+	if not GameState.has_pickaxe or GameState.player_grounded or GameState.mantle_timer > 0.0 or GameState.drop_through_timer > 0.0:
+		return false
+	if GameState.player_vy > 5.6:
+		return false
+	for plat in GameState.platforms:
+		var py: float = float(plat["y"])
+		if GameState.player_y < py - 1.05 or GameState.player_y > py + 0.18:
+			continue
+		var lx0: float = float(plat["x0"])
+		var lx1: float = float(plat["x1"])
+		var hook_left := absf(GameState.player_x - lx0) <= 0.92 and (GameState.player_dir >= 0 or move_dir > 0.05)
+		var hook_right := absf(GameState.player_x - lx1) <= 0.92 and (GameState.player_dir < 0 or move_dir < -0.05)
+		if not hook_left and not hook_right:
+			continue
+		var ledge_x := lx0 if hook_left else lx1
+		var target_x := minf(lx0 + 0.58, (lx0 + lx1) * 0.5) if hook_left else maxf(lx1 - 0.58, (lx0 + lx1) * 0.5)
+		GameState.player_dir = 1 if hook_left else -1
+		GameState.mantle_timer = GameState.mantle_dur
+		GameState.mantle_start_x = GameState.player_x
+		GameState.mantle_start_y = GameState.player_y
+		GameState.mantle_target_x = target_x
+		GameState.mantle_target_y = py
+		GameState.mantle_ledge_x = ledge_x
+		GameState.active_platform_id = String(plat.get("id", ""))
+		GameState.player_vx = 0.0
+		GameState.player_vy = 0.0
+		GameState.slide_timer = 0.0
+		GameState.dash_timer = 0.0
+		GameState.mantles_performed += 1
+		AudioEngine.play_sfx("pick_hook")
+		actors.spawn_mantle_sparks(ledge_x, py)
+		GameState.emit_echo(ledge_x, 2.5, 3.0)
+		GameState.float_text_requested.emit(ledge_x, py + 0.65, "MANTLE!", Color(0.86, 0.90, 0.94))
+		return true
+	return false
+
+
+func begin_aim(kind: String) -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return false
+	if kind == "flare" and GameState.flares <= 0:
+		GameState.toast_requested.emit("No flares left!", 2.2)
+		return false
+	if kind == "charge" and GameState.charges <= 0:
+		GameState.toast_requested.emit("No blasting charges left!", 2.0)
+		return false
+	GameState.aim_active = true
+	GameState.aim_kind = kind
+	GameState.aim_hold_time = 0.0
+	if kind == "flare":
+		GameState.aim_vx = float(GameState.player_dir) * 11.2
+		GameState.aim_vy = 5.6
+	else:
+		GameState.aim_vx = float(GameState.player_dir) * 7.6
+		GameState.aim_vy = 4.6
+	hud.refresh()
+	return true
+
+
+func cancel_aim() -> void:
+	if not GameState.aim_active:
+		return
+	GameState.aim_active = false
+	GameState.aim_kind = ""
+	GameState.aim_hold_time = 0.0
+	hud.refresh()
+
+
+func aim_toward_world(target_wx: float, target_wy: float) -> void:
+	var dx := target_wx - GameState.player_x
+	if absf(dx) > 0.12:
+		GameState.player_dir = 1 if dx >= 0.0 else -1
+	var kind := GameState.aim_kind if GameState.aim_kind != "" else "flare"
+	var start_x := GameState.player_x + float(GameState.player_dir) * (0.50 if kind == "flare" else 0.55)
+	var start_y := GameState.player_y + (1.35 if kind == "flare" else 1.25)
+	var span_x := target_wx - start_x
+	var span_y := target_wy - start_y
+	var min_t := sqrt(maxf(0.0, span_y + 0.75) / 7.5)
+	var t_flight := clampf(maxf(min_t + 0.22, 0.38 + absf(span_x) * 0.062), 0.45, 1.35)
+	GameState.aim_vx = clampf(span_x / t_flight, -15.5, 15.5)
+	GameState.aim_vy = clampf(span_y / t_flight + 8.0 * t_flight, -2.5, 14.2)
+
+
+func simulate_aim_arc(steps: int = 26, step_dt: float = 0.05) -> Dictionary:
+	var kind := GameState.aim_kind if GameState.aim_kind != "" else "flare"
+	return HudUI.simulate_ballistic_arc(kind, GameState.aim_vx, GameState.aim_vy, steps, step_dt)
+
+
+func release_aimed_throw() -> bool:
+	if not GameState.aim_active:
+		return false
+	var kind := GameState.aim_kind
+	var vx := GameState.aim_vx
+	var vy := GameState.aim_vy
+	GameState.aim_active = false
+	GameState.aim_kind = ""
+	GameState.aim_hold_time = 0.0
+	if absf(vx) > 0.10:
+		GameState.player_dir = 1 if vx >= 0.0 else -1
+	if kind == "flare":
+		if GameState.flares <= 0:
+			hud.refresh()
+			return false
+		GameState.flares -= 1
+		GameState.throw_timer = 0.30
+		var sx := clampf(GameState.player_x + float(GameState.player_dir) * 0.50, 1.2, GameState.world_len - 1.2)
+		actors.spawn_flare(sx, GameState.player_dir, vx, vy, GameState.player_y + 1.35)
+		GameState.shake = maxf(GameState.shake, 0.35)
+		AudioEngine.play_sfx("flare")
+		GameState.emit_echo(GameState.player_x, 12.0, 7.5)
+		hud.refresh()
+		return true
+	elif kind == "charge":
+		if GameState.charges <= 0:
+			hud.refresh()
+			return false
+		GameState.charges -= 1
+		GameState.throw_timer = 0.28
+		var cx := clampf(GameState.player_x + float(GameState.player_dir) * 0.55, 1.2, GameState.world_len - 1.2)
+		actors.spawn_charge(cx, vx, vy, GameState.player_y + 1.25)
+		AudioEngine.play_sfx("brass")
+		GameState.float_text_requested.emit(cx, GameState.player_y + 1.5, "FUSE LIT — CLEAR OUT!", Color(1.0, 0.60, 0.41))
+		hud.refresh()
+		return true
+	return false
+
+
+func trigger_jump() -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused() or GameState.in_low_tunnel:
 		return false
 	GameState.jump_buffer = 0.14
 	return _try_consume_jump()
@@ -398,6 +757,7 @@ func _try_consume_jump() -> bool:
 		return false
 	GameState.player_vy = 9.2
 	GameState.player_grounded = false
+	GameState.active_platform_id = ""
 	GameState.coyote_timer = 0.0
 	GameState.jump_buffer = 0.0
 	if GameState.slide_timer > 0.0:
@@ -407,7 +767,7 @@ func _try_consume_jump() -> bool:
 	AudioEngine.play_sfx("dash", -9.0)
 	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
 	var puff_col := Color(0.70, 0.82, 0.90) if not in_ruins else Color(0.28, 0.30, 0.34)
-	actors.spawn_debris(GameState.player_x, 0.1, puff_col, 4)
+	actors.spawn_debris(GameState.player_x, GameState.player_y + 0.1, puff_col, 4)
 	return true
 
 
@@ -419,7 +779,7 @@ func trigger_slide() -> bool:
 	AudioEngine.play_sfx("dash", -8.0)
 	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
 	var puff_col := Color(0.70, 0.82, 0.90) if not in_ruins else Color(0.26, 0.28, 0.32)
-	actors.spawn_debris(GameState.player_x, 0.1, puff_col, 5)
+	actors.spawn_debris(GameState.player_x, GameState.player_y + 0.1, puff_col, 5)
 	return true
 
 
@@ -561,36 +921,69 @@ func _update_field_observations() -> void:
 func _update_charges_and_flares(dt: float) -> void:
 	for i in range(actors.charges.size() - 1, -1, -1):
 		var ch: Dictionary = actors.charges[i]
+		if not bool(ch.get("stuck", true)):
+			var prev_cy: float = float(ch.get("y", 0.14))
+			ch["x"] = clampf(float(ch["x"]) + float(ch.get("vx", 0.0)) * dt, 1.2, GameState.world_len - 1.2)
+			ch["y"] = prev_cy + float(ch.get("vy", 0.0)) * dt
+			ch["vy"] = float(ch.get("vy", 0.0)) - 16.0 * dt
+			if float(ch["vy"]) <= 0.0:
+				for plat in GameState.platforms:
+					var py: float = float(plat["y"])
+					if float(ch["x"]) >= float(plat["x0"]) - 0.12 and float(ch["x"]) <= float(plat["x1"]) + 0.12:
+						if prev_cy >= py - 0.04 and float(ch["y"]) <= py + 0.14:
+							ch["y"] = py + 0.14
+							ch["stuck"] = true
+							break
+			if not bool(ch["stuck"]) and float(ch["y"]) <= 0.14:
+				ch["y"] = 0.14
+				ch["stuck"] = true
+			(ch["node"] as Node3D).position = Vector3(float(ch["x"]), float(ch["y"]), 0.2)
 		ch["timer"] = float(ch["timer"]) - dt
 		if ch["timer"] <= 0.0:
 			var cx: float = float(ch["x"])
+			var cy_surf: float = maxf(0.0, float(ch.get("y", 0.14)) - 0.14)
 			(ch["node"] as Node3D).queue_free()
 			actors.charges.remove_at(i)
-			_detonate_charge(cx)
+			_detonate_charge(cx, cy_surf)
 
 	for i in range(actors.flares.size() - 1, -1, -1):
 		var fl: Dictionary = actors.flares[i]
 		fl["timer"] = float(fl["timer"]) - dt
 		if not bool(fl["stuck"]):
+			var prev_fy: float = float(fl["y"])
 			fl["x"] = clampf(float(fl["x"]) + float(fl["vx"]) * dt, 1.2, GameState.world_len - 1.2)
-			fl["y"] = float(fl["y"]) + float(fl["vy"]) * dt
+			fl["y"] = prev_fy + float(fl["vy"]) * dt
 			fl["vy"] = float(fl["vy"]) - 16.0 * dt
-			if float(fl["y"]) <= 0.14:
+			if float(fl["vy"]) <= 0.0:
+				for plat in GameState.platforms:
+					var py: float = float(plat["y"])
+					if float(fl["x"]) >= float(plat["x0"]) - 0.12 and float(fl["x"]) <= float(plat["x1"]) + 0.12:
+						if prev_fy >= py - 0.04 and float(fl["y"]) <= py + 0.14:
+							fl["y"] = py + 0.14
+							fl["stuck"] = true
+							break
+			if not bool(fl["stuck"]) and float(fl["y"]) <= 0.14:
 				fl["y"] = 0.14
 				fl["stuck"] = true
+		if bool(fl["stuck"]) and not bool(fl.get("scorched", false)):
+			fl["scorched"] = true
+			actors.spawn_scorch_mark(float(fl["x"]), maxf(0.0, float(fl["y"]) - 0.14), 0.68)
+
 		var fnode: Node3D = fl["node"]
 		fnode.position = Vector3(float(fl["x"]), float(fl["y"]), 0.25)
 		(fl["light"] as OmniLight3D).light_energy = 5.8 + sin(Time.get_ticks_msec() * 0.03) * 1.4
 
 		var fx: float = float(fl["x"])
-		for j in range(actors.tendrils.size() - 1, -1, -1):
-			if absf(float(actors.tendrils[j]["x"]) - fx) < 3.0:
-				(actors.tendrils[j]["node"] as Node3D).queue_free()
-				actors.tendrils.remove_at(j)
-				GameState.kills += 1
-				GameState.float_text_requested.emit(fx, 1.6, "BURNED", Color(0.95, 0.41, 0.33))
+		var fy: float = float(fl["y"])
+		if fy < 1.65:
+			for j in range(actors.tendrils.size() - 1, -1, -1):
+				if absf(float(actors.tendrils[j]["x"]) - fx) < 3.0:
+					(actors.tendrils[j]["node"] as Node3D).queue_free()
+					actors.tendrils.remove_at(j)
+					GameState.kills += 1
+					GameState.float_text_requested.emit(fx, 1.6, "BURNED", Color(0.95, 0.41, 0.33))
 
-		if absf(GameState.shoggoth_x - fx) < 4.2 and GameState.shoggoth_stun <= 0.0:
+		if absf(GameState.shoggoth_x - fx) < 4.2 and fy < 2.15 and GameState.shoggoth_stun <= 0.0:
 			var push := 1.0 if GameState.shoggoth_x >= fx else -1.0
 			GameState.shoggoth_stun = 2.8 if GameState.escape_active else 4.2
 			GameState.shoggoth_windup = 0.0
@@ -601,12 +994,12 @@ func _update_charges_and_flares(dt: float) -> void:
 			AudioEngine.play_tekeli_li("swarm", 0.95, GameState.shoggoth_x - GameState.player_x)
 			GameState.shake = maxf(GameState.shake, 0.55)
 			GameState.float_text_requested.emit(fx, 2.2, "STUNNED!", Color(0.95, 0.41, 0.33))
-		elif bool(fl["stuck"]) and GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - fx) < 14.0 and absf(fx - GameState.player_x) > 4.2:
+		elif bool(fl["stuck"]) and GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - fx) < 14.5 and (absf(fx - GameState.player_x) > 3.8 or fy > 1.8):
 			GameState.shoggoth_investigate_x = fx
-			GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 4.0)
-			if not bool(fl["lured_noticed"]) and absf(GameState.shoggoth_x - fx) < 11.0:
+			GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 4.2)
+			if not bool(fl["lured_noticed"]) and absf(GameState.shoggoth_x - fx) < 11.5:
 				fl["lured_noticed"] = true
-				GameState.float_text_requested.emit(fx, 2.0, "LURED", Color(0.95, 0.72, 0.36))
+				GameState.float_text_requested.emit(fx, fy + 1.4, "LURED", Color(0.95, 0.72, 0.36))
 
 		if float(fl["timer"]) <= 0.0:
 			fnode.queue_free()
@@ -663,10 +1056,10 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 			ic["vy"] = float(ic["vy"]) + 20.0 * dt
 			ic["y"] = float(ic["y"]) - float(ic["vy"]) * dt
 			inode.position = Vector3(float(ic["x"]), float(ic["y"]), 0.0)
-			if absf(float(ic["x"]) - GameState.player_x) < 0.85 and float(ic["y"]) < GameState.player_y + 1.85 and float(ic["y"]) > GameState.player_y:
+			if not GameState.in_low_tunnel and absf(float(ic["x"]) - GameState.player_x) < 0.85 and float(ic["y"]) < GameState.player_y + 1.85 and float(ic["y"]) > GameState.player_y:
 				GameState.take_damage(10.0, 6.0, "ICICLE!")
 				AudioEngine.play_sfx("hit")
-				actors.spawn_debris(float(ic["x"]), 1.4, Color(0.68, 0.88, 0.96), 6)
+				actors.spawn_debris(float(ic["x"]), GameState.player_y + 1.4, Color(0.68, 0.88, 0.96), 6)
 				inode.queue_free()
 				actors.icicles.remove_at(i)
 				continue
@@ -701,6 +1094,8 @@ func _move_shoggoth_step(step_dx: float, dt: float) -> void:
 					world_builder.refresh_prop_visuals()
 				break
 	GameState.shoggoth_x = next_x
+	if absf(next_x - prev_x) > 0.0004:
+		actors.spawn_shoggoth_trail(next_x, 0.0)
 
 
 func _update_shoggoth(dt: float, in_ruins: bool) -> void:
@@ -722,7 +1117,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 		GameState.shoggoth_lunging = 0.0
 	elif in_ruins or GameState.escape_active:
 		var dist_p := absf(GameState.shoggoth_x - GameState.player_x)
-		var lamp_spot := GameState.lamp_on and GameState.battery > 0.0 and dist_p < 13.0 and (1 if GameState.shoggoth_x >= GameState.player_x else -1) == GameState.player_dir
+		var lamp_spot := GameState.lamp_on and GameState.battery > 0.0 and dist_p < 13.0 and (1 if GameState.shoggoth_x >= GameState.player_x else -1) == GameState.player_dir and not GameState.in_low_tunnel
 
 		if GameState.hidden_full and not GameState.escape_active:
 			GameState.shoggoth_windup = 0.0
@@ -762,13 +1157,13 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 			GameState.shoggoth_lunging -= dt
 			var lunge_spd := (6.5 if GameState.escape_active else 5.6) * shog_mul
 			_move_shoggoth_step(signf(GameState.player_x - GameState.shoggoth_x) * lunge_spd * dt, dt)
-			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4:
+			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
 				GameState.take_damage(22.0, 18.0, "SHOGGOTH!")
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (3.0 if GameState.player_x < GameState.shoggoth_x else -3.0), 2.5, GameState.world_len - 2.5)
 				GameState.shoggoth_lunging = 0.0
 		else:
 			GameState.shoggoth_lunge_cd -= dt
-			var hunting := GameState.escape_active or GameState.echo >= 58.0 or dist_p < 8.5 or lamp_spot
+			var hunting := GameState.escape_active or GameState.echo >= 58.0 or (dist_p < 8.5 and not GameState.in_low_tunnel) or lamp_spot
 			if hunting:
 				GameState.shoggoth_state = "HUNT"
 				if GameState.escape_active:
@@ -776,13 +1171,13 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				var chase_spd := ((4.8 if GameState.escape_mode == "seal" else 3.5) if GameState.escape_active else (0.75 + (GameState.echo / 100.0) * 1.75)) * shog_mul
 				if dist_p > 1.3:
 					_move_shoggoth_step(signf(GameState.player_x - GameState.shoggoth_x) * chase_spd * dt, dt)
-				if GameState.shoggoth_lunge_cd <= 0.0 and dist_p < 11.2:
+				if GameState.shoggoth_lunge_cd <= 0.0 and dist_p < 11.2 and GameState.player_y < 1.85:
 					GameState.shoggoth_lunge_cd = 4.8 if GameState.escape_active else maxf(3.8, 6.6 - float(lit_beacons) * 1.1)
 					GameState.shoggoth_windup = 0.65
 					GameState.shoggoth_state = "WINDUP"
 					GameState.shoggoth_flash = 2.5
 					AudioEngine.play_tekeli_li("mimic", 1.0, GameState.shoggoth_x - GameState.player_x)
-					GameState.toast_requested.emit("SHOGGOTH COILING! Dash [SPACE], Flare [F], or Drop Bulkhead!", 2.2)
+					GameState.toast_requested.emit("SHOGGOTH COILING! Dash [SPACE], Flare [F], or Vault to Catwalk!", 2.2)
 			elif GameState.shoggoth_investigate_timer > 0.0 and absf(GameState.shoggoth_x - GameState.shoggoth_investigate_x) > 1.2:
 				GameState.shoggoth_state = "INVESTIGATE"
 				_move_shoggoth_step(signf(GameState.shoggoth_investigate_x - GameState.shoggoth_x) * 2.4 * shog_mul * dt, dt)
@@ -794,7 +1189,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				if GameState.shoggoth_x > GameState.gate_x - 2.5:
 					GameState.shoggoth_patrol_dir = -1
 
-			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4:
+			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
 				GameState.take_damage(22.0, 18.0, "SHOGGOTH!")
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (2.8 if GameState.player_x < GameState.shoggoth_x else -2.8), 2.5, GameState.world_len - 2.5)
 
@@ -815,6 +1210,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 
 
 func _update_creatures(dt: float) -> void:
+	var vertical_bypass := GameState.in_low_tunnel or GameState.player_y >= 1.85
 	for pg in actors.penguin_nodes:
 		pg["shriek_cd"] = maxf(0.0, float(pg["shriek_cd"]) - dt)
 		var spd: float = 2.4 if float(pg["startled"]) > 0.0 else float(pg["speed"])
@@ -832,7 +1228,7 @@ func _update_creatures(dt: float) -> void:
 		pnode.position = Vector3(float(pg["x"]), hop, -0.35)
 		pnode.rotation.y = 0.0 if int(pg["dir"]) >= 0 else PI
 
-		if not GameState.hidden_full and float(pg["shriek_cd"]) <= 0.0:
+		if not GameState.hidden_full and not vertical_bypass and float(pg["shriek_cd"]) <= 0.0:
 			var d := absf(float(pg["x"]) - GameState.player_x)
 			var facing := (1 if float(pg["x"]) >= GameState.player_x else -1) == GameState.player_dir
 			var lamp_flash := GameState.lamp_on and GameState.battery > 0.0 and facing and d < 4.0
@@ -866,7 +1262,7 @@ func _update_creatures(dt: float) -> void:
 				et["dir"] = -1
 			var ed := absf(float(et["x"]) - GameState.player_x)
 			var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir
-			if not GameState.hidden_full and (lit or ed < 1.65):
+			if not GameState.hidden_full and not vertical_bypass and (lit or ed < 1.65):
 				et["alert"] = 2.0
 				et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
 				if float(et["drone_cd"]) <= 0.0:
@@ -876,7 +1272,7 @@ func _update_creatures(dt: float) -> void:
 					GameState.take_damage(4.0, 12.0, "ELDER DRONE")
 					if GameState.callout_cd <= 0.0:
 						GameState.callout_cd = 4.5
-						GameState.field_thought.emit("Douse the headlamp [L] before it locks on!", 2.4)
+						GameState.field_thought.emit("Douse the headlamp [L]—or slide through the low arch culvert!", 2.4)
 		for fl in actors.flares:
 			if absf(float(et["x"]) - float(fl["x"])) < 5.2 and float(et["retreat"]) <= 0.0:
 				et["retreat"] = 4.0
@@ -1075,12 +1471,13 @@ func _plant_charge() -> void:
 	hud.refresh()
 
 
-func _detonate_charge(cx: float) -> void:
+func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 	AudioEngine.play_sfx("explosion")
 	GameState.hit_stop = 0.055
 	GameState.shake = maxf(GameState.shake, 1.45)
 	GameState.emit_echo(cx, 32.0, 12.5)
 	GameState.blast_detonated.emit(cx)
+	actors.spawn_scorch_mark(cx, surf_y, 1.15)
 
 	for i in range(GameState.ice_walls.size() - 1, -1, -1):
 		if absf(float(GameState.ice_walls[i]["x"]) - cx) < 6.0:
@@ -1119,7 +1516,7 @@ func _detonate_charge(cx: float) -> void:
 		AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.5, "BLAST STUNNED!", Color(1.0, 0.55, 0.40))
 
-	if absf(GameState.player_x - cx) < 1.65:
+	if absf(GameState.player_x - cx) < 1.65 and absf(GameState.player_y - surf_y) < 1.80:
 		GameState.take_damage(18.0, 6.0, "BLAST!")
 
 	world_builder.refresh_prop_visuals()
@@ -1159,6 +1556,42 @@ func interact(h: Dictionary) -> void:
 			GameState.float_text_requested.emit(float(h["x"]), 2.0, "+1 BLASTING CHARGE [C]", Color(1.0, 0.54, 0.45))
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
+		"upper_flare":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.flares = mini(5, GameState.flares + 2)
+			GameState.insight = minf(100.0, GameState.insight + 6.0)
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.2)) + 1.25, "+2 FLARES · +6 INS", Color(0.95, 0.41, 0.33))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"upper_charge":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.charges += 1
+			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.battery = minf(100.0, GameState.battery + 25.0)
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.3)) + 1.25, "+1 CHARGE [C] · +1 FLARE", Color(1.0, 0.60, 0.41))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"elder_tablet":
+			var t_title: String = String(h.get("title", "STAR-ETCHED BASALT TABLET"))
+			var t_text: String = String(h.get("text", "Incised star-diagrams record elevated five-sided galleries above the shoggoth hauling-pits."))
+			if GameState.crates_looted.has(hid):
+				modals.open_log(t_title, t_text, "Transcribed", [])
+				return
+			GameState.crates_looted[hid] = true
+			GameState.insight = minf(100.0, GameState.insight + 20.0)
+			GameState.flares = mini(5, GameState.flares + 1)
+			AudioEngine.play_sfx("elder")
+			GameState.add_journal_note(hid, "mural", t_title, "+20 Insight", t_text)
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 2.3)) + 1.35, "+20 INSIGHT · +1 FLARE", Color(0.61, 0.90, 0.93))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log(t_title, "%s\n\n(+20 Insight · +1 Crimson Flare)" % t_text, "Upper Gallery Lore", [])
 		"crate":
 			if GameState.crates_looted.has(hid):
 				modals.open_log(String(h["label"]), "Already emptied.", "", [])
@@ -1195,7 +1628,7 @@ func interact(h: Dictionary) -> void:
 			GameState.float_text_requested.emit(float(h["x"]), 2.2, "ICE PICK · +1 CHARGE", Color(0.87, 0.89, 0.87))
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
-			modals.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Press [C] to plant a blasting charge to shatter glacial walls or blast back the Shoggoth.", "Weapon + Charge", [])
+			modals.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Hold [F] or [C] to aim and lob flares or blasting charges.", "Ice Pick + Mantle + Charge", [])
 		"specimen":
 			if GameState.has_specimen_notes:
 				modals.open_log("ELDER SPECIMEN", "Already cataloged in your Field Journal.", "", [])
@@ -1344,28 +1777,10 @@ func _open_gate_decision() -> void:
 	])
 
 
-func _on_star_lock_glyph(glyph_val: String) -> void:
-	GameState.gate_input.append(glyph_val)
-	AudioEngine.play_sfx("stone")
-	if GameState.gate_input.size() < 3:
-		_open_star_lock_dial()
-		return
-	var ok := true
-	for idx in range(3):
-		if GameState.gate_code[idx] != GameState.gate_input[idx]:
-			ok = false
-			break
-	if ok:
-		GameState.gate_unlocked = true
-		AudioEngine.play_sfx("beacon")
-		GameState.float_text_requested.emit(GameState.gate_x, 2.8, "SEAL ALIGNED", Color(0.61, 0.90, 0.93))
-		_open_gate_decision()
-	else:
-		GameState.gate_input.clear()
-		GameState.emit_echo(GameState.gate_x, 16.0, 9.0)
-		AudioEngine.play_sfx("damage")
-		GameState.toast_requested.emit("Wrong glyph order — the lock echoes into the dark!", 2.8)
-		_open_star_lock_dial()
+func _on_star_lock_aligned() -> void:
+	GameState.gate_unlocked = true
+	GameState.float_text_requested.emit(GameState.gate_x, 2.8, "SEAL ALIGNED", Color(0.61, 0.90, 0.93))
+	_open_gate_decision()
 
 
 func _on_star_lock_force() -> void:
@@ -1374,26 +1789,6 @@ func _on_star_lock_force() -> void:
 	_open_gate_decision()
 
 
-func _on_star_lock_cancel() -> void:
-	GameState.gate_input.clear()
-	modals.close_log()
-
-
 func _open_star_lock_dial() -> void:
-	var romans := ["I", "II", "III"]
-	var clues := []
-	for i in range(3):
-		var g: String = GameState.known_glyphs[i]
-		clues.append("%s:%s" % [romans[i], g if g != "" else "???"])
-	var entered := " -> ".join(GameState.gate_input) if GameState.gate_input.size() > 0 else "none"
-	var choices := []
-	for g in GameState.SEAL_GLYPHS:
-		choices.append({"label": String(g), "action": _on_star_lock_glyph.bind(String(g))})
-	choices.append({"label": "Force Seal (+25 Echo)", "danger": true, "action": _on_star_lock_force})
-	choices.append({"label": "Step Back", "subtle": true, "action": _on_star_lock_cancel})
-	modals.open_log(
-		"FIVE-POINTED GATE · STAR LOCK",
-		"Align the three Elder glyphs in order to release the basalt seal.\n\nDecoded clues:  %s\nCurrent input:  %s" % ["  ·  ".join(clues), entered],
-		"Step %d / 3" % (GameState.gate_input.size() + 1),
-		choices
-	)
+	modals.open_star_lock(_on_star_lock_aligned, _on_star_lock_force)
+

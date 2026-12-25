@@ -27,6 +27,9 @@ var _secret_wall_nodes: Array[Node3D] = []
 var _crevasse_nodes: Array[Node3D] = []
 var _steam_vent_nodes: Array[Dictionary] = []
 var _bulkhead_nodes: Array[Dictionary] = []
+var _platform_nodes: Array[Node3D] = []
+var _low_tunnel_nodes: Array[Node3D] = []
+var _parallax_skyline_root: Node3D
 var _beacon_lights: Array[OmniLight3D] = []
 var _beacon_orbs: Array[MeshInstance3D] = []
 var _gate_light: OmniLight3D
@@ -193,9 +196,17 @@ func rebuild_world() -> void:
 	_crevasse_nodes.clear()
 	_steam_vent_nodes.clear()
 	_bulkhead_nodes.clear()
+	_platform_nodes.clear()
+	_low_tunnel_nodes.clear()
+	_parallax_skyline_root = null
 	_beacon_lights.clear()
 	_beacon_orbs.clear()
 	_gate_light = null
+
+	# Distant 2.5D parallax Elder City cyclopean towers silhouetted behind Lake's Camp & the Glacier
+	if GameState.chapter == 1:
+		_parallax_skyline_root = _build_parallax_elder_skyline()
+		_zone_root.add_child(_parallax_skyline_root)
 
 	# Deep dark bedrock under-plane dropped well below y=0.0 to eliminate all Z-fighting
 	var floor_mesh := MeshInstance3D.new()
@@ -280,7 +291,19 @@ func rebuild_world() -> void:
 			_apply_surface_grit(alc, _stone_normal_tex, 0.55, 0.84)
 			_prop_root.add_child(alc)
 
-	# Interactable 3D props
+	# Multi-tier 3D walkable platforms (five-sided basalt catwalks, crumbling stairs, glacial ice shelves)
+	for plat in GameState.platforms:
+		var pnode := _build_platform(plat)
+		_prop_root.add_child(pnode)
+		_platform_nodes.append(pnode)
+
+	# Low crawl / crouch-slide arch tunnels
+	for tun in GameState.low_tunnels:
+		var tnode := _build_low_tunnel(tun)
+		_prop_root.add_child(tnode)
+		_low_tunnel_nodes.append(tnode)
+
+	# Interactable 3D props (including elevated upper-tier pickups)
 	for h in GameState.hotspots:
 		var node := _build_hotspot_prop(h)
 		if node:
@@ -378,7 +401,8 @@ func _make_prism(bottom_r: float, top_r: float, height: float, sides: int, color
 
 func _build_hotspot_prop(h: Dictionary) -> Node3D:
 	var root := Node3D.new()
-	root.position = Vector3(float(h["x"]), 0.0, -0.55)
+	var hy: float = float(h.get("y", 0.0))
+	root.position = Vector3(float(h["x"]), hy, -0.16 if hy > 0.2 else -0.55)
 	var kind: String = h.get("kind", "")
 
 	match kind:
@@ -446,6 +470,48 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			var ch := _make_box(Vector3(0.46, 0.22, 0.22), Color(0.66, 0.16, 0.12), 0.68, 0.1, Color(0.95, 0.34, 0.20), 1.5)
 			ch.position = Vector3(0.0, 0.11, 0.2)
 			root.add_child(ch)
+		"upper_flare":
+			var tin := _make_box(Vector3(0.56, 0.24, 0.38), Color(0.20, 0.15, 0.10), 0.72, 0.35)
+			tin.position = Vector3(0.0, 0.12, 0.08)
+			root.add_child(tin)
+			for s_i in [-1, 1]:
+				var fl_stick := _make_prism(0.048, 0.048, 0.42, 6, Color(0.84, 0.18, 0.14), 0.38, 0.0, Color(0.96, 0.24, 0.16), 2.4)
+				fl_stick.rotation_degrees = Vector3(0.0, float(s_i) * 14.0, 90.0)
+				fl_stick.position = Vector3(float(s_i) * 0.06, 0.28, 0.10 + float(s_i) * 0.05)
+				root.add_child(fl_stick)
+			var ufl := OmniLight3D.new()
+			ufl.light_color = Color(0.98, 0.32, 0.22)
+			ufl.light_energy = 1.25
+			ufl.omni_range = 4.6
+			ufl.position = Vector3(0.0, 0.55, 0.35)
+			root.add_child(ufl)
+		"upper_charge":
+			var pack := _make_box(Vector3(0.58, 0.28, 0.36), Color(0.14, 0.11, 0.09), 0.80, 0.15)
+			pack.position = Vector3(0.0, 0.14, 0.08)
+			root.add_child(pack)
+			var dyn := _make_box(Vector3(0.44, 0.18, 0.20), Color(0.72, 0.16, 0.12), 0.58, 0.1, Color(0.98, 0.42, 0.20), 1.8)
+			dyn.position = Vector3(0.0, 0.31, 0.12)
+			root.add_child(dyn)
+			var ucl := OmniLight3D.new()
+			ucl.light_color = Color(0.98, 0.62, 0.26)
+			ucl.light_energy = 1.20
+			ucl.omni_range = 4.6
+			ucl.position = Vector3(0.0, 0.58, 0.35)
+			root.add_child(ucl)
+		"elder_tablet":
+			var ped := _make_prism(0.36, 0.28, 0.34, 5, Color(0.07, 0.09, 0.11), 0.84, 0.2, Color.BLACK, 0.0, _stone_normal_tex)
+			ped.position = Vector3(0.0, 0.17, 0.04)
+			root.add_child(ped)
+			var slab := _make_prism(0.34, 0.30, 0.14, 5, Color(0.10, 0.15, 0.18), 0.55, 0.25, Color(0.34, 0.88, 0.96), 1.9, _stone_normal_tex)
+			slab.rotation_degrees.x = 74.0
+			slab.position = Vector3(0.0, 0.56, 0.06)
+			root.add_child(slab)
+			var tl := OmniLight3D.new()
+			tl.light_color = Color(0.42, 0.92, 0.98)
+			tl.light_energy = 1.45
+			tl.omni_range = 5.0
+			tl.position = Vector3(0.0, 0.72, 0.38)
+			root.add_child(tl)
 		"mural":
 			# Recessed open obsidian frame so Blender's sculpted 5-pointed star reliefs remain visible
 			var bar_color := Color(0.08, 0.10, 0.12)
@@ -529,6 +595,187 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			ll.position = Vector3(0.0, 1.35, 0.1)
 			ll.name = "LeverLight"
 			root.add_child(ll)
+	return root
+
+
+func _build_parallax_elder_skyline() -> Node3D:
+	# Colossal distant five-sided Elder City cyclopean towers & high sky-bridges moving at 0.56x camera parallax
+	var root := Node3D.new()
+	root.name = "ParallaxElderSkyline"
+	root.position = Vector3(0.0, -0.4, -13.6)
+	var obs := Color(0.022, 0.032, 0.048)
+	var rim_slit := Color(0.24, 0.68, 0.82)
+	var tower_specs := [
+		[-4.5, 1.55,  8.8, 3],
+		[-0.6, 1.85, 10.6, 4],
+		[ 3.4, 2.10, 11.8, 4],
+		[ 7.4, 1.75,  9.9, 3],
+		[11.4, 1.95, 11.1, 4],
+		[16.2, 1.70,  9.5, 3],
+		[21.6, 2.05, 11.4, 4],
+		[27.2, 1.80, 10.2, 3],
+		[33.4, 2.00, 11.2, 4],
+	]
+	for idx in range(tower_specs.size()):
+		var sp: Array = tower_specs[idx]
+		var tx: float = sp[0]
+		var br: float = sp[1]
+		var th: float = sp[2]
+		var tiers: int = sp[3]
+		var tz := float(idx % 2) * -1.1
+		for k in range(tiers):
+			var frac := float(k) / float(tiers)
+			var seg_h := (th * 0.82) / float(tiers)
+			var r0 := br * (1.0 - frac * 0.48)
+			var tier_mesh := _make_prism(r0, r0 * 0.86, seg_h + 0.25, 5, obs, 0.88, 0.12, Color.BLACK, 0.0, _stone_normal_tex)
+			tier_mesh.position = Vector3(tx, frac * th * 0.80 + seg_h * 0.5, tz)
+			tier_mesh.rotation_degrees.y = float(idx) * 24.0
+			root.add_child(tier_mesh)
+		var crown := _make_prism(br * 0.40, 0.07, th * 0.24, 5, obs, 0.85, 0.14)
+		crown.position = Vector3(tx, th * 0.88, tz)
+		crown.rotation_degrees.y = float(idx) * 24.0
+		root.add_child(crown)
+		var slit := _make_box(Vector3(0.14, th * 0.26, 0.16), rim_slit, 0.35, 0.0, rim_slit, 1.15, false)
+		slit.position = Vector3(tx, th * 0.58, tz + br * 0.72)
+		root.add_child(slit)
+	# Broken cyclopean high sky-bridges spanning between monolithic Elder spires
+	for b_pair in [[-0.6, 3.4, 7.2], [3.4, 7.4, 6.6], [7.4, 11.4, 7.0], [21.6, 27.2, 6.9]]:
+		var bx0: float = b_pair[0]
+		var bx1: float = b_pair[1]
+		var by: float = b_pair[2]
+		var span := bx1 - bx0
+		var br_l := _make_box(Vector3(span * 0.36, 0.42, 0.65), obs, 0.88, 0.10)
+		br_l.position = Vector3(bx0 + span * 0.21, by, -0.5)
+		br_l.rotation_degrees.z = -5.0
+		root.add_child(br_l)
+		var br_r := _make_box(Vector3(span * 0.32, 0.40, 0.65), obs, 0.88, 0.10)
+		br_r.position = Vector3(bx1 - span * 0.18, by - 0.18, -0.5)
+		br_r.rotation_degrees.z = 7.0
+		root.add_child(br_r)
+	return root
+
+
+func _build_platform(plat: Dictionary) -> Node3D:
+	var x0: float = float(plat["x0"])
+	var x1: float = float(plat["x1"])
+	var py: float = float(plat["y"])
+	var w := maxf(1.2, x1 - x0)
+	var cx := (x0 + x1) * 0.5
+	var kind: String = String(plat.get("kind", "basalt_catwalk"))
+
+	var root := Node3D.new()
+	root.name = String(plat.get("id", "Platform"))
+	root.position = Vector3(cx, py, -0.05)
+
+	if kind == "ice_shelf":
+		# Faceted blue glacial shelf + snow top crust + hanging crystalline icicle teeth
+		var ice_deck := _make_box(Vector3(w, 0.28, 1.52), Color(0.34, 0.58, 0.72), 0.24, 0.06, Color(0.18, 0.42, 0.56), 0.22, false)
+		var imat := (ice_deck.mesh as BoxMesh).material as StandardMaterial3D
+		if imat and _ice_normal_tex:
+			imat.normal_enabled = true
+			imat.normal_texture = _ice_normal_tex
+			imat.normal_scale = 1.15
+			imat.uv1_triplanar = true
+		ice_deck.position = Vector3(0.0, -0.14, 0.0)
+		root.add_child(ice_deck)
+
+		var snow_cap := _make_box(Vector3(w + 0.08, 0.07, 1.56), Color(0.68, 0.77, 0.85), 0.92, 0.0, Color.BLACK, 0.0, false)
+		snow_cap.position = Vector3(0.0, -0.01, 0.0)
+		root.add_child(snow_cap)
+
+		var tooth_cnt := maxi(3, int(roundf(w / 1.4)))
+		for i in range(tooth_cnt):
+			var tx := lerpf(-w * 0.44, w * 0.44, float(i) / float(maxi(1, tooth_cnt - 1)))
+			var th := 0.55 + float((i * 3) % 4) * 0.18
+			var tooth := _make_prism(0.24, 0.03, th, 5, Color(0.42, 0.68, 0.82), 0.20, 0.05, Color(0.20, 0.46, 0.60), 0.18, _ice_normal_tex)
+			tooth.rotation_degrees.z = 180.0 + float((i % 3) - 1) * 6.0
+			tooth.position = Vector3(tx, -0.26 - th * 0.45, -0.22 + float(i % 2) * 0.35)
+			root.add_child(tooth)
+	elif kind == "stair_step":
+		# Crumbling stepped five-sided basalt masonry treads leading up to upper catwalks
+		var treads := 3
+		for t_i in range(treads):
+			var frac := float(t_i + 1) / float(treads)
+			var step_h := py * frac
+			var step_w := w / float(treads) + 0.14
+			var sx := -w * 0.5 + (float(t_i) + 0.5) * (w / float(treads))
+			var blk := _make_box(Vector3(step_w, step_h, 1.44), Color(0.09, 0.11, 0.14), 0.86, 0.12)
+			blk.position = Vector3(sx, -py + step_h * 0.5, -0.08)
+			root.add_child(blk)
+		var trim := _make_box(Vector3(w + 0.06, 0.07, 0.10), Color(0.58, 0.44, 0.22), 0.40, 0.78, Color(0.72, 0.54, 0.24), 0.45, false)
+		trim.position = Vector3(0.0, -0.04, 0.64)
+		root.add_child(trim)
+	else:
+		# Elevated five-sided basalt catwalk (Ruins & Subterranean Sea)
+		var is_sea := kind == "sea_catwalk"
+		var stone_col := Color(0.06, 0.10, 0.13) if is_sea else Color(0.09, 0.11, 0.14)
+		var trim_col := Color(0.28, 0.78, 0.86) if is_sea else Color(0.64, 0.48, 0.24)
+		var deck := _make_box(Vector3(w, 0.26, 1.50), stone_col, 0.82, 0.16)
+		deck.position = Vector3(0.0, -0.13, 0.0)
+		root.add_child(deck)
+
+		# Carved front cornice strip + glowing Ice-Pick mantle brass/cyan edge brackets at x0 & x1
+		var cornice := _make_box(Vector3(w + 0.06, 0.06, 0.08), trim_col, 0.36, 0.68, trim_col, 0.75 if is_sea else 0.42, false)
+		cornice.position = Vector3(0.0, -0.05, 0.74)
+		root.add_child(cornice)
+
+		for sgn in [-1.0, 1.0]:
+			var lip := _make_prism(0.16, 0.12, 0.32, 5, Color(0.72, 0.54, 0.24), 0.32, 0.88, Color(0.92, 0.68, 0.28), 0.85)
+			lip.position = Vector3(sgn * (w * 0.5 - 0.04), -0.10, 0.56)
+			root.add_child(lip)
+
+		# Tapered five-sided corbel brackets & background support piers (z=-0.88 so ground lane stays 100% unobstructed)
+		var corbel_cnt := maxi(2, int(roundf(w / 2.6)) + 1)
+		for i in range(corbel_cnt):
+			var bx := lerpf(-w * 0.45, w * 0.45, float(i) / float(maxi(1, corbel_cnt - 1)))
+			var corbel := _make_prism(0.32, 0.10, 0.92, 5, stone_col.darkened(0.15), 0.86, 0.14, Color.BLACK, 0.0, _stone_normal_tex)
+			corbel.position = Vector3(bx, -0.68, -0.12)
+			root.add_child(corbel)
+			if i == 0 or i == corbel_cnt - 1:
+				var post := _make_prism(0.22, 0.20, py, 5, stone_col.darkened(0.22), 0.88, 0.12, Color.BLACK, 0.0, _stone_normal_tex)
+				post.position = Vector3(bx, -py * 0.5, -0.82)
+				root.add_child(post)
+			# Low broken back-railing stubs behind Dyer's silhouette
+			var rail_stub := _make_prism(0.11, 0.08, 0.48, 5, stone_col.lightened(0.06), 0.84, 0.15)
+			rail_stub.position = Vector3(bx, 0.22, -0.68)
+			root.add_child(rail_stub)
+	return root
+
+
+func _build_low_tunnel(tun: Dictionary) -> Node3D:
+	# Sunken five-sided cyclopean basalt arch with 1.15m low crawl/slide clearance underneath
+	var x0: float = float(tun["x0"])
+	var x1: float = float(tun["x1"])
+	var clr: float = float(tun.get("clearance", 1.15))
+	var top_y: float = float(tun.get("top_y", 2.30))
+	var w := maxf(1.6, x1 - x0)
+	var cx := (x0 + x1) * 0.5
+	var is_sea := String(tun.get("kind", "")) == "sea_arch"
+
+	var root := Node3D.new()
+	root.name = String(tun.get("id", "LowTunnel"))
+	root.position = Vector3(cx, 0.0, -0.08)
+
+	var stone_col := Color(0.05, 0.09, 0.12) if is_sea else Color(0.07, 0.09, 0.11)
+	var lintel_h := maxf(0.65, top_y - clr)
+	var lintel := _make_box(Vector3(w, lintel_h, 1.42), stone_col, 0.86, 0.14)
+	lintel.position = Vector3(0.0, clr + lintel_h * 0.5, 0.0)
+	root.add_child(lintel)
+
+	# Chiseled soffit teeth & glowing threshold line at y=clearance so the slide gap reads crisply
+	var seam_col := Color(0.30, 0.82, 0.90) if is_sea else Color(0.68, 0.50, 0.24)
+	var soffit_bar := _make_box(Vector3(w + 0.04, 0.06, 0.10), seam_col, 0.38, 0.55, seam_col, 0.72, false)
+	soffit_bar.position = Vector3(0.0, clr + 0.03, 0.68)
+	root.add_child(soffit_bar)
+
+	for sgn in [-1.0, 1.0]:
+		var jamb := _make_prism(0.26, 0.22, top_y, 5, stone_col.darkened(0.15), 0.88, 0.12, Color.BLACK, 0.0, _stone_normal_tex)
+		jamb.position = Vector3(sgn * (w * 0.5 - 0.12), top_y * 0.5, -0.72)
+		root.add_child(jamb)
+
+	var back_vault := _make_box(Vector3(w - 0.2, clr, 0.22), Color(0.015, 0.02, 0.028), 0.95, 0.0, Color.BLACK, 0.0, false)
+	back_vault.position = Vector3(0.0, clr * 0.5, -0.78)
+	root.add_child(back_vault)
 	return root
 
 
@@ -683,7 +930,7 @@ func refresh_prop_visuals() -> void:
 			continue
 		var node: Node3D = _prop_nodes[hid]
 		var kind: String = h.get("kind", "")
-		if kind in ["flask", "charge"]:
+		if kind in ["flask", "charge", "upper_flare", "upper_charge", "elder_tablet"]:
 			node.visible = not GameState.crates_looted.has(hid)
 		elif kind == "crate":
 			var glint := node.get_node_or_null("Glint")
@@ -749,6 +996,11 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
 	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
+
+	if _parallax_skyline_root and is_instance_valid(_parallax_skyline_root):
+		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins)
+		if _parallax_skyline_root.visible:
+			_parallax_skyline_root.position.x = GameState.player_x * 0.56
 
 	if _snow_particles:
 		_snow_particles.position.x = GameState.player_x

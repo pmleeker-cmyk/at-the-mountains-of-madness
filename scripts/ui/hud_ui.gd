@@ -35,6 +35,7 @@ var _toast_label: Label
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 var _float_root: Control
+var _aim_overlay: _AimTrajectoryOverlay
 
 var _toast_timer: float = 0.0
 var _thought_timer: float = 0.0
@@ -112,12 +113,18 @@ func _build_hud() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_root)
 
+	_aim_overlay = _AimTrajectoryOverlay.new()
+	_aim_overlay.set_anchors_preset(PRESET_FULL_RECT)
+	_aim_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_aim_overlay)
+
 	# Top-left vitals
 	var vitals := VBoxContainer.new()
 	vitals.position = Vector2(22, 18)
 	vitals.add_theme_constant_override("separation", 6)
 	_hud_root.add_child(vitals)
 
+	var ink_out := Color(0.02, 0.03, 0.04, 0.94)
 	for spec in [["HEAT", COL_OCHRE], ["SAN", COL_SNOW], ["ECHO", COL_FLARE_HI]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -125,7 +132,9 @@ func _build_hud() -> void:
 		lbl.text = spec[0]
 		lbl.custom_minimum_size = Vector2(44, 0)
 		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.add_theme_color_override("font_color", COL_FLARE_HI if spec[0] == "ECHO" else Color(0.84, 0.79, 0.68, 0.85))
+		lbl.add_theme_color_override("font_color", COL_FLARE_HI if spec[0] == "ECHO" else Color(0.88, 0.84, 0.74, 0.94))
+		lbl.add_theme_color_override("font_outline_color", ink_out)
+		lbl.add_theme_constant_override("outline_size", 3)
 		var bar := _make_bar(spec[1])
 		row.add_child(lbl)
 		row.add_child(bar)
@@ -156,6 +165,8 @@ func _build_hud() -> void:
 	_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_zone_label.add_theme_font_size_override("font_size", 13)
 	_zone_label.add_theme_color_override("font_color", COL_SNOW)
+	_zone_label.add_theme_color_override("font_outline_color", ink_out)
+	_zone_label.add_theme_constant_override("outline_size", 3)
 	right_box.add_child(_zone_label)
 
 	var actions := HBoxContainer.new()
@@ -167,6 +178,8 @@ func _build_hud() -> void:
 	_lamp_btn.text = "LAMP [L]"
 	_lamp_btn.flat = true
 	_lamp_btn.add_theme_font_size_override("font_size", 11)
+	_lamp_btn.add_theme_color_override("font_outline_color", ink_out)
+	_lamp_btn.add_theme_constant_override("outline_size", 3)
 	_lamp_btn.pressed.connect(func():
 		if GameState.is_menu_paused() or GameState.ended:
 			return
@@ -180,6 +193,8 @@ func _build_hud() -> void:
 	_radio_btn.text = "RADIO [R]"
 	_radio_btn.flat = true
 	_radio_btn.add_theme_font_size_override("font_size", 11)
+	_radio_btn.add_theme_color_override("font_outline_color", ink_out)
+	_radio_btn.add_theme_constant_override("outline_size", 3)
 	_radio_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
@@ -191,6 +206,8 @@ func _build_hud() -> void:
 	_mute_btn.text = "AUDIO"
 	_mute_btn.flat = true
 	_mute_btn.add_theme_font_size_override("font_size", 11)
+	_mute_btn.add_theme_color_override("font_outline_color", ink_out)
+	_mute_btn.add_theme_constant_override("outline_size", 3)
 	_mute_btn.pressed.connect(func():
 		GameState.muted = not GameState.muted
 		GameState.save_settings()
@@ -207,6 +224,8 @@ func _build_hud() -> void:
 	_banner_label.offset_bottom = 36
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_label.add_theme_font_size_override("font_size", 12)
+	_banner_label.add_theme_color_override("font_outline_color", ink_out)
+	_banner_label.add_theme_constant_override("outline_size", 3)
 	_hud_root.add_child(_banner_label)
 
 	# 1931 Brass Surveyor's Bearing Strip (diegetic expedition traverse & sonar strip)
@@ -239,11 +258,13 @@ func _build_hud() -> void:
 	_pack_label.anchor_top = 1.0
 	_pack_label.anchor_bottom = 1.0
 	_pack_label.offset_left = 22
-	_pack_label.offset_right = 760
+	_pack_label.offset_right = 820
 	_pack_label.offset_top = -36
 	_pack_label.offset_bottom = -14
 	_pack_label.add_theme_font_size_override("font_size", 12)
-	_pack_label.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74, 0.9))
+	_pack_label.add_theme_color_override("font_color", Color(0.92, 0.89, 0.82, 0.96))
+	_pack_label.add_theme_color_override("font_outline_color", ink_out)
+	_pack_label.add_theme_constant_override("outline_size", 3)
 	_hud_root.add_child(_pack_label)
 
 	# Bottom-right journal hint
@@ -259,7 +280,9 @@ func _build_hud() -> void:
 	_journal_btn.offset_top = -38
 	_journal_btn.offset_bottom = -12
 	_journal_btn.add_theme_font_size_override("font_size", 11)
-	_journal_btn.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.68))
+	_journal_btn.add_theme_color_override("font_color", Color(0.90, 0.85, 0.76, 0.88))
+	_journal_btn.add_theme_color_override("font_outline_color", ink_out)
+	_journal_btn.add_theme_constant_override("outline_size", 3)
 	_journal_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
@@ -278,6 +301,8 @@ func _build_hud() -> void:
 	_thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_thought_label.add_theme_font_size_override("font_size", 13)
 	_thought_label.add_theme_color_override("font_color", COL_SNOW)
+	_thought_label.add_theme_color_override("font_outline_color", ink_out)
+	_thought_label.add_theme_constant_override("outline_size", 3)
 	_thought_label.visible = false
 	_hud_root.add_child(_thought_label)
 
@@ -333,7 +358,11 @@ func refresh() -> void:
 		parts.append("CHARGE [C] %d" % GameState.charges)
 	_pack_label.text = "  ·  ".join(parts)
 
-	if GameState.shoggoth_windup > 0.0:
+	if GameState.aim_active:
+		var tool_lbl := "CRIMSON FLARE [F]" if GameState.aim_kind == "flare" else "BLASTING CHARGE [C]"
+		_banner_label.text = "AIMING %s · STEER [MOUSE / W·A·S·D] · RELEASE TO THROW" % tool_lbl
+		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI)
+	elif GameState.shoggoth_windup > 0.0:
 		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE] OR FLARE [F]!"
 		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
 	elif GameState.escape_active and GameState.escape_mode == "seal":
@@ -353,6 +382,9 @@ func refresh() -> void:
 	elif GameState.gust_state == "warn":
 		_banner_label.text = "KATABATIC GALE RISING · TAKE COVER"
 		_banner_label.add_theme_color_override("font_color", COL_OCHRE)
+	elif GameState.in_low_tunnel:
+		_banner_label.text = "CONCEALED IN LOW ARCH CULVERT"
+		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
 	elif GameState.hidden_full:
 		_banner_label.text = "HIDDEN IN SHADOW"
 		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
@@ -366,6 +398,47 @@ func refresh() -> void:
 		_banner_label.text = ""
 	if _surveyor_strip:
 		_surveyor_strip.queue_redraw()
+
+
+static func simulate_ballistic_arc(kind: String, vx: float, vy: float, steps: int = 26, step_dt: float = 0.05) -> Dictionary:
+	var dir_sign := 1.0 if vx >= 0.0 else -1.0
+	if absf(vx) < 0.01:
+		dir_sign = float(GameState.player_dir)
+	var start_x := clampf(GameState.player_x + dir_sign * (0.50 if kind == "flare" else 0.55), 1.2, maxf(2.0, GameState.world_len - 1.2))
+	var start_y := GameState.player_y + (1.35 if kind == "flare" else 1.25)
+	var pts := PackedVector2Array()
+	pts.append(Vector2(start_x, start_y))
+	var x := start_x
+	var y := start_y
+	var cur_vy := vy
+	var hit_plat := ""
+	for _s in range(steps):
+		var prev_y := y
+		x = clampf(x + vx * step_dt, 1.2, maxf(2.0, GameState.world_len - 1.2))
+		y += cur_vy * step_dt
+		cur_vy -= 16.0 * step_dt
+		if cur_vy <= 0.0:
+			for plat in GameState.platforms:
+				var py: float = float(plat["y"])
+				var surf_y := py + 0.14
+				if x >= float(plat["x0"]) - 0.12 and x <= float(plat["x1"]) + 0.12 and prev_y >= py - 0.04 and y <= surf_y:
+					y = surf_y
+					hit_plat = String(plat.get("id", "platform"))
+					break
+		if hit_plat != "":
+			pts.append(Vector2(x, y))
+			break
+		if y <= 0.14:
+			y = 0.14
+			pts.append(Vector2(x, y))
+			break
+		pts.append(Vector2(x, y))
+	return {
+		"points": pts,
+		"land_x": x,
+		"land_y": y,
+		"hit_platform": hit_plat,
+	}
 
 
 func update_dynamic(dt: float, cam: Camera3D) -> void:
@@ -401,6 +474,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	if _surveyor_strip:
 		_surveyor_strip.pulse_time = _hud_time
 		_surveyor_strip.queue_redraw()
+	if _aim_overlay:
+		_aim_overlay.cam = cam
+		_aim_overlay.pulse_time = _hud_time
+		_aim_overlay.queue_redraw()
 
 	# Update floating 3D->2D world texts
 	for i in range(_float_items.size() - 1, -1, -1):
@@ -417,37 +494,70 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 			lbl.modulate.a = clampf(float(it["life"]) * 1.4, 0.0, 1.0)
 
 	# Diegetic interaction prompt projected over the nearest 3D object
-	if not GameState.started or GameState.is_menu_paused() or GameState.ended or not cam:
+	if not GameState.started or GameState.is_menu_paused() or GameState.ended or not cam or GameState.aim_active:
 		_prompt_panel.visible = false
 		return
 
 	var p_text := ""
 	var p_wx := GameState.player_x
-	var p_wy := 2.4
+	var p_wy := GameState.player_y + 2.35
 	var h := GameState.get_nearest_hotspot(2.9)
 	if not h.is_empty() and not (h["id"] == "gate" and GameState.escape_active):
 		p_text = "[E] %s" % h["label"]
 		p_wx = float(h["x"])
+		p_wy = float(h.get("y", 0.0)) + 1.85
 	else:
 		var near_iw := false
 		for iw in GameState.ice_walls:
-			if absf(float(iw["x"]) - GameState.player_x) < 2.8:
+			if absf(float(iw["x"]) - GameState.player_x) < 2.8 and GameState.player_y < 1.5:
 				p_text = "[C] Blast Ice Wall · [X] Chip" if GameState.charges > 0 else "[X] Chip Ice Wall"
 				p_wx = float(iw["x"])
+				p_wy = 2.35
 				near_iw = true
 				break
-		if not near_iw:
+		if not near_iw and GameState.player_y < 0.8:
 			for cr in GameState.crevasses:
 				if absf(float(cr["x"]) - GameState.player_x) < 2.6:
 					p_text = "[W] Jump or [SPACE] Dash Crevasse" if bool(cr["cracked"]) else "[W] Jump · [S/SHIFT] Sneak Crevasse"
 					p_wx = float(cr["x"])
+					p_wy = 2.25
 					near_iw = true
 					break
-		if not near_iw and not GameState.hidden and not GameState.escape_active:
+		if not near_iw and GameState.player_y < 0.5 and not GameState.in_low_tunnel:
+			for tun in GameState.low_tunnels:
+				var tx0: float = float(tun["x0"])
+				var tx1: float = float(tun["x1"])
+				if absf(GameState.player_x - tx0) < 1.65 or absf(GameState.player_x - tx1) < 1.65:
+					p_text = "[S / SHIFT] Crouch-Slide Under Arch"
+					p_wx = (tx0 + tx1) * 0.5
+					p_wy = 1.65
+					near_iw = true
+					break
+		if not near_iw and GameState.has_pickaxe and GameState.player_grounded and GameState.player_y < 0.4:
+			for plat in GameState.platforms:
+				var py: float = float(plat["y"])
+				if py < 1.85:
+					continue
+				var lx0: float = float(plat["x0"])
+				var lx1: float = float(plat["x1"])
+				if absf(GameState.player_x - lx0) < 1.35:
+					p_text = "[W] Jump + Ice-Pick Mantle"
+					p_wx = lx0
+					p_wy = py + 0.55
+					near_iw = true
+					break
+				elif absf(GameState.player_x - lx1) < 1.35:
+					p_text = "[W] Jump + Ice-Pick Mantle"
+					p_wx = lx1
+					p_wy = py + 0.55
+					near_iw = true
+					break
+		if not near_iw and not GameState.hidden and not GameState.escape_active and GameState.player_y < 0.4:
 			for a in GameState.alcoves:
 				if absf(float(a["x"]) - GameState.player_x) < 1.65:
 					p_text = "[S/SHIFT + L] Hide in Shadow"
 					p_wx = float(a["x"])
+					p_wy = 2.35
 					break
 
 	if p_text == "":
@@ -493,12 +603,20 @@ class _SurveyorStrip extends Control:
 		if not GameState.started or GameState.world_len <= 1.0:
 			return
 		var w := size.x
-		var cy := size.y * 0.52
+		var cy := size.y * 0.56
 		var inv := 1.0 / GameState.world_len
 
 		# Subtle dark backdrop plate + thin antique brass hairline
-		draw_rect(Rect2(0.0, cy - 5.5, w, 11.0), Color(0.05, 0.05, 0.05, 0.58), true)
+		draw_rect(Rect2(0.0, cy - 6.5, w, 12.0), Color(0.05, 0.05, 0.05, 0.58), true)
 		draw_line(Vector2(0.0, cy), Vector2(w, cy), Color(0.72, 0.58, 0.34, 0.52), 1.0)
+
+		# Elevated catwalks & glacial shelves (subtle upper brass/ice spans above main line)
+		for plat in GameState.platforms:
+			if float(plat.get("y", 0.0)) >= 1.8:
+				var px0 := float(plat["x0"]) * inv * w
+				var px1 := float(plat["x1"]) * inv * w
+				var pcol := Color(0.61, 0.90, 0.93, 0.55) if String(plat.get("kind", "")) == "ice_shelf" else Color(0.84, 0.70, 0.44, 0.55)
+				draw_line(Vector2(px0, cy - 3.4), Vector2(px1, cy - 3.4), pcol, 1.4)
 
 		# Zone dividers (brighter cyan-brass notch at Ruins entrance)
 		for z in GameState.zones:
@@ -538,7 +656,55 @@ class _SurveyorStrip extends Control:
 			var p := 0.55 + 0.45 * sin(pulse_time * 12.0)
 			draw_circle(Vector2(sx, cy), 3.8 + p * 1.6, Color(0.95, 0.24, 0.18, 0.85))
 
-		# Prof. Dyer crisp ivory surveyor triangle
+		# Prof. Dyer crisp ivory surveyor triangle (shifts up when standing on elevated catwalk/shelf)
 		var px := clampf(GameState.player_x * inv, 0.0, 1.0) * w
-		var tri := PackedVector2Array([Vector2(px, cy - 6.5), Vector2(px + 4.2, cy + 1.5), Vector2(px - 4.2, cy + 1.5)])
+		var elev_off := -2.6 if GameState.player_y > 1.2 else 0.0
+		var tri := PackedVector2Array([Vector2(px, cy - 6.5 + elev_off), Vector2(px + 4.2, cy + 1.5 + elev_off), Vector2(px - 4.2, cy + 1.5 + elev_off)])
 		draw_colored_polygon(tri, Color(0.94, 0.92, 0.84, 1.0))
+
+
+class _AimTrajectoryOverlay extends Control:
+	var cam: Camera3D = null
+	var pulse_time: float = 0.0
+
+	func _draw() -> void:
+		if not GameState.started or GameState.ended or GameState.is_menu_paused() or not GameState.aim_active or cam == null:
+			return
+		var arc := HudUI.simulate_ballistic_arc(GameState.aim_kind, GameState.aim_vx, GameState.aim_vy, 28, 0.048)
+		var pts: PackedVector2Array = arc["points"]
+		if pts.size() < 2:
+			return
+		var is_flare := GameState.aim_kind == "flare"
+		var chalk_col := Color(0.94, 0.84, 0.78, 0.86) if is_flare else Color(0.94, 0.88, 0.72, 0.86)
+		var accent_col := Color(0.95, 0.41, 0.33, 0.92) if is_flare else Color(0.95, 0.68, 0.32, 0.92)
+		var ink_col := Color(0.03, 0.03, 0.04, 0.78)
+
+		var total := pts.size()
+		for i in range(1, total):
+			var wp := Vector3(pts[i].x, pts[i].y, 0.22)
+			if cam.is_position_behind(wp):
+				continue
+			var sp := cam.unproject_position(wp)
+			var t := float(i) / float(maxi(1, total - 1))
+			var rad := lerpf(3.2, 1.85, t)
+			var stipple := 0.78 + 0.22 * sin(pulse_time * 9.0 - float(i) * 0.75)
+			draw_circle(sp, rad + 1.15, Color(ink_col.r, ink_col.g, ink_col.b, ink_col.a * (1.0 - t * 0.32)))
+			var dot_c := chalk_col.lerp(accent_col, 0.32 + 0.35 * t)
+			dot_c.a *= (1.0 - t * 0.25) * stipple
+			draw_circle(sp, rad, dot_c)
+
+		# Subtle chalk landing ring + cross tick at predicted impact point
+		var land_w := Vector3(float(arc["land_x"]), float(arc["land_y"]), 0.22)
+		if not cam.is_position_behind(land_w):
+			var lp := cam.unproject_position(land_w)
+			var pulse := 1.0 + 0.12 * sin(pulse_time * 8.0)
+			var rx := 10.5 * pulse
+			var ry := 4.4 * pulse
+			var ring_pts := PackedVector2Array()
+			for k in range(17):
+				var ang := float(k) / 16.0 * TAU
+				ring_pts.append(lp + Vector2(cos(ang) * rx, sin(ang) * ry))
+			draw_polyline(ring_pts, ink_col, 2.8)
+			draw_polyline(ring_pts, accent_col, 1.5)
+			draw_circle(lp, 2.3, chalk_col)
+
