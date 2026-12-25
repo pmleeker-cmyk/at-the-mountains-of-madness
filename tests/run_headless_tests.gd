@@ -1200,3 +1200,139 @@ func _run_regressions(main: MainGame) -> void:
 	_assert(GameState.key_text("[E] Supply Crate") == "[E] Supply Crate", "Resetting bindings restores the written hints")
 	_assert(GameState.pad_label("jump") == "D-PAD UP", "D-pad directions are spelled out")
 
+	# R16. Apparatus puzzles: placement, solving, rewards, save, controller
+	GameState.set_using_controller(false)
+	var place_ok := true
+	var place_note := ""
+	var place_seeds: Array = ["81S-777", "84S-412", "78S-100", "88S-999", "AB-12", "ZZZZZZZZZZZZ"]
+	for i in range(60):
+		place_seeds.append("LOG-%d" % i)
+	for seed_try in place_seeds:
+		GameState.build_expedition(seed_try, "standard")
+		for chapter_try in [1, 2]:
+			if chapter_try == 2:
+				GameState.enter_subterranean_sea()
+			var want: Array = ["zann_pipe", "gilman_sextant", "yith_scroll"] if chapter_try == 1 else ["u29_hydrophone", "geology_assay"]
+			for kind in want:
+				var found: Dictionary = {}
+				for h in GameState.hotspots:
+					if String(h.get("kind", "")) == kind:
+						found = h
+				if found.is_empty():
+					place_ok = false
+					place_note = "%s missing on %s" % [kind, seed_try]
+					continue
+				for h in GameState.hotspots:
+					if h != found and absf(float(h.get("y", 0.0))) < 1.0 and absf(float(h["x"]) - float(found["x"])) < 2.4:
+						place_ok = false
+						place_note = "%s crowds %s on %s" % [kind, h["id"], seed_try]
+	_assert(place_ok, "All five puzzles are placed with room around them on all %d seeds tried %s" % [place_seeds.size(), place_note])
+
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.modals.ending.hide_ending() # left showing by the ending-screen check above
+	var pzs: MythosPuzzleScreen = main.modals.puzzle
+	var by_kind := {}
+	for h in GameState.hotspots:
+		by_kind[String(h.get("kind", ""))] = h
+
+	# Wrong attempt costs Echo and keeps the puzzle open; the right one closes it
+	GameState.player_x = float(by_kind["gilman_sextant"]["x"])
+	GameState.player_y = 0.0
+	main.interactions.interact(by_kind["gilman_sextant"])
+	_assert(GameState.mythos_puzzle_open and pzs.active_kind == "gilman_sextant" and GameState.is_menu_paused(), "Using the survey transit opens the sextant puzzle and pauses play")
+	GameState.echo = 0.0
+	_assert(not pzs.submit_attempt() and GameState.mythos_puzzle_open and GameState.echo > 0.0, "A wrong attempt costs Echo and leaves the puzzle open")
+	var key_left := InputEventAction.new()
+	key_left.action = "move_left"
+	key_left.pressed = true
+	var mirror_before := pzs.sextant_mirror
+	pzs.sextant_mirror = 0
+	main._unhandled_input(key_left)
+	_assert(pzs.sextant_mirror == -1, "Left/right keys adjust the puzzle (mirror %d to %d)" % [0, pzs.sextant_mirror])
+	pzs.sextant_mirror = mirror_before
+	GameState.insight = 0.0
+	pzs.align_to_solution_for_assist()
+	_assert(pzs.submit_attempt() and not GameState.mythos_puzzle_open and GameState.puzzle_locks.has("sextant_anom"), "The right setting solves it and closes the screen")
+	_assert(GameState.seams_revealed and is_equal_approx(GameState.insight, 18.0), "Sextant: hidden caches marked on the strip, +18 Insight")
+	main.modals.dialog.close_log()
+	main.interactions.interact(by_kind["gilman_sextant"])
+	_assert(not GameState.mythos_puzzle_open and GameState.dialogue_open and is_equal_approx(GameState.insight, 18.0), "A solved puzzle cannot be solved again")
+	main.modals.dialog.close_log()
+
+	# Reed pipe
+	GameState.player_x = float(by_kind["zann_pipe"]["x"])
+	main.interactions.interact(by_kind["zann_pipe"])
+	GameState.sanity = 50.0
+	GameState.echo = 40.0
+	pzs.align_to_solution_for_assist()
+	_assert(pzs.submit_attempt() and GameState.elder_pacified and is_equal_approx(GameState.sanity, 62.0) and is_equal_approx(GameState.echo, 20.0), "Reed pipe: Elder Things pacified, +12 Sanity, -20 Echo")
+	main.modals.dialog.close_log()
+
+	# Scroll-case
+	GameState.known_glyphs = ["", "", ""]
+	GameState.player_x = float(by_kind["yith_scroll"]["x"])
+	main.interactions.interact(by_kind["yith_scroll"])
+	pzs.align_to_solution_for_assist()
+	_assert(pzs.submit_attempt() and String(GameState.known_glyphs[0]) == String(GameState.gate_code[0]), "Scroll-case: reveals the next unknown Star Seal")
+	main.modals.dialog.close_log()
+
+	# Controller and Esc
+	main.modals.puzzle.open_puzzle("u29_hydrophone", "test_hydro", func(): pass)
+	mf.handle_input(pad_rb)
+	var pad_x := InputEventJoypadButton.new()
+	pad_x.button_index = JOY_BUTTON_X
+	pad_x.pressed = true
+	mf.handle_input(pad_x)
+	_assert(pzs.hydro_pinged, "Controller: X is the puzzle's extra action (Morse ping)")
+	mf.update(0.0)
+	_assert(get_viewport().gui_get_focus_owner() == null and pzs._back_btn.text.ends_with("[B]"), "Controller: puzzle is driven directly and its hints show controller buttons")
+	mf.handle_input(pad_b)
+	_assert(not GameState.mythos_puzzle_open and not GameState.puzzle_locks.has("test_hydro"), "Controller: B steps back without solving")
+	GameState.set_using_controller(false)
+
+	# Solved puzzles and their effects survive save and resume
+	GameState.save_run()
+	GameState.build_expedition("OTHER-2", "standard")
+	_assert(GameState.load_saved_run() and GameState.puzzle_locks.has("sextant_anom") and GameState.puzzle_locks.has("zann_shrine_0") and GameState.elder_pacified and GameState.seams_revealed and not GameState.assay_shield, "Solved puzzles and their effects are kept by save and resume")
+
+	# Chapter II puzzles
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.enter_subterranean_sea()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.rebuild_all()
+	by_kind = {}
+	for h in GameState.hotspots:
+		by_kind[String(h.get("kind", ""))] = h
+	GameState.player_x = float(by_kind["geology_assay"]["x"])
+	GameState.player_y = 0.0
+	GameState.battery = 40.0
+	main.interactions.interact(by_kind["geology_assay"])
+	pzs.align_to_solution_for_assist()
+	_assert(pzs.submit_attempt() and GameState.assay_shield and is_equal_approx(GameState.battery, 70.0), "Assay: damage shield and +30% Battery")
+	main.modals.dialog.close_log()
+	GameState.heat = 80.0
+	GameState.invuln = 0.0
+	GameState.take_damage(10.0, 0.0, "TEST")
+	_assert(is_equal_approx(GameState.heat, 80.0 - 10.0 * float(GameState.get_difficulty()["damage_mul"]) * 0.8), "Assay shield cuts damage taken by 20%% (heat %.1f)" % GameState.heat)
+	GameState.player_x = float(by_kind["u29_hydrophone"]["x"])
+	main.interactions.interact(by_kind["u29_hydrophone"])
+	pzs.align_to_solution_for_assist()
+	var lit_n := 0
+	_assert(pzs.submit_attempt(), "Hydrophone solves at the right bearing")
+	for b in GameState.beacons:
+		if bool(b["lit"]):
+			lit_n += 1
+	_assert(lit_n == 1 and GameState.sonar_ping_timer >= 10.9, "Hydrophone: charges one Elder Beacon and gives an 11s sonar lock")
+	main.modals.dialog.close_log()
+	GameState.beacons[1]["lit"] = true
+	var charges_pre := GameState.charges
+	main.interactions._on_puzzle_solved("u29_hydrophone", {"id": "test_hydro_2", "x": 10.0})
+	_assert(not GameState.all_beacons_lit() and GameState.charges == charges_pre + 1, "Hydrophone never lights the last beacon; it gives a charge instead")
+	main.modals.dialog.close_log()
+

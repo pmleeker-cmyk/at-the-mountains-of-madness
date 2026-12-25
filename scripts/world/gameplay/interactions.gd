@@ -243,6 +243,11 @@ func interact(h: Dictionary) -> void:
 				_open_star_lock_dial()
 			else:
 				_open_gate_decision()
+		"zann_pipe", "gilman_sextant", "yith_scroll", "u29_hydrophone", "geology_assay":
+			if GameState.puzzle_locks.has(hid):
+				modals.dialog.open_log(String(h.get("label", "SOLVED APPARATUS")).to_upper(), "Already solved and recorded in your Field Journal.", "Completed", [])
+				return
+			modals.puzzle.open_puzzle(kind, hid, _on_puzzle_solved.bind(kind, h))
 		"beacon":
 			var b_idx: int = int(h["beacon_idx"])
 			if b_idx < 0 or b_idx >= GameState.beacons.size():
@@ -416,3 +421,63 @@ func _on_star_lock_force() -> void:
 
 func _open_star_lock_dial() -> void:
 	modals.star_lock.open_star_lock(_on_star_lock_aligned, _on_star_lock_force)
+
+
+# What each apparatus puzzle gives when solved (once per run)
+func _on_puzzle_solved(kind: String, h: Dictionary) -> void:
+	var hid := String(h["id"])
+	GameState.puzzle_locks[hid] = true
+	var hx := float(h["x"])
+	var hy := float(h.get("y", 0.0))
+	match kind:
+		"zann_pipe":
+			GameState.elder_pacified = true
+			GameState.insight = minf(100.0, GameState.insight + 18.0)
+			GameState.sanity = minf(100.0, GameState.sanity + 12.0)
+			GameState.echo = maxf(0.0, GameState.echo - 20.0)
+			GameState.add_journal_note(hid, "mural", "FIVE-REED HARMONIC RECONCILIATION", "+18 Insight", "Sounding the five-fold counter-chord flattened the void dissonance. Awakened Elder Things now recognize you as a fellow mind of science and no longer attack.")
+			GameState.float_text_requested.emit(hx, hy + 2.0, "ELDER HARMONIZED! +18 INS", Color(0.61, 0.90, 0.93))
+			modals.dialog.open_log("FIVE-REED COUNTER-CHORD · ELDER RECONCILIATION", "Pure five-fold brass overtones echo down the vault. Somewhere ahead, radial stalks lower in unmistakable scientific recognition—men of another age!", "+18 Insight · +12 Sanity · -20 Echo · Elder Things Pacified", [])
+		"gilman_sextant":
+			GameState.seams_revealed = true
+			GameState.insight = minf(100.0, GameState.insight + 18.0)
+			GameState.add_journal_note(hid, "mural", "NON-EUCLIDEAN 225° SEXTANT LOCK", "+18 Insight", "Walter Gilman's hyperbolic prism sight picked out every false wall in the masonry. Hidden caches are now marked on your Surveyor Strip.")
+			GameState.float_text_requested.emit(hx, hy + 2.0, "225° SPACE FOLDED! +18 INS", Color(0.74, 0.46, 0.96))
+			modals.dialog.open_log("GILMAN'S SEXTANT · 225° HYPERBOLIC ALIGNMENT", "As the horizon mirror and violet Elder prism lock onto 225°, the angles of the masonry stop lying. Every false wall with a cache behind it stands out, and you mark each on your Surveyor Strip.", "+18 Insight · Hidden Caches Marked", [])
+		"yith_scroll":
+			GameState.insight = minf(100.0, GameState.insight + 22.0)
+			var revealed_g := ""
+			for i in range(3):
+				if String(GameState.known_glyphs[i]) == "" and i < GameState.gate_code.size():
+					GameState.known_glyphs[i] = String(GameState.gate_code[i])
+					revealed_g = " Seal %s is [ %s ]." % [["I", "II", "III"][i], GameState.gate_code[i]]
+					break
+			GameState.add_journal_note(hid, "mural", "YITHIAN CURVILINEAR SCROLL (1935)", "+22 Insight", "Beneath the pre-Cambrian wave-script lies a cursive English plate in your own 1935 handwriting addressed to Prof. Nathaniel Wingate Peaslee.%s" % revealed_g)
+			GameState.float_text_requested.emit(hx, hy + 2.0, "1935 SCROLL DECODED! +22 INS", Color(0.61, 0.90, 0.93))
+			modals.dialog.open_log("YITHIAN CUSTODIAL SCROLL-CASE · YOUR 1935 HANDWRITING", "The three pre-Cambrian wave strips click into phase, exposing an English brass plate engraved in your own handwriting four years in the future:\n\n\"WILLIAM DYER — GREAT SANDY DESERT, JULY 1935.\"%s" % revealed_g, "+22 Insight", [])
+		"u29_hydrophone":
+			GameState.insight = minf(100.0, GameState.insight + 16.0)
+			GameState.sonar_ping_timer = 11.0
+			# Charges a beacon, but never the last one: lighting that is the player's choice to make.
+			var unlit: Array = []
+			for b in GameState.beacons:
+				if not bool(b["lit"]):
+					unlit.append(b)
+			var pre_lit := unlit.size() >= 2
+			if pre_lit:
+				unlit[0]["lit"] = true
+			else:
+				GameState.charges += 1
+			GameState.add_journal_note(hid, "note", "U-29 HYDROPHONE BEARING LOCK", "+16 Insight", "A 1917 Kaiserliche Marine Morse ping triangulated the abyssal conduit%s." % (" and inductively charged an Elder Beacon" if pre_lit else ""))
+			GameState.float_text_requested.emit(hx, hy + 2.0, "HYDROPHONE LOCKED! +16 INS", Color(0.61, 0.90, 0.93))
+			modals.dialog.open_log("U-29 BRASS HYDROPHONE · RESONANCE LOCKED", "Dual acoustic ear-tubes peak in unison as your Morse ping echoes back from the seafloor conduit.\n\n(+16 Insight · 11s Deep Sonar Lock · %s)" % ("1 Elder Beacon Remotely Charged!" if pre_lit else "+1 Blasting Charge [C]"), "1917 Naval Array", [])
+		"geology_assay":
+			GameState.assay_shield = true
+			GameState.insight = minf(100.0, GameState.insight + 16.0)
+			GameState.battery = minf(100.0, GameState.battery + 30.0)
+			GameState.add_journal_note(hid, "note", "1931 MINERALOGY ASSAY", "+16 Insight", "Specific-gravity and acid-streak classification isolated a non-terrestrial metal. Flakes of it sewn into your field coat blunt whatever strikes you (-20% damage taken).")
+			GameState.float_text_requested.emit(hx, hy + 2.0, "ASSAY COMPLETE! -20% DAMAGE", Color(0.86, 0.75, 0.54))
+			modals.dialog.open_log("DEPT. OF GEOLOGY · MINERALOGY ASSAY VERIFIED", "Your specific-gravity balance and acid-streak test isolate a non-terrestrial alloy.\n\n(+16 Insight · +30% Battery · -20% Damage Taken)", "Assay Verified", [])
+	world_builder.refresh_prop_visuals()
+	hud.refresh()
+

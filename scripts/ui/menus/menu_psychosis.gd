@@ -186,6 +186,8 @@ func update(delta: float) -> void:
 	elif ui.star_lock._star_card:
 		ui.star_lock._star_card.rotation = 0.0
 
+	ui.puzzle.update(delta, strain, tier, tilt_rad, MARGINALIA_WHISPERS[(int(floor(_psy_time / 8.0)) + 5) % MARGINALIA_WHISPERS.size()])
+
 
 func _apply_header_echo(lbl: Label, strain: float, tier: int) -> void:
 	if not lbl:

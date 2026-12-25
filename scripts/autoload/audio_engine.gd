@@ -146,6 +146,26 @@ func play_surface_footstep(surface: String, sneaking: bool = false, in_ruins: bo
 	play_sfx(key, vol, pitch)
 
 
+# Reed pipe puzzle: sounds the given reeds; slightly flat unless harmonized
+func play_zann_chord(reed_steps: Array, harmonized: bool = false) -> void:
+	if GameState.muted or _pool.is_empty():
+		return
+	var scale_hz := [261.6, 311.1, 349.2, 392.0, 466.2, 523.3]
+	var notes := []
+	for i in range(mini(5, reed_steps.size())):
+		var idx := clampi(int(reed_steps[i]), 0, scale_hz.size() - 1)
+		var f0: float = scale_hz[idx]
+		var f1: float = f0 * (1.0 if harmonized else 0.965)
+		notes.append([float(i) * 0.07, f0, f1, 0.62, 0.22])
+	var stream := _gen_piping(notes, 0.98)
+	var p := _pool[_pool_idx]
+	_pool_idx = (_pool_idx + 1) % _pool.size()
+	p.stream = stream
+	p.volume_db = -3.0
+	p.pitch_scale = 1.0
+	p.play()
+
+
 func play_tekeli_li(variant: String = "mimic", intensity: float = 1.0, dx: float = 0.0) -> void:
 	if GameState.muted:
 		return
@@ -359,6 +379,14 @@ func _synthesize_bank() -> void:
 	_mix_into(migo, _gen_tone(0.44, 214.0, 184.0, "square", 0.20), 0.03)
 	_sfx_streams["migo_buzz"] = _make_wav(migo)
 	_sfx_streams["morse_ping"] = _make_wav(_gen_tone(0.14, 780.0, 770.0, "sine", 0.38))
+
+	# Assay puzzle: reagent ampoule snap and vapour hiss
+	var amm := _gen_tone(0.05, 1950.0, 1120.0, "tri", 0.36)
+	var amm_buf := PackedFloat32Array()
+	amm_buf.resize(int(0.50 * SAMPLE_RATE))
+	_mix_into(amm_buf, amm, 0.0)
+	_mix_into(amm_buf, _gen_filtered_noise(0.45, 0.64, 0.36, true), 0.04)
+	_sfx_streams["ammonia_hiss"] = _make_wav(amm_buf)
 
 	var hook := _gen_tone(0.09, 2150.0, 880.0, "tri", 0.42)
 	_mix_into(hook, _gen_tone(0.11, 420.0, 180.0, "saw", 0.30))

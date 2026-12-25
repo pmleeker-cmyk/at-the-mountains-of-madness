@@ -317,7 +317,13 @@ func _update_creatures(dt: float) -> void:
 				et["dir"] = -1
 			var same_tier := absf(GameState.player_y - float(et["y"])) <= 1.35
 			var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir and same_tier
-			if not GameState.hidden_full and not GameState.in_low_tunnel and same_tier and (lit or ed < 1.65):
+			if GameState.elder_pacified:
+				# Reconciled with the reed pipe: it goes about its patrol and leaves Dyer alone
+				et["alert"] = 0.0
+				if ed < 3.2 and same_tier and float(et["drone_cd"]) <= 0.0:
+					et["drone_cd"] = 7.5
+					GameState.float_text_requested.emit(float(et["x"]), float(et["y"]) + 2.6, "HARMONIC KINSHIP", Color(0.61, 0.90, 0.93))
+			elif not GameState.hidden_full and not GameState.in_low_tunnel and same_tier and (lit or ed < 1.65):
 				et["alert"] = 2.2
 				et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
 				if float(et["drone_cd"]) <= 0.0:

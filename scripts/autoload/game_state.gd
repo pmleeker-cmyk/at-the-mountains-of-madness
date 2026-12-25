@@ -204,6 +204,11 @@ const RUN_SAVE_FIELDS := {
 	"radio_used": {"fixed_keys": true},
 	"sonar_bonus_sec": {"min": 0.0},
 	"upper_caches_marked": {},
+	# Apparatus puzzles
+	"puzzle_locks": {},
+	"elder_pacified": {},
+	"assay_shield": {},
+	"seams_revealed": {},
 	# Run statistics
 	"kills": {},
 	"creature_clashes": {},
@@ -270,7 +275,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"catwalk_linger_timer", "elder_clash_cd",
 	],
 	"Open menus; a run resumes with every menu closed": [
-		"dialogue_open", "radio_open", "journal_open", "mural_rubbing_open", "star_lock_open",
+		"dialogue_open", "radio_open", "journal_open", "mural_rubbing_open", "star_lock_open", "mythos_puzzle_open",
 	],
 }
 
@@ -407,6 +412,10 @@ var has_specimen_notes: bool = false
 
 var murals_decoded: Dictionary = {}
 var crates_looted: Dictionary = {}
+var puzzle_locks: Dictionary = {} # apparatus puzzles solved this run, by hotspot id
+var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
+var assay_shield: bool = false # mineral assay: 20% less damage taken
+var seams_revealed: bool = false # sextant: hidden caches shown on the surveyor strip
 var spotted_caches: Dictionary = {}
 var visited_zones: Dictionary = {}
 var logs_read: int = 0
@@ -453,6 +462,7 @@ var radio_open: bool = false
 var journal_open: bool = false
 var mural_rubbing_open: bool = false
 var star_lock_open: bool = false
+var mythos_puzzle_open: bool = false
 
 
 func _ready() -> void:
@@ -716,7 +726,7 @@ func get_difficulty() -> Dictionary:
 
 
 func is_menu_paused() -> bool:
-	return dialogue_open or radio_open or journal_open or mural_rubbing_open or star_lock_open or chapter_transition_timer > 0.0
+	return dialogue_open or radio_open or journal_open or mural_rubbing_open or star_lock_open or mythos_puzzle_open or chapter_transition_timer > 0.0
 
 
 static func normalize_seed(raw: String) -> String:
@@ -1083,6 +1093,26 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	ice_walls.append({"x": ruins_start_x + ZONE_LEN * 1.72, "hp": 4.0, "max_hp": 4.0, "hit_timer": 0.0})
 	secret_walls.append({"x": ruins_start_x + ZONE_LEN * 0.86, "cracked": true, "looted": false})
 
+	# Apparatus puzzles go in last, into whatever floor space the zone has left
+	# Each has a zone it belongs in; if that floor is full it moves to another ruin zone.
+	var ruin_x0s: Array = []
+	var anomaly_x0s: Array = []
+	var gate_x0s: Array = []
+	var mural_x0s: Array = []
+	for pz in zones:
+		var pz_type := String(pz["type"])
+		if pz_type in ["mural", "anomaly", "gate"]:
+			ruin_x0s.append(float(pz["x0"]))
+		if pz_type == "anomaly":
+			anomaly_x0s.append(float(pz["x0"]))
+		elif pz_type == "gate":
+			gate_x0s.append(float(pz["x0"]))
+		elif pz_type == "mural":
+			mural_x0s.push_front(float(pz["x0"])) # deepest mural hall first
+	_place_puzzle("zann_shrine_0", "zann_pipe", "Five-Reed Elder Harmonic Pipe", gate_x0s + ruin_x0s, [5.4, 3.4, 7.2])
+	_place_puzzle("sextant_anom", "gilman_sextant", "Non-Euclidean Survey Transit", anomaly_x0s + ruin_x0s, [10.6, 4.0, 12.2])
+	_place_puzzle("yith_case_0", "yith_scroll", "Yithian Rustless Scroll-Case", mural_x0s + ruin_x0s, [11.4, 3.6, 12.6])
+
 	ended = false
 	chapter = 1
 	chapter_transition_timer = 0.0
@@ -1158,6 +1188,10 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 
 	murals_decoded.clear()
 	crates_looted.clear()
+	puzzle_locks.clear()
+	elder_pacified = false
+	assay_shield = false
+	seams_revealed = false
 	spotted_caches.clear()
 	visited_zones.clear()
 	logs_read = 0
@@ -1194,6 +1228,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	journal_open = false
 	mural_rubbing_open = false
 	star_lock_open = false
+	mythos_puzzle_open = false
 	run_start_msec = Time.get_ticks_msec()
 
 	state_changed.emit()
@@ -1206,6 +1241,7 @@ func enter_subterranean_sea() -> void:
 	gate_opened = false
 	mural_rubbing_open = false
 	star_lock_open = false
+	mythos_puzzle_open = false
 	aim_active = false
 	aim_kind = ""
 	chapter_transition_timer = 2.6
@@ -1277,6 +1313,9 @@ func enter_subterranean_sea() -> void:
 			"x": beacons[i]["x"],
 			"y": 0.0,
 		})
+	var sea_x0s: Array = [0.0, ZONE_LEN, ZONE_LEN * 2.0, ZONE_LEN * 3.0]
+	_place_puzzle("assay_sea_0", "geology_assay", "Innsmouth Gold-Alloy Deposit", sea_x0s, [6.4, 15.2])
+	_place_puzzle("hydrophone_sea_0", "u29_hydrophone", "U-29 Brass Hydrophone Array", [ZONE_LEN] + sea_x0s, [5.6, 11.8, 12.8])
 
 	player_x = 4.0
 	player_y = 0.0
@@ -1332,6 +1371,7 @@ func enter_violet_rim() -> void:
 	gate_opened = false
 	mural_rubbing_open = false
 	star_lock_open = false
+	mythos_puzzle_open = false
 	aim_active = false
 	aim_kind = ""
 	chapter_transition_timer = 2.8
@@ -1481,6 +1521,43 @@ func ghost_bands_found() -> int:
 	return n
 
 
+const PUZZLE_KINDS: Array[String] = ["zann_pipe", "gilman_sextant", "yith_scroll", "u29_hydrophone", "geology_assay"]
+
+
+## Puts a puzzle on the floor of the first listed zone that has room: at one of
+## the preferred offsets if it can, otherwise anywhere along that zone that is
+## clear of other things to interact with and of hazards. Uses no random
+## numbers, so the rest of the seeded world is unaffected. Returns false if
+## nowhere fits.
+func _place_puzzle(id: String, kind: String, label: String, zone_x0s: Array, offsets: Array) -> bool:
+	for zone_x0 in zone_x0s:
+		var tries: Array = offsets.duplicate()
+		var scan := 2.0
+		while scan <= ZONE_LEN - 2.0:
+			tries.append(scan)
+			scan += 0.4
+		for off in tries:
+			var px := float(zone_x0) + float(off)
+			if _floor_spot_is_clear(px):
+				hotspots.append({"id": id, "kind": kind, "label": label, "x": px, "y": 0.0})
+				return true
+	return false
+
+
+func _floor_spot_is_clear(px: float) -> bool:
+	for h in hotspots:
+		if absf(float(h.get("y", 0.0))) < 1.0 and absf(float(h["x"]) - px) < 2.4:
+			return false
+	for group in [ice_walls, secret_walls, crevasses, steam_vents, bulkheads, low_tunnels, alcoves, windbreaks]:
+		for item in group:
+			if item.has("x0") and item.has("x1"):
+				if px > float(item["x0"]) - 1.2 and px < float(item["x1"]) + 1.2:
+					return false
+			elif item.has("x") and absf(float(item["x"]) - px) < 1.8:
+				return false
+	return true
+
+
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	var eff_amount: float = amount * (1.45 if is_mutator_active("blood_echo") else 1.0)
 	echo = minf(100.0, echo + eff_amount)
@@ -1500,6 +1577,8 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	if invuln > 0.0 or ended or chapter_transition_timer > 0.0:
 		return
 	var dmg_mul: float = get_difficulty()["damage_mul"]
+	if assay_shield:
+		dmg_mul *= 0.80
 	invuln = 0.95
 	hurt_timer = 0.38
 	shake = maxf(shake, 0.75)
@@ -1571,6 +1650,7 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 	journal_open = false
 	mural_rubbing_open = false
 	star_lock_open = false
+	mythos_puzzle_open = false
 	clear_saved_run()
 	record_ending(kind)
 	ending_triggered.emit(kind, title, body)
@@ -1803,6 +1883,7 @@ func load_saved_run() -> bool:
 	journal_open = false
 	mural_rubbing_open = false
 	star_lock_open = false
+	mythos_puzzle_open = false
 	state_changed.emit()
 	return true
 

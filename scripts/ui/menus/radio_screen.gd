@@ -108,6 +108,7 @@ func toggle_radio(force = null) -> void:
 		ui.journal.toggle_journal(false)
 		ui.rubbing.close_mural_rubbing()
 		ui.star_lock.close_star_lock()
+		ui.puzzle.close_puzzle()
 		ui.dialog.close_log()
 		update_radio_signal()
 	else:

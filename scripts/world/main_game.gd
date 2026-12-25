@@ -107,6 +107,7 @@ func save_and_return_to_title() -> void:
 	modals.radio.toggle_radio(false)
 	modals.rubbing.close_mural_rubbing()
 	modals.star_lock.close_star_lock()
+	modals.puzzle.close_puzzle()
 	modals.dialog.close_log()
 	GameState.started = false
 	hud.set_gameplay_visible(false)
@@ -118,6 +119,7 @@ func restart_expedition(new_random_seed: bool) -> void:
 		GameState.is_daily_dispatch = false
 	var target_seed := GameState.random_seed_code() if new_random_seed else GameState.seed_code
 	modals.star_lock.close_star_lock()
+	modals.puzzle.close_puzzle()
 	modals.rubbing.close_mural_rubbing()
 	GameState.build_expedition(target_seed, GameState.difficulty)
 	rebuild_all()
@@ -152,6 +154,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if not modals.close_top() and GameState.aim_active:
 			player.cancel_aim()
+		get_viewport().set_input_as_handled()
+		return
+
+	# Apparatus puzzles: left/right and up/down adjust, Space is the puzzle's extra action, E confirms
+	if GameState.mythos_puzzle_open:
+		var pz := modals.puzzle
+		if event.is_action_pressed("move_left"):
+			pz.adjust_x(-1)
+		elif event.is_action_pressed("move_right"):
+			pz.adjust_x(1)
+		elif event.is_action_pressed("jump") or event.is_action_pressed("ui_up"):
+			pz.adjust_y(1)
+		elif event.is_action_pressed("sneak") or event.is_action_pressed("ui_down"):
+			pz.adjust_y(-1)
+		elif event.is_action_pressed("dash"):
+			pz.trigger_aux_action()
+		elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+			pz.submit_attempt()
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_5:
+			pz.select_slot(event.keycode - KEY_1)
+		else:
+			return
 		get_viewport().set_input_as_handled()
 		return
 

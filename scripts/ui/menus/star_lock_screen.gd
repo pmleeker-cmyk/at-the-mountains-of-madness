@@ -141,6 +141,7 @@ func open_star_lock(on_unlocked: Callable, on_forced: Callable) -> void:
 	ui.journal.toggle_journal(false)
 	ui.radio.toggle_radio(false)
 	ui.rubbing.close_mural_rubbing()
+	ui.puzzle.close_puzzle()
 	ui.dialog.close_log()
 	_star_on_unlocked = on_unlocked
 	_star_on_forced = on_forced

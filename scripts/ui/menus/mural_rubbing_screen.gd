@@ -149,6 +149,7 @@ func open_mural_rubbing(h: Dictionary, on_decoded: Callable) -> void:
 	ui.journal.toggle_journal(false)
 	ui.radio.toggle_radio(false)
 	ui.star_lock.close_star_lock()
+	ui.puzzle.close_puzzle()
 	ui.dialog.close_log()
 	_rub_hotspot = h
 	_rub_on_decoded = on_decoded

@@ -672,6 +672,14 @@ class _SurveyorStrip extends Control:
 				var col := Color(0.95, 0.72, 0.36, 0.95) if bool(bh["closed"]) else Color(0.72, 0.58, 0.34, 0.65)
 				draw_line(Vector2(bx, cy - 4.5), Vector2(bx, cy + 4.5), col, 2.0)
 
+		# Sextant puzzle payoff: violet tick on each hidden cache not yet emptied
+		if GameState.seams_revealed:
+			for sw in GameState.secret_walls:
+				if not bool(sw.get("looted", false)):
+					var sx := float(sw["x"]) * inv * w
+					draw_line(Vector2(sx, cy - 6.0), Vector2(sx, cy + 6.0), Color(0.80, 0.58, 1.0, 0.95), 2.0)
+					draw_circle(Vector2(sx, cy - 7.5), 2.0, Color(0.80, 0.58, 1.0, 0.95))
+
 		# Murals (Chapter I), Elder Beacons (Chapter II), or Astral Survey Pylons (Chapter III)
 		for h in GameState.hotspots:
 			var k: String = h.get("kind", "")
