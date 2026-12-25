@@ -29,9 +29,13 @@ var icicles: Array[Dictionary] = []
 var _time: float = 0.0
 var _walk_cycle: float = 0.0
 var _cam_x: float = 6.2
+var _cloth_normal_tex: ImageTexture
+var _slime_normal_tex: ImageTexture
 
 
 func _ready() -> void:
+	_build_actor_normals()
+
 	dynamic_root = Node3D.new()
 	dynamic_root.name = "DynamicEntities"
 	add_child(dynamic_root)
@@ -47,6 +51,49 @@ func _ready() -> void:
 	_build_danforth()
 	_build_shoggoth()
 	_build_rope()
+
+
+func _build_actor_normals() -> void:
+	var cn := FastNoiseLite.new()
+	cn.seed = 4041
+	cn.noise_type = FastNoiseLite.TYPE_PERLIN
+	cn.fractal_octaves = 3
+	cn.frequency = 0.055
+	var cimg := cn.get_seamless_image(128, 128)
+	cimg.bump_map_to_normal_map(2.4)
+	_cloth_normal_tex = ImageTexture.create_from_image(cimg)
+
+	var sn := FastNoiseLite.new()
+	sn.seed = 9091
+	sn.noise_type = FastNoiseLite.TYPE_CELLULAR
+	sn.frequency = 0.045
+	var simg := sn.get_seamless_image(128, 128)
+	simg.bump_map_to_normal_map(3.2)
+	_slime_normal_tex = ImageTexture.create_from_image(simg)
+
+
+func _apply_actor_grit(node: Node, normal_tex: Texture2D, uv_scale: float, min_roughness: float, spec: float = 0.14) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var src_mat := mi.get_active_material(s)
+				var mat: StandardMaterial3D
+				if src_mat is StandardMaterial3D:
+					mat = (src_mat as StandardMaterial3D).duplicate()
+				else:
+					mat = StandardMaterial3D.new()
+				mat.normal_enabled = true
+				mat.normal_texture = normal_tex
+				mat.normal_scale = 0.55
+				mat.uv1_triplanar = true
+				mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+				if not mat.emission_enabled and mat.metallic < 0.45:
+					mat.roughness = maxf(mat.roughness, min_roughness)
+					mat.metallic_specular = spec
+				mi.set_surface_override_material(s, mat)
+	for child in node.get_children():
+		_apply_actor_grit(child, normal_tex, uv_scale, min_roughness, spec)
 
 
 func _load_glb(path: String) -> Node3D:
@@ -69,25 +116,26 @@ func _build_dyer() -> void:
 	add_child(dyer_root)
 
 	dyer_mesh = _load_glb("res://assets/models/char_dyer.glb")
+	_apply_actor_grit(dyer_mesh, _cloth_normal_tex, 2.0, 0.88, 0.14)
 	dyer_root.add_child(dyer_mesh)
 
-	# Real 3D volumetric SpotLight3D headlamp beam
+	# Tight, piercing 1931 carbide headlamp beam for brutal chiaroscuro contrast
 	dyer_lamp = SpotLight3D.new()
-	dyer_lamp.light_color = Color(0.92, 0.96, 1.0)
-	dyer_lamp.light_energy = 7.5
-	dyer_lamp.spot_range = 16.5
-	dyer_lamp.spot_angle = 30.0
-	dyer_lamp.spot_attenuation = 1.15
+	dyer_lamp.light_color = Color(0.95, 0.97, 1.0)
+	dyer_lamp.light_energy = 13.5
+	dyer_lamp.spot_range = 19.5
+	dyer_lamp.spot_angle = 28.0
+	dyer_lamp.spot_attenuation = 1.25
 	dyer_lamp.shadow_enabled = true
 	dyer_lamp.position = Vector3(0.25, 1.56, 0.15)
 	dyer_lamp.rotation_degrees = Vector3(-6.0, -90.0, 0.0)
 	dyer_root.add_child(dyer_lamp)
 
-	# Close fill halo so Dyer's silhouette reads cleanly in dark basalt halls
+	# Subtle rim fill so Dyer's silhouette reads cleanly without washing out shadows
 	dyer_halo = OmniLight3D.new()
-	dyer_halo.light_color = Color(0.82, 0.90, 0.96)
-	dyer_halo.light_energy = 1.25
-	dyer_halo.omni_range = 4.2
+	dyer_halo.light_color = Color(0.78, 0.88, 0.96)
+	dyer_halo.light_energy = 1.15
+	dyer_halo.omni_range = 4.0
 	dyer_halo.position = Vector3(0.0, 1.45, 0.65)
 	dyer_root.add_child(dyer_halo)
 
@@ -99,12 +147,14 @@ func _build_danforth() -> void:
 
 	danforth_mesh = _load_glb("res://assets/models/char_danforth.glb")
 	danforth_mesh.scale = Vector3(0.96, 0.96, 0.96)
+	_apply_actor_grit(danforth_mesh, _cloth_normal_tex, 2.0, 0.88, 0.14)
 	danforth_root.add_child(danforth_mesh)
 
 	danforth_lantern = OmniLight3D.new()
-	danforth_lantern.light_color = Color(1.0, 0.68, 0.30)
-	danforth_lantern.light_energy = 3.2
-	danforth_lantern.omni_range = 7.2
+	danforth_lantern.light_color = Color(1.0, 0.64, 0.24)
+	danforth_lantern.light_energy = 4.0
+	danforth_lantern.omni_range = 8.0
+	danforth_lantern.shadow_enabled = true
 	danforth_lantern.position = Vector3(0.45, 0.95, 0.35)
 	danforth_root.add_child(danforth_lantern)
 
@@ -116,12 +166,13 @@ func _build_shoggoth() -> void:
 
 	shoggoth_mesh = _load_glb("res://assets/models/creature_shoggoth.glb")
 	shoggoth_mesh.scale = Vector3(1.12, 1.12, 1.12)
+	_apply_actor_grit(shoggoth_mesh, _slime_normal_tex, 1.4, 0.26, 0.42)
 	shoggoth_root.add_child(shoggoth_mesh)
 
 	shoggoth_glow = OmniLight3D.new()
-	shoggoth_glow.light_color = Color(0.95, 0.20, 0.14)
-	shoggoth_glow.light_energy = 2.4
-	shoggoth_glow.omni_range = 8.5
+	shoggoth_glow.light_color = Color(0.96, 0.22, 0.14)
+	shoggoth_glow.light_energy = 3.8
+	shoggoth_glow.omni_range = 9.5
 	shoggoth_glow.position = Vector3(0.0, 1.4, 0.75)
 	shoggoth_root.add_child(shoggoth_glow)
 
@@ -129,11 +180,13 @@ func _build_shoggoth() -> void:
 	var torus := TorusMesh.new()
 	torus.inner_radius = 1.4
 	torus.outer_radius = 1.56
+	torus.rings = 8
+	torus.ring_segments = 6
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.95, 0.40, 0.32, 0.85)
+	smat.albedo_color = Color(0.95, 0.36, 0.28, 0.85)
 	smat.emission_enabled = true
-	smat.emission = Color(0.95, 0.35, 0.28)
-	smat.emission_energy_multiplier = 3.0
+	smat.emission = Color(0.95, 0.32, 0.24)
+	smat.emission_energy_multiplier = 3.2
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	torus.material = smat
 	shoggoth_sonar_ring.mesh = torus
@@ -190,6 +243,7 @@ func _spawn_penguin(x: float, min_x: float, max_x: float, rng: RandomNumberGener
 	var root := Node3D.new()
 	var m := _load_glb("res://assets/models/creature_penguin.glb")
 	m.scale = Vector3(0.85, 0.85, 0.85)
+	_apply_actor_grit(m, _cloth_normal_tex, 2.2, 0.82)
 	root.add_child(m)
 	root.position = Vector3(x, 0.0, -0.35)
 	dynamic_root.add_child(root)
@@ -210,11 +264,12 @@ func _spawn_elder_thing(x: float, min_x: float, max_x: float) -> void:
 	var root := Node3D.new()
 	var m := _load_glb("res://assets/models/creature_elder_thing.glb")
 	m.scale = Vector3(0.95, 0.95, 0.95)
+	_apply_actor_grit(m, _cloth_normal_tex, 1.8, 0.72)
 	root.add_child(m)
 	var glow := OmniLight3D.new()
-	glow.light_color = Color(0.45, 0.88, 0.94)
-	glow.light_energy = 0.8
-	glow.omni_range = 6.0
+	glow.light_color = Color(0.42, 0.88, 0.94)
+	glow.light_energy = 0.85
+	glow.omni_range = 6.2
 	glow.position = Vector3(0.0, 2.0, 0.5)
 	root.add_child(glow)
 	root.position = Vector3(x, 0.0, -0.45)
@@ -239,6 +294,7 @@ func spawn_flare(x: float, dir: int) -> void:
 	cm.top_radius = 0.045
 	cm.bottom_radius = 0.045
 	cm.height = 0.34
+	cm.radial_segments = 6
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(1.0, 0.32, 0.24)
 	mat.emission_enabled = true
@@ -251,8 +307,8 @@ func spawn_flare(x: float, dir: int) -> void:
 
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.26, 0.20)
-	light.light_energy = 6.5
-	light.omni_range = 12.5
+	light.light_energy = 7.2
+	light.omni_range = 13.0
 	light.shadow_enabled = true
 	root.add_child(light)
 
@@ -300,18 +356,22 @@ func spawn_tendril(x: float) -> void:
 	var root := Node3D.new()
 	var cone := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.04
-	cm.bottom_radius = 0.26
-	cm.height = 1.6
+	cm.top_radius = 0.03
+	cm.bottom_radius = 0.28
+	cm.height = 1.65
+	cm.radial_segments = 5
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.06, 0.04, 0.05)
-	mat.roughness = 0.15
+	mat.albedo_color = Color(0.04, 0.03, 0.04)
+	mat.roughness = 0.14
+	mat.normal_enabled = true
+	mat.normal_texture = _slime_normal_tex
+	mat.normal_scale = 1.3
 	mat.emission_enabled = true
-	mat.emission = Color(0.75, 0.12, 0.09)
-	mat.emission_energy_multiplier = 0.7
+	mat.emission = Color(0.75, 0.10, 0.08)
+	mat.emission_energy_multiplier = 0.75
 	cm.material = mat
 	cone.mesh = cm
-	cone.position.y = 0.8
+	cone.position.y = 0.82
 	root.add_child(cone)
 
 	root.position = Vector3(x, 0.0, 0.1)
@@ -324,14 +384,15 @@ func spawn_icicle(x: float, warn_time: float) -> void:
 	var root := Node3D.new()
 	var cone := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.16
-	cm.bottom_radius = 0.02
-	cm.height = 1.1
+	cm.top_radius = 0.17
+	cm.bottom_radius = 0.015
+	cm.height = 1.15
+	cm.radial_segments = 5
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.72, 0.88, 0.96)
-	mat.roughness = 0.12
+	mat.albedo_color = Color(0.68, 0.86, 0.96)
+	mat.roughness = 0.14
 	mat.emission_enabled = true
-	mat.emission = Color(0.45, 0.75, 0.88)
+	mat.emission = Color(0.42, 0.74, 0.88)
 	mat.emission_energy_multiplier = 0.45
 	cm.material = mat
 	cone.mesh = cm
@@ -378,10 +439,10 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			lamp_mul = 0.86 + sin(_time * 19.0) * 0.14 * stress
 	var lamp_active := GameState.lamp_on and GameState.battery > 0.0
 	dyer_lamp.visible = lamp_active
-	dyer_lamp.light_energy = 8.2 * lamp_mul
+	dyer_lamp.light_energy = 13.5 * lamp_mul
 	dyer_lamp.position = Vector3(0.26 * float(GameState.player_dir), 1.32 if GameState.sneaking else 1.56, 0.18)
 	dyer_lamp.rotation_degrees = Vector3(-6.0, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
-	dyer_halo.light_energy = (1.35 * lamp_mul) if lamp_active else (0.18 if GameState.hidden_full else 0.45)
+	dyer_halo.light_energy = (1.15 * lamp_mul) if lamp_active else (0.18 if GameState.hidden_full else 0.42)
 
 	# Danforth 3D transform & lantern
 	var jitter := sin(_time * 42.0) * 0.05 if GameState.danforth_panicked else 0.0
@@ -392,9 +453,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if GameState.hidden_full:
 		danforth_lantern.light_energy = 0.45
 	elif GameState.danforth_panicked:
-		danforth_lantern.light_energy = 1.8 + randf() * 1.4
+		danforth_lantern.light_energy = 2.2 + randf() * 1.6
 	else:
-		danforth_lantern.light_energy = 3.1 + sin(_time * 9.5) * 0.25
+		danforth_lantern.light_energy = 4.0 + sin(_time * 9.5) * 0.28
 
 	# Climbing rope connecting Dyer and Danforth
 	var p_pos := Vector3(GameState.player_x, 1.05, dyer_root.position.z)

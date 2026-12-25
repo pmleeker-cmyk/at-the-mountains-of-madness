@@ -3,6 +3,7 @@ class_name MainGame
 
 @onready var world_builder: WorldBuilder3D = $WorldBuilder
 @onready var actors: Actors3D = $Actors
+@onready var _post_fx_rect: ColorRect = $PostFXLayer/PostFXRect
 @onready var hud: HudUI = $UILayer/HudUI
 @onready var modals: ModalsUI = $UILayer/ModalsUI
 
@@ -183,6 +184,12 @@ func _process(delta: float) -> void:
 	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
 
 	world_builder.update_atmosphere(dt, cur_zone)
+
+	if _post_fx_rect and _post_fx_rect.material is ShaderMaterial:
+		var strain := clampf((65.0 - GameState.sanity) / 55.0, 0.0, 1.0)
+		if GameState.started and GameState.echo > 70.0:
+			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
+		(_post_fx_rect.material as ShaderMaterial).set_shader_parameter("sanity_strain", strain if GameState.started else 0.0)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)

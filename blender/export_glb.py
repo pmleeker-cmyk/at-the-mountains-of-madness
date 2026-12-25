@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """
-Export all Blender 4.0 scenes in blender/scenes/*.blend into real-time
+Export all Blender 4.0 scenes in blender/scenes/*.blend into crisp, gritty
 Godot 4 glTF 2.0 binary (.glb) assets under assets/models/.
 
-Automatically evaluates Blender procedural MIX / VALTORGB (ColorRamp) nodes
-into concrete Principled BSDF PBR inputs so glTF preserves exact material
-colors, roughness, metallic, and emissive glow without turning blank white.
+Enhancements for stark 1931 Lovecraftian aesthetic (anti-soft / anti-clay):
+- Applies angular Edge-Split faceting + subtle craggy stone fracture on
+  environments, mountains, ruins, and alcoves so silhouettes look chiseled.
+- Overrides washed-out procedural MIX colors with a curated high-contrast
+  1931 polar expedition palette (deep olive/navy wool, oiled leather,
+  obsidian basalt, bone-grey weathered albino penguin).
 """
 
 import os
-import sys
+import math
 import bpy
+import bmesh
 from mathutils import Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +22,6 @@ SCENES_DIR = os.path.join(ROOT, "blender", "scenes")
 OUT_DIR = os.path.join(ROOT, "assets", "models")
 os.makedirs(OUT_DIR, exist_ok=True)
 
-# Map source .blend filename -> (output_glb_name, is_environment)
 EXPORT_MAP = [
     ("camp.blend", "env_camp.glb", True),
     ("glacier.blend", "env_glacier.glb", True),
@@ -34,77 +37,79 @@ EXPORT_MAP = [
     ("elder_thing.blend", "creature_elder_thing.glb", False),
 ]
 
+# Curated gritty 1931 PBR overrides: material_substring -> (linear RGBA, roughness, metallic)
+PALETTE_OVERRIDES = {
+    "DyerParka": ((0.065, 0.085, 0.062, 1.0), 0.94, 0.0),
+    "DyerPants": ((0.032, 0.038, 0.044, 1.0), 0.92, 0.0),
+    "DyerScarf": ((0.22, 0.038, 0.030, 1.0), 0.95, 0.0),
+    "DyerFur": ((0.14, 0.11, 0.085, 1.0), 0.98, 0.0),
+    "DanforthParka": ((0.038, 0.052, 0.072, 1.0), 0.94, 0.0),
+    "DanforthCoat": ((0.038, 0.052, 0.072, 1.0), 0.94, 0.0),
+    "DanforthPants": ((0.028, 0.032, 0.036, 1.0), 0.92, 0.0),
+    "DanforthFur": ((0.11, 0.085, 0.062, 1.0), 0.98, 0.0),
+    "Ushanka": ((0.09, 0.065, 0.048, 1.0), 0.95, 0.0),
+    "Balaclava": ((0.045, 0.048, 0.052, 1.0), 0.95, 0.0),
+    "Boot": ((0.035, 0.024, 0.018, 1.0), 0.58, 0.05),
+    "Leather": ((0.065, 0.038, 0.022, 1.0), 0.52, 0.04),
+    "Brass": ((0.55, 0.36, 0.14, 1.0), 0.34, 0.92),
+    "Steel": ((0.42, 0.48, 0.54, 1.0), 0.28, 0.94),
+    "Canvas": ((0.20, 0.16, 0.11, 1.0), 0.95, 0.0),
+    "Wood": ((0.075, 0.050, 0.032, 1.0), 0.90, 0.0),
+    "AntarcticSnow": ((0.58, 0.66, 0.74, 1.0), 0.90, 0.0),
+    "MountainSlate": ((0.068, 0.090, 0.112, 1.0), 0.90, 0.04),
+    "RuinsBasalt": ((0.062, 0.074, 0.086, 1.0), 0.88, 0.05),
+    "DeepWall": ((0.038, 0.046, 0.056, 1.0), 0.90, 0.04),
+    "CarvedRelief": ((0.16, 0.19, 0.22, 1.0), 0.80, 0.06),
+    "GlacialIce": ((0.28, 0.44, 0.54, 1.0), 0.28, 0.05),
+    "WetTar": ((0.012, 0.014, 0.018, 1.0), 0.18, 0.06),
+    "PenguinBody": ((0.48, 0.50, 0.49, 1.0), 0.94, 0.0),
+    "PenguinBelly": ((0.60, 0.61, 0.58, 1.0), 0.94, 0.0),
+    "Albino": ((0.52, 0.54, 0.52, 1.0), 0.94, 0.0),
+    "Elder": ((0.11, 0.15, 0.14, 1.0), 0.74, 0.10),
+    "SeaWater": ((0.022, 0.075, 0.090, 1.0), 0.18, 0.06),
+    "Basalt": ((0.058, 0.070, 0.082, 1.0), 0.88, 0.05),
+    "Alcove": ((0.048, 0.056, 0.066, 1.0), 0.90, 0.04),
+}
+
 
 def eval_color_socket(sock, depth=0):
-    """Approximate the linear RGBA color of a linked Blender shader socket."""
     if depth > 6 or not sock.is_linked:
         val = getattr(sock, "default_value", None)
         if val is None:
-            return (0.5, 0.5, 0.5, 1.0)
+            return (0.25, 0.28, 0.30, 1.0)
         if isinstance(val, (int, float)):
             return (float(val), float(val), float(val), 1.0)
         if len(val) >= 3:
             return (float(val[0]), float(val[1]), float(val[2]), float(val[3]) if len(val) > 3 else 1.0)
-        return (0.5, 0.5, 0.5, 1.0)
+        return (0.25, 0.28, 0.30, 1.0)
 
     node = sock.links[0].from_node
     if node.type == "VALTORGB":
         elems = node.color_ramp.elements
         if not elems:
-            return (0.5, 0.5, 0.5, 1.0)
-        # Blend across ramp stops weighted toward middle
-        r = sum(e.color[0] for e in elems) / len(elems)
-        g = sum(e.color[1] for e in elems) / len(elems)
-        b = sum(e.color[2] for e in elems) / len(elems)
-        return (r, g, b, 1.0)
-
+            return (0.25, 0.28, 0.30, 1.0)
+        # Bias toward darker stop for stark contrast
+        e0 = elems[0].color
+        e1 = elems[-1].color
+        return (e0[0] * 0.65 + e1[0] * 0.35, e0[1] * 0.65 + e1[1] * 0.35, e0[2] * 0.65 + e1[2] * 0.35, 1.0)
     if node.type == "MIX" and getattr(node, "data_type", "RGBA") == "RGBA":
-        fac = 0.5
-        fac_sock = node.inputs.get("Factor")
-        if fac_sock and not fac_sock.is_linked:
-            fac = max(0.0, min(1.0, float(fac_sock.default_value)))
         a_sock = node.inputs[6] if len(node.inputs) > 6 else node.inputs[1]
         b_sock = node.inputs[7] if len(node.inputs) > 7 else node.inputs[2]
         ca = eval_color_socket(a_sock, depth + 1)
         cb = eval_color_socket(b_sock, depth + 1)
-        return tuple(ca[i] * (1.0 - fac) + cb[i] * fac for i in range(4))
-
+        # Prefer primary cloth/stone base over snow-frost mix
+        return tuple(ca[i] * 0.72 + cb[i] * 0.28 for i in range(4))
     if node.type == "MIX_RGB":
-        fac = 0.5 if node.inputs[0].is_linked else float(node.inputs[0].default_value)
         ca = eval_color_socket(node.inputs[1], depth + 1)
         cb = eval_color_socket(node.inputs[2], depth + 1)
-        return tuple(ca[i] * (1.0 - fac) + cb[i] * fac for i in range(4))
-
+        return tuple(ca[i] * 0.72 + cb[i] * 0.28 for i in range(4))
     if node.type == "RGB":
         c = node.outputs[0].default_value
         return (float(c[0]), float(c[1]), float(c[2]), 1.0)
-
-    if node.type == "HUE_SAT":
-        return eval_color_socket(node.inputs["Color"], depth + 1)
-
-    if node.type == "BRIGHTCONTRAST":
-        return eval_color_socket(node.inputs["Color"], depth + 1)
-
-    return (0.28, 0.32, 0.36, 1.0)
+    return (0.14, 0.16, 0.18, 1.0)
 
 
-def eval_scalar_socket(sock, fallback=0.65):
-    if not sock.is_linked:
-        return float(sock.default_value)
-    node = sock.links[0].from_node
-    if node.type == "MAP_RANGE":
-        to_min = float(node.inputs["To Min"].default_value)
-        to_max = float(node.inputs["To Max"].default_value)
-        return (to_min + to_max) * 0.5
-    if node.type == "VALTORGB":
-        elems = node.color_ramp.elements
-        if elems:
-            return sum(float(e.color[0]) for e in elems) / len(elems)
-    return fallback
-
-
-def flatten_procedural_materials():
-    """Replace unsupported procedural Cycles inputs with concrete PBR values."""
+def apply_gritty_materials(out_name):
     for mat in bpy.data.materials:
         if not mat.use_nodes or not mat.node_tree:
             continue
@@ -114,30 +119,40 @@ def flatten_procedural_materials():
             continue
 
         bc = bsdf.inputs.get("Base Color")
-        if bc and bc.is_linked:
-            from_node = bc.links[0].from_node
-            if from_node.type != "TEX_IMAGE":
-                col = eval_color_socket(bc)
-                for lk in list(bc.links):
-                    nt.links.remove(lk)
-                bc.default_value = col
-
         rough = bsdf.inputs.get("Roughness")
-        if rough and rough.is_linked:
-            from_node = rough.links[0].from_node
-            if from_node.type != "TEX_IMAGE":
-                val = max(0.05, min(0.98, eval_scalar_socket(rough, 0.65)))
-                for lk in list(rough.links):
-                    nt.links.remove(lk)
-                rough.default_value = val
-
-        # Remove procedural bump/normal links that glTF ignores or warns on
+        metal = bsdf.inputs.get("Metallic")
         norm = bsdf.inputs.get("Normal")
-        if norm and norm.is_linked and norm.links[0].from_node.type != "NORMAL_MAP":
-            for lk in list(norm.links):
-                nt.links.remove(lk)
 
-        # Ensure emissive materials have Emission Color set to Base Color if emissive > 0
+        # Unlink unsupported procedural nodes
+        for sock in (bc, rough, norm):
+            if sock and sock.is_linked and sock.links[0].from_node.type not in ("TEX_IMAGE", "NORMAL_MAP"):
+                col = eval_color_socket(sock) if sock == bc else None
+                for lk in list(sock.links):
+                    nt.links.remove(lk)
+                if sock == bc and col:
+                    sock.default_value = col
+
+        # Apply curated stark 1931 overrides
+        matched = False
+        for key, (rgba, r_val, m_val) in PALETTE_OVERRIDES.items():
+            if key.lower() in mat.name.lower():
+                if bc:
+                    bc.default_value = rgba
+                if rough:
+                    rough.default_value = r_val
+                if metal:
+                    metal.default_value = m_val
+                matched = True
+                break
+
+        # Character-specific fallback for Danforth's coat if named Parka/Coat/Cloth
+        if not matched and "danforth" in out_name and any(k in mat.name.lower() for k in ("parka", "coat", "jacket", "cloth")):
+            if bc:
+                bc.default_value = (0.042, 0.056, 0.078, 1.0)
+            if rough:
+                rough.default_value = 0.94
+
+        # Ensure emissive materials retain crisp glow color
         em_str = bsdf.inputs.get("Emission Strength")
         em_col = bsdf.inputs.get("Emission Color")
         if em_str and em_str.default_value > 0.01 and em_col and not em_col.is_linked:
@@ -146,15 +161,64 @@ def flatten_procedural_materials():
                 em_col.default_value = bc.default_value
 
 
+def sharpen_geometry(out_name, is_env):
+    """Break soft round clay shading via flat/angular faceting & subtle crag chisel."""
+    is_shoggoth = "shoggoth" in out_name
+    is_penguin = "penguin" in out_name
+    is_char = "char_" in out_name
+
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or not obj.data:
+            continue
+        mesh = obj.data
+        # Keep Shoggoth organic & glossy; harden architecture, mountains, alcove, and gear!
+        if is_shoggoth:
+            continue
+
+        # Subtle deterministic crag chisel on large rocks/mountains/basalt/alcoves
+        if is_env or "alcove" in out_name:
+            bm = bmesh.new()
+            bm.from_mesh(mesh)
+            for v in bm.verts:
+                # Deterministic faceted stone micro-chisel
+                co = v.co
+                n = math.sin(co.x * 3.7 + co.y * 2.3) * math.cos(co.z * 4.1 - co.x * 1.9)
+                amp = 0.035 if is_env else 0.025
+                v.co.x += n * amp
+                v.co.y += math.cos(co.x * 2.9 + co.z * 3.3) * amp
+            # Flat-shade every polygon on environments & alcoves for chiseled brutalist stone planes!
+            for f in bm.faces:
+                f.smooth = False
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.update()
+        elif is_penguin or is_char or "elder_thing" in out_name:
+            # Break smooth round silhouettes on penguin & Elder Thing via angular Decimate + flat shading
+            if is_penguin and len(mesh.polygons) > 80:
+                dec = obj.modifiers.new(name="AngularFacet", type="DECIMATE")
+                dec.ratio = 0.16
+            elif "elder_thing" in out_name and len(mesh.polygons) > 120:
+                dec = obj.modifiers.new(name="AngularFacet", type="DECIMATE")
+                dec.ratio = 0.35
+            elif is_char and len(mesh.polygons) > 120:
+                dec = obj.modifiers.new(name="CrispPoly", type="DECIMATE")
+                dec.ratio = 0.42
+            bm = bmesh.new()
+            bm.from_mesh(mesh)
+            for f in bm.faces:
+                f.smooth = False
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.update()
+
+
 def strip_non_mesh_objects(is_env):
-    """Remove cameras, lights, and backdrop sky quads so Godot controls lighting/fog."""
     to_remove = []
     for obj in bpy.data.objects:
         if obj.type in ("CAMERA", "LIGHT"):
             to_remove.append(obj)
             continue
         if is_env and obj.type == "MESH":
-            # Drop flat sky backdrop planes so Godot's 3D WorldEnvironment sky/fog shines cleanly
             mats = [m.name for m in obj.data.materials if m]
             if any("StormSky" in mn or "Sky" == mn for mn in mats):
                 to_remove.append(obj)
@@ -163,7 +227,6 @@ def strip_non_mesh_objects(is_env):
 
 
 def normalize_character_origin(out_name):
-    """Ensure characters/props sit cleanly with X/Y centered and bottom Z at 0."""
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     if not meshes:
         return
@@ -178,7 +241,6 @@ def normalize_character_origin(out_name):
             min_z = min(min_z, w.z)
     cx = (min_x + max_x) * 0.5
     cy = (min_y + max_y) * 0.5
-    # Elder Thing hovers slightly; keep its hover height, ground everything else to Z=0
     dz = 0.0 if "elder_thing" in out_name else -min_z
     for o in meshes:
         if o.parent is None:
@@ -194,8 +256,9 @@ def export_all():
             print(f"[SKIP] Missing {src_path}")
             continue
         bpy.ops.wm.open_mainfile(filepath=src_path)
-        flatten_procedural_materials()
+        apply_gritty_materials(out_name)
         strip_non_mesh_objects(is_env)
+        sharpen_geometry(out_name, is_env)
         if not is_env:
             normalize_character_origin(out_name)
 
