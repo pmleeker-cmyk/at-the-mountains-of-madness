@@ -8,6 +8,8 @@ uniform float dither_strength : hint_range(0.0, 0.15) = 0.020;
 uniform float grain_strength : hint_range(0.0, 0.15) = 0.022;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.34;
 uniform float sanity_strain : hint_range(0.0, 1.0) = 0.0;
+uniform float colour_presence : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 colour_uv = vec2(0.5, 0.5);
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -80,6 +82,18 @@ void fragment() {
 	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
 	vec3 ink_color = vec3(0.008, 0.012, 0.018);
 	col = mix(col, ink_color, edge * edge_strength);
+
+	// "The Colour Out of Space" (1927): impossible non-noir iridescent magenta-chartreuse intrusion
+	if (colour_presence > 0.001) {
+		float c_dist = length((uv - colour_uv) * vec2(1.77, 1.0));
+		float halo = smoothstep(0.36, 0.025, c_dist) * colour_presence;
+		vec3 alien_hue = vec3(
+			0.74 + 0.26 * sin(lum * 16.0 + TIME * 3.7),
+			0.11 + 0.19 * cos(lum * 21.0 - TIME * 2.9),
+			0.86 + 0.14 * sin(lum * 12.0 + TIME * 5.1 + 1.4)
+		);
+		col = mix(col, alien_hue, halo * 0.66);
+	}
 
 	// 4x4 Bayer ordered dither + 12fps 16mm silver-halide film grain
 	float bayer = bayer4(ivec2(FRAGCOORD.xy));

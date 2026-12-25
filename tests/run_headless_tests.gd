@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func _run_all() -> void:
-	print("Running Native Godot 4.8 Headless Verification Suite (v3.5.0)...\n")
+	print("Running Native Godot 4.8 Headless Verification Suite (v4.0.0)...\n")
 
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	_assert(main_scene != null, "res://scenes/main.tscn loads cleanly")
@@ -34,7 +34,7 @@ func _run_all() -> void:
 
 	_assert(GameState != null, "GameState autoload active")
 	_assert(AudioEngine != null, "AudioEngine autoload active")
-	_assert(GameState.VERSION == "3.5.0" and String(ProjectSettings.get_setting("application/config/version")) == "3.5.0", "Version bumped cleanly to 3.5.0 across GameState and project.godot")
+	_assert(GameState.VERSION == "4.0.0" and String(ProjectSettings.get_setting("application/config/version")) == "4.0.0", "Version bumped cleanly to 4.0.0 across GameState and project.godot")
 
 	# 1. Verify all 12 Blender .glb models exist and load
 	var expected_models := [

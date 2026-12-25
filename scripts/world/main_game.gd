@@ -105,10 +105,24 @@ func restart_expedition(new_random_seed: bool) -> void:
 	var target_seed := GameState.random_seed_code() if new_random_seed else GameState.seed_code
 	modals.close_star_lock()
 	modals.close_mural_rubbing()
+	modals.close_mythos_puzzle()
 	GameState.build_expedition(target_seed, GameState.difficulty)
 	rebuild_all()
 	GameState.started = true
 	modals.hide_ending()
+	hud.set_gameplay_visible(true)
+	hud.refresh()
+
+
+func launch_miskatonic_act() -> void:
+	modals.close_star_lock()
+	modals.close_mural_rubbing()
+	modals.close_mythos_puzzle()
+	modals.close_log()
+	modals.hide_ending()
+	GameState.ended = false
+	GameState.started = true
+	GameState.enter_miskatonic_university(true)
 	hud.set_gameplay_visible(true)
 	hud.refresh()
 

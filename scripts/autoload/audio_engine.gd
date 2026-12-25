@@ -318,3 +318,86 @@ func _synthesize_bank() -> void:
 		[0.24, 740.0, 458.0, 1.15, 0.22],
 		[0.32, 415.0, 258.0, 1.15, 0.24],
 	], 1.55)
+
+	# v4.0.0 Mythos & Miskatonic procedural SFX bank (zero external files)
+	# 1. Rats in the Walls sub-masonry scurrying bursts
+	var rats := PackedFloat32Array()
+	rats.resize(int(0.68 * SAMPLE_RATE))
+	for b_i in range(6):
+		var off := float(b_i) * 0.095
+		_mix_into(rats, _gen_filtered_noise(0.07, 0.42, 0.30, true), off)
+		_mix_into(rats, _gen_tone(0.05, 130.0 - float(b_i) * 9.0, 62.0, "tri", 0.20), off + 0.01)
+	_sfx_streams["rats_wall"] = _make_wav(rats)
+
+	# 2. Pickman 1931 Folding Plate Camera magnesium flash-powder burst + shutter
+	var cam_fl := _gen_filtered_noise(0.32, 0.52, 0.58, true)
+	_mix_into(cam_fl, _gen_tone(0.04, 1450.0, 780.0, "square", 0.30), 0.0)
+	_mix_into(cam_fl, _gen_tone(0.24, 180.0, 55.0, "sine", 0.42), 0.02)
+	_sfx_streams["camera_flash"] = _make_wav(cam_fl)
+
+	# 3. Tillinghast UV Quartz Resonator toggle hum
+	var uv_s := _gen_tone(0.34, 520.0, 760.0, "sine", 0.32)
+	_mix_into(uv_s, _gen_tone(0.34, 526.0, 768.0, "tri", 0.22), 0.0)
+	_sfx_streams["uv_hum"] = _make_wav(uv_s)
+
+	# 4. Crookes Cathode-Ray high-voltage arc discharge
+	var zap := _gen_tone(0.26, 980.0, 210.0, "saw", 0.42)
+	_mix_into(zap, _gen_filtered_noise(0.22, 0.68, 0.44, true), 0.0)
+	_sfx_streams["crookes_zap"] = _make_wav(zap)
+
+	# 5. Dr. Muñoz Ammonia Cooling Ampoule snap + sub-zero vapor hiss
+	var amm := _gen_tone(0.05, 1950.0, 1120.0, "tri", 0.36)
+	var hiss := _gen_filtered_noise(0.45, 0.64, 0.36, true)
+	var amm_buf := PackedFloat32Array()
+	amm_buf.resize(int(0.50 * SAMPLE_RATE))
+	_mix_into(amm_buf, amm, 0.0)
+	_mix_into(amm_buf, hiss, 0.04)
+	_sfx_streams["ammonia_hiss"] = _make_wav(amm_buf)
+
+	# 6. Pabodie Geophone Thumper Spike bedrock hammer
+	var thump := _gen_tone(0.22, 138.0, 36.0, "sine", 0.56)
+	_mix_into(thump, _gen_tone(0.08, 620.0, 240.0, "square", 0.22), 0.0)
+	_sfx_streams["thumper_hit"] = _make_wav(thump)
+
+	# 7. Flying Polyp whistling subterranean wind sigh
+	var polyp := _gen_filtered_noise(0.75, 0.16, 0.42, true)
+	_mix_into(polyp, _gen_tone(0.72, 340.0, 195.0, "sine", 0.34), 0.02)
+	_sfx_streams["polyp_wind"] = _make_wav(polyp)
+
+	# 8. Mi-Go buzzing insectoid speech mimicry
+	var migo := _gen_tone(0.48, 192.0, 168.0, "saw", 0.34)
+	_mix_into(migo, _gen_tone(0.44, 214.0, 184.0, "square", 0.20), 0.03)
+	_sfx_streams["migo_buzz"] = _make_wav(migo)
+
+	# 9. Haunter of the Dark ceiling wing-rustle & three-lobed dread
+	var haunt := _gen_filtered_noise(0.52, 0.28, 0.46, true)
+	_mix_into(haunt, _gen_tone(0.48, 92.0, 44.0, "saw", 0.38), 0.0)
+	_sfx_streams["haunter_wings"] = _make_wav(haunt)
+
+	# 10. Dormant Star-Spawn 38 Hz telepathic tidal pulse
+	var spulse := _gen_tone(1.05, 48.0, 29.0, "sine", 0.58)
+	_mix_into(spulse, _gen_tone(0.95, 96.0, 58.0, "tri", 0.26), 0.05)
+	_sfx_streams["star_pulse"] = _make_wav(spulse)
+
+	# 11. U-29 Brass Hydrophone / Morse key ping
+	_sfx_streams["morse_ping"] = _make_wav(_gen_tone(0.14, 780.0, 770.0, "sine", 0.38))
+
+
+func play_zann_chord(reed_steps: Array, harmonized: bool = false) -> void:
+	if GameState.muted or _pool.is_empty():
+		return
+	var scale_hz := [261.6, 311.1, 349.2, 392.0, 466.2, 523.3]
+	var notes := []
+	for i in range(mini(5, reed_steps.size())):
+		var idx := clampi(int(reed_steps[i]), 0, scale_hz.size() - 1)
+		var f0: float = scale_hz[idx]
+		var f1: float = f0 * (1.0 if harmonized else 0.965)
+		notes.append([float(i) * 0.07, f0, f1, 0.62, 0.22])
+	var stream := _gen_piping(notes, 0.98)
+	var p := _pool[_pool_idx]
+	_pool_idx = (_pool_idx + 1) % _pool.size()
+	p.stream = stream
+	p.volume_db = -3.0
+	p.pitch_scale = 1.0
+	p.play()
+

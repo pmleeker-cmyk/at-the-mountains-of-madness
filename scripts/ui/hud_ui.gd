@@ -348,20 +348,51 @@ func refresh() -> void:
 	for b in GameState.beacons:
 		if b["lit"]:
 			lit_b += 1
-	var obj := ("BEACONS %d/3" % lit_b) if GameState.chapter == 2 else ("MURALS %d/3" % GameState.murals_decoded.size())
-	var parts := ["FLARES %s" % flare_dots, "LAMP %d%%" % roundi(GameState.battery), obj]
+	var obj := "MURALS %d/3" % GameState.murals_decoded.size()
+	if GameState.act_branch == "miskatonic":
+		obj = "WARDS %d/3" % lit_b
+	elif GameState.act_branch == "leng_plateau":
+		obj = "KADATH RIM"
+	elif GameState.chapter >= 2:
+		obj = "BEACONS %d/3" % lit_b
+
+	var fl_title := ("IBN-FLARE [F/T] %d" % GameState.ibn_flares) if (GameState.active_flare_kind == "ibn_ghazi" and GameState.ibn_flares > 0) else ("FLARES %s" % flare_dots)
+	var lamp_str := ("UV LAMP %d%%" if GameState.uv_mode else "LAMP %d%%") % roundi(GameState.battery)
+	var parts := [fl_title, lamp_str, obj]
 	if GameState.has_pickaxe:
 		parts.append("ICE PICK")
 	if GameState.flasks > 0:
 		parts.append("FLASK [Q] %d" % GameState.flasks)
 	if GameState.charges > 0:
 		parts.append("CHARGE [C] %d" % GameState.charges)
+	if GameState.has_camera:
+		parts.append("CAM [V] %d" % GameState.camera_plates)
+	if GameState.ammonia_ampoules > 0 or GameState.thumper_spikes > 0 or GameState.has_crookes_tube:
+		var g_txt := ""
+		if GameState.active_gadget == "ammonia" and GameState.ammonia_ampoules > 0:
+			g_txt = "AMMONIA [G] %d" % GameState.ammonia_ampoules
+		elif GameState.active_gadget == "thumper" and GameState.thumper_spikes > 0:
+			g_txt = "GEOPHONE [G] %d" % GameState.thumper_spikes
+		elif GameState.active_gadget == "crookes" and GameState.has_crookes_tube:
+			g_txt = "CROOKES [G]"
+		if g_txt != "":
+			parts.append(g_txt)
 	_pack_label.text = "  ·  ".join(parts)
 
 	if GameState.aim_active:
-		var tool_lbl := "CRIMSON FLARE [F]" if GameState.aim_kind == "flare" else "BLASTING CHARGE [C]"
+		var tool_lbl := "CRIMSON FLARE [F]"
+		if GameState.aim_kind == "ibn_ghazi":
+			tool_lbl = "IBN-GHAZI SALT FLARE [F]"
+		elif GameState.aim_kind == "charge":
+			tool_lbl = "BLASTING CHARGE [C]"
 		_banner_label.text = "AIMING %s · STEER [MOUSE / W·A·S·D] · RELEASE TO THROW" % tool_lbl
-		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI)
+		_banner_label.add_theme_color_override("font_color", COL_CYAN if GameState.aim_kind == "ibn_ghazi" else (COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI))
+	elif GameState.haunter_manifest > 0.85:
+		_banner_label.text = "HAUNTER IN THE DARK · IGNITE HEADLAMP [L], FLARE [F], OR FLASH [V]!"
+		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
+	elif GameState.star_spawn_pulsing > 0.0:
+		_banner_label.text = "STAR-SPAWN TELEPATHIC PULSE · TAKE COVER BY AN ELDER BEACON!"
+		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
 	elif GameState.shoggoth_windup > 0.0:
 		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE] OR FLARE [F]!"
 		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
@@ -376,6 +407,9 @@ func refresh() -> void:
 		else:
 			_banner_label.text = "THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
 			_banner_label.add_theme_color_override("font_color", COL_CYAN)
+	elif GameState.thermal_cloak_timer > 0.0:
+		_banner_label.text = "DR. MUÑOZ AMMONIA CLOAK · THERMALLY INVISIBLE (%.1fS)" % GameState.thermal_cloak_timer
+		_banner_label.add_theme_color_override("font_color", COL_CYAN)
 	elif GameState.gust_state == "active":
 		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · SLIDE/CROUCH [S/SHIFT] OR SEEK CAIRN!"
 		_banner_label.add_theme_color_override("font_color", COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI)
@@ -391,6 +425,12 @@ func refresh() -> void:
 	elif GameState.hidden:
 		_banner_label.text = "KILL HEADLAMP [L] TO HIDE"
 		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+	elif GameState.act_branch == "miskatonic" and GameState.chapter_transition_timer <= 0.0:
+		_banner_label.text = "MISKATONIC UNIVERSITY (ARKHAM) · SEAL CAMPUS WARDS (%d / 3)" % lit_b
+		_banner_label.add_theme_color_override("font_color", COL_BRASS_HI)
+	elif GameState.act_branch == "leng_plateau" and GameState.chapter_transition_timer <= 0.0:
+		_banner_label.text = "PLATEAU OF LENG (24,000 FT) · REACH THE KADATH THRESHOLD"
+		_banner_label.add_theme_color_override("font_color", COL_CYAN)
 	elif GameState.chapter == 2 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "CHAPTER II · IGNITE ELDER BEACONS (%d / 3)" % lit_b
 		_banner_label.add_theme_color_override("font_color", COL_CYAN)
@@ -649,9 +689,26 @@ class _SurveyorStrip extends Control:
 				var lit := b_idx >= 0 and b_idx < GameState.beacons.size() and bool(GameState.beacons[b_idx]["lit"])
 				var pts2 := PackedVector2Array([Vector2(hx, cy - 4.5), Vector2(hx + 4.0, cy), Vector2(hx, cy + 4.5), Vector2(hx - 4.0, cy)])
 				draw_colored_polygon(pts2, Color(0.45, 0.96, 0.98, 1.0) if lit else Color(0.30, 0.55, 0.60, 0.55))
+			elif GameState.upper_caches_marked and float(h.get("y", 0.0)) >= 1.8 and not GameState.crates_looted.has(h["id"]):
+				# Wilmarth 91.8 kHz payoff: glowing amber diamond on elevated caches
+				draw_circle(Vector2(hx, cy - 5.2), 2.2, Color(0.96, 0.78, 0.36, 0.92))
 
-		# Shoggoth sonar / shriek / windup blip (only when revealed!)
-		if GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_flash > 0.1 or GameState.shoggoth_windup > 0.0 or GameState.escape_active:
+		# S.S. Vigilant 101.2 kHz / UV Mode: 4D Non-Euclidean Corner Portals
+		if GameState.folds_revealed or GameState.uv_mode:
+			for wp in GameState.witch_portals:
+				if bool(wp.get("active", true)):
+					var wx := float(wp["x"]) * inv * w
+					draw_line(Vector2(wx, cy - 5.5), Vector2(wx, cy + 2.5), Color(0.76, 0.44, 0.98, 0.92), 1.8)
+
+		# Pabodie Geophone Thumper / Vigilant scan: secret cracked masonry walls
+		if GameState.thumper_scan_timer > 0.0 or GameState.folds_revealed or GameState.uv_mode:
+			for sw in GameState.secret_walls:
+				if bool(sw.get("cracked", false)):
+					var swx := float(sw["x"]) * inv * w
+					draw_circle(Vector2(swx, cy + 3.5), 2.4, Color(0.98, 0.64, 0.22, 0.92))
+
+		# Shoggoth sonar / shriek / windup / Geophone blip (only when revealed!)
+		if GameState.sonar_ping_timer > 0.0 or GameState.thumper_scan_timer > 0.0 or GameState.shoggoth_flash > 0.1 or GameState.shoggoth_windup > 0.0 or GameState.escape_active:
 			var sx := clampf(GameState.shoggoth_x * inv, 0.0, 1.0) * w
 			var p := 0.55 + 0.45 * sin(pulse_time * 12.0)
 			draw_circle(Vector2(sx, cy), 3.8 + p * 1.6, Color(0.95, 0.24, 0.18, 0.85))
@@ -674,9 +731,10 @@ class _AimTrajectoryOverlay extends Control:
 		var pts: PackedVector2Array = arc["points"]
 		if pts.size() < 2:
 			return
-		var is_flare := GameState.aim_kind == "flare"
-		var chalk_col := Color(0.94, 0.84, 0.78, 0.86) if is_flare else Color(0.94, 0.88, 0.72, 0.86)
-		var accent_col := Color(0.95, 0.41, 0.33, 0.92) if is_flare else Color(0.95, 0.68, 0.32, 0.92)
+		var is_flare := GameState.aim_kind in ["flare", "ibn_ghazi"]
+		var is_ibn := GameState.aim_kind == "ibn_ghazi"
+		var chalk_col := Color(0.80, 0.95, 0.96, 0.88) if is_ibn else (Color(0.94, 0.84, 0.78, 0.86) if is_flare else Color(0.94, 0.88, 0.72, 0.86))
+		var accent_col := Color(0.45, 0.92, 0.88, 0.94) if is_ibn else (Color(0.95, 0.41, 0.33, 0.92) if is_flare else Color(0.95, 0.68, 0.32, 0.92))
 		var ink_col := Color(0.03, 0.03, 0.04, 0.78)
 
 		var total := pts.size()
