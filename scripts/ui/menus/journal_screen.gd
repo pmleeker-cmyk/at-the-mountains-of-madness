@@ -1,0 +1,512 @@
+class_name JournalScreen
+extends RefCounted
+## The Field Journal: status, notes, photographic plates, and settings with key rebinding.
+##
+## One of the menu parts owned by ModalsUI (scripts/ui/modals_ui.gd).
+
+var ui: ModalsUI
+var _journal_overlay: ColorRect
+var _journal_card: PanelContainer
+var _journal_style: StyleBoxFlat
+var _journal_head: Label
+var _journal_close_btn: Button
+var _journal_whisper: Label
+var _tab_container: TabContainer
+var _status_label: Label
+var _seals_label: Label
+var _notes_vbox: VBoxContainer
+var _plates_summary_lbl: Label
+var _plates_vbox: VBoxContainer
+var _vol_slider: HSlider
+var _vol_label: Label
+var _outline_slider: HSlider
+var _outline_label: Label
+var _rebind_btns: Dictionary = {}
+var _rebind_status_lbl: Label
+var _listening_action: String = ""
+var _archive_label: Label
+var _base_journal_head: String = "FIELD JOURNAL"
+
+
+func _init(modals_ui: ModalsUI) -> void:
+	ui = modals_ui
+
+
+func handle_input(event: InputEvent) -> void:
+	if _listening_action == "" or not GameState.journal_open:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kev := event as InputEventKey
+		var kc: Key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+		if kc == KEY_ESCAPE:
+			_listening_action = ""
+			_refresh_rebind_buttons()
+			ui.get_viewport().set_input_as_handled()
+			return
+		if kc != KEY_NONE:
+			var clash := GameState.find_key_conflict(_listening_action, kc)
+			if clash != "":
+				# Keep listening: one key cannot drive two actions.
+				AudioEngine.play_sfx("lamp_off", -6.0)
+				if _rebind_status_lbl:
+					_rebind_status_lbl.text = "[%s] is already used by '%s' — press a different key ([ESC] cancels)..." % [OS.get_keycode_string(kc).to_upper(), clash.to_upper()]
+				ui.get_viewport().set_input_as_handled()
+				return
+			GameState.rebind_action_key(_listening_action, kc, true)
+			AudioEngine.play_sfx("brass")
+			_listening_action = ""
+			_refresh_rebind_buttons()
+			ui.get_viewport().set_input_as_handled()
+			return
+	elif event is InputEventJoypadButton and event.pressed:
+		var jev := event as InputEventJoypadButton
+		GameState.rebind_action_joy_button(_listening_action, jev.button_index, true)
+		AudioEngine.play_sfx("brass")
+		_listening_action = ""
+		_refresh_rebind_buttons()
+		ui.get_viewport().set_input_as_handled()
+		return
+
+
+func select_journal_tab(tab_idx: int) -> void:
+	if _tab_container:
+		_tab_container.current_tab = clampi(tab_idx, 0, _tab_container.get_tab_count() - 1)
+
+
+func get_displayed_plate_count() -> int:
+	if not _plates_vbox:
+		return 0
+	var cnt := 0
+	for c in _plates_vbox.get_children():
+		if c is PanelContainer:
+			cnt += 1
+	return cnt
+
+
+func begin_rebind_action(action: String) -> void:
+	_listening_action = action
+	AudioEngine.play_sfx("brass", -6.0)
+	_refresh_rebind_buttons()
+
+
+func _refresh_rebind_buttons() -> void:
+	for item in GameState.REBINDABLE_ACTIONS:
+		var act: String = String(item["action"])
+		if _rebind_btns.has(act):
+			var btn: Button = _rebind_btns[act]
+			var listening := (_listening_action == act)
+			btn.text = "PRESS KEY / PAD..." if listening else GameState.get_action_binding_label(act)
+			MenuStyle.style_button(btn, listening, not listening and (GameState.custom_keybinds.has(act) or GameState.custom_joybinds.has(act)))
+	if _rebind_status_lbl:
+		if _listening_action != "":
+			_rebind_status_lbl.text = "LISTENING FOR '%s' — Press any Key or Gamepad Button ([ESC] cancels)..." % _listening_action.to_upper()
+			_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
+		else:
+			_rebind_status_lbl.text = "REBINDABLE CONTROLS — Click any binding to remap Keyboard or Gamepad:"
+			_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+
+
+func _build_journal() -> void:
+	_journal_overlay = ColorRect.new()
+	_journal_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_journal_overlay.color = Color(0.02, 0.025, 0.03, 0.82)
+	_journal_overlay.visible = false
+	ui.add_child(_journal_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_journal_overlay.add_child(center)
+
+	_journal_card = PanelContainer.new()
+	_journal_card.custom_minimum_size = Vector2(692, 504)
+	_journal_style = MenuStyle.card_style()
+	_journal_card.add_theme_stylebox_override("panel", _journal_style)
+	center.add_child(_journal_card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_journal_card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	_journal_head = Label.new()
+	_journal_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_journal_head.add_theme_font_size_override("font_size", 15)
+	_journal_head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	top.add_child(_journal_head)
+
+	_journal_close_btn = Button.new()
+	_journal_close_btn.text = "CLOSE [TAB]"
+	MenuStyle.style_button(_journal_close_btn)
+	_journal_close_btn.pressed.connect(func(): toggle_journal(false))
+	top.add_child(_journal_close_btn)
+
+	_tab_container = TabContainer.new()
+	_tab_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(_tab_container)
+
+	# Tab 1: Status & Seals
+	var status_tab := VBoxContainer.new()
+	status_tab.name = "Status & Seals"
+	status_tab.add_theme_constant_override("separation", 12)
+	_tab_container.add_child(status_tab)
+
+	_status_label = Label.new()
+	_status_label.add_theme_font_size_override("font_size", 13)
+	_status_label.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	status_tab.add_child(_status_label)
+
+	_seals_label = Label.new()
+	_seals_label.add_theme_font_size_override("font_size", 14)
+	_seals_label.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
+	status_tab.add_child(_seals_label)
+
+	# Tab 2: Field Notes
+	var notes_scroll := ScrollContainer.new()
+	notes_scroll.name = "Field Notes"
+	_tab_container.add_child(notes_scroll)
+	_notes_vbox = VBoxContainer.new()
+	_notes_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_notes_vbox.add_theme_constant_override("separation", 8)
+	notes_scroll.add_child(_notes_vbox)
+
+	# Tab 3: Photographic Plates (1931 Folding Bellows Flash Archive)
+	var plates_tab := VBoxContainer.new()
+	plates_tab.name = "Photographic Plates"
+	plates_tab.add_theme_constant_override("separation", 8)
+	_tab_container.add_child(plates_tab)
+
+	_plates_summary_lbl = Label.new()
+	_plates_summary_lbl.add_theme_font_size_override("font_size", 12)
+	_plates_summary_lbl.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
+	plates_tab.add_child(_plates_summary_lbl)
+
+	var plates_scroll := ScrollContainer.new()
+	plates_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plates_tab.add_child(plates_scroll)
+	_plates_vbox = VBoxContainer.new()
+	_plates_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_plates_vbox.add_theme_constant_override("separation", 8)
+	plates_scroll.add_child(_plates_vbox)
+
+	# Tab 4: Controls & Settings (Volume, Ink Outline Weight Slider & Rebindable Controls)
+	var ctrl_scroll := ScrollContainer.new()
+	ctrl_scroll.name = "Controls & Settings"
+	_tab_container.add_child(ctrl_scroll)
+
+	var ctrl_tab := VBoxContainer.new()
+	ctrl_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ctrl_tab.add_theme_constant_override("separation", 10)
+	ctrl_scroll.add_child(ctrl_tab)
+
+	var sliders_row := HBoxContainer.new()
+	sliders_row.add_theme_constant_override("separation", 18)
+	ctrl_tab.add_child(sliders_row)
+
+	var vol_row := HBoxContainer.new()
+	vol_row.add_theme_constant_override("separation", 8)
+	sliders_row.add_child(vol_row)
+	var vl := Label.new()
+	vl.text = "VOLUME:"
+	vl.add_theme_font_size_override("font_size", 12)
+	vol_row.add_child(vl)
+	_vol_slider = HSlider.new()
+	_vol_slider.min_value = 0.0
+	_vol_slider.max_value = 100.0
+	_vol_slider.value = GameState.volume * 100.0
+	_vol_slider.custom_minimum_size = Vector2(130, 20)
+	_vol_slider.value_changed.connect(func(v: float):
+		GameState.volume = clampf(v / 100.0, 0.0, 1.0)
+		GameState.save_settings()
+		AudioEngine.apply_volume_settings()
+		_vol_label.text = "%d%%" % roundi(v)
+	)
+	vol_row.add_child(_vol_slider)
+	_vol_label = Label.new()
+	_vol_label.custom_minimum_size = Vector2(38, 0)
+	_vol_label.add_theme_font_size_override("font_size", 12)
+	_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)
+	vol_row.add_child(_vol_label)
+
+	var out_row := HBoxContainer.new()
+	out_row.add_theme_constant_override("separation", 8)
+	sliders_row.add_child(out_row)
+	var ol := Label.new()
+	ol.text = "INK OUTLINE WEIGHT:"
+	ol.add_theme_font_size_override("font_size", 12)
+	out_row.add_child(ol)
+	_outline_slider = HSlider.new()
+	_outline_slider.min_value = 0.0
+	_outline_slider.max_value = 150.0
+	_outline_slider.step = 5.0
+	_outline_slider.value = GameState.outline_scale * 100.0
+	_outline_slider.custom_minimum_size = Vector2(136, 20)
+	_outline_slider.value_changed.connect(func(v: float):
+		GameState.set_outline_scale(v / 100.0)
+		_outline_label.text = "%d%%" % roundi(v)
+	)
+	out_row.add_child(_outline_slider)
+	_outline_label = Label.new()
+	_outline_label.custom_minimum_size = Vector2(42, 0)
+	_outline_label.add_theme_font_size_override("font_size", 12)
+	_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
+	out_row.add_child(_outline_label)
+
+	var btn_bar := HBoxContainer.new()
+	btn_bar.add_theme_constant_override("separation", 8)
+	ctrl_tab.add_child(btn_bar)
+
+	var fs_btn := Button.new()
+	fs_btn.text = "FULLSCREEN"
+	fs_btn.add_theme_font_size_override("font_size", 11)
+	MenuStyle.style_button(fs_btn)
+	fs_btn.pressed.connect(func():
+		var mode := DisplayServer.window_get_mode()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	)
+	btn_bar.add_child(fs_btn)
+
+	var reset_binds_btn := Button.new()
+	reset_binds_btn.text = "RESET DEFAULT BINDS"
+	reset_binds_btn.add_theme_font_size_override("font_size", 11)
+	MenuStyle.style_button(reset_binds_btn)
+	reset_binds_btn.pressed.connect(func():
+		_listening_action = ""
+		AudioEngine.play_sfx("brass")
+		GameState.reset_default_keybinds()
+		_refresh_rebind_buttons()
+	)
+	btn_bar.add_child(reset_binds_btn)
+
+	var save_btn := Button.new()
+	save_btn.text = "SAVE EXPEDITION & TITLE"
+	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_btn.add_theme_font_size_override("font_size", 11)
+	MenuStyle.style_button(save_btn, false, true)
+	save_btn.pressed.connect(func():
+		if ui._main_game():
+			ui._main_game().save_and_return_to_title()
+	)
+	btn_bar.add_child(save_btn)
+
+	_rebind_status_lbl = Label.new()
+	_rebind_status_lbl.text = "REBINDABLE CONTROLS — Click any binding to remap Keyboard or Gamepad:"
+	_rebind_status_lbl.add_theme_font_size_override("font_size", 11)
+	_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	ctrl_tab.add_child(_rebind_status_lbl)
+
+	var bind_grid := GridContainer.new()
+	bind_grid.columns = 2
+	bind_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bind_grid.add_theme_constant_override("h_separation", 18)
+	bind_grid.add_theme_constant_override("v_separation", 5)
+	ctrl_tab.add_child(bind_grid)
+
+	_rebind_btns.clear()
+	for item in GameState.REBINDABLE_ACTIONS:
+		var act: String = String(item["action"])
+		var cell := HBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 6)
+
+		var al := Label.new()
+		al.text = String(item["label"])
+		al.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		al.add_theme_font_size_override("font_size", 11)
+		al.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		cell.add_child(al)
+
+		var rb := Button.new()
+		rb.custom_minimum_size = Vector2(138, 26)
+		rb.add_theme_font_size_override("font_size", 11)
+		rb.text = GameState.get_action_binding_label(act)
+		MenuStyle.style_button(rb)
+		var captured_act: String = act
+		rb.pressed.connect(func(): begin_rebind_action(captured_act))
+		cell.add_child(rb)
+		_rebind_btns[act] = rb
+		bind_grid.add_child(cell)
+
+	var stick_note := Label.new()
+	stick_note.text = "Twin-Stick Aiming: Hold [F / RB] Flare or [C / RT] Charge and steer trajectory with Mouse, W/A/S/D, or Gamepad Right Stick."
+	stick_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stick_note.add_theme_font_size_override("font_size", 11)
+	stick_note.add_theme_color_override("font_color", Color(0.80, 0.77, 0.70, 0.80))
+	ctrl_tab.add_child(stick_note)
+
+	_journal_whisper = Label.new()
+	_journal_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_journal_whisper.add_theme_font_size_override("font_size", 11)
+	_journal_whisper.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32, 0.85))
+	_journal_whisper.visible = false
+	vb.add_child(_journal_whisper)
+
+	_archive_label = Label.new()
+	_archive_label.add_theme_font_size_override("font_size", 12)
+	_archive_label.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	vb.add_child(_archive_label)
+
+
+func toggle_journal(force = null) -> void:
+	if not GameState.started or GameState.ended:
+		return
+	var next: bool = (not GameState.journal_open) if force == null else bool(force)
+	if next != GameState.journal_open:
+		AudioEngine.play_sfx("paper")
+		if next and ui.psychosis.get_psychosis_tier() >= 2:
+			AudioEngine.play_sfx("pipe_beckon", -22.0, 0.94)
+	if not next:
+		_listening_action = ""
+	GameState.journal_open = next
+	_journal_overlay.visible = next
+	if next:
+		ui.radio.toggle_radio(false)
+		ui.rubbing.close_mural_rubbing()
+		ui.star_lock.close_star_lock()
+		ui.dialog.close_log()
+		_refresh_journal_content()
+
+
+func _refresh_journal_content() -> void:
+	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
+	var mut_lbls := GameState.get_active_mutator_labels()
+	var mut_tag := (" · " + " + ".join(mut_lbls)) if not mut_lbls.is_empty() else ""
+	_base_journal_head = "FIELD JOURNAL · SEED %s · %s%s" % [GameState.seed_code, d_lbl, mut_tag]
+	_journal_head.text = _base_journal_head
+	var stealth_txt := "LOW ARCH" if GameState.in_low_tunnel else ("CONCEALED" if GameState.hidden_full else ("ALCOVE" if GameState.hidden else "EXPOSED"))
+	var lit_b := 0
+	for b in GameState.beacons:
+		if b["lit"]:
+			lit_b += 1
+	var att_p := 0
+	for p in GameState.survey_pylons:
+		if bool(p["attuned"]):
+			att_p += 1
+	var obj := "Murals: %d / 3" % GameState.murals_decoded.size()
+	if GameState.chapter == 3:
+		obj = "Astral Pylons: %d / 3" % att_p
+	elif GameState.chapter == 2:
+		obj = "Beacons: %d / 3" % lit_b
+	var pick_lbl := "Tempered Ice Pick" if (GameState.has_pickaxe and GameState.pick_tempered) else ("Ice Pick" if GameState.has_pickaxe else "Fists")
+	_status_label.text = "Heat: %d%%    |    Sanity: %d%%    |    Stealth: %s    |    Surface: %s\nInsight: %d%%    |    Echo: %d%%    |    Battery: %d%%    |    Flashbulbs [V]: %d\nFlares: %d / 5    |    Thermite: %d    |    Flasks: %d    |    Charges: %d\nTool: %s    |    %s    |    Severed: %d    |    Clashes: %d" % [
+		roundi(GameState.heat), roundi(GameState.sanity), stealth_txt, GameState.current_surface.to_upper(),
+		roundi(GameState.insight), roundi(GameState.echo), roundi(GameState.battery), GameState.flashbulbs,
+		GameState.flares, GameState.thermite_flares, GameState.flasks, GameState.charges,
+		pick_lbl, obj, GameState.kills, GameState.creature_clashes,
+	]
+	var rom := ["I", "II", "III"]
+	var s_parts: Array[String] = []
+	for i in range(3):
+		var g: String = GameState.known_glyphs[i]
+		s_parts.append("%s: %s" % [rom[i], g if g != "" else "???"])
+	_seals_label.text = "STAR LOCK SEALS:   " + "   ·   ".join(s_parts)
+
+	if _outline_slider and _outline_label:
+		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
+		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
+	_refresh_rebind_buttons()
+
+	for c in _notes_vbox.get_children():
+		c.queue_free()
+
+	# At Tier 2–3 Sanity, inject a subtle phantom entry written "in your own handwriting"
+	var tier := ui.psychosis.get_psychosis_tier()
+	ui.psychosis._phantom_note_present = tier >= 2
+	if ui.psychosis._phantom_note_present:
+		var pp := PanelContainer.new()
+		pp.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BLOOD_BRASS, Color(0.10, 0.04, 0.04, 0.92)))
+		var pvb := VBoxContainer.new()
+		pp.add_child(pvb)
+		var ph := Label.new()
+		ph.text = "UNCATALOGED ENTRY  [HANDWRITING MATCHES YOUR OWN]"
+		ph.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
+		ph.add_theme_font_size_override("font_size", 11)
+		pvb.add_child(ph)
+		var pb := Label.new()
+		var p_idx := GameState.hash_seed(GameState.seed_code) % MenuPsychosis.PHANTOM_NOTES.size()
+		pb.text = MenuPsychosis.PHANTOM_NOTES[p_idx]
+		pb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pb.add_theme_font_size_override("font_size", 12)
+		pb.add_theme_color_override("font_color", Color(0.92, 0.78, 0.74, 0.92))
+		pvb.add_child(pb)
+		_notes_vbox.add_child(pp)
+
+	if GameState.journal_notes.is_empty() and not ui.psychosis._phantom_note_present:
+		var empty := Label.new()
+		empty.text = "No expedition notes or mural transcriptions recorded yet."
+		empty.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66, 0.65))
+		_notes_vbox.add_child(empty)
+	else:
+		for n in GameState.journal_notes:
+			var p := PanelContainer.new()
+			var nkind := String(n["kind"])
+			var bcol := MenuStyle.COL_CYAN if nkind == "mural" else (Color(0.84, 0.88, 0.95) if nkind == "photo" else MenuStyle.COL_BRASS)
+			p.add_theme_stylebox_override("panel", MenuStyle.card_style(bcol, Color(0.06, 0.055, 0.05, 0.9)))
+			var nv := VBoxContainer.new()
+			p.add_child(nv)
+			var nh := Label.new()
+			nh.text = "%s  [%s]" % [n["title"], n["tag"]] if String(n["tag"]) != "" else String(n["title"])
+			nh.add_theme_color_override("font_color", bcol)
+			nh.add_theme_font_size_override("font_size", 12)
+			nv.add_child(nh)
+			var nb := Label.new()
+			nb.text = String(n["text"])
+			nb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			nb.add_theme_font_size_override("font_size", 12)
+			nb.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+			nv.add_child(nb)
+			_notes_vbox.add_child(p)
+
+	var arch := GameState.load_archive()
+	var plates: Array = arch.get("plates", [])
+	if _plates_summary_lbl:
+		_plates_summary_lbl.text = "1931 SILVER-GELATIN ARCHIVE · %d / %d PLATES EXPOSED — Press [V] to fire magnesium flash & stun predators." % [plates.size(), GameState.PLATES_TOTAL]
+	if _plates_vbox:
+		for c in _plates_vbox.get_children():
+			c.queue_free()
+		if plates.is_empty():
+			var p_empty := Label.new()
+			p_empty.text = "No photographic plates exposed yet.\n\nPress [V] with your 1931 Folding Bellows Camera near the Ski-Plane Wreck, Thawed Specimen, Basalt Reliefs, Five-Pointed Gate, Awakened Elder Thing, Shoggoth, Predator Clash, Sea Beacons, or Violet Rim Pylons."
+			p_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			p_empty.add_theme_font_size_override("font_size", 12)
+			p_empty.add_theme_color_override("font_color", Color(0.78, 0.76, 0.70, 0.75))
+			_plates_vbox.add_child(p_empty)
+		else:
+			for i in range(plates.size() - 1, -1, -1):
+				var pd: Dictionary = plates[i]
+				var pcard := PanelContainer.new()
+				pcard.add_theme_stylebox_override("panel", MenuStyle.card_style(Color(0.74, 0.78, 0.84, 0.88), Color(0.055, 0.058, 0.066, 0.96)))
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 14)
+				pcard.add_child(row)
+
+				var art := PhotoPlateArt.new()
+				art.custom_minimum_size = Vector2(132, 82)
+				art.motif = String(pd.get("motif", "mural"))
+				art.plate_id = String(pd.get("id", ""))
+				row.add_child(art)
+
+				var meta_vb := VBoxContainer.new()
+				meta_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				meta_vb.add_theme_constant_override("separation", 4)
+				row.add_child(meta_vb)
+
+				var pt := Label.new()
+				pt.text = "%s   [LOG %s · 1931 GELATIN PLATE]" % [String(pd.get("title", "EXPOSED PLATE")), String(pd.get("seed", GameState.seed_code))]
+				pt.add_theme_font_size_override("font_size", 12)
+				pt.add_theme_color_override("font_color", Color(0.92, 0.95, 0.99))
+				meta_vb.add_child(pt)
+
+				var pc := Label.new()
+				pc.text = String(pd.get("caption", ""))
+				pc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				pc.add_theme_font_size_override("font_size", 12)
+				pc.add_theme_color_override("font_color", Color(0.84, 0.85, 0.82))
+				meta_vb.add_child(pc)
+
+				_plates_vbox.add_child(pcard)
+
+	var best_txt := "%ds" % int(arch["best_sec"]) if int(arch["best_sec"]) > 0 else "—"
+	_archive_label.text = "ARCHIVE · ENDINGS: %d / %d   ·   PLATES: %d / %d   ·   CLEARED: %d   ·   SEVERED: %d   ·   BEST: %s" % [
+		(arch["endings"] as Array).size(), GameState.ENDINGS_TOTAL, plates.size(), GameState.PLATES_TOTAL, int(arch["cleared"]), int(arch["kills"]), best_txt
+	]

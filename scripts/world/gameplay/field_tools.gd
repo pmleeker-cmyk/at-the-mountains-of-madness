@@ -1,0 +1,356 @@
+class_name FieldTools
+extends RefCounted
+## What Dyer carries and uses: the ice pick, the 1931 flash camera and its
+## photographic plates, kerosene flasks, and workbench crafting.
+##
+## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
+
+var game: MainGame
+
+var actors: Actors3D:
+	get:
+		return game.actors
+
+var hud: HudUI:
+	get:
+		return game.hud
+
+var world_builder: WorldBuilder3D:
+	get:
+		return game.world_builder
+
+
+func _init(main_game: MainGame) -> void:
+	game = main_game
+
+
+func _swing_pick() -> void:
+	if GameState.swing_cd > 0.0:
+		return
+	GameState.swing_timer = 0.2
+	GameState.swing_cd = 0.34
+	GameState.player_vx = clampf(GameState.player_vx + float(GameState.player_dir) * 2.6, -9.5, 9.5)
+	AudioEngine.play_sfx("swing")
+	var hit_x := GameState.player_x + float(GameState.player_dir) * 1.65
+	var hit := false
+
+	for i in range(GameState.ice_walls.size() - 1, -1, -1):
+		var w: Dictionary = GameState.ice_walls[i]
+		if absf(float(w["x"]) - hit_x) < 2.2:
+			var wall_dmg := (2.2 if GameState.pick_tempered else 1.0) if GameState.has_pickaxe else 0.35
+			w["hp"] = float(w["hp"]) - wall_dmg
+			hit = true
+			AudioEngine.play_sfx("hit")
+			actors.spawn_debris(float(w["x"]), 1.6, Color(0.56, 0.82, 0.94), 6)
+			if float(w["hp"]) <= 0.0:
+				var wx: float = float(w["x"])
+				GameState.ice_walls.remove_at(i)
+				actors.spawn_debris(wx, 1.8, Color(0.62, 0.88, 0.98), 14)
+				world_builder.refresh_prop_visuals()
+				GameState.float_text_requested.emit(wx, 2.2, "ICE SHATTERED", Color(0.79, 0.93, 0.97))
+			else:
+				GameState.float_text_requested.emit(float(w["x"]), 2.0, "CRACK ([C] BLAST)" if GameState.charges > 0 else "CRACK", Color(0.66, 0.86, 0.91))
+
+	for i in range(actors.tendrils.size() - 1, -1, -1):
+		var t: Dictionary = actors.tendrils[i]
+		if absf(float(t["x"]) - hit_x) < 2.1:
+			t["hp"] = float(t["hp"]) - (2.0 if GameState.has_pickaxe else 1.0)
+			hit = true
+			AudioEngine.play_sfx("hit")
+			if float(t["hp"]) <= 0.0:
+				var tx: float = float(t["x"])
+				(t["node"] as Node3D).queue_free()
+				actors.tendrils.remove_at(i)
+				actors.spawn_debris(tx, 1.0, Color(0.08, 0.05, 0.06), 7)
+				GameState.kills += 1
+				GameState.echo = maxf(0.0, GameState.echo - 6.0)
+				GameState.float_text_requested.emit(tx, 1.8, "SEVERED", Color(0.87, 0.89, 0.87))
+
+	# Sever vertical Shoggoth CATWALK_LASH pseudopod from an elevated catwalk!
+	if (GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0) and absf(GameState.shoggoth_lash_x - hit_x) < 2.45 and GameState.player_y >= 1.45:
+		var lx := GameState.shoggoth_lash_x
+		var ly := GameState.shoggoth_lash_y
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
+		GameState.shoggoth_lash_cd = 6.5
+		GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.8)
+		GameState.shoggoth_state = "STUNNED"
+		GameState.kills += 1
+		AudioEngine.play_sfx("hit")
+		actors.spawn_debris(lx, ly + 0.4, Color(0.08, 0.04, 0.06), 10)
+		GameState.float_text_requested.emit(lx, ly + 1.1, "LASH SEVERED!", Color(0.95, 0.41, 0.33))
+		hit = true
+
+	for i in range(actors.icicles.size() - 1, -1, -1):
+		var ic: Dictionary = actors.icicles[i]
+		if bool(ic["falling"]) and absf(float(ic["x"]) - hit_x) < 2.0 and float(ic["y"]) < 2.8:
+			AudioEngine.play_sfx("hit")
+			actors.spawn_debris(float(ic["x"]), float(ic["y"]), Color(0.72, 0.90, 0.98), 8)
+			GameState.float_text_requested.emit(float(ic["x"]), 2.0, "SHATTER", Color(0.87, 0.89, 0.87))
+			(ic["node"] as Node3D).queue_free()
+			actors.icicles.remove_at(i)
+			hit = true
+
+	if absf(GameState.shoggoth_x - hit_x) < 2.6 and GameState.player_y < 1.85 and GameState.shoggoth_stun <= 0.0:
+		var push := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
+		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.5, 2.5, GameState.world_len - 2.5)
+		GameState.shoggoth_flash = 2.0
+		GameState.shake = 0.5
+		AudioEngine.play_sfx("hit")
+		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "REPELLED", Color(0.95, 0.41, 0.33))
+		hit = true
+
+	if not actors.elder_node.is_empty() and absf(float(actors.elder_node["x"]) - hit_x) < 2.5 and absf(float(actors.elder_node.get("y", 0.0)) - GameState.player_y) < 1.45 and float(actors.elder_node["retreat"]) <= 0.0:
+		actors.elder_node["retreat"] = 3.2
+		actors.elder_node["dir"] = 1 if float(actors.elder_node["x"]) >= GameState.player_x else -1
+		AudioEngine.play_sfx("elder")
+		GameState.float_text_requested.emit(float(actors.elder_node["x"]), GameState.player_y + 2.4, "DRIVEN BACK", Color(0.61, 0.90, 0.93))
+		hit = true
+
+	if hit:
+		GameState.hit_stop = 0.038
+		GameState.shake = maxf(GameState.shake, 0.36)
+		GameState.emit_echo(hit_x, 7.0, 4.8)
+
+
+func trigger_camera_flash() -> Dictionary:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return {"fired": false, "reason": "paused"}
+	if GameState.camera_cd > 0.0:
+		return {"fired": false, "reason": "cooldown"}
+	if GameState.flashbulbs <= 0:
+		GameState.toast_requested.emit("No magnesium flashbulbs left! Craft more at a Workbench.", 2.5)
+		return {"fired": false, "reason": "empty"}
+
+	GameState.flashbulbs -= 1
+	GameState.camera_cd = 1.10
+	GameState.camera_flash_timer = 0.48
+	GameState.shake = maxf(GameState.shake, 0.32)
+	AudioEngine.play_sfx("camera_flash")
+	actors.spawn_camera_flash(GameState.player_x, GameState.player_y, GameState.player_dir)
+	GameState.emit_echo(GameState.player_x, 18.0, 8.6)
+
+	var stunned_shog := false
+	var repelled_elder := false
+	var shog_vis := GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0
+	var dx_shog := GameState.shoggoth_x - GameState.player_x
+	if shog_vis and absf(dx_shog) <= 9.2 and (dx_shog * float(GameState.player_dir) >= -1.8):
+		stunned_shog = true
+		var push := 1.0 if dx_shog >= 0.0 else -1.0
+		GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 2.5 if GameState.escape_active else 3.6)
+		GameState.shoggoth_windup = 0.0
+		GameState.shoggoth_lunging = 0.0
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
+		GameState.shoggoth_state = "STUNNED"
+		GameState.shoggoth_flash = 3.0
+		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.2, 2.5, GameState.world_len - 2.5)
+		AudioEngine.play_tekeli_li("swarm", 0.9, dx_shog)
+		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "FLASH-BLINDED!", Color(0.94, 0.97, 1.0))
+
+	if not actors.elder_node.is_empty():
+		var et := actors.elder_node
+		var dx_et := float(et["x"]) - GameState.player_x
+		if absf(dx_et) <= 9.2 and (dx_et * float(GameState.player_dir) >= -1.8):
+			repelled_elder = true
+			et["retreat"] = maxf(float(et["retreat"]), 4.4)
+			et["dir"] = 1 if dx_et >= 0.0 else -1
+			AudioEngine.play_sfx("elder")
+			GameState.float_text_requested.emit(float(et["x"]), float(et.get("y", 0.0)) + 2.4, "FLASH-REPELLED", Color(0.86, 0.96, 1.0))
+
+	var subj := _identify_photo_subject(shog_vis)
+	var plate_id := ""
+	var new_plate := false
+	if not subj.is_empty():
+		plate_id = String(subj["id"])
+		var p_title := String(subj["title"])
+		var p_motif := String(subj["motif"])
+		var p_caption := String(subj["caption"])
+		var p_gain := float(subj["insight"])
+		new_plate = GameState.record_photo_plate(plate_id, p_title, p_motif, p_caption)
+		if new_plate:
+			GameState.insight = minf(100.0, GameState.insight + p_gain)
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.45, "PLATE EXPOSED! +%d INS" % roundi(p_gain), Color(0.94, 0.97, 1.0))
+			GameState.toast_requested.emit("EXPOSED PLATE: %s (+%d Insight — view in Journal [TAB])" % [p_title, roundi(p_gain)], 3.4)
+		else:
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.35, "PLATE ON FILE", Color(0.75, 0.84, 0.90))
+
+	hud.refresh()
+	return {
+		"fired": true,
+		"stunned_shoggoth": stunned_shog,
+		"repelled_elder": repelled_elder,
+		"plate_id": plate_id,
+		"new_plate": new_plate,
+	}
+
+
+func _identify_photo_subject(shog_vis: bool) -> Dictionary:
+	var dir_f := float(GameState.player_dir)
+	var shog_in_frame := shog_vis and absf(GameState.shoggoth_x - GameState.player_x) <= 9.5 and ((GameState.shoggoth_x - GameState.player_x) * dir_f >= -1.8)
+	var et_in_frame := false
+	if not actors.elder_node.is_empty():
+		var edx := float(actors.elder_node["x"]) - GameState.player_x
+		et_in_frame = absf(edx) <= 9.5 and (edx * dir_f >= -1.8)
+
+	if shog_in_frame and et_in_frame:
+		return {
+			"id": "plate_clash",
+			"title": "THE ANCIENT REBELLION",
+			"motif": "clash",
+			"insight": 20.0,
+			"caption": "Silver-gelatin flash plate capturing a winged Old One clashing mid-vault with a surging mass of crimson-eyed Shoggoth protoplasm.",
+		}
+	if shog_in_frame:
+		return {
+			"id": "plate_shoggoth",
+			"title": "PROTOPLASMIC HORROR",
+			"motif": "shoggoth",
+			"insight": 16.0,
+			"caption": "High-contrast magnesium exposure freezing a fifteen-foot wall of iridescent black slime studded with tracking eyes.",
+		}
+	if et_in_frame:
+		return {
+			"id": "plate_elder",
+			"title": "AWAKENED OLD ONE",
+			"motif": "elder",
+			"insight": 16.0,
+			"caption": "Five membranous wings spread across the cyclopean vault—living proof that Lake's forty-million-year specimens were only dormant.",
+		}
+	if GameState.chapter == 3:
+		for p in GameState.survey_pylons:
+			var pdx := float(p["x"]) - GameState.player_x
+			if absf(pdx) <= 8.5 and (pdx * dir_f >= -2.0):
+				return {
+					"id": "plate_violet_rim",
+					"title": "THE VIOLET MIRAGE",
+					"motif": "rim",
+					"insight": 18.0,
+					"caption": "Beyond the shattered Astral Survey Pylon rise monolithic black pinnacles split by forks of non-Euclidean violet lightning.",
+				}
+
+	var best_h: Dictionary = {}
+	var best_d := 8.2
+	for h in GameState.hotspots:
+		var hdx := float(h["x"]) - GameState.player_x
+		if absf(hdx) < best_d and (hdx * dir_f >= -1.5):
+			var k: String = String(h.get("kind", ""))
+			if k in ["specimen", "mural", "gate", "beacon", "elder_tablet"]:
+				best_d = absf(hdx)
+				best_h = h
+	if not best_h.is_empty():
+		var hk: String = String(best_h["kind"])
+		match hk:
+			"specimen":
+				return {
+					"id": "plate_specimen",
+					"title": "SPECIMEN NO. 4 TARP",
+					"motif": "specimen",
+					"insight": 14.0,
+					"caption": "Radiate crinoid barrel torso resting on glacial ice at Lake's forward excavation site.",
+				}
+			"mural":
+				return {
+					"id": "plate_mural",
+					"title": "CYCLOPEAN STAR-RELIEF",
+					"motif": "mural",
+					"insight": 14.0,
+					"caption": "Raking magnesium flash reveals deep five-pointed bas-reliefs chronicling the rise and fall of the polar metropolis.",
+				}
+			"gate":
+				return {
+					"id": "plate_gate",
+					"title": "FIVE-POINTED BASALT VALVE",
+					"motif": "gate",
+					"insight": 14.0,
+					"caption": "Concentric stone star-rings sealing the abyssal descent beneath the fifty-million-year citadel.",
+				}
+			"beacon":
+				return {
+					"id": "plate_beacon",
+					"title": "SUBTERRANEAN SEA BEACON",
+					"motif": "beacon",
+					"insight": 15.0,
+					"caption": "Bipyramidal phosphorescent crystal obelisk standing watch along the warm sunless ocean.",
+				}
+			"elder_tablet":
+				return {
+					"id": "plate_tablet",
+					"title": "UPPER VAULT STAR-CHART",
+					"motif": "mural",
+					"insight": 15.0,
+					"caption": "Inverted celestial cartography recovered from an elevated five-sided gallery.",
+				}
+
+	if GameState.chapter == 1 and GameState.player_x < 15.5:
+		return {
+			"id": "plate_ski_plane",
+			"title": "WRECKED 1931 SKI-PLANE",
+			"motif": "plane",
+			"insight": 12.0,
+			"caption": "Ice-sheared fuselage at Lake's Camp silhouetted against the distant cyclopean Elder skyline.",
+		}
+	return {}
+
+
+func craft_workbench_item(recipe: String) -> bool:
+	match recipe:
+		"thermite":
+			if GameState.flares < 1 or GameState.flasks < 1 or GameState.thermite_flares >= 4:
+				GameState.toast_requested.emit("Requires 1 Flare + 1 Kerosene Flask (max 4 Thermite).", 2.4)
+				return false
+			GameState.flares -= 1
+			GameState.flasks -= 1
+			GameState.thermite_flares += 1
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+1 THERMITE FLARE [F]", Color(0.68, 0.95, 1.0))
+			hud.refresh()
+			return true
+		"flashbulbs":
+			if GameState.battery < 20.0 or GameState.flashbulbs >= 8:
+				GameState.toast_requested.emit("Requires at least 20% Battery (max 8 Flashbulbs).", 2.4)
+				return false
+			GameState.battery = maxf(5.0, GameState.battery - 15.0)
+			GameState.flashbulbs = mini(8, GameState.flashbulbs + 2)
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+2 FLASHBULBS [V]", Color(0.94, 0.97, 1.0))
+			hud.refresh()
+			return true
+		"charge":
+			if GameState.flares < 1 or GameState.flasks < 1:
+				GameState.toast_requested.emit("Requires 1 Flare + 1 Kerosene Flask.", 2.4)
+				return false
+			GameState.flares -= 1
+			GameState.flasks -= 1
+			GameState.charges += 1
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+1 BLASTING CHARGE [C]", Color(1.0, 0.60, 0.41))
+			hud.refresh()
+			return true
+		"temper_pick":
+			if not GameState.has_pickaxe or GameState.pick_tempered or GameState.flasks < 1:
+				GameState.toast_requested.emit("Requires Ice Pick & 1 Kerosene Flask.", 2.4)
+				return false
+			GameState.flasks -= 1
+			GameState.pick_tempered = true
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.35, "ICE PICK TEMPERED! (2X BREACH)", Color(0.95, 0.78, 0.36))
+			hud.refresh()
+			return true
+	return false
+
+
+func _use_flask() -> void:
+	if GameState.flasks <= 0:
+		GameState.toast_requested.emit("No kerosene flasks left!", 2.0)
+		return
+	GameState.flasks -= 1
+	GameState.heat = minf(100.0, GameState.heat + 45.0)
+	GameState.battery = minf(100.0, GameState.battery + 50.0)
+	AudioEngine.play_sfx("flask")
+	GameState.float_text_requested.emit(GameState.player_x, 2.3, "+45 HEAT · +50% BAT", Color(0.95, 0.72, 0.36))
+	hud.refresh()
