@@ -782,3 +782,75 @@ func _run_regressions(main: MainGame) -> void:
 	_assert(left_lbl.contains("J") and left_lbl.contains("LEFT"), "Rebinding Move Left keeps the arrow key as a secondary binding")
 	_assert(GameState.find_key_conflict("camera_snap", KEY_J) == "Move Left" and GameState.find_key_conflict("move_left", KEY_J) == "", "Key already bound to another action is reported as a conflict")
 	GameState.reset_default_keybinds()
+
+	# R8. Every GameState variable is either saved or deliberately exempt
+	var unclassified := GameState.get_unclassified_save_fields()
+	_assert(unclassified.is_empty(), "Every GameState variable is listed as saved or as exempt from saving (problems: %s)" % ", ".join(unclassified))
+
+	# R9. Every saved field survives a save & resume, whatever its type
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	var overrides := {
+		"player_dir": -1,
+		"escape_mode": "seal",
+		"known_glyphs": ["WAVE", "EYE", "STAR"],
+		"visited_zones": {3: true, 5: true},
+	}
+	var expected: Dictionary = {}
+	for field in GameState.RUN_SAVE_FIELDS.keys():
+		var spec: Dictionary = GameState.RUN_SAVE_FIELDS[field]
+		var cur = GameState.get(field)
+		var val = cur
+		if overrides.has(field):
+			val = overrides[field]
+		else:
+			match typeof(cur):
+				TYPE_FLOAT:
+					val = lerpf(float(spec["min"]), float(spec["max"]), 0.37) if spec.has("min") and spec.has("max") else float(cur) + 1.37
+				TYPE_INT:
+					val = int(cur) + 1
+					if spec.has("max"):
+						val = mini(val, int(spec["max"]))
+				TYPE_BOOL:
+					val = not bool(cur)
+				TYPE_DICTIONARY:
+					val = (cur as Dictionary).duplicate(true)
+					if bool(spec.get("fixed_keys", false)):
+						val[val.keys()[0]] = not bool(val[val.keys()[0]])
+					else:
+						val["probe_key"] = true
+				TYPE_ARRAY:
+					val = (cur as Array).duplicate(true)
+					val.append({"id": "probe_note", "kind": "note", "title": "PROBE", "tag": "t", "text": "x"})
+		GameState.set(field, val)
+		expected[field] = GameState.get(field)
+		if typeof(expected[field]) == TYPE_DICTIONARY or typeof(expected[field]) == TYPE_ARRAY:
+			expected[field] = expected[field].duplicate(true)
+	GameState.ice_walls.clear()
+	var rt_saved := GameState.save_run("Round Trip")
+	GameState.build_expedition("00N-000", "standard")
+	main.rebuild_all()
+	var rt_loaded := GameState.load_saved_run()
+	var lost: Array[String] = []
+	for field in expected.keys():
+		var got = GameState.get(field)
+		var same: bool = is_equal_approx(float(got), float(expected[field])) if typeof(got) == TYPE_FLOAT else (typeof(got) == typeof(expected[field]) and got == expected[field])
+		if not same:
+			lost.append("%s (saved %s, got %s)" % [field, str(expected[field]), str(got)])
+	_assert(rt_saved and rt_loaded and lost.is_empty(), "All %d saved fields survive save & resume unchanged (lost: %s)" % [expected.size(), ", ".join(lost)])
+
+	# R10. Out-of-range and wrong-type values in a save file are limited or ignored, not loaded
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_run_path))
+	raw["heat"] = 9999.0
+	raw["flares"] = 42
+	raw["player_x"] = 100000.0
+	raw["sanity"] = "broken"
+	raw["journal_notes"] = 7
+	raw["murals_decoded"] = []
+	var raw_f := FileAccess.open(GameState.save_run_path, FileAccess.WRITE)
+	raw_f.store_string(JSON.stringify(raw))
+	raw_f.close()
+	var dmg_loaded := GameState.load_saved_run()
+	_assert(dmg_loaded and GameState.heat == 100.0 and GameState.flares == 5 and GameState.player_x <= GameState.world_len - 1.5 and GameState.sanity == 100.0 and typeof(GameState.journal_notes) == TYPE_ARRAY and typeof(GameState.murals_decoded) == TYPE_DICTIONARY, "Damaged save values are clamped to their limits or skipped")
+	GameState.clear_saved_run()
