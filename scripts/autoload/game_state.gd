@@ -1,0 +1,642 @@
+extends Node
+
+signal state_changed
+signal toast_requested(msg: String, duration: float)
+signal danforth_spoke(msg: String, duration: float)
+signal float_text_requested(world_x: float, world_y: float, text: String, color: Color)
+signal log_requested(title: String, body: String, tag: String, choices: Array)
+signal ending_triggered(kind: String, title: String, body: String)
+signal chapter_entered(chapter_num: int)
+signal echo_emitted(world_x: float, radius: float)
+signal blast_detonated(world_x: float)
+
+const VERSION := "3.0.0"
+const ZONE_LEN := 16.0
+const ENDINGS_TOTAL := 5
+
+const DIFFICULTIES := {
+	"standard": {
+		"key": "standard",
+		"label": "Expedition",
+		"heat_drain": 1.0,
+		"damage_mul": 1.0,
+		"shog_speed_mul": 1.0,
+		"start_flares": 3,
+		"battery_drain": 1.0,
+	},
+	"hard": {
+		"key": "hard",
+		"label": "Polar Gale",
+		"heat_drain": 1.38,
+		"damage_mul": 1.35,
+		"shog_speed_mul": 1.22,
+		"start_flares": 2,
+		"battery_drain": 1.25,
+	},
+}
+
+const SEAL_GLYPHS := ["STAR", "EYE", "WAVE", "WING", "SPIRE"]
+
+const MURAL_POOL := [
+	{"title": "ARRIVAL FROM THE STARS", "text": "Winged star-headed beings descending from outer void onto a boiling Earth, raising vast five-pointed cities before humanity existed."},
+	{"title": "CREATION OF THE SHOGGOTHS", "text": "Viscous black masses shaped by hypnotic musical piping to haul cyclopean basalt blocks from the polar ocean."},
+	{"title": "THE GREAT REBELLION", "text": "Carvings show servant protoplasm imitating the masters' five-voiced piping—surging upward in a riot of crimson eyes."},
+	{"title": "THE FINAL WARNING", "text": "A tidal wave of black eyes sweeping a spiral stair beneath a five-pointed star seal meant never to be opened."},
+	{"title": "WAR WITH THE STAR-SPAWN", "text": "Colossal winged Elder Things battling strange octopus-headed titans from across the cosmos amid volcanic steam."},
+	{"title": "THE SUBTERRANEAN SEA", "text": "Far below the black masonry lies a warm, phosphorescent ocean teeming with blind albino life and ancient beacons."},
+	{"title": "THE FALL OF THE POLAR CITIES", "text": "As ice crept south across millennia, the Old Ones retreated downward, sealing great basalt valves behind their retreating lamps."},
+	{"title": "CARTOGRAPHY OF MADNESS", "text": "Star-charts carved in inverted relief point toward a mountain range even higher and blacker beyond the western mirage."},
+]
+
+const HALL_ARCHETYPES := [
+	{"key": "gallery", "name": "COLLAPSED GALLERY", "tint": Color(0.14, 0.17, 0.22), "icicle_mul": 0.72, "heat_mul": 1.0, "danforth": "Watch the ceiling—frost fractures everywhere."},
+	{"key": "specimen", "name": "SPECIMEN CHAMBER", "tint": Color(0.12, 0.34, 0.38), "icicle_mul": 1.1, "heat_mul": 1.0, "danforth": "Those stone tables... they dissected something here."},
+	{"key": "fissure", "name": "FLOODED FISSURE", "tint": Color(0.10, 0.24, 0.36), "icicle_mul": 1.0, "heat_mul": 1.35, "danforth": "Hear the drip? Black water right under the slabs."},
+	{"key": "vault", "name": "BASALT VAULT", "tint": Color(0.24, 0.13, 0.16), "icicle_mul": 1.2, "heat_mul": 0.92, "danforth": "Five-sided masonry... older than the ice itself."},
+]
+
+const LAKE_LOGS := [
+	"LAKE'S NOTE (1/4): \"The dogs bolted at 3 a.m. Not a wolf sound—more like a five-note flute coming straight out of the basalt.\"",
+	"LAKE'S NOTE (2/4): \"Specimen 4 shows no circulatory failure—its tissues appear freshly thawed after forty million years.\"",
+	"LAKE'S NOTE (3/4): \"Gedney found footprints leading DOWN from the camp tarp. Broad, webbed, and still warm in the slush.\"",
+	"LAKE'S NOTE (4/4): \"If you read this, do NOT unseal the star-door. Flares blind the black things only for seconds.\"",
+]
+
+const SETTINGS_PATH := "user://settings.cfg"
+const ARCHIVE_PATH := "user://archive.json"
+
+# Persistent settings
+var volume: float = 0.8
+var muted: bool = false
+var difficulty: String = "standard"
+
+# Expedition & world layout
+var seed_code: String = "81S-492"
+var started: bool = false
+var ended: bool = false
+var chapter: int = 1
+var chapter_transition_timer: float = 0.0
+var run_start_msec: int = 0
+
+var world_len: float = 144.0
+var ruins_start_x: float = 64.0
+var gate_x: float = 138.0
+var stove_x: float = 4.6
+
+var zones: Array = []
+var hotspots: Array = []
+var alcoves: Array = []
+var ice_walls: Array = []
+var secret_walls: Array = []
+var beacons: Array = []
+
+var radio_freqs := {"ship": 94.2, "lake": 99.8, "abyss": 104.6}
+var radio_used := {"ship": false, "lake": false, "abyss": false}
+var sonar_ping_timer: float = 0.0
+
+# Player & companion state
+var player_x: float = 6.2
+var player_dir: int = 1
+var sneaking: bool = false
+var hidden: bool = false
+var hidden_full: bool = false
+var unseen_cd: float = 0.0
+var stealth_evades: int = 0
+var dash_timer: float = 0.0
+var dash_cd: float = 0.0
+var dash_dir: int = 1
+var swing_timer: float = 0.0
+var swing_cd: float = 0.0
+var throw_timer: float = 0.0
+var hurt_timer: float = 0.0
+var invuln: float = 0.0
+var hit_stop: float = 0.0
+var shake: float = 0.0
+var hit_flash: float = 0.0
+var kills: int = 0
+
+var danforth_x: float = 3.6
+var danforth_dir: int = 1
+var danforth_morale: float = 100.0
+var danforth_panicked: bool = false
+var danforth_callout_cd: float = 0.0
+
+# Survival stats & inventory
+var heat: float = 100.0
+var sanity: float = 100.0
+var insight: float = 0.0
+var echo: float = 0.0
+var battery: float = 100.0
+var lamp_on: bool = true
+var flares: int = 3
+var flasks: int = 0
+var charges: int = 0
+var has_pickaxe: bool = false
+var has_specimen_notes: bool = false
+
+var murals_decoded: Dictionary = {}
+var crates_looted: Dictionary = {}
+var spotted_caches: Dictionary = {}
+var visited_zones: Dictionary = {}
+var logs_read: int = 0
+var journal_notes: Array = []
+
+var gate_code: Array = ["STAR", "EYE", "WING"]
+var known_glyphs: Array = ["", "", ""]
+var gate_input: Array = []
+var gate_unlocked: bool = false
+
+# Climax & threats
+var shoggoth_x: float = 132.0
+var shoggoth_stun: float = 0.0
+var shoggoth_flash: float = 0.0
+var shoggoth_lunge_cd: float = 6.5
+var shoggoth_lunging: float = 0.0
+var shoggoth_patrol_dir: int = -1
+
+var escape_active: bool = false
+var escape_mode: String = ""
+var gate_open_timer: float = 0.0
+var gate_opened: bool = false
+
+var piping_pulse: float = 0.0
+var piping_origin_x: float = 120.0
+
+# Menu / Pause state
+var dialogue_open: bool = false
+var radio_open: bool = false
+var journal_open: bool = false
+
+
+func _ready() -> void:
+	load_settings()
+	seed_code = random_seed_code()
+	build_expedition(seed_code, difficulty)
+
+
+func get_difficulty() -> Dictionary:
+	return DIFFICULTIES.get(difficulty, DIFFICULTIES["standard"])
+
+
+func is_menu_paused() -> bool:
+	return dialogue_open or radio_open or journal_open or chapter_transition_timer > 0.0
+
+
+static func normalize_seed(raw: String) -> String:
+	var out := ""
+	var up := raw.to_upper()
+	for i in range(up.length()):
+		var ch := up.substr(i, 1)
+		var code := ch.unicode_at(0)
+		if (code >= 65 and code <= 90) or (code >= 48 and code <= 57) or ch == "-":
+			out += ch
+			if out.length() >= 12:
+				break
+	if out.length() < 2:
+		return random_seed_code()
+	return out
+
+
+static func random_seed_code() -> String:
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	return "%dS-%d" % [78 + r.randi_range(0, 10), 100 + r.randi_range(0, 899)]
+
+
+static func hash_seed(s: String) -> int:
+	var h: int = 2166136261
+	for i in range(s.length()):
+		h = ((h ^ s.unicode_at(i)) * 16777619) & 0x7FFFFFFF
+	return h
+
+
+func make_rng(s: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash_seed(s)
+	return rng
+
+
+func add_journal_note(note_id: String, kind: String, title: String, tag: String, body: String) -> void:
+	for n in journal_notes:
+		if n["id"] == note_id:
+			return
+	journal_notes.push_front({
+		"id": note_id,
+		"kind": kind,
+		"title": title,
+		"tag": tag,
+		"text": body,
+	})
+
+
+func get_current_zone() -> Dictionary:
+	for z in zones:
+		if player_x >= z["x0"] and player_x < z["x1"]:
+			return z
+	return zones[0] if zones.size() > 0 else {}
+
+
+func get_nearest_hotspot(max_dist: float = 2.8) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := max_dist
+	for h in hotspots:
+		var kind: String = h.get("kind", "")
+		if (kind == "flask" or kind == "charge") and crates_looted.has(h["id"]):
+			continue
+		if kind == "beacon":
+			var b_idx: int = h["beacon_idx"]
+			if b_idx >= 0 and b_idx < beacons.size() and beacons[b_idx]["lit"]:
+				continue
+		var d: float = absf(player_x - float(h["x"]))
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
+
+
+func _shuffle_array(arr: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
+func build_expedition(raw_seed: String, diff_key: String = "") -> void:
+	if diff_key != "" and DIFFICULTIES.has(diff_key):
+		difficulty = diff_key
+		save_settings()
+	seed_code = normalize_seed(raw_seed)
+	var diff := get_difficulty()
+	var rng := make_rng(seed_code)
+
+	radio_freqs = {
+		"ship": snappedf(90.2 + rng.randf() * 4.6, 0.2),
+		"lake": snappedf(96.4 + rng.randf() * 4.6, 0.2),
+		"abyss": snappedf(102.4 + rng.randf() * 4.8, 0.2),
+	}
+	radio_used = {"ship": false, "lake": false, "abyss": false}
+	sonar_ping_timer = 0.0
+
+	var middle := ["ridge", "wreck", "specimen", "mural", "mural", "anomaly", "mural"]
+	_shuffle_array(middle, rng)
+	var w_idx := middle.find("wreck")
+	if w_idx > 2:
+		var tmp = middle[1]
+		middle[1] = middle[w_idx]
+		middle[w_idx] = tmp
+
+	var outdoor := []
+	var indoor := []
+	for t in middle:
+		if t in ["ridge", "wreck", "specimen"]:
+			outdoor.append(t)
+		else:
+			indoor.append(t)
+	var zone_types := ["camp"]
+	zone_types.append_array(outdoor)
+	zone_types.append_array(indoor)
+	zone_types.append("gate")
+
+	zones.clear()
+	hotspots.clear()
+	alcoves.clear()
+	ice_walls.clear()
+	secret_walls.clear()
+	beacons.clear()
+	ruins_start_x = -1.0
+
+	var lore_deck := MURAL_POOL.duplicate()
+	_shuffle_array(lore_deck, rng)
+	var glyph_deck := SEAL_GLYPHS.duplicate()
+	_shuffle_array(glyph_deck, rng)
+	gate_code = glyph_deck.slice(0, 3)
+
+	var arch_deck := HALL_ARCHETYPES.duplicate()
+	_shuffle_array(arch_deck, rng)
+
+	var x := 0.0
+	var mural_count := 0
+	var indoor_idx := 0
+	for idx in range(zone_types.size()):
+		var ztype: String = zone_types[idx]
+		var is_indoor := ztype in ["mural", "anomaly", "gate"]
+		if is_indoor and ruins_start_x < 0.0:
+			ruins_start_x = x
+		var z := {
+			"index": idx,
+			"type": ztype,
+			"x0": x,
+			"x1": x + ZONE_LEN,
+			"indoor": is_indoor,
+			"label": ztype.to_upper(),
+			"archetype": {},
+		}
+		var cx := x + ZONE_LEN * 0.5
+
+		if is_indoor and ztype != "gate":
+			alcoves.append({"x": x + 3.2, "w": 2.8})
+			if indoor_idx == 0:
+				hotspots.append({"id": "pickup_charge", "kind": "charge", "label": "Blasting Charge", "x": x + 13.0})
+			elif indoor_idx == 1:
+				hotspots.append({"id": "pickup_flask", "kind": "flask", "label": "Kerosene Flask", "x": x + 6.0})
+			indoor_idx += 1
+
+		match ztype:
+			"camp":
+				z["label"] = "LAKE'S CAMP"
+				stove_x = x + 4.6
+				hotspots.append({"id": "stove", "kind": "stove", "label": "Camp Stove & Tent", "x": stove_x})
+				hotspots.append({"id": "crate_camp", "kind": "crate", "label": "Supply Crate", "x": x + 11.2})
+			"ridge":
+				z["label"] = "GLACIAL RIDGE"
+				hotspots.append({"id": "crate_ridge", "kind": "crate", "label": "Frozen Cache", "x": cx + (rng.randf() - 0.5) * 3.8})
+			"wreck":
+				z["label"] = "WRECKED SLED"
+				hotspots.append({"id": "sled", "kind": "sled", "label": "Wrecked Sled (Ice Pick)", "x": cx})
+			"specimen":
+				z["label"] = "SPECIMEN TARP"
+				hotspots.append({"id": "specimen", "kind": "specimen", "label": "Elder Thing Specimen", "x": cx})
+			"anomaly":
+				z["label"] = "MAGNETIC ANOMALY"
+				hotspots.append({"id": "crate_anom", "kind": "crate", "label": "Dropped Pack", "x": cx})
+			"mural":
+				mural_count += 1
+				var arch: Dictionary = arch_deck[(mural_count - 1) % arch_deck.size()]
+				z["archetype"] = arch
+				z["label"] = "%s · %d" % [arch["name"], mural_count]
+				var lore: Dictionary = lore_deck[(mural_count - 1) % lore_deck.size()]
+				var glyph: String = gate_code[(mural_count - 1) % 3]
+				hotspots.append({
+					"id": "mural_%d" % mural_count,
+					"kind": "mural",
+					"mural_idx": (mural_count - 1) % 3,
+					"glyph": glyph,
+					"label": "Mural %d: %s" % [mural_count, lore["title"]],
+					"lore": lore,
+					"x": cx,
+				})
+			"gate":
+				z["label"] = "OBSIDIAN GATE"
+				gate_x = x + 11.2
+				hotspots.append({"id": "gate", "kind": "gate", "label": "Five-Pointed Gate", "x": gate_x})
+
+		zones.append(z)
+		x += ZONE_LEN
+
+	world_len = x
+	if ruins_start_x < 0.0:
+		ruins_start_x = ZONE_LEN * 4.0
+
+	ice_walls.append({"x": ruins_start_x + ZONE_LEN * 1.72, "hp": 4.0, "max_hp": 4.0, "hit_timer": 0.0})
+	secret_walls.append({"x": ruins_start_x + ZONE_LEN * 0.86, "cracked": true, "looted": false})
+
+	ended = false
+	chapter = 1
+	chapter_transition_timer = 0.0
+	player_x = 6.2
+	player_dir = 1
+	danforth_x = 3.6
+	danforth_dir = 1
+	danforth_morale = 100.0
+	danforth_panicked = false
+	danforth_callout_cd = 0.0
+	sneaking = false
+	hidden = false
+	hidden_full = false
+	unseen_cd = 0.0
+	stealth_evades = 0
+	dash_timer = 0.0
+	dash_cd = 0.0
+	swing_timer = 0.0
+	swing_cd = 0.0
+	throw_timer = 0.0
+	hurt_timer = 0.0
+	invuln = 0.0
+	hit_stop = 0.0
+	shake = 0.0
+	hit_flash = 0.0
+	kills = 0
+
+	heat = 100.0
+	sanity = 100.0
+	insight = 0.0
+	echo = 0.0
+	battery = 100.0
+	lamp_on = true
+	flares = int(diff["start_flares"])
+	flasks = 0
+	charges = 0
+	has_pickaxe = false
+	has_specimen_notes = false
+
+	murals_decoded.clear()
+	crates_looted.clear()
+	spotted_caches.clear()
+	visited_zones.clear()
+	logs_read = 0
+	journal_notes.clear()
+	known_glyphs = ["", "", ""]
+	gate_input.clear()
+	gate_unlocked = false
+
+	shoggoth_x = gate_x - 6.5
+	shoggoth_stun = 0.0
+	shoggoth_flash = 0.0
+	shoggoth_lunge_cd = 6.0
+	shoggoth_lunging = 0.0
+	shoggoth_patrol_dir = -1
+	escape_active = false
+	escape_mode = ""
+	gate_open_timer = 0.0
+	gate_opened = false
+	piping_pulse = 0.0
+	dialogue_open = false
+	radio_open = false
+	journal_open = false
+	run_start_msec = Time.get_ticks_msec()
+
+	state_changed.emit()
+
+
+func enter_subterranean_sea() -> void:
+	chapter = 2
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{"index": 0, "type": "sea", "x0": 0.0, "x1": ZONE_LEN, "indoor": true, "label": "SUBTERRANEAN SHORE", "archetype": {}},
+		{"index": 1, "type": "sea", "x0": ZONE_LEN, "x1": ZONE_LEN * 2.0, "indoor": true, "label": "PHOSPHORESCENT CAUSEWAY", "archetype": {}},
+		{"index": 2, "type": "sea", "x0": ZONE_LEN * 2.0, "x1": ZONE_LEN * 3.0, "indoor": true, "label": "DROWNED ARCHWAY", "archetype": {}},
+		{"index": 3, "type": "sea", "x0": ZONE_LEN * 3.0, "x1": ZONE_LEN * 4.0, "indoor": true, "label": "ABYSSAL PIER", "archetype": {}},
+	]
+	world_len = ZONE_LEN * 4.0
+	ruins_start_x = 0.0
+	gate_x = world_len - 2.4
+
+	alcoves = [
+		{"x": ZONE_LEN + 3.6, "w": 2.8},
+		{"x": ZONE_LEN * 2.0 + 11.0, "w": 2.8},
+	]
+	ice_walls.clear()
+	secret_walls.clear()
+	beacons = [
+		{"x": ZONE_LEN + 11.6, "lit": false},
+		{"x": ZONE_LEN * 2.0 + 6.6, "lit": false},
+		{"x": ZONE_LEN * 3.0 + 12.0, "lit": false},
+	]
+	hotspots = [
+		{"id": "crate_sea", "kind": "crate", "label": "Miskatonic Drop Kit", "x": 9.2},
+		{"id": "pickup_sea_flask", "kind": "flask", "label": "Kerosene Flask", "x": ZONE_LEN * 2.0 + 2.6},
+	]
+	for i in range(beacons.size()):
+		hotspots.append({
+			"id": "beacon_%d" % i,
+			"kind": "beacon",
+			"beacon_idx": i,
+			"label": "Light Elder Beacon %d" % (i + 1),
+			"x": beacons[i]["x"],
+		})
+
+	player_x = 4.0
+	player_dir = 1
+	danforth_x = 1.8
+	danforth_dir = 1
+	shoggoth_x = world_len - 6.0
+	shoggoth_stun = 3.2
+	shoggoth_lunge_cd = 6.5
+	shoggoth_lunging = 0.0
+	echo = minf(echo, 35.0)
+	heat = maxf(heat, 72.0)
+	sanity = maxf(sanity, 58.0)
+	battery = maxf(battery, 50.0)
+	flares = maxi(flares, 2)
+
+	add_journal_note(
+		"chapter_2_sea",
+		"mural",
+		"CHAPTER II · THE SUBTERRANEAN SEA",
+		"Act II",
+		"Beyond the Five-Pointed Gate lies a vast subterranean ocean warmed by volcanic vents. Three unlit Elder Beacons line the pier—igniting all three may drive the Shoggoth back into the abyss."
+	)
+	chapter_entered.emit(2)
+	state_changed.emit()
+
+
+func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
+	echo = minf(100.0, echo + amount)
+	echo_emitted.emit(wx, radius)
+	if echo >= 78.0 and (chapter == 2 or player_x > ruins_start_x - 6.0):
+		shoggoth_flash = 2.0
+		AudioEngine.play_tekeli_li("swarm" if echo >= 90.0 else "mimic", 1.0, shoggoth_x - player_x)
+	state_changed.emit()
+
+
+func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
+	if invuln > 0.0 or ended or chapter_transition_timer > 0.0:
+		return
+	var dmg_mul: float = get_difficulty()["damage_mul"]
+	invuln = 0.95
+	hurt_timer = 0.38
+	shake = maxf(shake, 0.75)
+	hit_flash = 0.55
+	heat = maxf(0.0, heat - h_loss * dmg_mul)
+	sanity = maxf(0.0, sanity - s_loss * dmg_mul)
+	danforth_morale = maxf(0.0, danforth_morale - 12.0 * dmg_mul)
+	AudioEngine.play_sfx("damage")
+	float_text_requested.emit(player_x, 2.2, msg, Color(0.95, 0.41, 0.33))
+	state_changed.emit()
+	if heat <= 0.0:
+		trigger_ending("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.")
+	elif sanity <= 0.0:
+		trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
+
+
+func start_climax(mode: String) -> void:
+	escape_active = true
+	escape_mode = mode
+	shoggoth_stun = 0.0
+	shoggoth_flash = 4.0
+	shake = 0.95
+	echo = 100.0
+	AudioEngine.play_tekeli_li("swarm", 1.15, shoggoth_x - player_x)
+	if mode == "seal":
+		ice_walls.clear()
+		shoggoth_x = minf(world_len - 2.5, gate_x + 1.5)
+		player_dir = -1
+		danforth_spoke.emit("RUN, DYER! BACK TO CAMP!", 3.2)
+		toast_requested.emit("THE HALL IS COLLAPSING — FLEE BACK TO LAKE'S CAMP!", 4.0)
+	else:
+		gate_open_timer = 11.0
+		gate_opened = false
+		shoggoth_x = maxf(ruins_start_x + 2.5, gate_x - 14.0)
+		danforth_spoke.emit("HOLD IT BACK UNTIL THE SEAL TURNS!", 3.2)
+		toast_requested.emit("FIVE-POINTED GATE UNSEALING — SURVIVE UNTIL IT OPENS!", 4.0)
+	state_changed.emit()
+
+
+func trigger_ending(kind: String, title: String, body: String) -> void:
+	if ended:
+		return
+	ended = true
+	escape_active = false
+	chapter_transition_timer = 0.0
+	dialogue_open = false
+	radio_open = false
+	journal_open = false
+	record_ending(kind)
+	ending_triggered.emit(kind, title, body)
+	state_changed.emit()
+
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) == OK:
+		volume = clampf(float(cfg.get_value("audio", "volume", 0.8)), 0.0, 1.0)
+		muted = bool(cfg.get_value("audio", "muted", false))
+		var d := String(cfg.get_value("game", "difficulty", "standard"))
+		if DIFFICULTIES.has(d):
+			difficulty = d
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "volume", volume)
+	cfg.set_value("audio", "muted", muted)
+	cfg.set_value("game", "difficulty", difficulty)
+	cfg.save(SETTINGS_PATH)
+
+
+func load_archive() -> Dictionary:
+	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1}
+	if not FileAccess.file_exists(ARCHIVE_PATH):
+		return fallback
+	var txt := FileAccess.get_file_as_string(ARCHIVE_PATH)
+	var parsed = JSON.parse_string(txt)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return {
+			"endings": parsed.get("endings", []),
+			"cleared": int(parsed.get("cleared", 0)),
+			"kills": int(parsed.get("kills", 0)),
+			"best_sec": int(parsed.get("best_sec", -1)),
+		}
+	return fallback
+
+
+func record_ending(kind: String) -> void:
+	var arch := load_archive()
+	var endings: Array = arch["endings"]
+	if not endings.has(kind):
+		endings.append(kind)
+	arch["kills"] = int(arch["kills"]) + kills
+	if kind in ["escape", "sea_true", "insight"]:
+		arch["cleared"] = int(arch["cleared"]) + 1
+		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
+		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
+			arch["best_sec"] = elapsed
+	var f := FileAccess.open(ARCHIVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(arch))
+		f.close()

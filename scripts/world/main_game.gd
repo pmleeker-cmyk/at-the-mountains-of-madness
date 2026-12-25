@@ -1,0 +1,1037 @@
+extends Node3D
+class_name MainGame
+
+@onready var world_builder: WorldBuilder3D = $WorldBuilder
+@onready var actors: Actors3D = $Actors
+@onready var _post_fx_rect: ColorRect = $PostFXLayer/PostFXRect
+@onready var hud: HudUI = $UILayer/HudUI
+@onready var modals: ModalsUI = $UILayer/ModalsUI
+
+var _step_timer: float = 0.0
+var _next_tendril: float = 4.5
+var _next_icicle: float = 3.0
+var _next_piping: float = 5.5
+var _next_drip: float = 2.4
+var _next_groan: float = 7.0
+var _next_crackle: float = 0.8
+var _heartbeat_timer: float = 0.0
+
+
+func _ready() -> void:
+	GameState.chapter_entered.connect(_on_chapter_entered)
+	GameState.state_changed.connect(_on_state_changed)
+	rebuild_all()
+
+
+func rebuild_all() -> void:
+	world_builder.rebuild_world()
+	actors.rebuild_creatures()
+	_reset_timers()
+	hud.refresh()
+	modals.sync_title_controls()
+
+
+func _reset_timers() -> void:
+	_step_timer = 0.0
+	_next_tendril = 4.5
+	_next_icicle = 3.0
+	_next_piping = 5.5
+	_next_drip = 2.4
+	_next_groan = 7.0
+	_next_crackle = 0.8
+	_heartbeat_timer = 0.0
+
+
+func _on_chapter_entered(_ch: int) -> void:
+	world_builder.rebuild_world()
+	actors.rebuild_creatures()
+	AudioEngine.play_sfx("chapter_chord")
+	modals.show_chapter_card()
+
+
+func _on_state_changed() -> void:
+	world_builder.refresh_prop_visuals()
+	hud.refresh()
+
+
+func start_expedition() -> void:
+	GameState.started = true
+	GameState.run_start_msec = Time.get_ticks_msec()
+	modals.hide_title()
+	hud.set_gameplay_visible(true)
+	AudioEngine.play_tekeli_li("beckon", 0.65, GameState.shoggoth_x - GameState.player_x)
+	var d_lbl: String = GameState.get_difficulty()["label"]
+	GameState.toast_requested.emit("Seed %s (%s) — recover the Ice Pick & watch for dark alcoves." % [GameState.seed_code, d_lbl], 3.8)
+	hud.refresh()
+
+
+func restart_expedition(new_random_seed: bool) -> void:
+	var target_seed := GameState.random_seed_code() if new_random_seed else GameState.seed_code
+	GameState.build_expedition(target_seed, GameState.difficulty)
+	rebuild_all()
+	GameState.started = true
+	modals.hide_ending()
+	hud.set_gameplay_visible(true)
+	hud.refresh()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not GameState.started:
+		return
+
+	if GameState.chapter_transition_timer > 0.0:
+		if GameState.chapter_transition_timer < 2.0 and (event.is_action_pressed("interact") or event.is_action_pressed("dash") or event.is_action_pressed("ui_cancel")):
+			GameState.chapter_transition_timer = 0.0
+			modals.hide_chapter_card()
+			hud.refresh()
+		return
+
+	if event.is_action_pressed("toggle_journal"):
+		modals.toggle_journal()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("toggle_mute"):
+		GameState.muted = not GameState.muted
+		GameState.save_settings()
+		AudioEngine.apply_volume_settings()
+		hud.refresh()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		if GameState.journal_open:
+			modals.toggle_journal(false)
+		elif GameState.radio_open:
+			modals.toggle_radio(false)
+		elif GameState.dialogue_open:
+			GameState.gate_input.clear()
+			modals.close_log()
+		get_viewport().set_input_as_handled()
+		return
+
+	# Number keys 1-9 for log / Star Lock choices
+	if GameState.dialogue_open and event is InputEventKey and event.pressed and not event.echo:
+		var kc: int = event.keycode
+		if kc >= KEY_1 and kc <= KEY_9:
+			if modals.select_log_choice(kc - KEY_1):
+				get_viewport().set_input_as_handled()
+				return
+
+	if event.is_action_pressed("toggle_radio"):
+		modals.toggle_radio()
+		get_viewport().set_input_as_handled()
+		return
+
+	if GameState.ended:
+		return
+
+	if GameState.dialogue_open:
+		if event.is_action_pressed("interact") or event.is_action_pressed("dash"):
+			if not modals.has_choices():
+				modals.close_log()
+				get_viewport().set_input_as_handled()
+		return
+
+	if GameState.is_menu_paused():
+		return
+
+	if event.is_action_pressed("toggle_lamp"):
+		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
+		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
+		hud.refresh()
+	elif event.is_action_pressed("throw_flare"):
+		_throw_flare()
+	elif event.is_action_pressed("use_flask"):
+		_use_flask()
+	elif event.is_action_pressed("plant_charge"):
+		_plant_charge()
+	elif event.is_action_pressed("dash"):
+		_trigger_dash()
+	elif event.is_action_pressed("attack"):
+		_swing_pick()
+	elif event.is_action_pressed("interact"):
+		if GameState.danforth_panicked and absf(GameState.player_x - GameState.danforth_x) < 2.8:
+			_steady_danforth()
+		else:
+			var h := GameState.get_nearest_hotspot(2.9)
+			if not h.is_empty():
+				interact(h)
+
+
+func _process(delta: float) -> void:
+	var dt := minf(delta, 0.05)
+
+	if GameState.hit_stop > 0.0:
+		GameState.hit_stop = maxf(0.0, GameState.hit_stop - dt)
+		GameState.shake = maxf(0.0, GameState.shake - dt * 0.8)
+		actors.sync_visuals(dt, false)
+		return
+
+	GameState.shake = maxf(0.0, GameState.shake - dt * 2.0)
+	GameState.hit_flash = maxf(0.0, GameState.hit_flash - dt * 2.2)
+	GameState.sonar_ping_timer = maxf(0.0, GameState.sonar_ping_timer - dt)
+
+	if GameState.chapter_transition_timer > 0.0:
+		GameState.chapter_transition_timer = maxf(0.0, GameState.chapter_transition_timer - dt)
+		if GameState.chapter_transition_timer <= 0.0:
+			modals.hide_chapter_card()
+			hud.refresh()
+			if GameState.chapter == 2 and not GameState.ended:
+				GameState.danforth_spoke.emit("My God... a warm ocean right under the mountains!", 3.6)
+				GameState.toast_requested.emit("CHAPTER II: THE SUBTERRANEAN SEA — Ignite all 3 Elder Beacons [E]", 4.5)
+				AudioEngine.play_tekeli_li("beckon", 0.85, GameState.shoggoth_x - GameState.player_x)
+
+	var cur_zone := GameState.get_current_zone()
+	var in_ruins: bool = bool(cur_zone.get("indoor", false))
+	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
+
+	world_builder.update_atmosphere(dt, cur_zone)
+
+	if _post_fx_rect and _post_fx_rect.material is ShaderMaterial:
+		var strain := clampf((65.0 - GameState.sanity) / 55.0, 0.0, 1.0)
+		if GameState.started and GameState.echo > 70.0:
+			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
+		(_post_fx_rect.material as ShaderMaterial).set_shader_parameter("sanity_strain", strain if GameState.started else 0.0)
+
+	if not GameState.started or GameState.ended:
+		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)
+		actors.sync_visuals(dt, false)
+		return
+
+	# Full Menu Pause: freeze threats, Shoggoth, heat/battery drain, and Danforth panic
+	if GameState.is_menu_paused():
+		AudioEngine.set_acoustics(in_ruins, is_sea, GameState.hidden_full, true)
+		actors.sync_visuals(dt, false)
+		return
+
+	AudioEngine.set_acoustics(in_ruins, is_sea, GameState.hidden_full, false)
+
+	GameState.invuln = maxf(0.0, GameState.invuln - dt)
+	GameState.dash_cd = maxf(0.0, GameState.dash_cd - dt)
+	GameState.swing_cd = maxf(0.0, GameState.swing_cd - dt)
+	GameState.swing_timer = maxf(0.0, GameState.swing_timer - dt)
+	GameState.throw_timer = maxf(0.0, GameState.throw_timer - dt)
+	GameState.hurt_timer = maxf(0.0, GameState.hurt_timer - dt)
+	GameState.shoggoth_flash = maxf(0.0, GameState.shoggoth_flash - dt * 0.6)
+	GameState.shoggoth_stun = maxf(0.0, GameState.shoggoth_stun - dt)
+	GameState.piping_pulse = maxf(0.0, GameState.piping_pulse - dt * 0.9)
+	GameState.unseen_cd = maxf(0.0, GameState.unseen_cd - dt)
+	GameState.danforth_callout_cd = maxf(0.0, GameState.danforth_callout_cd - dt)
+
+	var prev_x := GameState.player_x
+	var move_dir := Input.get_axis("move_left", "move_right")
+	GameState.sneaking = Input.is_action_pressed("sneak")
+	var moving := false
+
+	if GameState.dash_timer > 0.0:
+		GameState.dash_timer -= dt
+		GameState.player_x = clampf(GameState.player_x + float(GameState.dash_dir) * 13.5 * dt, 1.5, GameState.world_len - 1.5)
+		moving = true
+	elif absf(move_dir) > 0.15:
+		var spd := 2.8 if GameState.sneaking else (6.6 if GameState.escape_active else 5.8)
+		GameState.player_x = clampf(GameState.player_x + signf(move_dir) * spd * dt, 1.5, GameState.world_len - 1.5)
+		GameState.player_dir = 1 if move_dir > 0.0 else -1
+		moving = true
+		_step_timer -= dt
+		if _step_timer <= 0.0:
+			_step_timer = 0.60 if GameState.sneaking else 0.34
+			AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+			if not GameState.sneaking and in_ruins:
+				GameState.emit_echo(GameState.player_x, 1.8, 3.2)
+
+	# Glacial ice wall collision
+	for iw in GameState.ice_walls:
+		var wx: float = float(iw["x"])
+		if prev_x < wx - 0.85 and GameState.player_x > wx - 0.95:
+			GameState.player_x = wx - 0.95
+		if prev_x > wx + 0.85 and GameState.player_x < wx + 0.95:
+			GameState.player_x = wx + 0.95
+
+	# Alcove stealth check
+	var near_alcove: Dictionary = {}
+	for a in GameState.alcoves:
+		if absf(GameState.player_x - float(a["x"])) < 1.65:
+			near_alcove = a
+			break
+	GameState.hidden = (not near_alcove.is_empty()) and GameState.sneaking and (not GameState.escape_active)
+	GameState.hidden_full = GameState.hidden and ((not GameState.lamp_on) or GameState.battery <= 0.0)
+	if GameState.hidden_full:
+		GameState.echo = maxf(0.0, GameState.echo - 8.5 * dt)
+
+	_update_danforth(dt, in_ruins, near_alcove)
+	_update_charges_and_flares(dt)
+	_update_tendrils_and_icicles(dt, cur_zone, in_ruins, is_sea)
+	_update_shoggoth(dt, in_ruins)
+	_update_creatures(dt)
+	_update_survival_and_ambience(dt, cur_zone, in_ruins, is_sea)
+
+	actors.sync_visuals(dt, moving)
+	hud.update_dynamic(dt, actors.camera)
+
+
+func _update_danforth(dt: float, in_ruins: bool, near_alcove: Dictionary) -> void:
+	var shog_dist := absf(GameState.shoggoth_x - GameState.player_x)
+	if in_ruins and not GameState.hidden_full and (shog_dist < 10.0 or GameState.echo > 75.0 or GameState.sanity < 45.0):
+		GameState.danforth_morale = maxf(0.0, GameState.danforth_morale - (7.5 if shog_dist < 6.5 else 3.2) * dt)
+	else:
+		GameState.danforth_morale = minf(100.0, GameState.danforth_morale + (1.8 if in_ruins else 6.0) * dt)
+
+	if GameState.danforth_morale < 34.0 and not GameState.danforth_panicked and not GameState.escape_active:
+		GameState.danforth_panicked = true
+		GameState.danforth_spoke.emit("Tekeli-li! Dyer, it's in the walls!", 3.2)
+		GameState.toast_requested.emit("Danforth is panicking! Press [E] near him to steady him.", 3.4)
+
+	if GameState.danforth_panicked:
+		GameState.echo = minf(100.0, GameState.echo + 3.6 * dt)
+	elif GameState.danforth_morale >= 45.0 and GameState.danforth_callout_cd <= 0.0 and not GameState.hidden_full:
+		for h in GameState.hotspots:
+			var kind: String = h.get("kind", "")
+			if kind in ["flask", "charge", "crate"] and not GameState.crates_looted.has(h["id"]) and not GameState.spotted_caches.has(h["id"]):
+				var d := absf(float(h["x"]) - GameState.player_x)
+				if d < 7.8 and d > 2.4:
+					GameState.spotted_caches[h["id"]] = true
+					GameState.danforth_callout_cd = 8.0
+					var msg := "Blasting charge ahead, Professor!" if kind == "charge" else ("Kerosene flask by the wall!" if kind == "flask" else "Expedition supplies ahead!")
+					GameState.danforth_spoke.emit(msg, 2.8)
+					break
+
+	var d_target := (float(near_alcove["x"]) - float(GameState.player_dir) * 0.8) if (GameState.hidden and not near_alcove.is_empty()) else (GameState.player_x - float(GameState.player_dir) * 2.5)
+	var d_diff := d_target - GameState.danforth_x
+	if not GameState.danforth_panicked and absf(d_diff) > 0.22:
+		var d_spd := 6.4 if GameState.escape_active else 5.2
+		GameState.danforth_x += signf(d_diff) * minf(absf(d_diff), d_spd * dt)
+		GameState.danforth_dir = 1 if d_diff >= 0.0 else -1
+
+
+func _update_charges_and_flares(dt: float) -> void:
+	for i in range(actors.charges.size() - 1, -1, -1):
+		var ch: Dictionary = actors.charges[i]
+		ch["timer"] = float(ch["timer"]) - dt
+		if ch["timer"] <= 0.0:
+			var cx: float = float(ch["x"])
+			(ch["node"] as Node3D).queue_free()
+			actors.charges.remove_at(i)
+			_detonate_charge(cx)
+
+	for i in range(actors.flares.size() - 1, -1, -1):
+		var fl: Dictionary = actors.flares[i]
+		fl["timer"] = float(fl["timer"]) - dt
+		if not bool(fl["stuck"]):
+			fl["x"] = clampf(float(fl["x"]) + float(fl["vx"]) * dt, 1.2, GameState.world_len - 1.2)
+			fl["y"] = float(fl["y"]) + float(fl["vy"]) * dt
+			fl["vy"] = float(fl["vy"]) - 16.0 * dt
+			if float(fl["y"]) <= 0.14:
+				fl["y"] = 0.14
+				fl["stuck"] = true
+		var fnode: Node3D = fl["node"]
+		fnode.position = Vector3(float(fl["x"]), float(fl["y"]), 0.25)
+		(fl["light"] as OmniLight3D).light_energy = 5.8 + sin(Time.get_ticks_msec() * 0.03) * 1.4
+
+		var fx: float = float(fl["x"])
+		for j in range(actors.tendrils.size() - 1, -1, -1):
+			if absf(float(actors.tendrils[j]["x"]) - fx) < 3.0:
+				(actors.tendrils[j]["node"] as Node3D).queue_free()
+				actors.tendrils.remove_at(j)
+				GameState.kills += 1
+				GameState.float_text_requested.emit(fx, 1.6, "BURNED", Color(0.95, 0.41, 0.33))
+
+		if absf(GameState.shoggoth_x - fx) < 4.2 and GameState.shoggoth_stun <= 0.0:
+			var push := 1.0 if GameState.shoggoth_x >= fx else -1.0
+			GameState.shoggoth_stun = 2.8 if GameState.escape_active else 4.2
+			GameState.shoggoth_flash = 3.0
+			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 6.0, 2.5, GameState.world_len - 2.5)
+			AudioEngine.play_tekeli_li("swarm", 0.95, GameState.shoggoth_x - GameState.player_x)
+			GameState.shake = maxf(GameState.shake, 0.55)
+			GameState.float_text_requested.emit(fx, 2.2, "STUNNED!", Color(0.95, 0.41, 0.33))
+		elif bool(fl["stuck"]) and GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - fx) < 13.0 and absf(fx - GameState.player_x) > 4.2:
+			GameState.shoggoth_x += signf(fx - GameState.shoggoth_x) * 2.6 * dt
+			if not bool(fl["lured_noticed"]) and absf(GameState.shoggoth_x - fx) < 9.5:
+				fl["lured_noticed"] = true
+				GameState.float_text_requested.emit(fx, 2.0, "LURED", Color(0.95, 0.72, 0.36))
+
+		if float(fl["timer"]) <= 0.0:
+			fnode.queue_free()
+			actors.flares.remove_at(i)
+
+
+func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
+	if (GameState.chapter == 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
+		_next_tendril -= dt
+		if _next_tendril <= 0.0 and actors.tendrils.size() < (4 if GameState.escape_active else 3):
+			_next_tendril = randf_range(2.2, 4.0) if GameState.escape_active else (randf_range(4.8, 8.8) if in_ruins else randf_range(7.5, 12.5))
+			var dir := -1 if GameState.escape_mode == "seal" else (GameState.player_dir if randf() < 0.72 else -GameState.player_dir)
+			var min_x := 6.0 if GameState.chapter == 2 else GameState.ZONE_LEN
+			var tx := clampf(GameState.player_x + float(dir) * randf_range(4.2, 9.0), min_x, GameState.world_len - 2.6)
+			actors.spawn_tendril(tx)
+
+	for i in range(actors.tendrils.size() - 1, -1, -1):
+		var t: Dictionary = actors.tendrils[i]
+		if float(t["warn"]) > 0.0:
+			t["warn"] = float(t["warn"]) - dt
+		else:
+			t["height"] = minf(1.0, float(t["height"]) + 3.2 * dt)
+			t["life"] = float(t["life"]) - dt
+			(t["node"] as Node3D).scale.y = float(t["height"])
+			if not GameState.hidden_full and absf(float(t["x"]) - GameState.player_x) < 0.95:
+				GameState.take_damage(12.0, 10.0, "-HEAT / -SAN")
+			if float(t["life"]) <= 0.0:
+				(t["node"] as Node3D).queue_free()
+				actors.tendrils.remove_at(i)
+
+	if (in_ruins and not is_sea) or GameState.escape_active:
+		var arch: Dictionary = cur_zone.get("archetype", {})
+		var ic_mul: float = float(arch.get("icicle_mul", 1.0))
+		_next_icicle -= dt
+		if _next_icicle <= 0.0:
+			var base := 1.8 if String(cur_zone.get("type", "")) == "anomaly" else 3.8
+			_next_icicle = randf_range(1.1, 2.2) if GameState.escape_active else (base + randf() * 2.5) * ic_mul
+			var min_ix := 10.0 if GameState.escape_active else GameState.ruins_start_x + 1.2
+			var ix := clampf(GameState.player_x + (randf() - 0.35) * 10.0, min_ix, GameState.world_len - 2.0)
+			var dan_warn := (not GameState.danforth_panicked) and GameState.danforth_morale >= 45.0 and absf(ix - GameState.player_x) < 3.4
+			if dan_warn and GameState.danforth_callout_cd <= 0.0:
+				GameState.danforth_callout_cd = 4.5
+				GameState.danforth_spoke.emit("Dyer—above you!", 2.0)
+			actors.spawn_icicle(ix, 1.12 if dan_warn else 0.78)
+
+	for i in range(actors.icicles.size() - 1, -1, -1):
+		var ic: Dictionary = actors.icicles[i]
+		var inode: Node3D = ic["node"]
+		if float(ic["warn"]) > 0.0:
+			ic["warn"] = float(ic["warn"]) - dt
+			inode.position.x = float(ic["x"]) + randf_range(-0.08, 0.08)
+		else:
+			ic["falling"] = true
+			ic["vy"] = float(ic["vy"]) + 20.0 * dt
+			ic["y"] = float(ic["y"]) - float(ic["vy"]) * dt
+			inode.position = Vector3(float(ic["x"]), float(ic["y"]), 0.0)
+			if absf(float(ic["x"]) - GameState.player_x) < 0.85 and float(ic["y"]) < 1.85 and float(ic["y"]) > 0.0:
+				GameState.take_damage(10.0, 6.0, "ICICLE!")
+				AudioEngine.play_sfx("hit")
+				inode.queue_free()
+				actors.icicles.remove_at(i)
+				continue
+			if float(ic["y"]) <= 0.0:
+				inode.queue_free()
+				actors.icicles.remove_at(i)
+
+
+func _update_shoggoth(dt: float, in_ruins: bool) -> void:
+	var diff := GameState.get_difficulty()
+	var lit_beacons := 0
+	if GameState.chapter == 2:
+		for b in GameState.beacons:
+			if b["lit"]:
+				lit_beacons += 1
+	var ch2_mul := (1.0 + float(lit_beacons) * 0.28) if GameState.chapter == 2 else 1.0
+	var shog_mul: float = float(diff["shog_speed_mul"]) * ch2_mul
+
+	if (in_ruins or GameState.escape_active) and GameState.shoggoth_stun <= 0.0:
+		if GameState.hidden_full:
+			GameState.shoggoth_lunging = 0.0
+			GameState.shoggoth_x += float(GameState.shoggoth_patrol_dir) * 2.1 * float(diff["shog_speed_mul"]) * dt
+			if GameState.shoggoth_x < GameState.ruins_start_x + 2.5:
+				GameState.shoggoth_patrol_dir = 1
+			if GameState.shoggoth_x > GameState.gate_x - 2.5:
+				GameState.shoggoth_patrol_dir = -1
+			if absf(GameState.shoggoth_x - GameState.player_x) < 3.4:
+				_heartbeat_timer -= dt
+				if _heartbeat_timer <= 0.0:
+					_heartbeat_timer = 0.72
+					AudioEngine.play_sfx("heartbeat")
+				if GameState.unseen_cd <= 0.0 and absf(GameState.shoggoth_x - GameState.player_x) < 1.65:
+					GameState.unseen_cd = 5.5
+					GameState.stealth_evades += 1
+					GameState.echo = maxf(0.0, GameState.echo - 18.0)
+					GameState.float_text_requested.emit(GameState.player_x, 2.3, "UNSEEN", Color(0.62, 0.78, 0.85))
+		elif GameState.escape_active:
+			GameState.shake = maxf(GameState.shake, 0.22)
+			GameState.shoggoth_lunge_cd -= dt
+			var chase_spd := (4.8 if GameState.escape_mode == "seal" else 3.5) * float(diff["shog_speed_mul"])
+			if GameState.shoggoth_lunging > 0.0:
+				GameState.shoggoth_lunging -= dt
+				GameState.shoggoth_x += signf(GameState.player_x - GameState.shoggoth_x) * 6.5 * float(diff["shog_speed_mul"]) * dt
+			else:
+				GameState.shoggoth_x += signf(GameState.player_x - GameState.shoggoth_x) * chase_spd * dt
+				if GameState.shoggoth_lunge_cd <= 0.0 and absf(GameState.shoggoth_x - GameState.player_x) < 11.5:
+					GameState.shoggoth_lunge_cd = 4.6
+					GameState.shoggoth_lunging = 0.55
+					GameState.shoggoth_flash = 2.5
+					AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
+					GameState.shake = maxf(GameState.shake, 0.55)
+			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4:
+				GameState.take_damage(22.0, 18.0, "SHOGGOTH!")
+				GameState.shoggoth_x += 3.2 if GameState.player_x < GameState.shoggoth_x else -3.2
+		else:
+			GameState.shoggoth_lunge_cd -= dt
+			if GameState.shoggoth_lunging > 0.0:
+				GameState.shoggoth_lunging -= dt
+				GameState.shoggoth_x += signf(GameState.player_x - GameState.shoggoth_x) * 5.4 * shog_mul * dt
+			else:
+				if absf(GameState.shoggoth_x - GameState.player_x) > 1.3:
+					GameState.shoggoth_x += signf(GameState.player_x - GameState.shoggoth_x) * (0.65 + (GameState.echo / 100.0) * 1.65) * shog_mul * dt
+				if GameState.shoggoth_lunge_cd <= 0.0 and absf(GameState.shoggoth_x - GameState.player_x) < 11.0:
+					GameState.shoggoth_lunge_cd = maxf(3.6, 6.5 - float(lit_beacons) * 1.1)
+					GameState.shoggoth_lunging = 0.65
+					GameState.shoggoth_flash = 2.0
+					AudioEngine.play_tekeli_li("swarm", 1.0, GameState.shoggoth_x - GameState.player_x)
+					GameState.shake = 0.45
+					GameState.toast_requested.emit("SHOGGOTH LUNGE! Dash [SPACE], Flare [F], or Hide!", 2.4)
+			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4:
+				GameState.take_damage(22.0, 18.0, "SHOGGOTH!")
+				GameState.shoggoth_x += 2.8 if GameState.player_x < GameState.shoggoth_x else -2.8
+
+	# Climax victory & Chapter II Gate Descent
+	if GameState.escape_active:
+		if GameState.escape_mode == "seal" and GameState.player_x < 8.4:
+			GameState.trigger_ending("escape", "EXPEDITION SURVIVOR", "You outrun the collapsing basalt halls, haul Danforth across the glacial drift back to Lake's Camp, and roar skyward into the polar gale. Seed %s sealed — %d severed." % [GameState.seed_code, GameState.kills])
+			return
+		if GameState.escape_mode == "open":
+			if not GameState.gate_opened:
+				GameState.gate_open_timer = maxf(0.0, GameState.gate_open_timer - dt)
+				if GameState.gate_open_timer <= 0.0:
+					GameState.gate_opened = true
+					AudioEngine.play_tekeli_li("beckon", 1.0, 0.0)
+					GameState.toast_requested.emit("THE FIVE-POINTED GATE HAS OPENED — STEP THROUGH!", 3.5)
+			elif GameState.player_x >= GameState.gate_x - 1.1:
+				GameState.enter_subterranean_sea()
+
+
+func _update_creatures(dt: float) -> void:
+	for pg in actors.penguin_nodes:
+		pg["shriek_cd"] = maxf(0.0, float(pg["shriek_cd"]) - dt)
+		var spd: float = 2.4 if float(pg["startled"]) > 0.0 else float(pg["speed"])
+		if float(pg["startled"]) > 0.0:
+			pg["startled"] = float(pg["startled"]) - dt
+		pg["x"] = float(pg["x"]) + float(pg["dir"]) * spd * dt
+		if float(pg["x"]) <= float(pg["min_x"]):
+			pg["x"] = float(pg["min_x"])
+			pg["dir"] = 1
+		if float(pg["x"]) >= float(pg["max_x"]):
+			pg["x"] = float(pg["max_x"])
+			pg["dir"] = -1
+		var pnode: Node3D = pg["node"]
+		var hop := absf(sin(Time.get_ticks_msec() * 0.022)) * 0.28 if float(pg["startled"]) > 0.0 else 0.0
+		pnode.position = Vector3(float(pg["x"]), hop, -0.35)
+		pnode.rotation.y = 0.0 if int(pg["dir"]) >= 0 else PI
+
+		if not GameState.hidden_full and float(pg["shriek_cd"]) <= 0.0:
+			var d := absf(float(pg["x"]) - GameState.player_x)
+			var facing := (1 if float(pg["x"]) >= GameState.player_x else -1) == GameState.player_dir
+			var lamp_flash := GameState.lamp_on and GameState.battery > 0.0 and facing and d < 4.0
+			var bump := d < 1.35 and not GameState.sneaking
+			if lamp_flash or bump:
+				pg["startled"] = 2.6
+				pg["shriek_cd"] = 6.5
+				pg["dir"] = 1 if float(pg["x"]) >= GameState.player_x else -1
+				AudioEngine.play_sfx("penguin")
+				GameState.emit_echo(float(pg["x"]), 30.0, 9.5)
+				GameState.shoggoth_flash = maxf(GameState.shoggoth_flash, 2.2)
+				GameState.float_text_requested.emit(float(pg["x"]), 2.2, "SHRIEK! +ECHO", Color(0.85, 0.90, 0.94))
+				if not GameState.danforth_panicked and GameState.danforth_callout_cd <= 0.0:
+					GameState.danforth_callout_cd = 4.0
+					GameState.danforth_spoke.emit("Kill the lamp—it startled them!", 2.5)
+
+	if not actors.elder_node.is_empty():
+		var et := actors.elder_node
+		et["drone_cd"] = maxf(0.0, float(et["drone_cd"]) - dt)
+		et["alert"] = maxf(0.0, float(et["alert"]) - dt * 1.4)
+		if float(et["retreat"]) > 0.0:
+			et["retreat"] = float(et["retreat"]) - dt
+			et["x"] = clampf(float(et["x"]) + float(et["dir"]) * 3.8 * dt, float(et["min_x"]), float(et["max_x"]))
+		else:
+			et["x"] = float(et["x"]) + float(et["dir"]) * (2.5 if float(et["alert"]) > 0.0 else 1.2) * dt
+			if float(et["x"]) <= float(et["min_x"]):
+				et["x"] = float(et["min_x"])
+				et["dir"] = 1
+			if float(et["x"]) >= float(et["max_x"]):
+				et["x"] = float(et["max_x"])
+				et["dir"] = -1
+			var ed := absf(float(et["x"]) - GameState.player_x)
+			var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir
+			if not GameState.hidden_full and (lit or ed < 1.65):
+				et["alert"] = 2.0
+				et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
+				if float(et["drone_cd"]) <= 0.0:
+					et["drone_cd"] = 3.2
+					AudioEngine.play_sfx("elder")
+					GameState.emit_echo(float(et["x"]), 12.0, 7.0)
+					GameState.take_damage(4.0, 12.0, "ELDER DRONE")
+					if GameState.danforth_callout_cd <= 0.0 and not GameState.danforth_panicked:
+						GameState.danforth_callout_cd = 4.5
+						GameState.danforth_spoke.emit("Douse the lamp [L]!", 2.4)
+		for fl in actors.flares:
+			if absf(float(et["x"]) - float(fl["x"])) < 5.2 and float(et["retreat"]) <= 0.0:
+				et["retreat"] = 4.0
+				et["dir"] = 1 if float(et["x"]) >= float(fl["x"]) else -1
+				AudioEngine.play_sfx("elder")
+				GameState.float_text_requested.emit(float(et["x"]), 2.6, "REPELLED", Color(0.61, 0.90, 0.93))
+		var enode: Node3D = et["node"]
+		enode.position = Vector3(float(et["x"]), sin(Time.get_ticks_msec() * 0.003) * 0.18, -0.45)
+		(et["glow"] as OmniLight3D).light_energy = 2.4 if float(et["alert"]) > 0.0 else 0.7
+
+
+func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
+	var diff := GameState.get_difficulty()
+	var near_stove := GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 3.4
+	if is_sea:
+		GameState.heat = minf(100.0, GameState.heat + 0.9 * dt)
+	elif near_stove:
+		GameState.heat = minf(100.0, GameState.heat + 20.0 * dt)
+	else:
+		var arch: Dictionary = cur_zone.get("archetype", {})
+		var heat_mul: float = float(arch.get("heat_mul", 1.0))
+		GameState.heat = maxf(0.0, GameState.heat - (0.35 * heat_mul if in_ruins else 1.2) * float(diff["heat_drain"]) * dt)
+		if GameState.heat <= 0.0:
+			GameState.trigger_ending("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.")
+			return
+
+	if GameState.lamp_on and GameState.battery > 0.0:
+		GameState.battery = maxf(0.0, GameState.battery - 0.52 * float(diff["battery_drain"]) * dt)
+		if GameState.battery <= 0.0:
+			GameState.lamp_on = false
+	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)
+
+	# First-entry Danforth hall archetype reaction
+	var arch_d: Dictionary = cur_zone.get("archetype", {})
+	if not arch_d.is_empty():
+		var z_idx: int = int(cur_zone["index"])
+		if not GameState.visited_zones.has(z_idx):
+			GameState.visited_zones[z_idx] = true
+			if not GameState.danforth_panicked and not GameState.hidden_full and GameState.danforth_callout_cd <= 0.0:
+				GameState.danforth_callout_cd = 5.5
+				GameState.danforth_spoke.emit(String(arch_d["danforth"]), 3.0)
+
+	# Ambient SFX timers
+	if GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 8.5:
+		_next_crackle -= dt
+		if _next_crackle <= 0.0:
+			AudioEngine.play_sfx("crackle", -10.0)
+			_next_crackle = randf_range(0.5, 1.4)
+
+	if in_ruins:
+		_next_drip -= dt
+		if _next_drip <= 0.0:
+			AudioEngine.play_sfx("drip", -12.0, randf_range(0.85, 1.25))
+			_next_drip = randf_range(2.8, 6.5)
+	else:
+		_next_groan -= dt
+		if _next_groan <= 0.0:
+			AudioEngine.play_sfx("glacier", -12.0)
+			_next_groan = randf_range(8.5, 16.0)
+
+	_next_piping -= dt
+	if _next_piping <= 0.0 and (GameState.chapter == 2 or GameState.player_x > GameState.ZONE_LEN):
+		var variant := "swarm" if (GameState.echo > 65.0 or GameState.escape_active) else ("mimic" if in_ruins else "beckon")
+		AudioEngine.play_tekeli_li(variant, 0.95 if (in_ruins or GameState.escape_active) else 0.6, GameState.shoggoth_x - GameState.player_x)
+		_next_piping = randf_range(4.5, 7.5) if GameState.escape_active else (randf_range(11.0, 19.0) if in_ruins else randf_range(18.0, 28.0))
+
+
+func _trigger_dash() -> void:
+	if GameState.dash_cd > 0.0:
+		return
+	GameState.dash_dir = GameState.player_dir
+	GameState.dash_timer = 0.2
+	GameState.dash_cd = 1.1
+	GameState.invuln = maxf(GameState.invuln, 0.26)
+	GameState.heat = maxf(0.0, GameState.heat - 2.0)
+	AudioEngine.play_sfx("dash")
+	GameState.emit_echo(GameState.player_x, 5.0, 3.8)
+
+
+func _swing_pick() -> void:
+	if GameState.swing_cd > 0.0:
+		return
+	GameState.swing_timer = 0.2
+	GameState.swing_cd = 0.34
+	AudioEngine.play_sfx("swing")
+	var hit_x := GameState.player_x + float(GameState.player_dir) * 1.65
+	var hit := false
+
+	for i in range(GameState.ice_walls.size() - 1, -1, -1):
+		var w: Dictionary = GameState.ice_walls[i]
+		if absf(float(w["x"]) - hit_x) < 2.2:
+			w["hp"] = float(w["hp"]) - (1.0 if GameState.has_pickaxe else 0.35)
+			hit = true
+			AudioEngine.play_sfx("hit")
+			if float(w["hp"]) <= 0.0:
+				var wx: float = float(w["x"])
+				GameState.ice_walls.remove_at(i)
+				world_builder.refresh_prop_visuals()
+				GameState.float_text_requested.emit(wx, 2.2, "ICE SHATTERED", Color(0.79, 0.93, 0.97))
+			else:
+				GameState.float_text_requested.emit(float(w["x"]), 2.0, "CRACK ([C] BLAST)" if GameState.charges > 0 else "CRACK", Color(0.66, 0.86, 0.91))
+
+	for i in range(actors.tendrils.size() - 1, -1, -1):
+		var t: Dictionary = actors.tendrils[i]
+		if absf(float(t["x"]) - hit_x) < 2.1:
+			t["hp"] = float(t["hp"]) - (2.0 if GameState.has_pickaxe else 1.0)
+			hit = true
+			AudioEngine.play_sfx("hit")
+			if float(t["hp"]) <= 0.0:
+				var tx: float = float(t["x"])
+				(t["node"] as Node3D).queue_free()
+				actors.tendrils.remove_at(i)
+				GameState.kills += 1
+				GameState.echo = maxf(0.0, GameState.echo - 6.0)
+				GameState.float_text_requested.emit(tx, 1.8, "SEVERED", Color(0.87, 0.89, 0.87))
+
+	for i in range(actors.icicles.size() - 1, -1, -1):
+		var ic: Dictionary = actors.icicles[i]
+		if bool(ic["falling"]) and absf(float(ic["x"]) - hit_x) < 2.0 and float(ic["y"]) < 2.8:
+			AudioEngine.play_sfx("hit")
+			GameState.float_text_requested.emit(float(ic["x"]), 2.0, "SHATTER", Color(0.87, 0.89, 0.87))
+			(ic["node"] as Node3D).queue_free()
+			actors.icicles.remove_at(i)
+			hit = true
+
+	if absf(GameState.shoggoth_x - hit_x) < 2.6 and GameState.shoggoth_stun <= 0.0:
+		var push := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
+		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.5, 2.5, GameState.world_len - 2.5)
+		GameState.shoggoth_flash = 2.0
+		GameState.shake = 0.5
+		AudioEngine.play_sfx("hit")
+		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "REPELLED", Color(0.95, 0.41, 0.33))
+		hit = true
+
+	if not actors.elder_node.is_empty() and absf(float(actors.elder_node["x"]) - hit_x) < 2.5 and float(actors.elder_node["retreat"]) <= 0.0:
+		actors.elder_node["retreat"] = 3.2
+		actors.elder_node["dir"] = 1 if float(actors.elder_node["x"]) >= GameState.player_x else -1
+		AudioEngine.play_sfx("elder")
+		GameState.float_text_requested.emit(float(actors.elder_node["x"]), 2.6, "DRIVEN BACK", Color(0.61, 0.90, 0.93))
+		hit = true
+
+	if hit:
+		GameState.hit_stop = 0.038
+		GameState.shake = maxf(GameState.shake, 0.36)
+		GameState.emit_echo(hit_x, 7.0, 4.8)
+
+
+func _throw_flare() -> void:
+	if GameState.flares <= 0:
+		GameState.toast_requested.emit("No flares left!", 2.2)
+		return
+	GameState.flares -= 1
+	GameState.throw_timer = 0.3
+	actors.spawn_flare(GameState.player_x + float(GameState.player_dir) * 0.5, GameState.player_dir)
+	GameState.shake = maxf(GameState.shake, 0.35)
+	AudioEngine.play_sfx("flare")
+	GameState.emit_echo(GameState.player_x, 12.0, 7.5)
+
+
+func _use_flask() -> void:
+	if GameState.flasks <= 0:
+		GameState.toast_requested.emit("No kerosene flasks left!", 2.0)
+		return
+	GameState.flasks -= 1
+	GameState.heat = minf(100.0, GameState.heat + 45.0)
+	GameState.battery = minf(100.0, GameState.battery + 50.0)
+	AudioEngine.play_sfx("flask")
+	GameState.float_text_requested.emit(GameState.player_x, 2.3, "+45 HEAT · +50% BAT", Color(0.95, 0.72, 0.36))
+	hud.refresh()
+
+
+func _plant_charge() -> void:
+	if GameState.charges <= 0:
+		GameState.toast_requested.emit("No blasting charges left!", 2.0)
+		return
+	GameState.charges -= 1
+	var cx := GameState.player_x + float(GameState.player_dir) * 0.85
+	actors.spawn_charge(cx)
+	AudioEngine.play_sfx("brass")
+	GameState.float_text_requested.emit(cx, 1.2, "FUSE LIT — CLEAR OUT!", Color(1.0, 0.60, 0.41))
+	hud.refresh()
+
+
+func _detonate_charge(cx: float) -> void:
+	AudioEngine.play_sfx("explosion")
+	GameState.hit_stop = 0.055
+	GameState.shake = maxf(GameState.shake, 1.45)
+	GameState.emit_echo(cx, 32.0, 12.5)
+	GameState.blast_detonated.emit(cx)
+
+	for i in range(GameState.ice_walls.size() - 1, -1, -1):
+		if absf(float(GameState.ice_walls[i]["x"]) - cx) < 6.0:
+			GameState.float_text_requested.emit(float(GameState.ice_walls[i]["x"]), 2.3, "BREACHED!", Color(0.79, 0.93, 0.97))
+			GameState.ice_walls.remove_at(i)
+
+	for sw in GameState.secret_walls:
+		if bool(sw["cracked"]) and absf(float(sw["x"]) - cx) < 6.2:
+			sw["cracked"] = false
+			sw["looted"] = true
+			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.flasks += 1
+			GameState.insight = minf(100.0, GameState.insight + 15.0)
+			GameState.float_text_requested.emit(float(sw["x"]), 2.4, "SECRET CACHE! +FLARE +FLASK", Color(0.95, 0.72, 0.36))
+			var body := "Behind the fractured basalt slab lies a sealed bronze canister from an earlier age—along with a dry flare, kerosene flask, and star-etched wax tablets.\n\n(+1 Flare · +1 Flask [Q] · +15 Insight)"
+			GameState.add_journal_note("secret_cache", "note", "SECRET MASONRY CACHE", "+15 Insight", body)
+			modals.open_log("SECRET MASONRY CACHE", body, "Hidden Chamber", [])
+
+	for i in range(actors.tendrils.size() - 1, -1, -1):
+		if absf(float(actors.tendrils[i]["x"]) - cx) < 7.0:
+			(actors.tendrils[i]["node"] as Node3D).queue_free()
+			actors.tendrils.remove_at(i)
+			GameState.kills += 1
+
+	if absf(GameState.shoggoth_x - cx) < 8.8:
+		var push := 1.0 if GameState.shoggoth_x >= cx else -1.0
+		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 8.5, 2.5, GameState.world_len - 2.5)
+		GameState.shoggoth_stun = 6.5
+		GameState.shoggoth_flash = 3.5
+		AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
+		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.5, "BLAST STUNNED!", Color(1.0, 0.55, 0.40))
+
+	if absf(GameState.player_x - cx) < 1.65:
+		GameState.take_damage(18.0, 6.0, "BLAST!")
+
+	world_builder.refresh_prop_visuals()
+	hud.refresh()
+
+
+func _steady_danforth() -> void:
+	if not GameState.danforth_panicked:
+		return
+	GameState.danforth_panicked = false
+	GameState.danforth_morale = 92.0
+	GameState.sanity = minf(100.0, GameState.sanity + 8.0)
+	AudioEngine.play_sfx("flask")
+	GameState.danforth_spoke.emit("Right... I'm with you, Professor.", 2.6)
+	GameState.float_text_requested.emit(GameState.danforth_x, 2.3, "STEADIED · +8 SAN", Color(0.85, 0.90, 0.86))
+	hud.refresh()
+
+
+func interact(h: Dictionary) -> void:
+	if h.is_empty() or GameState.is_menu_paused() or GameState.ended:
+		return
+	var hid: String = h["id"]
+	var kind: String = h.get("kind", "")
+
+	match kind:
+		"stove":
+			GameState.heat = 100.0
+			GameState.battery = minf(100.0, GameState.battery + 40.0)
+			GameState.danforth_morale = 100.0
+			GameState.danforth_panicked = false
+			AudioEngine.play_sfx("flask")
+			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT", Color(0.72, 0.52, 0.24))
+			hud.refresh()
+			modals.open_log("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery.\n\nDanforth checks the climbing rope: \"Keep flares ready—and kill your lamp in dark alcoves if it finds us.\"", "Heat 100% · Battery +40%", [])
+		"flask":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.flasks += 1
+			AudioEngine.play_sfx("flask")
+			GameState.float_text_requested.emit(float(h["x"]), 2.0, "+1 KEROSENE FLASK [Q]", Color(0.95, 0.72, 0.36))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"charge":
+			if GameState.crates_looted.has(hid):
+				return
+			GameState.crates_looted[hid] = true
+			GameState.charges += 1
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), 2.0, "+1 BLASTING CHARGE [C]", Color(1.0, 0.54, 0.45))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+		"crate":
+			if GameState.crates_looted.has(hid):
+				modals.open_log(String(h["label"]), "Already emptied.", "", [])
+				return
+			GameState.crates_looted[hid] = true
+			GameState.flares = mini(5, GameState.flares + 1)
+			GameState.battery = minf(100.0, GameState.battery + 30.0)
+			var bonus := "+1 FLARE"
+			if hid == "crate_ridge":
+				GameState.flasks += 1
+				bonus = "+1 FLARE · +1 FLASK [Q]"
+			elif hid == "crate_anom" or hid == "crate_sea":
+				GameState.charges += 1
+				bonus = "+1 FLARE · +1 CHARGE [C]"
+			AudioEngine.play_sfx("brass")
+			GameState.float_text_requested.emit(float(h["x"]), 2.1, bonus, Color(0.95, 0.41, 0.33))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			if hid == "crate_sea":
+				modals.open_log("MISKATONIC DROP KIT", "Waterproof tin sealed against the warm subterranean spray—dry crimson flares and an intact blasting charge.", bonus, [])
+			elif GameState.logs_read < GameState.LAKE_LOGS.size():
+				var idx := GameState.logs_read
+				GameState.logs_read += 1
+				var note: String = GameState.LAKE_LOGS[idx]
+				GameState.add_journal_note("lake_log_%d" % idx, "note", "RECOVERED FIELD NOTE (%d/4)" % (idx + 1), "Lake", note)
+				modals.open_log("RECOVERED FIELD NOTE", note, bonus, [])
+		"sled":
+			if GameState.has_pickaxe:
+				modals.open_log("WRECKED SLED", "Splintered ash runners half-buried in hard snow.", "", [])
+				return
+			GameState.has_pickaxe = true
+			GameState.charges += 1
+			AudioEngine.play_sfx("hit")
+			GameState.float_text_requested.emit(float(h["x"]), 2.2, "ICE PICK · +1 CHARGE", Color(0.87, 0.89, 0.87))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Press [C] to plant a blasting charge to shatter glacial walls or blast back the Shoggoth.", "Weapon + Charge", [])
+		"specimen":
+			if GameState.has_specimen_notes:
+				modals.open_log("ELDER SPECIMEN", "Already cataloged in your Field Journal.", "", [])
+				return
+			modals.open_log("THAWED ELDER SPECIMEN", "Six-foot radial organism with five ridged wings. Studying its nerves reveals the gate's locking symmetry.", "", [
+				{"label": "Catalog Anatomy (+25 Insight, -8 San)", "danger": true, "action": _on_catalog_specimen.bind(float(h["x"]))},
+				{"label": "Leave it covered", "subtle": true, "action": modals.close_log},
+			])
+		"mural":
+			var m_idx: int = int(h["mural_idx"])
+			var romans := ["I", "II", "III"]
+			var rom: String = romans[m_idx] if m_idx < 3 else "I"
+			var lore: Dictionary = h["lore"]
+			var glyph: String = String(h["glyph"])
+			if GameState.murals_decoded.has(hid):
+				modals.open_log(String(h["label"]), "%s\n\n[DECODED · SEAL %s: %s]" % [lore["text"], rom, glyph], "", [])
+				return
+			if not GameState.has_pickaxe:
+				modals.open_log(String(h["label"]), "Frozen behind thick frost. Recover the Ice Pick from the wrecked sled first.", "", [])
+				return
+			GameState.murals_decoded[hid] = true
+			GameState.known_glyphs[m_idx] = glyph
+			GameState.insight = minf(100.0, GameState.insight + 28.0)
+			GameState.sanity = maxf(0.0, GameState.sanity - 10.0)
+			AudioEngine.play_sfx("hit")
+			GameState.emit_echo(float(h["x"]), 18.0, 8.0)
+			GameState.shake = 0.4
+			GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAL %s: %s" % [rom, glyph], Color(0.61, 0.90, 0.93))
+			GameState.add_journal_note(hid, "mural", String(h["label"]), "Seal %s: %s" % [rom, glyph], String(lore["text"]))
+			world_builder.refresh_prop_visuals()
+			hud.refresh()
+			modals.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s" % [GameState.murals_decoded.size(), rom, glyph], [])
+		"gate":
+			if GameState.escape_active:
+				return
+			if GameState.murals_decoded.size() < 2 and not GameState.has_specimen_notes:
+				modals.open_log("FIVE-POINTED GATE", "Decode at least 2 murals (or catalog the Elder Specimen + 1 mural) to understand the star lock.", "", [])
+				return
+			if not GameState.gate_unlocked:
+				_open_star_lock_dial()
+			else:
+				_open_gate_decision()
+		"beacon":
+			var b_idx: int = int(h["beacon_idx"])
+			if b_idx < 0 or b_idx >= GameState.beacons.size() or bool(GameState.beacons[b_idx]["lit"]):
+				return
+			GameState.beacons[b_idx]["lit"] = true
+			GameState.hit_stop = 0.04
+			GameState.insight = minf(100.0, GameState.insight + 15.0)
+			GameState.sanity = minf(100.0, GameState.sanity + 10.0)
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.8)
+			AudioEngine.play_sfx("beacon")
+			world_builder.refresh_prop_visuals()
+			var lit_count := 0
+			for b in GameState.beacons:
+				if b["lit"]:
+					lit_count += 1
+			GameState.float_text_requested.emit(float(h["x"]), 3.0, "BEACON %d/3 LIT" % lit_count, Color(0.61, 0.90, 0.93))
+			if lit_count >= 3:
+				if GameState.insight >= 95.0:
+					modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, the distant western mirage resolves into a range higher than Everest.", "Full Insight Unlocked", [
+						{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
+						{"label": "Chart the Western Mirage Beyond the Rim (Beyond the Mountains)", "danger": true, "action": _on_beacon_ending_insight},
+					])
+				else:
+					_on_beacon_ending_watch()
+			else:
+				GameState.shoggoth_flash = 2.6
+				AudioEngine.play_tekeli_li("swarm", 0.9, GameState.shoggoth_x - GameState.player_x)
+				var rem := 3 - lit_count
+				GameState.danforth_spoke.emit("%d beacon%s left—it's surging faster!" % [rem, "" if rem == 1 else "s"], 2.8)
+			hud.refresh()
+
+
+func _on_catalog_specimen(wx: float) -> void:
+	GameState.has_specimen_notes = true
+	GameState.insight = minf(100.0, GameState.insight + 25.0)
+	GameState.sanity = maxf(0.0, GameState.sanity - 8.0)
+	AudioEngine.play_sfx("elder")
+	GameState.add_journal_note("specimen_notes", "mural", "ELDER THING ANATOMY", "+25 Insight", "Five-fold radial symmetry—tough leathery barrel torso, prismatic cilia, and star-headed sensory stalks. Its nervous geometry mirrors the five-pointed gate.")
+	world_builder.refresh_prop_visuals()
+	hud.refresh()
+	modals.close_log()
+	GameState.float_text_requested.emit(wx, 2.2, "+25 INS", Color(0.87, 0.89, 0.87))
+
+
+func _on_beacon_ending_watch() -> void:
+	modals.close_log()
+	GameState.trigger_ending("sea_true", "LIGHT ON THE ABYSS", "All three ancient Elder Beacons flare across the subterranean sea, burning back the surging Shoggoth beneath a canopy of cyan light. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+
+
+func _on_beacon_ending_insight() -> void:
+	modals.close_log()
+	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "Your decoded tablets and anatomical sketches unlock the Elder star-charts. Across the glowing sea rises a forbidden western range no human eye was meant to map. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+
+
+func _on_gate_seal() -> void:
+	modals.close_log()
+	GameState.start_climax("seal")
+
+
+func _on_gate_open() -> void:
+	modals.close_log()
+	GameState.start_climax("open")
+
+
+func _open_gate_decision() -> void:
+	modals.open_log("FIVE-POINTED GATE", "The basalt star-wheels grind into alignment. Piping surges up from the abyss behind you:", "Final Decision", [
+		{"label": "Seal the Gate & Flee to Camp (Escape Chase)", "action": _on_gate_seal},
+		{"label": "Unseal the Gate & Descend (Chapter II)", "danger": true, "action": _on_gate_open},
+		{"label": "Step Back", "subtle": true, "action": modals.close_log},
+	])
+
+
+func _on_star_lock_glyph(glyph_val: String) -> void:
+	GameState.gate_input.append(glyph_val)
+	AudioEngine.play_sfx("stone")
+	if GameState.gate_input.size() < 3:
+		_open_star_lock_dial()
+		return
+	var ok := true
+	for idx in range(3):
+		if GameState.gate_code[idx] != GameState.gate_input[idx]:
+			ok = false
+			break
+	if ok:
+		GameState.gate_unlocked = true
+		AudioEngine.play_sfx("beacon")
+		GameState.float_text_requested.emit(GameState.gate_x, 2.8, "SEAL ALIGNED", Color(0.61, 0.90, 0.93))
+		_open_gate_decision()
+	else:
+		GameState.gate_input.clear()
+		GameState.emit_echo(GameState.gate_x, 16.0, 9.0)
+		AudioEngine.play_sfx("damage")
+		GameState.toast_requested.emit("Wrong glyph order — the lock echoes into the dark!", 2.8)
+		_open_star_lock_dial()
+
+
+func _on_star_lock_force() -> void:
+	GameState.emit_echo(GameState.gate_x, 25.0, 10.5)
+	GameState.gate_unlocked = true
+	_open_gate_decision()
+
+
+func _on_star_lock_cancel() -> void:
+	GameState.gate_input.clear()
+	modals.close_log()
+
+
+func _open_star_lock_dial() -> void:
+	var romans := ["I", "II", "III"]
+	var clues := []
+	for i in range(3):
+		var g: String = GameState.known_glyphs[i]
+		clues.append("%s:%s" % [romans[i], g if g != "" else "???"])
+	var entered := " -> ".join(GameState.gate_input) if GameState.gate_input.size() > 0 else "none"
+	var choices := []
+	for g in GameState.SEAL_GLYPHS:
+		choices.append({"label": String(g), "action": _on_star_lock_glyph.bind(String(g))})
+	choices.append({"label": "Force Seal (+25 Echo)", "danger": true, "action": _on_star_lock_force})
+	choices.append({"label": "Step Back", "subtle": true, "action": _on_star_lock_cancel})
+	modals.open_log(
+		"FIVE-POINTED GATE · STAR LOCK",
+		"Align the three Elder glyphs in order to release the basalt seal.\n\nDecoded clues:  %s\nCurrent input:  %s" % ["  ·  ".join(clues), entered],
+		"Step %d / 3" % (GameState.gate_input.size() + 1),
+		choices
+	)

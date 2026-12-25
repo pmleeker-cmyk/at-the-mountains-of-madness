@@ -1,0 +1,615 @@
+extends Node3D
+class_name WorldBuilder3D
+
+const MODEL_PATHS := {
+	"camp": "res://assets/models/env_camp.glb",
+	"glacier": "res://assets/models/env_glacier.glb",
+	"ruins": "res://assets/models/env_ruins.glb",
+	"ruins_b": "res://assets/models/env_ruins_b.glb",
+	"gate": "res://assets/models/env_gate.glb",
+	"sea": "res://assets/models/env_sea.glb",
+	"alcove": "res://assets/models/prop_alcove.glb",
+}
+
+var _loaded_scenes: Dictionary = {}
+var _zone_root: Node3D
+var _prop_root: Node3D
+var _world_env: WorldEnvironment
+var _sun_light: DirectionalLight3D
+var _rim_light: DirectionalLight3D
+var _snow_particles: GPUParticles3D
+var _stone_normal_tex: ImageTexture
+var _ice_normal_tex: ImageTexture
+
+var _prop_nodes: Dictionary = {}
+var _ice_wall_nodes: Array[Node3D] = []
+var _secret_wall_nodes: Array[Node3D] = []
+var _beacon_lights: Array[OmniLight3D] = []
+var _beacon_orbs: Array[MeshInstance3D] = []
+var _gate_light: OmniLight3D
+var _fx_time: float = 0.0
+
+
+func _ready() -> void:
+	for k in MODEL_PATHS.keys():
+		if ResourceLoader.exists(MODEL_PATHS[k]):
+			_loaded_scenes[k] = load(MODEL_PATHS[k])
+
+	_build_procedural_normals()
+
+	_zone_root = Node3D.new()
+	_zone_root.name = "Zones3D"
+	add_child(_zone_root)
+
+	_prop_root = Node3D.new()
+	_prop_root.name = "Props3D"
+	add_child(_prop_root)
+
+	_setup_environment()
+	_setup_snow()
+
+
+func _build_procedural_normals() -> void:
+	# Synchronous ridged-fissure basalt normal map (tuned to avoid micro-specular fireflies)
+	var rock_noise := FastNoiseLite.new()
+	rock_noise.seed = 1931
+	rock_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	rock_noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	rock_noise.fractal_octaves = 4
+	rock_noise.fractal_lacunarity = 2.1
+	rock_noise.fractal_gain = 0.55
+	rock_noise.frequency = 0.026
+	var rock_img := rock_noise.get_seamless_image(256, 256)
+	rock_img.bump_map_to_normal_map(3.2)
+	_stone_normal_tex = ImageTexture.create_from_image(rock_img)
+
+	# Crisp crystalline fracture normal map for glacial ice walls & snowdrifts
+	var ice_noise := FastNoiseLite.new()
+	ice_noise.seed = 3109
+	ice_noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	ice_noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	ice_noise.frequency = 0.032
+	var ice_img := ice_noise.get_seamless_image(256, 256)
+	ice_img.bump_map_to_normal_map(3.6)
+	_ice_normal_tex = ImageTexture.create_from_image(ice_img)
+
+
+func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.42, min_roughness: float = 0.86) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var src_mat := mi.get_active_material(s)
+				var mat: StandardMaterial3D
+				if src_mat is StandardMaterial3D:
+					mat = (src_mat as StandardMaterial3D).duplicate()
+				else:
+					mat = StandardMaterial3D.new()
+				mat.normal_enabled = true
+				mat.normal_texture = normal_tex
+				mat.normal_scale = 0.72
+				mat.uv1_triplanar = true
+				mat.uv1_world_triplanar = true
+				mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+				if not mat.emission_enabled and mat.metallic < 0.45:
+					mat.roughness = maxf(mat.roughness, min_roughness)
+					mat.metallic_specular = 0.16
+				mi.set_surface_override_material(s, mat)
+	for child in node.get_children():
+		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness)
+
+
+func _setup_environment() -> void:
+	_world_env = WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.065, 0.105, 0.155)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.24, 0.34, 0.45)
+	env.ambient_light_energy = 0.38
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.12
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.085, 0.125, 0.175)
+	env.fog_density = 0.013
+	env.glow_enabled = true
+	env.glow_intensity = 0.32
+	env.glow_bloom = 0.06
+	_world_env.environment = env
+	add_child(_world_env)
+
+	# Harsh low-angle raking Antarctic sun throwing sharp faceted shadows
+	_sun_light = DirectionalLight3D.new()
+	_sun_light.light_color = Color(0.84, 0.90, 0.98)
+	_sun_light.light_energy = 1.42
+	_sun_light.rotation_degrees = Vector3(-30.0, -52.0, 0.0)
+	_sun_light.shadow_enabled = true
+	_sun_light.shadow_bias = 0.03
+	add_child(_sun_light)
+
+	# Cold glacial rim backlight carving razor-sharp silhouettes on peaks, ruins, and explorers
+	_rim_light = DirectionalLight3D.new()
+	_rim_light.light_color = Color(0.46, 0.72, 0.94)
+	_rim_light.light_energy = 0.74
+	_rim_light.rotation_degrees = Vector3(-20.0, 150.0, 0.0)
+	_rim_light.shadow_enabled = false
+	add_child(_rim_light)
+
+
+func _setup_snow() -> void:
+	_snow_particles = GPUParticles3D.new()
+	_snow_particles.amount = 260
+	_snow_particles.lifetime = 2.8
+	_snow_particles.visibility_aabb = AABB(Vector3(-30, -2, -12), Vector3(60, 18, 24))
+
+	var mat := ParticleProcessMaterial.new()
+	mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	mat.emission_box_extents = Vector3(16.0, 0.5, 5.0)
+	mat.direction = Vector3(-0.95, -1.0, 0.0)
+	mat.spread = 9.0
+	mat.initial_velocity_min = 4.5
+	mat.initial_velocity_max = 7.5
+	mat.gravity = Vector3(-2.4, -1.8, 0.0)
+	mat.scale_min = 0.55
+	mat.scale_max = 1.15
+	_snow_particles.process_material = mat
+
+	# Sharp wind-driven sleet streaks instead of soft floating dots
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.095, 0.018)
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.84, 0.91, 0.96, 0.68)
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = smat
+	_snow_particles.draw_pass_1 = mesh
+	_snow_particles.position = Vector3(6.0, 9.5, 1.5)
+	add_child(_snow_particles)
+
+
+func rebuild_world() -> void:
+	for c in _zone_root.get_children():
+		c.queue_free()
+	for c in _prop_root.get_children():
+		c.queue_free()
+	_prop_nodes.clear()
+	_ice_wall_nodes.clear()
+	_secret_wall_nodes.clear()
+	_beacon_lights.clear()
+	_beacon_orbs.clear()
+	_gate_light = null
+
+	# Deep dark bedrock under-plane dropped well below y=0.0 to eliminate all Z-fighting
+	var floor_mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(GameState.world_len + 28.0, 0.6, 16.0)
+	var fmat := StandardMaterial3D.new()
+	if GameState.chapter == 2:
+		fmat.albedo_color = Color(0.035, 0.085, 0.105)
+		fmat.roughness = 0.44
+		fmat.metallic_specular = 0.25
+	else:
+		fmat.albedo_color = Color(0.11, 0.14, 0.17)
+		fmat.roughness = 0.92
+		fmat.metallic_specular = 0.12
+	fmat.normal_enabled = true
+	fmat.normal_texture = _stone_normal_tex
+	fmat.normal_scale = 0.65
+	fmat.uv1_triplanar = true
+	fmat.uv1_world_triplanar = true
+	fmat.uv1_scale = Vector3(0.36, 0.36, 0.36)
+	box.material = fmat
+	floor_mesh.mesh = box
+	floor_mesh.position = Vector3(GameState.world_len * 0.5, -0.52, 0.0)
+	_zone_root.add_child(floor_mesh)
+
+	# Instantiate real 3D Blender .glb architecture for every seeded zone
+	for z in GameState.zones:
+		var ztype: String = z["type"]
+		var cx: float = float(z["x0"]) + GameState.ZONE_LEN * 0.5
+		var key := "glacier"
+		if ztype == "sea":
+			key = "sea"
+		elif ztype == "gate":
+			key = "gate"
+		elif ztype == "camp":
+			key = "camp"
+		elif bool(z["indoor"]):
+			key = "ruins" if int(z["index"]) % 2 == 0 else "ruins_b"
+
+		if _loaded_scenes.has(key):
+			var inst: Node3D = _loaded_scenes[key].instantiate()
+			inst.position = Vector3(cx, 0.0, -2.2)
+			# Gently scale X so adjacent bays overlap cleanly with zero seam gaps
+			inst.scale = Vector3(0.76, 0.90, 0.85)
+			if ztype not in ["camp", "gate"] and int(z["index"]) % 2 == 1:
+				inst.scale.x *= -1.0
+			var use_tex: Texture2D = _ice_normal_tex if key in ["glacier", "camp"] else _stone_normal_tex
+			var min_r: float = 0.62 if key == "sea" else 0.88
+			_apply_surface_grit(inst, use_tex, 0.38, min_r)
+			_zone_root.add_child(inst)
+
+		# Moody, calibrated architectural pool lights so carved star reliefs & arches read crisply
+		if ztype == "anomaly":
+			var al := OmniLight3D.new()
+			al.light_color = Color(0.28, 0.74, 0.88)
+			al.light_energy = 1.55
+			al.omni_range = 10.5
+			al.position = Vector3(cx, 3.6, -0.6)
+			_zone_root.add_child(al)
+		elif z["archetype"] is Dictionary and not (z["archetype"] as Dictionary).is_empty():
+			var arch: Dictionary = z["archetype"]
+			var zl := OmniLight3D.new()
+			zl.light_color = arch["tint"].lightened(0.45)
+			zl.light_energy = 1.05
+			zl.omni_range = 9.5
+			zl.position = Vector3(cx, 4.0, -1.2)
+			_zone_root.add_child(zl)
+		elif ztype == "sea":
+			var sl := OmniLight3D.new()
+			sl.light_color = Color(0.26, 0.78, 0.84)
+			sl.light_energy = 1.45
+			sl.omni_range = 13.0
+			sl.position = Vector3(cx, 1.5, -3.2)
+			_zone_root.add_child(sl)
+
+	# Shadowed basalt hiding alcoves (real prop_alcove.glb)
+	for a in GameState.alcoves:
+		if _loaded_scenes.has("alcove"):
+			var alc: Node3D = _loaded_scenes["alcove"].instantiate()
+			alc.position = Vector3(float(a["x"]), 0.0, -1.65)
+			alc.scale = Vector3(1.05, 1.05, 1.05)
+			_apply_surface_grit(alc, _stone_normal_tex, 0.55, 0.84)
+			_prop_root.add_child(alc)
+
+	# Interactable 3D props
+	for h in GameState.hotspots:
+		var node := _build_hotspot_prop(h)
+		if node:
+			_prop_root.add_child(node)
+			_prop_nodes[h["id"]] = node
+
+	# Destructible Glacial Ice Walls
+	for iw in GameState.ice_walls:
+		var wall := _build_ice_wall(float(iw["x"]))
+		_prop_root.add_child(wall)
+		_ice_wall_nodes.append(wall)
+
+	# Cracked Basalt Secret Caches
+	for sw in GameState.secret_walls:
+		var snode := _build_secret_wall(float(sw["x"]))
+		_prop_root.add_child(snode)
+		_secret_wall_nodes.append(snode)
+
+	refresh_prop_visuals()
+
+
+func _make_box(size: Vector3, color: Color, roughness: float = 0.82, metallic: float = 0.0, emission: Color = Color.BLACK, em_energy: float = 0.0, use_grit: bool = true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = metallic
+	if use_grit and _stone_normal_tex:
+		mat.normal_enabled = true
+		mat.normal_texture = _stone_normal_tex
+		mat.normal_scale = 1.25
+		mat.uv1_triplanar = true
+		mat.uv1_world_triplanar = true
+		mat.uv1_scale = Vector3(0.85, 0.85, 0.85)
+	if em_energy > 0.0:
+		mat.emission_enabled = true
+		mat.emission = emission
+		mat.emission_energy_multiplier = em_energy
+	bm.material = mat
+	mi.mesh = bm
+	return mi
+
+
+func _make_prism(bottom_r: float, top_r: float, height: float, sides: int, color: Color, roughness: float = 0.78, metallic: float = 0.0, emission: Color = Color.BLACK, em_energy: float = 0.0, normal_tex: Texture2D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bottom_r
+	cm.height = height
+	cm.radial_segments = maxi(3, sides)
+	cm.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = metallic
+	if normal_tex != null:
+		mat.normal_enabled = true
+		mat.normal_texture = normal_tex
+		mat.normal_scale = 1.35
+		mat.uv1_triplanar = true
+		mat.uv1_world_triplanar = true
+		mat.uv1_scale = Vector3(0.8, 0.8, 0.8)
+	if em_energy > 0.0:
+		mat.emission_enabled = true
+		mat.emission = emission
+		mat.emission_energy_multiplier = em_energy
+	cm.material = mat
+	mi.mesh = cm
+	return mi
+
+
+func _build_hotspot_prop(h: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.position = Vector3(float(h["x"]), 0.0, -0.55)
+	var kind: String = h.get("kind", "")
+
+	match kind:
+		"stove":
+			var stove := _make_prism(0.34, 0.28, 0.76, 6, Color(0.11, 0.10, 0.10), 0.58, 0.78, Color.BLACK, 0.0, _stone_normal_tex)
+			stove.position = Vector3(0.0, 0.38, 0.0)
+			root.add_child(stove)
+			var pipe := _make_prism(0.08, 0.07, 1.35, 6, Color(0.09, 0.09, 0.10), 0.55, 0.82)
+			pipe.position = Vector3(-0.08, 1.38, -0.06)
+			root.add_child(pipe)
+			var ember := _make_box(Vector3(0.32, 0.18, 0.22), Color(1.0, 0.52, 0.14), 0.35, 0.0, Color(1.0, 0.48, 0.12), 3.6, false)
+			ember.position = Vector3(0.0, 0.42, 0.14)
+			root.add_child(ember)
+			var light := OmniLight3D.new()
+			light.light_color = Color(1.0, 0.62, 0.24)
+			light.light_energy = 3.2
+			light.omni_range = 8.5
+			light.shadow_enabled = true
+			light.position = Vector3(0.0, 1.0, 0.45)
+			root.add_child(light)
+		"crate":
+			var crate := _make_box(Vector3(0.96, 0.68, 0.72), Color(0.24, 0.16, 0.10), 0.88)
+			crate.position = Vector3(0.0, 0.34, 0.0)
+			root.add_child(crate)
+			var band := _make_box(Vector3(0.99, 0.10, 0.75), Color(0.14, 0.14, 0.15), 0.55, 0.75, Color.BLACK, 0.0, false)
+			band.position = Vector3(0.0, 0.50, 0.0)
+			root.add_child(band)
+			var flare_top := _make_prism(0.055, 0.055, 0.42, 6, Color(0.76, 0.16, 0.12), 0.48, 0.0, Color(0.92, 0.22, 0.16), 1.6)
+			flare_top.rotation_degrees.z = 90.0
+			flare_top.position = Vector3(0.0, 0.74, 0.0)
+			flare_top.name = "Glint"
+			root.add_child(flare_top)
+		"sled":
+			var sled := _make_box(Vector3(1.65, 0.20, 0.85), Color(0.22, 0.15, 0.10), 0.90)
+			sled.position = Vector3(0.0, 0.22, 0.0)
+			sled.rotation_degrees.z = -11.0
+			root.add_child(sled)
+			var pick_handle := _make_prism(0.036, 0.032, 0.96, 5, Color(0.32, 0.21, 0.13), 0.82)
+			pick_handle.position = Vector3(0.2, 0.68, 0.1)
+			pick_handle.rotation_degrees.z = -24.0
+			pick_handle.name = "Pickaxe"
+			root.add_child(pick_handle)
+			var pick_head := _make_box(Vector3(0.58, 0.07, 0.05), Color(0.72, 0.82, 0.90), 0.22, 0.94, Color(0.58, 0.82, 0.96), 0.85, false)
+			pick_head.position = Vector3(0.38, 1.08, 0.1)
+			pick_head.rotation_degrees.z = -8.0
+			pick_head.name = "PickHead"
+			root.add_child(pick_head)
+		"specimen":
+			var tarp := _make_box(Vector3(1.75, 0.52, 0.92), Color(0.22, 0.25, 0.22), 0.94)
+			tarp.position = Vector3(0.0, 0.26, 0.0)
+			tarp.rotation_degrees.z = 3.0
+			root.add_child(tarp)
+			var glow := OmniLight3D.new()
+			glow.light_color = Color(0.48, 0.84, 0.88)
+			glow.light_energy = 0.85
+			glow.omni_range = 4.2
+			glow.position = Vector3(0.0, 0.9, 0.3)
+			glow.name = "Glint"
+			root.add_child(glow)
+		"flask":
+			var f := _make_prism(0.13, 0.10, 0.42, 6, Color(0.68, 0.48, 0.18), 0.32, 0.86, Color(0.96, 0.68, 0.24), 1.4)
+			f.position = Vector3(0.0, 0.21, 0.2)
+			root.add_child(f)
+		"charge":
+			var ch := _make_box(Vector3(0.46, 0.22, 0.22), Color(0.66, 0.16, 0.12), 0.68, 0.1, Color(0.95, 0.34, 0.20), 1.5)
+			ch.position = Vector3(0.0, 0.11, 0.2)
+			root.add_child(ch)
+		"mural":
+			# Recessed open obsidian frame so Blender's sculpted 5-pointed star reliefs remain visible
+			var bar_color := Color(0.08, 0.10, 0.12)
+			var top_bar := _make_box(Vector3(2.35, 0.18, 0.22), bar_color, 0.84)
+			top_bar.position = Vector3(0.0, 3.18, -1.26)
+			root.add_child(top_bar)
+			var bot_bar := _make_box(Vector3(2.35, 0.24, 0.28), bar_color, 0.84)
+			bot_bar.position = Vector3(0.0, 0.45, -1.24)
+			root.add_child(bot_bar)
+			var left_bar := _make_box(Vector3(0.18, 2.75, 0.22), bar_color, 0.84)
+			left_bar.position = Vector3(-1.12, 1.82, -1.26)
+			root.add_child(left_bar)
+			var right_bar := _make_box(Vector3(0.18, 2.75, 0.22), bar_color, 0.84)
+			right_bar.position = Vector3(1.12, 1.82, -1.26)
+			root.add_child(right_bar)
+			var glyph_bar := _make_box(Vector3(1.15, 0.08, 0.10), Color(0.32, 0.72, 0.80), 0.35, 0.2, Color(0.38, 0.82, 0.90), 1.3, false)
+			glyph_bar.position = Vector3(0.0, 0.56, -1.12)
+			glyph_bar.name = "Relief"
+			root.add_child(glyph_bar)
+			var ml := OmniLight3D.new()
+			ml.light_color = Color(0.48, 0.84, 0.94)
+			ml.light_energy = 0.75
+			ml.omni_range = 5.2
+			ml.position = Vector3(0.0, 1.9, -0.35)
+			ml.name = "MuralLight"
+			root.add_child(ml)
+		"gate":
+			_gate_light = OmniLight3D.new()
+			_gate_light.light_color = Color(0.92, 0.22, 0.16)
+			_gate_light.light_energy = 2.0
+			_gate_light.omni_range = 9.5
+			_gate_light.position = Vector3(0.0, 2.6, 0.4)
+			root.add_child(_gate_light)
+		"beacon":
+			# Five-fold Elder Thing obsidian obelisk & angular bipyramidal crystal
+			var plinth := _make_prism(0.76, 0.58, 0.42, 5, Color(0.06, 0.08, 0.10), 0.82, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
+			plinth.position = Vector3(0.0, 0.21, -0.35)
+			root.add_child(plinth)
+			var obelisk := _make_prism(0.46, 0.22, 2.75, 5, Color(0.08, 0.11, 0.14), 0.76, 0.30, Color.BLACK, 0.0, _stone_normal_tex)
+			obelisk.position = Vector3(0.0, 1.65, -0.35)
+			root.add_child(obelisk)
+			var crystal := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.36
+			sm.height = 0.92
+			sm.radial_segments = 5
+			sm.rings = 2
+			var omat := StandardMaterial3D.new()
+			omat.albedo_color = Color(0.22, 0.64, 0.72)
+			omat.roughness = 0.18
+			omat.metallic = 0.15
+			omat.emission_enabled = true
+			omat.emission = Color(0.36, 0.95, 0.98)
+			omat.emission_energy_multiplier = 0.55
+			sm.material = omat
+			crystal.mesh = sm
+			crystal.position = Vector3(0.0, 3.35, -0.35)
+			root.add_child(crystal)
+			_beacon_orbs.append(crystal)
+
+			var bl := OmniLight3D.new()
+			bl.light_color = Color(0.38, 0.95, 0.98)
+			bl.light_energy = 0.55
+			bl.omni_range = 14.5
+			bl.position = Vector3(0.0, 3.35, 0.25)
+			root.add_child(bl)
+			_beacon_lights.append(bl)
+	return root
+
+
+func _build_ice_wall(wx: float) -> Node3D:
+	# Cluster of jagged tilted glacial shards instead of a blunt box
+	var root := Node3D.new()
+	root.position = Vector3(wx, 0.0, 0.0)
+	var specs := [
+		[Vector3(0.0, 1.85, 0.0), 0.52, 0.08, 3.7, Vector3(0.0, 12.0, -5.0)],
+		[Vector3(-0.38, 1.35, 0.42), 0.38, 0.06, 2.7, Vector3(7.0, 48.0, 12.0)],
+		[Vector3(0.36, 1.48, -0.38), 0.40, 0.05, 3.0, Vector3(-6.0, -34.0, -14.0)],
+		[Vector3(-0.22, 1.05, -0.78), 0.34, 0.05, 2.1, Vector3(-9.0, 22.0, 8.0)],
+		[Vector3(0.24, 1.15, 0.78), 0.32, 0.04, 2.3, Vector3(8.0, -18.0, -10.0)],
+	]
+	for sp in specs:
+		var shard := _make_prism(sp[1], sp[2], sp[3], 5, Color(0.46, 0.72, 0.84), 0.22, 0.08, Color(0.24, 0.54, 0.68), 0.22, _ice_normal_tex)
+		shard.position = sp[0]
+		shard.rotation_degrees = sp[4]
+		root.add_child(shard)
+	return root
+
+
+func _build_secret_wall(wx: float) -> Node3D:
+	var root := Node3D.new()
+	root.position = Vector3(wx, 0.0, -1.45)
+	var slab_l := _make_box(Vector3(0.95, 2.8, 0.52), Color(0.15, 0.14, 0.13), 0.88)
+	slab_l.position = Vector3(-0.52, 1.4, 0.0)
+	slab_l.rotation_degrees.z = 4.0
+	root.add_child(slab_l)
+	var slab_r := _make_box(Vector3(0.95, 2.7, 0.52), Color(0.14, 0.13, 0.12), 0.88)
+	slab_r.position = Vector3(0.54, 1.35, 0.04)
+	slab_r.rotation_degrees.z = -5.0
+	root.add_child(slab_r)
+	var fissure := _make_box(Vector3(0.16, 2.2, 0.18), Color(0.95, 0.56, 0.18), 0.4, 0.0, Color(0.98, 0.58, 0.20), 2.4, false)
+	fissure.position = Vector3(0.0, 1.35, 0.18)
+	fissure.rotation_degrees.z = -6.0
+	root.add_child(fissure)
+	var gl := OmniLight3D.new()
+	gl.light_color = Color(0.96, 0.62, 0.24)
+	gl.light_energy = 0.85
+	gl.omni_range = 4.4
+	gl.position = Vector3(0.0, 1.5, 0.55)
+	root.add_child(gl)
+	return root
+
+
+func refresh_prop_visuals() -> void:
+	for h in GameState.hotspots:
+		var hid: String = h["id"]
+		if not _prop_nodes.has(hid):
+			continue
+		var node: Node3D = _prop_nodes[hid]
+		var kind: String = h.get("kind", "")
+		if kind in ["flask", "charge"]:
+			node.visible = not GameState.crates_looted.has(hid)
+		elif kind == "crate":
+			var glint := node.get_node_or_null("Glint")
+			if glint:
+				glint.visible = not GameState.crates_looted.has(hid)
+		elif kind == "sled":
+			var p1 := node.get_node_or_null("Pickaxe")
+			var p2 := node.get_node_or_null("PickHead")
+			if p1:
+				p1.visible = not GameState.has_pickaxe
+			if p2:
+				p2.visible = not GameState.has_pickaxe
+		elif kind == "specimen":
+			var sg := node.get_node_or_null("Glint")
+			if sg:
+				sg.visible = not GameState.has_specimen_notes
+		elif kind == "mural":
+			var ml := node.get_node_or_null("MuralLight") as OmniLight3D
+			if ml:
+				var decoded := GameState.murals_decoded.has(hid)
+				ml.light_energy = 2.2 if decoded else 0.72
+
+	# Sync ice walls & secret walls visibility
+	for i in range(_ice_wall_nodes.size()):
+		if is_instance_valid(_ice_wall_nodes[i]):
+			_ice_wall_nodes[i].visible = i < GameState.ice_walls.size()
+	for i in range(_secret_wall_nodes.size()):
+		if is_instance_valid(_secret_wall_nodes[i]):
+			var show_sw := i < GameState.secret_walls.size() and bool(GameState.secret_walls[i]["cracked"])
+			_secret_wall_nodes[i].visible = show_sw
+
+	# Sync Chapter II Elder Beacons volumetric cyan illumination
+	for i in range(_beacon_lights.size()):
+		if i < GameState.beacons.size() and is_instance_valid(_beacon_lights[i]):
+			var lit: bool = GameState.beacons[i]["lit"]
+			_beacon_lights[i].light_energy = 5.6 if lit else 0.55
+			if i < _beacon_orbs.size() and is_instance_valid(_beacon_orbs[i]):
+				var sm := _beacon_orbs[i].mesh as SphereMesh
+				if sm and sm.material is StandardMaterial3D:
+					(sm.material as StandardMaterial3D).emission_energy_multiplier = 4.6 if lit else 0.55
+
+
+func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
+	_fx_time += delta
+	var in_ruins: bool = bool(cur_zone.get("indoor", false))
+	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
+
+	if _snow_particles:
+		_snow_particles.position.x = GameState.player_x
+		var qm := _snow_particles.draw_pass_1 as QuadMesh
+		if qm and qm.material is StandardMaterial3D:
+			var sm := qm.material as StandardMaterial3D
+			sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44) if is_sea else Color(0.84, 0.91, 0.96, 0.68)
+
+	# Slowly rotate faceted Chapter II Elder Beacon crystals
+	for i in range(_beacon_orbs.size()):
+		if is_instance_valid(_beacon_orbs[i]):
+			_beacon_orbs[i].rotation.y = _fx_time * (1.8 if (i < GameState.beacons.size() and GameState.beacons[i]["lit"]) else 0.45)
+
+	if _world_env and _world_env.environment:
+		var env := _world_env.environment
+		var target_bg := Color(0.018, 0.068, 0.088) if is_sea else (Color(0.012, 0.018, 0.026) if in_ruins else Color(0.065, 0.105, 0.155))
+		var target_amb := 0.22 if is_sea else (0.13 if in_ruins else 0.38)
+		var target_fog := 0.018 if is_sea else (0.022 if in_ruins else 0.013)
+		var t := clampf(delta * 3.0, 0.0, 1.0)
+		env.background_color = env.background_color.lerp(target_bg, t)
+		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10), t)
+		env.ambient_light_energy = lerpf(env.ambient_light_energy, target_amb, t)
+		env.fog_density = lerpf(env.fog_density, target_fog, t)
+
+	if _sun_light:
+		var target_sun := 0.18 if is_sea else (0.08 if in_ruins else 1.42)
+		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * 3.0, 0.0, 1.0))
+
+	if _rim_light:
+		var target_rim := 0.56 if is_sea else (0.36 if in_ruins else 0.74)
+		_rim_light.light_energy = lerpf(_rim_light.light_energy, target_rim, clampf(delta * 3.0, 0.0, 1.0))
+
+	if _gate_light and is_instance_valid(_gate_light):
+		if GameState.escape_mode == "open":
+			var prog := 1.0 if GameState.gate_opened else clampf(1.0 - GameState.gate_open_timer / 11.0, 0.0, 1.0)
+			_gate_light.light_color = Color(0.92, 0.22, 0.16).lerp(Color(0.42, 0.96, 0.98), prog)
+			_gate_light.light_energy = 2.0 + prog * 4.4
+		else:
+			_gate_light.light_energy = 1.6 + sin(Time.get_ticks_msec() * 0.004) * 0.4
+

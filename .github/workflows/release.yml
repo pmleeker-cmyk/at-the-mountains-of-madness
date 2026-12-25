@@ -1,4 +1,4 @@
-name: Build & Release Desktop Apps
+name: Build & Release Native Desktop Apps (Godot 4.8)
 
 on:
   push:
@@ -9,59 +9,96 @@ on:
 permissions:
   contents: write
 
+env:
+  GODOT_VERSION: "4.8-stable"
+
 jobs:
-  build:
-    name: Build (${{ matrix.target }})
-    runs-on: ${{ matrix.os }}
+  verify:
+    name: Headless Verification (Godot 4.8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.8 Linux binary
+        run: |
+          mkdir -p "$HOME/.local/godot"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d "$HOME/.local/godot"
+          chmod +x "$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
+
+      - name: Import project resources and run headless verification suite
+        run: |
+          GODOT="$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
+          "$GODOT" --headless --path . --import --quit
+          "$GODOT" --headless --path . res://tests/test_runner.tscn
+
+  export:
+    name: Export Native Binary (${{ matrix.target }})
+    needs: verify
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: linux
-            os: ubuntu-latest
-            cmd: npm run dist:linux
+            preset: "Linux"
+            out_dir: builds/linux
+            out_file: builds/linux/MountainsOfMadness.x86_64
+            archive: MountainsOfMadness-linux-x86_64.tar.gz
           - target: windows
-            os: windows-latest
-            cmd: npm run dist:win
+            preset: "Windows Desktop"
+            out_dir: builds/windows
+            out_file: builds/windows/MountainsOfMadness.exe
+            archive: MountainsOfMadness-windows-x86_64.zip
           - target: macos
-            os: ubuntu-latest
-            cmd: npm run dist:mac
+            preset: "macOS"
+            out_dir: builds/macos
+            out_file: builds/macos/MountainsOfMadness.zip
+            archive: MountainsOfMadness-macos-universal.zip
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: Download Godot 4.8 & Export Templates
+        run: |
+          mkdir -p "$HOME/.local/godot" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d "$HOME/.local/godot"
+          chmod +x "$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/templates_extract
+          mv /tmp/templates_extract/templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
 
-      - name: Install dependencies
-        run: npm install
+      - name: Export standalone native executable
+        run: |
+          mkdir -p "${{ matrix.out_dir }}" dist
+          GODOT="$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
+          "$GODOT" --headless --path . --import --quit
+          "$GODOT" --headless --path . --export-release "${{ matrix.preset }}" "${{ matrix.out_file }}"
+          if [ "${{ matrix.target }}" = "linux" ]; then
+            tar -czf "dist/${{ matrix.archive }}" -C "${{ matrix.out_dir }}" .
+          elif [ "${{ matrix.target }}" = "windows" ]; then
+            (cd "${{ matrix.out_dir }}" && zip -q -r "../../dist/${{ matrix.archive }}" .)
+          else
+            cp "${{ matrix.out_file }}" "dist/${{ matrix.archive }}"
+          fi
 
-      - name: Build desktop package
-        run: ${{ matrix.cmd }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-
-      - name: Upload build artifacts
+      - name: Upload native build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: innsmouth-vigil-${{ matrix.target }}
-          path: |
-            dist/*.AppImage
-            dist/*.tar.gz
-            dist/*.exe
-            dist/*.zip
+          name: at-the-mountains-of-madness-${{ matrix.target }}
+          path: dist/*
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: export
     if: always() && !cancelled() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download all platform builds
+      - name: Download all native platform builds
         uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -71,7 +108,5 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            artifacts/*/*.AppImage
             artifacts/*/*.tar.gz
-            artifacts/*/*.exe
             artifacts/*/*.zip
