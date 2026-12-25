@@ -9,11 +9,11 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_noir"]
 shader = ExtResource("6_noir")
-shader_parameter/edge_strength = 0.82
-shader_parameter/edge_threshold = 0.075
+shader_parameter/edge_strength = 0.84
+shader_parameter/edge_threshold = 0.105
 shader_parameter/contrast_boost = 0.22
-shader_parameter/dither_strength = 0.022
-shader_parameter/grain_strength = 0.024
+shader_parameter/dither_strength = 0.020
+shader_parameter/grain_strength = 0.022
 shader_parameter/vignette_strength = 0.34
 shader_parameter/sanity_strain = 0.0
 

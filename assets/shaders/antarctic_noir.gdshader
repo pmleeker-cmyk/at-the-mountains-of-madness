@@ -1,11 +1,11 @@
 shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
-uniform float edge_strength : hint_range(0.0, 1.0) = 0.82;
-uniform float edge_threshold : hint_range(0.02, 0.4) = 0.075;
+uniform float edge_strength : hint_range(0.0, 1.0) = 0.84;
+uniform float edge_threshold : hint_range(0.02, 0.4) = 0.105;
 uniform float contrast_boost : hint_range(0.0, 1.0) = 0.22;
-uniform float dither_strength : hint_range(0.0, 0.15) = 0.022;
-uniform float grain_strength : hint_range(0.0, 0.15) = 0.024;
+uniform float dither_strength : hint_range(0.0, 0.15) = 0.020;
+uniform float grain_strength : hint_range(0.0, 0.15) = 0.022;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.34;
 uniform float sanity_strain : hint_range(0.0, 1.0) = 0.0;
 
@@ -57,7 +57,7 @@ void fragment() {
 	vec3 gy = -c_tl - 2.0 * c_t - c_tr + c_bl + 2.0 * c_b + c_br;
 	float edge_mag = length(gx) + length(gy);
 	float luma_edge = abs(luma(gx)) + abs(luma(gy));
-	float edge = smoothstep(edge_threshold, edge_threshold + 0.14, max(edge_mag * 0.62, luma_edge * 0.96));
+	float edge = smoothstep(edge_threshold, edge_threshold + 0.12, max(edge_mag * 0.58, luma_edge * 0.90));
 
 	// Restrained local crispness (avoids amplifying specular pixel noise)
 	vec3 blur = (c_t + c_b + c_l + c_r) * 0.25;

@@ -158,6 +158,11 @@ func _run_all() -> void:
 	main.modals.select_log_choice(1)
 	_assert(GameState.ended, "Full-Insight Chapter II ending triggers cleanly")
 
+	# 8. Articulated 3D joint rigs on Dyer, Danforth, and sculpted blind albino penguins
+	_assert(main.actors._dyer_joints.size() >= 5, "Dyer articulated limb/head joint rig imported (5 joints)")
+	_assert(main.actors._danforth_joints.has("Rig_Lantern") and main.actors._danforth_joints.size() >= 6, "Danforth articulated limb/head/lantern joint rig imported (6 joints)")
+	_assert(main.actors.penguin_nodes.size() > 0 and (main.actors.penguin_nodes[0]["joints"] as Dictionary).size() >= 5, "Sculpted blind penguin articulated foot/flipper/head rig imported (5 joints)")
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	main.queue_free()
 	await get_tree().process_frame
