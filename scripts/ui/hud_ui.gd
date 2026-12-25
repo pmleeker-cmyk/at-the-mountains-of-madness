@@ -54,6 +54,7 @@ func _ready() -> void:
 	GameState.toast_requested.connect(_on_toast)
 	GameState.field_thought.connect(_on_field_thought)
 	GameState.float_text_requested.connect(_on_float_text)
+	GameState.input_device_changed.connect(refresh)
 
 
 func _make_bar(fill_col: Color) -> ProgressBar:
@@ -344,7 +345,8 @@ func refresh() -> void:
 
 	var z := GameState.get_current_zone()
 	_zone_label.text = String(z.get("label", "LAKE'S CAMP"))
-	_lamp_btn.text = "LAMP [L]" if (GameState.lamp_on and GameState.battery > 0.0) else "LAMP OFF [L]"
+	_lamp_btn.text = GameState.key_text("LAMP [L]" if (GameState.lamp_on and GameState.battery > 0.0) else "LAMP OFF [L]")
+	_radio_btn.text = GameState.key_text("RADIO [R]")
 	_mute_btn.text = "MUTED" if GameState.muted else "AUDIO"
 
 	var flare_dots := ""
@@ -376,7 +378,7 @@ func refresh() -> void:
 		parts.append("FLASK [Q] %d" % GameState.flasks)
 	if GameState.charges > 0:
 		parts.append("CHARGE [C] %d" % GameState.charges)
-	_pack_label.text = "  ·  ".join(parts)
+	_pack_label.text = GameState.key_text("  ·  ".join(parts))
 
 	if GameState.aim_active:
 		var is_therm_aim := GameState.aim_kind == "flare" and GameState.thermite_flares > 0
@@ -423,6 +425,7 @@ func refresh() -> void:
 		_banner_label.add_theme_color_override("font_color", COL_CYAN)
 	else:
 		_banner_label.text = ""
+	_banner_label.text = GameState.key_text(_banner_label.text)
 	if _surveyor_strip:
 		_surveyor_strip.queue_redraw()
 
@@ -493,10 +496,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_san_label.add_theme_color_override("font_color", COL_FLARE_HI if (slip or GameState.sanity < 25.0) else Color(0.84, 0.79, 0.68, 0.85))
 	if _journal_btn:
 		if GameState.sanity < 20.0:
-			_journal_btn.text = "[TAB] JOURNAL · IT KNOWS"
+			_journal_btn.text = GameState.key_text("[TAB] JOURNAL · IT KNOWS")
 			_journal_btn.add_theme_color_override("font_color", Color(0.90, 0.52, 0.46, 0.82))
 		else:
-			_journal_btn.text = "[TAB] JOURNAL & NOTES"
+			_journal_btn.text = GameState.key_text("[TAB] JOURNAL & NOTES")
 			_journal_btn.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.68))
 	if _surveyor_strip:
 		_surveyor_strip.pulse_time = _hud_time
@@ -591,7 +594,7 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	if p_text == "":
 		_prompt_panel.visible = false
 	else:
-		_prompt_label.text = p_text
+		_prompt_label.text = GameState.key_text(p_text)
 		_prompt_panel.visible = true
 		var screen_pos := cam.unproject_position(Vector3(p_wx, p_wy, 0.0))
 		_prompt_panel.position = Vector2(
@@ -601,13 +604,13 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 
 
 func _on_toast(msg: String, duration: float) -> void:
-	_toast_label.text = msg
+	_toast_label.text = GameState.key_text(msg)
 	_toast_panel.visible = true
 	_toast_timer = duration
 
 
 func _on_field_thought(msg: String, duration: float) -> void:
-	_thought_label.text = "DYER: \"%s\"" % msg
+	_thought_label.text = GameState.key_text("DYER: \"%s\"" % msg)
 	_thought_label.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78, 0.92))
 	_thought_label.visible = true
 	_thought_timer = duration
@@ -615,7 +618,7 @@ func _on_field_thought(msg: String, duration: float) -> void:
 
 func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:
 	var lbl := Label.new()
-	lbl.text = txt
+	lbl.text = GameState.key_text(txt)
 	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.04, 0.95))

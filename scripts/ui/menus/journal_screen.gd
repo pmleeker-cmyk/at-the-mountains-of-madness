@@ -82,6 +82,8 @@ func is_listening_for_rebind() -> bool:
 func refresh_hints() -> void:
 	if _journal_close_btn:
 		_journal_close_btn.text = close_label()
+	if GameState.journal_open:
+		_refresh_journal_content()
 
 
 func close_label() -> String:
@@ -449,6 +451,7 @@ func _refresh_journal_content() -> void:
 		GameState.flares, GameState.thermite_flares, GameState.flasks, GameState.charges,
 		pick_lbl, obj, GameState.kills, GameState.creature_clashes,
 	]
+	_status_label.text = GameState.key_text(_status_label.text)
 	var rom := ["I", "II", "III"]
 	var s_parts: Array[String] = []
 	for i in range(3):
@@ -505,7 +508,7 @@ func _refresh_journal_content() -> void:
 			nh.add_theme_font_size_override("font_size", 12)
 			nv.add_child(nh)
 			var nb := Label.new()
-			nb.text = String(n["text"])
+			nb.text = GameState.key_text(String(n["text"]))
 			nb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			nb.add_theme_font_size_override("font_size", 12)
 			nb.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
@@ -516,12 +519,14 @@ func _refresh_journal_content() -> void:
 	var plates: Array = arch.get("plates", [])
 	if _plates_summary_lbl:
 		_plates_summary_lbl.text = "1931 SILVER-GELATIN ARCHIVE · %d / %d PLATES EXPOSED — Press [V] to fire magnesium flash & stun predators." % [plates.size(), GameState.PLATES_TOTAL]
+		_plates_summary_lbl.text = GameState.key_text(_plates_summary_lbl.text)
 	if _plates_vbox:
 		for c in _plates_vbox.get_children():
 			c.queue_free()
 		if plates.is_empty():
 			var p_empty := Label.new()
 			p_empty.text = "No photographic plates exposed yet.\n\nPress [V] with your 1931 Folding Bellows Camera near the Ski-Plane Wreck, Thawed Specimen, Basalt Reliefs, Five-Pointed Gate, Awakened Elder Thing, Shoggoth, Predator Clash, Sea Beacons, or Violet Rim Pylons."
+			p_empty.text = GameState.key_text(p_empty.text)
 			p_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			p_empty.add_theme_font_size_override("font_size", 12)
 			p_empty.add_theme_color_override("font_color", Color(0.78, 0.76, 0.70, 0.75))

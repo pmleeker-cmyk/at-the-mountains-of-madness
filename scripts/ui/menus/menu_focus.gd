@@ -13,12 +13,12 @@ extends RefCounted
 ## With keyboard and mouse nothing is highlighted automatically, so those
 ## controls behave as they always have.
 
-signal device_changed
-
 const STICK_WAKE := 0.5 # stick must move this far to count as "using the controller"
 
 var ui: ModalsUI
-var using_controller: bool = false
+var using_controller: bool:
+	get:
+		return GameState.using_controller
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -26,7 +26,7 @@ func _init(modals_ui: ModalsUI) -> void:
 
 
 func setup() -> void:
-	using_controller = not Input.get_connected_joypads().is_empty()
+	GameState.set_using_controller(not Input.get_connected_joypads().is_empty())
 
 
 ## The right wording for whichever device the player last touched.
@@ -35,10 +35,7 @@ func hint(keyboard: String, pad: String) -> String:
 
 
 func set_using_controller(on: bool) -> void:
-	if on == using_controller:
-		return
-	using_controller = on
-	device_changed.emit()
+	GameState.set_using_controller(on)
 
 
 ## The menu on top right now: {"root": Control, "focus": Control or null,
