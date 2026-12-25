@@ -1,0 +1,350 @@
+extends Node
+
+# Playthrough suite: a simple bot plays whole runs from Lake's Camp to each of
+# the five endings, using the same inputs a player has (move, jump, crouch,
+# swing, interact, number keys). It proves a run can be finished and that no
+# step leaves the player with nowhere to go.
+#
+# What it does NOT check is difficulty: on the "completion" runs Heat and Sanity
+# are topped up every frame, so balance changes do not break it. The two death
+# endings run with real Heat or Sanity drain.
+#
+# Random events use a fixed seed and a fixed time step, so every run is repeatable.
+
+const SANDBOX_DIR := "user://playthrough_sandbox"
+const DT := 1.0 / 30.0
+const WALK_BUDGET := 9000 # frames (5 minutes of game time) before a leg counts as stuck
+
+var main: MainGame
+var _passed := 0
+var _failed := 0
+var _frames := 0
+var _last_ending := ""
+var _pin_heat := true
+var _pin_sanity := true
+var _gate_choice := 0 # 0 = seal & flee, 1 = unseal & descend
+var _beacon_choice := 0 # 0 = stand watch, 1 = ascend to Chapter III
+var _done: Dictionary = {}
+var _held: Dictionary = {}
+
+
+func _assert(cond: bool, msg: String) -> void:
+	if cond:
+		_passed += 1
+		print("  [PASS] %s" % msg)
+	else:
+		_failed += 1
+		push_error("  [FAIL] %s" % msg)
+		printerr("  [FAIL] %s" % msg)
+
+
+func _where() -> String:
+	return "chapter %d, x=%.1f y=%.1f, zone '%s', heat %d, sanity %d, frame %d" % [
+		GameState.chapter, GameState.player_x, GameState.player_y,
+		String(GameState.get_current_zone().get("label", "?")),
+		roundi(GameState.heat), roundi(GameState.sanity), _frames,
+	]
+
+
+func _wipe_sandbox() -> void:
+	var abs_dir := ProjectSettings.globalize_path(SANDBOX_DIR)
+	if not DirAccess.dir_exists_absolute(abs_dir):
+		return
+	for f in DirAccess.get_files_at(abs_dir):
+		DirAccess.remove_absolute(abs_dir.path_join(f))
+	DirAccess.remove_absolute(abs_dir)
+
+
+func _ready() -> void:
+	call_deferred("_run_all")
+
+
+# ---------------------------------------------------------------- bot inputs
+
+func _hold(action: String, on: bool) -> void:
+	if bool(_held.get(action, false)) == on:
+		return
+	_held[action] = on
+	if on:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+
+
+func _release_all() -> void:
+	for a in ["move_left", "move_right", "sneak", "jump"]:
+		_hold(a, false)
+
+
+func _tap(action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	main._unhandled_input(e)
+
+
+func _tap_number(idx: int) -> void:
+	var e := InputEventKey.new()
+	e.keycode = (KEY_1 + idx) as Key
+	e.pressed = true
+	main._unhandled_input(e)
+
+
+func _step() -> void:
+	if _pin_heat:
+		GameState.heat = 100.0
+	if _pin_sanity:
+		GameState.sanity = 100.0
+	main._process(DT)
+	_frames += 1
+
+
+# Answers whatever screen is open the way a player would. Returns true if it handled one.
+func _handle_screens() -> bool:
+	if GameState.ended:
+		return false
+	if GameState.chapter_transition_timer > 0.0:
+		_release_all()
+		_step()
+		return true
+	if GameState.mural_rubbing_open:
+		_release_all()
+		for _i in range(8):
+			_tap("dash") # sweep charcoal
+		var glyph := String(main.modals._rub_hotspot.get("glyph", ""))
+		_tap_number(GameState.SEAL_GLYPHS.find(glyph))
+		return true
+	if GameState.star_lock_open:
+		_release_all()
+		for i in range(3):
+			main.modals.set_star_lock_ring_glyph(i, String(GameState.known_glyphs[i]))
+		_tap("interact") # engage the lock
+		if GameState.star_lock_open:
+			_tap("ui_cancel")
+		return true
+	if GameState.dialogue_open:
+		_release_all()
+		if not main.modals.has_choices():
+			_tap("interact")
+			return true
+		var title: String = main.modals._base_log_title
+		var n: int = main.modals._log_choices.size()
+		var pick := n - 1 # default: the "step away" choice
+		if title.contains("ALL BEACONS LIT"):
+			pick = _beacon_choice
+		elif title == "FIVE-POINTED GATE":
+			pick = _gate_choice
+		elif title.contains("SPECIMEN"):
+			pick = 0
+		_tap_number(pick)
+		return true
+	return false
+
+
+func _ahead(obstacle_x: float, dir: int, reach: float) -> bool:
+	var d := (obstacle_x - GameState.player_x) * float(dir)
+	return d > 0.0 and d < reach
+
+
+# Walks along the current floor to target_x, dealing with whatever is in the way
+# and using every interactable it passes. Returns false if it runs out of time.
+func _walk_to(target_x: float, leg: String) -> bool:
+	var start_frames := _frames
+	var start_chapter := GameState.chapter
+	while _frames - start_frames < WALK_BUDGET:
+		if GameState.ended or GameState.chapter != start_chapter:
+			_release_all()
+			return true
+		if _handle_screens():
+			continue
+		var dx := target_x - GameState.player_x
+		if absf(dx) < 0.35:
+			_release_all()
+			return true
+		var dir := 1 if dx > 0.0 else -1
+
+		# Use anything within reach that has not been used yet
+		var h := GameState.get_nearest_hotspot(2.9)
+		if not h.is_empty() and not _done.has(h["id"]) and String(h.get("kind", "")) != "bulkhead_lever":
+			_done[h["id"]] = true
+			_release_all()
+			_tap("interact")
+			_step()
+			continue
+
+		_hold("move_right", dir > 0)
+		_hold("move_left", dir < 0)
+
+		var on_floor := GameState.player_y < 0.1
+		# Crouch through low arches
+		var crouch := false
+		if GameState.player_y < 1.0:
+			for tun in GameState.low_tunnels:
+				if GameState.player_x > float(tun["x0"]) - 1.2 and GameState.player_x < float(tun["x1"]) + 1.2:
+					crouch = true
+		_hold("sneak", crouch)
+		# Jump crevasses
+		if on_floor and GameState.player_grounded:
+			for cr in GameState.crevasses:
+				if _ahead(float(cr["x"]), dir, 2.3):
+					_tap("jump")
+		# Break ice walls with the pick
+		if GameState.player_y < 1.9:
+			for iw in GameState.ice_walls:
+				if _ahead(float(iw["x"]), dir, 1.3):
+					_tap("attack")
+		_step()
+	_release_all()
+	_assert(false, "STUCK during '%s' heading for x=%.1f (%s)" % [leg, target_x, _where()])
+	return false
+
+
+# Hooks the left lip of an upper platform from the floor with the ice pick and climbs onto it.
+func _mantle_onto(plat_id: String, leg: String) -> bool:
+	var plat: Dictionary = {}
+	for p in GameState.platforms:
+		if String(p["id"]) == plat_id:
+			plat = p
+	if plat.is_empty():
+		_assert(false, "Platform '%s' not found for '%s'" % [plat_id, leg])
+		return false
+	if not _walk_to(float(plat["x0"]) - 0.5, leg + " (approach ledge)"):
+		return false
+	for _attempt in range(6):
+		_hold("move_right", true)
+		_step()
+		_tap("jump")
+		for _i in range(60):
+			_step()
+			if GameState.player_grounded and absf(GameState.player_y - float(plat["y"])) < 0.05:
+				_release_all()
+				return true
+			if GameState.player_grounded and GameState.mantle_timer <= 0.0:
+				break
+		_release_all()
+		if not _walk_to(float(plat["x0"]) - 0.5, leg + " (retry ledge)"):
+			return false
+	_assert(false, "Could not climb onto '%s' during '%s' (%s)" % [plat_id, leg, _where()])
+	return false
+
+
+func _wait_until(cond: Callable, max_frames: int, leg: String) -> bool:
+	for _i in range(max_frames):
+		if GameState.ended or cond.call():
+			return true
+		if not _handle_screens():
+			_step()
+	_assert(false, "TIMED OUT waiting during '%s' (%s)" % [leg, _where()])
+	return false
+
+
+func _new_run(seed_code: String, pin_heat: bool, pin_sanity: bool) -> void:
+	_release_all()
+	await get_tree().process_frame # lets nodes freed by the previous run go
+	seed(20261225)
+	_pin_heat = pin_heat
+	_pin_sanity = pin_sanity
+	_done.clear()
+	_last_ending = ""
+	_frames = 0
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(seed_code, "standard")
+	main.rebuild_all()
+	main.start_expedition()
+
+
+# ------------------------------------------------------------------- the runs
+
+func _play_chapter_one(label: String) -> bool:
+	if not _walk_to(GameState.gate_x, label + ": camp to gate"):
+		return false
+	_assert(GameState.has_pickaxe, "%s: Ice Pick recovered from the wrecked sled on the way" % label)
+	_assert(GameState.murals_decoded.size() == 3, "%s: all 3 murals decoded on the way (%d/3)" % [label, GameState.murals_decoded.size()])
+	_assert(GameState.gate_unlocked, "%s: star lock opened with the glyphs learned from the murals" % label)
+	return true
+
+
+func _play_to_sea(label: String) -> bool:
+	_gate_choice = 1
+	if not _play_chapter_one(label):
+		return false
+	_assert(GameState.escape_active and GameState.escape_mode == "open", "%s: choosing to unseal starts the hold-out at the gate" % label)
+	if not _wait_until(func(): return GameState.gate_opened, 600, label + ": hold out until the gate opens"):
+		return false
+	if GameState.chapter == 1 and not _walk_to(GameState.gate_x - 0.6, label + ": step through the gate"):
+		return false
+	_wait_until(func(): return GameState.chapter == 2 and GameState.chapter_transition_timer <= 0.0, 300, label + ": descend")
+	_assert(GameState.chapter == 2, "%s: stepping through the open gate reaches Chapter II" % label)
+	return GameState.chapter == 2
+
+
+func _run_all() -> void:
+	print("Running playthrough suite: a bot plays to each of the five endings...\n")
+	_wipe_sandbox()
+	GameState.set_storage_dir(SANDBOX_DIR)
+	GameState.ending_triggered.connect(func(kind: String, _t: String, _b: String): _last_ending = kind)
+
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(main)
+	main.set_process(false) # the suite advances the game itself, one fixed step at a time
+	await get_tree().process_frame
+
+	for seed_code in ["81S-777", "84S-412"]:
+		# 1. Seal the gate and outrun the collapse back to camp
+		await _new_run(seed_code, true, true)
+		_gate_choice = 0
+		var l1 := "Escape [%s]" % seed_code
+		if _play_chapter_one(l1):
+			_assert(GameState.escape_active and GameState.escape_mode == "seal", "%s: choosing to seal starts the collapse chase" % l1)
+			_walk_to(6.0, l1 + ": flee back to camp")
+			_assert(_last_ending == "escape", "%s: reaches the EXPEDITION SURVIVOR ending (got '%s', %s)" % [l1, _last_ending, _where()])
+
+		# 2. Unseal, descend, light the beacons and stand watch (with a save & resume on the way)
+		await _new_run(seed_code, true, true)
+		_beacon_choice = 0
+		var l2 := "Light on the Abyss [%s]" % seed_code
+		if await _play_to_sea(l2):
+			_walk_to(float(GameState.beacons[0]["x"]), l2 + ": first beacon")
+			_wait_until(func(): return bool(GameState.beacons[0]["lit"]), 60, l2 + ": light first beacon")
+			main.save_and_return_to_title()
+			var resumed := main.resume_saved_expedition()
+			_assert(resumed and GameState.chapter == 2 and bool(GameState.beacons[0]["lit"]), "%s: save & quit after the first beacon resumes in Chapter II with it lit" % l2)
+			_walk_to(GameState.world_len - 2.0, l2 + ": along the pier")
+			_assert(_last_ending == "sea_true", "%s: reaches the LIGHT ON THE ABYSS ending (got '%s', %s)" % [l2, _last_ending, _where()])
+
+		# 3. Unseal, descend, ascend to the Violet Rim and attune the pylons
+		await _new_run(seed_code, true, true)
+		_beacon_choice = 1
+		var l3 := "Beyond the Mountains [%s]" % seed_code
+		if await _play_to_sea(l3):
+			_walk_to(GameState.world_len - 2.0, l3 + ": along the pier")
+			_wait_until(func(): return GameState.chapter == 3 and GameState.chapter_transition_timer <= 0.0, 300, l3 + ": ascend")
+			_assert(GameState.chapter == 3 and not GameState.ended, "%s: full Insight at the beacons opens Chapter III (%s)" % [l3, _where()])
+			if GameState.chapter == 3:
+				var ok := _mantle_onto("plat_rim_bridge_0", l3 + ": first sky-bridge")
+				ok = ok and _walk_to(float(GameState.survey_pylons[0]["x"]), l3 + ": pylon 1")
+				ok = ok and _walk_to(float(GameState.survey_pylons[1]["x"]), l3 + ": pylon 2")
+				ok = ok and _mantle_onto("plat_rim_summit_2", l3 + ": summit bridge")
+				ok = ok and _walk_to(float(GameState.survey_pylons[2]["x"]), l3 + ": pylon 3")
+				_assert(_last_ending == "insight", "%s: reaches the BEYOND THE MOUNTAINS ending (got '%s', %s)" % [l3, _last_ending, _where()])
+
+	# 4. Freeze: real Heat drain, out on the glacier away from the stove
+	await _new_run("81S-777", false, true)
+	_walk_to(22.0, "Frozen: walk out onto the glacier")
+	_wait_until(func(): return false, 9000, "Frozen: wait for the cold")
+	_assert(_last_ending == "cold", "Frozen: Heat running out away from the stove reaches FROZEN IN SILENCE (got '%s', %s)" % [_last_ending, _where()])
+
+	# 5. Madness: real Sanity drain on a Shattered Mind run
+	GameState.set_mutator("shattered_mind", true)
+	await _new_run("81S-777", true, false)
+	_gate_choice = 0
+	_walk_to(GameState.gate_x, "Madness: camp to gate")
+	_assert(_last_ending == "madness", "Madness: Sanity running out on a Shattered Mind run reaches THE FINAL WHISPER (got '%s', %s)" % [_last_ending, _where()])
+	GameState.set_mutator("shattered_mind", false)
+
+	_release_all()
+	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
+	_wipe_sandbox()
+	main.queue_free()
+	await get_tree().process_frame
+	get_tree().quit(0 if _failed == 0 else 1)
