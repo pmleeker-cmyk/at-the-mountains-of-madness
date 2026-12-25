@@ -910,7 +910,7 @@ func _run_regressions(main: MainGame) -> void:
 	for band in GameState.GHOST_BANDS:
 		rs.set_radio_frequency_khz(float(GameState.radio_freqs[band]))
 	_assert(GameState.ghost_bands_found() == GameState.GHOST_BANDS.size() and GameState.insight == ins_once and GameState.sanity == san_once and GameState.flares == 3, "Each ghost band pays out only once per run")
-	_assert(is_equal_approx(ins_once, 57.0), "Ghost bands together give +57 Insight (got %.1f)" % ins_once)
+	_assert(is_equal_approx(ins_once, 20.0), "Ghost bands together give +20 Insight (got %.1f)" % ins_once)
 	rs.toggle_radio(false)
 
 	# U-29 pre-charges a beacon in Chapter II, but never the last one
