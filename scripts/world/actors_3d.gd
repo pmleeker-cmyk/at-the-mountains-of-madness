@@ -6,17 +6,13 @@ var dyer_root: Node3D
 var dyer_mesh: Node3D
 var dyer_lamp: SpotLight3D
 var dyer_halo: OmniLight3D
-
-var danforth_root: Node3D
-var danforth_mesh: Node3D
-var danforth_lantern: OmniLight3D
+var dyer_belt_lantern: OmniLight3D
 
 var shoggoth_root: Node3D
 var shoggoth_mesh: Node3D
 var shoggoth_glow: OmniLight3D
 var shoggoth_sonar_ring: MeshInstance3D
 
-var rope_mesh: MeshInstance3D
 var dynamic_root: Node3D
 
 var penguin_nodes: Array[Dictionary] = []
@@ -30,13 +26,14 @@ var echo_rings: Array[Dictionary] = []
 
 var _time: float = 0.0
 var _walk_cycle: float = 0.0
-var _danforth_walk_cycle: float = 0.0
-var _prev_danforth_x: float = 3.6
 var _cam_x: float = 6.2
+var _cam_y: float = 2.55
+var _cam_z: float = 11.4
+var _cam_fov: float = 38.0
+var _cam_roll: float = 0.0
 var _cloth_normal_tex: ImageTexture
 var _slime_normal_tex: ImageTexture
 var _dyer_joints: Dictionary = {}
-var _danforth_joints: Dictionary = {}
 
 
 func _ready() -> void:
@@ -54,9 +51,7 @@ func _ready() -> void:
 	add_child(camera)
 
 	_build_dyer()
-	_build_danforth()
 	_build_shoggoth()
-	_build_rope()
 
 	GameState.echo_emitted.connect(spawn_echo_ring)
 
@@ -139,43 +134,30 @@ func _build_dyer() -> void:
 	# Tight, piercing 1931 carbide headlamp beam for brutal chiaroscuro contrast
 	dyer_lamp = SpotLight3D.new()
 	dyer_lamp.light_color = Color(0.95, 0.97, 1.0)
-	dyer_lamp.light_energy = 13.5
-	dyer_lamp.spot_range = 19.5
-	dyer_lamp.spot_angle = 28.0
+	dyer_lamp.light_energy = 14.0
+	dyer_lamp.spot_range = 20.5
+	dyer_lamp.spot_angle = 29.0
 	dyer_lamp.spot_attenuation = 1.25
 	dyer_lamp.shadow_enabled = true
 	dyer_lamp.position = Vector3(0.25, 1.56, 0.15)
 	dyer_lamp.rotation_degrees = Vector3(-6.0, -90.0, 0.0)
 	dyer_root.add_child(dyer_lamp)
 
-	# Subtle rim fill so Dyer's silhouette reads cleanly without washing out shadows
+	# Subtle cool rim fill so Dyer's silhouette reads cleanly against dark stone
 	dyer_halo = OmniLight3D.new()
 	dyer_halo.light_color = Color(0.78, 0.88, 0.96)
-	dyer_halo.light_energy = 1.15
-	dyer_halo.omni_range = 4.0
+	dyer_halo.light_energy = 1.25
+	dyer_halo.omni_range = 4.2
 	dyer_halo.position = Vector3(0.0, 1.45, 0.65)
 	dyer_root.add_child(dyer_halo)
 
-
-func _build_danforth() -> void:
-	danforth_root = Node3D.new()
-	danforth_root.name = "Danforth"
-	add_child(danforth_root)
-
-	danforth_mesh = _load_glb("res://assets/models/char_danforth.glb")
-	danforth_mesh.scale = Vector3(0.96, 0.96, 0.96)
-	_apply_actor_grit(danforth_mesh, _cloth_normal_tex, 2.0, 0.88, 0.14)
-	_danforth_joints.clear()
-	_collect_joints(danforth_mesh, _danforth_joints)
-	danforth_root.add_child(danforth_mesh)
-
-	danforth_lantern = OmniLight3D.new()
-	danforth_lantern.light_color = Color(1.0, 0.64, 0.24)
-	danforth_lantern.light_energy = 4.0
-	danforth_lantern.omni_range = 8.0
-	danforth_lantern.shadow_enabled = true
-	danforth_lantern.position = Vector3(0.45, 0.95, 0.35)
-	danforth_root.add_child(danforth_lantern)
+	# Warm antique brass belt storm-lantern for rich warm-vs-cold chiaroscuro solo contrast
+	dyer_belt_lantern = OmniLight3D.new()
+	dyer_belt_lantern.light_color = Color(1.0, 0.66, 0.28)
+	dyer_belt_lantern.light_energy = 2.4
+	dyer_belt_lantern.omni_range = 6.8
+	dyer_belt_lantern.position = Vector3(-0.22, 0.95, 0.35)
+	dyer_root.add_child(dyer_belt_lantern)
 
 
 func _build_shoggoth() -> void:
@@ -213,18 +195,6 @@ func _build_shoggoth() -> void:
 	shoggoth_sonar_ring.position = Vector3(0.0, 1.5, 0.4)
 	shoggoth_sonar_ring.visible = false
 	shoggoth_root.add_child(shoggoth_sonar_ring)
-
-
-func _build_rope() -> void:
-	rope_mesh = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.0, 0.035, 0.035)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.68, 0.60, 0.45)
-	rmat.roughness = 0.9
-	bm.material = rmat
-	rope_mesh.mesh = bm
-	add_child(rope_mesh)
 
 
 func rebuild_creatures() -> void:
@@ -442,46 +412,105 @@ func _lerp_joint_x(joints: Dictionary, key: String, target_rad: float, rate: flo
 
 func sync_visuals(delta: float, moving: bool) -> void:
 	_time += delta
-	var anim_rate := clampf(delta * 14.0, 0.0, 1.0)
-	if moving and not GameState.is_menu_paused():
-		_walk_cycle += delta * (5.2 if GameState.sneaking else 9.8)
+	var anim_rate := clampf(delta * 16.0, 0.0, 1.0)
+	var speed_abs := absf(GameState.player_vx)
+	var sliding := GameState.slide_timer > 0.0
+	var airborne := not GameState.player_grounded
+	if moving and not airborne and not sliding and not GameState.is_menu_paused():
+		var cycle_rate := clampf(speed_abs * 1.55, 3.8, 13.5)
+		_walk_cycle += delta * cycle_rate
 
-	# Prof. Dyer 3D transform & articulated stride/crouch/pick-swing animation
+	# Prof. Dyer 3D transform: vertical jump arc, velocity lean, squash-and-stretch, & articulated joints
 	var target_yaw := 0.0 if GameState.player_dir >= 0 else PI
-	dyer_root.position = Vector3(GameState.player_x, 0.0, 0.15 if not GameState.hidden else -1.15)
-	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, anim_rate)
+	var target_z := -1.15 if GameState.hidden else 0.15
+	dyer_root.position.x = GameState.player_x
+	dyer_root.position.y = GameState.player_y
+	dyer_root.position.z = lerpf(dyer_root.position.z, target_z, clampf(delta * 12.0, 0.0, 1.0))
+	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * 18.0, 0.0, 1.0))
 
-	var y_scale := 0.84 if GameState.sneaking else 1.0
-	var bob := absf(sin(_walk_cycle)) * 0.065 if moving else sin(_time * 1.8) * 0.012
-	dyer_mesh.scale = Vector3(1.0, lerpf(dyer_mesh.scale.y, y_scale, clampf(delta * 10.0, 0.0, 1.0)), 1.0)
-	dyer_mesh.position.y = bob
-	if GameState.dash_timer > 0.0:
-		dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, -0.22 * float(GameState.dash_dir), anim_rate)
+	# Expressive squash-and-stretch (jump stretch, landing impact squash, low slide crouch)
+	var target_sy := 1.0
+	var target_sx := 1.0
+	if sliding:
+		target_sy = 0.64
+		target_sx = 1.12
 	elif GameState.sneaking:
-		dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, -0.10 * float(GameState.player_dir), anim_rate)
-	else:
-		dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
+		target_sy = 0.80
+		target_sx = 1.05
+	elif airborne:
+		var stretch := clampf(GameState.player_vy * 0.012, -0.05, 0.09)
+		target_sy = 1.0 + stretch
+		target_sx = 1.0 - stretch * 0.5
+	elif GameState.land_squash > 0.0:
+		var sq := clampf(GameState.land_squash / 0.18, 0.0, 1.0)
+		target_sy = 1.0 - sq * 0.18
+		target_sx = 1.0 + sq * 0.10
 
-	var dyer_stride := (0.34 if GameState.sneaking else 0.56) if moving else 0.0
+	dyer_mesh.scale.x = lerpf(dyer_mesh.scale.x, target_sx, clampf(delta * 16.0, 0.0, 1.0))
+	dyer_mesh.scale.y = lerpf(dyer_mesh.scale.y, target_sy, clampf(delta * 16.0, 0.0, 1.0))
+	dyer_mesh.scale.z = lerpf(dyer_mesh.scale.z, target_sx, clampf(delta * 16.0, 0.0, 1.0))
+
+	var bob := 0.0
+	if not airborne and not sliding:
+		bob = absf(sin(_walk_cycle)) * clampf(speed_abs * 0.011, 0.0, 0.085) if moving else sin(_time * 1.8) * 0.012
+	dyer_mesh.position.y = bob
+
+	# Kinetic body lean (dash dive, athletic slide, momentum run lean, turn-skid counter-lean)
+	var target_lean := 0.0
+	if GameState.dash_timer > 0.0:
+		target_lean = -0.30 * float(GameState.dash_dir)
+	elif sliding:
+		target_lean = -0.38 * float(GameState.player_dir)
+	elif GameState.turn_skid > 0.0:
+		target_lean = 0.16 * float(GameState.player_dir)
+	elif airborne:
+		target_lean = -clampf(GameState.player_vx * 0.025, -0.22, 0.22)
+	elif GameState.sneaking:
+		target_lean = -0.14 * float(GameState.player_dir)
+	else:
+		target_lean = -clampf(GameState.player_vx * 0.022, -0.16, 0.16)
+	dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, target_lean, clampf(delta * 14.0, 0.0, 1.0))
+
+	# Articulated limb rig responding to sprint, jump apex/fall, slide, and overhead pick-chop
 	var dyer_sw := sin(_walk_cycle)
-	_lerp_joint_z(_dyer_joints, "Rig_HipFront", dyer_sw * dyer_stride, anim_rate)
-	_lerp_joint_z(_dyer_joints, "Rig_HipBack", -dyer_sw * dyer_stride, anim_rate)
-	_lerp_joint_z(_dyer_joints, "Rig_ArmBack", dyer_sw * dyer_stride * 0.72, anim_rate)
+	if sliding:
+		_lerp_joint_z(_dyer_joints, "Rig_HipFront", 0.72, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -0.52, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", -0.58, anim_rate)
+	elif airborne:
+		var rise := clampf(GameState.player_vy / 8.0, -1.0, 1.0)
+		_lerp_joint_z(_dyer_joints, "Rig_HipFront", 0.58 + rise * 0.18, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -0.42 - rise * 0.14, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", -0.35 + rise * 0.35, anim_rate)
+	else:
+		var dyer_stride := clampf(speed_abs * 0.10, 0.0, 0.72) if moving else 0.0
+		_lerp_joint_z(_dyer_joints, "Rig_HipFront", dyer_sw * dyer_stride, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -dyer_sw * dyer_stride, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", dyer_sw * dyer_stride * 0.78, anim_rate)
+
 	if GameState.swing_timer > 0.0:
 		var prog := 1.0 - clampf(GameState.swing_timer / 0.2, 0.0, 1.0)
-		var chop := lerpf(1.35, -0.78, prog)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", chop, clampf(delta * 28.0, 0.0, 1.0))
+		var chop := lerpf(1.42, -0.82, prog)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", chop, clampf(delta * 30.0, 0.0, 1.0))
 	elif GameState.throw_timer > 0.0:
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.92, clampf(delta * 22.0, 0.0, 1.0))
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.96, clampf(delta * 24.0, 0.0, 1.0))
+	elif airborne:
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.42 + clampf(GameState.player_vy * 0.04, -0.25, 0.30), anim_rate)
+	elif sliding:
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.55, anim_rate)
 	else:
-		var rest_arm := 0.14 if GameState.has_pickaxe else 0.04
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * dyer_stride * 0.65, anim_rate)
-	var dyer_head_pitch := (-0.18 if GameState.sneaking else 0.0) + sin(_time * 1.4) * 0.04
+		var rest_arm := 0.16 if GameState.has_pickaxe else 0.04
+		var stride_a := clampf(speed_abs * 0.09, 0.0, 0.65) if moving else 0.0
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * stride_a * 0.72, anim_rate)
+
+	var dyer_head_pitch := (-0.20 if (GameState.sneaking or sliding) else 0.0) + sin(_time * 1.4) * 0.04
+	if airborne:
+		dyer_head_pitch += clampf(GameState.player_vy * 0.025, -0.18, 0.18)
 	if GameState.echo > 65.0 or GameState.sanity < 35.0:
 		dyer_head_pitch += 0.12
-	_lerp_joint_z(_dyer_joints, "Rig_Head", dyer_head_pitch, clampf(delta * 8.0, 0.0, 1.0))
+	_lerp_joint_z(_dyer_joints, "Rig_Head", dyer_head_pitch, clampf(delta * 10.0, 0.0, 1.0))
 
-	# Headlamp real 3D SpotLight3D direction & ominous stress flicker
+	# Headlamp real 3D SpotLight3D direction, jump/stride pitch sweep & ominous stress flicker
 	var stress := maxf(
 		maxf((GameState.echo - 65.0) / 35.0 if GameState.echo > 65.0 else 0.0,
 		(45.0 - GameState.sanity) / 45.0 if GameState.sanity < 45.0 else 0.0),
@@ -496,44 +525,22 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			lamp_mul = 0.86 + sin(_time * 19.0) * 0.14 * stress
 	var lamp_active := GameState.lamp_on and GameState.battery > 0.0
 	dyer_lamp.visible = lamp_active
-	dyer_lamp.light_energy = 13.5 * lamp_mul
-	dyer_lamp.position = Vector3(0.26 * float(GameState.player_dir), 1.32 if GameState.sneaking else 1.56, 0.18)
-	dyer_lamp.rotation_degrees = Vector3(-6.0, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
-	dyer_halo.light_energy = (1.15 * lamp_mul) if lamp_active else (0.18 if GameState.hidden_full else 0.42)
+	dyer_lamp.light_energy = 14.0 * lamp_mul
+	var lamp_y := 1.02 if sliding else (1.30 if GameState.sneaking else 1.56 + bob * 0.6)
+	var lamp_pitch := -6.0 + clampf(GameState.player_vy * 1.6, -12.0, 12.0) + (sin(_walk_cycle * 2.0) * 1.4 if (moving and not airborne) else 0.0)
+	dyer_lamp.position = Vector3(0.28 * float(GameState.player_dir), lamp_y, 0.18)
+	dyer_lamp.rotation_degrees = Vector3(lamp_pitch, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
+	dyer_halo.light_energy = (1.25 * lamp_mul) if lamp_active else (0.16 if GameState.hidden_full else 0.42)
 
-	# Danforth 3D transform, articulated stride, & pendulum brass lantern
-	var dan_speed := absf(GameState.danforth_x - _prev_danforth_x) / maxf(delta, 0.001)
-	_prev_danforth_x = GameState.danforth_x
-	var dan_moving := dan_speed > 0.25 and not GameState.is_menu_paused()
-	if dan_moving:
-		_danforth_walk_cycle += delta * clampf(dan_speed * 2.1, 4.5, 11.0)
-
-	var jitter := sin(_time * 42.0) * 0.04 if GameState.danforth_panicked else 0.0
-	danforth_root.position = Vector3(GameState.danforth_x + jitter, 0.0, -0.15 if not GameState.hidden else -1.25)
-	var dan_yaw := 0.0 if GameState.danforth_dir >= 0 else PI
-	danforth_mesh.rotation.y = lerp_angle(danforth_mesh.rotation.y, dan_yaw, clampf(delta * 10.0, 0.0, 1.0))
-	danforth_mesh.position.y = absf(sin(_danforth_walk_cycle)) * 0.055 if dan_moving else sin(_time * 1.9 + 0.8) * 0.012
-
-	var dan_stride := 0.50 if dan_moving else 0.0
-	var dan_sw := sin(_danforth_walk_cycle)
-	_lerp_joint_z(_danforth_joints, "Rig_HipFront", dan_sw * dan_stride, anim_rate)
-	_lerp_joint_z(_danforth_joints, "Rig_HipBack", -dan_sw * dan_stride, anim_rate)
-	_lerp_joint_z(_danforth_joints, "Rig_ArmBack", dan_sw * dan_stride * 0.72, anim_rate)
-	# Lantern arm held steady ahead, raised/trembling when Danforth panics
-	var lantern_arm := (0.42 + sin(_time * 22.0) * 0.08) if GameState.danforth_panicked else (0.20 + sin(_danforth_walk_cycle) * (0.12 if dan_moving else 0.02))
-	_lerp_joint_z(_danforth_joints, "Rig_ArmFront", lantern_arm, anim_rate)
-	var lantern_swing := (sin(_time * 26.0) * 0.18) if GameState.danforth_panicked else (-dan_sw * (0.24 if dan_moving else 0.0) + sin(_time * 2.6) * 0.05)
-	_lerp_joint_z(_danforth_joints, "Rig_Lantern", lantern_swing - lantern_arm * 0.75, anim_rate)
-	var dan_head := (sin(_time * 9.0) * 0.16) if GameState.danforth_panicked else (sin(_time * 1.3 + 1.1) * 0.06)
-	_lerp_joint_z(_danforth_joints, "Rig_Head", dan_head, clampf(delta * 8.0, 0.0, 1.0))
-
-	danforth_lantern.position = Vector3(0.45 * float(GameState.danforth_dir), 0.95, 0.35)
-	if GameState.hidden_full:
-		danforth_lantern.light_energy = 0.45
-	elif GameState.danforth_panicked:
-		danforth_lantern.light_energy = 2.2 + randf() * 1.6
-	else:
-		danforth_lantern.light_energy = 4.0 + sin(_time * 9.5) * 0.28
+	# Warm antique brass belt storm-lantern clipped at Dyer's hip (dims cleanly in stealth)
+	if dyer_belt_lantern:
+		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if sliding else 0.96 + bob * 0.5, 0.36)
+		if GameState.hidden_full:
+			dyer_belt_lantern.light_energy = 0.18
+		elif GameState.hidden:
+			dyer_belt_lantern.light_energy = 0.85
+		else:
+			dyer_belt_lantern.light_energy = (2.4 + sin(_time * 9.5) * 0.22) * (0.85 + 0.15 * lamp_mul)
 
 	# Blind Albino Penguins: articulated webbed-foot stomp, flipper flare, & listening head-cock
 	for p in penguin_nodes:
@@ -558,14 +565,6 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		_lerp_joint_x(pj, "Rig_Head", head_roll, clampf(delta * 7.0, 0.0, 1.0))
 		if p.has("mesh") and is_instance_valid(p["mesh"]):
 			(p["mesh"] as Node3D).rotation.x = w_sin * 0.07
-
-	# Climbing rope connecting Dyer and Danforth
-	var p_pos := Vector3(GameState.player_x, 1.05, dyer_root.position.z)
-	var d_pos := Vector3(GameState.danforth_x, 1.02, danforth_root.position.z)
-	var mid := (p_pos + d_pos) * 0.5
-	var span := p_pos.distance_to(d_pos)
-	rope_mesh.position = mid + Vector3(0.0, -minf(0.32, span * 0.06), 0.0)
-	rope_mesh.scale = Vector3(maxf(0.1, span), 1.0, 1.0)
 
 	# Shoggoth 3D transform, lunge-windup coil telegraph, protoplasmic breathing & sonar ring
 	var show_shog := (GameState.chapter == 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0)
@@ -629,16 +628,39 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		if mat:
 			mat.albedo_color.a = (1.0 - prog) * 0.72
 
-	# Camera tracking + look-ahead + trauma shake
+	# Dynamic kinetic camera: velocity look-ahead, jump vertical follow, stealth zoom, FOV punch & roll
 	var target_cam_x: float
+	var target_cam_y := 2.55
+	var target_cam_z := 11.4
+	var target_fov := 38.0
+	var target_roll := 0.0
 	if not GameState.started:
 		target_cam_x = 6.2 + sin(_time * 0.25) * 0.85
 	else:
-		target_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.4, 7.2, maxf(7.2, GameState.world_len - 7.2))
-	_cam_x = lerpf(_cam_x, target_cam_x, clampf(delta * 5.5, 0.0, 1.0))
+		var vel_lead := clampf(GameState.player_vx * 0.28, -2.4, 2.4)
+		target_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.15 + vel_lead, 7.2, maxf(7.2, GameState.world_len - 7.2))
+		target_cam_y = 2.55 + GameState.player_y * 0.34 - (0.14 if (GameState.sneaking or sliding) else 0.0)
+		if GameState.hidden:
+			target_cam_z = 10.45
+			target_fov = 35.5
+		elif GameState.dash_timer > 0.0 or sliding or GameState.escape_active:
+			target_cam_z = 11.75
+			target_fov = 41.5
+		else:
+			target_cam_z = 11.4 + clampf(speed_abs * 0.04, 0.0, 0.32)
+			target_fov = 38.0 + clampf(speed_abs * 0.22, 0.0, 1.8)
+		target_roll = clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
+
+	_cam_x = lerpf(_cam_x, target_cam_x, clampf(delta * 6.5, 0.0, 1.0))
+	_cam_y = lerpf(_cam_y, target_cam_y, clampf(delta * 7.5, 0.0, 1.0))
+	_cam_z = lerpf(_cam_z, target_cam_z, clampf(delta * 5.0, 0.0, 1.0))
+	_cam_fov = lerpf(_cam_fov, target_fov, clampf(delta * 7.0, 0.0, 1.0))
+	_cam_roll = lerpf(_cam_roll, target_roll, clampf(delta * 8.0, 0.0, 1.0))
 	var sx := (randf() - 0.5) * GameState.shake * 0.45 if GameState.shake > 0.01 else 0.0
 	var sy := (randf() - 0.5) * GameState.shake * 0.32 if GameState.shake > 0.01 else 0.0
-	camera.position = Vector3(_cam_x + sx, 2.55 + sy, 11.4)
+	camera.position = Vector3(_cam_x + sx, _cam_y + sy, _cam_z)
+	camera.fov = _cam_fov
+	camera.rotation_degrees = Vector3(-6.0, 0.0, _cam_roll)
 
 
 func spawn_debris(wx: float, wy: float, color: Color, count: int = 8) -> void:

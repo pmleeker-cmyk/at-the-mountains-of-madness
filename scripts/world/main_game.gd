@@ -188,6 +188,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
 		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 		hud.refresh()
+	elif event.is_action_pressed("jump"):
+		trigger_jump()
+	elif event.is_action_released("jump"):
+		if GameState.player_vy > 3.2:
+			GameState.player_vy *= 0.52
+	elif event.is_action_pressed("sneak"):
+		if GameState.player_grounded and absf(GameState.player_vx) >= 4.0 and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
+			trigger_slide()
 	elif event.is_action_pressed("throw_flare"):
 		_throw_flare()
 	elif event.is_action_pressed("use_flask"):
@@ -199,12 +207,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack"):
 		_swing_pick()
 	elif event.is_action_pressed("interact"):
-		if GameState.danforth_panicked and absf(GameState.player_x - GameState.danforth_x) < 2.8:
-			_steady_danforth()
-		else:
-			var h := GameState.get_nearest_hotspot(2.9)
-			if not h.is_empty():
-				interact(h)
+		var h := GameState.get_nearest_hotspot(2.9)
+		if not h.is_empty():
+			interact(h)
 
 
 func _process(delta: float) -> void:
@@ -226,7 +231,7 @@ func _process(delta: float) -> void:
 			modals.hide_chapter_card()
 			hud.refresh()
 			if GameState.chapter == 2 and not GameState.ended:
-				GameState.danforth_spoke.emit("My God... a warm ocean right under the mountains!", 3.6)
+				GameState.field_thought.emit("A warm subterranean ocean... four miles beneath the mountains.", 3.6)
 				GameState.toast_requested.emit("CHAPTER II: THE SUBTERRANEAN SEA — Ignite all 3 Elder Beacons [E]", 4.5)
 				AudioEngine.play_tekeli_li("beckon", 0.85, GameState.shoggoth_x - GameState.player_x)
 
@@ -247,7 +252,7 @@ func _process(delta: float) -> void:
 		actors.sync_visuals(dt, false)
 		return
 
-	# Full Menu Pause: freeze threats, Shoggoth, heat/battery drain, and Danforth panic
+	# Full Menu Pause: freeze threats, Shoggoth, heat/battery drain
 	if GameState.is_menu_paused():
 		AudioEngine.set_acoustics(in_ruins, is_sea, GameState.hidden_full, true)
 		actors.sync_visuals(dt, false)
@@ -265,25 +270,76 @@ func _process(delta: float) -> void:
 	GameState.shoggoth_stun = maxf(0.0, GameState.shoggoth_stun - dt)
 	GameState.piping_pulse = maxf(0.0, GameState.piping_pulse - dt * 0.9)
 	GameState.unseen_cd = maxf(0.0, GameState.unseen_cd - dt)
-	GameState.danforth_callout_cd = maxf(0.0, GameState.danforth_callout_cd - dt)
+	GameState.callout_cd = maxf(0.0, GameState.callout_cd - dt)
+	GameState.land_squash = maxf(0.0, GameState.land_squash - dt)
+	GameState.turn_skid = maxf(0.0, GameState.turn_skid - dt)
+	GameState.jump_buffer = maxf(0.0, GameState.jump_buffer - dt)
 
 	var prev_x := GameState.player_x
 	var move_dir := Input.get_axis("move_left", "move_right")
 	GameState.sneaking = Input.is_action_pressed("sneak")
-	var moving := false
 
+	# Coyote time & buffered jump execution
+	if GameState.player_grounded:
+		GameState.coyote_timer = 0.12
+	else:
+		GameState.coyote_timer = maxf(0.0, GameState.coyote_timer - dt)
+	if GameState.jump_buffer > 0.0:
+		_try_consume_jump()
+
+	# Horizontal momentum, snow/stone traction, dash, and athletic crouch-slide
+	var puff_col := Color(0.66, 0.78, 0.86) if not in_ruins else Color(0.24, 0.27, 0.30)
 	if GameState.dash_timer > 0.0:
-		GameState.dash_timer -= dt
-		GameState.player_x = clampf(GameState.player_x + float(GameState.dash_dir) * 13.5 * dt, 1.5, GameState.world_len - 1.5)
-		moving = true
-	elif absf(move_dir) > 0.15:
-		var spd := 2.8 if GameState.sneaking else (6.6 if GameState.escape_active else 5.8)
-		GameState.player_x = clampf(GameState.player_x + signf(move_dir) * spd * dt, 1.5, GameState.world_len - 1.5)
-		GameState.player_dir = 1 if move_dir > 0.0 else -1
-		moving = true
+		GameState.dash_timer = maxf(0.0, GameState.dash_timer - dt)
+		GameState.player_vx = float(GameState.dash_dir) * 15.2
+		if randf() < dt * 24.0:
+			actors.spawn_debris(GameState.player_x - float(GameState.dash_dir) * 0.35, GameState.player_y + 0.12, puff_col, 1)
+	elif GameState.slide_timer > 0.0:
+		GameState.slide_timer = maxf(0.0, GameState.slide_timer - dt)
+		var slide_drag := 13.5 if not in_ruins else 17.0
+		GameState.player_vx = move_toward(GameState.player_vx, float(GameState.player_dir) * 2.2, slide_drag * dt)
+		if randf() < dt * 22.0:
+			actors.spawn_debris(GameState.player_x - float(GameState.player_dir) * 0.25, 0.08, puff_col, 1)
+	else:
+		var max_spd := 3.0 if GameState.sneaking else (7.6 if GameState.escape_active else 6.8)
+		var target_vx := signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0
+		if absf(move_dir) > 0.12:
+			var desired_dir := 1 if move_dir > 0.0 else -1
+			if GameState.player_grounded and desired_dir * GameState.player_vx < -2.4:
+				GameState.turn_skid = 0.15
+				actors.spawn_debris(GameState.player_x, 0.08, puff_col, 2)
+			GameState.player_dir = desired_dir
+		var accel := (36.0 if GameState.player_grounded else 22.0)
+		var decel := ((28.0 if not in_ruins else 38.0) if GameState.player_grounded else 10.0)
+		var rate := accel if absf(target_vx) > 0.05 else decel
+		GameState.player_vx = move_toward(GameState.player_vx, target_vx, rate * dt)
+
+	GameState.player_x = clampf(GameState.player_x + GameState.player_vx * dt, 1.5, GameState.world_len - 1.5)
+
+	# Vertical gravity, jump arc, & crisp touchdown feedback
+	var was_grounded := GameState.player_grounded
+	if not GameState.player_grounded or GameState.player_vy > 0.0:
+		var grav := 10.0 if GameState.dash_timer > 0.0 else 24.5
+		GameState.player_vy -= grav * dt
+		GameState.player_y += GameState.player_vy * dt
+		if GameState.player_y <= 0.0:
+			var impact := absf(GameState.player_vy)
+			GameState.player_y = 0.0
+			GameState.player_vy = 0.0
+			GameState.player_grounded = true
+			GameState.air_dash_used = false
+			if not was_grounded:
+				GameState.land_squash = 0.18
+				AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+				actors.spawn_debris(GameState.player_x, 0.08, puff_col, 4)
+				if impact > 6.5 and in_ruins and not GameState.sneaking:
+					GameState.emit_echo(GameState.player_x, 4.0, 4.2)
+
+	var moving := absf(GameState.player_vx) > 0.45
+	if moving and GameState.player_grounded and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
 		_step_timer -= dt
 		if _step_timer <= 0.0:
-			_step_timer = 0.60 if GameState.sneaking else 0.34
+			_step_timer = 0.56 if GameState.sneaking else clampf(2.0 / maxf(absf(GameState.player_vx), 2.5), 0.24, 0.44)
 			AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
 			if not GameState.sneaking and in_ruins:
 				GameState.emit_echo(GameState.player_x, 1.8, 3.2)
@@ -293,29 +349,33 @@ func _process(delta: float) -> void:
 		var wx: float = float(iw["x"])
 		if prev_x < wx - 0.85 and GameState.player_x > wx - 0.95:
 			GameState.player_x = wx - 0.95
+			GameState.player_vx = minf(0.0, GameState.player_vx)
 		if prev_x > wx + 0.85 and GameState.player_x < wx + 0.95:
 			GameState.player_x = wx + 0.95
+			GameState.player_vx = maxf(0.0, GameState.player_vx)
 	for bh in GameState.bulkheads:
 		if bool(bh["closed"]) and not bool(bh["broken"]):
 			var bx: float = float(bh["x"])
 			if prev_x < bx - 0.75 and GameState.player_x > bx - 0.85:
 				GameState.player_x = bx - 0.85
+				GameState.player_vx = minf(0.0, GameState.player_vx)
 			if prev_x > bx + 0.75 and GameState.player_x < bx + 0.85:
 				GameState.player_x = bx + 0.85
+				GameState.player_vx = maxf(0.0, GameState.player_vx)
 
-	# Alcove stealth check
+	# Alcove stealth check (can slide or crouch cleanly into darkened alcoves)
 	var near_alcove: Dictionary = {}
 	for a in GameState.alcoves:
 		if absf(GameState.player_x - float(a["x"])) < 1.65:
 			near_alcove = a
 			break
-	GameState.hidden = (not near_alcove.is_empty()) and GameState.sneaking and (not GameState.escape_active)
+	GameState.hidden = (not near_alcove.is_empty()) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
 	GameState.hidden_full = GameState.hidden and ((not GameState.lamp_on) or GameState.battery <= 0.0)
 	if GameState.hidden_full:
 		GameState.echo = maxf(0.0, GameState.echo - 8.5 * dt)
 
 	_update_weather_and_hazards(dt, cur_zone, in_ruins, moving)
-	_update_danforth(dt, in_ruins, near_alcove)
+	_update_field_observations()
 	_update_charges_and_flares(dt)
 	_update_tendrils_and_icicles(dt, cur_zone, in_ruins, is_sea)
 	_update_shoggoth(dt, in_ruins)
@@ -324,6 +384,43 @@ func _process(delta: float) -> void:
 
 	actors.sync_visuals(dt, moving)
 	hud.update_dynamic(dt, actors.camera)
+
+
+func trigger_jump() -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return false
+	GameState.jump_buffer = 0.14
+	return _try_consume_jump()
+
+
+func _try_consume_jump() -> bool:
+	if GameState.coyote_timer <= 0.0 and not GameState.player_grounded:
+		return false
+	GameState.player_vy = 9.2
+	GameState.player_grounded = false
+	GameState.coyote_timer = 0.0
+	GameState.jump_buffer = 0.0
+	if GameState.slide_timer > 0.0:
+		# Slide-jump boost! Launching out of a slide preserves brisk forward momentum
+		GameState.slide_timer = 0.0
+		GameState.player_vx = float(GameState.player_dir) * maxf(absf(GameState.player_vx), 8.2)
+	AudioEngine.play_sfx("dash", -9.0)
+	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
+	var puff_col := Color(0.70, 0.82, 0.90) if not in_ruins else Color(0.28, 0.30, 0.34)
+	actors.spawn_debris(GameState.player_x, 0.1, puff_col, 4)
+	return true
+
+
+func trigger_slide() -> bool:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused() or not GameState.player_grounded:
+		return false
+	GameState.slide_timer = 0.36
+	GameState.player_vx = float(GameState.player_dir) * maxf(absf(GameState.player_vx) + 2.6, 9.6)
+	AudioEngine.play_sfx("dash", -8.0)
+	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
+	var puff_col := Color(0.70, 0.82, 0.90) if not in_ruins else Color(0.26, 0.28, 0.32)
+	actors.spawn_debris(GameState.player_x, 0.1, puff_col, 5)
+	return true
 
 
 func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: bool, moving: bool) -> void:
@@ -338,10 +435,10 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 				GameState.gust_state = "warn"
 				GameState.gust_timer = 2.6
 				AudioEngine.play_sfx("glacier", -6.0)
-				GameState.toast_requested.emit("KATABATIC GALE RISING — Crouch [SHIFT] or take cover by a cairn!", 2.8)
-				if not GameState.danforth_panicked and GameState.danforth_callout_cd <= 0.0:
-					GameState.danforth_callout_cd = 5.0
-					GameState.danforth_spoke.emit("Whiteout gust incoming—get low or behind the cairn!", 2.6)
+				GameState.toast_requested.emit("KATABATIC GALE RISING — Slide/Crouch [S/SHIFT] or take cover by a cairn!", 2.8)
+				if GameState.callout_cd <= 0.0:
+					GameState.callout_cd = 5.0
+					GameState.field_thought.emit("Katabatic whiteout building—get low or behind a basalt cairn.", 2.6)
 		elif GameState.gust_state == "warn":
 			GameState.gust_intensity = lerpf(GameState.gust_intensity, 0.38, clampf(dt * 2.5, 0.0, 1.0))
 			if GameState.gust_timer <= 0.0:
@@ -350,7 +447,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 				GameState.shake = maxf(GameState.shake, 0.25)
 		else: # active
 			GameState.gust_intensity = lerpf(GameState.gust_intensity, 1.0, clampf(dt * 3.5, 0.0, 1.0))
-			var sheltered := GameState.sneaking or absf(GameState.player_x - GameState.stove_x) < 3.6
+			var sheltered := GameState.sneaking or GameState.slide_timer > 0.0 or absf(GameState.player_x - GameState.stove_x) < 3.6
 			if not sheltered:
 				for wb in GameState.windbreaks:
 					if absf(GameState.player_x - float(wb["x"])) < 2.2:
@@ -370,16 +467,17 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 		GameState.gust_intensity = lerpf(GameState.gust_intensity, 0.0, clampf(dt * 3.0, 0.0, 1.0))
 		GameState.sheltered_wind = false
 
-	# 2. Outdoor Glacial Crevasse Ice Bridges (sneak [SHIFT] or dash [SPACE] across safely)
+	# 2. Outdoor Glacial Crevasse Ice Bridges (jump [W], dash [SPACE], or sneak [S/SHIFT] across safely)
 	for cr in GameState.crevasses:
 		var cx: float = float(cr["x"])
 		var half_w: float = float(cr["w"]) * 0.46
 		if absf(GameState.player_x - cx) < half_w:
-			if GameState.dash_timer > 0.0:
+			if GameState.dash_timer > 0.0 or GameState.player_y > 0.25:
 				continue
 			if bool(cr["cracked"]):
-				GameState.take_damage(12.0, 5.0, "CREVASSE! [SPACE] LEAP")
+				GameState.take_damage(12.0, 5.0, "CREVASSE! [W] JUMP / [SPACE]")
 				GameState.player_x = cx - (half_w + 0.55) if GameState.player_dir >= 0 else cx + (half_w + 0.55)
+				GameState.player_vx = 0.0
 				actors.spawn_debris(cx, 0.4, Color(0.54, 0.78, 0.90), 6)
 			elif not GameState.sneaking and moving:
 				cr["stress"] = float(cr["stress"]) + dt * 1.85
@@ -388,12 +486,12 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 					AudioEngine.play_sfx("hit")
 					actors.spawn_debris(cx, 0.35, Color(0.56, 0.82, 0.94), 10)
 					GameState.emit_echo(cx, 12.0, 6.0)
-					GameState.take_damage(10.0, 5.0, "ICE CRACKED! [SHIFT] / [SPACE]")
+					GameState.take_damage(10.0, 5.0, "ICE CRACKED! [W] JUMP")
 					world_builder.refresh_prop_visuals()
 		else:
 			cr["stress"] = maxf(0.0, float(cr["stress"]) - dt * 0.7)
 
-	# 3. Rhythmic Geothermal Steam Vents (warm pre-eruption; scald player OR sear & stun Shoggoth!)
+	# 3. Rhythmic Geothermal Steam Vents (warm pre-eruption; jump/dash past or lure Shoggoth into jet!)
 	for sv in GameState.steam_vents:
 		var cyc: float = float(sv["cycle"])
 		var ph: float = fmod(float(sv["phase"]) + dt, cyc)
@@ -408,7 +506,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 			AudioEngine.play_sfx("flare", -8.0)
 
 		if bool(sv["erupting"]):
-			if absf(GameState.player_x - vx) < 1.05 and GameState.dash_timer <= 0.0 and not GameState.hidden:
+			if absf(GameState.player_x - vx) < 1.05 and GameState.dash_timer <= 0.0 and GameState.player_y < 1.15 and not GameState.hidden:
 				GameState.take_damage(10.0, 5.0, "SCALDED!")
 				GameState.player_x = clampf(GameState.player_x + (1.4 if GameState.player_x >= vx else -1.4), 1.5, GameState.world_len - 1.5)
 			for j in range(actors.tendrils.size() - 1, -1, -1):
@@ -445,38 +543,19 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 				world_builder.refresh_prop_visuals()
 
 
-func _update_danforth(dt: float, in_ruins: bool, near_alcove: Dictionary) -> void:
-	var shog_dist := absf(GameState.shoggoth_x - GameState.player_x)
-	if in_ruins and not GameState.hidden_full and (shog_dist < 10.0 or GameState.echo > 75.0 or GameState.sanity < 45.0):
-		GameState.danforth_morale = maxf(0.0, GameState.danforth_morale - (7.5 if shog_dist < 6.5 else 3.2) * dt)
-	else:
-		GameState.danforth_morale = minf(100.0, GameState.danforth_morale + (1.8 if in_ruins else 6.0) * dt)
-
-	if GameState.danforth_morale < 34.0 and not GameState.danforth_panicked and not GameState.escape_active:
-		GameState.danforth_panicked = true
-		GameState.danforth_spoke.emit("Tekeli-li! Dyer, it's in the walls!", 3.2)
-		GameState.toast_requested.emit("Danforth is panicking! Press [E] near him to steady him.", 3.4)
-
-	if GameState.danforth_panicked:
-		GameState.echo = minf(100.0, GameState.echo + 3.6 * dt)
-	elif GameState.danforth_morale >= 45.0 and GameState.danforth_callout_cd <= 0.0 and not GameState.hidden_full:
-		for h in GameState.hotspots:
-			var kind: String = h.get("kind", "")
-			if kind in ["flask", "charge", "crate", "bulkhead_lever"] and not GameState.crates_looted.has(h["id"]) and not GameState.spotted_caches.has(h["id"]):
-				var d := absf(float(h["x"]) - GameState.player_x)
-				if d < 7.8 and d > 2.4:
-					GameState.spotted_caches[h["id"]] = true
-					GameState.danforth_callout_cd = 8.0
-					var msg := "Bulkhead lever ahead—we can seal it behind us!" if kind == "bulkhead_lever" else ("Blasting charge ahead, Professor!" if kind == "charge" else ("Kerosene flask by the wall!" if kind == "flask" else "Expedition supplies ahead!"))
-					GameState.danforth_spoke.emit(msg, 2.8)
-					break
-
-	var d_target := (float(near_alcove["x"]) - float(GameState.player_dir) * 0.8) if (GameState.hidden and not near_alcove.is_empty()) else (GameState.player_x - float(GameState.player_dir) * 2.5)
-	var d_diff := d_target - GameState.danforth_x
-	if not GameState.danforth_panicked and absf(d_diff) > 0.22:
-		var d_spd := 6.4 if GameState.escape_active else 5.2
-		GameState.danforth_x += signf(d_diff) * minf(absf(d_diff), d_spd * dt)
-		GameState.danforth_dir = 1 if d_diff >= 0.0 else -1
+func _update_field_observations() -> void:
+	if GameState.callout_cd > 0.0 or GameState.hidden_full:
+		return
+	for h in GameState.hotspots:
+		var kind: String = h.get("kind", "")
+		if kind in ["flask", "charge", "crate", "bulkhead_lever"] and not GameState.crates_looted.has(h["id"]) and not GameState.spotted_caches.has(h["id"]):
+			var d := absf(float(h["x"]) - GameState.player_x)
+			if d < 7.8 and d > 2.4:
+				GameState.spotted_caches[h["id"]] = true
+				GameState.callout_cd = 8.0
+				var msg := "A brass counterweight lever ahead—could drop that bulkhead behind me." if kind == "bulkhead_lever" else ("Blasting charge resting by the masonry." if kind == "charge" else ("Kerosene flask left along the wall." if kind == "flask" else "Abandoned Miskatonic crate ahead."))
+				GameState.field_thought.emit(msg, 2.8)
+				break
 
 
 func _update_charges_and_flares(dt: float) -> void:
@@ -552,7 +631,7 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 			t["height"] = minf(1.0, float(t["height"]) + 3.2 * dt)
 			t["life"] = float(t["life"]) - dt
 			(t["node"] as Node3D).scale.y = float(t["height"])
-			if not GameState.hidden_full and absf(float(t["x"]) - GameState.player_x) < 0.95:
+			if not GameState.hidden_full and GameState.player_y < 0.65 and absf(float(t["x"]) - GameState.player_x) < 0.95:
 				GameState.take_damage(12.0, 10.0, "-HEAT / -SAN")
 			if float(t["life"]) <= 0.0:
 				(t["node"] as Node3D).queue_free()
@@ -567,11 +646,11 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 			_next_icicle = randf_range(1.1, 2.2) if GameState.escape_active else (base + randf() * 2.5) * ic_mul
 			var min_ix := 10.0 if GameState.escape_active else GameState.ruins_start_x + 1.2
 			var ix := clampf(GameState.player_x + (randf() - 0.35) * 10.0, min_ix, GameState.world_len - 2.0)
-			var dan_warn := (not GameState.danforth_panicked) and GameState.danforth_morale >= 45.0 and absf(ix - GameState.player_x) < 3.4
-			if dan_warn and GameState.danforth_callout_cd <= 0.0:
-				GameState.danforth_callout_cd = 4.5
-				GameState.danforth_spoke.emit("Dyer—above you!", 2.0)
-			actors.spawn_icicle(ix, 1.12 if dan_warn else 0.78)
+			var close_warn := absf(ix - GameState.player_x) < 3.4
+			if close_warn and GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 4.5
+				GameState.field_thought.emit("Ice cracking directly overhead—move!", 2.0)
+			actors.spawn_icicle(ix, 1.05 if close_warn else 0.78)
 
 	for i in range(actors.icicles.size() - 1, -1, -1):
 		var ic: Dictionary = actors.icicles[i]
@@ -584,7 +663,7 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 			ic["vy"] = float(ic["vy"]) + 20.0 * dt
 			ic["y"] = float(ic["y"]) - float(ic["vy"]) * dt
 			inode.position = Vector3(float(ic["x"]), float(ic["y"]), 0.0)
-			if absf(float(ic["x"]) - GameState.player_x) < 0.85 and float(ic["y"]) < 1.85 and float(ic["y"]) > 0.0:
+			if absf(float(ic["x"]) - GameState.player_x) < 0.85 and float(ic["y"]) < GameState.player_y + 1.85 and float(ic["y"]) > GameState.player_y:
 				GameState.take_damage(10.0, 6.0, "ICICLE!")
 				AudioEngine.play_sfx("hit")
 				actors.spawn_debris(float(ic["x"]), 1.4, Color(0.68, 0.88, 0.96), 6)
@@ -673,13 +752,6 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 			GameState.shoggoth_state = "WINDUP"
 			GameState.shoggoth_windup -= dt
 			GameState.shoggoth_flash = maxf(GameState.shoggoth_flash, 1.5)
-			if GameState.flares <= 0 and GameState.danforth_spare_flare and not GameState.danforth_panicked and GameState.danforth_morale >= 50.0:
-				GameState.danforth_spare_flare = false
-				GameState.flares = 1
-				AudioEngine.play_sfx("brass")
-				GameState.danforth_spoke.emit("Catch! My last spare flare [F]!", 2.8)
-				GameState.float_text_requested.emit(GameState.danforth_x, 2.3, "+1 SPARE FLARE", Color(0.95, 0.41, 0.33))
-				hud.refresh()
 			if GameState.shoggoth_windup <= 0.0:
 				GameState.shoggoth_state = "LUNGE"
 				GameState.shoggoth_lunging = 0.62
@@ -729,7 +801,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 	# Climax victory & Chapter II Gate Descent
 	if GameState.escape_active:
 		if GameState.escape_mode == "seal" and GameState.player_x < 8.4:
-			GameState.trigger_ending("escape", "EXPEDITION SURVIVOR", "You outrun the collapsing basalt halls, haul Danforth across the glacial drift back to Lake's Camp, and roar skyward into the polar gale. Seed %s sealed — %d severed." % [GameState.seed_code, GameState.kills])
+			GameState.trigger_ending("escape", "EXPEDITION SURVIVOR", "You outrun the collapsing basalt halls, sprint across the glacial drift back to Lake's Camp, and roar skyward into the polar gale. Seed %s sealed — %d severed." % [GameState.seed_code, GameState.kills])
 			return
 		if GameState.escape_mode == "open":
 			if not GameState.gate_opened:
@@ -764,7 +836,7 @@ func _update_creatures(dt: float) -> void:
 			var d := absf(float(pg["x"]) - GameState.player_x)
 			var facing := (1 if float(pg["x"]) >= GameState.player_x else -1) == GameState.player_dir
 			var lamp_flash := GameState.lamp_on and GameState.battery > 0.0 and facing and d < 4.0
-			var bump := d < 1.35 and not GameState.sneaking
+			var bump := d < 1.35 and not GameState.sneaking and GameState.player_y < 0.75
 			if lamp_flash or bump:
 				pg["startled"] = 2.6
 				pg["shriek_cd"] = 6.5
@@ -773,9 +845,9 @@ func _update_creatures(dt: float) -> void:
 				GameState.emit_echo(float(pg["x"]), 30.0, 9.5)
 				GameState.shoggoth_flash = maxf(GameState.shoggoth_flash, 2.2)
 				GameState.float_text_requested.emit(float(pg["x"]), 2.2, "SHRIEK! +ECHO", Color(0.85, 0.90, 0.94))
-				if not GameState.danforth_panicked and GameState.danforth_callout_cd <= 0.0:
-					GameState.danforth_callout_cd = 4.0
-					GameState.danforth_spoke.emit("Kill the lamp—it startled them!", 2.5)
+				if GameState.callout_cd <= 0.0:
+					GameState.callout_cd = 4.0
+					GameState.field_thought.emit("Kill the headlamp [L]—my beam startled the blind bird!", 2.5)
 
 	if not actors.elder_node.is_empty():
 		var et := actors.elder_node
@@ -802,9 +874,9 @@ func _update_creatures(dt: float) -> void:
 					AudioEngine.play_sfx("elder")
 					GameState.emit_echo(float(et["x"]), 12.0, 7.0)
 					GameState.take_damage(4.0, 12.0, "ELDER DRONE")
-					if GameState.danforth_callout_cd <= 0.0 and not GameState.danforth_panicked:
-						GameState.danforth_callout_cd = 4.5
-						GameState.danforth_spoke.emit("Douse the lamp [L]!", 2.4)
+					if GameState.callout_cd <= 0.0:
+						GameState.callout_cd = 4.5
+						GameState.field_thought.emit("Douse the headlamp [L] before it locks on!", 2.4)
 		for fl in actors.flares:
 			if absf(float(et["x"]) - float(fl["x"])) < 5.2 and float(et["retreat"]) <= 0.0:
 				et["retreat"] = 4.0
@@ -837,15 +909,15 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			GameState.lamp_on = false
 	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)
 
-	# First-entry Danforth hall archetype reaction
+	# First-entry solo hall archetype observation
 	var arch_d: Dictionary = cur_zone.get("archetype", {})
 	if not arch_d.is_empty():
 		var z_idx: int = int(cur_zone["index"])
 		if not GameState.visited_zones.has(z_idx):
 			GameState.visited_zones[z_idx] = true
-			if not GameState.danforth_panicked and not GameState.hidden_full and GameState.danforth_callout_cd <= 0.0:
-				GameState.danforth_callout_cd = 5.5
-				GameState.danforth_spoke.emit(String(arch_d["danforth"]), 3.0)
+			if not GameState.hidden_full and GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 5.5
+				GameState.field_thought.emit(String(arch_d.get("note", "")), 3.0)
 
 	# Ambient SFX timers
 	if GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 8.5:
@@ -875,12 +947,22 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 func _trigger_dash() -> void:
 	if GameState.dash_cd > 0.0:
 		return
+	if not GameState.player_grounded:
+		if GameState.air_dash_used:
+			return
+		GameState.air_dash_used = true
+		GameState.player_vy = maxf(GameState.player_vy, 1.8)
+	GameState.slide_timer = 0.0
 	GameState.dash_dir = GameState.player_dir
-	GameState.dash_timer = 0.2
-	GameState.dash_cd = 1.1
+	GameState.dash_timer = 0.20
+	GameState.dash_cd = 0.85
+	GameState.player_vx = float(GameState.dash_dir) * 15.2
 	GameState.invuln = maxf(GameState.invuln, 0.26)
-	GameState.heat = maxf(0.0, GameState.heat - 2.0)
+	GameState.heat = maxf(0.0, GameState.heat - 1.6)
 	AudioEngine.play_sfx("dash")
+	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
+	var puff_col := Color(0.68, 0.80, 0.88) if not in_ruins else Color(0.26, 0.29, 0.32)
+	actors.spawn_debris(GameState.player_x - float(GameState.dash_dir) * 0.3, GameState.player_y + 0.15, puff_col, 5)
 	GameState.emit_echo(GameState.player_x, 5.0, 3.8)
 
 
@@ -889,6 +971,7 @@ func _swing_pick() -> void:
 		return
 	GameState.swing_timer = 0.2
 	GameState.swing_cd = 0.34
+	GameState.player_vx = clampf(GameState.player_vx + float(GameState.player_dir) * 2.6, -9.5, 9.5)
 	AudioEngine.play_sfx("swing")
 	var hit_x := GameState.player_x + float(GameState.player_dir) * 1.65
 	var hit := false
@@ -1043,18 +1126,6 @@ func _detonate_charge(cx: float) -> void:
 	hud.refresh()
 
 
-func _steady_danforth() -> void:
-	if not GameState.danforth_panicked:
-		return
-	GameState.danforth_panicked = false
-	GameState.danforth_morale = 92.0
-	GameState.sanity = minf(100.0, GameState.sanity + 8.0)
-	AudioEngine.play_sfx("flask")
-	GameState.danforth_spoke.emit("Right... I'm with you, Professor.", 2.6)
-	GameState.float_text_requested.emit(GameState.danforth_x, 2.3, "STEADIED · +8 SAN", Color(0.85, 0.90, 0.86))
-	hud.refresh()
-
-
 func interact(h: Dictionary) -> void:
 	if h.is_empty() or GameState.is_menu_paused() or GameState.ended:
 		return
@@ -1065,13 +1136,11 @@ func interact(h: Dictionary) -> void:
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
-			GameState.danforth_morale = 100.0
-			GameState.danforth_panicked = false
 			GameState.save_run("Lake's Camp Stove")
 			AudioEngine.play_sfx("flask")
 			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT · SAVED", Color(0.72, 0.52, 0.24))
 			hud.refresh()
-			modals.open_log("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery. Your expedition log is stamped and checkpointed at camp.\n\nDanforth checks the climbing rope: \"Keep flares ready—and kill your lamp in dark alcoves if it finds us.\"", "Heat 100% · Battery +40% · Saved", [])
+			modals.open_log("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery. Your expedition log is stamped and checkpointed at camp.\n\nKeep flares ready—and slide into darkened alcoves with your headlamp killed if the piping draws close.", "Heat 100% · Battery +40% · Saved", [])
 		"flask":
 			if GameState.crates_looted.has(hid):
 				return
@@ -1186,7 +1255,7 @@ func interact(h: Dictionary) -> void:
 				GameState.shoggoth_flash = 2.6
 				AudioEngine.play_tekeli_li("swarm", 0.9, GameState.shoggoth_x - GameState.player_x)
 				var rem := 3 - lit_count
-				GameState.danforth_spoke.emit("%d beacon%s left—it's surging faster!" % [rem, "" if rem == 1 else "s"], 2.8)
+				GameState.field_thought.emit("%d beacon%s left—the Shoggoth is surging faster!" % [rem, "" if rem == 1 else "s"], 2.8)
 			hud.refresh()
 		"bulkhead_lever":
 			var bh_idx: int = int(h.get("bulkhead_idx", -1))
@@ -1204,9 +1273,9 @@ func interact(h: Dictionary) -> void:
 			GameState.emit_echo(float(bh["x"]), 10.0, 6.5)
 			actors.spawn_debris(float(bh["x"]), 0.6, Color(0.14, 0.17, 0.20), 8)
 			GameState.float_text_requested.emit(float(bh["x"]), 2.6, "BULKHEAD SEALED (11S)", Color(0.95, 0.72, 0.36))
-			if not GameState.danforth_panicked and GameState.danforth_callout_cd <= 0.0:
-				GameState.danforth_callout_cd = 4.5
-				GameState.danforth_spoke.emit("That slab won't hold it forever—move!", 2.6)
+			if GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 4.5
+				GameState.field_thought.emit("That basalt slab won't hold it forever—keep moving!", 2.6)
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
 
