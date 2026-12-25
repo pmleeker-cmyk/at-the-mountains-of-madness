@@ -8,6 +8,8 @@ const COL_FLARE := Color(0.79, 0.20, 0.15)
 const COL_FLARE_HI := Color(0.95, 0.41, 0.33)
 const COL_OCHRE := Color(0.72, 0.52, 0.24)
 const COL_CYAN := Color(0.61, 0.90, 0.93)
+const COL_VIOLET := Color(0.80, 0.58, 1.0)
+const COL_THERMITE := Color(0.68, 0.96, 1.0)
 
 var _hud_root: Control
 var _damage_rect: ColorRect
@@ -258,7 +260,7 @@ func _build_hud() -> void:
 	_pack_label.anchor_top = 1.0
 	_pack_label.anchor_bottom = 1.0
 	_pack_label.offset_left = 22
-	_pack_label.offset_right = 820
+	_pack_label.offset_right = 1030
 	_pack_label.offset_top = -36
 	_pack_label.offset_bottom = -14
 	_pack_label.add_theme_font_size_override("font_size", 12)
@@ -348,10 +350,24 @@ func refresh() -> void:
 	for b in GameState.beacons:
 		if b["lit"]:
 			lit_b += 1
-	var obj := ("BEACONS %d/3" % lit_b) if GameState.chapter == 2 else ("MURALS %d/3" % GameState.murals_decoded.size())
-	var parts := ["FLARES %s" % flare_dots, "LAMP %d%%" % roundi(GameState.battery), obj]
+	var att_p := 0
+	for p in GameState.survey_pylons:
+		if bool(p["attuned"]):
+			att_p += 1
+	var obj := "MURALS %d/3" % GameState.murals_decoded.size()
+	if GameState.chapter == 3:
+		obj = "PYLONS %d/3" % att_p
+	elif GameState.chapter == 2:
+		obj = "BEACONS %d/3" % lit_b
+
+	var parts: Array[String] = ["FLARES %s" % flare_dots]
+	if GameState.thermite_flares > 0:
+		parts.append("THERMITE %d" % GameState.thermite_flares)
+	parts.append("LAMP %d%%" % roundi(GameState.battery))
+	parts.append("CAM [V] %d" % GameState.flashbulbs)
+	parts.append(obj)
 	if GameState.has_pickaxe:
-		parts.append("ICE PICK")
+		parts.append("TEMPERED PICK" if GameState.pick_tempered else "ICE PICK")
 	if GameState.flasks > 0:
 		parts.append("FLASK [Q] %d" % GameState.flasks)
 	if GameState.charges > 0:
@@ -359,11 +375,15 @@ func refresh() -> void:
 	_pack_label.text = "  ·  ".join(parts)
 
 	if GameState.aim_active:
-		var tool_lbl := "CRIMSON FLARE [F]" if GameState.aim_kind == "flare" else "BLASTING CHARGE [C]"
-		_banner_label.text = "AIMING %s · STEER [MOUSE / W·A·S·D] · RELEASE TO THROW" % tool_lbl
-		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI)
+		var is_therm_aim := GameState.aim_kind == "flare" and GameState.thermite_flares > 0
+		var tool_lbl := "THERMITE FLARE [F]" if is_therm_aim else ("CRIMSON FLARE [F]" if GameState.aim_kind == "flare" else "BLASTING CHARGE [C]")
+		_banner_label.text = "AIMING %s · STEER [MOUSE / W·A·S·D / R-STICK] · RELEASE TO THROW" % tool_lbl
+		_banner_label.add_theme_color_override("font_color", COL_THERMITE if is_therm_aim else (COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI))
+	elif GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0:
+		_banner_label.text = "SHOGGOTH LASHING CATWALK · DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!"
+		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
 	elif GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE] OR FLARE [F]!"
+		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE], FLASH [V], OR FLARE [F]!"
 		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
 	elif GameState.escape_active and GameState.escape_mode == "seal":
 		var dist := maxi(0, roundi(GameState.player_x - GameState.stove_x))
@@ -391,6 +411,9 @@ func refresh() -> void:
 	elif GameState.hidden:
 		_banner_label.text = "KILL HEADLAMP [L] TO HIDE"
 		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+	elif GameState.chapter == 3 and GameState.chapter_transition_timer <= 0.0:
+		_banner_label.text = "CHAPTER III · ATTUNE ASTRAL PYLONS (%d / 3)" % att_p
+		_banner_label.add_theme_color_override("font_color", COL_VIOLET)
 	elif GameState.chapter == 2 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "CHAPTER II · IGNITE ELDER BEACONS (%d / 3)" % lit_b
 		_banner_label.add_theme_color_override("font_color", COL_CYAN)
@@ -534,19 +557,20 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 					near_iw = true
 					break
 		if not near_iw and GameState.has_pickaxe and GameState.player_grounded and GameState.player_y < 0.4:
+			var mantle_hint_r := 1.65 if GameState.pick_tempered else 1.35
 			for plat in GameState.platforms:
 				var py: float = float(plat["y"])
 				if py < 1.85:
 					continue
 				var lx0: float = float(plat["x0"])
 				var lx1: float = float(plat["x1"])
-				if absf(GameState.player_x - lx0) < 1.35:
+				if absf(GameState.player_x - lx0) < mantle_hint_r:
 					p_text = "[W] Jump + Ice-Pick Mantle"
 					p_wx = lx0
 					p_wy = py + 0.55
 					near_iw = true
 					break
-				elif absf(GameState.player_x - lx1) < 1.35:
+				elif absf(GameState.player_x - lx1) < mantle_hint_r:
 					p_text = "[W] Jump + Ice-Pick Mantle"
 					p_wx = lx1
 					p_wy = py + 0.55
@@ -610,12 +634,17 @@ class _SurveyorStrip extends Control:
 		draw_rect(Rect2(0.0, cy - 6.5, w, 12.0), Color(0.05, 0.05, 0.05, 0.58), true)
 		draw_line(Vector2(0.0, cy), Vector2(w, cy), Color(0.72, 0.58, 0.34, 0.52), 1.0)
 
-		# Elevated catwalks & glacial shelves (subtle upper brass/ice spans above main line)
+		# Elevated catwalks, sky-bridges & glacial shelves (subtle upper spans above main line)
 		for plat in GameState.platforms:
 			if float(plat.get("y", 0.0)) >= 1.8:
 				var px0 := float(plat["x0"]) * inv * w
 				var px1 := float(plat["x1"]) * inv * w
-				var pcol := Color(0.61, 0.90, 0.93, 0.55) if String(plat.get("kind", "")) == "ice_shelf" else Color(0.84, 0.70, 0.44, 0.55)
+				var pkind := String(plat.get("kind", ""))
+				var pcol := Color(0.84, 0.70, 0.44, 0.55)
+				if pkind == "ice_shelf":
+					pcol = Color(0.61, 0.90, 0.93, 0.55)
+				elif pkind == "rim_skybridge":
+					pcol = Color(0.76, 0.48, 1.0, 0.68)
 				draw_line(Vector2(px0, cy - 3.4), Vector2(px1, cy - 3.4), pcol, 1.4)
 
 		# Zone dividers (brighter cyan-brass notch at Ruins entrance)
@@ -636,7 +665,7 @@ class _SurveyorStrip extends Control:
 				var col := Color(0.95, 0.72, 0.36, 0.95) if bool(bh["closed"]) else Color(0.72, 0.58, 0.34, 0.65)
 				draw_line(Vector2(bx, cy - 4.5), Vector2(bx, cy + 4.5), col, 2.0)
 
-		# Murals (Chapter I) or Elder Beacons (Chapter II)
+		# Murals (Chapter I), Elder Beacons (Chapter II), or Astral Survey Pylons (Chapter III)
 		for h in GameState.hotspots:
 			var k: String = h.get("kind", "")
 			var hx := float(h["x"]) * inv * w
@@ -649,9 +678,20 @@ class _SurveyorStrip extends Control:
 				var lit := b_idx >= 0 and b_idx < GameState.beacons.size() and bool(GameState.beacons[b_idx]["lit"])
 				var pts2 := PackedVector2Array([Vector2(hx, cy - 4.5), Vector2(hx + 4.0, cy), Vector2(hx, cy + 4.5), Vector2(hx - 4.0, cy)])
 				draw_colored_polygon(pts2, Color(0.45, 0.96, 0.98, 1.0) if lit else Color(0.30, 0.55, 0.60, 0.55))
+			elif k == "pylon":
+				var p_idx: int = int(h.get("pylon_idx", -1))
+				var att := p_idx >= 0 and p_idx < GameState.survey_pylons.size() and bool(GameState.survey_pylons[p_idx]["attuned"])
+				var py_off := -3.2 if float(h.get("y", 0.0)) > 1.2 else 0.0
+				var pts3 := PackedVector2Array([
+					Vector2(hx, cy - 4.5 + py_off),
+					Vector2(hx + 4.0, cy + py_off),
+					Vector2(hx, cy + 4.5 + py_off),
+					Vector2(hx - 4.0, cy + py_off),
+				])
+				draw_colored_polygon(pts3, Color(0.82, 0.56, 1.0, 1.0) if att else Color(0.46, 0.30, 0.68, 0.60))
 
-		# Shoggoth sonar / shriek / windup blip (only when revealed!)
-		if GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_flash > 0.1 or GameState.shoggoth_windup > 0.0 or GameState.escape_active:
+		# Shoggoth sonar / shriek / windup / catwalk-lash blip (only when revealed!)
+		if GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_flash > 0.1 or GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0 or GameState.escape_active:
 			var sx := clampf(GameState.shoggoth_x * inv, 0.0, 1.0) * w
 			var p := 0.55 + 0.45 * sin(pulse_time * 12.0)
 			draw_circle(Vector2(sx, cy), 3.8 + p * 1.6, Color(0.95, 0.24, 0.18, 0.85))
@@ -675,8 +715,9 @@ class _AimTrajectoryOverlay extends Control:
 		if pts.size() < 2:
 			return
 		var is_flare := GameState.aim_kind == "flare"
-		var chalk_col := Color(0.94, 0.84, 0.78, 0.86) if is_flare else Color(0.94, 0.88, 0.72, 0.86)
-		var accent_col := Color(0.95, 0.41, 0.33, 0.92) if is_flare else Color(0.95, 0.68, 0.32, 0.92)
+		var is_thermite := is_flare and GameState.thermite_flares > 0
+		var chalk_col := Color(0.84, 0.97, 1.0, 0.90) if is_thermite else (Color(0.94, 0.84, 0.78, 0.86) if is_flare else Color(0.94, 0.88, 0.72, 0.86))
+		var accent_col := Color(0.46, 0.94, 1.0, 0.96) if is_thermite else (Color(0.95, 0.41, 0.33, 0.92) if is_flare else Color(0.95, 0.68, 0.32, 0.92))
 		var ink_col := Color(0.03, 0.03, 0.04, 0.78)
 
 		var total := pts.size()
@@ -707,4 +748,5 @@ class _AimTrajectoryOverlay extends Control:
 			draw_polyline(ring_pts, ink_col, 2.8)
 			draw_polyline(ring_pts, accent_col, 1.5)
 			draw_circle(lp, 2.3, chalk_col)
+
 

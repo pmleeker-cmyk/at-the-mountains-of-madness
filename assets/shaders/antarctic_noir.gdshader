@@ -1,7 +1,7 @@
 shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
-uniform float edge_strength : hint_range(0.0, 1.0) = 0.84;
+uniform float edge_strength : hint_range(0.0, 1.5) = 0.84;
 uniform float edge_threshold : hint_range(0.02, 0.4) = 0.105;
 uniform float contrast_boost : hint_range(0.0, 1.0) = 0.22;
 uniform float dither_strength : hint_range(0.0, 0.15) = 0.020;
@@ -57,7 +57,8 @@ void fragment() {
 	vec3 gy = -c_tl - 2.0 * c_t - c_tr + c_bl + 2.0 * c_b + c_br;
 	float edge_mag = length(gx) + length(gy);
 	float luma_edge = abs(luma(gx)) + abs(luma(gy));
-	float edge = smoothstep(edge_threshold, edge_threshold + 0.12, max(edge_mag * 0.58, luma_edge * 0.90));
+	float eff_thresh = max(0.04, edge_threshold - max(0.0, edge_strength - 0.84) * 0.06);
+	float edge = smoothstep(eff_thresh, eff_thresh + 0.12, max(edge_mag * 0.58, luma_edge * 0.90));
 
 	// Restrained local crispness (avoids amplifying specular pixel noise)
 	vec3 blur = (c_t + c_b + c_l + c_r) * 0.25;
@@ -79,7 +80,7 @@ void fragment() {
 
 	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
 	vec3 ink_color = vec3(0.008, 0.012, 0.018);
-	col = mix(col, ink_color, edge * edge_strength);
+	col = mix(col, ink_color, clamp(edge * edge_strength, 0.0, 1.0));
 
 	// 4x4 Bayer ordered dither + 12fps 16mm silver-halide film grain
 	float bayer = bayer4(ivec2(FRAGCOORD.xy));

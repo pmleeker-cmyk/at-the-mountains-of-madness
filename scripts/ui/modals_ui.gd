@@ -6,6 +6,7 @@ const COL_BRASS := Color(0.72, 0.58, 0.34)
 const COL_BRASS_HI := Color(0.86, 0.75, 0.54)
 const COL_FLARE_HI := Color(0.95, 0.41, 0.33)
 const COL_CYAN := Color(0.61, 0.90, 0.93)
+const COL_VIOLET := Color(0.80, 0.58, 1.0)
 const COL_BLOOD_BRASS := Color(0.66, 0.22, 0.19)
 
 const MARGINALIA_WHISPERS := [
@@ -30,11 +31,18 @@ const LOG_HINT_SLIPS := ["It remembers your handwriting", "Press Esc to wake up"
 
 var _title_overlay: ColorRect
 var _seed_input: LineEdit
+var _btn_daily: Button
 var _btn_std: Button
 var _btn_hard: Button
 var _btn_resume: Button
+var _mutator_btns: Dictionary = {}
+var _mutator_hint_lbl: Label
 
 var _chapter_card: ColorRect
+var _chap_eyebrow: Label
+var _chap_title: Label
+var _chap_sub: Label
+var _chap_triptych: _MignolaTriptychPanel
 
 var _rub_overlay: ColorRect
 var _rub_card: PanelContainer
@@ -69,8 +77,15 @@ var _tab_container: TabContainer
 var _status_label: Label
 var _seals_label: Label
 var _notes_vbox: VBoxContainer
+var _plates_summary_lbl: Label
+var _plates_vbox: VBoxContainer
 var _vol_slider: HSlider
 var _vol_label: Label
+var _outline_slider: HSlider
+var _outline_label: Label
+var _rebind_btns: Dictionary = {}
+var _rebind_status_lbl: Label
+var _listening_action: String = ""
 var _archive_label: Label
 var _base_journal_head: String = "FIELD JOURNAL"
 
@@ -101,6 +116,7 @@ var _ending_overlay: ColorRect
 var _end_eyebrow: Label
 var _end_stamp: Label
 var _end_title: Label
+var _end_triptych: _MignolaTriptychPanel
 var _end_body: Label
 
 # Psychosis animation state (always subtle & 100% usable)
@@ -125,6 +141,34 @@ func _ready() -> void:
 
 	GameState.ending_triggered.connect(_on_ending_triggered)
 	sync_title_controls()
+
+
+func _input(event: InputEvent) -> void:
+	if _listening_action == "" or not GameState.journal_open:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kev := event as InputEventKey
+		var kc: Key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+		if kc == KEY_ESCAPE:
+			_listening_action = ""
+			_refresh_rebind_buttons()
+			get_viewport().set_input_as_handled()
+			return
+		if kc != KEY_NONE:
+			GameState.rebind_action_key(_listening_action, kc, true)
+			AudioEngine.play_sfx("brass")
+			_listening_action = ""
+			_refresh_rebind_buttons()
+			get_viewport().set_input_as_handled()
+			return
+	elif event is InputEventJoypadButton and event.pressed:
+		var jev := event as InputEventJoypadButton
+		GameState.rebind_action_joy_button(_listening_action, jev.button_index, true)
+		AudioEngine.play_sfx("brass")
+		_listening_action = ""
+		_refresh_rebind_buttons()
+		get_viewport().set_input_as_handled()
+		return
 
 
 func get_psychosis_tier() -> int:
@@ -339,7 +383,7 @@ func _main_game() -> MainGame:
 func _build_title() -> void:
 	_title_overlay = ColorRect.new()
 	_title_overlay.set_anchors_preset(PRESET_FULL_RECT)
-	_title_overlay.color = Color(0.02, 0.025, 0.03, 0.62)
+	_title_overlay.color = Color(0.02, 0.025, 0.03, 0.64)
 	add_child(_title_overlay)
 
 	var center := CenterContainer.new()
@@ -347,8 +391,8 @@ func _build_title() -> void:
 	_title_overlay.add_child(center)
 
 	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(560, 0)
-	vbox.add_theme_constant_override("separation", 14)
+	vbox.custom_minimum_size = Vector2(588, 0)
+	vbox.add_theme_constant_override("separation", 10)
 	center.add_child(vbox)
 
 	var eye := Label.new()
@@ -361,21 +405,21 @@ func _build_title() -> void:
 	var title := Label.new()
 	title.text = "AT THE MOUNTAINS\nOF MADNESS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", COL_SNOW)
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Descend alone past Lake's Camp into cyclopean basalt halls. Leap cracked crevasses, slide into shadowed alcoves with your lamp killed, blast glacial walls, and survive what waits beyond the Five-Pointed Gate."
+	sub.text = "Descend alone past Lake's Camp into cyclopean basalt halls, sunless subterranean seas, and the shattered Violet Rim. Fire your 1931 flash camera, mantle ledges with your ice pick, and survive what stirs in the dark."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", Color(0.88, 0.85, 0.78, 0.92))
 	vbox.add_child(sub)
 
 	var seed_row := HBoxContainer.new()
 	seed_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	seed_row.add_theme_constant_override("separation", 10)
+	seed_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(seed_row)
 
 	var seed_lbl := Label.new()
@@ -385,9 +429,10 @@ func _build_title() -> void:
 	seed_row.add_child(seed_lbl)
 
 	_seed_input = LineEdit.new()
-	_seed_input.custom_minimum_size = Vector2(126, 32)
+	_seed_input.custom_minimum_size = Vector2(118, 30)
 	_seed_input.max_length = 12
 	_seed_input.text_submitted.connect(func(txt: String):
+		GameState.is_daily_dispatch = false
 		GameState.build_expedition(txt, GameState.difficulty)
 		if _main_game():
 			_main_game().rebuild_all()
@@ -400,11 +445,22 @@ func _build_title() -> void:
 	_style_button(reroll)
 	reroll.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
+		GameState.is_daily_dispatch = false
 		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 		if _main_game():
 			_main_game().rebuild_all()
 	)
 	seed_row.add_child(reroll)
+
+	_btn_daily = Button.new()
+	_btn_daily.text = "DAILY DISPATCH (%s)" % GameState.daily_seed_code()
+	_style_button(_btn_daily, false, true)
+	_btn_daily.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		if _main_game():
+			_main_game().start_daily_dispatch()
+	)
+	seed_row.add_child(_btn_daily)
 
 	var diff_row := HBoxContainer.new()
 	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -433,6 +489,42 @@ func _build_title() -> void:
 	)
 	diff_row.add_child(_btn_hard)
 
+	var mut_row := HBoxContainer.new()
+	mut_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mut_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(mut_row)
+
+	var mut_lbl := Label.new()
+	mut_lbl.text = "MUTATORS:"
+	mut_lbl.add_theme_font_size_override("font_size", 11)
+	mut_lbl.add_theme_color_override("font_color", COL_BRASS_HI)
+	mut_row.add_child(mut_lbl)
+
+	_mutator_btns.clear()
+	for m_key in ["polar_night", "shattered_mind", "blood_echo"]:
+		var m_def: Dictionary = GameState.MUTATOR_DEFS[m_key]
+		var mb := Button.new()
+		mb.text = String(m_def["short"])
+		mb.tooltip_text = String(m_def["desc"])
+		mb.add_theme_font_size_override("font_size", 11)
+		_style_button(mb)
+		var captured_key: String = m_key
+		mb.pressed.connect(func():
+			AudioEngine.play_sfx("brass")
+			GameState.toggle_mutator(captured_key)
+			GameState.build_expedition(_seed_input.text, GameState.difficulty)
+			if _main_game():
+				_main_game().rebuild_all()
+		)
+		mut_row.add_child(mb)
+		_mutator_btns[m_key] = mb
+
+	_mutator_hint_lbl = Label.new()
+	_mutator_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mutator_hint_lbl.add_theme_font_size_override("font_size", 11)
+	_mutator_hint_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.80))
+	vbox.add_child(_mutator_hint_lbl)
+
 	var start_wrap := HBoxContainer.new()
 	start_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 	start_wrap.add_theme_constant_override("separation", 12)
@@ -460,6 +552,7 @@ func _build_title() -> void:
 	_style_button(start_btn)
 	start_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
+		GameState.is_daily_dispatch = false
 		var typed := GameState.normalize_seed(_seed_input.text)
 		if typed != GameState.seed_code:
 			GameState.build_expedition(typed, GameState.difficulty)
@@ -471,7 +564,7 @@ func _build_title() -> void:
 	start_wrap.add_child(start_btn)
 
 	var legend := Label.new()
-	legend.text = "A/D: Run · W/Up: Jump · S/SHIFT: Crouch & Slide · SPACE: Dash / Air-Dash · X: Pick\nE: Interact · F: Flare · Q: Flask · C: Charge · L: Lamp · R: Radio · TAB: Journal"
+	legend.text = "A/D: Run · W/Up: Jump & Mantle · S/SHIFT: Crouch & Slide · SPACE: Dash · X: Pick · V: 1931 Flash Camera\nE: Interact & Workbench · Hold F/C: Aim Flare/Charge · Q: Flask · L: Lamp · R: Radio · TAB: Journal"
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legend.add_theme_font_size_override("font_size", 11)
 	legend.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72, 0.78))
@@ -481,15 +574,40 @@ func _build_title() -> void:
 func sync_title_controls() -> void:
 	if _seed_input:
 		_seed_input.text = GameState.seed_code
+	if _btn_daily:
+		_btn_daily.text = "DAILY DISPATCH (%s)" % GameState.daily_seed_code()
 	if _btn_std and _btn_hard:
 		_btn_std.modulate = Color.WHITE if GameState.difficulty == "standard" else Color(0.65, 0.65, 0.65)
 		_btn_hard.modulate = Color.WHITE if GameState.difficulty == "hard" else Color(0.65, 0.65, 0.65)
+	var active_descs: Array[String] = []
+	for m_key in ["polar_night", "shattered_mind", "blood_echo"]:
+		var active := GameState.is_mutator_active(m_key)
+		var m_def: Dictionary = GameState.MUTATOR_DEFS[m_key]
+		if _mutator_btns.has(m_key):
+			var mb: Button = _mutator_btns[m_key]
+			mb.text = ("✓ " if active else "") + String(m_def["short"])
+			_style_button(mb, active)
+			mb.modulate = Color.WHITE if active else Color(0.74, 0.72, 0.68)
+		if active:
+			active_descs.append(String(m_def["desc"]))
+	if _mutator_hint_lbl:
+		if active_descs.is_empty():
+			_mutator_hint_lbl.text = "Optional Mutators: Polar Night (0% daylight) · Shattered Mind (35% San) · Resonant Halls (+45% Echo)"
+			_mutator_hint_lbl.add_theme_color_override("font_color", Color(0.80, 0.76, 0.68, 0.72))
+		else:
+			_mutator_hint_lbl.text = "ACTIVE: " + "   |   ".join(active_descs)
+			_mutator_hint_lbl.add_theme_color_override("font_color", COL_FLARE_HI)
 	if _btn_resume:
 		var sum := GameState.get_saved_run_summary()
 		if not sum.is_empty():
 			var ch := int(sum["chapter"])
-			var prog := ("BEACONS %d/3" % int(sum["beacons"])) if ch == 2 else ("MURALS %d/3" % int(sum["murals"]))
-			_btn_resume.text = "  RESUME %s · CH %s (%s)  " % [String(sum["seed_code"]), "II" if ch == 2 else "I", prog]
+			var ch_rom := "III" if ch == 3 else ("II" if ch == 2 else "I")
+			var prog := "MURALS %d/3" % int(sum["murals"])
+			if ch == 3:
+				prog = "PYLONS %d/3" % int(sum.get("pylons", 0))
+			elif ch == 2:
+				prog = "BEACONS %d/3" % int(sum["beacons"])
+			_btn_resume.text = "  RESUME %s · CH %s (%s)  " % [String(sum["seed_code"]), ch_rom, prog]
 			_btn_resume.visible = true
 		else:
 			_btn_resume.visible = false
@@ -517,34 +635,70 @@ func _build_chapter_card() -> void:
 	center.set_anchors_preset(PRESET_FULL_RECT)
 	_chapter_card.add_child(center)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
+	vb.add_theme_constant_override("separation", 14)
 	center.add_child(vb)
 
-	var ey := Label.new()
-	ey.text = "CHAPTER II"
-	ey.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ey.add_theme_font_size_override("font_size", 13)
-	ey.add_theme_color_override("font_color", COL_CYAN)
-	vb.add_child(ey)
+	_chap_eyebrow = Label.new()
+	_chap_eyebrow.text = "CHAPTER II"
+	_chap_eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chap_eyebrow.add_theme_font_size_override("font_size", 13)
+	_chap_eyebrow.add_theme_color_override("font_color", COL_CYAN)
+	vb.add_child(_chap_eyebrow)
 
-	var tt := Label.new()
-	tt.text = "THE SUBTERRANEAN SEA"
-	tt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tt.add_theme_font_size_override("font_size", 38)
-	tt.add_theme_color_override("font_color", Color(0.92, 0.97, 0.98))
-	vb.add_child(tt)
+	_chap_title = Label.new()
+	_chap_title.text = "THE SUBTERRANEAN SEA"
+	_chap_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chap_title.add_theme_font_size_override("font_size", 36)
+	_chap_title.add_theme_color_override("font_color", Color(0.92, 0.97, 0.98))
+	vb.add_child(_chap_title)
 
-	var sb := Label.new()
-	sb.text = "A warm phosphorescent ocean beneath four miles of ancient basalt."
-	sb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sb.add_theme_font_size_override("font_size", 14)
-	sb.add_theme_color_override("font_color", Color(0.80, 0.90, 0.92, 0.88))
-	vb.add_child(sb)
+	_chap_triptych = _MignolaTriptychPanel.new()
+	_chap_triptych.custom_minimum_size = Vector2(576, 152)
+	_chap_triptych.set_story("chapter_2")
+	vb.add_child(_chap_triptych)
+
+	_chap_sub = Label.new()
+	_chap_sub.text = "A warm phosphorescent ocean beneath four miles of ancient basalt."
+	_chap_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chap_sub.add_theme_font_size_override("font_size", 14)
+	_chap_sub.add_theme_color_override("font_color", Color(0.80, 0.90, 0.92, 0.88))
+	vb.add_child(_chap_sub)
 
 
 func show_chapter_card() -> void:
-	if _chapter_card:
-		_chapter_card.visible = true
+	if not _chapter_card:
+		return
+	if GameState.chapter == 3:
+		_chapter_card.color = Color(0.03, 0.02, 0.06, 0.95)
+		_chap_eyebrow.text = "CHAPTER III · BEYOND THE WESTERN MIRAGE"
+		_chap_eyebrow.add_theme_color_override("font_color", COL_VIOLET)
+		_chap_title.text = "THE VIOLET RIM"
+		_chap_title.add_theme_color_override("font_color", Color(0.95, 0.92, 0.99))
+		_chap_sub.text = "Shattered cyclopean sky-bridges facing a colossal black mountain range veiled in violet lightning."
+		_chap_sub.add_theme_color_override("font_color", Color(0.86, 0.80, 0.94, 0.90))
+		if _chap_triptych:
+			_chap_triptych.set_story("chapter_3")
+	elif GameState.chapter == 2:
+		_chapter_card.color = Color(0.02, 0.06, 0.08, 0.94)
+		_chap_eyebrow.text = "CHAPTER II · BENEATH THE FIVE-POINTED VALVE"
+		_chap_eyebrow.add_theme_color_override("font_color", COL_CYAN)
+		_chap_title.text = "THE SUBTERRANEAN SEA"
+		_chap_title.add_theme_color_override("font_color", Color(0.92, 0.97, 0.98))
+		_chap_sub.text = "A warm phosphorescent ocean beneath four miles of ancient basalt."
+		_chap_sub.add_theme_color_override("font_color", Color(0.80, 0.90, 0.92, 0.88))
+		if _chap_triptych:
+			_chap_triptych.set_story("chapter_2")
+	else:
+		_chapter_card.color = Color(0.02, 0.03, 0.04, 0.94)
+		_chap_eyebrow.text = "CHAPTER I · MISKATONIC EXPEDITION"
+		_chap_eyebrow.add_theme_color_override("font_color", COL_BRASS_HI)
+		_chap_title.text = "THE NAMELESS CITADEL"
+		_chap_title.add_theme_color_override("font_color", COL_SNOW)
+		_chap_sub.text = "Fifty million years of frozen five-pointed masonry above Lake's silenced camp."
+		_chap_sub.add_theme_color_override("font_color", Color(0.86, 0.83, 0.76, 0.88))
+		if _chap_triptych:
+			_chap_triptych.set_story("chapter_1")
+	_chapter_card.visible = true
 
 
 func hide_chapter_card() -> void:
@@ -552,10 +706,56 @@ func hide_chapter_card() -> void:
 		_chapter_card.visible = false
 
 
+func get_chapter_triptych_story() -> String:
+	return _chap_triptych.story_key if _chap_triptych else ""
+
+
+func get_ending_triptych_story() -> String:
+	return _end_triptych.story_key if _end_triptych else ""
+
+
+func select_journal_tab(tab_idx: int) -> void:
+	if _tab_container:
+		_tab_container.current_tab = clampi(tab_idx, 0, _tab_container.get_tab_count() - 1)
+
+
+func get_displayed_plate_count() -> int:
+	if not _plates_vbox:
+		return 0
+	var cnt := 0
+	for c in _plates_vbox.get_children():
+		if c is PanelContainer:
+			cnt += 1
+	return cnt
+
+
+func begin_rebind_action(action: String) -> void:
+	_listening_action = action
+	AudioEngine.play_sfx("brass", -6.0)
+	_refresh_rebind_buttons()
+
+
+func _refresh_rebind_buttons() -> void:
+	for item in GameState.REBINDABLE_ACTIONS:
+		var act: String = String(item["action"])
+		if _rebind_btns.has(act):
+			var btn: Button = _rebind_btns[act]
+			var listening := (_listening_action == act)
+			btn.text = "PRESS KEY / PAD..." if listening else GameState.get_action_binding_label(act)
+			_style_button(btn, listening, not listening and (GameState.custom_keybinds.has(act) or GameState.custom_joybinds.has(act)))
+	if _rebind_status_lbl:
+		if _listening_action != "":
+			_rebind_status_lbl.text = "LISTENING FOR '%s' — Press any Key or Gamepad Button ([ESC] cancels)..." % _listening_action.to_upper()
+			_rebind_status_lbl.add_theme_color_override("font_color", COL_FLARE_HI)
+		else:
+			_rebind_status_lbl.text = "REBINDABLE CONTROLS — Click any binding to remap Keyboard or Gamepad:"
+			_rebind_status_lbl.add_theme_color_override("font_color", COL_BRASS_HI)
+
+
 func _build_journal() -> void:
 	_journal_overlay = ColorRect.new()
 	_journal_overlay.set_anchors_preset(PRESET_FULL_RECT)
-	_journal_overlay.color = Color(0.02, 0.025, 0.03, 0.80)
+	_journal_overlay.color = Color(0.02, 0.025, 0.03, 0.82)
 	_journal_overlay.visible = false
 	add_child(_journal_overlay)
 
@@ -564,13 +764,13 @@ func _build_journal() -> void:
 	_journal_overlay.add_child(center)
 
 	_journal_card = PanelContainer.new()
-	_journal_card.custom_minimum_size = Vector2(600, 456)
+	_journal_card.custom_minimum_size = Vector2(692, 504)
 	_journal_style = _card_style()
 	_journal_card.add_theme_stylebox_override("panel", _journal_style)
 	center.add_child(_journal_card)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 8)
 	_journal_card.add_child(vb)
 
 	var top := HBoxContainer.new()
@@ -616,29 +816,51 @@ func _build_journal() -> void:
 	_notes_vbox.add_theme_constant_override("separation", 8)
 	notes_scroll.add_child(_notes_vbox)
 
-	# Tab 3: Controls & Settings
-	var ctrl_tab := VBoxContainer.new()
-	ctrl_tab.name = "Controls & Settings"
-	ctrl_tab.add_theme_constant_override("separation", 12)
-	_tab_container.add_child(ctrl_tab)
+	# Tab 3: Photographic Plates (1931 Folding Bellows Flash Archive)
+	var plates_tab := VBoxContainer.new()
+	plates_tab.name = "Photographic Plates"
+	plates_tab.add_theme_constant_override("separation", 8)
+	_tab_container.add_child(plates_tab)
 
-	var keys_lbl := Label.new()
-	keys_lbl.text = "A / D / Left Stick: Run    |    W / Up: Jump & Ice-Pick Ledge Mantle\nS / SHIFT / Down: Crouch & Slide    |    S + SPACE (or 2x S): Platform Drop-Through\nSPACE / B: Dash / Air-Dash    |    X / Gamepad X: Ice Pick\nHold F / RB: Aim & Throw Flare    |    Hold C / RT: Aim & Throw Charge\nQ / LT: Kerosene Flask    |    S or SHIFT + L: Hide in Shadow Alcove\nE / A: Interact    |    R / Start: Shortwave Radio    |    TAB: Field Journal"
-	keys_lbl.add_theme_font_size_override("font_size", 12)
-	keys_lbl.add_theme_color_override("font_color", COL_SNOW)
-	ctrl_tab.add_child(keys_lbl)
+	_plates_summary_lbl = Label.new()
+	_plates_summary_lbl.add_theme_font_size_override("font_size", 12)
+	_plates_summary_lbl.add_theme_color_override("font_color", COL_CYAN)
+	plates_tab.add_child(_plates_summary_lbl)
+
+	var plates_scroll := ScrollContainer.new()
+	plates_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plates_tab.add_child(plates_scroll)
+	_plates_vbox = VBoxContainer.new()
+	_plates_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_plates_vbox.add_theme_constant_override("separation", 8)
+	plates_scroll.add_child(_plates_vbox)
+
+	# Tab 4: Controls & Settings (Volume, Ink Outline Weight Slider & Rebindable Controls)
+	var ctrl_scroll := ScrollContainer.new()
+	ctrl_scroll.name = "Controls & Settings"
+	_tab_container.add_child(ctrl_scroll)
+
+	var ctrl_tab := VBoxContainer.new()
+	ctrl_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ctrl_tab.add_theme_constant_override("separation", 10)
+	ctrl_scroll.add_child(ctrl_tab)
+
+	var sliders_row := HBoxContainer.new()
+	sliders_row.add_theme_constant_override("separation", 18)
+	ctrl_tab.add_child(sliders_row)
 
 	var vol_row := HBoxContainer.new()
-	vol_row.add_theme_constant_override("separation", 12)
-	ctrl_tab.add_child(vol_row)
+	vol_row.add_theme_constant_override("separation", 8)
+	sliders_row.add_child(vol_row)
 	var vl := Label.new()
-	vl.text = "MASTER VOLUME:"
+	vl.text = "VOLUME:"
+	vl.add_theme_font_size_override("font_size", 12)
 	vol_row.add_child(vl)
 	_vol_slider = HSlider.new()
 	_vol_slider.min_value = 0.0
 	_vol_slider.max_value = 100.0
 	_vol_slider.value = GameState.volume * 100.0
-	_vol_slider.custom_minimum_size = Vector2(200, 20)
+	_vol_slider.custom_minimum_size = Vector2(130, 20)
 	_vol_slider.value_changed.connect(func(v: float):
 		GameState.volume = clampf(v / 100.0, 0.0, 1.0)
 		GameState.save_settings()
@@ -647,26 +869,116 @@ func _build_journal() -> void:
 	)
 	vol_row.add_child(_vol_slider)
 	_vol_label = Label.new()
+	_vol_label.custom_minimum_size = Vector2(38, 0)
+	_vol_label.add_theme_font_size_override("font_size", 12)
 	_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)
 	vol_row.add_child(_vol_label)
 
+	var out_row := HBoxContainer.new()
+	out_row.add_theme_constant_override("separation", 8)
+	sliders_row.add_child(out_row)
+	var ol := Label.new()
+	ol.text = "INK OUTLINE WEIGHT:"
+	ol.add_theme_font_size_override("font_size", 12)
+	out_row.add_child(ol)
+	_outline_slider = HSlider.new()
+	_outline_slider.min_value = 0.0
+	_outline_slider.max_value = 150.0
+	_outline_slider.step = 5.0
+	_outline_slider.value = GameState.outline_scale * 100.0
+	_outline_slider.custom_minimum_size = Vector2(136, 20)
+	_outline_slider.value_changed.connect(func(v: float):
+		GameState.set_outline_scale(v / 100.0)
+		_outline_label.text = "%d%%" % roundi(v)
+	)
+	out_row.add_child(_outline_slider)
+	_outline_label = Label.new()
+	_outline_label.custom_minimum_size = Vector2(42, 0)
+	_outline_label.add_theme_font_size_override("font_size", 12)
+	_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
+	out_row.add_child(_outline_label)
+
+	var btn_bar := HBoxContainer.new()
+	btn_bar.add_theme_constant_override("separation", 8)
+	ctrl_tab.add_child(btn_bar)
+
 	var fs_btn := Button.new()
-	fs_btn.text = "TOGGLE FULLSCREEN"
+	fs_btn.text = "FULLSCREEN"
+	fs_btn.add_theme_font_size_override("font_size", 11)
 	_style_button(fs_btn)
 	fs_btn.pressed.connect(func():
 		var mode := DisplayServer.window_get_mode()
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
-	ctrl_tab.add_child(fs_btn)
+	btn_bar.add_child(fs_btn)
+
+	var reset_binds_btn := Button.new()
+	reset_binds_btn.text = "RESET DEFAULT BINDS"
+	reset_binds_btn.add_theme_font_size_override("font_size", 11)
+	_style_button(reset_binds_btn)
+	reset_binds_btn.pressed.connect(func():
+		_listening_action = ""
+		AudioEngine.play_sfx("brass")
+		GameState.reset_default_keybinds()
+		_refresh_rebind_buttons()
+	)
+	btn_bar.add_child(reset_binds_btn)
 
 	var save_btn := Button.new()
-	save_btn.text = "SAVE EXPEDITION & RETURN TO TITLE"
+	save_btn.text = "SAVE EXPEDITION & TITLE"
+	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_btn.add_theme_font_size_override("font_size", 11)
 	_style_button(save_btn, false, true)
 	save_btn.pressed.connect(func():
 		if _main_game():
 			_main_game().save_and_return_to_title()
 	)
-	ctrl_tab.add_child(save_btn)
+	btn_bar.add_child(save_btn)
+
+	_rebind_status_lbl = Label.new()
+	_rebind_status_lbl.text = "REBINDABLE CONTROLS — Click any binding to remap Keyboard or Gamepad:"
+	_rebind_status_lbl.add_theme_font_size_override("font_size", 11)
+	_rebind_status_lbl.add_theme_color_override("font_color", COL_BRASS_HI)
+	ctrl_tab.add_child(_rebind_status_lbl)
+
+	var bind_grid := GridContainer.new()
+	bind_grid.columns = 2
+	bind_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bind_grid.add_theme_constant_override("h_separation", 18)
+	bind_grid.add_theme_constant_override("v_separation", 5)
+	ctrl_tab.add_child(bind_grid)
+
+	_rebind_btns.clear()
+	for item in GameState.REBINDABLE_ACTIONS:
+		var act: String = String(item["action"])
+		var cell := HBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 6)
+
+		var al := Label.new()
+		al.text = String(item["label"])
+		al.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		al.add_theme_font_size_override("font_size", 11)
+		al.add_theme_color_override("font_color", COL_SNOW)
+		cell.add_child(al)
+
+		var rb := Button.new()
+		rb.custom_minimum_size = Vector2(138, 26)
+		rb.add_theme_font_size_override("font_size", 11)
+		rb.text = GameState.get_action_binding_label(act)
+		_style_button(rb)
+		var captured_act: String = act
+		rb.pressed.connect(func(): begin_rebind_action(captured_act))
+		cell.add_child(rb)
+		_rebind_btns[act] = rb
+		bind_grid.add_child(cell)
+
+	var stick_note := Label.new()
+	stick_note.text = "Twin-Stick Aiming: Hold [F / RB] Flare or [C / RT] Charge and steer trajectory with Mouse, W/A/S/D, or Gamepad Right Stick."
+	stick_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stick_note.add_theme_font_size_override("font_size", 11)
+	stick_note.add_theme_color_override("font_color", Color(0.80, 0.77, 0.70, 0.80))
+	ctrl_tab.add_child(stick_note)
 
 	_journal_whisper = Label.new()
 	_journal_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -689,6 +1001,8 @@ func toggle_journal(force = null) -> void:
 		AudioEngine.play_sfx("paper")
 		if next and get_psychosis_tier() >= 2:
 			AudioEngine.play_sfx("pipe_beckon", -22.0, 0.94)
+	if not next:
+		_listening_action = ""
 	GameState.journal_open = next
 	_journal_overlay.visible = next
 	if next:
@@ -701,26 +1015,42 @@ func toggle_journal(force = null) -> void:
 
 func _refresh_journal_content() -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
-	_base_journal_head = "FIELD JOURNAL · SEED %s · %s" % [GameState.seed_code, d_lbl]
+	var mut_lbls := GameState.get_active_mutator_labels()
+	var mut_tag := (" · " + " + ".join(mut_lbls)) if not mut_lbls.is_empty() else ""
+	_base_journal_head = "FIELD JOURNAL · SEED %s · %s%s" % [GameState.seed_code, d_lbl, mut_tag]
 	_journal_head.text = _base_journal_head
-	var stealth_txt := "CONCEALED" if GameState.hidden_full else ("ALCOVE" if GameState.hidden else "EXPOSED")
+	var stealth_txt := "LOW ARCH" if GameState.in_low_tunnel else ("CONCEALED" if GameState.hidden_full else ("ALCOVE" if GameState.hidden else "EXPOSED"))
 	var lit_b := 0
 	for b in GameState.beacons:
 		if b["lit"]:
 			lit_b += 1
-	var obj := ("Beacons: %d / 3" % lit_b) if GameState.chapter == 2 else ("Murals: %d / 3" % GameState.murals_decoded.size())
-	_status_label.text = "Heat: %d%%    |    Sanity: %d%%    |    Stealth: %s\nInsight: %d%%    |    Echo: %d%%    |    Battery: %d%%\nFlares: %d / 5    |    Flasks: %d    |    Charges: %d\nTool: %s    |    %s    |    Severed: %d" % [
-		roundi(GameState.heat), roundi(GameState.sanity), stealth_txt,
-		roundi(GameState.insight), roundi(GameState.echo), roundi(GameState.battery),
-		GameState.flares, GameState.flasks, GameState.charges,
-		"Ice Pick" if GameState.has_pickaxe else "Fists", obj, GameState.kills,
+	var att_p := 0
+	for p in GameState.survey_pylons:
+		if bool(p["attuned"]):
+			att_p += 1
+	var obj := "Murals: %d / 3" % GameState.murals_decoded.size()
+	if GameState.chapter == 3:
+		obj = "Astral Pylons: %d / 3" % att_p
+	elif GameState.chapter == 2:
+		obj = "Beacons: %d / 3" % lit_b
+	var pick_lbl := "Tempered Ice Pick" if (GameState.has_pickaxe and GameState.pick_tempered) else ("Ice Pick" if GameState.has_pickaxe else "Fists")
+	_status_label.text = "Heat: %d%%    |    Sanity: %d%%    |    Stealth: %s    |    Surface: %s\nInsight: %d%%    |    Echo: %d%%    |    Battery: %d%%    |    Flashbulbs [V]: %d\nFlares: %d / 5    |    Thermite: %d    |    Flasks: %d    |    Charges: %d\nTool: %s    |    %s    |    Severed: %d    |    Clashes: %d" % [
+		roundi(GameState.heat), roundi(GameState.sanity), stealth_txt, GameState.current_surface.to_upper(),
+		roundi(GameState.insight), roundi(GameState.echo), roundi(GameState.battery), GameState.flashbulbs,
+		GameState.flares, GameState.thermite_flares, GameState.flasks, GameState.charges,
+		pick_lbl, obj, GameState.kills, GameState.creature_clashes,
 	]
 	var rom := ["I", "II", "III"]
-	var s_parts := []
+	var s_parts: Array[String] = []
 	for i in range(3):
 		var g: String = GameState.known_glyphs[i]
 		s_parts.append("%s: %s" % [rom[i], g if g != "" else "???"])
 	_seals_label.text = "STAR LOCK SEALS:   " + "   ·   ".join(s_parts)
+
+	if _outline_slider and _outline_label:
+		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
+		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
+	_refresh_rebind_buttons()
 
 	for c in _notes_vbox.get_children():
 		c.queue_free()
@@ -755,7 +1085,8 @@ func _refresh_journal_content() -> void:
 	else:
 		for n in GameState.journal_notes:
 			var p := PanelContainer.new()
-			var bcol := COL_CYAN if String(n["kind"]) == "mural" else COL_BRASS
+			var nkind := String(n["kind"])
+			var bcol := COL_CYAN if nkind == "mural" else (Color(0.84, 0.88, 0.95) if nkind == "photo" else COL_BRASS)
 			p.add_theme_stylebox_override("panel", _card_style(bcol, Color(0.06, 0.055, 0.05, 0.9)))
 			var nv := VBoxContainer.new()
 			p.add_child(nv)
@@ -773,9 +1104,57 @@ func _refresh_journal_content() -> void:
 			_notes_vbox.add_child(p)
 
 	var arch := GameState.load_archive()
+	var plates: Array = arch.get("plates", [])
+	if _plates_summary_lbl:
+		_plates_summary_lbl.text = "1931 SILVER-GELATIN ARCHIVE · %d / %d PLATES EXPOSED — Press [V] to fire magnesium flash & stun predators." % [plates.size(), GameState.PLATES_TOTAL]
+	if _plates_vbox:
+		for c in _plates_vbox.get_children():
+			c.queue_free()
+		if plates.is_empty():
+			var p_empty := Label.new()
+			p_empty.text = "No photographic plates exposed yet.\n\nPress [V] with your 1931 Folding Bellows Camera near the Ski-Plane Wreck, Thawed Specimen, Basalt Reliefs, Five-Pointed Gate, Awakened Elder Thing, Shoggoth, Predator Clash, Sea Beacons, or Violet Rim Pylons."
+			p_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			p_empty.add_theme_font_size_override("font_size", 12)
+			p_empty.add_theme_color_override("font_color", Color(0.78, 0.76, 0.70, 0.75))
+			_plates_vbox.add_child(p_empty)
+		else:
+			for i in range(plates.size() - 1, -1, -1):
+				var pd: Dictionary = plates[i]
+				var pcard := PanelContainer.new()
+				pcard.add_theme_stylebox_override("panel", _card_style(Color(0.74, 0.78, 0.84, 0.88), Color(0.055, 0.058, 0.066, 0.96)))
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 14)
+				pcard.add_child(row)
+
+				var art := _PhotoPlateArt.new()
+				art.custom_minimum_size = Vector2(132, 82)
+				art.motif = String(pd.get("motif", "mural"))
+				art.plate_id = String(pd.get("id", ""))
+				row.add_child(art)
+
+				var meta_vb := VBoxContainer.new()
+				meta_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				meta_vb.add_theme_constant_override("separation", 4)
+				row.add_child(meta_vb)
+
+				var pt := Label.new()
+				pt.text = "%s   [LOG %s · 1931 GELATIN PLATE]" % [String(pd.get("title", "EXPOSED PLATE")), String(pd.get("seed", GameState.seed_code))]
+				pt.add_theme_font_size_override("font_size", 12)
+				pt.add_theme_color_override("font_color", Color(0.92, 0.95, 0.99))
+				meta_vb.add_child(pt)
+
+				var pc := Label.new()
+				pc.text = String(pd.get("caption", ""))
+				pc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				pc.add_theme_font_size_override("font_size", 12)
+				pc.add_theme_color_override("font_color", Color(0.84, 0.85, 0.82))
+				meta_vb.add_child(pc)
+
+				_plates_vbox.add_child(pcard)
+
 	var best_txt := "%ds" % int(arch["best_sec"]) if int(arch["best_sec"]) > 0 else "—"
-	_archive_label.text = "ARCHIVE · ENDINGS: %d / %d   ·   CLEARED: %d   ·   SEVERED: %d   ·   BEST TIME: %s" % [
-		(arch["endings"] as Array).size(), GameState.ENDINGS_TOTAL, int(arch["cleared"]), int(arch["kills"]), best_txt
+	_archive_label.text = "ARCHIVE · ENDINGS: %d / %d   ·   PLATES: %d / %d   ·   CLEARED: %d   ·   SEVERED: %d   ·   BEST: %s" % [
+		(arch["endings"] as Array).size(), GameState.ENDINGS_TOTAL, plates.size(), GameState.PLATES_TOTAL, int(arch["cleared"]), int(arch["kills"]), best_txt
 	]
 
 
@@ -1079,12 +1458,12 @@ func _build_ending() -> void:
 	_ending_overlay.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(560, 320)
+	card.custom_minimum_size = Vector2(620, 440)
 	card.add_theme_stylebox_override("panel", _card_style())
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
+	vb.add_theme_constant_override("separation", 10)
 	card.add_child(vb)
 
 	_end_eyebrow = Label.new()
@@ -1100,9 +1479,14 @@ func _build_ending() -> void:
 
 	_end_title = Label.new()
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_title.add_theme_font_size_override("font_size", 32)
+	_end_title.add_theme_font_size_override("font_size", 30)
 	_end_title.add_theme_color_override("font_color", COL_SNOW)
 	vb.add_child(_end_title)
+
+	_end_triptych = _MignolaTriptychPanel.new()
+	_end_triptych.custom_minimum_size = Vector2(572, 140)
+	_end_triptych.set_story("escape")
+	vb.add_child(_end_triptych)
 
 	_end_body = Label.new()
 	_end_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1145,7 +1529,7 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	var stamps := {
 		"escape": ["SURVIVED", COL_CYAN],
 		"sea_true": ["WORLD UNSEALED", COL_CYAN],
-		"insight": ["RECORDED", COL_CYAN],
+		"insight": ["BEYOND THE MIRAGE", COL_VIOLET],
 		"cold": ["LOST · EXPOSURE", COL_FLARE_HI],
 		"madness": ["LOST · PSYCHOSIS", COL_FLARE_HI],
 	}
@@ -1153,9 +1537,15 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	_end_stamp.text = "[ %s ]" % st[0]
 	_end_stamp.add_theme_color_override("font_color", st[1])
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
-	_end_eyebrow.text = "DISPATCH · LOG %s · %s · SEVERED %d · INSIGHT %d%%" % [GameState.seed_code, d_lbl, GameState.kills, roundi(GameState.insight)]
+	var mut_lbls := GameState.get_active_mutator_labels()
+	var mut_txt := (" · " + "+".join(mut_lbls)) if not mut_lbls.is_empty() else ""
+	_end_eyebrow.text = "DISPATCH · LOG %s · %s%s · SEVERED %d · PLATES %d · INSIGHT %d%%" % [
+		GameState.seed_code, d_lbl, mut_txt, GameState.kills, GameState.photos_taken.size(), roundi(GameState.insight)
+	]
 	_end_title.text = title
 	_end_body.text = body
+	if _end_triptych:
+		_end_triptych.set_story(kind)
 	_ending_overlay.visible = true
 
 
@@ -2166,5 +2556,380 @@ class _StarLockDial extends Control:
 				draw_polyline(sp, ink, w, true)
 			_:
 				draw_circle(c, r * 0.5, ink)
+
+
+# ── MIGNOLA WOODCUT / INK-PANEL TRIPTYCH STORY CARDS (CHAPTERS & ENDINGS) ─────
+class _MignolaTriptychPanel extends Control:
+	var story_key: String = "chapter_2"
+
+	func set_story(key: String) -> void:
+		story_key = key
+		queue_redraw()
+
+	func _spot_color() -> Color:
+		match story_key:
+			"chapter_3", "insight":
+				return Color(0.78, 0.50, 1.0, 0.96)
+			"chapter_2", "sea_true":
+				return Color(0.45, 0.94, 0.97, 0.96)
+			"escape":
+				return Color(0.95, 0.41, 0.33, 0.96)
+			"madness":
+				return Color(0.88, 0.22, 0.20, 0.96)
+			"cold":
+				return Color(0.68, 0.84, 0.94, 0.92)
+			_:
+				return Color(0.86, 0.75, 0.54, 0.94)
+
+	func _sky_color() -> Color:
+		match story_key:
+			"chapter_3", "insight":
+				return Color(0.11, 0.06, 0.18, 1.0)
+			"chapter_2", "sea_true":
+				return Color(0.05, 0.12, 0.15, 1.0)
+			"escape", "madness":
+				return Color(0.14, 0.06, 0.06, 1.0)
+			"cold":
+				return Color(0.10, 0.14, 0.18, 1.0)
+			_:
+				return Color(0.09, 0.10, 0.13, 1.0)
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w <= 16.0 or h <= 16.0:
+			return
+		var gutter := 10.0
+		var pw := (w - gutter * 2.0) / 3.0
+		var spot := _spot_color()
+		var sky := _sky_color()
+		var ink := Color(0.03, 0.03, 0.04, 1.0)
+		var vellum := Color(0.91, 0.88, 0.80, 0.92)
+		var brass := Color(0.76, 0.62, 0.36, 0.90)
+		var font := ThemeDB.fallback_font
+		var romans: Array[String] = ["I", "II", "III"]
+
+		for i in range(3):
+			var px := float(i) * (pw + gutter)
+			var prect := Rect2(Vector2(px, 0.0), Vector2(pw, h))
+			# Heavy woodcut ink backing & sky wash
+			draw_rect(prect, ink, true)
+			var inner := Rect2(Vector2(px + 3.0, 3.0), Vector2(pw - 6.0, h - 6.0))
+			draw_rect(inner, sky, true)
+
+			# Upper chiaroscuro raking woodcut hatch lines
+			for k in range(8):
+				var hy := 8.0 + float(k) * 7.5
+				var alpha := 0.24 - float(k) * 0.022
+				draw_line(Vector2(inner.position.x + 4.0, hy), Vector2(inner.end.x - 4.0, hy + 4.0), Color(spot.r, spot.g, spot.b, maxf(0.04, alpha)), 1.1)
+
+			_draw_panel_art(i, inner, spot, ink, vellum)
+
+			# Heavy graphic-novel double panel border & Roman numeral corner plaque
+			draw_rect(prect, brass, false, 2.0)
+			draw_rect(inner, Color(0.02, 0.02, 0.03, 0.95), false, 1.4)
+			var plaque := Rect2(Vector2(px + 6.0, 6.0), Vector2(20.0, 16.0))
+			draw_rect(plaque, ink, true)
+			draw_rect(plaque, brass, false, 1.0)
+			if font:
+				draw_string(font, Vector2(px + 10.0, 18.0), romans[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, vellum)
+
+	func _draw_panel_art(panel_idx: int, r: Rect2, spot: Color, ink: Color, vellum: Color) -> void:
+		var x0 := r.position.x
+		var y0 := r.position.y
+		var pw := r.size.x
+		var ph := r.size.y
+		var cx := x0 + pw * 0.5
+		var by := y0 + ph
+
+		if panel_idx == 0:
+			# Panel I: Architectural / Polar Threshold Silhouette
+			if story_key in ["chapter_3", "insight"]:
+				# Ascending broken cyclopean sky-stair & violet moon/star disc
+				draw_circle(Vector2(x0 + pw * 0.72, y0 + ph * 0.30), 14.0, Color(spot.r, spot.g, spot.b, 0.30))
+				draw_arc(Vector2(x0 + pw * 0.72, y0 + ph * 0.30), 14.0, 0.0, TAU, 24, spot, 1.8)
+				for s in range(5):
+					var sx := x0 + 10.0 + float(s) * (pw * 0.16)
+					var sh := 22.0 + float(s) * 16.0
+					draw_rect(Rect2(Vector2(sx, by - sh), Vector2(pw * 0.18, sh)), ink, true)
+					draw_line(Vector2(sx, by - sh), Vector2(sx + pw * 0.18, by - sh), spot, 1.5)
+				# Lone Dyer silhouette climbing top step
+				var dx := x0 + pw * 0.64
+				var dy := by - 76.0
+				draw_rect(Rect2(Vector2(dx - 4.0, dy - 16.0), Vector2(8.0, 16.0)), ink, true)
+				draw_circle(Vector2(dx, dy - 20.0), 4.2, ink)
+				draw_circle(Vector2(dx + 4.0, dy - 19.0), 2.2, vellum)
+			elif story_key in ["chapter_2", "sea_true"]:
+				# Five-Pointed Basalt Valve unsealing with cyan light spilling through
+				draw_circle(Vector2(cx, y0 + ph * 0.54), 34.0, Color(spot.r, spot.g, spot.b, 0.22))
+				draw_arc(Vector2(cx, y0 + ph * 0.54), 32.0, 0.0, TAU, 32, spot, 2.4)
+				draw_arc(Vector2(cx, y0 + ph * 0.54), 21.0, 0.0, TAU, 28, vellum, 1.5)
+				var star_pts := PackedVector2Array()
+				var outer := PackedVector2Array()
+				for i in range(5):
+					var a := -PI * 0.5 + float(i) * TAU / 5.0
+					outer.append(Vector2(cx, y0 + ph * 0.54) + Vector2(cos(a), sin(a)) * 26.0)
+				for i in range(6):
+					star_pts.append(outer[(i * 2) % 5])
+				draw_polyline(star_pts, spot, 2.0, true)
+				draw_rect(Rect2(Vector2(x0, by - 18.0), Vector2(pw, 18.0)), ink, true)
+			else:
+				# Jagged Antarctic peaks & wrecked 1931 ski-plane tail fin in snowdrift
+				var mtn := PackedVector2Array([
+					Vector2(x0, by - 30.0),
+					Vector2(x0 + pw * 0.26, y0 + 26.0),
+					Vector2(x0 + pw * 0.52, by - 46.0),
+					Vector2(x0 + pw * 0.80, y0 + 18.0),
+					Vector2(x0 + pw, by - 34.0),
+					Vector2(x0 + pw, by),
+					Vector2(x0, by),
+				])
+				draw_colored_polygon(mtn, ink)
+				# Wrecked ski-plane angled fuselage & crimson wing stripe
+				draw_line(Vector2(x0 + 18.0, by - 18.0), Vector2(x0 + pw * 0.62, by - 36.0), vellum, 5.0)
+				draw_line(Vector2(x0 + 24.0, by - 20.0), Vector2(x0 + pw * 0.46, by - 29.0), spot, 2.4)
+				draw_line(Vector2(x0 + 20.0, by - 18.0), Vector2(x0 + 14.0, by - 34.0), vellum, 3.5)
+
+		elif panel_idx == 1:
+			# Panel II: Central Confrontation / Discovery Focal Point
+			if story_key in ["chapter_3", "insight"]:
+				# Bipyramidal Astral Survey Pylon struck by forked violet lightning
+				var bolt := PackedVector2Array([
+					Vector2(cx + 12.0, y0 + 4.0),
+					Vector2(cx - 6.0, y0 + 34.0),
+					Vector2(cx + 8.0, y0 + 48.0),
+					Vector2(cx, y0 + 78.0),
+				])
+				draw_polyline(bolt, Color(spot.r, spot.g, spot.b, 0.45), 6.0, true)
+				draw_polyline(bolt, vellum, 2.2, true)
+				var pylon := PackedVector2Array([
+					Vector2(cx - 16.0, by),
+					Vector2(cx - 8.0, by - 54.0),
+					Vector2(cx, by - 72.0),
+					Vector2(cx + 8.0, by - 54.0),
+					Vector2(cx + 16.0, by),
+				])
+				draw_colored_polygon(pylon, ink)
+				draw_circle(Vector2(cx, by - 58.0), 8.5, spot)
+				draw_circle(Vector2(cx, by - 58.0), 4.0, vellum)
+			elif story_key in ["chapter_2", "sea_true"]:
+				# Blazing Cyan Elder Beacon reflected on the subterranean sea
+				draw_rect(Rect2(Vector2(x0, by - 26.0), Vector2(pw, 26.0)), ink, true)
+				for w_i in range(4):
+					var wy := by - 20.0 + float(w_i) * 5.0
+					draw_line(Vector2(cx - 26.0 + float(w_i) * 4.0, wy), Vector2(cx + 26.0 - float(w_i) * 4.0, wy), spot, 1.4)
+				var obelisk := PackedVector2Array([
+					Vector2(cx - 14.0, by - 24.0),
+					Vector2(cx - 6.0, y0 + 34.0),
+					Vector2(cx, y0 + 20.0),
+					Vector2(cx + 6.0, y0 + 34.0),
+					Vector2(cx + 14.0, by - 24.0),
+				])
+				draw_colored_polygon(obelisk, ink)
+				draw_circle(Vector2(cx, y0 + 34.0), 16.0, Color(spot.r, spot.g, spot.b, 0.28))
+				draw_circle(Vector2(cx, y0 + 34.0), 6.5, vellum)
+			elif story_key == "madness":
+				# Hypnotic five-pointed crimson eye mandala
+				draw_circle(Vector2(cx, y0 + ph * 0.50), 34.0, ink)
+				draw_arc(Vector2(cx, y0 + ph * 0.50), 34.0, 0.0, TAU, 32, spot, 2.5)
+				draw_arc(Vector2(cx, y0 + ph * 0.50), 20.0, 0.0, TAU, 24, vellum, 1.6)
+				draw_circle(Vector2(cx, y0 + ph * 0.50), 8.0, spot)
+				draw_line(Vector2(cx, y0 + ph * 0.50 - 15.0), Vector2(cx, y0 + ph * 0.50 + 15.0), ink, 3.2)
+			elif story_key == "cold":
+				# Half-buried storm lantern flickering out in driving katabatic snow
+				draw_rect(Rect2(Vector2(x0, by - 28.0), Vector2(pw, 28.0)), ink, true)
+				draw_rect(Rect2(Vector2(cx - 9.0, by - 46.0), Vector2(18.0, 22.0)), ink, true)
+				draw_rect(Rect2(Vector2(cx - 9.0, by - 46.0), Vector2(18.0, 22.0)), spot, false, 1.6)
+				draw_circle(Vector2(cx, by - 35.0), 4.0, vellum)
+				for g in range(7):
+					var gy := y0 + 18.0 + float(g) * 14.0
+					draw_line(Vector2(x0 + 8.0, gy), Vector2(x0 + pw - 8.0, gy + 10.0), Color(0.86, 0.93, 0.98, 0.42), 1.4)
+			else:
+				# Solo Prof. Dyer silhouette holding blazing flare & raking headlamp cone
+				draw_rect(Rect2(Vector2(x0, by - 18.0), Vector2(pw, 18.0)), ink, true)
+				var beam := PackedVector2Array([
+					Vector2(cx - 8.0, by - 54.0),
+					Vector2(x0 + pw - 4.0, y0 + 24.0),
+					Vector2(x0 + pw - 4.0, by - 20.0),
+				])
+				draw_colored_polygon(beam, Color(0.95, 0.90, 0.74, 0.22))
+				draw_rect(Rect2(Vector2(cx - 14.0, by - 50.0), Vector2(14.0, 32.0)), ink, true)
+				draw_circle(Vector2(cx - 7.0, by - 56.0), 6.5, ink)
+				# Raised flare hand
+				draw_line(Vector2(cx - 2.0, by - 44.0), Vector2(cx + 14.0, by - 62.0), ink, 4.0)
+				draw_circle(Vector2(cx + 16.0, by - 64.0), 11.0, Color(spot.r, spot.g, spot.b, 0.36))
+				draw_circle(Vector2(cx + 16.0, by - 64.0), 4.2, vellum)
+
+		else:
+			# Panel III: Cosmic Scale / Monster Reveal
+			if story_key in ["chapter_3", "insight"]:
+				# Colossal Black Range Beyond the Mountains & Five-Pointed Astral Mirage Sigil
+				var sc := Vector2(cx, y0 + 23.0)
+				var outer2 := PackedVector2Array()
+				var spts := PackedVector2Array()
+				for i in range(5):
+					var a := -PI * 0.5 + float(i) * TAU / 5.0
+					outer2.append(sc + Vector2(cos(a), sin(a)) * 14.5)
+				for i in range(6):
+					spts.append(outer2[(i * 2) % 5])
+				draw_polyline(spts, spot, 2.0, true)
+				var spires := PackedVector2Array([
+					Vector2(x0, by),
+					Vector2(x0, by - 40.0),
+					Vector2(x0 + pw * 0.22, y0 + 38.0),
+					Vector2(x0 + pw * 0.40, by - 44.0),
+					Vector2(cx, y0 + 42.0),
+					Vector2(x0 + pw * 0.66, by - 42.0),
+					Vector2(x0 + pw * 0.84, y0 + 34.0),
+					Vector2(x0 + pw, by - 36.0),
+					Vector2(x0 + pw, by),
+				])
+				draw_colored_polygon(spires, ink)
+			elif story_key == "sea_true":
+				# Winged Elder Thing soaring above five-sided basalt towers
+				draw_rect(Rect2(Vector2(x0 + 12.0, by - 58.0), Vector2(22.0, 58.0)), ink, true)
+				draw_rect(Rect2(Vector2(x0 + pw - 36.0, by - 72.0), Vector2(24.0, 72.0)), ink, true)
+				var ec := Vector2(cx, y0 + 48.0)
+				draw_line(ec, ec + Vector2(-34.0, -16.0), ink, 5.0)
+				draw_line(ec, ec + Vector2(34.0, -16.0), ink, 5.0)
+				draw_line(ec, ec + Vector2(-28.0, 6.0), spot, 1.8)
+				draw_line(ec, ec + Vector2(28.0, 6.0), spot, 1.8)
+				draw_circle(ec, 8.0, ink)
+				draw_circle(ec + Vector2(0.0, -10.0), 4.5, spot)
+			elif story_key in ["chapter_1", "cold"]:
+				# Colossal dead five-sided Elder City monoliths silhouetted against polar night
+				var widths: Array[float] = [20.0, 26.0, 22.0, 28.0]
+				var heights: Array[float] = [58.0, 92.0, 72.0, 84.0]
+				for t_i in range(4):
+					var tx := x0 + 10.0 + float(t_i) * (pw * 0.23)
+					var tw: float = widths[t_i]
+					var th: float = heights[t_i]
+					draw_rect(Rect2(Vector2(tx, by - th), Vector2(tw, th)), ink, true)
+					draw_line(Vector2(tx, by - th), Vector2(tx + tw, by - th), spot, 1.4)
+			else:
+				# Towering black Shoggoth protoplasm wall studded with glowing crimson eyes
+				draw_circle(Vector2(cx + 8.0, by - 40.0), 44.0, ink)
+				draw_circle(Vector2(cx - 18.0, by - 26.0), 32.0, ink)
+				draw_circle(Vector2(cx + 26.0, by - 24.0), 30.0, ink)
+				var eyes: Array[Vector2] = [
+					Vector2(cx - 12.0, by - 36.0),
+					Vector2(cx + 4.0, by - 54.0),
+					Vector2(cx + 20.0, by - 42.0),
+					Vector2(cx - 2.0, by - 28.0),
+					Vector2(cx + 16.0, by - 22.0),
+					Vector2(cx - 22.0, by - 18.0),
+				]
+				for ep in eyes:
+					draw_circle(ep, 4.4, Color(0.95, 0.22, 0.16, 0.95))
+					draw_circle(ep, 1.8, vellum)
+
+
+# ── 1931 SILVER-GELATIN PHOTOGRAPHIC PLATE RENDERER (JOURNAL GALLERY) ─────────
+class _PhotoPlateArt extends Control:
+	var motif: String = "mural"
+	var plate_id: String = ""
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w <= 8.0 or h <= 8.0:
+			return
+		var ink := Color(0.04, 0.045, 0.055, 1.0)
+		var silver_hi := Color(0.93, 0.95, 0.98, 0.96)
+		var silver_mid := Color(0.56, 0.61, 0.68, 0.85)
+		var cx := w * 0.5
+		var cy := h * 0.52
+
+		# Dark gelatin plate base + magnesium flash radial falloff
+		draw_rect(Rect2(Vector2.ZERO, size), ink, true)
+		draw_circle(Vector2(cx, cy), minf(w, h) * 0.46, Color(0.24, 0.27, 0.32, 0.45))
+		draw_circle(Vector2(cx, cy), minf(w, h) * 0.30, Color(0.42, 0.46, 0.52, 0.32))
+
+		match motif:
+			"shoggoth":
+				draw_circle(Vector2(cx, cy + 8.0), 25.0, ink)
+				draw_circle(Vector2(cx - 16.0, cy + 14.0), 17.0, ink)
+				draw_circle(Vector2(cx + 18.0, cy + 12.0), 18.0, ink)
+				for ep in [Vector2(cx - 9, cy + 2), Vector2(cx + 5, cy - 6), Vector2(cx + 14, cy + 6), Vector2(cx - 2, cy + 12), Vector2(cx - 18, cy + 11)]:
+					draw_circle(ep, 3.2, Color(0.96, 0.34, 0.28, 0.95))
+					draw_circle(ep, 1.4, silver_hi)
+			"elder":
+				draw_line(Vector2(cx, cy + 2.0), Vector2(cx - 32.0, cy - 14.0), silver_hi, 2.6)
+				draw_line(Vector2(cx, cy + 2.0), Vector2(cx + 32.0, cy - 14.0), silver_hi, 2.6)
+				draw_line(Vector2(cx, cy + 4.0), Vector2(cx - 26.0, cy + 4.0), silver_mid, 1.8)
+				draw_line(Vector2(cx, cy + 4.0), Vector2(cx + 26.0, cy + 4.0), silver_mid, 1.8)
+				draw_rect(Rect2(Vector2(cx - 6.0, cy - 8.0), Vector2(12.0, 26.0)), ink, true)
+				draw_rect(Rect2(Vector2(cx - 6.0, cy - 8.0), Vector2(12.0, 26.0)), silver_hi, false, 1.4)
+				draw_circle(Vector2(cx, cy - 13.0), 4.5, Color(0.65, 0.94, 0.98, 0.95))
+			"clash":
+				draw_circle(Vector2(cx + 18.0, cy + 10.0), 19.0, ink)
+				draw_circle(Vector2(cx + 14.0, cy + 4.0), 2.8, Color(0.96, 0.34, 0.28, 0.95))
+				draw_circle(Vector2(cx + 23.0, cy + 10.0), 2.6, Color(0.96, 0.34, 0.28, 0.95))
+				draw_line(Vector2(cx - 16.0, cy - 2.0), Vector2(cx - 38.0, cy - 16.0), silver_hi, 2.5)
+				draw_line(Vector2(cx - 16.0, cy - 2.0), Vector2(cx + 4.0, cy - 14.0), silver_hi, 2.5)
+				draw_circle(Vector2(cx - 16.0, cy - 2.0), 6.5, silver_mid)
+				draw_line(Vector2(cx - 6.0, cy + 2.0), Vector2(cx + 8.0, cy + 6.0), silver_hi, 2.2)
+			"rim":
+				var peaks := PackedVector2Array([
+					Vector2(6.0, h - 6.0),
+					Vector2(26.0, 24.0),
+					Vector2(48.0, h - 22.0),
+					Vector2(cx + 4.0, 14.0),
+					Vector2(w - 28.0, h - 24.0),
+					Vector2(w - 14.0, 22.0),
+					Vector2(w - 6.0, h - 6.0),
+				])
+				draw_polyline(peaks, silver_hi, 2.0, true)
+				draw_line(Vector2(cx + 16.0, 8.0), Vector2(cx + 4.0, 32.0), Color(0.84, 0.62, 1.0, 0.96), 2.2)
+				draw_circle(Vector2(cx - 18.0, h - 22.0), 5.0, Color(0.84, 0.62, 1.0, 0.95))
+			"plane":
+				draw_line(Vector2(18.0, h - 18.0), Vector2(w - 22.0, 28.0), silver_hi, 4.2)
+				draw_line(Vector2(34.0, 30.0), Vector2(w - 30.0, h - 24.0), silver_mid, 2.6)
+				draw_line(Vector2(18.0, h - 18.0), Vector2(14.0, h - 34.0), silver_hi, 3.0)
+			"gate":
+				draw_arc(Vector2(cx, cy), 24.0, 0.0, TAU, 28, silver_hi, 2.2)
+				draw_arc(Vector2(cx, cy), 15.0, 0.0, TAU, 24, silver_mid, 1.5)
+				var g_out := PackedVector2Array()
+				var g_pts := PackedVector2Array()
+				for i in range(5):
+					var a := -PI * 0.5 + float(i) * TAU / 5.0
+					g_out.append(Vector2(cx, cy) + Vector2(cos(a), sin(a)) * 14.0)
+				for i in range(6):
+					g_pts.append(g_out[(i * 2) % 5])
+				draw_polyline(g_pts, silver_hi, 1.6, true)
+			"beacon":
+				var ob := PackedVector2Array([
+					Vector2(cx - 10.0, h - 10.0),
+					Vector2(cx - 4.0, 20.0),
+					Vector2(cx, 12.0),
+					Vector2(cx + 4.0, 20.0),
+					Vector2(cx + 10.0, h - 10.0),
+				])
+				draw_polyline(ob, silver_hi, 2.0, true)
+				draw_circle(Vector2(cx, 22.0), 7.5, Color(0.62, 0.96, 0.99, 0.85))
+				draw_circle(Vector2(cx, 22.0), 3.2, silver_hi)
+			"specimen":
+				draw_rect(Rect2(Vector2(24.0, cy + 4.0), Vector2(w - 48.0, 14.0)), silver_mid, true)
+				draw_circle(Vector2(34.0, cy + 2.0), 7.0, silver_hi)
+				for r_i in range(5):
+					var rx := 46.0 + float(r_i) * 11.0
+					draw_line(Vector2(rx, cy - 8.0), Vector2(rx + 4.0, cy + 6.0), silver_hi, 1.8)
+			_:
+				var m_out := PackedVector2Array()
+				var m_pts := PackedVector2Array()
+				for i in range(5):
+					var a := -PI * 0.5 + float(i) * TAU / 5.0
+					m_out.append(Vector2(cx, cy) + Vector2(cos(a), sin(a)) * 20.0)
+				for i in range(6):
+					m_pts.append(m_out[(i * 2) % 5])
+				draw_polyline(m_pts, silver_hi, 2.0, true)
+				draw_circle(Vector2(cx, cy), 3.5, silver_mid)
+
+		# Archival 1931 silver-gelatin plate emulsion border & corner notches
+		for scan_y in range(8, int(h) - 6, 9):
+			draw_line(Vector2(4.0, float(scan_y)), Vector2(w - 4.0, float(scan_y)), Color(0.95, 0.97, 1.0, 0.05), 1.0)
+		draw_rect(Rect2(Vector2.ZERO, size), silver_mid, false, 1.6)
+		draw_rect(Rect2(Vector2(3.0, 3.0), size - Vector2(6.0, 6.0)), Color(0.12, 0.14, 0.16, 0.9), false, 1.0)
+
 
 

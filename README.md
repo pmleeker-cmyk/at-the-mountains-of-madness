@@ -1,44 +1,47 @@
-# At the Mountains of Madness *(v3.5.0 — Native Godot 4.8 Edition)*
+# At the Mountains of Madness *(v4.0.0 — Complete Native Godot 4.8 Edition)*
 
-A **100% native desktop 2.5D Antarctic cosmic horror survival game** built in **Godot 4.8** using real 3D **Blender 4.0** environments, Mignola-style chiaroscuro ink-outline rendering, volumetric carbide headlamp cones, multi-tier vertical platforming & Ice-Pick ledge mantling, procedural spatial audio, full keyboard + mouse + gamepad support, and standalone Linux/Windows/macOS executables *(zero browser, zero Electron)*.
+A **100% native desktop 2.5D Antarctic cosmic horror survival game** built in **Godot 4.8** using real 3D **Blender 4.0.2** hero rigs & environments, Mignola-style chiaroscuro ink-outline rendering, woodcut triptych story cards, a 1931 Folding Bellows Flash Camera, multi-tier vertical platforming & Ice-Pick ledge mantling, emergent predator clashes, procedural surface acoustics, full rebindable keyboard + mouse + twin-stick gamepad controls, and standalone Linux (`.AppImage` + `.tar.gz`), macOS (`.dmg` + `.zip`), and Windows (`.zip`) executables *(zero browser, zero Electron)*.
 
-Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked Forward Camp** across the katabatic polar ridges, over multi-tier cyclopean catwalks and low basalt culverts inside the **Elder Thing city**, and—if you align the **Five-Pointed Star-Lock**—down into **Chapter II: The Subterranean Sea**.
-
----
-
-## Key v3.5.0 Gameplay & Engine Features
-
-- **Multi-Tier Vertical Platforming & Ice-Pick Ledge Mantling:** Traverse elevated five-sided basalt catwalks, crumbling stone stairways, glacial ice shelves, and low crawl/slide culverts across Chapter I & Chapter II—vaulting over the patrolling **Shoggoth** or sliding beneath an **Awakened Elder Thing**'s sightline. Includes one-way platform drop-through (`S`/`Down` + `Space` or double-tap `S`) and **Ice-Pick Ledge Mantling** (jumping near an elevated lip hooks the forged-steel pick in with sparks & hauls Dyer smoothly onto the ledge) leading to rewarding upper-tier flare, blasting-charge, and Star-Tablet caches.
-- **Bespoke Blender 4.0.2 Hero Assets & Living Creatures:**
-  - **Prof. Dyer (`char_dyer.glb`):** Carved heavy-parka folds, backpack rope coil, physical swinging brass belt storm-lantern (`Rig_BeltLantern`), and a gleaming forged-steel **Ice Pick** (`Rig_IcePick`) attached to Dyer's right hand once recovered.
-  - **Living Shoggoth (`creature_shoggoth.glb`):** Articulated reaching pseudopods (`Rig_Pseudopod_0..5`) and tracking crimson eye-clusters (`Rig_EyeCluster_0..2`) that orient toward Dyer's elevation during `HUNT` / `WINDUP` / `LUNGE`, leaving transient viscous tar trails across the stone.
-  - **1931 Antarctic Landmarks:** Wrecked 1931 high-wing Antarctic ski-plane fuselage at Lake's Camp and colossal distant parallax **Elder City** five-sided towers silhouetted behind the glacier.
-- **Tactile 3-Ring Star-Lock Dial & Interactive Charcoal Rubbing:** Scrape frost off Elder murals with charcoal, then rotate a concentric **3-ring basalt-and-brass Five-Pointed Star-Lock** (`A`/`D` or mouse drag/wheel to spin rings, `W`/`S` or `1`–`3` to switch rings, `E`/`Enter` to engage) with subtle, 100% readable Sanity psychosis effects.
-- **Aimable Flare & Blasting Charge Throwing + Volumetric Atmosphere:** Hold `F` (Crimson Flare) or `C` (Blasting Charge) to project a subtle dotted chalk parabola trajectory (steered with mouse cursor or `W`/`A`/`S`/`D`) onto upper ledges or behind the Shoggoth before releasing to throw—complete with a soft volumetric carbide headlamp beam, persistent snow footprints, and scorched floor marks.
-- **Native Procedural Audio Engine (`AudioEngine`):** Pre-synthesized 16-bit PCM `AudioStreamWAV` bank with real-time Master Bus `AudioEffectLowPassFilter` and cavernous `AudioEffectReverb` — featuring multi-voice *"Tekeli-li!"* alien piping, ice-pick hook clinks, basalt wheel clicks, polar gale loops, and Bakelite shortwave static.
-- **Seamless Linux Desktop Launcher:** Linux `.tar.gz` releases bundle `icon.png` and one-command `./install-desktop-entry.sh` to install `~/.local/share/applications/mountains-of-madness.desktop` automatically.
+Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked Forward Camp** across katabatic polar ridges, through multi-tier cyclopean catwalks inside the **Elder Thing city**, down into **Chapter II: The Subterranean Sea**, and—at full expedition Insight—up the western basalt stair into **Chapter III: The Violet Rim**, facing the colossal forbidden range beyond the western mirage.
 
 ---
 
-## Controls (Keyboard, Mouse & Gamepad)
+## Key v4.0.0 Complete Edition Features
 
-| Action | Keyboard / Mouse | Gamepad |
+- **Playable Chapter III (*The Violet Rim*) & Mignola Woodcut Triptychs:** Igniting all 3 Chapter II Elder Beacons at `95%+ Insight` unlocks an ascent to **Chapter III: The Violet Rim**—four open-sky zones of shattered five-sided sky-bridges, Ice-Pick mantle shafts, violet mirage lightning storms, the colossal parallax *Range Beyond the Mountains*, and **3 Astral Survey Pylons** culminating in the *Beyond the Mountains* ending. All Chapter transitions (I, II, III) and all 5 Ending Dispatches render bespoke **3-panel Mignola woodcut ink triptychs**.
+- **Living Ecosystem, Vertical Predator Counterplay & Surface Acoustics:**
+  - **Vertical Shoggoth Catwalk Lash:** Lingering on an elevated catwalk during `HUNT` triggers a telegraphed upward pseudopod spike & crimson reticle—counterable by dashing, dropping through (`S + Space`), firing the 1931 Flash Camera (`V`), throwing a flare, or severing the pseudopod mid-lash with the Ice Pick (`X`).
+  - **Flying Awakened Elder Thing & Emergent Predator Clash:** Articulated five-winged **Elder Thing** (`Rig_WingLeft`, `Rig_WingRight`, `Rig_HeadStar`, `Rig_Tentacles`) ascends to upper galleries when provoked—and when an Elder Thing and the Shoggoth cross paths in the same vault, they erupt into a violent **Predator Clash**, stunning the Shoggoth and opening a tactical bypass window.
+  - **Diegetic Surface-Material Acoustics:** Distinct procedural audio & physics across `snow`, `ice`, hollow `catwalk` basalt (`1.35×` echo), `sea` stone, and viscous Shoggoth `tar` (`0.74×` drag + sticky echo).
+- **1931 Folding Bellows Flash Camera, Field Workbenches & Seed Mutators:**
+  - **1931 Magnesium Flash Camera (`V`):** Fires a blinding magnesium flash cone that stuns the coiling/lashing Shoggoth, repels the Elder Thing, and exposes **10 collectible silver-gelatin Photographic Plates** archived with custom monochrome artwork in the Field Journal (`user://archive.json`).
+  - **Camp Stove & Field Workbench Tinkering:** Craft **Cyan-White Thermite Flares** (long-burn warming flares), recharge **Magnesium Flashbulbs** from headlamp battery, rig **Improvised Blasting Charges**, or **Temper your Ice Pick** (`2.2×` ice-wall breach & wider `1.24m` ledge-mantle reach).
+  - **Daily Polar Dispatch & Expedition Mutators:** One-click deterministic UTC **Daily Dispatch** seed plus 3 stackable mutators (*Polar Night*, *Shattered Mind*, *Resonant Halls*).
+- **Accessibility, Rebindable Controls & Twin-Stick Aiming:** Live keyboard & gamepad button remapping in `Controls & Settings`, right-stick twin-stick trajectory aiming for flares & blasting charges, and a `0%–150%` **Ink Outline Weight** shader slider persisted in `user://settings.cfg`.
+- **Single-File Linux AppImage, macOS Universal DMG & Windows Portable Builds:** Automated Node-24 GitHub Actions pipeline exporting `MountainsOfMadness-linux-x86_64.AppImage`, `MountainsOfMadness-linux-x86_64.tar.gz` (with `./install-desktop-entry.sh`), `MountainsOfMadness-macos-universal.dmg`, `MountainsOfMadness-macos-universal.zip`, and `MountainsOfMadness-windows-x86_64.zip`.
+
+---
+
+## Controls (Rebindable Keyboard, Mouse & Twin-Stick Gamepad)
+
+| Action | Default Keyboard / Mouse | Default Gamepad |
 |---|---|---|
 | Run | `A` / `D` or `←` / `→` | Left Stick / D-Pad |
 | Jump & Ice-Pick Ledge Mantle | `W` / `↑` (variable height) | `D-Pad Up` |
 | Crouch / Slide / Low Arch Culvert | `S` / `Shift` / `↓` | `LB` |
 | Platform Drop-Through | `S` + `Space` (or double-tap `S`) | `LB` + `B` |
 | Dash / Air-Dash | `Space` | `B` |
-| Swing Ice Pick | `X` | `X` |
-| Inspect / Interact / Lock Ring | `E` / `Enter` | `A` |
-| Aim & Throw Crimson Flare | Hold `F` (steer Mouse / `W·A·S·D`), release | `RB` |
-| Aim & Throw Blasting Charge | Hold `C` (steer Mouse / `W·A·S·D`), release | `RT` |
+| Swing Ice Pick (or Sever Lash) | `X` | `X` |
+| 1931 Flash Camera (Stun & Plate) | `V` | `L3` (Button 8) |
+| Inspect / Interact / Workbench | `E` / `Enter` | `A` |
+| Aim & Throw Flare (Crimson/Thermite) | Hold `F` (Mouse / `W·A·S·D`), release | Hold `RB` + Right Stick |
+| Aim & Throw Blasting Charge | Hold `C` (Mouse / `W·A·S·D`), release | Hold `RT` + Right Stick |
 | Use Kerosene Flask | `Q` | `LT` |
 | Toggle Carbide Headlamp | `L` | `Y` |
 | Shortwave Radio | `R` | `Start` |
-| Field Journal & Notes | `Tab` | `Back` / `Select` |
+| Field Journal, Plates & Keybinds | `Tab` | `Back` / `Select` |
 | 3-Ring Star-Lock Dial | `1`–`3` or `W`/`S` ring · `A`/`D` or Drag spin · `E` lock | Click / Keys |
-| Close Modal / Cancel Aim | `Esc` | — |
+| Close Modal / Cancel Aim or Rebind | `Esc` | — |
 | Mute / Unmute Audio | `M` | — |
 
 ---
@@ -46,29 +49,31 @@ Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked For
 ## Project Layout
 
 ```text
-project.godot                     # Godot 4.8 project (v3.5.0), autoloads, InputMap
-export_presets.cfg                # Native Linux, Windows (.exe), and macOS (.zip) presets
+project.godot                     # Godot 4.8 project (v4.0.0), autoloads, InputMap
+export_presets.cfg                # Native Linux, Windows (.exe), and macOS presets (4.0.0)
 build/
   install-desktop-entry.sh        # One-command Linux .desktop launcher installer
+  package-appimage.sh             # Single-file Linux x86_64 AppImage builder
+  package-macos-dmg.sh            # Universal macOS .dmg disk-image builder
 scenes/
   main.tscn                       # Main 2.5D 3D world + PostFX + native CanvasLayer UI
 scripts/
   autoload/
-    game_state.gd                 # Seeded world, multi-tier platforms/tunnels, vitals, save data
-    audio_engine.gd               # Native procedural WAV synth + LowPassFilter & Reverb bus
+    game_state.gd                 # Chapters I-III, mutators, keybinds, plates, save data
+    audio_engine.gd               # Procedural WAV synth, surface footsteps & Reverb bus
   world/
-    world_builder.gd              # 3D Blender .glb zones, parallax Elder skyline, multi-tier catwalks
-    actors_3d.gd                  # Solo Dyer rigs, Living Shoggoth tracking rigs, volumetric cone, decals
-    main_game.gd                  # Core loop, platform physics, ledge mantling, aimed throws, AI
+    world_builder.gd              # 3D Blender .glb bays, Violet Rim open-sky & parallax ranges
+    actors_3d.gd                  # Dyer camera/pick rigs, Flying Elder Thing, Shoggoth lash
+    main_game.gd                  # Core loop, vertical counterplay, clashes, camera, crafting
   ui/
-    hud_ui.gd                     # 1931 minimal HUD, dotted chalk throw arc & 3D-projected prompts
-    modals_ui.gd                  # Title, Journal, Bakelite Radio, Charcoal Rubbing, 3-Ring Star-Lock
+    hud_ui.gd                     # 1931 minimal HUD, surveyor strip, thermite/chalk throw arc
+    modals_ui.gd                  # Woodcut triptychs, Photo Plates, Keybinds, 3-Ring Star-Lock
 assets/
   models/*.glb                    # Real-time glTF 2.0 3D models exported from Blender 4.0.2
   shaders/antarctic_noir.gdshader # Mignola ink-outline & chiaroscuro Sobel post-processing shader
 blender/
   scenes/*.blend                  # Editable source Blender 4.0 3D scenes
-  export_glb.py                   # Batch Blender 4.0.2 hero rig, landmark & GLB generator
+  export_glb.py                   # Batch Blender 4.0.2 hero rig, creature & GLB generator
 tests/
   run_headless_tests.gd           # Automated Godot 4.8 headless verification suite
 ```
@@ -87,7 +92,8 @@ tests/
    godot --headless --path . --import --quit
    godot --headless --path . res://tests/test_runner.tscn
    ```
-4. **Install Linux Desktop Launcher (from extracted release archive):**
+4. **Run Single-File Linux AppImage or Install `.desktop` Launcher:**
    ```bash
-   ./install-desktop-entry.sh
+   chmod +x MountainsOfMadness-linux-x86_64.AppImage
+   ./MountainsOfMadness-linux-x86_64.AppImage
    ```

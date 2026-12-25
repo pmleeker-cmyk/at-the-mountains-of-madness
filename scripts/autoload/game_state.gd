@@ -10,9 +10,10 @@ signal chapter_entered(chapter_num: int)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 
-const VERSION := "3.5.0"
+const VERSION := "4.0.0"
 const ZONE_LEN := 16.0
 const ENDINGS_TOTAL := 5
+const PLATES_TOTAL := 10
 
 const DIFFICULTIES := {
 	"standard": {
@@ -34,6 +35,44 @@ const DIFFICULTIES := {
 		"battery_drain": 1.25,
 	},
 }
+
+const MUTATOR_DEFS := {
+	"polar_night": {
+		"key": "polar_night",
+		"label": "Polar Night",
+		"short": "POLAR NIGHT",
+		"desc": "Zero daylight across the glacier (+25% outdoor cold).",
+	},
+	"shattered_mind": {
+		"key": "shattered_mind",
+		"label": "Shattered Mind",
+		"short": "SHATTERED MIND",
+		"desc": "Start at 35% Sanity with +1 extra Flashbulb.",
+	},
+	"blood_echo": {
+		"key": "blood_echo",
+		"label": "Resonant Halls",
+		"short": "RESONANT HALLS",
+		"desc": "+45% acoustic echo & +18% faster Shoggoth pursuit.",
+	},
+}
+
+const REBINDABLE_ACTIONS: Array[Dictionary] = [
+	{"action": "move_left", "label": "Move Left"},
+	{"action": "move_right", "label": "Move Right"},
+	{"action": "jump", "label": "Jump / Mantle"},
+	{"action": "dash", "label": "Dash / Drop"},
+	{"action": "sneak", "label": "Crouch / Slide"},
+	{"action": "interact", "label": "Examine / Use"},
+	{"action": "toggle_lamp", "label": "Headlamp Toggle"},
+	{"action": "throw_flare", "label": "Aim / Throw Flare"},
+	{"action": "plant_charge", "label": "Aim / Throw Charge"},
+	{"action": "use_flask", "label": "Use Kerosene Flask"},
+	{"action": "attack", "label": "Swing Ice Pick"},
+	{"action": "camera_snap", "label": "1931 Flash Camera"},
+	{"action": "toggle_radio", "label": "Radio Receiver"},
+	{"action": "toggle_journal", "label": "Field Journal"},
+]
 
 const SEAL_GLYPHS := ["STAR", "EYE", "WAVE", "WING", "SPIRE"]
 
@@ -66,10 +105,22 @@ const SETTINGS_PATH := "user://settings.cfg"
 const ARCHIVE_PATH := "user://archive.json"
 const SAVE_RUN_PATH := "user://save_run.json"
 
-# Persistent settings
+# Persistent settings & accessibility
 var volume: float = 0.8
 var muted: bool = false
 var difficulty: String = "standard"
+var outline_scale: float = 1.0
+var custom_keybinds: Dictionary = {}
+var custom_joybinds: Dictionary = {}
+var _default_input_events: Dictionary = {}
+
+# Expedition mutators & daily dispatch
+var mutators: Dictionary = {
+	"polar_night": false,
+	"shattered_mind": false,
+	"blood_echo": false,
+}
+var is_daily_dispatch: bool = false
 
 # Expedition & world layout
 var seed_code: String = "81S-492"
@@ -90,6 +141,7 @@ var alcoves: Array = []
 var ice_walls: Array = []
 var secret_walls: Array = []
 var beacons: Array = []
+var survey_pylons: Array = []
 var crevasses: Array = []
 var windbreaks: Array = []
 var steam_vents: Array = []
@@ -97,11 +149,13 @@ var bulkheads: Array = []
 var platforms: Array = []
 var low_tunnels: Array = []
 
-# Katabatic polar gale weather system (outdoor zones)
+# Katabatic polar gale weather & Chapter III Violet Mirage lightning
 var gust_state: String = "calm" # "calm", "warn", "active"
 var gust_timer: float = 11.0
 var gust_intensity: float = 0.0
 var sheltered_wind: bool = false
+var mirage_flash: float = 0.0
+var mirage_timer: float = 4.2
 
 var radio_freqs := {"ship": 94.2, "lake": 99.8, "abyss": 104.6}
 var radio_used := {"ship": false, "lake": false, "abyss": false}
@@ -115,6 +169,7 @@ var player_vy: float = 0.0
 var player_dir: int = 1
 var player_grounded: bool = true
 var active_platform_id: String = ""
+var current_surface: String = "snow"
 var drop_through_timer: float = 0.0
 var drop_through_from_y: float = 0.0
 var crouch_tap_timer: float = 0.0
@@ -158,7 +213,7 @@ var kills: int = 0
 var bulkheads_sealed: int = 0
 var callout_cd: float = 0.0
 
-# Survival stats & inventory
+# Survival stats, 1931 Flash Camera & Workbench Tinkering inventory
 var heat: float = 100.0
 var sanity: float = 100.0
 var insight: float = 0.0
@@ -166,9 +221,16 @@ var echo: float = 0.0
 var battery: float = 100.0
 var lamp_on: bool = true
 var flares: int = 3
+var thermite_flares: int = 0
 var flasks: int = 0
 var charges: int = 0
+var flashbulbs: int = 3
+var camera_cd: float = 0.0
+var camera_flash_timer: float = 0.0
+var photos_taken: Dictionary = {}
 var has_pickaxe: bool = false
+var pick_tempered: bool = false
+var crafts_completed: int = 0
 var has_specimen_notes: bool = false
 
 var murals_decoded: Dictionary = {}
@@ -183,7 +245,7 @@ var known_glyphs: Array = ["", "", ""]
 var gate_input: Array = []
 var gate_unlocked: bool = false
 
-# Shoggoth 4-state Predator FSM & Climax
+# Shoggoth Predator FSM, Vertical Catwalk Lash & Emergent Creature Clash
 var shoggoth_x: float = 132.0
 var shoggoth_state: String = "STALK" # STALK, INVESTIGATE, HUNT, WINDUP, LUNGE, STUNNED
 var shoggoth_investigate_x: float = -1.0
@@ -194,6 +256,14 @@ var shoggoth_flash: float = 0.0
 var shoggoth_lunge_cd: float = 6.5
 var shoggoth_lunging: float = 0.0
 var shoggoth_patrol_dir: int = -1
+var shoggoth_lash_windup: float = 0.0
+var shoggoth_lash_active: float = 0.0
+var shoggoth_lash_x: float = 0.0
+var shoggoth_lash_y: float = 2.3
+var shoggoth_lash_cd: float = 3.5
+var catwalk_linger_timer: float = 0.0
+var elder_clash_cd: float = 0.0
+var creature_clashes: int = 0
 
 var escape_active: bool = false
 var escape_mode: String = ""
@@ -212,9 +282,132 @@ var star_lock_open: bool = false
 
 
 func _ready() -> void:
+	_snapshot_default_inputs()
 	load_settings()
 	seed_code = random_seed_code()
 	build_expedition(seed_code, difficulty)
+
+
+func _snapshot_default_inputs() -> void:
+	if not _default_input_events.is_empty():
+		return
+	for item in REBINDABLE_ACTIONS:
+		var act: String = String(item["action"])
+		if InputMap.has_action(act):
+			var copied: Array[InputEvent] = []
+			for ev in InputMap.action_get_events(act):
+				copied.append(ev.duplicate())
+			_default_input_events[act] = copied
+
+
+func rebind_action_key(action: String, physical_kc: Key, persist: bool = true) -> void:
+	if not InputMap.has_action(action):
+		return
+	var keep: Array[InputEvent] = []
+	for ev in InputMap.action_get_events(action):
+		if not (ev is InputEventKey):
+			keep.append(ev)
+	InputMap.action_erase_events(action)
+	var kev := InputEventKey.new()
+	kev.physical_keycode = physical_kc
+	InputMap.action_add_event(action, kev)
+	for ev in keep:
+		InputMap.action_add_event(action, ev)
+	custom_keybinds[action] = int(physical_kc)
+	if persist:
+		save_settings()
+		state_changed.emit()
+
+
+func rebind_action_joy_button(action: String, btn: JoyButton, persist: bool = true) -> void:
+	if not InputMap.has_action(action):
+		return
+	var keep: Array[InputEvent] = []
+	for ev in InputMap.action_get_events(action):
+		if not (ev is InputEventJoypadButton):
+			keep.append(ev)
+	InputMap.action_erase_events(action)
+	for ev in keep:
+		InputMap.action_add_event(action, ev)
+	var jev := InputEventJoypadButton.new()
+	jev.button_index = btn
+	InputMap.action_add_event(action, jev)
+	custom_joybinds[action] = int(btn)
+	if persist:
+		save_settings()
+		state_changed.emit()
+
+
+func reset_default_keybinds() -> void:
+	for act in _default_input_events.keys():
+		if InputMap.has_action(act):
+			InputMap.action_erase_events(act)
+			var defaults: Array = _default_input_events[act]
+			for ev in defaults:
+				InputMap.action_add_event(act, (ev as InputEvent).duplicate())
+	custom_keybinds.clear()
+	custom_joybinds.clear()
+	save_settings()
+	state_changed.emit()
+
+
+func get_action_binding_label(action: String) -> String:
+	if not InputMap.has_action(action):
+		return "UNBOUND"
+	var key_names: Array[String] = []
+	var pad_names: Array[String] = []
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			var kev := ev as InputEventKey
+			var kc: Key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+			var ks: String = OS.get_keycode_string(kc).to_upper()
+			if ks != "" and not key_names.has(ks) and key_names.size() < 2:
+				key_names.append(ks)
+		elif ev is InputEventJoypadButton:
+			var jev := ev as InputEventJoypadButton
+			var ps := "PAD %d" % int(jev.button_index)
+			if not pad_names.has(ps) and pad_names.size() < 1:
+				pad_names.append(ps)
+	var parts: Array[String] = []
+	if not key_names.is_empty():
+		parts.append("/".join(key_names))
+	if not pad_names.is_empty():
+		parts.append(pad_names[0])
+	return " · ".join(parts) if not parts.is_empty() else "UNBOUND"
+
+
+func set_outline_scale(val: float) -> void:
+	outline_scale = clampf(val, 0.0, 1.5)
+	save_settings()
+	state_changed.emit()
+
+
+func set_mutator(m_key: String, active: bool) -> void:
+	if MUTATOR_DEFS.has(m_key):
+		mutators[m_key] = active
+		state_changed.emit()
+
+
+func toggle_mutator(m_key: String) -> bool:
+	if not MUTATOR_DEFS.has(m_key):
+		return false
+	var nxt: bool = not bool(mutators.get(m_key, false))
+	mutators[m_key] = nxt
+	state_changed.emit()
+	return nxt
+
+
+func is_mutator_active(m_key: String) -> bool:
+	return bool(mutators.get(m_key, false))
+
+
+func get_active_mutator_labels() -> Array[String]:
+	var out: Array[String] = []
+	for k in ["polar_night", "shattered_mind", "blood_echo"]:
+		if bool(mutators.get(k, false)):
+			var d: Dictionary = MUTATOR_DEFS[k]
+			out.append(String(d["short"]))
+	return out
 
 
 func get_difficulty() -> Dictionary:
@@ -244,6 +437,18 @@ static func random_seed_code() -> String:
 	var r := RandomNumberGenerator.new()
 	r.randomize()
 	return "%dS-%d" % [78 + r.randi_range(0, 10), 100 + r.randi_range(0, 899)]
+
+
+static func daily_seed_code() -> String:
+	var dt: Dictionary = Time.get_date_dict_from_system(true)
+	var y: int = int(dt.get("year", 2026))
+	var m: int = int(dt.get("month", 1))
+	var d: int = int(dt.get("day", 1))
+	var stamp := "%04d-%02d-%02d-MISKATONIC" % [y, m, d]
+	var h: int = hash_seed(stamp)
+	var lat: int = 78 + (h % 11)
+	var num: int = 100 + (int(h / 13) % 900)
+	return "%dS-%d" % [lat, num]
 
 
 static func hash_seed(s: String) -> int:
@@ -289,6 +494,10 @@ func get_nearest_hotspot(max_dist: float = 2.8) -> Dictionary:
 		if kind == "beacon":
 			var b_idx: int = h["beacon_idx"]
 			if b_idx >= 0 and b_idx < beacons.size() and beacons[b_idx]["lit"]:
+				continue
+		if kind == "pylon":
+			var p_idx: int = int(h.get("pylon_idx", -1))
+			if p_idx >= 0 and p_idx < survey_pylons.size() and bool(survey_pylons[p_idx]["attuned"]):
 				continue
 		if kind == "bulkhead_lever":
 			var bh_idx: int = int(h.get("bulkhead_idx", -1))
@@ -358,6 +567,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	ice_walls.clear()
 	secret_walls.clear()
 	beacons.clear()
+	survey_pylons.clear()
 	crevasses.clear()
 	windbreaks.clear()
 	steam_vents.clear()
@@ -486,7 +696,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 			"camp":
 				z["label"] = "LAKE'S CAMP"
 				stove_x = x + 4.6
-				hotspots.append({"id": "stove", "kind": "stove", "label": "Camp Stove & Tent", "x": stove_x, "y": 0.0})
+				hotspots.append({"id": "stove", "kind": "stove", "label": "Camp Stove & Workbench", "x": stove_x, "y": 0.0})
 				hotspots.append({"id": "crate_camp", "kind": "crate", "label": "Supply Crate", "x": x + 11.2, "y": 0.0})
 			"ridge":
 				z["label"] = "GLACIAL RIDGE"
@@ -503,6 +713,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 				})
 			"wreck":
 				z["label"] = "WRECKED SLED"
+				hotspots.append({"id": "workbench_field", "kind": "workbench", "label": "Salvaged Field Workbench", "x": x + 5.2, "y": 0.0})
 				hotspots.append({"id": "sled", "kind": "sled", "label": "Wrecked Sled (Ice Pick)", "x": cx, "y": 0.0})
 			"specimen":
 				z["label"] = "SPECIMEN TARP"
@@ -561,6 +772,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	player_dir = 1
 	player_grounded = true
 	active_platform_id = ""
+	current_surface = "snow"
 	drop_through_timer = 0.0
 	drop_through_from_y = 0.0
 	crouch_tap_timer = 0.0
@@ -601,17 +813,26 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	gust_timer = 11.0
 	gust_intensity = 0.0
 	sheltered_wind = false
+	mirage_flash = 0.0
+	mirage_timer = 4.2
 
 	heat = 100.0
-	sanity = 100.0
+	sanity = 35.0 if is_mutator_active("shattered_mind") else 100.0
 	insight = 0.0
 	echo = 0.0
 	battery = 100.0
 	lamp_on = true
 	flares = int(diff["start_flares"])
+	thermite_flares = 0
 	flasks = 0
 	charges = 0
+	flashbulbs = (3 if difficulty == "standard" else 2) + (1 if is_mutator_active("shattered_mind") else 0)
+	camera_cd = 0.0
+	camera_flash_timer = 0.0
+	photos_taken.clear()
 	has_pickaxe = false
+	pick_tempered = false
+	crafts_completed = 0
 	has_specimen_notes = false
 
 	murals_decoded.clear()
@@ -634,6 +855,14 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	shoggoth_lunge_cd = 6.0
 	shoggoth_lunging = 0.0
 	shoggoth_patrol_dir = -1
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_lash_x = 0.0
+	shoggoth_lash_y = 2.3
+	shoggoth_lash_cd = 3.5
+	catwalk_linger_timer = 0.0
+	elder_clash_cd = 0.0
+	creature_clashes = 0
 	escape_active = false
 	escape_mode = ""
 	gate_open_timer = 0.0
@@ -676,6 +905,7 @@ func enter_subterranean_sea() -> void:
 	]
 	ice_walls.clear()
 	secret_walls.clear()
+	survey_pylons.clear()
 	crevasses.clear()
 	windbreaks.clear()
 	steam_vents = [
@@ -702,6 +932,7 @@ func enter_subterranean_sea() -> void:
 	]
 	hotspots = [
 		{"id": "crate_sea", "kind": "crate", "label": "Miskatonic Drop Kit", "x": 9.2, "y": 0.0},
+		{"id": "workbench_sea", "kind": "workbench", "label": "Abyssal Field Workbench", "x": 12.6, "y": 0.0},
 		{"id": "pickup_sea_flask", "kind": "flask", "label": "Kerosene Flask", "x": ZONE_LEN * 2.0 + 2.6, "y": 0.0},
 		{"id": "lever_sea_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Abyssal Bulkhead", "x": ZONE_LEN * 2.0 + 13.3, "y": 0.0},
 		{"id": "upper_sea_cache", "kind": "upper_charge", "label": "Elevated Causeway Cache", "x": ZONE_LEN + 7.2, "y": 2.35},
@@ -733,6 +964,7 @@ func enter_subterranean_sea() -> void:
 	player_dir = 1
 	player_grounded = true
 	active_platform_id = ""
+	current_surface = "sea"
 	drop_through_timer = 0.0
 	drop_through_from_y = 0.0
 	mantle_timer = 0.0
@@ -749,11 +981,16 @@ func enter_subterranean_sea() -> void:
 	shoggoth_stun = 3.2
 	shoggoth_lunge_cd = 6.5
 	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_lash_cd = 3.5
+	catwalk_linger_timer = 0.0
 	echo = minf(echo, 35.0)
 	heat = maxf(heat, 72.0)
 	sanity = maxf(sanity, 58.0)
 	battery = maxf(battery, 50.0)
 	flares = maxi(flares, 2)
+	flashbulbs = maxi(flashbulbs, 2)
 	has_pickaxe = true
 
 	add_journal_note(
@@ -767,15 +1004,143 @@ func enter_subterranean_sea() -> void:
 	state_changed.emit()
 
 
+func enter_violet_rim() -> void:
+	chapter = 3
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.8
+
+	zones = [
+		{"index": 0, "type": "rim", "x0": 0.0, "x1": ZONE_LEN, "indoor": true, "label": "WESTERN ASCENT", "archetype": {}},
+		{"index": 1, "type": "rim", "x0": ZONE_LEN, "x1": ZONE_LEN * 2.0, "indoor": true, "label": "SHATTERED SKY-BRIDGE", "archetype": {}},
+		{"index": 2, "type": "rim", "x0": ZONE_LEN * 2.0, "x1": ZONE_LEN * 3.0, "indoor": true, "label": "PARAPET OF THE OLD ONES", "archetype": {}},
+		{"index": 3, "type": "rim", "x0": ZONE_LEN * 3.0, "x1": ZONE_LEN * 4.0, "indoor": true, "label": "THE VIOLET SUMMIT", "archetype": {}},
+	]
+	world_len = ZONE_LEN * 4.0
+	ruins_start_x = 0.0
+	gate_x = world_len - 2.4
+
+	alcoves = [
+		{"x": ZONE_LEN + 2.8, "w": 2.8},
+		{"x": ZONE_LEN * 2.0 + 14.2, "w": 2.8},
+	]
+	ice_walls.clear()
+	secret_walls.clear()
+	beacons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents = [
+		{"x": ZONE_LEN + 8.4, "phase": 0.8, "cycle": 6.0, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
+		{"x": ZONE_LEN * 3.0 + 3.2, "phase": 3.4, "cycle": 6.0, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
+	]
+	bulkheads = [
+		{"id": "bulkhead_rim_0", "x": ZONE_LEN * 2.0 + 12.6, "lever_x": ZONE_LEN * 2.0 + 11.7, "closed": false, "timer": 0.0, "hp": 3.0, "broken": false, "drop_y": 0.0},
+	]
+	# Chapter III Multi-tier Broken Cyclopean Sky-Bridges & Ice-Pick Mantle Shafts
+	platforms = [
+		{"id": "plat_rim_stair_0", "x0": 9.8, "x1": 12.2, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_rim_bridge_0", "x0": 11.8, "x1": ZONE_LEN + 7.4, "y": 2.35, "kind": "rim_skybridge", "one_way": true},
+		{"id": "plat_rim_shaft_1", "x0": ZONE_LEN * 2.0 + 2.4, "x1": ZONE_LEN * 2.0 + 8.6, "y": 2.28, "kind": "rim_skybridge", "one_way": true},
+		{"id": "plat_rim_stair_2", "x0": ZONE_LEN * 3.0 + 4.4, "x1": ZONE_LEN * 3.0 + 6.8, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_rim_summit_2", "x0": ZONE_LEN * 3.0 + 6.4, "x1": ZONE_LEN * 3.0 + 13.8, "y": 2.32, "kind": "rim_skybridge", "one_way": true},
+	]
+	low_tunnels = [
+		{"id": "tunnel_rim_0", "x0": ZONE_LEN * 2.0 + 4.4, "x1": ZONE_LEN * 2.0 + 7.2, "clearance": 1.15, "top_y": 2.28, "kind": "basalt_arch"},
+	]
+	survey_pylons = [
+		{"x": ZONE_LEN + 4.6, "y": 2.35, "attuned": false},
+		{"x": ZONE_LEN * 2.0 + 9.8, "y": 0.0, "attuned": false},
+		{"x": ZONE_LEN * 3.0 + 11.8, "y": 2.32, "attuned": false},
+	]
+	hotspots = [
+		{"id": "workbench_rim", "kind": "workbench", "label": "Astral Survey Workbench", "x": 7.4, "y": 0.0},
+		{"id": "pickup_rim_flask", "kind": "flask", "label": "Kerosene Flask", "x": ZONE_LEN + 11.8, "y": 0.0},
+		{"id": "lever_rim_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Sky-Bridge Bulkhead", "x": ZONE_LEN * 2.0 + 11.7, "y": 0.0},
+		{
+			"id": "tablet_rim_upper",
+			"kind": "elder_tablet",
+			"label": "Obsidian Mirage Monolith",
+			"title": "CHRONICLE OF THE WESTERN MIRAGE",
+			"text": "Beyond this shattered rim rise nameless black pinnacles older than the Old Ones' first landing—where violet lightning refracts an alien sky.",
+			"x": ZONE_LEN * 2.0 + 5.8,
+			"y": 2.28,
+		},
+		{"id": "upper_rim_flares", "kind": "upper_flare", "label": "Summit Survey Flares", "x": ZONE_LEN * 3.0 + 8.4, "y": 2.32},
+	]
+	for i in range(survey_pylons.size()):
+		hotspots.append({
+			"id": "pylon_%d" % i,
+			"kind": "pylon",
+			"pylon_idx": i,
+			"label": "Attune Astral Pylon %d" % (i + 1),
+			"x": float(survey_pylons[i]["x"]),
+			"y": float(survey_pylons[i]["y"]),
+		})
+
+	player_x = 4.0
+	player_y = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	current_surface = "basalt"
+	drop_through_timer = 0.0
+	drop_through_from_y = 0.0
+	mantle_timer = 0.0
+	in_low_tunnel = false
+	slide_timer = 0.0
+	air_dash_used = false
+	gust_state = "calm"
+	gust_intensity = 0.0
+	mirage_flash = 0.85
+	mirage_timer = 3.2
+	shoggoth_x = world_len - 7.0
+	shoggoth_state = "STALK"
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	shoggoth_windup = 0.0
+	shoggoth_stun = 3.0
+	shoggoth_lunge_cd = 6.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_lash_cd = 3.2
+	catwalk_linger_timer = 0.0
+	echo = minf(echo, 40.0)
+	heat = maxf(heat, 76.0)
+	sanity = maxf(sanity, 52.0)
+	battery = maxf(battery, 55.0)
+	flares = maxi(flares, 2)
+	flashbulbs = maxi(flashbulbs, 2)
+	has_pickaxe = true
+
+	add_journal_note(
+		"chapter_3_rim",
+		"mural",
+		"CHAPTER III · THE VIOLET RIM",
+		"Act III",
+		"Ascending the western basalt stair above the sunless sea reveals broken cyclopean sky-bridges facing a colossal black mountain range veiled in violet lightning. Attune all three Astral Survey Pylons along the rim to triangulate the forbidden horizon."
+	)
+	chapter_entered.emit(3)
+	state_changed.emit()
+
+
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
-	echo = minf(100.0, echo + amount)
+	var eff_amount: float = amount * (1.45 if is_mutator_active("blood_echo") else 1.0)
+	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
-	if amount >= 6.0 and (chapter == 2 or player_x > ruins_start_x - 10.0):
+	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
 		shoggoth_investigate_x = wx
 		shoggoth_investigate_timer = 7.5
 		if shoggoth_state == "STALK":
 			shoggoth_state = "INVESTIGATE"
-	if echo >= 78.0 and (chapter == 2 or player_x > ruins_start_x - 6.0):
+	if echo >= 78.0 and (chapter >= 2 or player_x > ruins_start_x - 6.0):
 		shoggoth_flash = 2.0
 		AudioEngine.play_tekeli_li("swarm" if echo >= 90.0 else "mimic", 1.0, shoggoth_x - player_x)
 	state_changed.emit()
@@ -849,6 +1214,17 @@ func load_settings() -> void:
 		var d := String(cfg.get_value("game", "difficulty", "standard"))
 		if DIFFICULTIES.has(d):
 			difficulty = d
+		outline_scale = clampf(float(cfg.get_value("video", "outline_scale", 1.0)), 0.0, 1.5)
+		if cfg.has_section("keybinds"):
+			for act in cfg.get_section_keys("keybinds"):
+				var kc := int(cfg.get_value("keybinds", act, 0))
+				if kc > 0:
+					rebind_action_key(act, kc as Key, false)
+		if cfg.has_section("joybinds"):
+			for act in cfg.get_section_keys("joybinds"):
+				var btn := int(cfg.get_value("joybinds", act, -1))
+				if btn >= 0:
+					rebind_action_joy_button(act, btn as JoyButton, false)
 
 
 func save_settings() -> void:
@@ -856,6 +1232,11 @@ func save_settings() -> void:
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "muted", muted)
 	cfg.set_value("game", "difficulty", difficulty)
+	cfg.set_value("video", "outline_scale", outline_scale)
+	for act in custom_keybinds.keys():
+		cfg.set_value("keybinds", String(act), int(custom_keybinds[act]))
+	for act in custom_joybinds.keys():
+		cfg.set_value("joybinds", String(act), int(custom_joybinds[act]))
 	cfg.save(SETTINGS_PATH)
 
 
@@ -880,6 +1261,10 @@ func get_saved_run_summary() -> Dictionary:
 	for bl in d.get("beacons_lit", []):
 		if bool(bl):
 			lit_b += 1
+	var att_p := 0
+	for pl in d.get("pylons_attuned", []):
+		if bool(pl):
+			att_p += 1
 	return {
 		"seed_code": String(d.get("seed_code", "")),
 		"difficulty": String(d.get("difficulty", "standard")),
@@ -887,6 +1272,7 @@ func get_saved_run_summary() -> Dictionary:
 		"checkpoint": String(d.get("checkpoint", "Camp Log")),
 		"murals": (d.get("murals_decoded", {}) as Dictionary).size(),
 		"beacons": lit_b,
+		"pylons": att_p,
 	}
 
 
@@ -896,6 +1282,9 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 	var beacons_lit := []
 	for b in beacons:
 		beacons_lit.append(bool(b["lit"]))
+	var pylons_attuned := []
+	for p in survey_pylons:
+		pylons_attuned.append(bool(p["attuned"]))
 	var secret_cracked := []
 	for sw in secret_walls:
 		secret_cracked.append(bool(sw["cracked"]))
@@ -914,6 +1303,8 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"checkpoint": checkpoint_label,
 		"seed_code": seed_code,
 		"difficulty": difficulty,
+		"mutators": mutators,
+		"is_daily_dispatch": is_daily_dispatch,
 		"chapter": chapter,
 		"player_x": player_x,
 		"player_y": player_y,
@@ -925,9 +1316,14 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"battery": battery,
 		"lamp_on": lamp_on,
 		"flares": flares,
+		"thermite_flares": thermite_flares,
 		"flasks": flasks,
 		"charges": charges,
+		"flashbulbs": flashbulbs,
+		"photos_taken": photos_taken,
 		"has_pickaxe": has_pickaxe,
+		"pick_tempered": pick_tempered,
+		"crafts_completed": crafts_completed,
 		"has_specimen_notes": has_specimen_notes,
 		"murals_decoded": murals_decoded,
 		"crates_looted": crates_looted,
@@ -939,11 +1335,13 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"gate_unlocked": gate_unlocked,
 		"radio_used": radio_used,
 		"kills": kills,
+		"creature_clashes": creature_clashes,
 		"bulkheads_sealed": bulkheads_sealed,
 		"mantles_performed": mantles_performed,
 		"shoggoth_x": shoggoth_x,
 		"ice_wall_count": ice_walls.size(),
 		"beacons_lit": beacons_lit,
+		"pylons_attuned": pylons_attuned,
 		"secret_cracked": secret_cracked,
 		"crev_cracked": crev_cracked,
 		"bh_broken": bh_broken,
@@ -970,9 +1368,18 @@ func load_saved_run() -> bool:
 	if sc == "":
 		return false
 
+	var saved_mut: Dictionary = d.get("mutators", {})
+	for mk in mutators.keys():
+		mutators[mk] = bool(saved_mut.get(mk, false))
+	is_daily_dispatch = bool(d.get("is_daily_dispatch", false))
+
 	build_expedition(sc, diff_k)
-	if int(d.get("chapter", 1)) == 2:
+	var saved_chap := int(d.get("chapter", 1))
+	if saved_chap == 2:
 		enter_subterranean_sea()
+		chapter_transition_timer = 0.0
+	elif saved_chap == 3:
+		enter_violet_rim()
 		chapter_transition_timer = 0.0
 
 	player_x = clampf(float(d.get("player_x", player_x)), 1.5, world_len - 1.5)
@@ -993,9 +1400,14 @@ func load_saved_run() -> bool:
 	battery = clampf(float(d.get("battery", 100.0)), 0.0, 100.0)
 	lamp_on = bool(d.get("lamp_on", true)) and battery > 0.0
 	flares = clampi(int(d.get("flares", 3)), 0, 5)
+	thermite_flares = clampi(int(d.get("thermite_flares", 0)), 0, 4)
 	flasks = maxi(0, int(d.get("flasks", 0)))
 	charges = maxi(0, int(d.get("charges", 0)))
+	flashbulbs = clampi(int(d.get("flashbulbs", 3)), 0, 8)
+	photos_taken = (d.get("photos_taken", {}) as Dictionary).duplicate()
 	has_pickaxe = bool(d.get("has_pickaxe", false))
+	pick_tempered = bool(d.get("pick_tempered", false))
+	crafts_completed = int(d.get("crafts_completed", 0))
 	has_specimen_notes = bool(d.get("has_specimen_notes", false))
 
 	murals_decoded = (d.get("murals_decoded", {}) as Dictionary).duplicate()
@@ -1014,12 +1426,15 @@ func load_saved_run() -> bool:
 	for rk in radio_used.keys():
 		radio_used[rk] = bool(ru.get(rk, false))
 	kills = int(d.get("kills", 0))
+	creature_clashes = int(d.get("creature_clashes", 0))
 	bulkheads_sealed = int(d.get("bulkheads_sealed", 0))
 	mantles_performed = int(d.get("mantles_performed", 0))
 	shoggoth_x = clampf(float(d.get("shoggoth_x", shoggoth_x)), 2.5, world_len - 2.5)
 	shoggoth_state = "STALK"
 	shoggoth_windup = 0.0
 	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
 
 	var iw_target := int(d.get("ice_wall_count", ice_walls.size()))
 	while ice_walls.size() > iw_target:
@@ -1027,6 +1442,9 @@ func load_saved_run() -> bool:
 	var bl_arr: Array = d.get("beacons_lit", [])
 	for i in range(mini(beacons.size(), bl_arr.size())):
 		beacons[i]["lit"] = bool(bl_arr[i])
+	var pl_arr: Array = d.get("pylons_attuned", [])
+	for i in range(mini(survey_pylons.size(), pl_arr.size())):
+		survey_pylons[i]["attuned"] = bool(pl_arr[i])
 	var sw_arr: Array = d.get("secret_cracked", [])
 	for i in range(mini(secret_walls.size(), sw_arr.size())):
 		secret_walls[i]["cracked"] = bool(sw_arr[i])
@@ -1050,7 +1468,7 @@ func load_saved_run() -> bool:
 
 
 func load_archive() -> Dictionary:
-	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1}
+	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1, "plates": []}
 	if not FileAccess.file_exists(ARCHIVE_PATH):
 		return fallback
 	var txt := FileAccess.get_file_as_string(ARCHIVE_PATH)
@@ -1061,8 +1479,43 @@ func load_archive() -> Dictionary:
 			"cleared": int(parsed.get("cleared", 0)),
 			"kills": int(parsed.get("kills", 0)),
 			"best_sec": int(parsed.get("best_sec", -1)),
+			"plates": parsed.get("plates", []),
 		}
 	return fallback
+
+
+func record_photo_plate(plate_id: String, title: String, motif: String, caption: String) -> bool:
+	var is_new_this_run: bool = not photos_taken.has(plate_id)
+	photos_taken[plate_id] = true
+	var arch := load_archive()
+	var plates: Array = arch.get("plates", [])
+	var exists_in_arch := false
+	for p in plates:
+		if typeof(p) == TYPE_DICTIONARY and String(p.get("id", "")) == plate_id:
+			exists_in_arch = true
+			break
+	if not exists_in_arch:
+		plates.append({
+			"id": plate_id,
+			"title": title,
+			"motif": motif,
+			"caption": caption,
+			"seed": seed_code,
+		})
+		arch["plates"] = plates
+		var f := FileAccess.open(ARCHIVE_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(arch))
+			f.close()
+	add_journal_note(
+		"plate_" + plate_id,
+		"photo",
+		"PLATE · " + title,
+		"1931 Flash Exposure",
+		caption
+	)
+	state_changed.emit()
+	return is_new_this_run
 
 
 func record_ending(kind: String) -> void:

@@ -469,6 +469,13 @@ def upgrade_hero_dyer():
     adze_pos = head_pos - perp * 0.085 + shaft_v * 0.01
     _add_faceted_box("IcePick_Adze", adze_pos, (0.12, 0.058, 0.022), mat_steel, rot=(0.0, shaft_pitch + math.pi * 0.5, 0.0))
 
+    # 5. 1931 Folding Bellows Geological Camera & Brass Magnesium Flash Pan (parented to Rig_FieldCamera)
+    cam_x, cam_y, cam_z = 0.21, -0.14, 1.12
+    _add_faceted_box("FieldCamera_Case", (cam_x, cam_y, cam_z), (0.085, 0.135, 0.105), mat_leather)
+    _add_faceted_box("FieldCamera_Bellows", (cam_x + 0.055, cam_y, cam_z), (0.065, 0.092, 0.075), mat_parka)
+    _add_faceted_cyl("FieldCamera_Lens", (cam_x + 0.096, cam_y, cam_z), 0.028, 0.024, 0.032, 7, mat_brass, rot=(0.0, math.pi * 0.5, 0.0))
+    _add_faceted_cyl("FieldCamera_FlashDish", (cam_x + 0.045, cam_y - 0.065, cam_z + 0.095), 0.052, 0.016, 0.028, 8, mat_steel, rot=(0.0, math.pi * 0.5, 0.0))
+
 
 # ---------------------------------------------------------------------------
 # v3.5.0 LIVING SHOGGOTH (Articulated Pseudopods & Tracking Crimson Eye-Clusters)
@@ -984,6 +991,7 @@ def rig_explorer_joints(out_name, origin_offset):
     rig_lantern = _mk("Rig_Lantern", (0.44, -0.22, 0.89)) if is_danforth else None
     rig_belt_lantern = _mk("Rig_BeltLantern", (-0.115, -0.215, 0.925)) if is_dyer else None
     rig_ice_pick = _mk("Rig_IcePick", (0.244, -0.220, 0.786)) if is_dyer else None
+    rig_field_cam = _mk("Rig_FieldCamera", (0.210, -0.140, 1.120)) if is_dyer else None
 
     buckets = {
         "hip_f": [],
@@ -994,6 +1002,7 @@ def rig_explorer_joints(out_name, origin_offset):
         "lantern": [],
         "belt_lantern": [],
         "ice_pick": [],
+        "field_cam": [],
     }
 
     for obj in list(bpy.data.objects):
@@ -1010,6 +1019,8 @@ def rig_explorer_joints(out_name, origin_offset):
             buckets["belt_lantern"].append(obj)
         elif is_dyer and n.startswith("IcePick_"):
             buckets["ice_pick"].append(obj)
+        elif is_dyer and n.startswith("FieldCamera_"):
+            buckets["field_cam"].append(obj)
         elif n in ("Arm_Front", "ShoulderCap_Front", "Cuff_Front", "Mitten_Front", "AxePick", "AxeShaft"):
             buckets["arm_f"].append(obj)
         elif n in ("Arm_Back", "ShoulderCap_Back", "Cuff_Back", "Mitten_Back"):
@@ -1030,6 +1041,84 @@ def rig_explorer_joints(out_name, origin_offset):
     if rig_ice_pick:
         _parent_to_pivot(rig_ice_pick, buckets["ice_pick"])
         _parent_to_pivot(rig_arm_f, [rig_ice_pick])
+    if rig_field_cam:
+        _parent_to_pivot(rig_field_cam, buckets["field_cam"])
+
+
+def upgrade_elder_thing():
+    """Add ribbed fan-wing struts and equatorial grasping cilia arms to the Awakened Elder Thing."""
+    mat_rib = _make_mat("ElderWingStrut", (0.08, 0.14, 0.15, 1.0), 0.72, 0.08)
+    mat_cilia = _make_mat(
+        "ElderPrismaticCilia",
+        (0.14, 0.30, 0.34, 1.0),
+        0.52,
+        0.10,
+        emission=(0.18, 0.56, 0.64, 1.0),
+        em_strength=0.65,
+    )
+    for obj in list(bpy.data.objects):
+        if obj.type == "CURVE":
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.convert(target="MESH")
+
+    for side_tag, sgn in (("L", -1.0), ("R", 1.0)):
+        for r_i, pitch in enumerate((-0.38, -0.05, 0.30)):
+            wx = sgn * 0.84
+            wz = 1.62 + r_i * 0.34
+            _add_faceted_cyl(
+                f"ElderWingRib_{side_tag}_{r_i}",
+                (wx, 0.10, wz),
+                0.032,
+                0.012,
+                0.98,
+                5,
+                mat_rib,
+                rot=(0.0, sgn * (math.pi * 0.48 + pitch), 0.0),
+            )
+        for c_i, cz in enumerate((1.38, 1.66)):
+            c_rings = [
+                _make_ellipse_ring(sgn * 0.42, -0.18, cz, 0.055, 0.050, sides=5),
+                _make_ellipse_ring(sgn * 0.74, -0.34, cz - 0.06, 0.038, 0.035, sides=5),
+                _make_ellipse_ring(sgn * 0.98, -0.44, cz + 0.08, 0.020, 0.018, sides=5),
+            ]
+            _loft_rings(f"ElderCilia_{side_tag}_{c_i}", c_rings, mat_cilia)
+
+
+def rig_elder_thing_joints(origin_offset):
+    """Group Elder Thing wings, 5-pointed star head, and lower tentacles under articulated pivots for flight & Shoggoth clashes."""
+    dx, dy, dz = origin_offset
+
+    def _mk(name, loc):
+        e = bpy.data.objects.new(name, None)
+        e.location = (loc[0] + dx, loc[1] + dy, loc[2] + dz)
+        bpy.context.collection.objects.link(e)
+        return e
+
+    rig_wing_l = _mk("Rig_WingLeft", (-0.36, 0.08, 1.92))
+    rig_wing_r = _mk("Rig_WingRight", (0.36, 0.08, 1.92))
+    rig_head = _mk("Rig_HeadStar", (0.0, 0.0, 2.48))
+    rig_tent = _mk("Rig_Tentacles", (0.0, 0.0, 0.72))
+
+    wing_l, wing_r, head_b, tent_b = [], [], [], []
+    for obj in list(bpy.data.objects):
+        if obj.type != "MESH":
+            continue
+        n = obj.name
+        if n in ("Cone.005", "Cone.006") or n.startswith("ElderWingRib_L_"):
+            wing_l.append(obj)
+        elif n in ("Cone.007", "Cone.008") or n.startswith("ElderWingRib_R_"):
+            wing_r.append(obj)
+        elif n in ("Cone", "Cone.001", "Cone.002", "Cone.003", "Cone.004", "Sphere.006", "Sphere.007", "Sphere.008", "Sphere.009", "Sphere.010", "Sphere.011"):
+            head_b.append(obj)
+        elif n.startswith("ElderFoot_"):
+            tent_b.append(obj)
+
+    _parent_to_pivot(rig_wing_l, wing_l)
+    _parent_to_pivot(rig_wing_r, wing_r)
+    _parent_to_pivot(rig_head, head_b)
+    _parent_to_pivot(rig_tent, tent_b)
 
 
 def upgrade_sea_biome():
@@ -1106,10 +1195,10 @@ def strip_non_mesh_objects(is_env):
 
 
 def normalize_character_origin(out_name):
-    # Exclude extended weapons/pseudopods from X/Y origin centering so Dyer's spine stays at X=0!
+    # Exclude extended weapons/pseudopods/wings from X/Y origin centering so spine stays at X=0!
     core_meshes = [
         o for o in bpy.data.objects
-        if o.type == "MESH" and not o.name.startswith(("IcePick_", "BeltLantern_", "BackpackRope_", "Pseudopod_"))
+        if o.type == "MESH" and not o.name.startswith(("IcePick_", "BeltLantern_", "BackpackRope_", "FieldCamera_", "Pseudopod_", "ElderWingRib_", "ElderCilia_", "Cone.005", "Cone.006", "Cone.007", "Cone.008"))
     ]
     all_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     if not all_meshes:
@@ -1124,7 +1213,7 @@ def normalize_character_origin(out_name):
             min_x = min(min_x, w.x); max_x = max(max_x, w.x)
             min_y = min(min_y, w.y); max_y = max(max_y, w.y)
     for o in all_meshes:
-        if o.name.startswith(("IcePick_", "BeltLantern_", "Pseudopod_")):
+        if o.name.startswith(("IcePick_", "BeltLantern_", "FieldCamera_", "Pseudopod_")):
             continue
         for c in o.bound_box:
             w = o.matrix_world @ Vector(c)
@@ -1158,6 +1247,8 @@ def export_all():
             strip_non_mesh_objects(is_env)
             if "char_dyer" in out_name:
                 upgrade_hero_dyer()
+            elif "elder_thing" in out_name:
+                upgrade_elder_thing()
             elif "env_camp" in out_name:
                 upgrade_camp_landmarks()
             elif "env_glacier" in out_name:
@@ -1169,6 +1260,8 @@ def export_all():
             offset = normalize_character_origin(out_name)
             if "char_" in out_name:
                 rig_explorer_joints(out_name, offset)
+            elif "elder_thing" in out_name:
+                rig_elder_thing_joints(offset)
 
         out_path = os.path.join(OUT_DIR, out_name)
         bpy.ops.export_scene.gltf(

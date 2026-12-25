@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func _run_all() -> void:
-	print("Running Native Godot 4.8 Headless Verification Suite (v3.5.0)...\n")
+	print("Running Native Godot 4.8 Headless Verification Suite (v4.0.0)...\n")
 
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	_assert(main_scene != null, "res://scenes/main.tscn loads cleanly")
@@ -34,7 +34,7 @@ func _run_all() -> void:
 
 	_assert(GameState != null, "GameState autoload active")
 	_assert(AudioEngine != null, "AudioEngine autoload active")
-	_assert(GameState.VERSION == "3.5.0" and String(ProjectSettings.get_setting("application/config/version")) == "3.5.0", "Version bumped cleanly to 3.5.0 across GameState and project.godot")
+	_assert(GameState.VERSION == "4.0.0" and String(ProjectSettings.get_setting("application/config/version")) == "4.0.0", "Version bumped cleanly to 4.0.0 across GameState and project.godot")
 
 	# 1. Verify all 12 Blender .glb models exist and load
 	var expected_models := [
@@ -165,7 +165,7 @@ func _run_all() -> void:
 	main._process(0.05)
 	_assert(GameState.heat > 70.0, "Chapter II warm subterranean sea restores core heat")
 
-	# 7. Chapter II Elder Beacons & full-Insight 5th ending choice
+	# 7. Chapter II Elder Beacons -> Playable Chapter III (The Violet Rim) & 3 Astral Survey Pylons
 	GameState.insight = 100.0
 	var b_spots := []
 	for h in GameState.hotspots:
@@ -175,9 +175,22 @@ func _run_all() -> void:
 	main.interact(b_spots[0])
 	main.interact(b_spots[1])
 	main.interact(b_spots[2])
-	_assert(GameState.dialogue_open, "Lighting 3rd beacon with full Insight presents dual ending choice")
+	_assert(GameState.dialogue_open, "Lighting 3rd beacon with full Insight unlocks Chapter III Violet Rim choice")
 	main.modals.select_log_choice(1)
-	_assert(GameState.ended, "Full-Insight Chapter II ending triggers cleanly")
+	_assert(GameState.chapter == 3 and GameState.zones.size() == 4 and GameState.survey_pylons.size() == 3 and main.modals.get_chapter_triptych_story() == "chapter_3", "Ascending western stair enters 4-zone Chapter III (The Violet Rim) with Mignola woodcut triptych")
+	for _i in range(65):
+		main._process(0.05)
+	_assert(GameState.chapter_transition_timer <= 0.0, "Chapter III transition card finishes cleanly")
+	var p_spots: Array = []
+	for h in GameState.hotspots:
+		if h.get("kind", "") == "pylon":
+			p_spots.append(h)
+	_assert(p_spots.size() == 3, "Chapter III seeds all 3 Astral Survey Pylon hotspots")
+	for ps in p_spots:
+		GameState.player_x = float(ps["x"])
+		GameState.player_y = float(ps.get("y", 0.0))
+		main.interact(ps)
+	_assert(GameState.ended and main.modals.get_ending_triptych_story() == "insight", "Attuning all 3 Astral Survey Pylons culminates in Beyond the Mountains ending with woodcut triptych")
 
 	# 8. Bespoke Blender 4.0.2 Hero Rigs, Visible Ice Pick Toggle, Belt Lantern, Volumetric Cone & Landmarks
 	main.restart_expedition(false)
@@ -490,6 +503,144 @@ func _run_all() -> void:
 	# Reaching an ending automatically clears the active checkpoint save
 	GameState.trigger_ending("escape", "TEST ESCAPE", "Clean ending clears active checkpoint.")
 	_assert(not GameState.has_saved_run(), "Reaching an expedition ending automatically clears the active save checkpoint")
+
+	# 17. v4.0.0 Vertical Shoggoth CATWALK_LASH Telegraph & Ice-Pick Severing Counterplay
+	main.restart_expedition(false)
+	GameState.has_pickaxe = true
+	GameState.player_x = cw_mid_x
+	GameState.player_y = cw_y
+	GameState.player_grounded = true
+	GameState.player_dir = 1
+	GameState.shoggoth_x = cw_mid_x + 1.2
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_lash_cd = 0.0
+	GameState.shoggoth_lash_windup = 0.0
+	GameState.shoggoth_lash_active = 0.0
+	GameState.catwalk_linger_timer = 1.65
+	GameState.echo = 80.0
+	main._update_shoggoth(0.05, true)
+	main.actors.sync_visuals(0.05, false)
+	_assert(GameState.shoggoth_lash_windup > 0.0 and main.actors.shoggoth_lash_reticle != null and main.actors.shoggoth_lash_reticle.visible, "Lingering on elevated catwalk above hunting Shoggoth triggers telegraphed CATWALK_LASH & reticle")
+
+	var kills_pre_lash := GameState.kills
+	GameState.swing_cd = 0.0
+	GameState.shoggoth_lash_x = GameState.player_x + 1.2
+	GameState.shoggoth_lash_y = cw_y
+	main._swing_pick()
+	_assert(GameState.shoggoth_lash_windup == 0.0 and GameState.shoggoth_state == "STUNNED" and GameState.kills > kills_pre_lash, "Swinging Ice Pick on catwalk severs vertical Shoggoth lash pseudopod and stuns Shoggoth")
+
+	# 18. Articulated Flying Elder Thing Pursuit & Emergent Predator-vs-Predator Clash
+	_assert(main.actors.has_elder_flight_rig(), "Elder Thing model exports articulated Rig_WingLeft, Rig_WingRight, and Rig_HeadStar flight pivots")
+	if not main.actors.elder_node.is_empty():
+		var et_ref := main.actors.elder_node
+		et_ref["y"] = 0.0
+		et_ref["retreat"] = 0.0
+		GameState.player_x = float(et_ref["x"]) - 3.5
+		GameState.player_y = 2.25
+		GameState.hidden_full = false
+		GameState.in_low_tunnel = false
+		for _i in range(18):
+			main._update_creatures(0.05)
+		_assert(float(et_ref["y"]) > 0.8, "Awakened Elder Thing beats wings and ascends toward upper galleries when Dyer climbs")
+
+		var ins_pre_clash := GameState.insight
+		var clashes_pre := GameState.creature_clashes
+		GameState.elder_clash_cd = 0.0
+		GameState.shoggoth_stun = 0.0
+		et_ref["x"] = (float(et_ref["min_x"]) + float(et_ref["max_x"])) * 0.5
+		GameState.player_x = maxf(GameState.ruins_start_x + 4.0, float(et_ref["x"]) - 5.0)
+		GameState.shoggoth_x = float(et_ref["x"]) + 1.4
+		main._update_creatures(0.05)
+		_assert(GameState.creature_clashes > clashes_pre and GameState.shoggoth_state == "STUNNED" and GameState.shoggoth_stun >= 4.5 and GameState.insight >= ins_pre_clash + 11.5, "Crossing Elder Thing & Shoggoth triggers emergent Predator Clash, stunning Shoggoth & awarding Insight")
+
+	# 19. Diegetic Surface-Material Acoustics & Viscous Shoggoth Tar Detection
+	GameState.player_x = 6.0
+	GameState.player_y = 0.0
+	GameState.player_grounded = true
+	main.actors.shoggoth_trails.clear()
+	_assert(main.detect_surface_material(false, false) == "snow", "Outdoor camp/glacier detects 'snow' surface acoustics")
+	GameState.player_x = float(GameState.crevasses[0]["x"])
+	_assert(main.detect_surface_material(false, false) == "ice", "Glacial crevasse bridge detects 'ice' surface acoustics")
+	GameState.player_x = cw_mid_x
+	GameState.player_y = cw_y
+	_assert(main.detect_surface_material(true, false) == "catwalk", "Elevated basalt platform detects hollow 'catwalk' acoustics")
+	GameState.player_y = 0.0
+	_assert(main.detect_surface_material(true, false) == "basalt", "Ruins ground floor detects 'basalt' stone acoustics")
+	main.actors.shoggoth_trails.append({"x": cw_mid_x, "life": 4.0, "max_life": 5.0})
+	_assert(main.detect_surface_material(true, false) == "tar", "Stepping onto Shoggoth slime trail detects viscous 'tar' drag surface")
+	main.actors.shoggoth_trails.clear()
+
+	# 20. 1931 Folding Bellows Flash Camera ([V]): Rig, Predator Stun, Plate Exposure & Journal Gallery
+	_assert(main.actors.is_field_camera_rigged(), "Hero Prof. Dyer model exports 1931 Rig_FieldCamera bellows & brass flash dish")
+	GameState.flashbulbs = 3
+	GameState.camera_cd = 0.0
+	GameState.player_x = GameState.ruins_start_x + 12.0
+	GameState.player_y = 0.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = GameState.player_x + 4.2
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_windup = 0.55
+	var snap_res: Dictionary = main.trigger_camera_flash()
+	_assert(bool(snap_res.get("fired", false)) and bool(snap_res.get("stunned_shoggoth", false)) and GameState.shoggoth_windup == 0.0 and GameState.shoggoth_state == "STUNNED" and String(snap_res.get("plate_id", "")) != "", "Firing 1931 Flash Camera cancels Shoggoth coil, flash-stuns predator, and exposes Photographic Plate")
+	var arch_plates: Array = GameState.load_archive().get("plates", [])
+	main.modals.toggle_journal(true)
+	main.modals.select_journal_tab(2)
+	_assert(arch_plates.size() >= 1 and main.modals.get_displayed_plate_count() >= 1, "Exposed Photographic Plate persists in user://archive.json and renders in Journal Plates gallery")
+	main.modals.toggle_journal(false)
+
+	# 21. Camp Stove & Field Workbench Tinkering (Thermite Flare, Flashbulbs, Charge & Tempered Pick)
+	GameState.flares = 3
+	GameState.thermite_flares = 0
+	GameState.flasks = 3
+	GameState.charges = 0
+	GameState.battery = 85.0
+	GameState.flashbulbs = 1
+	GameState.has_pickaxe = true
+	GameState.pick_tempered = false
+	var c_therm := main.craft_workbench_item("thermite")
+	var c_bulbs := main.craft_workbench_item("flashbulbs")
+	var c_chg := main.craft_workbench_item("charge")
+	var c_temp := main.craft_workbench_item("temper_pick")
+	_assert(c_therm and GameState.thermite_flares == 1 and c_bulbs and GameState.flashbulbs == 3 and c_chg and GameState.charges == 1 and c_temp and GameState.pick_tempered, "Field Workbench crafts Thermite Flare, recharges Flashbulbs, rigs Blasting Charge, and tempers Ice Pick")
+
+	main._throw_flare()
+	_assert(GameState.thermite_flares == 0 and main.actors.flares.size() > 0 and bool(main.actors.flares[main.actors.flares.size() - 1].get("thermite", false)), "Throwing flare with Thermite stock launches long-burn cyan-white warming Thermite Flare")
+
+	GameState.ice_walls.append({"x": GameState.player_x + 1.4, "hp": 2.0})
+	var iw_count_pre := GameState.ice_walls.size()
+	GameState.swing_cd = 0.0
+	GameState.player_dir = 1
+	main._swing_pick()
+	_assert(GameState.ice_walls.size() == iw_count_pre - 1, "Tempered Ice Pick deals 2.2x breach damage and shatters a 2-HP glacial wall in one strike")
+
+	# 22. Expedition Mutators, Daily Polar Dispatch, Rebindable Controls & Ink Outline Weight Slider
+	var d_code_a := GameState.daily_seed_code()
+	var d_code_b := GameState.daily_seed_code()
+	_assert(d_code_a == d_code_b and d_code_a.length() >= 5, "Daily Polar Dispatch generates deterministic UTC expedition seed code")
+
+	GameState.set_mutator("shattered_mind", true)
+	GameState.set_mutator("blood_echo", true)
+	GameState.build_expedition("81S-404", "standard")
+	main.rebuild_all()
+	GameState.echo = 0.0
+	GameState.emit_echo(GameState.player_x, 10.0, 5.0)
+	_assert(GameState.sanity <= 36.0 and GameState.flashbulbs >= 4 and GameState.echo >= 14.4, "Shattered Mind & Resonant Halls mutators apply 35% starting Sanity, +1 Flashbulb, and 1.45x acoustic echo")
+	GameState.set_mutator("shattered_mind", false)
+	GameState.set_mutator("blood_echo", false)
+	GameState.set_mutator("polar_night", false)
+
+	GameState.rebind_action_key("camera_snap", KEY_G, true)
+	var rebound_lbl := GameState.get_action_binding_label("camera_snap")
+	GameState.reset_default_keybinds()
+	var default_lbl := GameState.get_action_binding_label("camera_snap")
+	_assert(rebound_lbl.contains("G") and default_lbl.contains("V"), "Live input remapping rebinds actions in InputMap and restores defaults cleanly")
+
+	GameState.set_outline_scale(1.35)
+	main._process(0.02)
+	var smat_fx := main._post_fx_rect.material as ShaderMaterial
+	var applied_edge := float(smat_fx.get_shader_parameter("edge_strength"))
+	GameState.set_outline_scale(1.0)
+	_assert(absf(applied_edge - (0.84 * 1.35)) < 0.02, "Ink Outline Weight accessibility slider scales Sobel noir shader edge_strength cleanly")
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	main.queue_free()

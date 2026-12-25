@@ -42,13 +42,14 @@ func _reset_timers() -> void:
 	_heartbeat_timer = 0.0
 
 
-func _on_chapter_entered(_ch: int) -> void:
+func _on_chapter_entered(ch: int) -> void:
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
 	AudioEngine.play_sfx("chapter_chord")
 	modals.show_chapter_card()
 	if GameState.started and not GameState.ended:
-		GameState.save_run("Chapter II: Subterranean Sea")
+		var cp_lbl := "Chapter III: The Violet Rim" if ch == 3 else "Chapter II: Subterranean Sea"
+		GameState.save_run(cp_lbl)
 
 
 func _on_state_changed() -> void:
@@ -63,8 +64,19 @@ func start_expedition() -> void:
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_tekeli_li("beckon", 0.65, GameState.shoggoth_x - GameState.player_x)
 	var d_lbl: String = GameState.get_difficulty()["label"]
-	GameState.toast_requested.emit("Seed %s (%s) — recover the Ice Pick & watch for dark alcoves." % [GameState.seed_code, d_lbl], 3.8)
+	var mut_lbls := GameState.get_active_mutator_labels()
+	var mut_suffix := (" · " + " + ".join(mut_lbls)) if not mut_lbls.is_empty() else ""
+	var dispatch_prefix := "DAILY DISPATCH " if GameState.is_daily_dispatch else "Seed "
+	GameState.toast_requested.emit("%s%s (%s%s) — recover the Ice Pick & watch for dark alcoves." % [dispatch_prefix, GameState.seed_code, d_lbl, mut_suffix], 4.0)
 	hud.refresh()
+
+
+func start_daily_dispatch() -> void:
+	GameState.is_daily_dispatch = true
+	var d_seed := GameState.daily_seed_code()
+	GameState.build_expedition(d_seed, GameState.difficulty)
+	rebuild_all()
+	start_expedition()
 
 
 func resume_saved_expedition() -> bool:
@@ -79,7 +91,7 @@ func resume_saved_expedition() -> bool:
 	modals.hide_ending()
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_sfx("paper")
-	var ch_lbl := "Chapter II" if GameState.chapter == 2 else "Chapter I"
+	var ch_lbl := "Chapter III" if GameState.chapter == 3 else ("Chapter II" if GameState.chapter == 2 else "Chapter I")
 	GameState.toast_requested.emit("Resumed Seed %s · %s (%d/3 decoded)" % [GameState.seed_code, ch_lbl, GameState.murals_decoded.size()], 3.6)
 	hud.refresh()
 	return true
@@ -102,6 +114,8 @@ func save_and_return_to_title() -> void:
 
 
 func restart_expedition(new_random_seed: bool) -> void:
+	if new_random_seed:
+		GameState.is_daily_dispatch = false
 	var target_seed := GameState.random_seed_code() if new_random_seed else GameState.seed_code
 	modals.close_star_lock()
 	modals.close_mural_rubbing()
@@ -280,6 +294,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack"):
 		cancel_aim()
 		_swing_pick()
+	elif event.is_action_pressed("camera_snap"):
+		cancel_aim()
+		trigger_camera_flash()
 	elif event.is_action_pressed("interact"):
 		cancel_aim()
 		var h := GameState.get_nearest_hotspot(2.9)
@@ -309,18 +326,33 @@ func _process(delta: float) -> void:
 				GameState.field_thought.emit("A warm subterranean ocean... four miles beneath the mountains.", 3.6)
 				GameState.toast_requested.emit("CHAPTER II: THE SUBTERRANEAN SEA — Ignite all 3 Elder Beacons [E]", 4.5)
 				AudioEngine.play_tekeli_li("beckon", 0.85, GameState.shoggoth_x - GameState.player_x)
+			elif GameState.chapter == 3 and not GameState.ended:
+				GameState.field_thought.emit("Shattered sky-bridges facing an impossible black mountain range... attune the three Astral Pylons.", 3.8)
+				GameState.toast_requested.emit("CHAPTER III: THE VIOLET RIM — Attune all 3 Astral Survey Pylons [E]", 4.5)
+				AudioEngine.play_sfx("mirage_thunder", -5.0)
 
 	var cur_zone := GameState.get_current_zone()
+	var ztype: String = String(cur_zone.get("type", ""))
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
-	var is_sea: bool = String(cur_zone.get("type", "")) == "sea"
+	var is_sea: bool = ztype == "sea"
+
+	if GameState.chapter == 3 and GameState.started and not GameState.is_menu_paused():
+		GameState.mirage_flash = maxf(0.0, GameState.mirage_flash - dt * 1.35)
+		GameState.mirage_timer -= dt
+		if GameState.mirage_timer <= 0.0:
+			GameState.mirage_flash = 1.0
+			GameState.mirage_timer = randf_range(5.2, 8.8)
+			AudioEngine.play_sfx("mirage_thunder", -8.0)
 
 	world_builder.update_atmosphere(dt, cur_zone)
 
 	if _post_fx_rect and _post_fx_rect.material is ShaderMaterial:
+		var smat := _post_fx_rect.material as ShaderMaterial
 		var strain := clampf((65.0 - GameState.sanity) / 55.0, 0.0, 1.0)
 		if GameState.started and GameState.echo > 70.0:
 			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
-		(_post_fx_rect.material as ShaderMaterial).set_shader_parameter("sanity_strain", strain if GameState.started else 0.0)
+		smat.set_shader_parameter("sanity_strain", strain if GameState.started else 0.0)
+		smat.set_shader_parameter("edge_strength", 0.84 * GameState.outline_scale)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)
@@ -340,6 +372,9 @@ func _process(delta: float) -> void:
 	GameState.swing_cd = maxf(0.0, GameState.swing_cd - dt)
 	GameState.swing_timer = maxf(0.0, GameState.swing_timer - dt)
 	GameState.throw_timer = maxf(0.0, GameState.throw_timer - dt)
+	GameState.camera_cd = maxf(0.0, GameState.camera_cd - dt)
+	GameState.camera_flash_timer = maxf(0.0, GameState.camera_flash_timer - dt)
+	GameState.elder_clash_cd = maxf(0.0, GameState.elder_clash_cd - dt)
 	GameState.hurt_timer = maxf(0.0, GameState.hurt_timer - dt)
 	GameState.shoggoth_flash = maxf(0.0, GameState.shoggoth_flash - dt * 0.6)
 	GameState.shoggoth_stun = maxf(0.0, GameState.shoggoth_stun - dt)
@@ -351,6 +386,8 @@ func _process(delta: float) -> void:
 	GameState.jump_buffer = maxf(0.0, GameState.jump_buffer - dt)
 	GameState.drop_through_timer = maxf(0.0, GameState.drop_through_timer - dt)
 	GameState.crouch_tap_timer = maxf(0.0, GameState.crouch_tap_timer - dt)
+
+	GameState.current_surface = detect_surface_material(in_ruins, is_sea)
 
 	var prev_x := GameState.player_x
 	var move_dir := Input.get_axis("move_left", "move_right")
@@ -375,20 +412,29 @@ func _process(delta: float) -> void:
 			GameState.player_grounded = true
 			GameState.air_dash_used = false
 			GameState.land_squash = 0.14
-			AudioEngine.play_footstep(in_ruins, is_sea, true)
+			GameState.current_surface = detect_surface_material(in_ruins, is_sea)
+			AudioEngine.play_surface_footstep(GameState.current_surface, true)
 			if _is_snow_surface(in_ruins):
 				actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
 	else:
-		# Aimed Flare / Blasting Charge trajectory steering while holding [F] or [C]
+		# Aimed Flare / Blasting Charge trajectory steering (Mouse, Keyboard W/A/S/D, or Twin-Stick Right Analog)
 		if GameState.aim_active:
 			GameState.aim_hold_time += dt
-			var steer_y := (1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("sneak") else 0.0)
-			if absf(move_dir) > 0.08:
-				GameState.aim_vx = clampf(GameState.aim_vx + move_dir * 16.5 * dt, -15.5, 15.5)
+			var rs_x := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+			var rs_y := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+			if Vector2(rs_x, rs_y).length() > 0.24:
+				GameState.aim_vx = clampf(rs_x * 15.0, -15.5, 15.5)
+				GameState.aim_vy = clampf(-rs_y * 12.2 + 3.6, -2.5, 14.2)
 				if absf(GameState.aim_vx) > 0.35:
 					GameState.player_dir = 1 if GameState.aim_vx >= 0.0 else -1
-			if absf(steer_y) > 0.08:
-				GameState.aim_vy = clampf(GameState.aim_vy + steer_y * 13.5 * dt, -2.5, 14.2)
+			else:
+				var steer_y := (1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("sneak") else 0.0)
+				if absf(move_dir) > 0.08:
+					GameState.aim_vx = clampf(GameState.aim_vx + move_dir * 16.5 * dt, -15.5, 15.5)
+					if absf(GameState.aim_vx) > 0.35:
+						GameState.player_dir = 1 if GameState.aim_vx >= 0.0 else -1
+				if absf(steer_y) > 0.08:
+					GameState.aim_vy = clampf(GameState.aim_vy + steer_y * 13.5 * dt, -2.5, 14.2)
 
 		# Coyote time & buffered jump execution
 		if GameState.player_grounded:
@@ -398,7 +444,7 @@ func _process(delta: float) -> void:
 		if GameState.jump_buffer > 0.0 and not GameState.in_low_tunnel and not GameState.aim_active:
 			_try_consume_jump()
 
-		# Horizontal momentum, snow/stone traction, dash, and athletic crouch-slide
+		# Horizontal momentum, snow/stone/tar traction, dash, and athletic crouch-slide
 		if GameState.dash_timer > 0.0:
 			GameState.dash_timer = maxf(0.0, GameState.dash_timer - dt)
 			GameState.player_vx = float(GameState.dash_dir) * 15.2
@@ -414,6 +460,8 @@ func _process(delta: float) -> void:
 			GameState.player_vx = move_toward(GameState.player_vx, 0.0, 34.0 * dt)
 		else:
 			var max_spd := 3.0 if GameState.sneaking else (7.6 if GameState.escape_active else 6.8)
+			if GameState.current_surface == "tar":
+				max_spd *= 0.74
 			var target_vx := signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0
 			if absf(move_dir) > 0.12:
 				var desired_dir := 1 if move_dir > 0.0 else -1
@@ -482,12 +530,13 @@ func _process(delta: float) -> void:
 					GameState.air_dash_used = false
 					if not was_grounded:
 						GameState.land_squash = 0.16
-						AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+						GameState.current_surface = detect_surface_material(in_ruins, is_sea)
+						AudioEngine.play_surface_footstep(GameState.current_surface, GameState.sneaking)
 						actors.spawn_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 3)
 						if _is_snow_surface(in_ruins):
 							actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
 						if p_impact > 6.8 and in_ruins and not GameState.sneaking:
-							GameState.emit_echo(GameState.player_x, 3.2, 3.8)
+							GameState.emit_echo(GameState.player_x, 3.8, 4.2)
 
 			# Ice-Pick Ledge Mantling check near upper platform lips
 			if not GameState.player_grounded and GameState.has_pickaxe and GameState.drop_through_timer <= 0.0:
@@ -503,7 +552,8 @@ func _process(delta: float) -> void:
 				GameState.air_dash_used = false
 				if not was_grounded:
 					GameState.land_squash = 0.18
-					AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+					GameState.current_surface = detect_surface_material(in_ruins, is_sea)
+					AudioEngine.play_surface_footstep(GameState.current_surface, GameState.sneaking)
 					actors.spawn_debris(GameState.player_x, 0.08, puff_col, 4)
 					if _is_snow_surface(in_ruins):
 						actors.spawn_snow_footprint(GameState.player_x, 0.0, GameState.player_dir)
@@ -514,16 +564,20 @@ func _process(delta: float) -> void:
 	if GameState.in_low_tunnel:
 		GameState.sneaking = true
 
+	GameState.current_surface = detect_surface_material(in_ruins, is_sea)
 	var moving := absf(GameState.player_vx) > 0.45 and GameState.mantle_timer <= 0.0
 	if moving and GameState.player_grounded and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
 		_step_timer -= dt
 		if _step_timer <= 0.0:
 			_step_timer = 0.56 if GameState.sneaking else clampf(2.0 / maxf(absf(GameState.player_vx), 2.5), 0.24, 0.44)
-			AudioEngine.play_footstep(in_ruins, is_sea, GameState.sneaking)
+			AudioEngine.play_surface_footstep(GameState.current_surface, GameState.sneaking)
 			if _is_snow_surface(in_ruins):
 				actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
-			if not GameState.sneaking and in_ruins:
-				GameState.emit_echo(GameState.player_x, 1.8, 3.2)
+			if GameState.current_surface == "tar":
+				GameState.emit_echo(GameState.player_x, 2.2 if GameState.sneaking else 3.4, 3.6)
+			elif not GameState.sneaking and in_ruins:
+				var step_echo := 2.45 if GameState.current_surface == "catwalk" else 1.8
+				GameState.emit_echo(GameState.player_x, step_echo, 3.5 if GameState.current_surface == "catwalk" else 3.2)
 
 	# Glacial ice wall & closed basalt bulkhead player collision (ground floor level; elevated catwalks vault above!)
 	if GameState.player_y < 1.95:
@@ -568,6 +622,25 @@ func _process(delta: float) -> void:
 
 	actors.sync_visuals(dt, moving)
 	hud.update_dynamic(dt, actors.camera)
+
+
+func detect_surface_material(in_ruins: bool, is_sea: bool) -> String:
+	if GameState.player_grounded and GameState.player_y < 0.25 and actors != null:
+		for tr in actors.shoggoth_trails:
+			if absf(float(tr["x"]) - GameState.player_x) < 0.82:
+				return "tar"
+	if GameState.player_y > 0.12:
+		var sup := _find_supporting_platform(GameState.player_x, GameState.player_y)
+		if not sup.is_empty():
+			return "ice" if String(sup.get("kind", "")) == "ice_shelf" else "catwalk"
+	for cr in GameState.crevasses:
+		if absf(GameState.player_x - float(cr["x"])) <= float(cr["w"]) * 0.52:
+			return "ice"
+	if is_sea:
+		return "sea"
+	if not in_ruins:
+		return "snow"
+	return "basalt"
 
 
 func _find_supporting_platform(wx: float, wy: float) -> Dictionary:
@@ -622,14 +695,16 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 		return false
 	if GameState.player_vy > 5.6:
 		return false
+	var reach_x := 1.24 if GameState.pick_tempered else 0.92
+	var reach_y := 1.30 if GameState.pick_tempered else 1.05
 	for plat in GameState.platforms:
 		var py: float = float(plat["y"])
-		if GameState.player_y < py - 1.05 or GameState.player_y > py + 0.18:
+		if GameState.player_y < py - reach_y or GameState.player_y > py + 0.18:
 			continue
 		var lx0: float = float(plat["x0"])
 		var lx1: float = float(plat["x1"])
-		var hook_left := absf(GameState.player_x - lx0) <= 0.92 and (GameState.player_dir >= 0 or move_dir > 0.05)
-		var hook_right := absf(GameState.player_x - lx1) <= 0.92 and (GameState.player_dir < 0 or move_dir < -0.05)
+		var hook_left := absf(GameState.player_x - lx0) <= reach_x and (GameState.player_dir >= 0 or move_dir > 0.05)
+		var hook_right := absf(GameState.player_x - lx1) <= reach_x and (GameState.player_dir < 0 or move_dir < -0.05)
 		if not hook_left and not hook_right:
 			continue
 		var ledge_x := lx0 if hook_left else lx1
@@ -658,7 +733,7 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 func begin_aim(kind: String) -> bool:
 	if not GameState.started or GameState.ended or GameState.is_menu_paused():
 		return false
-	if kind == "flare" and GameState.flares <= 0:
+	if kind == "flare" and GameState.flares <= 0 and GameState.thermite_flares <= 0:
 		GameState.toast_requested.emit("No flares left!", 2.2)
 		return false
 	if kind == "charge" and GameState.charges <= 0:
@@ -718,13 +793,17 @@ func release_aimed_throw() -> bool:
 	if absf(vx) > 0.10:
 		GameState.player_dir = 1 if vx >= 0.0 else -1
 	if kind == "flare":
-		if GameState.flares <= 0:
+		var use_thermite := GameState.thermite_flares > 0
+		if not use_thermite and GameState.flares <= 0:
 			hud.refresh()
 			return false
-		GameState.flares -= 1
+		if use_thermite:
+			GameState.thermite_flares -= 1
+		else:
+			GameState.flares -= 1
 		GameState.throw_timer = 0.30
 		var sx := clampf(GameState.player_x + float(GameState.player_dir) * 0.50, 1.2, GameState.world_len - 1.2)
-		actors.spawn_flare(sx, GameState.player_dir, vx, vy, GameState.player_y + 1.35)
+		actors.spawn_flare(sx, GameState.player_dir, vx, vy, GameState.player_y + 1.35, use_thermite)
 		GameState.shake = maxf(GameState.shake, 0.35)
 		AudioEngine.play_sfx("flare")
 		GameState.emit_echo(GameState.player_x, 12.0, 7.5)
@@ -881,6 +960,8 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 				GameState.shoggoth_stun = 4.5
 				GameState.shoggoth_windup = 0.0
 				GameState.shoggoth_lunging = 0.0
+				GameState.shoggoth_lash_windup = 0.0
+				GameState.shoggoth_lash_active = 0.0
 				GameState.shoggoth_state = "STUNNED"
 				GameState.shoggoth_flash = 3.0
 				var push := 1.0 if GameState.shoggoth_x >= vx else -1.0
@@ -948,6 +1029,7 @@ func _update_charges_and_flares(dt: float) -> void:
 
 	for i in range(actors.flares.size() - 1, -1, -1):
 		var fl: Dictionary = actors.flares[i]
+		var is_thermite := bool(fl.get("thermite", false))
 		fl["timer"] = float(fl["timer"]) - dt
 		if not bool(fl["stuck"]):
 			var prev_fy: float = float(fl["y"])
@@ -967,33 +1049,41 @@ func _update_charges_and_flares(dt: float) -> void:
 				fl["stuck"] = true
 		if bool(fl["stuck"]) and not bool(fl.get("scorched", false)):
 			fl["scorched"] = true
-			actors.spawn_scorch_mark(float(fl["x"]), maxf(0.0, float(fl["y"]) - 0.14), 0.68)
+			actors.spawn_scorch_mark(float(fl["x"]), maxf(0.0, float(fl["y"]) - 0.14), 0.82 if is_thermite else 0.68)
 
 		var fnode: Node3D = fl["node"]
 		fnode.position = Vector3(float(fl["x"]), float(fl["y"]), 0.25)
-		(fl["light"] as OmniLight3D).light_energy = 5.8 + sin(Time.get_ticks_msec() * 0.03) * 1.4
+		var base_e := 8.2 if is_thermite else 5.8
+		(fl["light"] as OmniLight3D).light_energy = base_e + sin(Time.get_ticks_msec() * 0.03) * 1.4
 
 		var fx: float = float(fl["x"])
 		var fy: float = float(fl["y"])
+		if is_thermite and absf(GameState.player_x - fx) < 3.6 and absf(GameState.player_y - fy) < 1.8:
+			GameState.heat = minf(100.0, GameState.heat + 8.5 * dt)
+
 		if fy < 1.65:
 			for j in range(actors.tendrils.size() - 1, -1, -1):
-				if absf(float(actors.tendrils[j]["x"]) - fx) < 3.0:
+				if absf(float(actors.tendrils[j]["x"]) - fx) < (3.8 if is_thermite else 3.0):
 					(actors.tendrils[j]["node"] as Node3D).queue_free()
 					actors.tendrils.remove_at(j)
 					GameState.kills += 1
 					GameState.float_text_requested.emit(fx, 1.6, "BURNED", Color(0.95, 0.41, 0.33))
 
-		if absf(GameState.shoggoth_x - fx) < 4.2 and fy < 2.15 and GameState.shoggoth_stun <= 0.0:
+		var stun_r := 5.0 if is_thermite else 4.2
+		var stun_y := 2.65 if is_thermite else 2.15
+		if absf(GameState.shoggoth_x - fx) < stun_r and fy < stun_y and GameState.shoggoth_stun <= 0.0:
 			var push := 1.0 if GameState.shoggoth_x >= fx else -1.0
-			GameState.shoggoth_stun = 2.8 if GameState.escape_active else 4.2
+			GameState.shoggoth_stun = (3.8 if is_thermite else 2.8) if GameState.escape_active else (5.8 if is_thermite else 4.2)
 			GameState.shoggoth_windup = 0.0
 			GameState.shoggoth_lunging = 0.0
+			GameState.shoggoth_lash_windup = 0.0
+			GameState.shoggoth_lash_active = 0.0
 			GameState.shoggoth_state = "STUNNED"
 			GameState.shoggoth_flash = 3.0
 			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 6.0, 2.5, GameState.world_len - 2.5)
 			AudioEngine.play_tekeli_li("swarm", 0.95, GameState.shoggoth_x - GameState.player_x)
 			GameState.shake = maxf(GameState.shake, 0.55)
-			GameState.float_text_requested.emit(fx, 2.2, "STUNNED!", Color(0.95, 0.41, 0.33))
+			GameState.float_text_requested.emit(fx, 2.2, "THERMITE STUN!" if is_thermite else "STUNNED!", Color(0.68, 0.95, 1.0) if is_thermite else Color(0.95, 0.41, 0.33))
 		elif bool(fl["stuck"]) and GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - fx) < 14.5 and (absf(fx - GameState.player_x) > 3.8 or fy > 1.8):
 			GameState.shoggoth_investigate_x = fx
 			GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 4.2)
@@ -1007,12 +1097,12 @@ func _update_charges_and_flares(dt: float) -> void:
 
 
 func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
-	if (GameState.chapter == 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
+	if (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
 		_next_tendril -= dt
 		if _next_tendril <= 0.0 and actors.tendrils.size() < (4 if GameState.escape_active else 3):
 			_next_tendril = randf_range(2.2, 4.0) if GameState.escape_active else (randf_range(4.8, 8.8) if in_ruins else randf_range(7.5, 12.5))
 			var dir := -1 if GameState.escape_mode == "seal" else (GameState.player_dir if randf() < 0.72 else -GameState.player_dir)
-			var min_x := 6.0 if GameState.chapter == 2 else GameState.ZONE_LEN
+			var min_x := 6.0 if GameState.chapter >= 2 else GameState.ZONE_LEN
 			var tx := clampf(GameState.player_x + float(dir) * randf_range(4.2, 9.0), min_x, GameState.world_len - 2.6)
 			actors.spawn_tendril(tx)
 
@@ -1030,7 +1120,8 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 				(t["node"] as Node3D).queue_free()
 				actors.tendrils.remove_at(i)
 
-	if (in_ruins and not is_sea) or GameState.escape_active:
+	var is_rim := String(cur_zone.get("type", "")) == "rim"
+	if (in_ruins and not is_sea and not is_rim) or GameState.escape_active:
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var ic_mul: float = float(arch.get("icicle_mul", 1.0))
 		_next_icicle -= dt
@@ -1105,8 +1196,19 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 		for b in GameState.beacons:
 			if b["lit"]:
 				lit_beacons += 1
-	var ch2_mul := (1.0 + float(lit_beacons) * 0.28) if GameState.chapter == 2 else 1.0
-	var shog_mul: float = float(diff["shog_speed_mul"]) * ch2_mul
+	elif GameState.chapter == 3:
+		for p in GameState.survey_pylons:
+			if bool(p["attuned"]):
+				lit_beacons += 1
+	var ch_mul := (1.0 + float(lit_beacons) * 0.26) if GameState.chapter >= 2 else 1.0
+	var mut_mul := 1.18 if GameState.is_mutator_active("blood_echo") else 1.0
+	var shog_mul: float = float(diff["shog_speed_mul"]) * ch_mul * mut_mul
+
+	GameState.shoggoth_lash_cd = maxf(0.0, GameState.shoggoth_lash_cd - dt)
+	if GameState.player_y >= 1.75 and not GameState.hidden_full:
+		GameState.catwalk_linger_timer += dt
+	else:
+		GameState.catwalk_linger_timer = maxf(0.0, GameState.catwalk_linger_timer - dt * 2.0)
 
 	if GameState.shoggoth_investigate_timer > 0.0:
 		GameState.shoggoth_investigate_timer = maxf(0.0, GameState.shoggoth_investigate_timer - dt)
@@ -1115,19 +1217,37 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 		GameState.shoggoth_state = "STUNNED"
 		GameState.shoggoth_windup = 0.0
 		GameState.shoggoth_lunging = 0.0
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
 	elif in_ruins or GameState.escape_active:
+		# Vertical Catwalk Lash telegraphed strike & impact resolution
+		if GameState.shoggoth_lash_windup > 0.0:
+			GameState.shoggoth_lash_windup -= dt
+			GameState.shoggoth_flash = maxf(GameState.shoggoth_flash, 1.8)
+			if GameState.shoggoth_lash_windup <= 0.0:
+				GameState.shoggoth_lash_active = 0.42
+				AudioEngine.play_tekeli_li("swarm", 1.05, GameState.shoggoth_lash_x - GameState.player_x)
+				GameState.shake = maxf(GameState.shake, 0.48)
+		elif GameState.shoggoth_lash_active > 0.0:
+			GameState.shoggoth_lash_active = maxf(0.0, GameState.shoggoth_lash_active - dt)
+			if absf(GameState.player_x - GameState.shoggoth_lash_x) < 1.15 and absf(GameState.player_y - GameState.shoggoth_lash_y) < 0.95 and GameState.dash_timer <= 0.0:
+				GameState.take_damage(18.0, 15.0, "CATWALK GRASP!")
+				GameState.shoggoth_lash_active = 0.0
+
 		var dist_p := absf(GameState.shoggoth_x - GameState.player_x)
 		var lamp_spot := GameState.lamp_on and GameState.battery > 0.0 and dist_p < 13.0 and (1 if GameState.shoggoth_x >= GameState.player_x else -1) == GameState.player_dir and not GameState.in_low_tunnel
 
 		if GameState.hidden_full and not GameState.escape_active:
 			GameState.shoggoth_windup = 0.0
 			GameState.shoggoth_lunging = 0.0
+			GameState.shoggoth_lash_windup = 0.0
+			GameState.shoggoth_lash_active = 0.0
 			if GameState.shoggoth_investigate_timer > 0.0 and absf(GameState.shoggoth_x - GameState.shoggoth_investigate_x) > 1.2:
 				GameState.shoggoth_state = "INVESTIGATE"
-				_move_shoggoth_step(signf(GameState.shoggoth_investigate_x - GameState.shoggoth_x) * 2.6 * float(diff["shog_speed_mul"]) * dt, dt)
+				_move_shoggoth_step(signf(GameState.shoggoth_investigate_x - GameState.shoggoth_x) * 2.6 * float(diff["shog_speed_mul"]) * mut_mul * dt, dt)
 			else:
 				GameState.shoggoth_state = "STALK"
-				_move_shoggoth_step(float(GameState.shoggoth_patrol_dir) * 2.1 * float(diff["shog_speed_mul"]) * dt, dt)
+				_move_shoggoth_step(float(GameState.shoggoth_patrol_dir) * 2.1 * float(diff["shog_speed_mul"]) * mut_mul * dt, dt)
 				if GameState.shoggoth_x < GameState.ruins_start_x + 2.5:
 					GameState.shoggoth_patrol_dir = 1
 				if GameState.shoggoth_x > GameState.gate_x - 2.5:
@@ -1169,9 +1289,17 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				if GameState.escape_active:
 					GameState.shake = maxf(GameState.shake, 0.22)
 				var chase_spd := ((4.8 if GameState.escape_mode == "seal" else 3.5) if GameState.escape_active else (0.75 + (GameState.echo / 100.0) * 1.75)) * shog_mul
-				if dist_p > 1.3:
+				if dist_p > 1.3 and GameState.shoggoth_lash_windup <= 0.0:
 					_move_shoggoth_step(signf(GameState.player_x - GameState.shoggoth_x) * chase_spd * dt, dt)
-				if GameState.shoggoth_lunge_cd <= 0.0 and dist_p < 11.2 and GameState.player_y < 1.85:
+				if GameState.player_y >= 1.75 and dist_p < 4.5 and GameState.catwalk_linger_timer >= 1.35 and GameState.shoggoth_lash_cd <= 0.0 and GameState.shoggoth_lash_windup <= 0.0 and GameState.shoggoth_lash_active <= 0.0:
+					GameState.shoggoth_lash_windup = 0.85
+					GameState.shoggoth_lash_x = GameState.player_x
+					GameState.shoggoth_lash_y = GameState.player_y
+					GameState.shoggoth_lash_cd = 5.6
+					GameState.shoggoth_flash = 2.6
+					AudioEngine.play_sfx("lash_warn")
+					GameState.toast_requested.emit("SHOGGOTH LASHING CATWALK! Dash [SPACE], Drop [S+SPACE], Flash [V], or Sever [X]!", 2.4)
+				elif GameState.shoggoth_lunge_cd <= 0.0 and dist_p < 11.2 and GameState.player_y < 1.85:
 					GameState.shoggoth_lunge_cd = 4.8 if GameState.escape_active else maxf(3.8, 6.6 - float(lit_beacons) * 1.1)
 					GameState.shoggoth_windup = 0.65
 					GameState.shoggoth_state = "WINDUP"
@@ -1209,8 +1337,49 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				GameState.enter_subterranean_sea()
 
 
+func trigger_creature_clash() -> bool:
+	if actors == null or actors.elder_node.is_empty():
+		return false
+	var et := actors.elder_node
+	var cx := (float(et["x"]) + GameState.shoggoth_x) * 0.5
+	GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 4.8)
+	GameState.shoggoth_windup = 0.0
+	GameState.shoggoth_lunging = 0.0
+	GameState.shoggoth_lash_windup = 0.0
+	GameState.shoggoth_lash_active = 0.0
+	GameState.shoggoth_state = "STUNNED"
+	GameState.shoggoth_flash = 3.2
+	et["clash_timer"] = 1.8
+	et["retreat"] = 5.2
+	et["target_y"] = 2.35
+	et["dir"] = 1 if float(et["x"]) >= GameState.shoggoth_x else -1
+	var shog_push := -float(et["dir"])
+	GameState.shoggoth_x = clampf(GameState.shoggoth_x + shog_push * 3.4, 2.5, GameState.world_len - 2.5)
+	GameState.elder_clash_cd = 14.0
+	var first_clash := GameState.creature_clashes == 0
+	GameState.creature_clashes += 1
+	var ins_gain := 12.0 if first_clash else 4.0
+	GameState.insight = minf(100.0, GameState.insight + ins_gain)
+	if first_clash:
+		GameState.add_journal_note(
+			"predator_clash",
+			"mural",
+			"ANCIENT MASTER & REBEL SERVANT",
+			"+12 Insight",
+			"In the pitch dark, the awakened five-winged Old One collided violently with its rebellious protoplasmic creation—fluting a piercing command chord before banking into the upper vaults."
+		)
+	AudioEngine.play_sfx("clash_roar")
+	actors.spawn_debris(cx, 1.5, Color(0.54, 0.88, 0.96), 8)
+	actors.spawn_debris(cx, 1.1, Color(0.08, 0.04, 0.06), 8)
+	GameState.shake = maxf(GameState.shake, 0.72)
+	GameState.float_text_requested.emit(cx, 2.8, "ANCIENT CLASH! +%d INS" % roundi(ins_gain), Color(0.76, 0.56, 1.0))
+	GameState.toast_requested.emit("ELDER THING & SHOGGOTH CLASH — Predator stunned, bypass open!", 3.2)
+	hud.refresh()
+	return true
+
+
 func _update_creatures(dt: float) -> void:
-	var vertical_bypass := GameState.in_low_tunnel or GameState.player_y >= 1.85
+	var penguin_bypass := GameState.in_low_tunnel or GameState.player_y >= 1.85
 	for pg in actors.penguin_nodes:
 		pg["shriek_cd"] = maxf(0.0, float(pg["shriek_cd"]) - dt)
 		var spd: float = 2.4 if float(pg["startled"]) > 0.0 else float(pg["speed"])
@@ -1228,7 +1397,7 @@ func _update_creatures(dt: float) -> void:
 		pnode.position = Vector3(float(pg["x"]), hop, -0.35)
 		pnode.rotation.y = 0.0 if int(pg["dir"]) >= 0 else PI
 
-		if not GameState.hidden_full and not vertical_bypass and float(pg["shriek_cd"]) <= 0.0:
+		if not GameState.hidden_full and not penguin_bypass and float(pg["shriek_cd"]) <= 0.0:
 			var d := absf(float(pg["x"]) - GameState.player_x)
 			var facing := (1 if float(pg["x"]) >= GameState.player_x else -1) == GameState.player_dir
 			var lamp_flash := GameState.lamp_on and GameState.battery > 0.0 and facing and d < 4.0
@@ -1249,21 +1418,37 @@ func _update_creatures(dt: float) -> void:
 		var et := actors.elder_node
 		et["drone_cd"] = maxf(0.0, float(et["drone_cd"]) - dt)
 		et["alert"] = maxf(0.0, float(et["alert"]) - dt * 1.4)
+		et["clash_timer"] = maxf(0.0, float(et.get("clash_timer", 0.0)) - dt)
+
+		var ed := absf(float(et["x"]) - GameState.player_x)
+		var desired_y := 0.0
+		if float(et["retreat"]) > 0.0:
+			desired_y = 2.25
+		elif not GameState.hidden_full and not GameState.in_low_tunnel and GameState.player_y >= 1.65 and ed < 10.5:
+			desired_y = 2.10
+		elif sin(Time.get_ticks_msec() * 0.0007) > 0.65:
+			desired_y = 1.95
+		var prev_et_y := float(et.get("y", 0.0))
+		if desired_y > 1.0 and prev_et_y < 0.25 and ed < 12.0:
+			AudioEngine.play_sfx("elder_wing", -7.0)
+		et["target_y"] = desired_y
+		et["y"] = move_toward(prev_et_y, desired_y, 2.35 * dt)
+
 		if float(et["retreat"]) > 0.0:
 			et["retreat"] = float(et["retreat"]) - dt
 			et["x"] = clampf(float(et["x"]) + float(et["dir"]) * 3.8 * dt, float(et["min_x"]), float(et["max_x"]))
 		else:
-			et["x"] = float(et["x"]) + float(et["dir"]) * (2.5 if float(et["alert"]) > 0.0 else 1.2) * dt
+			et["x"] = float(et["x"]) + float(et["dir"]) * (2.65 if float(et["alert"]) > 0.0 else 1.25) * dt
 			if float(et["x"]) <= float(et["min_x"]):
 				et["x"] = float(et["min_x"])
 				et["dir"] = 1
 			if float(et["x"]) >= float(et["max_x"]):
 				et["x"] = float(et["max_x"])
 				et["dir"] = -1
-			var ed := absf(float(et["x"]) - GameState.player_x)
-			var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir
-			if not GameState.hidden_full and not vertical_bypass and (lit or ed < 1.65):
-				et["alert"] = 2.0
+			var same_tier := absf(GameState.player_y - float(et["y"])) <= 1.35
+			var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir and same_tier
+			if not GameState.hidden_full and not GameState.in_low_tunnel and same_tier and (lit or ed < 1.65):
+				et["alert"] = 2.2
 				et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
 				if float(et["drone_cd"]) <= 0.0:
 					et["drone_cd"] = 3.2
@@ -1272,20 +1457,25 @@ func _update_creatures(dt: float) -> void:
 					GameState.take_damage(4.0, 12.0, "ELDER DRONE")
 					if GameState.callout_cd <= 0.0:
 						GameState.callout_cd = 4.5
-						GameState.field_thought.emit("Douse the headlamp [L]—or slide through the low arch culvert!", 2.4)
+						GameState.field_thought.emit("Douse the headlamp [L], flash [V], or slide through the low arch culvert!", 2.4)
+
 		for fl in actors.flares:
 			if absf(float(et["x"]) - float(fl["x"])) < 5.2 and float(et["retreat"]) <= 0.0:
 				et["retreat"] = 4.0
 				et["dir"] = 1 if float(et["x"]) >= float(fl["x"]) else -1
 				AudioEngine.play_sfx("elder")
-				GameState.float_text_requested.emit(float(et["x"]), 2.6, "REPELLED", Color(0.61, 0.90, 0.93))
-		var enode: Node3D = et["node"]
-		enode.position = Vector3(float(et["x"]), sin(Time.get_ticks_msec() * 0.003) * 0.18, -0.45)
-		(et["glow"] as OmniLight3D).light_energy = 2.4 if float(et["alert"]) > 0.0 else 0.7
+				GameState.float_text_requested.emit(float(et["x"]), float(et["y"]) + 2.4, "REPELLED", Color(0.61, 0.90, 0.93))
+
+		# Emergent Predator-vs-Predator Clash when Elder Thing & Shoggoth cross paths
+		var shog_active := GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 8.0 or GameState.escape_active
+		if shog_active and GameState.elder_clash_cd <= 0.0 and GameState.shoggoth_stun <= 0.0 and absf(float(et["x"]) - GameState.shoggoth_x) < 3.2:
+			trigger_creature_clash()
 
 
 func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
 	var diff := GameState.get_difficulty()
+	var ztype: String = String(cur_zone.get("type", ""))
+	var is_rim := ztype == "rim"
 	var near_stove := GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 3.4
 	if is_sea:
 		GameState.heat = minf(100.0, GameState.heat + 0.9 * dt)
@@ -1294,7 +1484,9 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 	else:
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var heat_mul: float = float(arch.get("heat_mul", 1.0))
-		GameState.heat = maxf(0.0, GameState.heat - (0.35 * heat_mul if in_ruins else 1.2) * float(diff["heat_drain"]) * dt)
+		var outdoor_mul := 1.25 if GameState.is_mutator_active("polar_night") else 1.0
+		var base_drain := 0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul))
+		GameState.heat = maxf(0.0, GameState.heat - base_drain * float(diff["heat_drain"]) * dt)
 		if GameState.heat <= 0.0:
 			GameState.trigger_ending("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.")
 			return
@@ -1334,7 +1526,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			_next_groan = randf_range(8.5, 16.0)
 
 	_next_piping -= dt
-	if _next_piping <= 0.0 and (GameState.chapter == 2 or GameState.player_x > GameState.ZONE_LEN):
+	if _next_piping <= 0.0 and (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN):
 		var variant := "swarm" if (GameState.echo > 65.0 or GameState.escape_active) else ("mimic" if in_ruins else "beckon")
 		AudioEngine.play_tekeli_li(variant, 0.95 if (in_ruins or GameState.escape_active) else 0.6, GameState.shoggoth_x - GameState.player_x)
 		_next_piping = randf_range(4.5, 7.5) if GameState.escape_active else (randf_range(11.0, 19.0) if in_ruins else randf_range(18.0, 28.0))
@@ -1375,7 +1567,8 @@ func _swing_pick() -> void:
 	for i in range(GameState.ice_walls.size() - 1, -1, -1):
 		var w: Dictionary = GameState.ice_walls[i]
 		if absf(float(w["x"]) - hit_x) < 2.2:
-			w["hp"] = float(w["hp"]) - (1.0 if GameState.has_pickaxe else 0.35)
+			var wall_dmg := (2.2 if GameState.pick_tempered else 1.0) if GameState.has_pickaxe else 0.35
+			w["hp"] = float(w["hp"]) - wall_dmg
 			hit = true
 			AudioEngine.play_sfx("hit")
 			actors.spawn_debris(float(w["x"]), 1.6, Color(0.56, 0.82, 0.94), 6)
@@ -1403,6 +1596,21 @@ func _swing_pick() -> void:
 				GameState.echo = maxf(0.0, GameState.echo - 6.0)
 				GameState.float_text_requested.emit(tx, 1.8, "SEVERED", Color(0.87, 0.89, 0.87))
 
+	# Sever vertical Shoggoth CATWALK_LASH pseudopod from an elevated catwalk!
+	if (GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0) and absf(GameState.shoggoth_lash_x - hit_x) < 2.45 and GameState.player_y >= 1.45:
+		var lx := GameState.shoggoth_lash_x
+		var ly := GameState.shoggoth_lash_y
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
+		GameState.shoggoth_lash_cd = 6.5
+		GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.8)
+		GameState.shoggoth_state = "STUNNED"
+		GameState.kills += 1
+		AudioEngine.play_sfx("hit")
+		actors.spawn_debris(lx, ly + 0.4, Color(0.08, 0.04, 0.06), 10)
+		GameState.float_text_requested.emit(lx, ly + 1.1, "LASH SEVERED!", Color(0.95, 0.41, 0.33))
+		hit = true
+
 	for i in range(actors.icicles.size() - 1, -1, -1):
 		var ic: Dictionary = actors.icicles[i]
 		if bool(ic["falling"]) and absf(float(ic["x"]) - hit_x) < 2.0 and float(ic["y"]) < 2.8:
@@ -1413,7 +1621,7 @@ func _swing_pick() -> void:
 			actors.icicles.remove_at(i)
 			hit = true
 
-	if absf(GameState.shoggoth_x - hit_x) < 2.6 and GameState.shoggoth_stun <= 0.0:
+	if absf(GameState.shoggoth_x - hit_x) < 2.6 and GameState.player_y < 1.85 and GameState.shoggoth_stun <= 0.0:
 		var push := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
 		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.5, 2.5, GameState.world_len - 2.5)
 		GameState.shoggoth_flash = 2.0
@@ -1422,11 +1630,11 @@ func _swing_pick() -> void:
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "REPELLED", Color(0.95, 0.41, 0.33))
 		hit = true
 
-	if not actors.elder_node.is_empty() and absf(float(actors.elder_node["x"]) - hit_x) < 2.5 and float(actors.elder_node["retreat"]) <= 0.0:
+	if not actors.elder_node.is_empty() and absf(float(actors.elder_node["x"]) - hit_x) < 2.5 and absf(float(actors.elder_node.get("y", 0.0)) - GameState.player_y) < 1.45 and float(actors.elder_node["retreat"]) <= 0.0:
 		actors.elder_node["retreat"] = 3.2
 		actors.elder_node["dir"] = 1 if float(actors.elder_node["x"]) >= GameState.player_x else -1
 		AudioEngine.play_sfx("elder")
-		GameState.float_text_requested.emit(float(actors.elder_node["x"]), 2.6, "DRIVEN BACK", Color(0.61, 0.90, 0.93))
+		GameState.float_text_requested.emit(float(actors.elder_node["x"]), GameState.player_y + 2.4, "DRIVEN BACK", Color(0.61, 0.90, 0.93))
 		hit = true
 
 	if hit:
@@ -1436,15 +1644,293 @@ func _swing_pick() -> void:
 
 
 func _throw_flare() -> void:
-	if GameState.flares <= 0:
+	var use_thermite := GameState.thermite_flares > 0
+	if not use_thermite and GameState.flares <= 0:
 		GameState.toast_requested.emit("No flares left!", 2.2)
 		return
-	GameState.flares -= 1
+	if use_thermite:
+		GameState.thermite_flares -= 1
+	else:
+		GameState.flares -= 1
 	GameState.throw_timer = 0.3
-	actors.spawn_flare(GameState.player_x + float(GameState.player_dir) * 0.5, GameState.player_dir)
+	actors.spawn_flare(GameState.player_x + float(GameState.player_dir) * 0.5, GameState.player_dir, NAN, NAN, NAN, use_thermite)
 	GameState.shake = maxf(GameState.shake, 0.35)
 	AudioEngine.play_sfx("flare")
 	GameState.emit_echo(GameState.player_x, 12.0, 7.5)
+
+
+func trigger_camera_flash() -> Dictionary:
+	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+		return {"fired": false, "reason": "paused"}
+	if GameState.camera_cd > 0.0:
+		return {"fired": false, "reason": "cooldown"}
+	if GameState.flashbulbs <= 0:
+		GameState.toast_requested.emit("No magnesium flashbulbs left! Craft more at a Workbench.", 2.5)
+		return {"fired": false, "reason": "empty"}
+
+	GameState.flashbulbs -= 1
+	GameState.camera_cd = 1.10
+	GameState.camera_flash_timer = 0.48
+	GameState.shake = maxf(GameState.shake, 0.32)
+	AudioEngine.play_sfx("camera_flash")
+	actors.spawn_camera_flash(GameState.player_x, GameState.player_y, GameState.player_dir)
+	GameState.emit_echo(GameState.player_x, 18.0, 8.6)
+
+	var stunned_shog := false
+	var repelled_elder := false
+	var shog_vis := GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0
+	var dx_shog := GameState.shoggoth_x - GameState.player_x
+	if shog_vis and absf(dx_shog) <= 9.2 and (dx_shog * float(GameState.player_dir) >= -1.8):
+		stunned_shog = true
+		var push := 1.0 if dx_shog >= 0.0 else -1.0
+		GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 2.5 if GameState.escape_active else 3.6)
+		GameState.shoggoth_windup = 0.0
+		GameState.shoggoth_lunging = 0.0
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
+		GameState.shoggoth_state = "STUNNED"
+		GameState.shoggoth_flash = 3.0
+		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.2, 2.5, GameState.world_len - 2.5)
+		AudioEngine.play_tekeli_li("swarm", 0.9, dx_shog)
+		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "FLASH-BLINDED!", Color(0.94, 0.97, 1.0))
+
+	if not actors.elder_node.is_empty():
+		var et := actors.elder_node
+		var dx_et := float(et["x"]) - GameState.player_x
+		if absf(dx_et) <= 9.2 and (dx_et * float(GameState.player_dir) >= -1.8):
+			repelled_elder = true
+			et["retreat"] = maxf(float(et["retreat"]), 4.4)
+			et["dir"] = 1 if dx_et >= 0.0 else -1
+			AudioEngine.play_sfx("elder")
+			GameState.float_text_requested.emit(float(et["x"]), float(et.get("y", 0.0)) + 2.4, "FLASH-REPELLED", Color(0.86, 0.96, 1.0))
+
+	var subj := _identify_photo_subject(shog_vis)
+	var plate_id := ""
+	var new_plate := false
+	if not subj.is_empty():
+		plate_id = String(subj["id"])
+		var p_title := String(subj["title"])
+		var p_motif := String(subj["motif"])
+		var p_caption := String(subj["caption"])
+		var p_gain := float(subj["insight"])
+		new_plate = GameState.record_photo_plate(plate_id, p_title, p_motif, p_caption)
+		if new_plate:
+			GameState.insight = minf(100.0, GameState.insight + p_gain)
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.45, "PLATE EXPOSED! +%d INS" % roundi(p_gain), Color(0.94, 0.97, 1.0))
+			GameState.toast_requested.emit("EXPOSED PLATE: %s (+%d Insight — view in Journal [TAB])" % [p_title, roundi(p_gain)], 3.4)
+		else:
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.35, "PLATE ON FILE", Color(0.75, 0.84, 0.90))
+
+	hud.refresh()
+	return {
+		"fired": true,
+		"stunned_shoggoth": stunned_shog,
+		"repelled_elder": repelled_elder,
+		"plate_id": plate_id,
+		"new_plate": new_plate,
+	}
+
+
+func _identify_photo_subject(shog_vis: bool) -> Dictionary:
+	var dir_f := float(GameState.player_dir)
+	var shog_in_frame := shog_vis and absf(GameState.shoggoth_x - GameState.player_x) <= 9.5 and ((GameState.shoggoth_x - GameState.player_x) * dir_f >= -1.8)
+	var et_in_frame := false
+	if not actors.elder_node.is_empty():
+		var edx := float(actors.elder_node["x"]) - GameState.player_x
+		et_in_frame = absf(edx) <= 9.5 and (edx * dir_f >= -1.8)
+
+	if shog_in_frame and et_in_frame:
+		return {
+			"id": "plate_clash",
+			"title": "THE ANCIENT REBELLION",
+			"motif": "clash",
+			"insight": 20.0,
+			"caption": "Silver-gelatin flash plate capturing a winged Old One clashing mid-vault with a surging mass of crimson-eyed Shoggoth protoplasm.",
+		}
+	if shog_in_frame:
+		return {
+			"id": "plate_shoggoth",
+			"title": "PROTOPLASMIC HORROR",
+			"motif": "shoggoth",
+			"insight": 16.0,
+			"caption": "High-contrast magnesium exposure freezing a fifteen-foot wall of iridescent black slime studded with tracking eyes.",
+		}
+	if et_in_frame:
+		return {
+			"id": "plate_elder",
+			"title": "AWAKENED OLD ONE",
+			"motif": "elder",
+			"insight": 16.0,
+			"caption": "Five membranous wings spread across the cyclopean vault—living proof that Lake's forty-million-year specimens were only dormant.",
+		}
+	if GameState.chapter == 3:
+		for p in GameState.survey_pylons:
+			var pdx := float(p["x"]) - GameState.player_x
+			if absf(pdx) <= 8.5 and (pdx * dir_f >= -2.0):
+				return {
+					"id": "plate_violet_rim",
+					"title": "THE VIOLET MIRAGE",
+					"motif": "rim",
+					"insight": 18.0,
+					"caption": "Beyond the shattered Astral Survey Pylon rise monolithic black pinnacles split by forks of non-Euclidean violet lightning.",
+				}
+
+	var best_h: Dictionary = {}
+	var best_d := 8.2
+	for h in GameState.hotspots:
+		var hdx := float(h["x"]) - GameState.player_x
+		if absf(hdx) < best_d and (hdx * dir_f >= -1.5):
+			var k: String = String(h.get("kind", ""))
+			if k in ["specimen", "mural", "gate", "beacon", "elder_tablet"]:
+				best_d = absf(hdx)
+				best_h = h
+	if not best_h.is_empty():
+		var hk: String = String(best_h["kind"])
+		match hk:
+			"specimen":
+				return {
+					"id": "plate_specimen",
+					"title": "SPECIMEN NO. 4 TARP",
+					"motif": "specimen",
+					"insight": 14.0,
+					"caption": "Radiate crinoid barrel torso resting on glacial ice at Lake's forward excavation site.",
+				}
+			"mural":
+				return {
+					"id": "plate_mural",
+					"title": "CYCLOPEAN STAR-RELIEF",
+					"motif": "mural",
+					"insight": 14.0,
+					"caption": "Raking magnesium flash reveals deep five-pointed bas-reliefs chronicling the rise and fall of the polar metropolis.",
+				}
+			"gate":
+				return {
+					"id": "plate_gate",
+					"title": "FIVE-POINTED BASALT VALVE",
+					"motif": "gate",
+					"insight": 14.0,
+					"caption": "Concentric stone star-rings sealing the abyssal descent beneath the fifty-million-year citadel.",
+				}
+			"beacon":
+				return {
+					"id": "plate_beacon",
+					"title": "SUBTERRANEAN SEA BEACON",
+					"motif": "beacon",
+					"insight": 15.0,
+					"caption": "Bipyramidal phosphorescent crystal obelisk standing watch along the warm sunless ocean.",
+				}
+			"elder_tablet":
+				return {
+					"id": "plate_tablet",
+					"title": "UPPER VAULT STAR-CHART",
+					"motif": "mural",
+					"insight": 15.0,
+					"caption": "Inverted celestial cartography recovered from an elevated five-sided gallery.",
+				}
+
+	if GameState.chapter == 1 and GameState.player_x < 15.5:
+		return {
+			"id": "plate_ski_plane",
+			"title": "WRECKED 1931 SKI-PLANE",
+			"motif": "plane",
+			"insight": 12.0,
+			"caption": "Ice-sheared fuselage at Lake's Camp silhouetted against the distant cyclopean Elder skyline.",
+		}
+	return {}
+
+
+func craft_workbench_item(recipe: String) -> bool:
+	match recipe:
+		"thermite":
+			if GameState.flares < 1 or GameState.flasks < 1 or GameState.thermite_flares >= 4:
+				GameState.toast_requested.emit("Requires 1 Flare + 1 Kerosene Flask (max 4 Thermite).", 2.4)
+				return false
+			GameState.flares -= 1
+			GameState.flasks -= 1
+			GameState.thermite_flares += 1
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+1 THERMITE FLARE [F]", Color(0.68, 0.95, 1.0))
+			hud.refresh()
+			return true
+		"flashbulbs":
+			if GameState.battery < 20.0 or GameState.flashbulbs >= 8:
+				GameState.toast_requested.emit("Requires at least 20% Battery (max 8 Flashbulbs).", 2.4)
+				return false
+			GameState.battery = maxf(5.0, GameState.battery - 15.0)
+			GameState.flashbulbs = mini(8, GameState.flashbulbs + 2)
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+2 FLASHBULBS [V]", Color(0.94, 0.97, 1.0))
+			hud.refresh()
+			return true
+		"charge":
+			if GameState.flares < 1 or GameState.flasks < 1:
+				GameState.toast_requested.emit("Requires 1 Flare + 1 Kerosene Flask.", 2.4)
+				return false
+			GameState.flares -= 1
+			GameState.flasks -= 1
+			GameState.charges += 1
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+1 BLASTING CHARGE [C]", Color(1.0, 0.60, 0.41))
+			hud.refresh()
+			return true
+		"temper_pick":
+			if not GameState.has_pickaxe or GameState.pick_tempered or GameState.flasks < 1:
+				GameState.toast_requested.emit("Requires Ice Pick & 1 Kerosene Flask.", 2.4)
+				return false
+			GameState.flasks -= 1
+			GameState.pick_tempered = true
+			GameState.crafts_completed += 1
+			AudioEngine.play_sfx("workbench_craft")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.35, "ICE PICK TEMPERED! (2X BREACH)", Color(0.95, 0.78, 0.36))
+			hud.refresh()
+			return true
+	return false
+
+
+func _on_workbench_craft(recipe: String, title: String, is_stove: bool) -> void:
+	craft_workbench_item(recipe)
+	_open_workbench_modal(title, is_stove)
+
+
+func _open_workbench_modal(title: String, is_stove: bool) -> void:
+	var pick_status := "TEMPERED (2x breach & wider mantle)" if GameState.pick_tempered else ("Ready to temper" if GameState.has_pickaxe else "Not yet recovered")
+	var intro := "Warm kerosene heat restores core temperature and tops up your headlamp battery. Checkpoint saved.\n\n" if is_stove else "A 1931 Miskatonic field vice, brass blowtorch, and reagent tin allow on-site expedition tinkering.\n\n"
+	var inv := "Stock: %d Flares · %d Thermite · %d Flasks · %d Charges · %d Flashbulbs · %d%% Battery\nIce Pick: %s" % [
+		GameState.flares,
+		GameState.thermite_flares,
+		GameState.flasks,
+		GameState.charges,
+		GameState.flashbulbs,
+		roundi(GameState.battery),
+		pick_status,
+	]
+	var choices: Array = []
+	if GameState.flares >= 1 and GameState.flasks >= 1 and GameState.thermite_flares < 4:
+		choices.append({
+			"label": "Bind Cyan-White Thermite Flare (1 Flare + 1 Flask -> +1 Long-Burn Warming Flare)",
+			"action": _on_workbench_craft.bind("thermite", title, is_stove),
+		})
+	if GameState.battery >= 20.0 and GameState.flashbulbs < 8:
+		choices.append({
+			"label": "Charge Magnesium Flashbulbs (-15% Battery -> +2 Camera Flashbulbs [V])",
+			"action": _on_workbench_craft.bind("flashbulbs", title, is_stove),
+		})
+	if GameState.flares >= 1 and GameState.flasks >= 1:
+		choices.append({
+			"label": "Rig Improvised Blasting Charge (1 Flare + 1 Flask -> +1 Charge [C])",
+			"action": _on_workbench_craft.bind("charge", title, is_stove),
+		})
+	if GameState.has_pickaxe and not GameState.pick_tempered and GameState.flasks >= 1:
+		choices.append({
+			"label": "Temper & Sharpen Ice Pick (1 Flask -> 2x Ice Breach & Wider Mantle Reach)",
+			"action": _on_workbench_craft.bind("temper_pick", title, is_stove),
+		})
+	choices.append({"label": "Step Away from Workbench", "subtle": true, "action": modals.close_log})
+	var tag := "Heat 100% · Battery +40% · Saved" if is_stove else "1931 Field Tinkering"
+	modals.open_log(title, intro + inv, tag, choices)
 
 
 func _use_flask() -> void:
@@ -1511,6 +1997,8 @@ func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 		GameState.shoggoth_stun = 6.5
 		GameState.shoggoth_windup = 0.0
 		GameState.shoggoth_lunging = 0.0
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
 		GameState.shoggoth_state = "STUNNED"
 		GameState.shoggoth_flash = 3.5
 		AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
@@ -1537,7 +2025,13 @@ func interact(h: Dictionary) -> void:
 			AudioEngine.play_sfx("flask")
 			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT · SAVED", Color(0.72, 0.52, 0.24))
 			hud.refresh()
-			modals.open_log("LAKE'S CAMP · STOVE", "Warm kerosene heat restores core temperature and tops up your headlamp battery. Your expedition log is stamped and checkpointed at camp.\n\nKeep flares ready—and slide into darkened alcoves with your headlamp killed if the piping draws close.", "Heat 100% · Battery +40% · Saved", [])
+			_open_workbench_modal("LAKE'S CAMP · STOVE & WORKBENCH", true)
+		"workbench":
+			GameState.heat = minf(100.0, GameState.heat + 18.0)
+			GameState.save_run(String(h.get("label", "Field Workbench")))
+			AudioEngine.play_sfx("brass")
+			hud.refresh()
+			_open_workbench_modal(String(h.get("label", "FIELD WORKBENCH")).to_upper(), false)
 		"flask":
 			if GameState.crates_looted.has(hid):
 				return
@@ -1628,7 +2122,7 @@ func interact(h: Dictionary) -> void:
 			GameState.float_text_requested.emit(float(h["x"]), 2.2, "ICE PICK · +1 CHARGE", Color(0.87, 0.89, 0.87))
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
-			modals.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Hold [F] or [C] to aim and lob flares or blasting charges.", "Ice Pick + Mantle + Charge", [])
+			modals.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Press [V] to fire your 1931 Flash Camera, or hold [F] / [C] to aim throws.", "Ice Pick + Mantle + Charge", [])
 		"specimen":
 			if GameState.has_specimen_notes:
 				modals.open_log("ELDER SPECIMEN", "Already cataloged in your Field Journal.", "", [])
@@ -1678,9 +2172,9 @@ func interact(h: Dictionary) -> void:
 			GameState.float_text_requested.emit(float(h["x"]), 3.0, "BEACON %d/3 LIT" % lit_count, Color(0.61, 0.90, 0.93))
 			if lit_count >= 3:
 				if GameState.insight >= 95.0:
-					modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, the distant western mirage resolves into a range higher than Everest.", "Full Insight Unlocked", [
+					modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, an ancient western stair rises above the cavern toward the Violet Rim.", "Chapter III Unlocked", [
 						{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
-						{"label": "Chart the Western Mirage Beyond the Rim (Beyond the Mountains)", "danger": true, "action": _on_beacon_ending_insight},
+						{"label": "Ascend the Western Stair to the Violet Rim (Chapter III)", "danger": true, "action": _on_ascend_violet_rim},
 					])
 				else:
 					_on_beacon_ending_watch()
@@ -1689,6 +2183,33 @@ func interact(h: Dictionary) -> void:
 				AudioEngine.play_tekeli_li("swarm", 0.9, GameState.shoggoth_x - GameState.player_x)
 				var rem := 3 - lit_count
 				GameState.field_thought.emit("%d beacon%s left—the Shoggoth is surging faster!" % [rem, "" if rem == 1 else "s"], 2.8)
+			hud.refresh()
+		"pylon":
+			var p_idx: int = int(h.get("pylon_idx", -1))
+			if p_idx < 0 or p_idx >= GameState.survey_pylons.size() or bool(GameState.survey_pylons[p_idx]["attuned"]):
+				return
+			GameState.survey_pylons[p_idx]["attuned"] = true
+			GameState.hit_stop = 0.04
+			GameState.insight = minf(100.0, GameState.insight + 10.0)
+			GameState.sanity = minf(100.0, GameState.sanity + 10.0)
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.6)
+			GameState.shoggoth_lash_windup = 0.0
+			GameState.shoggoth_lash_active = 0.0
+			GameState.mirage_flash = 1.0
+			AudioEngine.play_sfx("beacon")
+			AudioEngine.play_sfx("mirage_thunder", -6.0)
+			world_builder.refresh_prop_visuals()
+			var att_count := 0
+			for p in GameState.survey_pylons:
+				if bool(p["attuned"]):
+					att_count += 1
+			GameState.float_text_requested.emit(float(h["x"]), float(h.get("y", 0.0)) + 2.8, "ASTRAL PYLON %d/3" % att_count, Color(0.78, 0.56, 1.0))
+			if att_count >= 3:
+				_on_beacon_ending_insight()
+			else:
+				GameState.shoggoth_flash = 2.6
+				var rem_p := 3 - att_count
+				GameState.field_thought.emit("%d Astral Pylon%s remaining along the shattered sky-bridges!" % [rem_p, "" if rem_p == 1 else "s"], 2.8)
 			hud.refresh()
 		"bulkhead_lever":
 			var bh_idx: int = int(h.get("bulkhead_idx", -1))
@@ -1754,9 +2275,14 @@ func _on_beacon_ending_watch() -> void:
 	GameState.trigger_ending("sea_true", "LIGHT ON THE ABYSS", "All three ancient Elder Beacons flare across the subterranean sea, burning back the surging Shoggoth beneath a canopy of cyan light. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
 
 
+func _on_ascend_violet_rim() -> void:
+	modals.close_log()
+	GameState.enter_violet_rim()
+
+
 func _on_beacon_ending_insight() -> void:
 	modals.close_log()
-	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "Your decoded tablets and anatomical sketches unlock the Elder star-charts. Across the glowing sea rises a forbidden western range no human eye was meant to map. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "From the shattered Violet Summit, all three Astral Survey Pylons lock onto the forbidden western horizon. Through forks of violet lightning towers a cyclopean range older and blacker than Earth itself. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
 
 
 func _on_gate_seal() -> void:

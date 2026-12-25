@@ -115,9 +115,35 @@ func play_sfx(key: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 
 
 func play_footstep(in_ruins: bool, is_sea: bool, sneaking: bool) -> void:
-	var key := "step_sea" if is_sea else ("step_stone" if in_ruins else "step_snow")
+	var surf := "sea" if is_sea else ("basalt" if in_ruins else "snow")
+	play_surface_footstep(surf, sneaking, in_ruins, is_sea)
+
+
+func play_surface_footstep(surface: String, sneaking: bool = false, in_ruins: bool = true, is_sea: bool = false) -> void:
+	var key := "step_stone"
 	var vol := -14.0 if sneaking else -7.5
-	play_sfx(key, vol, randf_range(0.92, 1.08))
+	var pitch := randf_range(0.93, 1.07)
+	match surface:
+		"snow":
+			key = "step_snow"
+			vol = -15.5 if sneaking else -8.5
+		"ice":
+			key = "step_ice"
+			vol = -13.0 if sneaking else -6.5
+			pitch = randf_range(0.98, 1.12)
+		"tar":
+			key = "step_tar"
+			vol = -11.5 if sneaking else -5.8
+			pitch = randf_range(0.86, 1.02)
+		"catwalk":
+			key = "step_catwalk"
+			vol = -13.5 if sneaking else -6.0
+			pitch = randf_range(0.90, 1.03)
+		"sea":
+			key = "step_sea"
+		_:
+			key = "step_sea" if is_sea else ("step_stone" if in_ruins else "step_snow")
+	play_sfx(key, vol, pitch)
 
 
 func play_tekeli_li(variant: String = "mimic", intensity: float = 1.0, dx: float = 0.0) -> void:
@@ -231,7 +257,7 @@ func _synthesize_bank() -> void:
 	_sfx_streams["wind_loop"] = _make_wav(_gen_filtered_noise(2.4, 0.045, 0.42, false), true)
 	_sfx_streams["static_loop"] = _make_wav(_gen_filtered_noise(1.6, 0.48, 0.35, false), true)
 
-	# Footsteps
+	# Diegetic Surface-Material Footsteps (snow, stone, sea, ice, tar, hollow basalt catwalk)
 	_sfx_streams["step_snow"] = _make_wav(_gen_filtered_noise(0.12, 0.34, 0.55, true))
 	var stone := _gen_filtered_noise(0.10, 0.14, 0.45, true)
 	_mix_into(stone, _gen_tone(0.09, 140.0, 65.0, "tri", 0.32))
@@ -239,6 +265,54 @@ func _synthesize_bank() -> void:
 	var sea := _gen_filtered_noise(0.15, 0.22, 0.48, true)
 	_mix_into(sea, _gen_tone(0.11, 110.0, 56.0, "sine", 0.28))
 	_sfx_streams["step_sea"] = _make_wav(sea)
+
+	var ice_st := _gen_filtered_noise(0.10, 0.68, 0.42, true)
+	_mix_into(ice_st, _gen_tone(0.08, 1460.0, 880.0, "tri", 0.26))
+	_sfx_streams["step_ice"] = _make_wav(ice_st)
+
+	var tar_st := _gen_filtered_noise(0.18, 0.09, 0.40, true)
+	_mix_into(tar_st, _gen_tone(0.15, 210.0, 82.0, "sine", 0.42))
+	_mix_into(tar_st, _gen_tone(0.09, 410.0, 140.0, "saw", 0.18), 0.04)
+	_sfx_streams["step_tar"] = _make_wav(tar_st)
+
+	var cw_st := _gen_filtered_noise(0.11, 0.16, 0.36, true)
+	_mix_into(cw_st, _gen_tone(0.14, 102.0, 48.0, "sine", 0.46))
+	_mix_into(cw_st, _gen_tone(0.09, 235.0, 145.0, "tri", 0.24))
+	_sfx_streams["step_catwalk"] = _make_wav(cw_st)
+
+	# 1931 Bellows Flash Camera, Workbench Tinkering, Vertical Catwalk Lash, Elder Flight & Clash
+	var cflash := PackedFloat32Array()
+	cflash.resize(int(0.42 * SAMPLE_RATE))
+	_mix_into(cflash, _gen_tone(0.035, 1950.0, 620.0, "square", 0.32), 0.0)
+	_mix_into(cflash, _gen_filtered_noise(0.34, 0.62, 0.68, true), 0.025)
+	_mix_into(cflash, _gen_tone(0.28, 340.0, 68.0, "sine", 0.48), 0.025)
+	_sfx_streams["camera_flash"] = _make_wav(cflash)
+
+	var craft := PackedFloat32Array()
+	craft.resize(int(0.38 * SAMPLE_RATE))
+	_mix_into(craft, _gen_tone(0.09, 1320.0, 640.0, "tri", 0.38), 0.0)
+	_mix_into(craft, _gen_tone(0.09, 1680.0, 820.0, "tri", 0.36), 0.12)
+	_mix_into(craft, _gen_filtered_noise(0.18, 0.44, 0.28, true), 0.18)
+	_sfx_streams["workbench_craft"] = _make_wav(craft)
+
+	var ewing := _gen_filtered_noise(0.28, 0.06, 0.50, true)
+	_mix_into(ewing, _gen_tone(0.24, 92.0, 52.0, "sine", 0.32))
+	_sfx_streams["elder_wing"] = _make_wav(ewing)
+
+	var clash := PackedFloat32Array()
+	clash.resize(int(0.75 * SAMPLE_RATE))
+	_mix_into(clash, _gen_filtered_noise(0.68, 0.18, 0.62, true), 0.0)
+	_mix_into(clash, _gen_tone(0.62, 620.0, 210.0, "saw", 0.38), 0.02)
+	_mix_into(clash, _gen_tone(0.68, 135.0, 44.0, "tri", 0.52), 0.0)
+	_sfx_streams["clash_roar"] = _make_wav(clash)
+
+	var lwarn := _gen_tone(0.32, 165.0, 510.0, "saw", 0.36)
+	_mix_into(lwarn, _gen_filtered_noise(0.28, 0.26, 0.30, true))
+	_sfx_streams["lash_warn"] = _make_wav(lwarn)
+
+	var mthun := _gen_filtered_noise(1.10, 0.055, 0.56, true)
+	_mix_into(mthun, _gen_tone(0.95, 76.0, 26.0, "sine", 0.48))
+	_sfx_streams["mirage_thunder"] = _make_wav(mthun)
 
 	# Combat, items, UI
 	_sfx_streams["swing"] = _make_wav(_gen_tone(0.13, 330.0, 95.0, "tri", 0.48))
