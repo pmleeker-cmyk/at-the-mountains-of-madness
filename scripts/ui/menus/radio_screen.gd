@@ -241,6 +241,7 @@ func update_radio_signal() -> void:
 	var s_txt := ("ARKHAM: %.1f" % float(GameState.radio_freqs["ship"])) if bool(GameState.radio_used["ship"]) else "ARKHAM: SCAN"
 	var l_txt := ("LAKE: %.1f" % float(GameState.radio_freqs["lake"])) if bool(GameState.radio_used["lake"]) else "LAKE: SCAN"
 	var a_txt := ("ABYSS: %.1f" % float(GameState.radio_freqs["abyss"])) if bool(GameState.radio_used["abyss"]) else "ABYSS: SCAN"
+	_radio_readout.text = GameState.key_text(_radio_readout.text)
 	_radio_bands_lbl.text = "%s  ·  %s  ·  %s  ·  GHOST BANDS: %d/%d" % [s_txt, l_txt, a_txt, GameState.ghost_bands_found(), GameState.GHOST_BANDS.size()]
 
 

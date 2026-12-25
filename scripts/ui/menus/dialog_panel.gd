@@ -88,8 +88,8 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 	GameState.dialogue_open = true
 	_base_log_title = title
 	_log_title.text = title
-	_log_tag.text = tag
-	_log_body.text = body
+	_log_tag.text = GameState.key_text(tag)
+	_log_body.text = GameState.key_text(body)
 	_log_choices = choices
 
 	for c in _log_choices_box.get_children():
@@ -105,7 +105,7 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 			if tier >= 3 and lbl_txt == "Step Back":
 				lbl_txt = "Step Back (don't look)"
 			var b := Button.new()
-			b.text = "[%d] %s" % [idx + 1, lbl_txt]
+			b.text = "[%d] %s" % [idx + 1, GameState.key_text(lbl_txt)]
 			MenuStyle.style_button(b, bool(ch.get("danger", false)))
 			var captured_idx := idx
 			b.pressed.connect(func(): select_log_choice(captured_idx))

@@ -1129,3 +1129,56 @@ func _run_regressions(main: MainGame) -> void:
 	mf.handle_input(key_ev)
 	_assert(not mf.using_controller and main.modals.dialog._log_hint.text.contains("Esc"), "Pressing a key switches the hints back to keyboard wording")
 
+	# R14. In-play prompts follow the device in use
+	GameState.reset_default_keybinds()
+	GameState.set_using_controller(false)
+	_assert(GameState.key_text("[E] Supply Crate · DASH [SPACE]") == "[E] Supply Crate · DASH [SPACE]", "Keyboard prompts are shown exactly as written")
+	GameState.set_using_controller(true)
+	_assert(GameState.key_text("[E] Supply Crate") == "[A] Supply Crate", "Controller: [E] becomes [A]")
+	_assert(GameState.key_text("DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!") == "DASH [B], DROP [LB+B], FLASH [R3], OR PICK [X]!", "Controller: a whole banner is reworded")
+	_assert(GameState.key_text("[S/SHIFT + L] Hide · FLASK [Q] 2 · CHARGE [C] 1 · [W] Jump") == "[LB+Y] Hide · FLASK [LT] 2 · CHARGE [RT] 1 · [D-UP] Jump", "Controller: combined keys and triggers are reworded")
+	_assert(GameState.key_text("[STATIC] [1] STAR [INTEL DECODED] [Lake]") == "[STATIC] [1] STAR [INTEL DECODED] [Lake]", "Bracketed text that is not a key is left alone")
+	GameState.rebind_action_joy_button("interact", JOY_BUTTON_Y, false)
+	_assert(GameState.key_text("[E] Supply Crate") == "[Y] Supply Crate", "Prompts follow a rebound controller button")
+	GameState.reset_default_keybinds()
+
+	# Every bracketed key written anywhere in the game's scripts is one the translator knows
+	var unknown_keys := {}
+	var key_like := RegEx.new()
+	key_like.compile("\\[(?:[A-Z]|TAB|SPACE|SHIFT|ENTER|ESC|CTRL)(?:[ /+]+(?:[A-Z]|TAB|SPACE|SHIFT|ENTER|ESC|CTRL|Enter))*\\]")
+	var menu_only := ["[ESC]", "[A]", "[B]", "[Y]", "[D]"] # menu hints, switched by MenuFocus.hint() instead
+	var script_dirs := ["res://scripts/autoload", "res://scripts/world", "res://scripts/world/gameplay", "res://scripts/ui", "res://scripts/ui/menus", "res://scripts/data"]
+	for dir_path in script_dirs:
+		for file_name in DirAccess.get_files_at(dir_path):
+			if not file_name.ends_with(".gd"):
+				continue
+			for line in FileAccess.get_file_as_string(dir_path + "/" + file_name).split("\n"):
+				if line.strip_edges().begins_with("#") or line.contains("hint("):
+					continue
+				for found in key_like.search_all(line):
+					var tok := found.get_string()
+					if not GameState.KEY_HINT_ACTIONS.has(tok) and not menu_only.has(tok):
+						unknown_keys[tok] = file_name
+	_assert(unknown_keys.is_empty(), "Every key hint in the game's text has a controller equivalent %s" % (str(unknown_keys) if not unknown_keys.is_empty() else ""))
+
+	# On screen: HUD and dialog
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.flasks = 1
+	GameState.charges = 1
+	GameState.set_using_controller(true)
+	main.hud.refresh()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_assert(main.hud._pack_label.text.contains("FLASK [LT]") and main.hud._pack_label.text.contains("CHARGE [RT]") and main.hud._lamp_btn.text.ends_with("[Y]") and main.hud._journal_btn.text.begins_with("[BACK]"), "HUD shows controller buttons when a controller is in use")
+	GameState.toast_requested.emit("Dash [SPACE]!", 1.0)
+	_assert(main.hud._toast_label.text == "Dash [B]!", "Toasts are reworded")
+	main.modals.dialog.open_log("T", "Press [X] to swing the pick.", "+1 FLASK [Q]", [])
+	_assert(main.modals.dialog._log_body.text == "Press [X] to swing the pick." and main.modals.dialog._log_tag.text == "+1 FLASK [LT]", "Dialogs are reworded")
+	main.modals.dialog.close_log()
+	GameState.set_using_controller(false)
+	_assert(main.hud._pack_label.text.contains("FLASK [Q]") and main.hud._lamp_btn.text.ends_with("[L]"), "HUD switches back to keys when the keyboard is used")
+

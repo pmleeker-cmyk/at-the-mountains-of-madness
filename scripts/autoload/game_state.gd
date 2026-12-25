@@ -1,6 +1,7 @@
 extends Node
 
 signal state_changed
+signal input_device_changed
 signal toast_requested(msg: String, duration: float)
 signal field_thought(msg: String, duration: float)
 signal float_text_requested(world_x: float, world_y: float, text: String, color: Color)
@@ -69,6 +70,32 @@ const JOY_BUTTON_NAMES := {
 }
 const JOY_TRIGGER_BASE := 100
 const JOY_TRIGGER_NAMES := {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}
+
+# Keyboard key hints as they are written in the game's text, and the action
+# each stands for. With a controller in use, key_text() swaps each for that
+# action's current controller button, so prompts follow rebinding too.
+const KEY_HINT_ACTIONS := {
+	"[E]": ["interact"],
+	"[E/Enter]": ["interact"],
+	"[X]": ["attack"],
+	"[C]": ["plant_charge"],
+	"[F]": ["throw_flare"],
+	"[Q]": ["use_flask"],
+	"[L]": ["toggle_lamp"],
+	"[V]": ["camera_snap"],
+	"[R]": ["toggle_radio"],
+	"[TAB]": ["toggle_journal"],
+	"[SPACE]": ["dash"],
+	"[W]": ["jump"],
+	"[SHIFT]": ["sneak"],
+	"[S/SHIFT]": ["sneak"],
+	"[S / SHIFT]": ["sneak"],
+	"[S+SPACE]": ["sneak", "dash"],
+	"[S/SHIFT + L]": ["sneak", "toggle_lamp"],
+}
+const KEY_HINT_FIXED := {
+	"[MOUSE / W·A·S·D / R-STICK]": "[RIGHT STICK]",
+}
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "move_left", "label": "Move Left"},
@@ -206,7 +233,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
-		"started", "ended", "chapter_transition_timer",
+		"started", "ended", "chapter_transition_timer", "using_controller",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -254,6 +281,7 @@ var difficulty: String = "standard"
 var outline_scale: float = 1.0
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
+var using_controller: bool = false # which device the player touched last; picks the wording of key hints
 var _default_input_events: Dictionary = {}
 
 # Expedition mutators & daily dispatch
@@ -509,6 +537,41 @@ func find_key_conflict(action: String, physical_kc: Key) -> String:
 			if ev is InputEventKey and _event_keycode(ev as InputEventKey) == physical_kc:
 				return String(item["label"])
 	return ""
+
+
+func set_using_controller(on: bool) -> void:
+	if on == using_controller:
+		return
+	using_controller = on
+	input_device_changed.emit()
+
+
+## The controller button (or trigger) an action is on, e.g. "A" or "RT".
+func pad_label(action: String) -> String:
+	if InputMap.has_action(action):
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton:
+				var idx: int = (ev as InputEventJoypadButton).button_index
+				return String(JOY_BUTTON_NAMES.get(idx, "PAD %d" % idx))
+			if _is_trigger_event(ev):
+				return String(JOY_TRIGGER_NAMES[(ev as InputEventJoypadMotion).axis])
+	return "?"
+
+
+## Text as it should be shown: unchanged for keyboard and mouse, and with every
+## key hint such as [E] swapped for its controller button when a controller is in use.
+func key_text(text: String) -> String:
+	if not using_controller or not text.contains("["):
+		return text
+	for token in KEY_HINT_FIXED.keys():
+		text = text.replace(token, String(KEY_HINT_FIXED[token]))
+	for token in KEY_HINT_ACTIONS.keys():
+		if text.contains(token):
+			var names: Array[String] = []
+			for action in KEY_HINT_ACTIONS[token]:
+				names.append(pad_label(String(action)))
+			text = text.replace(token, "[%s]" % "+".join(names))
+	return text
 
 
 func _is_trigger_event(ev: InputEvent) -> bool:

@@ -30,7 +30,7 @@ func _ready() -> void:
 	GameState.ending_triggered.connect(ending._on_ending_triggered)
 	title.sync_title_controls()
 	focus.setup()
-	focus.device_changed.connect(refresh_hints)
+	GameState.input_device_changed.connect(refresh_hints)
 	refresh_hints()
 
 
