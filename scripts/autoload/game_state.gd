@@ -101,13 +101,6 @@ const HALL_ARCHETYPES := [
 	{"key": "vault", "name": "BASALT VAULT", "tint": Color(0.24, 0.13, 0.16), "icicle_mul": 1.2, "heat_mul": 0.92, "note": "Five-sided masonry... older than the Antarctic ice sheet."},
 ]
 
-const LAKE_LOGS := [
-	"LAKE'S NOTE (1/4): \"The dogs bolted at 3 a.m. Not a wolf sound—more like a five-note flute coming straight out of the basalt.\"",
-	"LAKE'S NOTE (2/4): \"Specimen 4 shows no circulatory failure—its tissues appear freshly thawed after forty million years.\"",
-	"LAKE'S NOTE (3/4): \"Gedney found footprints leading DOWN from the camp tarp. Broad, webbed, and still warm in the slush.\"",
-	"LAKE'S NOTE (4/4): \"If you read this, do NOT unseal the star-door. Flares blind the black things only for seconds.\"",
-]
-
 const SETTINGS_PATH := "user://settings.cfg"
 const ARCHIVE_PATH := "user://archive.json"
 const SAVE_RUN_PATH := "user://save_run.json"
@@ -208,6 +201,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"World layout, rebuilt from the seed and chapter": [
 		"world_len", "ruins_start_x", "gate_x", "stove_x", "zones", "hotspots", "alcoves",
 		"windbreaks", "platforms", "low_tunnels", "radio_freqs", "gate_code",
+		"favoured_log_deck", "seeded_logs",
 		"steam_vents",
 	],
 	"World objects whose saved part is listed in WORLD_SAVE_FLAGS": [
@@ -375,6 +369,8 @@ var crates_looted: Dictionary = {}
 var spotted_caches: Dictionary = {}
 var visited_zones: Dictionary = {}
 var logs_read: int = 0
+var favoured_log_deck: String = "lake" # the author this run's crates favour (see ExpeditionLogs)
+var seeded_logs: Array = [] # this run's notes, in the order crates hand them out
 var journal_notes: Array = []
 
 var gate_code: Array = ["STAR", "EYE", "WING"]
@@ -733,6 +729,10 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 		"abyss": snappedf(102.4 + rng.randf() * 4.8, 0.2),
 	}
 	_place_ghost_bands()
+	# Own random stream, like the ghost bands, so the rest of the world is unaffected
+	var log_deal := ExpeditionLogs.deal(make_rng(seed_code + "|log-deck"))
+	favoured_log_deck = String(log_deal["favoured"])
+	seeded_logs = log_deal["notes"]
 	radio_used = {}
 	for band in radio_freqs.keys():
 		radio_used[band] = false
