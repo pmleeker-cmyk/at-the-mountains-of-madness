@@ -265,10 +265,10 @@ func _tune_ghost_band(band: String, f: float) -> void:
 			static_level = 0.035
 			if first_lock:
 				GameState.upper_caches_marked = true
-				GameState.insight = minf(100.0, GameState.insight + 15.0)
+				GameState.insight = minf(100.0, GameState.insight + 5.0)
 				GameState.sanity = maxf(1.0, GameState.sanity - 5.0)
 				AudioEngine.play_sfx("migo_buzz")
-				payoff = "YUGGOTH RELAY: Upper-Catwalk Caches Marked on Surveyor Strip · +15 Insight · -5 Sanity"
+				payoff = "YUGGOTH RELAY: Upper-Catwalk Caches Marked on Surveyor Strip · +5 Insight · -5 Sanity"
 				GameState.add_journal_note("radio_wilmarth", "mural", "BRATTLEBORO BUZZING RELAY (%.1f kHz)" % f, "1930 Vermont", "A flat buzzing voice imitating Prof. Albert Wilmarth lets slip where caches were left on the elevated galleries.")
 		"devils_reef":
 			head = "[USCG CUTTER · DEVIL'S REEF TRENCH]"
@@ -277,9 +277,9 @@ func _tune_ghost_band(band: String, f: float) -> void:
 			if first_lock:
 				GameState.sonar_bonus_sec = 3.5
 				GameState.sonar_ping_timer = maxf(GameState.sonar_ping_timer, 8.5)
-				GameState.insight = minf(100.0, GameState.insight + 10.0)
+				GameState.insight = minf(100.0, GameState.insight + 5.0)
 				AudioEngine.play_sfx("sonar")
-				payoff = "DEVIL'S REEF HYDROPHONE: Shoggoth Sonar Duration +3.5s · +10 Insight"
+				payoff = "DEVIL'S REEF HYDROPHONE: Shoggoth Sonar Duration +3.5s · +5 Insight"
 				GameState.add_journal_note("radio_devils_reef", "note", "USCG DEVIL'S REEF (%.1f kHz)" % f, "Innsmouth", "Naval depth-charge hydrophones track marine protoplasm migrating south beneath the continental shelf.")
 		"u29":
 			head = "[KAISERLICHE MARINE · U-29 HYDROPHONE]"
@@ -295,9 +295,9 @@ func _tune_ghost_band(band: String, f: float) -> void:
 					unlit[0]["lit"] = true
 				else:
 					GameState.flares = mini(5, GameState.flares + 1)
-				GameState.insight = minf(100.0, GameState.insight + 14.0)
+				GameState.insight = minf(100.0, GameState.insight + 5.0)
 				AudioEngine.play_sfx("morse_ping")
-				payoff = "U-29 CARRIER: %s · +14 Insight" % ("An Elder Beacon Pre-Charged!" if pre_lit else "+1 Flare")
+				payoff = "U-29 CARRIER: %s · +5 Insight" % ("An Elder Beacon Pre-Charged!" if pre_lit else "+1 Flare")
 				GameState.add_journal_note("radio_u29", "mural", "SUBMARINE U-29 · 1917 (%.1f kHz)" % f, "The Temple", "Klt. von Altberg-Ehrenstein's dead 1917 hydrophone still transmits from a glowing seafloor shrine.")
 		"aurora":
 			head = "[GEOMAGNETIC AURORA · CONDENSER STATIC]"
@@ -318,10 +318,10 @@ func _tune_ghost_band(band: String, f: float) -> void:
 			if first_lock:
 				if GameState.gate_code.size() >= 3:
 					GameState.known_glyphs[2] = seal_3
-				GameState.insight = minf(100.0, GameState.insight + 18.0)
+				GameState.insight = minf(100.0, GameState.insight + 5.0)
 				GameState.sanity = maxf(1.0, GameState.sanity - 6.0)
 				AudioEngine.play_sfx("beacon", -2.0, 0.84)
-				payoff = "1935 TEMPORAL DRIFT: Inner Seal III is [ %s ] · +18 Insight · -6 Sanity" % seal_3
+				payoff = "1935 TEMPORAL DRIFT: Inner Seal III is [ %s ] · +5 Insight · -6 Sanity" % seal_3
 				GameState.add_journal_note("radio_yith_1935", "mural", "GREAT SANDY DESERT · 1935 (%.1f kHz)" % f, "Shadow Out of Time", "Your own voice four years older calling to Prof. Peaslee in Australia. Inner Seal III confirmed: [ %s ]." % seal_3)
 	# Keep showing what the band gave for as long as it stays tuned, however often the dial refreshes
 	if payoff != "":
