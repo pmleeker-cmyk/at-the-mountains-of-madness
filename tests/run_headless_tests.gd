@@ -14,6 +14,25 @@ func _assert(cond: bool, msg: String) -> void:
 		printerr("  [FAIL] %s" % msg)
 
 
+const SANDBOX_DIR := "user://test_sandbox"
+
+
+func _wipe_sandbox() -> void:
+	var abs_dir := ProjectSettings.globalize_path(SANDBOX_DIR)
+	if not DirAccess.dir_exists_absolute(abs_dir):
+		return
+	for f in DirAccess.get_files_at(abs_dir):
+		DirAccess.remove_absolute(abs_dir.path_join(f))
+	DirAccess.remove_absolute(abs_dir)
+
+
+func _press(action: String) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	return e
+
+
 func _ready() -> void:
 	call_deferred("_run_all")
 
@@ -31,6 +50,12 @@ func _run_all() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+	# Keep every file the suite writes (settings, archive, run checkpoint) inside a
+	# sandbox folder, so running the tests never touches real saves or progress.
+	_wipe_sandbox()
+	GameState.set_storage_dir(SANDBOX_DIR)
+	_assert(GameState.save_run_path.begins_with(SANDBOX_DIR) and GameState.archive_path.begins_with(SANDBOX_DIR) and GameState.settings_path.begins_with(SANDBOX_DIR), "Test suite writes saves, archive and settings to a sandbox folder, not real progress")
 
 	_assert(GameState != null, "GameState autoload active")
 	_assert(AudioEngine != null, "AudioEngine autoload active")
@@ -603,7 +628,8 @@ func _run_all() -> void:
 	var c_temp := main.craft_workbench_item("temper_pick")
 	_assert(c_therm and GameState.thermite_flares == 1 and c_bulbs and GameState.flashbulbs == 3 and c_chg and GameState.charges == 1 and c_temp and GameState.pick_tempered, "Field Workbench crafts Thermite Flare, recharges Flashbulbs, rigs Blasting Charge, and tempers Ice Pick")
 
-	main._throw_flare()
+	main.begin_aim("flare")
+	main.release_aimed_throw()
 	_assert(GameState.thermite_flares == 0 and main.actors.flares.size() > 0 and bool(main.actors.flares[main.actors.flares.size() - 1].get("thermite", false)), "Throwing flare with Thermite stock launches long-burn cyan-white warming Thermite Flare")
 
 	GameState.ice_walls.append({"x": GameState.player_x + 1.4, "hp": 2.0})
@@ -642,7 +668,117 @@ func _run_all() -> void:
 	GameState.set_outline_scale(1.0)
 	_assert(absf(applied_edge - (0.84 * 1.35)) < 0.02, "Ink Outline Weight accessibility slider scales Sobel noir shader edge_strength cleanly")
 
+	await _run_regressions(main)
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
+	_wipe_sandbox()
 	main.queue_free()
 	await get_tree().process_frame
 	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _run_regressions(main: MainGame) -> void:
+	# R1. Dismissing the all-beacons choice with Esc must not strand the run
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.enter_subterranean_sea()
+	GameState.chapter_transition_timer = 0.0
+	GameState.insight = 100.0
+	var beacon_hs: Array = []
+	for h in GameState.hotspots:
+		if h.get("kind", "") == "beacon":
+			beacon_hs.append(h)
+	for h in beacon_hs:
+		GameState.player_x = float(h["x"])
+		main.interact(h)
+	_assert(GameState.dialogue_open and main.modals.has_choices() and not GameState.ended, "Lighting all 3 beacons at 95%+ Insight offers the Stand Watch / Chapter III choice")
+	main._unhandled_input(_press("ui_cancel"))
+	_assert(not GameState.dialogue_open and not GameState.ended and GameState.chapter == 2, "Esc dismisses the all-beacons choice without ending the run")
+	GameState.player_x = float(beacon_hs[0]["x"])
+	GameState.player_y = 0.0
+	var near_b := GameState.get_nearest_hotspot(2.9)
+	_assert(String(near_b.get("kind", "")) == "beacon", "Lit beacons stay usable once all three are lit")
+	main.interact(near_b)
+	_assert(GameState.dialogue_open and main.modals.has_choices(), "Using a beacon again reopens the dismissed all-beacons choice")
+	main.modals.select_log_choice(1)
+	_assert(GameState.chapter == 3 and not GameState.ended, "Reopened choice still ascends to Chapter III: The Violet Rim")
+	GameState.chapter_transition_timer = 0.0
+	main.modals.hide_chapter_card()
+
+	# R2. Sanity drained to zero by murals & the specimen ends the run
+	GameState.set_mutator("shattered_mind", true)
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.has_pickaxe = true
+	for h in GameState.hotspots.duplicate():
+		if h.get("kind", "") == "mural":
+			main._complete_mural_decode(h)
+			main.modals.close_log()
+	main._on_catalog_specimen(0.0)
+	GameState.player_x = GameState.stove_x
+	_assert(GameState.sanity <= 0.0 and not GameState.ended, "Shattered Mind run reaches 0% Sanity from murals and the specimen")
+	main._process(0.02)
+	_assert(GameState.ended, "Sanity at 0% triggers the madness ending without needing a hit")
+	GameState.set_mutator("shattered_mind", false)
+
+	# R3. Save & quit during the escape chase resumes the chase
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.gate_unlocked = true
+	GameState.player_x = GameState.gate_x - 1.0
+	GameState.start_climax("seal")
+	main.save_and_return_to_title()
+	var chase_resumed := main.resume_saved_expedition()
+	_assert(chase_resumed and GameState.escape_active and GameState.escape_mode == "seal" and GameState.ice_walls.is_empty(), "Save & quit during the collapse chase resumes with the chase still active")
+	GameState.start_climax("open")
+	GameState.gate_open_timer = 6.0
+	main.save_and_return_to_title()
+	main.resume_saved_expedition()
+	_assert(GameState.escape_active and GameState.escape_mode == "open" and absf(GameState.gate_open_timer - 6.0) < 0.01, "Save & quit while the gate unseals resumes the hold-out with its timer")
+
+	# R4. Field workbench warms once, not on every use
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	var bench_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if h.get("kind", "") == "workbench":
+			bench_h = h
+			break
+	GameState.player_x = float(bench_h["x"])
+	GameState.heat = 10.0
+	for _i in range(5):
+		main.interact(bench_h)
+		main.modals.close_log()
+	_assert(absf(GameState.heat - 28.0) < 0.01, "Field workbench gives +18 Heat once, not on every use")
+
+	# R5. Gate requirement matches its text: 2 murals, or the specimen + 1 mural
+	var gate_r: Dictionary = {}
+	for h in GameState.hotspots:
+		if h.get("kind", "") == "gate":
+			gate_r = h
+			break
+	GameState.player_x = GameState.gate_x
+	GameState.has_specimen_notes = true
+	main.interact(gate_r)
+	var opened_specimen_only := GameState.star_lock_open
+	main.modals.close_star_lock()
+	main.modals.close_log()
+	GameState.murals_decoded["mural_1"] = true
+	main.interact(gate_r)
+	_assert(not opened_specimen_only and GameState.star_lock_open, "Star lock needs the specimen + 1 mural (specimen alone is not enough)")
+	main.modals.close_star_lock()
+
+	# R6. Cold ending text fits where Dyer dies
+	GameState.enter_subterranean_sea()
+	_assert(not GameState.cold_ending_body().contains("polar gale"), "Freezing in the Subterranean Sea no longer blames the polar gale")
+
+	# R7. Rebinding keeps secondary keys and reports conflicts
+	GameState.rebind_action_key("move_left", KEY_J, true)
+	var left_lbl := GameState.get_action_binding_label("move_left")
+	_assert(left_lbl.contains("J") and left_lbl.contains("LEFT"), "Rebinding Move Left keeps the arrow key as a secondary binding")
+	_assert(GameState.find_key_conflict("camera_snap", KEY_J) == "Move Left" and GameState.find_key_conflict("move_left", KEY_J) == "", "Key already bound to another action is reported as a conflict")
+	GameState.reset_default_keybinds()

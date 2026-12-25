@@ -91,6 +91,8 @@ func resume_saved_expedition() -> bool:
 	modals.hide_ending()
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_sfx("paper")
+	if GameState.escape_active:
+		GameState.toast_requested.emit("THE HALL IS COLLAPSING — FLEE BACK TO LAKE'S CAMP!" if GameState.escape_mode == "seal" else "FIVE-POINTED GATE UNSEALING — SURVIVE UNTIL IT OPENS!", 4.0)
 	var ch_lbl := "Chapter III" if GameState.chapter == 3 else ("Chapter II" if GameState.chapter == 2 else "Chapter I")
 	GameState.toast_requested.emit("Resumed Seed %s · %s (%d/3 decoded)" % [GameState.seed_code, ch_lbl, GameState.murals_decoded.size()], 3.6)
 	hud.refresh()
@@ -1487,9 +1489,9 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		var outdoor_mul := 1.25 if GameState.is_mutator_active("polar_night") else 1.0
 		var base_drain := 0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul))
 		GameState.heat = maxf(0.0, GameState.heat - base_drain * float(diff["heat_drain"]) * dt)
-		if GameState.heat <= 0.0:
-			GameState.trigger_ending("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.")
-			return
+	# Heat or Sanity at zero ends the run whatever drained it (murals, the specimen, a dash, a gale).
+	if GameState.check_vitals():
+		return
 
 	if GameState.lamp_on and GameState.battery > 0.0:
 		GameState.battery = maxf(0.0, GameState.battery - 0.52 * float(diff["battery_drain"]) * dt)
@@ -1641,22 +1643,6 @@ func _swing_pick() -> void:
 		GameState.hit_stop = 0.038
 		GameState.shake = maxf(GameState.shake, 0.36)
 		GameState.emit_echo(hit_x, 7.0, 4.8)
-
-
-func _throw_flare() -> void:
-	var use_thermite := GameState.thermite_flares > 0
-	if not use_thermite and GameState.flares <= 0:
-		GameState.toast_requested.emit("No flares left!", 2.2)
-		return
-	if use_thermite:
-		GameState.thermite_flares -= 1
-	else:
-		GameState.flares -= 1
-	GameState.throw_timer = 0.3
-	actors.spawn_flare(GameState.player_x + float(GameState.player_dir) * 0.5, GameState.player_dir, NAN, NAN, NAN, use_thermite)
-	GameState.shake = maxf(GameState.shake, 0.35)
-	AudioEngine.play_sfx("flare")
-	GameState.emit_echo(GameState.player_x, 12.0, 7.5)
 
 
 func trigger_camera_flash() -> Dictionary:
@@ -1945,18 +1931,6 @@ func _use_flask() -> void:
 	hud.refresh()
 
 
-func _plant_charge() -> void:
-	if GameState.charges <= 0:
-		GameState.toast_requested.emit("No blasting charges left!", 2.0)
-		return
-	GameState.charges -= 1
-	var cx := GameState.player_x + float(GameState.player_dir) * 0.85
-	actors.spawn_charge(cx)
-	AudioEngine.play_sfx("brass")
-	GameState.float_text_requested.emit(cx, 1.2, "FUSE LIT — CLEAR OUT!", Color(1.0, 0.60, 0.41))
-	hud.refresh()
-
-
 func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 	AudioEngine.play_sfx("explosion")
 	GameState.hit_stop = 0.055
@@ -2027,7 +2001,11 @@ func interact(h: Dictionary) -> void:
 			hud.refresh()
 			_open_workbench_modal("LAKE'S CAMP · STOVE & WORKBENCH", true)
 		"workbench":
-			GameState.heat = minf(100.0, GameState.heat + 18.0)
+			# Each field workbench's blowtorch warms Dyer once; the camp stove is the only unlimited heat.
+			if not GameState.crates_looted.has(hid):
+				GameState.crates_looted[hid] = true
+				GameState.heat = minf(100.0, GameState.heat + 18.0)
+				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+18 HEAT", Color(0.72, 0.52, 0.24))
 			GameState.save_run(String(h.get("label", "Field Workbench")))
 			AudioEngine.play_sfx("brass")
 			hud.refresh()
@@ -2147,7 +2125,8 @@ func interact(h: Dictionary) -> void:
 		"gate":
 			if GameState.escape_active:
 				return
-			if GameState.murals_decoded.size() < 2 and not GameState.has_specimen_notes:
+			var murals_n := GameState.murals_decoded.size()
+			if murals_n < 2 and not (GameState.has_specimen_notes and murals_n >= 1):
 				modals.open_log("FIVE-POINTED GATE", "Decode at least 2 murals (or catalog the Elder Specimen + 1 mural) to understand the star lock.", "", [])
 				return
 			if not GameState.gate_unlocked:
@@ -2156,7 +2135,11 @@ func interact(h: Dictionary) -> void:
 				_open_gate_decision()
 		"beacon":
 			var b_idx: int = int(h["beacon_idx"])
-			if b_idx < 0 or b_idx >= GameState.beacons.size() or bool(GameState.beacons[b_idx]["lit"]):
+			if b_idx < 0 or b_idx >= GameState.beacons.size():
+				return
+			if bool(GameState.beacons[b_idx]["lit"]):
+				if GameState.all_beacons_lit():
+					_open_beacon_decision()
 				return
 			GameState.beacons[b_idx]["lit"] = true
 			GameState.hit_stop = 0.04
@@ -2171,13 +2154,7 @@ func interact(h: Dictionary) -> void:
 					lit_count += 1
 			GameState.float_text_requested.emit(float(h["x"]), 3.0, "BEACON %d/3 LIT" % lit_count, Color(0.61, 0.90, 0.93))
 			if lit_count >= 3:
-				if GameState.insight >= 95.0:
-					modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, an ancient western stair rises above the cavern toward the Violet Rim.", "Chapter III Unlocked", [
-						{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
-						{"label": "Ascend the Western Stair to the Violet Rim (Chapter III)", "danger": true, "action": _on_ascend_violet_rim},
-					])
-				else:
-					_on_beacon_ending_watch()
+				_open_beacon_decision()
 			else:
 				GameState.shoggoth_flash = 2.6
 				AudioEngine.play_tekeli_li("swarm", 0.9, GameState.shoggoth_x - GameState.player_x)
@@ -2268,6 +2245,18 @@ func _on_catalog_specimen(wx: float) -> void:
 	hud.refresh()
 	modals.close_log()
 	GameState.float_text_requested.emit(wx, 2.2, "+25 INS", Color(0.87, 0.89, 0.87))
+
+
+func _open_beacon_decision() -> void:
+	# All three beacons lit. If this choice is dismissed with Esc, using any
+	# beacon again brings it back.
+	if GameState.insight >= 95.0:
+		modals.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, an ancient western stair rises above the cavern toward the Violet Rim.", "Chapter III Unlocked", [
+			{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
+			{"label": "Ascend the Western Stair to the Violet Rim (Chapter III)", "danger": true, "action": _on_ascend_violet_rim},
+		])
+	else:
+		_on_beacon_ending_watch()
 
 
 func _on_beacon_ending_watch() -> void:

@@ -105,6 +105,12 @@ const SETTINGS_PATH := "user://settings.cfg"
 const ARCHIVE_PATH := "user://archive.json"
 const SAVE_RUN_PATH := "user://save_run.json"
 
+# Where settings, the archive and the run checkpoint are stored. The tests point
+# these at a sandbox folder (see set_storage_dir) so they never touch real progress.
+var settings_path: String = SETTINGS_PATH
+var archive_path: String = ARCHIVE_PATH
+var save_run_path: String = SAVE_RUN_PATH
+
 # Persistent settings & accessibility
 var volume: float = 0.8
 var muted: bool = false
@@ -288,6 +294,28 @@ func _ready() -> void:
 	build_expedition(seed_code, difficulty)
 
 
+func set_storage_dir(dir: String) -> void:
+	# Redirect every file this script reads or writes into `dir`, and return
+	# settings and key bindings to their defaults so nothing loaded from the
+	# real settings file carries over.
+	var base := dir.trim_suffix("/")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(base))
+	settings_path = base + "/settings.cfg"
+	archive_path = base + "/archive.json"
+	save_run_path = base + "/save_run.json"
+	volume = 0.8
+	muted = false
+	difficulty = "standard"
+	outline_scale = 1.0
+	for act in _default_input_events.keys():
+		if InputMap.has_action(act):
+			InputMap.action_erase_events(act)
+			for ev in _default_input_events[act]:
+				InputMap.action_add_event(act, (ev as InputEvent).duplicate())
+	custom_keybinds.clear()
+	custom_joybinds.clear()
+
+
 func _snapshot_default_inputs() -> void:
 	if not _default_input_events.is_empty():
 		return
@@ -303,10 +331,18 @@ func _snapshot_default_inputs() -> void:
 func rebind_action_key(action: String, physical_kc: Key, persist: bool = true) -> void:
 	if not InputMap.has_action(action):
 		return
+	# Replace only the primary key. Secondary keys (such as the arrow keys for
+	# movement) and gamepad bindings are kept.
 	var keep: Array[InputEvent] = []
+	var primary_replaced := false
 	for ev in InputMap.action_get_events(action):
-		if not (ev is InputEventKey):
-			keep.append(ev)
+		if ev is InputEventKey:
+			if not primary_replaced:
+				primary_replaced = true
+				continue
+			if _event_keycode(ev as InputEventKey) == physical_kc:
+				continue
+		keep.append(ev)
 	InputMap.action_erase_events(action)
 	var kev := InputEventKey.new()
 	kev.physical_keycode = physical_kc
@@ -317,6 +353,22 @@ func rebind_action_key(action: String, physical_kc: Key, persist: bool = true) -
 	if persist:
 		save_settings()
 		state_changed.emit()
+
+
+static func _event_keycode(kev: InputEventKey) -> Key:
+	return kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+
+
+func find_key_conflict(action: String, physical_kc: Key) -> String:
+	# Label of another rebindable action that already uses this key, or "".
+	for item in REBINDABLE_ACTIONS:
+		var other: String = String(item["action"])
+		if other == action or not InputMap.has_action(other):
+			continue
+		for ev in InputMap.action_get_events(other):
+			if ev is InputEventKey and _event_keycode(ev as InputEventKey) == physical_kc:
+				return String(item["label"])
+	return ""
 
 
 func rebind_action_joy_button(action: String, btn: JoyButton, persist: bool = true) -> void:
@@ -493,7 +545,9 @@ func get_nearest_hotspot(max_dist: float = 2.8) -> Dictionary:
 			continue
 		if kind == "beacon":
 			var b_idx: int = h["beacon_idx"]
-			if b_idx >= 0 and b_idx < beacons.size() and beacons[b_idx]["lit"]:
+			# Once all three are lit the beacons stay usable, so a dismissed
+			# final choice can be reopened instead of stranding the run.
+			if b_idx >= 0 and b_idx < beacons.size() and beacons[b_idx]["lit"] and not all_beacons_lit():
 				continue
 		if kind == "pylon":
 			var p_idx: int = int(h.get("pylon_idx", -1))
@@ -517,6 +571,15 @@ func get_nearest_hotspot(max_dist: float = 2.8) -> Dictionary:
 	return best
 
 
+func all_beacons_lit() -> bool:
+	if beacons.is_empty():
+		return false
+	for b in beacons:
+		if not bool(b["lit"]):
+			return false
+	return true
+
+
 func _shuffle_array(arr: Array, rng: RandomNumberGenerator) -> void:
 	for i in range(arr.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -526,7 +589,7 @@ func _shuffle_array(arr: Array, rng: RandomNumberGenerator) -> void:
 
 
 func build_expedition(raw_seed: String, diff_key: String = "") -> void:
-	if diff_key != "" and DIFFICULTIES.has(diff_key):
+	if diff_key != "" and DIFFICULTIES.has(diff_key) and diff_key != difficulty:
 		difficulty = diff_key
 		save_settings()
 	seed_code = normalize_seed(raw_seed)
@@ -1159,10 +1222,31 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	AudioEngine.play_sfx("damage")
 	float_text_requested.emit(player_x, player_y + 2.2, msg, Color(0.95, 0.41, 0.33))
 	state_changed.emit()
+	check_vitals()
+
+
+func cold_ending_body() -> String:
+	var z := get_current_zone()
+	if chapter == 1 and not bool(z.get("indoor", false)):
+		return "The polar gale drains the last warmth from your limbs before you can reach the stove."
+	if chapter == 2:
+		return "The last warmth leaves your limbs on the black shore. The sunless tide closes over your lamp."
+	if chapter == 3:
+		return "The last warmth leaves your limbs on the shattered rim, beneath forks of violet lightning."
+	return "The last warmth leaves your limbs among the cyclopean basalt halls. The piping draws nearer in the dark."
+
+
+func check_vitals() -> bool:
+	# Ends the run if Heat or Sanity has run out, whatever drained it.
+	if ended or not started:
+		return false
 	if heat <= 0.0:
-		trigger_ending("cold", "FROZEN IN SILENCE", "The polar gale drains the last warmth from your limbs before you can reach the stove.")
-	elif sanity <= 0.0:
+		trigger_ending("cold", "FROZEN IN SILENCE", cold_ending_body())
+		return true
+	if sanity <= 0.0:
 		trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
+		return true
+	return false
 
 
 func start_climax(mode: String) -> void:
@@ -1208,7 +1292,7 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
+	if cfg.load(settings_path) == OK:
 		volume = clampf(float(cfg.get_value("audio", "volume", 0.8)), 0.0, 1.0)
 		muted = bool(cfg.get_value("audio", "muted", false))
 		var d := String(cfg.get_value("game", "difficulty", "standard"))
@@ -1237,22 +1321,22 @@ func save_settings() -> void:
 		cfg.set_value("keybinds", String(act), int(custom_keybinds[act]))
 	for act in custom_joybinds.keys():
 		cfg.set_value("joybinds", String(act), int(custom_joybinds[act]))
-	cfg.save(SETTINGS_PATH)
+	cfg.save(settings_path)
 
 
 func has_saved_run() -> bool:
-	return FileAccess.file_exists(SAVE_RUN_PATH)
+	return FileAccess.file_exists(save_run_path)
 
 
 func clear_saved_run() -> void:
-	if FileAccess.file_exists(SAVE_RUN_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_RUN_PATH))
+	if FileAccess.file_exists(save_run_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_run_path))
 
 
 func get_saved_run_summary() -> Dictionary:
-	if not FileAccess.file_exists(SAVE_RUN_PATH):
+	if not FileAccess.file_exists(save_run_path):
 		return {}
-	var txt := FileAccess.get_file_as_string(SAVE_RUN_PATH)
+	var txt := FileAccess.get_file_as_string(save_run_path)
 	var parsed = JSON.parse_string(txt)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
@@ -1333,6 +1417,10 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"journal_notes": journal_notes,
 		"known_glyphs": known_glyphs,
 		"gate_unlocked": gate_unlocked,
+		"escape_active": escape_active,
+		"escape_mode": escape_mode,
+		"gate_open_timer": gate_open_timer,
+		"gate_opened": gate_opened,
 		"radio_used": radio_used,
 		"kills": kills,
 		"creature_clashes": creature_clashes,
@@ -1347,7 +1435,7 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 		"bh_broken": bh_broken,
 		"elapsed_msec": maxi(0, Time.get_ticks_msec() - run_start_msec),
 	}
-	var f := FileAccess.open(SAVE_RUN_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_run_path, FileAccess.WRITE)
 	if not f:
 		return false
 	f.store_string(JSON.stringify(snap))
@@ -1356,9 +1444,9 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 
 
 func load_saved_run() -> bool:
-	if not FileAccess.file_exists(SAVE_RUN_PATH):
+	if not FileAccess.file_exists(save_run_path):
 		return false
-	var txt := FileAccess.get_file_as_string(SAVE_RUN_PATH)
+	var txt := FileAccess.get_file_as_string(save_run_path)
 	var parsed = JSON.parse_string(txt)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
@@ -1422,6 +1510,12 @@ func load_saved_run() -> bool:
 	if kg.size() >= 3:
 		known_glyphs = [String(kg[0]), String(kg[1]), String(kg[2])]
 	gate_unlocked = bool(d.get("gate_unlocked", false))
+	# A chase in progress resumes as a chase (Chapter I only; later chapters have none).
+	var saved_mode := String(d.get("escape_mode", ""))
+	escape_active = saved_chap == 1 and bool(d.get("escape_active", false)) and saved_mode in ["seal", "open"]
+	escape_mode = saved_mode if escape_active else ""
+	gate_open_timer = maxf(0.0, float(d.get("gate_open_timer", 0.0))) if escape_active else 0.0
+	gate_opened = escape_active and bool(d.get("gate_opened", false))
 	var ru: Dictionary = d.get("radio_used", {})
 	for rk in radio_used.keys():
 		radio_used[rk] = bool(ru.get(rk, false))
@@ -1469,9 +1563,9 @@ func load_saved_run() -> bool:
 
 func load_archive() -> Dictionary:
 	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1, "plates": []}
-	if not FileAccess.file_exists(ARCHIVE_PATH):
+	if not FileAccess.file_exists(archive_path):
 		return fallback
-	var txt := FileAccess.get_file_as_string(ARCHIVE_PATH)
+	var txt := FileAccess.get_file_as_string(archive_path)
 	var parsed = JSON.parse_string(txt)
 	if typeof(parsed) == TYPE_DICTIONARY:
 		return {
@@ -1503,7 +1597,7 @@ func record_photo_plate(plate_id: String, title: String, motif: String, caption:
 			"seed": seed_code,
 		})
 		arch["plates"] = plates
-		var f := FileAccess.open(ARCHIVE_PATH, FileAccess.WRITE)
+		var f := FileAccess.open(archive_path, FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(arch))
 			f.close()
@@ -1529,7 +1623,7 @@ func record_ending(kind: String) -> void:
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
 			arch["best_sec"] = elapsed
-	var f := FileAccess.open(ARCHIVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(archive_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(arch))
 		f.close()
