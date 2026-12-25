@@ -103,6 +103,7 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	ui.radio.toggle_radio(false)
 	ui.rubbing.close_mural_rubbing()
 	ui.star_lock.close_star_lock()
+	ui.puzzle.close_puzzle()
 	ui.dialog.close_log()
 	ui.chapter_card.hide_chapter_card()
 	var stamps := {

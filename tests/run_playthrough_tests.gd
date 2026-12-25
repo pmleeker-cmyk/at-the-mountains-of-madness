@@ -25,6 +25,8 @@ var _pin_sanity := true
 var _gate_choice := 0 # 0 = seal & flee, 1 = unseal & descend
 var _beacon_choice := 0 # 0 = stand watch, 1 = ascend to Chapter III
 var _done: Dictionary = {}
+var _puzzles_met: Dictionary = {} # apparatus puzzles the bot came across, over all runs
+var _puzzles_solved: Dictionary = {}
 var _held: Dictionary = {}
 
 
@@ -114,6 +116,10 @@ func _handle_screens() -> bool:
 		var glyph := String(main.modals.rubbing._rub_hotspot.get("glyph", ""))
 		_tap_number(GameState.SEAL_GLYPHS.find(glyph))
 		return true
+	if GameState.mythos_puzzle_open:
+		_release_all()
+		_solve_puzzle()
+		return true
 	if GameState.star_lock_open:
 		_release_all()
 		for i in range(3):
@@ -139,6 +145,53 @@ func _handle_screens() -> bool:
 		_tap_number(pick)
 		return true
 	return false
+
+
+# Works an apparatus puzzle with the same keys a player has: reads what the
+# screen shows as the goal, then taps left/right/up/down until it matches.
+func _solve_puzzle() -> void:
+	var pz: MythosPuzzleScreen = main.modals.puzzle
+	var kind := pz.active_kind
+	_puzzles_met[kind] = true
+	match kind:
+		"zann_pipe":
+			for i in range(5):
+				_tap_number(i)
+				for _n in range(6):
+					if pz.zann_reeds[i] == pz.zann_target[i]:
+						break
+					_tap("jump" if pz.zann_reeds[i] < pz.zann_target[i] else "sneak")
+		"gilman_sextant":
+			for _n in range(10):
+				if pz.sextant_mirror == pz.sextant_target_m:
+					break
+				_tap("move_right" if pz.sextant_mirror < pz.sextant_target_m else "move_left")
+			for _n in range(10):
+				if pz.sextant_prism == pz.sextant_target_p:
+					break
+				_tap("jump" if pz.sextant_prism < pz.sextant_target_p else "sneak")
+		"yith_scroll":
+			for r in range(3):
+				_tap_number(r)
+				for _n in range(6):
+					if pz.yith_offsets[r] == pz.yith_target[r]:
+						break
+					_tap("move_right")
+		"u29_hydrophone":
+			for _n in range(13):
+				if pz.hydro_bearing == pz.hydro_target:
+					break
+				_tap("move_right")
+			_tap("dash") # Morse ping
+		"geology_assay":
+			_tap("dash") # acid drop
+			_tap_number(pz.assay_target)
+	_tap("interact") # confirm
+	if GameState.mythos_puzzle_open:
+		_assert(false, "Bot could not solve the %s puzzle with the keyboard" % kind)
+		_tap("ui_cancel")
+	else:
+		_puzzles_solved[kind] = true
 
 
 func _ahead(obstacle_x: float, dir: int, reach: float) -> bool:
@@ -343,6 +396,8 @@ func _run_all() -> void:
 	GameState.set_mutator("shattered_mind", false)
 
 	_release_all()
+	for kind in GameState.PUZZLE_KINDS:
+		_assert(_puzzles_solved.has(kind), "Apparatus puzzle '%s' was found on the way and solved with the keyboard" % kind)
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
 	main.queue_free()

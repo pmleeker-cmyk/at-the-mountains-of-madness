@@ -445,6 +445,48 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			light.shadow_enabled = true
 			light.position = Vector3(0.0, 1.0, 0.45)
 			root.add_child(light)
+		"zann_pipe":
+			var ped := _make_prism(0.32, 0.26, 0.72, 5, Color(0.08, 0.10, 0.12), 0.84, 0.2, Color.BLACK, 0.0, _stone_normal_tex)
+			ped.position = Vector3(0.0, 0.36, 0.0)
+			root.add_child(ped)
+			for r_i in range(5):
+				var reed := _make_prism(0.032, 0.028, 0.36 + float(r_i) * 0.07, 5, Color(0.78, 0.60, 0.28), 0.28, 0.90, Color(0.42, 0.90, 0.95), 0.85)
+				reed.position = Vector3(-0.16 + float(r_i) * 0.08, 0.92 + float(r_i) * 0.03, 0.04)
+				root.add_child(reed)
+		"gilman_sextant":
+			var tripod := _make_prism(0.28, 0.08, 0.88, 3, Color(0.24, 0.16, 0.10), 0.82)
+			tripod.position = Vector3(0.0, 0.44, 0.0)
+			root.add_child(tripod)
+			var arc := _make_prism(0.24, 0.24, 0.06, 5, Color(0.78, 0.60, 0.28), 0.30, 0.90, Color(0.72, 0.42, 0.98), 1.4)
+			arc.rotation_degrees.x = 90.0
+			arc.position = Vector3(0.0, 1.02, 0.06)
+			root.add_child(arc)
+		"yith_scroll":
+			var cradle := _make_box(Vector3(0.56, 0.34, 0.36), Color(0.09, 0.11, 0.13), 0.78, 0.25)
+			cradle.position = Vector3(0.0, 0.17, 0.04)
+			root.add_child(cradle)
+			var scroll := _make_prism(0.14, 0.14, 0.52, 7, Color(0.56, 0.64, 0.68), 0.26, 0.88, Color(0.42, 0.92, 0.96), 0.45)
+			scroll.rotation_degrees.z = 90.0
+			scroll.position = Vector3(0.0, 0.44, 0.08)
+			root.add_child(scroll)
+		"u29_hydrophone":
+			var post := _make_prism(0.18, 0.14, 0.92, 8, Color(0.14, 0.16, 0.18), 0.55, 0.82)
+			post.position = Vector3(0.0, 0.46, 0.0)
+			root.add_child(post)
+			var wheel := _make_prism(0.26, 0.26, 0.08, 12, Color(0.76, 0.58, 0.28), 0.30, 0.90, Color(0.38, 0.92, 0.88), 1.2)
+			wheel.rotation_degrees.x = 75.0
+			wheel.position = Vector3(0.0, 1.02, 0.08)
+			root.add_child(wheel)
+		"geology_assay":
+			var bench := _make_box(Vector3(0.76, 0.54, 0.44), Color(0.16, 0.11, 0.08), 0.82, 0.12)
+			bench.position = Vector3(0.0, 0.27, 0.02)
+			root.add_child(bench)
+			var beam := _make_box(Vector3(0.48, 0.04, 0.05), Color(0.82, 0.66, 0.32), 0.28, 0.92, Color(0.92, 0.76, 0.36), 1.1, false)
+			beam.position = Vector3(0.0, 0.78, 0.06)
+			root.add_child(beam)
+			var ore := _make_prism(0.11, 0.03, 0.20, 5, Color(0.78, 0.68, 0.26), 0.28, 0.88, Color(0.54, 0.92, 0.78), 1.8)
+			ore.position = Vector3(0.18, 0.66, 0.08)
+			root.add_child(ore)
 		"crate":
 			var crate := _make_box(Vector3(0.96, 0.68, 0.72), Color(0.24, 0.16, 0.10), 0.88)
 			crate.position = Vector3(0.0, 0.34, 0.0)

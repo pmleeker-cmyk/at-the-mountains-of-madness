@@ -7,7 +7,7 @@ extends RefCounted
 ## and B as "press" and "back". This part supplies the missing pieces:
 ##   - highlights a sensible button whenever a menu opens (controller in use)
 ##   - A presses the highlighted button, B backs out of the open menu
-##   - LB / RB switch journal tabs, Y forces the star lock
+##   - LB / RB switch journal tabs, Y forces the star lock, X is a puzzle's extra action
 ##   - tells the menus which device is in use so their key hints can match
 ##
 ## With keyboard and mouse nothing is highlighted automatically, so those
@@ -45,6 +45,8 @@ func current_screen() -> Dictionary:
 		return {"root": ui.ending.focus_root(), "focus": ui.ending.default_focus(), "closable": false}
 	if ui.title.is_showing():
 		return {"root": ui.title.focus_root(), "focus": ui.title.default_focus(), "closable": false}
+	if GameState.mythos_puzzle_open:
+		return {"root": ui.puzzle.focus_root(), "focus": null, "closable": true}
 	if GameState.star_lock_open:
 		return {"root": ui.star_lock.focus_root(), "focus": null, "closable": true}
 	if GameState.mural_rubbing_open:
@@ -87,6 +89,10 @@ func handle_input(event: InputEvent) -> void:
 		JOY_BUTTON_RIGHT_SHOULDER:
 			if GameState.journal_open:
 				ui.journal.step_tab(1)
+				handled = true
+		JOY_BUTTON_X:
+			if GameState.mythos_puzzle_open:
+				ui.puzzle.trigger_aux_action()
 				handled = true
 		JOY_BUTTON_Y:
 			if GameState.star_lock_open:
