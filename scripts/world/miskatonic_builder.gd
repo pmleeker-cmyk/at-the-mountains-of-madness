@@ -5,11 +5,33 @@ class_name MiskatonicBuilder
 ## walking lane (z <= -1.2) so nothing blocks or intersects Prof. Dyer's path.
 
 
-static func _make_mat(col: Color, rough: float = 0.88, metal: float = 0.08, em_col: Color = Color.BLACK, em_e: float = 0.0) -> StandardMaterial3D:
+static var _wood_normal_tex: ImageTexture = null
+
+
+static func _get_wood_normal() -> ImageTexture:
+	if _wood_normal_tex == null:
+		var n := FastNoiseLite.new()
+		n.seed = 4411
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		n.fractal_octaves = 3
+		n.frequency = 0.04
+		var img := n.get_seamless_image(128, 128)
+		img.bump_map_to_normal_map(1.6)
+		_wood_normal_tex = ImageTexture.create_from_image(img)
+	return _wood_normal_tex
+
+
+static func _make_mat(col: Color, rough: float = 0.88, metal: float = 0.08, em_col: Color = Color.BLACK, em_e: float = 0.0, use_wood_grain: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
 	m.metallic = metal
+	if use_wood_grain:
+		m.normal_enabled = true
+		m.normal_texture = _get_wood_normal()
+		m.normal_scale = 0.45
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(0.4, 1.8, 0.4)
 	if em_e > 0.0:
 		m.emission_enabled = true
 		m.emission = em_col
@@ -29,32 +51,76 @@ static func _box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot_d
 	return mi
 
 
-static func build_professor_study(cx: float) -> Node3D:
+static func _cyl(parent: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 16) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_top
+	cm.bottom_radius = r_bot
+	cm.height = h
+	cm.radial_segments = segs
+	cm.material = mat
+	mi.mesh = cm
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
+static func _sphere(parent: Node3D, rad: float, pos: Vector3, mat: Material, segs: int = 16) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = rad
+	sm.height = rad * 2.0
+	sm.radial_segments = segs
+	sm.rings = 10
+	sm.material = mat
+	mi.mesh = sm
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+static func _torus(parent: Node3D, inner_r: float, outer_r: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = inner_r
+	tm.outer_radius = outer_r
+	tm.rings = 18
+	tm.ring_segments = 10
+	tm.material = mat
+	mi.mesh = tm
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
+static func build_professor_study(_cx: float) -> Node3D:
 	# Handcrafted single-room 1931 Miskatonic History Professor's Study (24.5m wide).
-	# Every decorative piece sits strictly behind z <= -1.65, on the floor (y <= 0.02),
-	# or overhead (y >= 4.2) so the walking lane stays 100% clear.
+	# Centered at world_len * 0.5 (12.25) so every nook aligns 1:1 with its interactive prop.
 	var root := Node3D.new()
 	root.name = "MiskatonicProfessorStudy"
-	root.position = Vector3(cx, 0.0, 0.0)
+	root.position = Vector3(GameState.world_len * 0.5, 0.0, 0.0)
 
-	var m_floor := _make_mat(Color(0.18, 0.12, 0.075), 0.66, 0.10)
-	var m_brick := _make_mat(Color(0.21, 0.11, 0.085), 0.90, 0.04)
-	var m_wood := _make_mat(Color(0.20, 0.115, 0.068), 0.76, 0.08)
-	var m_walnut := _make_mat(Color(0.14, 0.08, 0.048), 0.72, 0.10)
-	var m_trim := _make_mat(Color(0.36, 0.30, 0.23), 0.84, 0.08)
-	var m_iron := _make_mat(Color(0.09, 0.085, 0.08), 0.48, 0.66)
-	var m_brass := _make_mat(Color(0.82, 0.65, 0.31), 0.26, 0.82)
-	var m_rug := _make_mat(Color(0.38, 0.09, 0.10), 0.94, 0.0)
-	var m_rug_navy := _make_mat(Color(0.10, 0.14, 0.22), 0.94, 0.0)
-	var m_rug_gold := _make_mat(Color(0.70, 0.54, 0.24), 0.84, 0.12)
-	var m_velvet := _make_mat(Color(0.32, 0.08, 0.09), 0.92, 0.0)
-	var m_oxblood := _make_mat(Color(0.34, 0.09, 0.08), 0.60, 0.08)
-	var m_parchment := _make_mat(Color(0.78, 0.71, 0.56), 0.88, 0.0)
-	var m_glass := _make_mat(Color(0.15, 0.19, 0.26), 0.22, 0.15, Color(0.36, 0.30, 0.28), 0.65)
-	var m_lamp := _make_mat(Color(1.0, 0.84, 0.48), 0.20, 0.10, Color(1.0, 0.78, 0.36), 2.8)
-	var m_globe := _make_mat(Color(0.24, 0.44, 0.42), 0.42, 0.14)
+	var m_floor := _make_mat(Color(0.20, 0.13, 0.08), 0.52, 0.06, Color.BLACK, 0.0, true)
+	var m_brick := _make_mat(Color(0.24, 0.13, 0.10), 0.88, 0.02, Color.BLACK, 0.0, true)
+	var m_wood := _make_mat(Color(0.22, 0.13, 0.075), 0.62, 0.06, Color.BLACK, 0.0, true)
+	var m_walnut := _make_mat(Color(0.15, 0.088, 0.052), 0.56, 0.08, Color.BLACK, 0.0, true)
+	var m_trim := _make_mat(Color(0.38, 0.32, 0.25), 0.80, 0.06)
+	var m_iron := _make_mat(Color(0.10, 0.095, 0.09), 0.42, 0.70)
+	var m_brass := _make_mat(Color(0.84, 0.67, 0.32), 0.24, 0.86)
+	var m_rug := _make_mat(Color(0.40, 0.10, 0.11), 0.94, 0.0)
+	var m_rug_navy := _make_mat(Color(0.11, 0.15, 0.24), 0.94, 0.0)
+	var m_rug_gold := _make_mat(Color(0.72, 0.56, 0.26), 0.82, 0.14)
+	var m_velvet := _make_mat(Color(0.34, 0.085, 0.095), 0.90, 0.0)
+	var m_oxblood := _make_mat(Color(0.36, 0.10, 0.085), 0.48, 0.08, Color.BLACK, 0.0, true)
+	var m_parchment := _make_mat(Color(0.82, 0.75, 0.60), 0.86, 0.0)
+	var m_glass := _make_mat(Color(0.15, 0.20, 0.28), 0.90, 0.0, Color(0.26, 0.23, 0.22), 0.42)
+	m_glass.metallic_specular = 0.0
+	var m_lamp := _make_mat(Color(1.0, 0.86, 0.56), 0.20, 0.05, Color(1.0, 0.80, 0.42), 2.2)
+	var m_globe := _make_mat(Color(0.22, 0.46, 0.44), 0.38, 0.10, Color.BLACK, 0.0, true)
 
-	# Continuous oak floor & coffered walnut ceiling (room spans local x = -12.25 .. +12.25)
+	# Continuous polished oak floor & coffered walnut ceiling (local x = -12.25 .. +12.25)
 	_box(root, Vector3(25.6, 0.30, 5.6), Vector3(0.0, -0.15, -1.3), m_floor)
 	_box(root, Vector3(25.6, 0.42, 5.6), Vector3(0.0, 5.45, -1.6), m_walnut)
 
@@ -65,29 +131,28 @@ static func build_professor_study(cx: float) -> Node3D:
 	_box(root, Vector3(19.2, 0.016, 0.07), Vector3(0.0, 0.008, -1.10), m_rug_gold)
 	_box(root, Vector3(19.2, 0.016, 0.07), Vector3(0.0, 0.008, 0.60), m_rug_gold)
 
-	# Coffered dark-timber ceiling beams & 3 hanging antique brass chandeliers (y >= 4.2)
+	# Coffered dark-timber ceiling beams & 3 circular brass pendant chandeliers with frosted glass globes
 	for bx_c in [-10.0, -5.0, 0.0, 5.0, 10.0]:
 		_box(root, Vector3(0.32, 0.36, 5.4), Vector3(bx_c, 5.12, -1.5), m_wood)
 	for ch_x in [-7.2, 0.8, 8.2]:
-		_box(root, Vector3(0.05, 0.85, 0.05), Vector3(ch_x, 4.82, -1.05), m_iron)
-		_box(root, Vector3(1.10, 0.09, 0.48), Vector3(ch_x, 4.38, -1.05), m_brass)
-		for gx in [-0.42, 0.0, 0.42]:
-			_box(root, Vector3(0.14, 0.22, 0.14), Vector3(ch_x + gx, 4.50, -1.05), m_lamp)
+		_cyl(root, 0.025, 0.025, 0.90, Vector3(ch_x, 4.82, -1.05), m_iron, Vector3.ZERO, 10)
+		_torus(root, 0.46, 0.52, Vector3(ch_x, 4.38, -1.05), m_brass)
+		for gx in [-0.46, 0.0, 0.46]:
+			_sphere(root, 0.11, Vector3(ch_x + gx, 4.52, -1.05), m_lamp, 14)
 		var cl := OmniLight3D.new()
-		cl.light_color = Color(1.0, 0.78, 0.42)
-		cl.light_energy = 2.1
-		cl.omni_range = 10.5
-		cl.position = Vector3(ch_x, 4.10, -1.2)
+		cl.light_color = Color(1.0, 0.80, 0.48)
+		cl.light_energy = 2.2
+		cl.omni_range = 11.0
+		cl.position = Vector3(ch_x, 4.10, -1.1)
 		root.add_child(cl)
 
-	# Back wall, paneled walnut wainscoting, brass chair rail, and enclosed left/right study walls (z <= -1.4)
+	# Back wall, paneled walnut wainscoting, brass chair rail, and enclosed left/right study walls (z <= -0.35)
 	_box(root, Vector3(25.6, 5.6, 0.45), Vector3(0.0, 2.75, -3.55), m_brick)
 	_box(root, Vector3(25.6, 1.48, 0.16), Vector3(0.0, 0.74, -3.26), m_wood)
 	_box(root, Vector3(25.6, 0.14, 0.24), Vector3(0.0, 1.48, -3.20), m_walnut)
 	_box(root, Vector3(25.6, 0.06, 0.26), Vector3(0.0, 1.56, -3.18), m_brass)
 	for wp in [-10.5, -8.5, -6.5, -4.5, -2.5, -0.5, 1.5, 3.5, 5.5, 7.5, 9.5, 11.2]:
 		_box(root, Vector3(1.55, 0.94, 0.06), Vector3(wp, 0.76, -3.16), m_walnut)
-	# Enclosed study end-walls (kept behind z <= -0.35 so walking lane stays clear)
 	_box(root, Vector3(0.45, 5.6, 3.4), Vector3(-12.1, 2.75, -2.05), m_walnut)
 	_box(root, Vector3(0.45, 5.6, 3.4), Vector3(12.1, 2.75, -2.05), m_walnut)
 
@@ -97,22 +162,22 @@ static func build_professor_study(cx: float) -> Node3D:
 		_box(root, Vector3(0.64, 0.22, 0.58), Vector3(px, 4.95, -3.04), m_trim)
 		_box(root, Vector3(0.56, 0.08, 0.54), Vector3(px, 1.50, -3.06), m_brass)
 
-	# 1. LEFT HEARTH NOOK (local x ~ -8.65, world x = 3.6): Framed Arkham/Antarctic map above hearth + armchair
+	# 1. LEFT HEARTH NOOK (local x ~ -8.65, world x = 3.6): Framed Arkham/Antarctic map + tufted leather armchair
 	_box(root, Vector3(1.85, 1.15, 0.08), Vector3(-8.65, 3.35, -3.14), m_brass)
 	_box(root, Vector3(1.66, 0.96, 0.09), Vector3(-8.65, 3.35, -3.12), m_parchment)
-	# Tufted oxblood leather wingback armchair angled beside the fireplace (world x ~ 5.4, local -6.85)
-	_box(root, Vector3(0.92, 0.44, 0.78), Vector3(-6.85, 0.26, -2.55), m_oxblood, Vector3(0.0, 18.0, 0.0))
-	_box(root, Vector3(0.92, 0.96, 0.22), Vector3(-6.96, 0.76, -2.84), m_oxblood, Vector3(0.0, 18.0, 0.0))
-	_box(root, Vector3(0.18, 0.60, 0.72), Vector3(-7.22, 0.44, -2.44), m_oxblood, Vector3(0.0, 18.0, 0.0))
-	_box(root, Vector3(0.18, 0.60, 0.72), Vector3(-6.48, 0.44, -2.66), m_oxblood, Vector3(0.0, 18.0, 0.0))
+	# Tufted oxblood leather wingback armchair with rounded rolled arms
+	_box(root, Vector3(0.92, 0.36, 0.76), Vector3(-6.85, 0.28, -2.55), m_oxblood, Vector3(0.0, 18.0, 0.0))
+	_box(root, Vector3(0.92, 0.94, 0.22), Vector3(-6.96, 0.78, -2.84), m_oxblood, Vector3(0.0, 18.0, 0.0))
+	_cyl(root, 0.11, 0.11, 0.74, Vector3(-7.24, 0.52, -2.44), m_oxblood, Vector3(90.0, 18.0, 0.0), 12)
+	_cyl(root, 0.11, 0.11, 0.74, Vector3(-6.46, 0.52, -2.66), m_oxblood, Vector3(90.0, 18.0, 0.0), 12)
 
-	# 2. FLOOR-TO-CEILING MAHOGANY LIBRARY WALL & ROLLING LADDER (local x = -3.8 .. -1.4, world x = 8.4 .. 10.8)
+	# 2. FLOOR-TO-CEILING MAHOGANY LIBRARY WALL & ROLLING LADDER (local x = -3.8 .. -1.4)
 	var book_mats: Array[StandardMaterial3D] = [
-		_make_mat(Color(0.46, 0.11, 0.10), 0.82, 0.05),
-		_make_mat(Color(0.12, 0.26, 0.16), 0.84, 0.05),
-		_make_mat(Color(0.13, 0.18, 0.30), 0.84, 0.05),
-		_make_mat(Color(0.58, 0.42, 0.18), 0.76, 0.14),
-		_make_mat(Color(0.32, 0.20, 0.12), 0.85, 0.04),
+		_make_mat(Color(0.46, 0.11, 0.10), 0.80, 0.04),
+		_make_mat(Color(0.12, 0.26, 0.16), 0.82, 0.04),
+		_make_mat(Color(0.13, 0.18, 0.30), 0.82, 0.04),
+		_make_mat(Color(0.58, 0.42, 0.18), 0.74, 0.14),
+		_make_mat(Color(0.32, 0.20, 0.12), 0.84, 0.04),
 	]
 	for bi in range(2):
 		var bx: float = [-3.2, -1.55][bi]
@@ -126,17 +191,18 @@ static func build_professor_study(cx: float) -> Node3D:
 				var bh := 0.34 + float((k + si) % 3) * 0.06
 				_box(root, Vector3(0.22, bh, 0.36), Vector3(bx - 0.52 + float(k) * 0.26, sy + 0.04 + bh * 0.5, -2.72), bmat)
 	# Brass library ladder rail & angled wooden rolling ladder
-	_box(root, Vector3(3.6, 0.05, 0.05), Vector3(-2.35, 4.05, -2.50), m_brass)
+	_cyl(root, 0.025, 0.025, 3.6, Vector3(-2.35, 4.05, -2.50), m_brass, Vector3(0.0, 0.0, 90.0), 10)
 	_box(root, Vector3(0.06, 4.05, 0.06), Vector3(-2.75, 2.02, -2.42), m_wood, Vector3(8.0, 0.0, 0.0))
 	_box(root, Vector3(0.06, 4.05, 0.06), Vector3(-2.15, 2.02, -2.42), m_wood, Vector3(8.0, 0.0, 0.0))
 	for ry in [0.55, 1.15, 1.75, 2.35, 2.95, 3.55]:
 		_box(root, Vector3(0.62, 0.05, 0.06), Vector3(-2.45, ry, -2.38 - ry * 0.03), m_wood)
 
-	# 3. BRASS TERRESTRIAL GLOBE ON TURNED WALNUT STAND (local x = -0.35, world x ~ 11.9)
-	_box(root, Vector3(0.42, 0.08, 0.42), Vector3(-0.35, 0.04, -2.45), m_walnut)
-	_box(root, Vector3(0.10, 0.78, 0.10), Vector3(-0.35, 0.44, -2.45), m_walnut)
-	_box(root, Vector3(0.42, 0.42, 0.42), Vector3(-0.35, 1.06, -2.45), m_globe, Vector3(18.0, 32.0, 12.0))
-	_box(root, Vector3(0.50, 0.05, 0.50), Vector3(-0.35, 1.06, -2.45), m_brass, Vector3(18.0, 0.0, 0.0))
+	# 3. REALISTIC SPHERICAL BRASS TERRESTRIAL GLOBE ON TURNED WALNUT PEDESTAL (local x = -0.35)
+	_cyl(root, 0.20, 0.26, 0.08, Vector3(-0.35, 0.04, -2.45), m_walnut)
+	_cyl(root, 0.045, 0.07, 0.72, Vector3(-0.35, 0.44, -2.45), m_walnut)
+	_sphere(root, 0.26, Vector3(-0.35, 1.06, -2.45), m_globe, 20)
+	_torus(root, 0.27, 0.30, Vector3(-0.35, 1.06, -2.45), m_brass, Vector3(20.0, 0.0, 90.0))
+	_torus(root, 0.28, 0.31, Vector3(-0.35, 1.06, -2.45), m_brass, Vector3(0.0, 0.0, 0.0))
 
 	# 4. GRAND ARCHED GOTHIC BAY WINDOW BEHIND OAK DESK (local x = 1.9, world x ~ 14.15)
 	_box(root, Vector3(3.45, 2.95, 0.10), Vector3(1.9, 3.18, -3.30), m_glass)
@@ -146,36 +212,34 @@ static func build_professor_study(cx: float) -> Node3D:
 		_box(root, Vector3(0.07, 2.95, 0.14), Vector3(mx, 3.18, -3.22), m_iron)
 	for my in [2.65, 3.65]:
 		_box(root, Vector3(3.45, 0.07, 0.14), Vector3(1.9, my, -3.22), m_iron)
-	# Deep burgundy velvet bay-window drapes & brass rod
 	_box(root, Vector3(0.36, 3.12, 0.24), Vector3(0.12, 3.16, -3.12), m_velvet)
 	_box(root, Vector3(0.36, 3.12, 0.24), Vector3(3.68, 3.16, -3.12), m_velvet)
-	_box(root, Vector3(4.05, 0.07, 0.07), Vector3(1.9, 4.72, -3.02), m_brass)
+	_cyl(root, 0.03, 0.03, 4.10, Vector3(1.9, 4.72, -3.02), m_brass, Vector3(0.0, 0.0, 90.0), 10)
 
-	# 5. ANTIQUE GRANDFATHER CLOCK & FRAMED GILT PORTRAIT (local x = 4.65 & -5.6)
+	# 5. ANTIQUE GRANDFATHER CLOCK (ROUND DIAL + PENDULUM) & FRAMED GILT PORTRAIT
 	_box(root, Vector3(0.92, 1.18, 0.08), Vector3(-5.55, 2.95, -3.14), m_brass)
-	_box(root, Vector3(0.76, 1.02, 0.09), Vector3(-5.55, 2.95, -3.12), _make_mat(Color(0.18, 0.14, 0.10), 0.80, 0.05))
-	# Grandfather clock near right bay
-	_box(root, Vector3(0.62, 2.45, 0.42), Vector3(4.65, 1.22, -2.86), m_walnut)
-	_box(root, Vector3(0.42, 0.42, 0.08), Vector3(4.65, 2.08, -2.64), m_parchment)
-	_box(root, Vector3(0.48, 0.48, 0.06), Vector3(4.65, 2.08, -2.66), m_brass)
-	_box(root, Vector3(0.12, 0.55, 0.06), Vector3(4.65, 1.18, -2.64), m_brass)
+	_box(root, Vector3(0.76, 1.02, 0.09), Vector3(-5.55, 2.95, -3.12), _make_mat(Color(0.20, 0.15, 0.11), 0.78, 0.04))
+	_box(root, Vector3(0.62, 2.48, 0.42), Vector3(4.65, 1.24, -2.86), m_walnut)
+	_cyl(root, 0.24, 0.24, 0.05, Vector3(4.65, 2.08, -2.65), m_brass, Vector3(90.0, 0.0, 0.0), 20)
+	_cyl(root, 0.20, 0.20, 0.06, Vector3(4.65, 2.08, -2.64), m_parchment, Vector3(90.0, 0.0, 0.0), 20)
+	_cyl(root, 0.015, 0.015, 0.65, Vector3(4.65, 1.32, -2.64), m_brass, Vector3.ZERO, 8)
+	_cyl(root, 0.09, 0.09, 0.04, Vector3(4.65, 0.98, -2.63), m_brass, Vector3(90.0, 0.0, 0.0), 14)
 
 	# 6. TALL PANELED MAHOGANY STUDY DOOR WITH FANLIGHT TRANSOM (local x = 10.35, world x = 22.6)
 	_box(root, Vector3(1.92, 3.45, 0.22), Vector3(10.35, 1.72, -3.16), m_walnut)
 	_box(root, Vector3(1.56, 2.75, 0.14), Vector3(10.35, 1.38, -3.06), m_wood)
 	_box(root, Vector3(1.26, 0.92, 0.08), Vector3(10.35, 2.02, -2.98), m_walnut)
 	_box(root, Vector3(1.26, 0.82, 0.08), Vector3(10.35, 0.85, -2.98), m_walnut)
-	_box(root, Vector3(0.10, 0.10, 0.14), Vector3(9.78, 1.24, -2.94), m_brass)
-	# Warm fanlight transom window above the study door
+	_sphere(root, 0.06, Vector3(9.78, 1.24, -2.92), m_brass, 12)
 	_box(root, Vector3(1.56, 0.46, 0.10), Vector3(10.35, 3.06, -3.08), m_glass)
 	_box(root, Vector3(1.76, 0.12, 0.20), Vector3(10.35, 3.42, -3.10), m_brass)
 
-	# Warm brass wall sconces framing the hearth, bay window, and study door
+	# Warm brass wall sconces with rounded frosted glass globes
 	for sx in [-10.2, -4.6, 4.1, 9.0]:
-		_box(root, Vector3(0.14, 0.38, 0.20), Vector3(sx, 3.45, -3.02), m_iron)
-		_box(root, Vector3(0.22, 0.26, 0.22), Vector3(sx, 3.70, -2.92), m_lamp)
+		_box(root, Vector3(0.12, 0.36, 0.18), Vector3(sx, 3.45, -3.02), m_iron)
+		_sphere(root, 0.12, Vector3(sx, 3.70, -2.90), m_lamp, 14)
 		var sc := OmniLight3D.new()
-		sc.light_color = Color(1.0, 0.74, 0.36)
+		sc.light_color = Color(1.0, 0.76, 0.40)
 		sc.light_energy = 1.65
 		sc.omni_range = 8.5
 		sc.position = Vector3(sx, 3.55, -2.1)
@@ -417,25 +481,37 @@ static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) 
 			var desk := Node3D.new()
 			desk.name = "Prop_CasebookDesk"
 			desk.position = Vector3(hx, hy, -1.70)
-			var m_wood := _make_mat(Color(0.22, 0.13, 0.08), 0.76, 0.08)
-			var m_brass := _make_mat(Color(0.84, 0.67, 0.32), 0.28, 0.80)
-			var m_emerald := _make_mat(Color(0.14, 0.56, 0.30), 0.20, 0.10, Color(0.22, 0.78, 0.40), 2.1)
+			var m_wood := _make_mat(Color(0.22, 0.13, 0.08), 0.58, 0.06, Color.BLACK, 0.0, true)
+			var m_walnut := _make_mat(Color(0.15, 0.088, 0.052), 0.54, 0.08, Color.BLACK, 0.0, true)
+			var m_brass := _make_mat(Color(0.84, 0.67, 0.32), 0.24, 0.86)
+			var m_emerald := _make_mat(Color(0.12, 0.54, 0.28), 0.18, 0.08, Color(0.20, 0.72, 0.36), 1.65)
 			var m_paper := _make_mat(Color(0.90, 0.85, 0.74), 0.90, 0.0)
-			var m_book1 := _make_mat(Color(0.46, 0.11, 0.10), 0.82, 0.04)
-			var m_book2 := _make_mat(Color(0.14, 0.26, 0.17), 0.82, 0.04)
-			_box(desk, Vector3(1.56, 0.86, 0.74), Vector3(0.0, 0.43, 0.0), m_wood)
-			_box(desk, Vector3(0.46, 0.05, 0.34), Vector3(-0.08, 0.89, 0.05), m_paper)
+			var m_blotter := _make_mat(Color(0.08, 0.18, 0.12), 0.88, 0.0)
+			var m_book1 := _make_mat(Color(0.46, 0.11, 0.10), 0.80, 0.04)
+			var m_book2 := _make_mat(Color(0.14, 0.26, 0.17), 0.80, 0.04)
+			# Carved pedestal oak desk (top slab + left/right drawer pedestals + knee-well)
+			_box(desk, Vector3(1.66, 0.09, 0.78), Vector3(0.0, 0.84, 0.0), m_walnut)
+			_box(desk, Vector3(0.46, 0.80, 0.70), Vector3(-0.54, 0.40, 0.0), m_wood)
+			_box(desk, Vector3(0.46, 0.80, 0.70), Vector3(0.54, 0.40, 0.0), m_wood)
+			_box(desk, Vector3(0.66, 0.66, 0.10), Vector3(0.0, 0.46, -0.26), m_walnut)
+			for dy in [0.22, 0.46, 0.68]:
+				_box(desk, Vector3(0.14, 0.03, 0.04), Vector3(-0.54, dy, 0.36), m_brass)
+				_box(desk, Vector3(0.14, 0.03, 0.04), Vector3(0.54, dy, 0.36), m_brass)
+			# Green leather desk blotter & open Casebook parchment
+			_box(desk, Vector3(0.68, 0.012, 0.44), Vector3(-0.04, 0.89, 0.06), m_blotter)
+			_box(desk, Vector3(0.44, 0.03, 0.30), Vector3(-0.04, 0.91, 0.06), m_paper)
 			# Stacked leather books on left side of desk
-			_box(desk, Vector3(0.28, 0.09, 0.22), Vector3(-0.54, 0.91, -0.04), m_book1)
-			_box(desk, Vector3(0.24, 0.08, 0.20), Vector3(-0.52, 0.99, -0.02), m_book2, Vector3(0.0, 12.0, 0.0))
-			# Iconic emerald-glass banker's lamp on right side of desk
-			_box(desk, Vector3(0.16, 0.22, 0.16), Vector3(0.46, 0.97, -0.05), m_brass)
-			_box(desk, Vector3(0.32, 0.14, 0.20), Vector3(0.46, 1.12, -0.04), m_emerald)
+			_box(desk, Vector3(0.28, 0.08, 0.22), Vector3(-0.56, 0.92, -0.04), m_book1)
+			_box(desk, Vector3(0.24, 0.07, 0.20), Vector3(-0.54, 0.99, -0.02), m_book2, Vector3(0.0, 12.0, 0.0))
+			# Turned brass & rounded emerald-glass banker's lamp
+			_cyl(desk, 0.08, 0.10, 0.04, Vector3(0.52, 0.90, -0.04), m_brass)
+			_cyl(desk, 0.02, 0.025, 0.24, Vector3(0.52, 1.04, -0.04), m_brass)
+			_cyl(desk, 0.085, 0.085, 0.28, Vector3(0.52, 1.18, -0.02), m_emerald, Vector3(0.0, 0.0, 90.0), 14)
 			var dl := OmniLight3D.new()
-			dl.light_color = Color(0.98, 0.82, 0.46)
+			dl.light_color = Color(0.98, 0.82, 0.48)
 			dl.light_energy = 1.65
 			dl.omni_range = 5.4
-			dl.position = Vector3(0.46, 1.35, 0.45)
+			dl.position = Vector3(0.52, 1.38, 0.45)
 			desk.add_child(dl)
 			parent.add_child(desk)
 		elif hk == "lead_antarctica":
@@ -502,18 +578,30 @@ static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) 
 		elif hk == "campus_faculty_hearth":
 			var hearth := Node3D.new()
 			hearth.name = "Prop_FacultyHearth"
-			hearth.position = Vector3(hx, hy, -1.85)
+			hearth.position = Vector3(hx, hy, -1.95)
 			var m_brick := _make_mat(Color(0.28, 0.14, 0.11), 0.90, 0.05)
-			var m_mantel := _make_mat(Color(0.18, 0.11, 0.07), 0.78, 0.08)
-			var m_ember := _make_mat(Color(0.96, 0.48, 0.16), 0.25, 0.0, Color(0.98, 0.56, 0.18), 2.8)
-			_box(hearth, Vector3(2.10, 2.25, 0.65), Vector3(0.0, 1.12, 0.0), m_brick)
-			_box(hearth, Vector3(2.26, 0.16, 0.74), Vector3(0.0, 2.28, 0.04), m_mantel)
-			_box(hearth, Vector3(1.12, 0.78, 0.24), Vector3(0.0, 0.45, 0.24), m_ember)
+			var m_mantel := _make_mat(Color(0.18, 0.11, 0.07), 0.76, 0.08)
+			var m_soot := _make_mat(Color(0.05, 0.04, 0.04), 0.96, 0.0)
+			var m_log := _make_mat(Color(0.16, 0.09, 0.05), 0.92, 0.0)
+			var m_ember := _make_mat(Color(0.86, 0.34, 0.08), 0.45, 0.0, Color(0.94, 0.42, 0.10), 1.35)
+			var m_brass := _make_mat(Color(0.82, 0.65, 0.31), 0.28, 0.80)
+			_box(hearth, Vector3(2.15, 2.25, 0.65), Vector3(0.0, 1.12, 0.0), m_brick)
+			_box(hearth, Vector3(2.32, 0.16, 0.74), Vector3(0.0, 2.28, 0.04), m_mantel)
+			# Turned brass candlesticks on the mantelpiece
+			for cx_c in [-0.78, 0.78]:
+				_cyl(hearth, 0.03, 0.06, 0.24, Vector3(cx_c, 2.48, 0.12), m_brass, Vector3.ZERO, 12)
+				_cyl(hearth, 0.022, 0.022, 0.12, Vector3(cx_c, 2.66, 0.12), _make_mat(Color(0.92, 0.88, 0.78), 0.75, 0.0), Vector3.ZERO, 10)
+			# Dark recessed soot firebox with rounded birch logs & warm glowing embers
+			_box(hearth, Vector3(1.18, 0.86, 0.16), Vector3(0.0, 0.48, 0.26), m_soot)
+			_box(hearth, Vector3(0.86, 0.12, 0.16), Vector3(0.0, 0.17, 0.32), m_ember)
+			_cyl(hearth, 0.065, 0.07, 0.76, Vector3(-0.06, 0.25, 0.34), m_log, Vector3(0.0, 14.0, 78.0), 12)
+			_cyl(hearth, 0.065, 0.07, 0.74, Vector3(0.08, 0.27, 0.34), m_log, Vector3(0.0, -16.0, -76.0), 12)
+			_sphere(hearth, 0.16, Vector3(0.0, 0.36, 0.35), m_ember, 12)
 			var hl := OmniLight3D.new()
-			hl.light_color = Color(0.98, 0.62, 0.28)
-			hl.light_energy = 1.9
-			hl.omni_range = 6.2
-			hl.position = Vector3(0.0, 0.95, 0.65)
+			hl.light_color = Color(0.98, 0.58, 0.22)
+			hl.light_energy = 2.0
+			hl.omni_range = 6.5
+			hl.position = Vector3(0.0, 0.85, 0.75)
 			hearth.add_child(hl)
 			parent.add_child(hearth)
 		elif hk == "campus_noticeboard":
