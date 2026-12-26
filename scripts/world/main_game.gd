@@ -47,7 +47,7 @@ func _on_chapter_entered(ch: int) -> void:
 	AudioEngine.play_sfx("chapter_chord")
 	modals.chapter_card.show_chapter_card()
 	if GameState.started and not GameState.ended:
-		var cp_lbl := "Chapter III: The Violet Rim" if ch == 3 else "Chapter II: Subterranean Sea"
+		var cp_lbl := "Miskatonic Campus" if ch == 0 else ("Chapter IV: Miskatonic Blackout" if ch == 4 else ("Chapter III: The Violet Rim" if ch == 3 else "Chapter II: Subterranean Sea"))
 		GameState.save_run(cp_lbl)
 
 
@@ -60,13 +60,13 @@ func start_expedition() -> void:
 	GameState.started = true
 	GameState.run_start_msec = Time.get_ticks_msec()
 	modals.title.hide_title()
+	modals.ending.hide_ending()
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_tekeli_li("beckon", 0.65, GameState.shoggoth_x - GameState.player_x)
 	var d_lbl: String = GameState.get_difficulty()["label"]
 	var mut_lbls := GameState.get_active_mutator_labels()
 	var mut_suffix := (" · " + " + ".join(mut_lbls)) if not mut_lbls.is_empty() else ""
-	var dispatch_prefix := "DAILY DISPATCH " if GameState.is_daily_dispatch else "Seed "
-	GameState.toast_requested.emit("%s%s (%s%s)" % [dispatch_prefix, GameState.seed_code, d_lbl, mut_suffix], 3.0)
+	GameState.toast_requested.emit("%s (%s%s)" % [GameState.get_world_date_label(), d_lbl, mut_suffix], 3.0)
 	hud.refresh()
 
 
@@ -78,9 +78,33 @@ func start_daily_dispatch() -> void:
 	start_expedition()
 
 
+func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
+	if roll_fresh_world:
+		GameState.is_daily_dispatch = false
+		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.started = true
+	GameState.ended = false
+	GameState.run_start_msec = Time.get_ticks_msec()
+	GameState.enter_miskatonic_campus()
+	hud.refresh()
+
+
+func launch_antarctic_expedition() -> void:
+	modals.dialog.close_log()
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	rebuild_all()
+	start_expedition()
+
+
 func start_miskatonic_university() -> void:
 	modals.title.hide_title()
 	modals.ending.hide_ending()
+	modals.dialog.close_log()
 	hud.set_gameplay_visible(true)
 	GameState.started = true
 	GameState.ended = false
@@ -102,8 +126,7 @@ func resume_saved_expedition() -> bool:
 	AudioEngine.play_sfx("paper")
 	if GameState.escape_active:
 		GameState.toast_requested.emit("THE HALL IS COLLAPSING — FLEE BACK TO LAKE'S CAMP!" if GameState.escape_mode == "seal" else "FIVE-POINTED GATE UNSEALING — SURVIVE UNTIL IT OPENS!", 4.0)
-	var ch_lbl := "Chapter IV · Miskatonic" if GameState.chapter == 4 else ("Chapter III" if GameState.chapter == 3 else ("Chapter II" if GameState.chapter == 2 else "Chapter I"))
-	GameState.toast_requested.emit("Resumed Seed %s · %s (%d/3 decoded)" % [GameState.seed_code, ch_lbl, GameState.murals_decoded.size()], 3.6)
+	GameState.toast_requested.emit("Resumed · %s" % GameState.get_world_date_label(), 3.6)
 	hud.refresh()
 	return true
 

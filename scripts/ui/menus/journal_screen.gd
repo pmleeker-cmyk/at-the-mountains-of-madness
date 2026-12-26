@@ -429,7 +429,7 @@ func _refresh_journal_content() -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	var mut_lbls := GameState.get_active_mutator_labels()
 	var mut_tag := (" · " + " + ".join(mut_lbls)) if not mut_lbls.is_empty() else ""
-	_base_journal_head = "FIELD JOURNAL · SEED %s · %s%s" % [GameState.seed_code, d_lbl, mut_tag]
+	_base_journal_head = "FIELD JOURNAL · %s · %s%s" % [GameState.get_world_date_label(), d_lbl, mut_tag]
 	_journal_head.text = _base_journal_head
 	var stealth_txt := "LOW ARCH" if GameState.in_low_tunnel else ("CONCEALED" if GameState.hidden_full else ("ALCOVE" if GameState.hidden else "EXPOSED"))
 	var lit_b := 0
@@ -441,7 +441,9 @@ func _refresh_journal_content() -> void:
 		if bool(p["attuned"]):
 			att_p += 1
 	var obj := "Murals: %d / 3" % GameState.murals_decoded.size()
-	if GameState.chapter == 4:
+	if GameState.chapter == 0:
+		obj = "Autumn Term · Campus Leads"
+	elif GameState.chapter == 4:
 		obj = "Campus Wards: %d / 3" % lit_b
 	elif GameState.chapter == 3:
 		obj = "Astral Pylons: %d / 3" % att_p
@@ -559,7 +561,7 @@ func _refresh_journal_content() -> void:
 				row.add_child(meta_vb)
 
 				var pt := Label.new()
-				pt.text = "%s   [LOG %s · 1931 GELATIN PLATE]" % [String(pd.get("title", "EXPOSED PLATE")), String(pd.get("seed", GameState.seed_code))]
+				pt.text = "%s   [1931 GELATIN PLATE]" % String(pd.get("title", "EXPOSED PLATE"))
 				pt.add_theme_font_size_override("font_size", 12)
 				pt.add_theme_color_override("font_color", Color(0.92, 0.95, 0.99))
 				meta_vb.add_child(pt)

@@ -1008,7 +1008,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	# Living Shoggoth: protoplasmic breathing, tracking crimson eye-clusters, & reaching pseudopod pivots
 	var lashing := GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0
-	var show_shog := (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0 or lashing)
+	var show_shog := GameState.chapter != 0 and (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0 or lashing)
 	shoggoth_root.visible = show_shog
 	shoggoth_root.position = Vector3(GameState.shoggoth_x, 0.0, 0.05)
 	if GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0:

@@ -95,6 +95,66 @@ func interact(h: Dictionary) -> void:
 	match kind:
 		"museum_cabinet":
 			_open_museum_curio_cabinet()
+		"casebook_desk":
+			GameState.save_run("History Office Desk")
+			AudioEngine.play_sfx("paper")
+			GameState.float_text_requested.emit(float(h["x"]), 2.1, "CASEBOOK SAVED", Color(0.86, 0.75, 0.54))
+			_open_autumn_casebook("HISTORY OFFICE · AUTUMN TERM CASEBOOK", "Your oak desk is stacked with Arkham correspondence, a fresh wireless relay from Ross Island, and a Special Collections accession slip stamped URGENT.\n\nChoose a lead to pursue, or keep walking Miskatonic Campus.")
+		"lead_antarctica":
+			AudioEngine.play_sfx("paper")
+			modals.dialog.open_log(
+				"PROF. LAKE'S ANTARCTIC TELEGRAM",
+				"\"FOUND FOURTEEN BARREL-SHAPED SPECIMENS IN SUB-GLACIAL LIMESTONE — FIVE-POINTED SYMMETRY — SURGICAL DISSECTION IN PROGRESS — WIND RISING — SEND RELIEF PARTY AT ONCE. — LAKE\"\n\nThe wireless fell silent four hours ago. The university's brig S.S. Arkham is steaming at the wharf.",
+				"Antarctic Relief Lead",
+				[
+					{"label": "Board S.S. Arkham for Ross Island (Begin Antarctica Expedition)", "action": _on_depart_antarctica},
+					{"label": "Return to Campus", "subtle": true, "action": modals.dialog.close_log},
+				]
+			)
+		"lead_arkham_blackout":
+			AudioEngine.play_sfx("brass")
+			modals.dialog.open_log(
+				"HUMMING ANTARCTIC CRATE · SPECIAL COLLECTIONS",
+				"A banded pine crate from the Ross Island advance shipment vibrates with a low 38 Hz thrum. Frost crystals bloom along its brass hasp even in the warm October air.\n\nUnlatching it now may trip the campus breakers and wake whatever sleeps inside.",
+				"Arkham Crisis Lead",
+				[
+					{"label": "Unlatch the Crate (Trigger Arkham Blackout · Chapter IV)", "danger": true, "action": _on_depart_arkham_blackout},
+					{"label": "Leave it Sealed for Now", "subtle": true, "action": modals.dialog.close_log},
+				]
+			)
+		"campus_lore_orne":
+			AudioEngine.play_sfx("paper")
+			GameState.add_journal_note(
+				"campus_orne_folio",
+				"log",
+				"DR. ARMITAGE'S RESTRICTED FOLIO",
+				"Orne Library",
+				"Dr. Henry Armitage left a penciled slip inside the Pnakotic Manuscripts: 'Should you sail south with Dyer's relief team, carry spare kerosene and watch for five-pointed masonry older than any human dynasty.'"
+			)
+			modals.dialog.open_log(
+				"DR. ARMITAGE'S RESTRICTED FOLIO",
+				"Dr. Henry Armitage has left an annotated folio open on the reading lectern:\n\n\"My dear colleague — the sketches wired from Ross Island match fragments in our locked cage. Pack warm, trust your headlamp, and check the Museum Curio Cabinet before you depart.\"",
+				"Logged in Field Journal",
+				[]
+			)
+		"campus_lore_wilmarth":
+			AudioEngine.play_sfx("paper")
+			GameState.add_journal_note(
+				"campus_wilmarth_letters",
+				"log",
+				"PROF. WILMARTH'S FOLKLORE LETTERS",
+				"Orne Gallery",
+				"Prof. Albert Wilmarth's Vermont clippings compare five-voiced buzzing recordings from the hills to the eerie 'Tekeli-li' echoes reported on southern shortwave frequencies."
+			)
+			modals.dialog.open_log(
+				"PROF. WILMARTH'S FOLKLORE LETTERS",
+				"Stacked on the upper cast-iron gallery are Prof. Wilmarth's letters from Brattleboro:\n\n\"Listen carefully to the shortwave dial when you are out in the field. Not every voice on the airwaves belongs to our expedition.\"",
+				"Logged in Field Journal",
+				[]
+			)
+		"campus_gate":
+			AudioEngine.play_sfx("brass")
+			_open_autumn_casebook("MISKATONIC CAMPUS GATE · DEPARTURE", "Autumn rain sheen covers the cobblestones beyond the wrought-iron arch. A cab waits at the curb for the Arkham docks, while behind you Special Collections hums in the dusk.")
 		"witch_fold":
 			var tx: float = float(h.get("target_x", GameState.player_x))
 			var ty: float = float(h.get("target_y", 0.0))
@@ -395,14 +455,37 @@ func _open_beacon_decision() -> void:
 		_on_beacon_ending_watch()
 
 
+func _open_autumn_casebook(title: String, body: String) -> void:
+	modals.dialog.open_log(
+		title,
+		body,
+		"Autumn Term · October 1931",
+		[
+			{"label": "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I)", "action": _on_depart_antarctica},
+			{"label": "Investigate the Humming Crate — Arkham Blackout (Ch. IV)", "danger": true, "action": _on_depart_arkham_blackout},
+			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
+		]
+	)
+
+
+func _on_depart_antarctica() -> void:
+	modals.dialog.close_log()
+	game.launch_antarctic_expedition()
+
+
+func _on_depart_arkham_blackout() -> void:
+	modals.dialog.close_log()
+	game.start_miskatonic_university()
+
+
 func _on_miskatonic_guardian_ending() -> void:
 	modals.dialog.close_log()
-	GameState.trigger_ending("miskatonic_guardian", "GUARDIANS OF MISKATONIC", "Across Orne Memorial Library, the Physics Wing, and the ancient Six-Thousand-Step Catacombs, three Elder-Miskatonic wards hold back the polar breach. With Armitage and Wilmarth at your side in rain-lashed Arkham, Miskatonic University stands unbroken. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+	GameState.trigger_ending("miskatonic_guardian", "GUARDIANS OF MISKATONIC", "Across Orne Memorial Library, the Physics Wing, and the ancient Six-Thousand-Step Catacombs, three Elder-Miskatonic wards hold back the polar breach. With Armitage and Wilmarth at your side in rain-lashed Arkham, Miskatonic University stands unbroken — %d severed, %d%% Insight." % [GameState.kills, roundi(GameState.insight)])
 
 
 func _on_beacon_ending_watch() -> void:
 	modals.dialog.close_log()
-	GameState.trigger_ending("sea_true", "LIGHT ON THE ABYSS", "All three ancient Elder Beacons flare across the subterranean sea, burning back the surging Shoggoth beneath a canopy of cyan light. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+	GameState.trigger_ending("sea_true", "LIGHT ON THE ABYSS", "All three ancient Elder Beacons flare across the subterranean sea, burning back the surging Shoggoth beneath a canopy of cyan light — %d severed, %d%% Insight." % [GameState.kills, roundi(GameState.insight)])
 
 
 func _on_ascend_violet_rim() -> void:
@@ -412,7 +495,7 @@ func _on_ascend_violet_rim() -> void:
 
 func _on_beacon_ending_insight() -> void:
 	modals.dialog.close_log()
-	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "From the shattered Violet Summit, all three Astral Survey Pylons lock onto the forbidden western horizon. Through forks of violet lightning towers a cyclopean range older and blacker than Earth itself. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
+	GameState.trigger_ending("insight", "BEYOND THE MOUNTAINS", "From the shattered Violet Summit, all three Astral Survey Pylons lock onto the forbidden western horizon. Through forks of violet lightning towers a cyclopean range older and blacker than Earth itself — %d severed, %d%% Insight." % [GameState.kills, roundi(GameState.insight)])
 
 
 func _on_gate_seal() -> void:

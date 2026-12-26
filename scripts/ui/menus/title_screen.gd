@@ -1,15 +1,13 @@
 class_name TitleScreen
 extends RefCounted
-## The title screen: seed entry, daily dispatch, difficulty, mutators, resume and begin.
+## The title screen: History Professor framing, term options, resume and begin.
 ##
 ## One of the menu parts owned by ModalsUI (scripts/ui/modals_ui.gd).
 
 var ui: ModalsUI
 var _title_overlay: ColorRect
-var _seed_input: LineEdit
 var _start_btn: Button
 var _legend: Label
-var _btn_daily: Button
 var _btn_std: Button
 var _btn_hard: Button
 var _btn_resume: Button
@@ -40,7 +38,7 @@ func _build_title() -> void:
 	center.add_child(vbox)
 
 	var eye := Label.new()
-	eye.text = "MISKATONIC UNIVERSITY ANTARCTIC EXPEDITION · 1931"
+	eye.text = "MISKATONIC UNIVERSITY · ARKHAM · OCTOBER 1931"
 	eye.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eye.add_theme_font_size_override("font_size", 11)
 	eye.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
@@ -54,14 +52,14 @@ func _build_title() -> void:
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Lake's party went quiet beyond the mountains. Follow them into the ruins under the ice, learn what they found, and get out warm and sane."
+	sub.text = "You are a young Professor of History at Miskatonic University. Walk the rain-lashed campus, follow urgent dispatches from Antarctica and Special Collections, and return with your mind intact."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", Color(0.88, 0.85, 0.78, 0.92))
 	vbox.add_child(sub)
 
-	# Seed, difficulty and mutators are tucked away until asked for
+	# Difficulty and mutators are tucked away until asked for; randomness runs quietly under the hood
 	_options_btn = Button.new()
 	_options_btn.add_theme_font_size_override("font_size", 11)
 	MenuStyle.style_button(_options_btn)
@@ -78,51 +76,6 @@ func _build_title() -> void:
 	_options_box.visible = false
 	vbox.add_child(_options_box)
 
-	var seed_row := HBoxContainer.new()
-	seed_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	seed_row.add_theme_constant_override("separation", 8)
-	_options_box.add_child(seed_row)
-
-	var seed_lbl := Label.new()
-	seed_lbl.text = "WORLD SEED:"
-	seed_lbl.add_theme_font_size_override("font_size", 12)
-	seed_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	seed_row.add_child(seed_lbl)
-
-	_seed_input = LineEdit.new()
-	_seed_input.custom_minimum_size = Vector2(118, 30)
-	_seed_input.max_length = 12
-	_seed_input.text_submitted.connect(func(txt: String):
-		GameState.is_daily_dispatch = false
-		GameState.build_expedition(txt, GameState.difficulty)
-		if ui._main_game():
-			ui._main_game().rebuild_all()
-			ui._main_game().start_expedition()
-	)
-	seed_row.add_child(_seed_input)
-
-	var reroll := Button.new()
-	reroll.text = "ROLL SEED"
-	MenuStyle.style_button(reroll)
-	reroll.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		GameState.is_daily_dispatch = false
-		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
-		if ui._main_game():
-			ui._main_game().rebuild_all()
-	)
-	seed_row.add_child(reroll)
-
-	_btn_daily = Button.new()
-	_btn_daily.text = "DAILY DISPATCH (%s)" % GameState.daily_seed_code()
-	MenuStyle.style_button(_btn_daily, false, true)
-	_btn_daily.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		if ui._main_game():
-			ui._main_game().start_daily_dispatch()
-	)
-	seed_row.add_child(_btn_daily)
-
 	var diff_row := HBoxContainer.new()
 	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	diff_row.add_theme_constant_override("separation", 10)
@@ -133,7 +86,7 @@ func _build_title() -> void:
 	MenuStyle.style_button(_btn_std)
 	_btn_std.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		GameState.build_expedition(_seed_input.text, "standard")
+		GameState.build_expedition(GameState.seed_code, "standard")
 		if ui._main_game():
 			ui._main_game().rebuild_all()
 	)
@@ -144,7 +97,7 @@ func _build_title() -> void:
 	MenuStyle.style_button(_btn_hard, true)
 	_btn_hard.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		GameState.build_expedition(_seed_input.text, "hard")
+		GameState.build_expedition(GameState.seed_code, "hard")
 		if ui._main_game():
 			ui._main_game().rebuild_all()
 	)
@@ -173,7 +126,7 @@ func _build_title() -> void:
 		mb.pressed.connect(func():
 			AudioEngine.play_sfx("brass")
 			GameState.toggle_mutator(captured_key)
-			GameState.build_expedition(_seed_input.text, GameState.difficulty)
+			GameState.build_expedition(GameState.seed_code, GameState.difficulty)
 			if ui._main_game():
 				ui._main_game().rebuild_all()
 		)
@@ -191,13 +144,10 @@ func _build_title() -> void:
 	_options_box.add_child(camp_row)
 
 	var btn_mu := Button.new()
-	btn_mu.text = "ENTER MISKATONIC UNIVERSITY (CH. IV · ARKHAM 1931)"
+	btn_mu.text = "JUMP TO ARKHAM BLACKOUT (CH. IV)"
 	MenuStyle.style_button(btn_mu, false, true)
 	btn_mu.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		var typed := GameState.normalize_seed(_seed_input.text)
-		if typed != GameState.seed_code:
-			GameState.build_expedition(typed, GameState.difficulty)
 		if ui._main_game():
 			ui._main_game().start_miskatonic_university()
 	)
@@ -210,7 +160,7 @@ func _build_title() -> void:
 	vbox.add_child(start_wrap)
 
 	_btn_resume = Button.new()
-	_btn_resume.text = "  RESUME EXPEDITION  "
+	_btn_resume.text = "  RESUME JOURNEY  "
 	_btn_resume.add_theme_font_size_override("font_size", 15)
 	_btn_resume.add_theme_stylebox_override("normal", MenuStyle.btn_style(Color(0.08, 0.14, 0.16, 0.96), MenuStyle.COL_CYAN))
 	_btn_resume.add_theme_stylebox_override("hover", MenuStyle.btn_style(MenuStyle.COL_CYAN, MenuStyle.COL_SNOW))
@@ -227,19 +177,14 @@ func _build_title() -> void:
 	start_wrap.add_child(_btn_resume)
 
 	var start_btn := Button.new()
-	start_btn.text = "  BEGIN DESCENT  "
+	start_btn.text = "  BEGIN AUTUMN TERM  "
 	start_btn.add_theme_font_size_override("font_size", 16)
 	MenuStyle.style_button(start_btn)
 	start_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		GameState.is_daily_dispatch = false
-		var typed := GameState.normalize_seed(_seed_input.text)
-		if typed != GameState.seed_code:
-			GameState.build_expedition(typed, GameState.difficulty)
-			if ui._main_game():
-				ui._main_game().rebuild_all()
 		if ui._main_game():
-			ui._main_game().start_expedition()
+			ui._main_game().start_miskatonic_campus(true)
 	)
 	start_wrap.add_child(start_btn)
 	_start_btn = start_btn
@@ -273,10 +218,6 @@ func default_focus() -> Control:
 
 
 func sync_title_controls() -> void:
-	if _seed_input:
-		_seed_input.text = GameState.seed_code
-	if _btn_daily:
-		_btn_daily.text = "DAILY DISPATCH (%s)" % GameState.daily_seed_code()
 	if _btn_std and _btn_hard:
 		_btn_std.modulate = Color.WHITE if GameState.difficulty == "standard" else Color(0.65, 0.65, 0.65)
 		_btn_hard.modulate = Color.WHITE if GameState.difficulty == "hard" else Color(0.65, 0.65, 0.65)
@@ -297,7 +238,7 @@ func sync_title_controls() -> void:
 		var extra_n := GameState.get_active_mutator_labels().size()
 		if extra_n > 0:
 			extra = " · %d harder rule%s" % [extra_n, "" if extra_n == 1 else "s"]
-		_options_btn.text = "  %s EXPEDITION OPTIONS · Seed %s · %s%s  " % ["▲" if _options_box.visible else "▼", GameState.seed_code, d_name, extra]
+		_options_btn.text = "  %s TERM OPTIONS · %s%s  " % ["▲" if _options_box.visible else "▼", d_name, extra]
 	if _mutator_hint_lbl:
 		if active_descs.is_empty():
 			_mutator_hint_lbl.text = "Polar Night (0% daylight) · Shattered Mind (35% San) · Resonant Halls (+45% Echo)"
@@ -309,13 +250,17 @@ func sync_title_controls() -> void:
 		var sum := GameState.get_saved_run_summary()
 		if not sum.is_empty():
 			var ch := int(sum["chapter"])
-			var ch_rom := "III" if ch == 3 else ("II" if ch == 2 else "I")
+			var loc_lbl := GameState.get_chapter_location_label(ch).to_upper()
 			var prog := "MURALS %d/3" % int(sum["murals"])
-			if ch == 3:
+			if ch == 0:
+				prog = "AUTUMN TERM"
+			elif ch == 4:
+				prog = "WARDS %d/3" % int(sum["beacons"])
+			elif ch == 3:
 				prog = "PYLONS %d/3" % int(sum.get("pylons", 0))
 			elif ch == 2:
 				prog = "BEACONS %d/3" % int(sum["beacons"])
-			_btn_resume.text = "  RESUME %s · CH %s (%s)  " % [String(sum["seed_code"]), ch_rom, prog]
+			_btn_resume.text = "  RESUME · %s (%s)  " % [loc_lbl, prog]
 			_btn_resume.visible = true
 		else:
 			_btn_resume.visible = false

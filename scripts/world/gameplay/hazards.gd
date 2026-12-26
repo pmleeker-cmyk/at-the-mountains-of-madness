@@ -37,6 +37,8 @@ func reset() -> void:
 
 
 func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: bool, moving: bool) -> void:
+	if GameState.chapter == 0:
+		return
 	var diff := GameState.get_difficulty()
 
 	# 1. Katabatic Polar Whiteout Gusts (outdoor glacier zones only)
