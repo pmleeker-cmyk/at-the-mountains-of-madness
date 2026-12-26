@@ -1404,18 +1404,30 @@ func snap_camera() -> void:
 		camera.position = Vector3(_cam_x, _cam_y, _cam_z)
 
 
+const MAX_DEBRIS_CHUNKS := 48
+var _debris_mesh: BoxMesh = null
+var _debris_mats: Dictionary = {}
+
+
 func spawn_debris(wx: float, wy: float, color: Color, count: int = 8) -> void:
 	if not is_instance_valid(dynamic_root):
 		return
-	for _i in range(count):
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(randf_range(0.12, 0.26), randf_range(0.08, 0.22), randf_range(0.10, 0.20))
-		var mat := StandardMaterial3D.new()
+	if _debris_mesh == null:
+		_debris_mesh = BoxMesh.new()
+		_debris_mesh.size = Vector3(1.0, 1.0, 1.0)
+	var col_key := color.to_html(false)
+	var mat: StandardMaterial3D = _debris_mats.get(col_key, null)
+	if mat == null:
+		mat = StandardMaterial3D.new()
 		mat.albedo_color = color
 		mat.roughness = 0.72
-		bm.material = mat
-		mi.mesh = bm
+		_debris_mats[col_key] = mat
+	var allowed := mini(count, maxi(0, MAX_DEBRIS_CHUNKS - debris_chunks.size()))
+	for _i in range(allowed):
+		var mi := MeshInstance3D.new()
+		mi.mesh = _debris_mesh
+		mi.material_override = mat
+		mi.scale = Vector3(randf_range(0.12, 0.26), randf_range(0.08, 0.22), randf_range(0.10, 0.20))
 		mi.position = Vector3(wx + randf_range(-0.35, 0.35), wy + randf_range(-0.25, 0.45), randf_range(-0.3, 0.4))
 		dynamic_root.add_child(mi)
 		var life := randf_range(0.55, 0.95)

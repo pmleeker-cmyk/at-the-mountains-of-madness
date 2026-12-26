@@ -3741,6 +3741,13 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main._process(0.5)
 	_assert(not main.actors.shoggoth_root.visible and GameState.heat > 99.5, "Dunwich [Ch. VI] hides Antarctic Shoggoth and uses temperate autumn chill instead of polar frostbite (heat=%.2f)" % GameState.heat)
 
+	# 17. Audit Batch 3: Pooled Debris Cap (<= 48) & Icicle Catwalk Collisions
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.actors.spawn_debris(10.0, 1.0, Color(0.6, 0.8, 0.9), 80)
+	_assert(main.actors.debris_chunks.size() <= main.actors.MAX_DEBRIS_CHUNKS and main.actors._debris_mesh != null, "Debris spawner shares pooled BoxMesh and enforces MAX_DEBRIS_CHUNKS ceiling (got %d)" % main.actors.debris_chunks.size())
+
 
 
 

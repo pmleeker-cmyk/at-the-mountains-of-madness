@@ -20,6 +20,9 @@ var survival := Survival.new(self)
 var mythos := MythosCreatures.new(self)
 var innsmouth := InnsmouthMechanics.new()
 var dunwich := DunwichMechanics.new()
+var _last_fx_strain: float = -1.0
+var _last_fx_is_study: bool = false
+var _last_fx_edge: float = -1.0
 
 
 func _ready() -> void:
@@ -588,12 +591,19 @@ func _process(delta: float) -> void:
 		if GameState.started and GameState.echo > 70.0:
 			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
 		var is_study := GameState.chapter == 0
-		smat.set_shader_parameter("sanity_strain", 0.0 if is_study else (strain if GameState.started else 0.0))
-		smat.set_shader_parameter("edge_strength", 0.0 if is_study else (0.84 * GameState.outline_scale))
-		smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
-		smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
-		smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)
-		smat.set_shader_parameter("vignette_strength", 0.20 if is_study else 0.34)
+		var eff_strain := 0.0 if is_study else (strain if GameState.started else 0.0)
+		if absf(eff_strain - _last_fx_strain) > 0.002:
+			_last_fx_strain = eff_strain
+			smat.set_shader_parameter("sanity_strain", eff_strain)
+		var eff_edge := 0.0 if is_study else (0.84 * GameState.outline_scale)
+		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002:
+			_last_fx_is_study = is_study
+			_last_fx_edge = eff_edge
+			smat.set_shader_parameter("edge_strength", eff_edge)
+			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
+			smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
+			smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)
+			smat.set_shader_parameter("vignette_strength", 0.20 if is_study else 0.34)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)
