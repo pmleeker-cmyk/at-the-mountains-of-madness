@@ -1847,6 +1847,37 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.dialog.select_log_choice(0)
 	_assert(GameState.chapter == 4 and GameState.beacons.size() == 3, "Unlatching the Humming Antarctic Crate triggers Chapter IV Arkham Blackout")
 
+	# R22. Blender 1931 History Professor hero rig replaces the blocky procedural costume
+	_assert(ResourceLoader.exists("res://assets/models/char_professor.glb") and main.actors.is_professor_rig_articulated(), "char_professor.glb imports with torso, head, hip, knee, shoulder and elbow joints")
+	var prof_boxes := 0
+	var prof_meshes := 0
+	for pm in main.actors.dyer_professor_rig.find_children("*", "MeshInstance3D", true, false):
+		prof_meshes += 1
+		if (pm as MeshInstance3D).mesh is BoxMesh:
+			prof_boxes += 1
+	_assert(prof_meshes >= 8 and prof_boxes == 0, "Professor rig is built from sculpted Blender meshes, not procedural boxes (%d meshes)" % prof_meshes)
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _pi in range(20):
+		main._process(0.05)
+	var idle_yaw: float = main.actors.dyer_mesh.rotation.y
+	var arm_rest: float = (main.actors._professor_joints["Rig_ArmFront"] as Node3D).rotation.z
+	main.actors.play_interact()
+	var arm_peak := arm_rest
+	for _pi in range(8):
+		main._process(0.05)
+		arm_peak = maxf(arm_peak, (main.actors._professor_joints["Rig_ArmFront"] as Node3D).rotation.z)
+	_assert(arm_peak > arm_rest + 0.35 and main.actors.dyer_mesh.rotation.y > idle_yaw + 0.3, "Using something plays the professor's reach gesture and turns him toward the furniture")
+	GameState.player_vx = 3.0
+	var knee_min := 0.0
+	for _pi in range(30):
+		GameState.player_vx = 3.0
+		main.actors.sync_visuals(0.05, true)
+		knee_min = minf(knee_min, (main.actors._professor_joints["Rig_KneeFront"] as Node3D).rotation.z)
+	_assert(knee_min < -0.12 and is_equal_approx(main.actors.camera.rotation_degrees.z, 0.0), "Professor walk cycle flexes the knees with zero camera tilt in Chapter 0")
+	GameState.player_vx = 0.0
+
 	# R21. Launching the game must never overwrite the player's saved expedition
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()

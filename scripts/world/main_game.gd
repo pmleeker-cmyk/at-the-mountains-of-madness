@@ -364,6 +364,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		player.cancel_aim()
 		var h := GameState.get_nearest_hotspot(2.9)
 		if not h.is_empty():
+			actors.play_interact()
 			interactions.interact(h)
 
 
