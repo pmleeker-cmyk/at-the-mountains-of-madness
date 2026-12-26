@@ -494,6 +494,12 @@ func interact(h: Dictionary) -> void:
 					GameState.trigger_ending("dunwich_banished", "BANISHED FROM SENTINEL HILL", "Lightning splits the autumn clouds over Sentinel Hill as Dr. Armitage's third Latin verse unbinds the horror from the hilltop altar. The whippoorwills fall silent across Dunwich Valley — %d%% Insight." % roundi(GameState.insight))
 			else:
 				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi first (or reach 60+ Insight) to expose the horror!", 2.8)
+		"hyperborea_seal":
+			AudioEngine.play_sfx("beacon")
+			GameState.trigger_ending("hyperborea_threshold", "THRESHOLD OF COMMORIOM", "Invoking Clark Ashton Smith's marginal seal from the Book of Eibon, you close the Saturnian ice-threshold beneath Mount Voormithadreth. Elder Hyperborea sleeps undisturbed — %d%% Insight." % roundi(GameState.insight))
+		"black_stone_altar":
+			AudioEngine.play_sfx("explosion")
+			GameState.trigger_ending("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Guided by Friedrich von Junzt's Unausprechlichen Kulten and Robert E. Howard's Cross Plains notes, you split the octagonal Black Stone of Stregoicavar before midnight falls — %d%% Insight." % roundi(GameState.insight))
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
@@ -793,6 +799,8 @@ func _open_autumn_casebook(title: String, body: String) -> void:
 			{"label": "Investigate the Humming Crate — Arkham Blackout (Ch. IV)", "danger": true, "action": _on_depart_arkham_blackout},
 			{"label": inns_lbl, "action": _on_depart_innsmouth},
 			{"label": "Drive North to Dunwich Valley — Sentinel Hill (Ch. VI)", "action": _on_depart_dunwich},
+			{"label": "Glacial Threshold of Commoriom — Book of Eibon (Ch. VII · C. A. Smith)", "action": _on_depart_hyperborea},
+			{"label": "The Black Stone of Stregoicavar — Nameless Cults (Ch. VIII · R. E. Howard)", "action": _on_depart_stregoicavar},
 			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
 		]
 	)
@@ -806,6 +814,16 @@ func _on_depart_innsmouth() -> void:
 func _on_depart_dunwich() -> void:
 	modals.dialog.close_log()
 	game.launch_dunwich_expedition()
+
+
+func _on_depart_hyperborea() -> void:
+	modals.dialog.close_log()
+	game.launch_hyperborea_expedition()
+
+
+func _on_depart_stregoicavar() -> void:
+	modals.dialog.close_log()
+	game.launch_stregoicavar_expedition()
 
 
 func _open_study_desk() -> void:

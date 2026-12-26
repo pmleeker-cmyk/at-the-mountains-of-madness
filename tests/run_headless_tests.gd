@@ -680,6 +680,7 @@ func _run_all() -> void:
 	_run_phase7_dunwich_expedition_tests(main)
 	_run_phase8_triumvirate_deepening_tests(main)
 	_run_phase9_hud_and_curios_tests(main)
+	_run_phase10_smith_howard_expeditions_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -3068,6 +3069,43 @@ func _run_phase9_hud_and_curios_tests(main: MainGame) -> void:
 	GameState.apply_equipped_curio()
 	_assert(is_equal_approx(tiara_echo, 8.0) and GameState.thermite_flares >= 2 and GameState.flashbulbs >= 4, "Marsh Gold Tiara (-20% echo) and Ibn-Ghazi Phial (+2 Thermite, +4 Flashbulbs) apply cleanly")
 	GameState.equipped_curio = "none"
+
+
+func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
+	# 1. Chapter VII (Clark Ashton Smith: Glacial Threshold of Commoriom) launches, saves/resumes, ends, and unlocks eibon_seal
+	main.launch_hyperborea_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.hud.refresh()
+	_assert(GameState.chapter == 7 and GameState.zones.size() == 3 and main.hud._pack_label.text.contains("COMMORIOM"), "Chapter VII (Clark Ashton Smith) launches with 3 Hyperborean zones and HUD label")
+	var saved_c7 := GameState.save_run("Commoriom Check")
+	GameState.chapter = 1
+	var res_c7 := main.resume_saved_expedition()
+	_assert(saved_c7 and res_c7 and GameState.chapter == 7, "Save and resume restores Chapter VII Hyperborea Expedition")
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "hyperborea_seal":
+			main.interactions.interact(h)
+			break
+	var arch7 := GameState.load_archive()
+	_assert(GameState.ended and (arch7["endings"] as Array).has("hyperborea_threshold") and (arch7["curios"] as Array).has("eibon_seal"), "Sealing Commoriom triggers hyperborea_threshold ending and unlocks Eibon's Hyperborean Seal")
+
+	# 2. Chapter VIII (Robert E. Howard: The Black Stone of Stregoicavar) launches, saves/resumes, ends, and unlocks black_stone_shard
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.hud.refresh()
+	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and main.hud._pack_label.text.contains("STREGOICAVAR"), "Chapter VIII (Robert E. Howard) launches with 3 Stregoicavar zones and HUD label")
+	var saved_c8 := GameState.save_run("Stregoicavar Check")
+	GameState.chapter = 1
+	var res_c8 := main.resume_saved_expedition()
+	_assert(saved_c8 and res_c8 and GameState.chapter == 8, "Save and resume restores Chapter VIII Stregoicavar Expedition")
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "black_stone_altar":
+			main.interactions.interact(h)
+			break
+	var arch8 := GameState.load_archive()
+	_assert(GameState.ended and (arch8["endings"] as Array).has("black_stone_shattered") and (arch8["curios"] as Array).has("black_stone_shard"), "Shattering the Black Stone triggers black_stone_shattered ending and unlocks Shard of the Black Stone")
+
 
 
 
