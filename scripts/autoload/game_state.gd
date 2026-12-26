@@ -2547,6 +2547,135 @@ func enter_innsmouth_expedition() -> void:
 	state_changed.emit()
 
 
+func enter_dunwich_expedition() -> void:
+	chapter = 6
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "dunwich_store",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "OSBORN'S GENERAL STORE",
+			"archetype": {"key": "dunwich_store", "name": "DUNWICH VILLAGE", "tint": Color(0.24, 0.18, 0.12), "icicle_mul": 0.0, "heat_mul": 0.25, "note": "Whippoorwills clamor along the covered bridge. Gather Dr. Armitage's Powder of Ibn-Ghazi before heading up the valley."},
+		},
+		{
+			"index": 1,
+			"type": "dunwich_farm",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "WHATELEY FARMHOUSE",
+			"archetype": {"key": "whateley_farm", "name": "WHATELEY BARN", "tint": Color(0.20, 0.15, 0.12), "icicle_mul": 0.0, "heat_mul": 0.20, "note": "The barn's upper loft is torn open from within. Wilbur's ciphered diary lies on the workbench."},
+		},
+		{
+			"index": 2,
+			"type": "dunwich_glen",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": false,
+			"label": "COLD SPRING GLEN",
+			"archetype": {"key": "cold_spring_glen", "name": "COLD SPRING GLEN", "tint": Color(0.14, 0.22, 0.16), "icicle_mul": 0.0, "heat_mul": 0.40, "note": "Tall ferns flatten beneath unseen footsteps. Dust the air with Powder of Ibn-Ghazi to expose the horror."},
+		},
+		{
+			"index": 3,
+			"type": "dunwich_altar",
+			"x0": ZONE_LEN * 3.0,
+			"x1": ZONE_LEN * 4.0,
+			"indoor": false,
+			"label": "SENTINEL HILL STONE ALTAR",
+			"archetype": {"key": "sentinel_hill", "name": "SENTINEL HILL", "tint": Color(0.22, 0.14, 0.26), "icicle_mul": 0.0, "heat_mul": 0.35, "note": "Ancient standing stones crown the ridge. Dust the unseen horror and recite Dr. Armitage's three-stage counter-incantation at the altar."},
+		},
+	]
+	world_len = ZONE_LEN * 4.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.8
+
+	alcoves = [
+		{"x": 11.2, "w": 2.6},
+		{"x": ZONE_LEN + 10.6, "w": 2.6},
+		{"x": ZONE_LEN * 2.0 + 8.8, "w": 2.6},
+	]
+	ice_walls.clear()
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads.clear()
+	beacons = [
+		{"x": ZONE_LEN * 2.0 + 6.0, "lit": false},
+	]
+	platforms = [
+		{"id": "plat_dun_porch_0", "x0": 6.4, "x1": 13.0, "y": 2.25, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_dun_loft_1", "x0": ZONE_LEN + 3.6, "x1": ZONE_LEN + 12.6, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_dun_ridge_2", "x0": ZONE_LEN * 2.0 + 4.0, "x1": ZONE_LEN * 2.0 + 12.0, "y": 2.28, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels.clear()
+	hotspots = [
+		{"id": "stove_dun", "kind": "stove", "label": "Osborn's Store Stove & Save", "x": stove_x, "y": 0.0},
+		{"id": "dun_powder_crate", "kind": "dunwich_powder", "label": "Armitage's Powder of Ibn-Ghazi Case", "x": 9.2, "y": 0.0},
+		{"id": "dun_whateley_diary", "kind": "elder_tablet", "label": "Wilbur Whateley's Ciphered Diary", "title": "WHATELEY FARMHOUSE · CIPHERED ENTRY", "text": "The twin on Sentinel Hill cannot bear the mineral salt of Ibn-Ghazi—once dusted in the autumn wind, Armitage's Latin formula unbinds it from the hilltop.", "x": ZONE_LEN + 7.2, "y": 0.0},
+		{"id": "dun_dust_trigger", "kind": "dunwich_dust", "label": "Scatter Powder of Ibn-Ghazi (Reveal Horror)", "x": ZONE_LEN * 3.0 + 4.4, "y": 0.0},
+		{"id": "dun_sentinel_altar", "kind": "dunwich_altar", "label": "Sentinel Hill Stone Altar (Armitage's Counter-Incantation)", "x": gate_x, "y": 0.0},
+	]
+
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 4.5
+	shoggoth_state = "STALK"
+	shoggoth_stun = 4.0
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	heat = maxf(heat, 94.0)
+	sanity = maxf(sanity, 78.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	thermite_flares = maxi(thermite_flares, 2)
+	flashbulbs = maxi(flashbulbs, 3)
+	has_pickaxe = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note(
+		"chapter_6_dunwich",
+		"mural",
+		"CHAPTER VI · THE DUNWICH HORROR (OCTOBER 1931)",
+		"Expedition #6",
+		"Autumn storms gather over Sentinel Hill. Collect Armitage's Powder of Ibn-Ghazi, dust the invisible horror in the valley wind, and recite the three-stage counter-incantation at the stone altar."
+	)
+	chapter_entered.emit(6)
+	state_changed.emit()
+
+
 func _place_ghost_bands() -> void:
 	# Drops each ghost band into a free spot on the dial. This uses its own
 	# random stream, so the three core bands and the rest of the world come out
@@ -2999,6 +3128,8 @@ func load_saved_run() -> bool:
 		enter_miskatonic_university()
 	elif saved_chap == 5:
 		enter_innsmouth_expedition()
+	elif saved_chap == 6:
+		enter_dunwich_expedition()
 	chapter_transition_timer = 0.0
 
 	# 2. Lay the saved values over the fresh world
