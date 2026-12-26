@@ -1991,7 +1991,22 @@ func get_campus_caseboard() -> Array[Dictionary]:
 		"summary": "Write formal Miskatonic inquiries at your oak desk, pass time by the hearth, and collect replies in your mail tray.",
 		"steps": corr_steps,
 	})
+	var innsmouth := get_innsmouth_dossier_status()
+	if int(innsmouth["found"]) >= 1:
+		board.append({
+			"title": "THE INNSMOUTH COACH · COASTAL DOSSIER",
+			"room": "Orne Library & Faculty Lounge",
+			"summary": "Corroborate coastal records to unlock the Newburyport-Innsmouth motor coach route (Expedition #5).",
+			"steps": [
+				{"text": "Pull Orne Card Catalogue Drawer #19 (1846 Harbor Survey)", "done": bool(innsmouth["catalog"])},
+				{"text": "Inspect the Devil's Reef Coast Guard clipping in the Faculty Lounge", "done": bool(innsmouth["clipping"])},
+				{"text": "Receive the Essex County Registry reply at your Study Desk", "done": bool(innsmouth["registry"])},
+			],
+			"status": "CLOSED" if bool(innsmouth["unlocked"]) else "IN HAND",
+		})
 	for lead in board:
+		if lead.has("status"):
+			continue
 		var done_n := 0
 		var need_n := 0
 		for st in lead["steps"]:
@@ -2002,6 +2017,20 @@ func get_campus_caseboard() -> Array[Dictionary]:
 				done_n += 1
 		lead["status"] = "CLOSED" if done_n == need_n else ("IN HAND" if done_n > 0 else "OPEN")
 	return board
+
+
+func get_innsmouth_dossier_status() -> Dictionary:
+	var has_cat := has_campus_clue("innsmouth_catalog_19")
+	var has_clip := has_campus_clue("innsmouth_reef_clipping")
+	var has_reg := bool(letters_received.get("essex_innsmouth", false))
+	var found := (1 if has_cat else 0) + (1 if has_clip else 0) + (1 if has_reg else 0)
+	return {
+		"catalog": has_cat,
+		"clipping": has_clip,
+		"registry": has_reg,
+		"found": found,
+		"unlocked": found >= 2,
+	}
 
 
 ## as_backdrop: build the Study behind the title screen without starting a run
