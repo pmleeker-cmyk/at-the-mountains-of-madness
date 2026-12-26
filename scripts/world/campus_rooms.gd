@@ -1,0 +1,706 @@
+extends RefCounted
+class_name CampusRooms
+## Builds the three rooms of Chapter 0 — the Professor's Study, the Orne Memorial
+## Library and the Faculty Lounge — from the sculpted prop_campus_*.glb furniture.
+##
+## Layout rules that keep play unchanged:
+##   * every interactive piece stands at its hotspot's x (GameState._campus_hotspots)
+##   * everything behind the Professor keeps its front at z <= -1.2, clear of the walking lane
+##   * everything in front of him stays under the camera's sight line to his shoes, so it never hides him
+##   * the room is a closed box: floor, back wall, both end walls and ceiling, no way to see outdoors
+
+const WALL_Z := -3.3
+const FRONT_Z := 6.6
+const ROOM_H := 5.7
+const SEG := 6.0
+const LANE_CLEAR_Z := -1.2
+const FOREGROUND_MAX_H := 0.46
+
+static var _scenes: Dictionary = {}
+static var _serif: Font = null
+
+
+# ----------------------------------------------------------------------------
+# Small building blocks
+# ----------------------------------------------------------------------------
+
+static func _add(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, shadows: bool = false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, shadows: bool = false) -> MeshInstance3D:
+	var bm := BoxMesh.new()
+	bm.size = size
+	return _add(parent, bm, mat, pos, rot_deg, shadows)
+
+
+## Upright picture plane facing the camera (+z); its texture maps 1:1, edge to edge.
+static func _quad(parent: Node3D, size: Vector2, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var qm := QuadMesh.new()
+	qm.size = size
+	return _add(parent, qm, mat, pos, rot_deg)
+
+
+## Flat picture plane lying on the floor (faces up); its texture maps 1:1, edge to edge.
+static func _flat(parent: Node3D, size: Vector2, pos: Vector3, mat: Material, yaw_deg: float = 0.0) -> MeshInstance3D:
+	var pm := PlaneMesh.new()
+	pm.size = size
+	return _add(parent, pm, mat, pos, Vector3(0.0, yaw_deg, 0.0))
+
+
+static func _cyl(parent: Node3D, radius: float, height: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 12) -> MeshInstance3D:
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = segs
+	cm.rings = 1
+	return _add(parent, cm, mat, pos, rot_deg)
+
+
+static func _wood(name: String) -> StandardMaterial3D:
+	return CampusMaterials.carpentry(name)
+
+
+static func _mat(name: String) -> StandardMaterial3D:
+	return CampusMaterials.get_named(name)
+
+
+## Tallest a foreground piece may stand at depth z without rising above the camera's
+## line of sight to the Professor's shoes (camera 2.55 m up, 11.4 m out; he walks at z 0.15).
+static func foreground_max_height(z: float) -> float:
+	return 2.55 - (11.4 - z) * (2.55 / 11.25)
+
+
+static func model_path(model: String) -> String:
+	return "res://assets/models/prop_campus_%s.glb" % model
+
+
+## Places one sculpted model, swaps in the shared materials and grounds it with a soft contact shadow.
+static func prop(parent: Node3D, model: String, pos: Vector3, yaw_deg: float = 0.0, shadow: Vector2 = Vector2.ZERO, scl: float = 1.0) -> Node3D:
+	if not _scenes.has(model):
+		_scenes[model] = load(model_path(model)) as PackedScene
+	var scene: PackedScene = _scenes[model]
+	if scene == null:
+		push_warning("Campus model missing: %s" % model)
+		return Node3D.new()
+	var inst := scene.instantiate() as Node3D
+	inst.name = "Campus_" + model
+	inst.position = pos
+	inst.rotation_degrees.y = yaw_deg
+	inst.scale = Vector3.ONE * scl
+	inst.set_meta("campus_model", model)
+	parent.add_child(inst)
+	CampusMaterials.apply_to(inst)
+	if shadow != Vector2.ZERO:
+		_contact_shadow(parent, Vector3(pos.x, 0.0, pos.z), shadow, yaw_deg)
+	return inst
+
+
+static func _contact_shadow(parent: Node3D, pos: Vector3, size: Vector2, yaw_deg: float = 0.0, strength: float = 0.62) -> void:
+	var mat := CampusMaterials.overlay("shadow_%d" % int(strength * 100.0), CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, strength))
+	var sh := _flat(parent, size * 1.5, Vector3(pos.x, 0.022, pos.z), mat, yaw_deg)
+	sh.name = "ContactShadow"
+
+
+static func _halo(parent: Node3D, amb: CampusAmbience, pos: Vector3, size: float, tint: Color, fire: bool = false) -> void:
+	var key := "halo_%s" % tint.to_html()
+	var mat := CampusMaterials.overlay(key, CampusTextures.soft_blob(), tint, true)
+	var h := _quad(parent, Vector2(size, size), pos, mat)
+	h.name = "Halo"
+	amb.halos.append({"node": h, "scale": Vector3.ONE, "seed": pos.x * 3.1 + pos.y, "fire": fire})
+
+
+static func _light(parent: Node3D, pos: Vector3, color: Color, energy: float, rng: float, shadows: bool = false) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = color
+	l.light_energy = energy
+	l.omni_range = rng
+	l.omni_attenuation = 1.15
+	l.position = pos
+	l.shadow_enabled = shadows
+	if shadows:
+		l.shadow_bias = 0.06
+		l.shadow_blur = 2.0
+	parent.add_child(l)
+	return l
+
+
+static func _serif_font() -> Font:
+	if _serif == null:
+		var sf := SystemFont.new()
+		sf.font_names = PackedStringArray(["Georgia", "Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", "serif"])
+		sf.font_weight = 600
+		_serif = sf
+	return _serif
+
+
+## A painted signboard with gilt letters big enough to read from the walking lane.
+static func _sign(parent: Node3D, x: float, y: float, text: String, letter_h: float = 0.20) -> Label3D:
+	var board_w := maxf(1.7, float(text.length()) * letter_h * 0.80 + 0.45)
+	var z := WALL_Z + 0.10
+	_box(parent, Vector3(board_w, letter_h + 0.26, 0.06), Vector3(x, y, z), _wood("Ebony"))
+	_box(parent, Vector3(board_w + 0.08, 0.035, 0.08), Vector3(x, y + (letter_h + 0.26) * 0.5, z), _mat("Gilt"))
+	_box(parent, Vector3(board_w + 0.08, 0.035, 0.08), Vector3(x, y - (letter_h + 0.26) * 0.5, z), _mat("Gilt"))
+	for sx in [-1.0, 1.0]:
+		_box(parent, Vector3(0.035, letter_h + 0.26, 0.08), Vector3(x + sx * (board_w * 0.5 + 0.022), y, z), _mat("Gilt"))
+	var lbl := Label3D.new()
+	lbl.name = "RoomSign"
+	lbl.set_meta("campus_part", "RoomSign")
+	lbl.text = text
+	lbl.font = _serif_font()
+	lbl.font_size = 64
+	lbl.pixel_size = letter_h / 46.0
+	lbl.modulate = Color(0.90, 0.74, 0.40)
+	lbl.outline_size = 4
+	lbl.outline_modulate = Color(0.10, 0.06, 0.03)
+	lbl.position = Vector3(x, y, z + 0.04)
+	parent.add_child(lbl)
+	return lbl
+
+
+## Carved door (with fanlight) under a signboard naming where it leads.
+static func _door(parent: Node3D, x: float, sign_text: String, sign_dx: float = 0.0) -> Node3D:
+	var d := prop(parent, "door", Vector3(x, 0.0, WALL_Z + 0.15))
+	_sign(parent, x + sign_dx, 4.12, sign_text, 0.19 if sign_text.length() <= 12 else 0.155)
+	return d
+
+
+## Leaded window on the back wall with rain running down the outside of the glass.
+static func _window(parent: Node3D, amb: CampusAmbience, x: float, sill_y: float, w: float, h: float, frame: Material, curtains: bool, drape: String = "Velvet", diamond: bool = false) -> void:
+	var cy := sill_y + h * 0.5
+	var z := WALL_Z + 0.03
+	var glass := CampusMaterials.picture("night_d" if diamond else "night_s", CampusTextures.leaded_night("d" if diamond else "s", diamond), 0.25, 0.85)
+	_quad(parent, Vector2(w, h), Vector3(x, cy, z), glass).set_meta("campus_part", "WindowGlass")
+	var rain := CampusMaterials.overlay("rain_src", CampusTextures.rain_streaks(), Color(0.86, 0.92, 1.0, 0.55)).duplicate() as StandardMaterial3D
+	rain.uv1_scale = Vector3(maxf(1.0, roundf(w / 0.9)), maxf(1.0, roundf(h / 1.8)), 1.0)
+	rain.uv1_offset = Vector3(0.0, fposmod(x * 0.37, 1.0), 0.0)
+	_quad(parent, Vector2(w, h), Vector3(x, cy, z + 0.012), rain).set_meta("campus_part", "WindowRain")
+	amb.rain_materials.append(rain)
+	# frame: jambs, head, deep sill and one mullion
+	for sx in [-1.0, 1.0]:
+		_box(parent, Vector3(0.14, h + 0.20, 0.16), Vector3(x + sx * (w * 0.5 + 0.07), cy, z + 0.05), frame)
+	_box(parent, Vector3(w + 0.40, 0.14, 0.18), Vector3(x, sill_y + h + 0.07, z + 0.06), frame)
+	_box(parent, Vector3(w + 0.50, 0.10, 0.30), Vector3(x, sill_y - 0.05, z + 0.10), frame)
+	if w > 1.2:
+		_box(parent, Vector3(0.07, h, 0.08), Vector3(x, cy, z + 0.04), frame)
+	_box(parent, Vector3(w, 0.06, 0.08), Vector3(x, sill_y + h * 0.62, z + 0.04), frame)
+	if curtains:
+		var velvet := _mat(drape)
+		for sx in [-1.0, 1.0]:
+			for fi in range(4):
+				_cyl(parent, 0.085, h + 0.75, Vector3(x + sx * (w * 0.5 + 0.20 + float(fi) * 0.105), cy - 0.10, z + 0.16 + 0.03 * float(fi % 2)), velvet, Vector3.ZERO, 8)
+			_box(parent, Vector3(0.50, 0.06, 0.20), Vector3(x + sx * (w * 0.5 + 0.36), sill_y + 0.55, z + 0.20), _mat("Gilt"))
+		_cyl(parent, 0.028, w + 1.5, Vector3(x, sill_y + h + 0.36, z + 0.20), _mat("Brass"), Vector3(0.0, 0.0, 90.0), 8)
+		for sx in [-1.0, 1.0]:
+			var ball := SphereMesh.new()
+			ball.radius = 0.06
+			ball.height = 0.12
+			_add(parent, ball, _mat("Brass"), Vector3(x + sx * (w * 0.5 + 0.78), sill_y + h + 0.36, z + 0.20))
+
+
+## Flames, rising sparks and a flickering light in a firebox whose floor centre is `pos`.
+static func _fire(parent: Node3D, amb: CampusAmbience, pos: Vector3, width: float, energy: float, rng: float) -> void:
+	var flame_mat := CampusMaterials.overlay("flame", CampusTextures.flame(), Color(1.0, 0.92, 0.80, 0.92), true)
+	var n := 5
+	for i in range(n):
+		var t := (float(i) / float(n - 1)) - 0.5
+		var fh := width * (0.62 - absf(t) * 0.42)
+		var q := QuadMesh.new()
+		q.size = Vector2(width * 0.34, fh)
+		q.center_offset = Vector3(0.0, fh * 0.5, 0.0)
+		var f := _add(parent, q, flame_mat, pos + Vector3(t * width * 0.72, 0.16, 0.02 + 0.03 * float(i % 2)))
+		f.name = "Flame"
+		amb.flames.append({"node": f, "scale": Vector3.ONE, "seed": float(i) * 1.9 + pos.x})
+	var light := _light(parent, pos + Vector3(0.0, 0.70, 1.45), Color(1.0, 0.58, 0.26), energy, rng)
+	light.name = "FireLight"
+	amb.fire_lights.append({"light": light, "base": energy, "seed": pos.x})
+	_halo(parent, amb, pos + Vector3(0.0, 0.45, 0.30), width * 2.6, Color(1.0, 0.50, 0.18, 0.20), true)
+
+	var sparks := CPUParticles3D.new()
+	sparks.name = "Embers"
+	sparks.set_meta("campus_part", "Embers")
+	sparks.amount = 16
+	sparks.lifetime = 1.7
+	sparks.preprocess = 1.7
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	sparks.emission_box_extents = Vector3(width * 0.32, 0.03, 0.06)
+	sparks.direction = Vector3(0.0, 1.0, 0.0)
+	sparks.spread = 22.0
+	sparks.gravity = Vector3(0.0, 0.45, 0.0)
+	sparks.initial_velocity_min = 0.35
+	sparks.initial_velocity_max = 0.95
+	sparks.scale_amount_min = 0.5
+	sparks.scale_amount_max = 1.2
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.03, 0.03)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_color = Color(1.0, 0.62, 0.22)
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sq.material = sm
+	sparks.mesh = sq
+	sparks.position = pos + Vector3(0.0, 0.35, 0.05)
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sparks)
+
+
+## Slow golden dust hanging in the lamplight.
+static func _dust(parent: Node3D, room_len: float) -> void:
+	var dust := CPUParticles3D.new()
+	dust.name = "DustMotes"
+	dust.set_meta("campus_part", "DustMotes")
+	dust.amount = 54
+	dust.lifetime = 11.0
+	dust.preprocess = 11.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(room_len * 0.5, 1.9, 2.0)
+	dust.direction = Vector3(1.0, 0.2, 0.0)
+	dust.spread = 180.0
+	dust.gravity = Vector3(0.012, -0.010, 0.0)
+	dust.initial_velocity_min = 0.02
+	dust.initial_velocity_max = 0.07
+	dust.scale_amount_min = 0.5
+	dust.scale_amount_max = 1.3
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.86, 0.60, 0.0))
+	grad.add_point(0.25, Color(1.0, 0.86, 0.60, 0.30))
+	grad.add_point(0.75, Color(1.0, 0.86, 0.60, 0.30))
+	grad.set_color(grad.get_point_count() - 1, Color(1.0, 0.86, 0.60, 0.0))
+	dust.color_ramp = grad
+	var q := QuadMesh.new()
+	q.size = Vector2(0.022, 0.022)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	q.material = m
+	dust.mesh = q
+	dust.position = Vector3(room_len * 0.5, 2.5, 0.2)
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(dust)
+
+
+static func _chandelier(parent: Node3D, amb: CampusAmbience, x: float, z: float, energy: float, shadows: bool) -> void:
+	prop(parent, "chandelier", Vector3(x, ROOM_H - 0.04, z))
+	var l := _light(parent, Vector3(x, 4.25, z + 0.35), Color(1.0, 0.86, 0.66), energy, 11.5, shadows)
+	l.name = "ChandelierLight"
+	amb.lamp_lights.append({"light": l, "base": energy, "seed": x})
+	_halo(parent, amb, Vector3(x, 4.78, z + 0.62), 2.3, Color(1.0, 0.78, 0.44, 0.16))
+
+
+static func _sconce(parent: Node3D, amb: CampusAmbience, x: float, y: float) -> void:
+	prop(parent, "sconce", Vector3(x, y, WALL_Z + 0.02))
+	_halo(parent, amb, Vector3(x, y + 0.14, WALL_Z + 0.36), 1.25, Color(1.0, 0.76, 0.42, 0.20))
+
+
+static func _portrait(parent: Node3D, x: float, y: float, variant: int) -> void:
+	prop(parent, "portrait_frame", Vector3(x, y, WALL_Z + 0.07))
+	_quad(parent, Vector2(0.80, 1.10), Vector3(x, y, WALL_Z + 0.092), CampusMaterials.picture("portrait_%d" % variant, CampusTextures.portrait(variant), 0.62)).set_meta("campus_part", "PortraitCanvas")
+
+
+## A framed flat picture (map, chart, cork board).
+static func _framed(parent: Node3D, pos: Vector3, size: Vector2, picture: Material, frame: Material) -> void:
+	_box(parent, Vector3(size.x + 0.16, size.y + 0.16, 0.05), Vector3(pos.x, pos.y, pos.z), frame)
+	_quad(parent, size, Vector3(pos.x, pos.y, pos.z + 0.03), picture)
+
+
+## A loose pile of closed books for the foreground (never taller than FOREGROUND_MAX_H).
+static func _book_pile(parent: Node3D, pos: Vector3, count: int, seed_v: int) -> void:
+	var names := ["BookRed", "BookGreen", "BookNavy", "BookOchre", "BookCalf", "BookBlack"]
+	var y := 0.0
+	for i in range(count):
+		var th := 0.045 + float((seed_v * 7 + i * 13) % 5) * 0.008
+		var bw := 0.30 - float((seed_v + i * 3) % 4) * 0.02
+		if y + th > FOREGROUND_MAX_H:
+			break
+		_box(parent, Vector3(bw, th, bw * 0.72), Vector3(pos.x + float((i * 5 + seed_v) % 3 - 1) * 0.012, pos.y + y + th * 0.5, pos.z), _mat(names[(seed_v + i * 5) % names.size()]),
+			Vector3(0.0, float((seed_v * 11 + i * 23) % 40) - 20.0, 0.0), true)
+		_box(parent, Vector3(bw - 0.02, th - 0.012, 0.005), Vector3(pos.x, pos.y + y + th * 0.5, pos.z + bw * 0.36), _mat("Paper"), Vector3(0.0, float((seed_v * 11 + i * 23) % 40) - 20.0, 0.0))
+		y += th
+	_contact_shadow(parent, Vector3(pos.x, 0.0, pos.z), Vector2(0.42, 0.34), 0.0, 0.5)
+
+
+# ----------------------------------------------------------------------------
+# The room shell
+# ----------------------------------------------------------------------------
+
+## Floor, back wall, end walls, wainscot and beamed ceiling for a room `room_len` long.
+## style keys: floor (Texture2D), floor_tile (m), floor_rough, wall (Texture2D, or null for dressed stone),
+## wall_tile (m), wood (wainscot timber), trim (darker timber), wainscot_h.
+static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
+	var x0 := -2.0
+	var segs := int(ceil((room_len + 4.0) / SEG))
+	var depth := FRONT_Z - WALL_Z
+	var mid_z := (FRONT_Z + WALL_Z) * 0.5
+	var floor_tile: float = style["floor_tile"]
+	var floor_mat := CampusMaterials.tiled("floor_" + String(style["key"]), style["floor"], Vector2(SEG / floor_tile, depth / floor_tile), float(style["floor_rough"]), StudyTextures.get_wood_normal() if bool(style.get("floor_wood", true)) else CampusTextures.stone_normal(), 0.22)
+	var wall_mat: Material
+	if style.get("wall") != null:
+		var wt: float = style["wall_tile"]
+		wall_mat = CampusMaterials.tiled("wall_" + String(style["key"]), style["wall"], Vector2(SEG / wt, ROOM_H / wt), 0.90)
+	else:
+		wall_mat = CampusMaterials.masonry("Stone")
+	var wood := _wood(String(style["wood"]))
+	var trim := _wood(String(style["trim"]))
+	var wh: float = style["wainscot_h"]
+	var ceil_mat := _wood("Walnut")
+
+	for i in range(segs):
+		var cx := x0 + SEG * (float(i) + 0.5)
+		# floor and ceiling
+		_flat(root, Vector2(SEG, depth), Vector3(cx, 0.0, mid_z), floor_mat).set_meta("campus_part", "Floor")
+		var cp := PlaneMesh.new()
+		cp.size = Vector2(SEG, depth)
+		_add(root, cp, ceil_mat, Vector3(cx, ROOM_H, mid_z), Vector3(180.0, 0.0, 0.0)).set_meta("campus_part", "Ceiling")
+		# back wall
+		_quad(root, Vector2(SEG, ROOM_H), Vector3(cx, ROOM_H * 0.5, WALL_Z), wall_mat).set_meta("campus_part", "BackWall")
+		# wainscot: skirting, panelled dado, moulded cap
+		_box(root, Vector3(SEG, 0.20, 0.10), Vector3(cx, 0.10, WALL_Z + 0.05), trim)
+		_box(root, Vector3(SEG, wh - 0.20, 0.05), Vector3(cx, 0.20 + (wh - 0.20) * 0.5, WALL_Z + 0.025), wood)
+		_box(root, Vector3(SEG, 0.09, 0.12), Vector3(cx, wh, WALL_Z + 0.06), trim)
+		for p in range(4):
+			var px := cx - SEG * 0.5 + 0.75 + float(p) * 1.5
+			_box(root, Vector3(1.22, wh - 0.52, 0.03), Vector3(px, 0.24 + (wh - 0.24) * 0.5, WALL_Z + 0.06), trim)
+			_box(root, Vector3(1.06, wh - 0.68, 0.03), Vector3(px, 0.24 + (wh - 0.24) * 0.5, WALL_Z + 0.075), wood)
+		# crown moulding and two ceiling beams per bay
+		_box(root, Vector3(SEG, 0.22, 0.20), Vector3(cx, ROOM_H - 0.11, WALL_Z + 0.10), trim)
+		_box(root, Vector3(SEG, 0.10, 0.32), Vector3(cx, ROOM_H - 0.27, WALL_Z + 0.07), wood)
+		for bx in [-1.5, 1.5]:
+			_box(root, Vector3(0.30, 0.30, depth), Vector3(cx + bx, ROOM_H - 0.15, mid_z), trim)
+
+	# end walls close the box so nothing outside the room can ever be seen
+	var end_mat: Material = wall_mat
+	if style.get("wall") != null:
+		var wt2: float = style["wall_tile"]
+		end_mat = CampusMaterials.tiled("endwall_" + String(style["key"]), style["wall"], Vector2(depth / wt2, ROOM_H / wt2), 0.90)
+	for side in [-1.0, 1.0]:
+		var ex: float = -0.9 if side < 0.0 else room_len + 0.9
+		var yaw := 90.0 if side < 0.0 else -90.0
+		_quad(root, Vector2(depth, ROOM_H), Vector3(ex, ROOM_H * 0.5, mid_z), end_mat, Vector3(0.0, yaw, 0.0)).set_meta("campus_part", "EndWall")
+		var inx: float = ex - side * 0.03
+		_box(root, Vector3(0.06, wh - 0.20, depth), Vector3(inx, 0.20 + (wh - 0.20) * 0.5, mid_z), wood)
+		_box(root, Vector3(0.12, 0.20, depth), Vector3(inx - side * 0.03, 0.10, mid_z), trim)
+		_box(root, Vector3(0.14, 0.09, depth), Vector3(inx - side * 0.04, wh, mid_z), trim)
+		_box(root, Vector3(0.22, 0.22, depth), Vector3(inx - side * 0.08, ROOM_H - 0.11, mid_z), trim)
+		# corner post where the end wall meets the back wall
+		_box(root, Vector3(0.26, ROOM_H, 0.26), Vector3(ex - side * 0.13, ROOM_H * 0.5, WALL_Z + 0.13), trim)
+
+
+# ----------------------------------------------------------------------------
+# Rooms
+# ----------------------------------------------------------------------------
+
+static func build_room(room: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CampusRoom_" + room
+	root.set_meta("campus_room", room)
+	var amb := CampusAmbience.new()
+	amb.name = "Ambience"
+	root.add_child(amb)
+	match room:
+		"library":
+			_build_library(root, amb)
+		"lounge":
+			_build_lounge(root, amb)
+		_:
+			_build_study(root, amb)
+	_dust(root, float(GameState.CAMPUS_ROOMS[room if GameState.CAMPUS_ROOMS.has(room) else "study"]["len"]))
+	return root
+
+
+static func _hot_x(kind: String, fallback: float, to_room: String = "") -> float:
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == kind and (to_room == "" or String(h.get("to", "")) == to_room):
+			return float(h["x"])
+	return fallback
+
+
+static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
+	var room_len: float = GameState.CAMPUS_ROOMS["study"]["len"]
+	_shell(root, room_len, {
+		"key": "study", "floor": StudyTextures.get_plank_floor_albedo(), "floor_tile": 2.0, "floor_rough": 0.62,
+		"wall": CampusTextures.damask("study", Color(0.105, 0.165, 0.130), Color(0.150, 0.225, 0.170)), "wall_tile": 1.2,
+		"wood": "Walnut", "trim": "Mahogany", "wainscot_h": 1.40,
+	})
+	var x_hearth := _hot_x("campus_faculty_hearth", 3.6)
+	var x_vitrine := _hot_x("museum_cabinet", 7.2)
+	var x_door_lib := _hot_x("campus_door", 10.2, "library")
+	var x_desk := _hot_x("casebook_desk", 13.4)
+	var x_radio := _hot_x("lead_antarctica", 16.0)
+	var x_pin := _hot_x("campus_noticeboard", 18.4)
+	var x_crate := _hot_x("lead_arkham_blackout", 20.6)
+	var x_gate := _hot_x("campus_gate", 22.6)
+
+	# Carpets: a long runner under the walking lane and two room carpets toward the camera
+	var runner := CampusMaterials.picture("rug_study_runner", CampusTextures.rug("study", Color(0.215, 0.062, 0.058), Color(0.062, 0.078, 0.135), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39)), 0.97)
+	_flat(root, Vector2(15.0, 2.25), Vector3(12.4, 0.010, 0.05), runner).set_meta("campus_part", "RugRunner")
+	var carpet := CampusMaterials.picture("rug_study_carpet", CampusTextures.rug("study_sq", Color(0.062, 0.078, 0.135), Color(0.215, 0.062, 0.058), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39), false), 0.97)
+	_flat(root, Vector2(5.4, 3.8), Vector3(6.2, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
+	_flat(root, Vector2(5.4, 3.8), Vector3(18.6, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
+
+	# Left end: bookcase, the carved fireplace and the wingback drawn up to it
+	prop(root, "bookcase", Vector3(1.20, 0.0, WALL_Z + 0.24), 0.0, Vector2(1.9, 0.7))
+	prop(root, "fireplace", Vector3(x_hearth, 0.0, WALL_Z + 0.42), 0.0, Vector2(2.8, 1.2))
+	_fire(root, amb, Vector3(x_hearth, 0.20, WALL_Z + 0.44), 0.86, 2.1, 8.5)
+	prop(root, "wingback", Vector3(x_hearth + 2.05, 0.0, -2.18), -32.0, Vector2(1.5, 1.1))
+	# Dyer & Pabodie's canvas field pack by the hearth
+	_box(root, Vector3(0.52, 0.42, 0.30), Vector3(x_hearth - 1.52, 0.21, -2.10), _mat("Canvas"), Vector3(0.0, 14.0, 0.0), true)
+	_box(root, Vector3(0.56, 0.10, 0.34), Vector3(x_hearth - 1.52, 0.45, -2.10), _mat("LeatherBrown"), Vector3(0.0, 14.0, 0.0))
+	_cyl(root, 0.045, 0.46, Vector3(x_hearth - 1.20, 0.23, -2.02), _mat("Brass"))
+	_contact_shadow(root, Vector3(x_hearth - 1.45, 0.0, -2.08), Vector2(0.8, 0.5))
+
+	# Curio vitrine, longcase clock (swinging pendulum) and the door to the Library
+	prop(root, "vitrine", Vector3(x_vitrine, 0.0, WALL_Z + 0.30), 0.0, Vector2(1.8, 0.8))
+	var clock := prop(root, "grandfather_clock", Vector3(8.62, 0.0, WALL_Z + 0.22), 0.0, Vector2(0.8, 0.6))
+	var pend := clock.find_child("Rig_Pendulum", true, false) as Node3D
+	if pend:
+		amb.pendulums.append(pend)
+	_quad(clock, Vector2(0.32, 0.32), Vector3(0.0, 2.08, 0.1575), CampusMaterials.picture("clock_dial", StudyTextures.get_clock_face_albedo(), 0.6)).set_meta("campus_part", "ClockDial")
+	_door(root, x_door_lib, "ORNE LIBRARY")
+
+	# The desk: casebook, banker's lamp, swivel chair; bookcase and Arkham map behind
+	prop(root, "bookcase", Vector3(x_desk - 1.05, 0.0, WALL_Z + 0.24), 0.0, Vector2(1.9, 0.7))
+	prop(root, "desk", Vector3(x_desk, 0.0, -1.72), 0.0, Vector2(2.1, 1.3))
+	var lamp_pos := Vector3(x_desk + 0.66, 1.22, -1.72 - 0.16)
+	var dl := _light(root, lamp_pos + Vector3(0.0, 0.05, 0.30), Color(0.86, 0.95, 0.70), 1.15, 3.4)
+	dl.name = "BankerLampLight"
+	amb.lamp_lights.append({"light": dl, "base": 1.15, "seed": 4.0})
+	_halo(root, amb, lamp_pos + Vector3(0.0, 0.0, 0.22), 0.95, Color(0.40, 0.95, 0.55, 0.22))
+	_framed(root, Vector3(x_desk + 0.55, 3.05, WALL_Z + 0.05), Vector2(1.55, 1.10), CampusMaterials.picture("arkham_map", StudyTextures.get_arkham_map_albedo(), 0.86, 0.0, Color(0.70, 0.64, 0.52)), _wood("Walnut"))
+	_sconce(root, amb, x_desk - 0.42, 3.35)
+	prop(root, "globe", Vector3(x_desk + 1.52, 0.0, -2.45), 20.0, Vector2(0.9, 0.9))
+
+	# Shortwave set and Lake's telegram beneath the rain-streaked window
+	_window(root, amb, x_radio, 1.62, 1.70, 2.75, _wood("Mahogany"), true)
+	prop(root, "radio", Vector3(x_radio, 0.0, WALL_Z + 0.42), 0.0, Vector2(1.3, 0.8))
+	var dial_pos := Vector3(x_radio - 0.22, 0.985, WALL_Z + 0.42 + 0.13)
+	var rl := _light(root, dial_pos + Vector3(0.0, 0.0, 0.35), Color(1.0, 0.70, 0.30), 0.55, 2.2)
+	rl.name = "RadioDialLight"
+	amb.lamp_lights.append({"light": rl, "base": 0.55, "seed": 9.0})
+	_halo(root, amb, dial_pos + Vector3(0.0, 0.0, 0.05), 0.42, Color(1.0, 0.68, 0.28, 0.34))
+
+	# Pinboard with the Gazette, photographs and the camera kit on a low table
+	_framed(root, Vector3(x_pin, 2.45, WALL_Z + 0.05), Vector2(1.60, 1.15), CampusMaterials.picture("cork", StudyTextures.get_cork_albedo(), 0.95), _wood("Walnut"))
+	var pz := WALL_Z + 0.095
+	_quad(root, Vector2(0.44, 0.58), Vector3(x_pin - 0.48, 2.52, pz), CampusMaterials.picture("gazette", CampusTextures.printed_page("gazette", true), 0.92), Vector3(0.0, 0.0, 3.0))
+	_quad(root, Vector2(0.34, 0.44), Vector3(x_pin + 0.06, 2.62, pz), CampusMaterials.picture("letter", CampusTextures.printed_page("letter", false), 0.92), Vector3(0.0, 0.0, -4.0))
+	_quad(root, Vector2(0.30, 0.40), Vector3(x_pin + 0.50, 2.50, pz), CampusMaterials.picture("portrait_3", CampusTextures.portrait(3), 0.7), Vector3(0.0, 0.0, 5.0))
+	_quad(root, Vector2(0.36, 0.26), Vector3(x_pin + 0.10, 2.14, pz), CampusMaterials.picture("arkham_map", StudyTextures.get_arkham_map_albedo(), 0.86, 0.0, Color(0.70, 0.64, 0.52)), Vector3(0.0, 0.0, -2.0))
+	prop(root, "coffee_table", Vector3(x_pin, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.3, 0.7), 1.25)
+	_box(root, Vector3(0.26, 0.20, 0.18), Vector3(x_pin + 0.36, 0.67, WALL_Z + 0.34), _mat("LeatherBrown"), Vector3(0.0, -16.0, 0.0), true)
+	_cyl(root, 0.055, 0.07, Vector3(x_pin + 0.37, 0.67, WALL_Z + 0.46), _mat("Brass"), Vector3(90.0, -16.0, 0.0))
+
+	# The humming crate and the way out
+	prop(root, "crate", Vector3(x_crate, 0.0, -2.35), -8.0, Vector2(1.4, 1.1))
+	var cl := _light(root, Vector3(x_crate, 0.95, -1.75), Color(0.60, 0.46, 1.0), 0.60, 2.6)
+	cl.name = "CrateSeamLight"
+	amb.lamp_lights.append({"light": cl, "base": 0.60, "seed": 2.0})
+	_door(root, x_gate, "THE QUADRANGLE")
+	_sconce(root, amb, x_gate - 1.42, 2.75)
+
+	# Brass chandeliers
+	_chandelier(root, amb, 5.6, -0.9, 1.45, false)
+	_chandelier(root, amb, 12.4, -0.9, 1.55, true)
+	_chandelier(root, amb, 19.2, -0.9, 1.45, false)
+
+	# Low foreground pieces: a footstool on the near carpet, books left on the floor
+	prop(root, "ottoman", Vector3(5.2, 0.0, 3.10), 12.0, Vector2(0.9, 0.7))
+	_book_pile(root, Vector3(6.4, 0.0, 2.85), 5, 3)
+	prop(root, "coffee_table", Vector3(18.3, 0.0, 3.30), -6.0, Vector2(1.4, 0.8))
+	_book_pile(root, Vector3(20.2, 0.0, 2.90), 4, 8)
+
+
+static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
+	var room_len: float = GameState.CAMPUS_ROOMS["library"]["len"]
+	_shell(root, room_len, {
+		"key": "library", "floor": CampusTextures.flagstone(), "floor_tile": 3.0, "floor_rough": 0.80, "floor_wood": false,
+		"wall": null, "wall_tile": 1.2, "wood": "Oak", "trim": "Walnut", "wainscot_h": 1.05,
+	})
+	var x_door_lounge := _hot_x("campus_door", 1.9, "lounge")
+	var x_cage := _hot_x("campus_restricted_cage", 4.6)
+	var x_lectern := _hot_x("campus_armitage_lectern", 7.7)
+	var x_stacks := _hot_x("campus_stacks", 12.4)
+	var x_table := _hot_x("campus_peaslee_archive", 17.2)
+	var x_catalog := _hot_x("campus_card_catalog", 21.4)
+	var x_door_study := _hot_x("campus_door", 24.6, "study")
+	var stone := CampusMaterials.masonry("Stone")
+	var stone_dark := CampusMaterials.masonry("StoneDark")
+
+	# Dressed-stone string courses and wall piers between the bays
+	for i in range(int(ceil((room_len + 4.0) / SEG))):
+		var cx := -2.0 + SEG * (float(i) + 0.5)
+		_box(root, Vector3(SEG, 0.16, 0.10), Vector3(cx, 4.55, WALL_Z + 0.05), stone_dark)
+		_box(root, Vector3(SEG, 0.10, 0.07), Vector3(cx, 1.22, WALL_Z + 0.035), stone_dark)
+	for px in [15.0, 19.0, 23.0, 26.6]:
+		_box(root, Vector3(0.44, ROOM_H - 0.3, 0.30), Vector3(px, (ROOM_H - 0.3) * 0.5, WALL_Z + 0.15), stone)
+		_box(root, Vector3(0.58, 0.20, 0.40), Vector3(px, 4.55, WALL_Z + 0.18), stone_dark)
+		_box(root, Vector3(0.58, 0.26, 0.40), Vector3(px, 0.13, WALL_Z + 0.18), stone_dark)
+
+	# Long green-and-gold runner down the lane, and a carpet under the reading side
+	var runner := CampusMaterials.picture("rug_library_runner", CampusTextures.rug("library", Color(0.055, 0.125, 0.090), Color(0.20, 0.062, 0.056), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40)), 0.97)
+	_flat(root, Vector2(17.0, 2.25), Vector3(13.5, 0.010, 0.05), runner).set_meta("campus_part", "RugRunner")
+	var carpet := CampusMaterials.picture("rug_library_carpet", CampusTextures.rug("library_sq", Color(0.20, 0.062, 0.056), Color(0.055, 0.125, 0.090), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40), false), 0.97)
+	_flat(root, Vector2(5.4, 3.8), Vector3(19.0, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
+
+	# Door to the Faculty Lounge
+	_door(root, x_door_lounge, "FACULTY LOUNGE", -0.22)
+
+	# Multi-tier stacks: three bays of iron mezzanine with upper stacks, lower stacks beneath
+	var mezz_z := WALL_Z + 0.60
+	for mx in [4.9, 8.9, 12.9]:
+		prop(root, "mezzanine", Vector3(mx, 0.0, mezz_z))
+	for ux in [3.9, 5.9, 7.9, 9.9, 11.9, 13.9]:
+		prop(root, "stack_upper", Vector3(ux, 2.90, WALL_Z + 0.24))
+	for lx in [3.6, 5.6]:
+		prop(root, "stack_lower", Vector3(lx, 0.0, WALL_Z + 0.26))
+	prop(root, "stack_lower", Vector3(7.9, 0.0, WALL_Z + 0.26))
+	for lx in [x_stacks - 1.0, x_stacks + 1.0]:
+		prop(root, "stack_lower", Vector3(lx, 0.0, WALL_Z + 0.26), 0.0, Vector2(2.1, 0.7))
+	# slender iron columns carry the front of the gallery
+	for cxp in [2.92, 6.9, 10.9, 14.88]:
+		_cyl(root, 0.055, 2.76, Vector3(cxp, 1.38, mezz_z + 0.50), _mat("Iron"), Vector3.ZERO, 10)
+		_cyl(root, 0.10, 0.10, Vector3(cxp, 0.05, mezz_z + 0.50), _mat("Iron"), Vector3.ZERO, 10)
+		_cyl(root, 0.09, 0.12, Vector3(cxp, 2.70, mezz_z + 0.50), _mat("Iron"), Vector3.ZERO, 10)
+	prop(root, "spiral_stair", Vector3(9.55, 0.0, -2.12), 0.0, Vector2(1.7, 1.5))
+
+	# The Restricted Stacks: Armitage's cage across the first bay, the Necronomicon on its stand inside
+	prop(root, "cage_gate", Vector3(x_cage, 0.0, mezz_z + 0.56))
+	_sign(root, x_cage, 3.30, "RESTRICTED", 0.17).position.z = mezz_z + 0.66
+	_box(root, Vector3(0.50, 0.92, 0.42), Vector3(x_cage - 0.2, 0.46, WALL_Z + 0.72), stone_dark, Vector3.ZERO, true)
+	_box(root, Vector3(0.58, 0.06, 0.50), Vector3(x_cage - 0.2, 0.95, WALL_Z + 0.72), _mat("Velvet"))
+	_box(root, Vector3(0.44, 0.10, 0.34), Vector3(x_cage - 0.2, 1.03, WALL_Z + 0.72), _mat("BookBlack"), Vector3(0.0, 8.0, 0.0))
+	_box(root, Vector3(0.10, 0.11, 0.05), Vector3(x_cage - 0.02, 1.03, WALL_Z + 0.88), _mat("Brass"), Vector3(0.0, 8.0, 0.0))
+	var cage_l := _light(root, Vector3(x_cage, 2.35, WALL_Z + 1.0), Color(1.0, 0.62, 0.30), 0.95, 4.2)
+	cage_l.name = "CageBulbLight"
+	amb.lamp_lights.append({"light": cage_l, "base": 0.95, "seed": 6.0})
+	_cyl(root, 0.006, 0.42, Vector3(x_cage, 2.62, WALL_Z + 0.85), _mat("Iron"), Vector3.ZERO, 5)
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.06
+	bulb.height = 0.12
+	_add(root, bulb, _mat("LampGlass"), Vector3(x_cage, 2.38, WALL_Z + 0.85))
+	_halo(root, amb, Vector3(x_cage, 2.38, WALL_Z + 0.95), 0.9, Color(1.0, 0.70, 0.36, 0.22))
+
+	# Dr. Armitage's lectern stands out in front of the stacks
+	prop(root, "lectern", Vector3(x_lectern, 0.0, -1.72), 0.0, Vector2(0.9, 0.8))
+	var ll := _light(root, Vector3(x_lectern - 0.18, 1.62, -1.45), Color(0.84, 0.95, 0.70), 0.85, 3.0)
+	ll.name = "LecternLampLight"
+	amb.lamp_lights.append({"light": ll, "base": 0.85, "seed": 7.0})
+	_halo(root, amb, Vector3(x_lectern - 0.18, 1.58, -1.55), 0.6, Color(0.40, 0.95, 0.55, 0.22))
+
+	# Two arched reading alcoves with rain on their lancets; Peaslee's archive table before the first
+	for ax in [x_table - 0.3, x_catalog - 0.5]:
+		var az := WALL_Z + 0.36
+		prop(root, "alcove", Vector3(ax, 0.0, az))
+		var gz := az - 0.19
+		var glass := CampusMaterials.picture("night_d", CampusTextures.leaded_night("d", true), 0.25, 0.85)
+		for sx in [-0.46, 0.46]:
+			_quad(root, Vector2(0.70, 1.62), Vector3(ax + sx, 1.83, gz), glass).set_meta("campus_part", "WindowGlass")
+			_quad(root, Vector2(0.48, 0.44), Vector3(ax + sx, 2.84, gz), glass)
+			_quad(root, Vector2(0.24, 0.26), Vector3(ax + sx, 3.17, gz), glass)
+			var rain := CampusMaterials.overlay("rain_src", CampusTextures.rain_streaks(), Color(0.86, 0.92, 1.0, 0.55)).duplicate() as StandardMaterial3D
+			rain.uv1_offset = Vector3(0.0, fposmod((ax + sx) * 0.37, 1.0), 0.0)
+			_quad(root, Vector2(0.70, 1.62), Vector3(ax + sx, 1.83, gz + 0.012), rain).set_meta("campus_part", "WindowRain")
+			amb.rain_materials.append(rain)
+		_quad(root, Vector2(0.32, 0.32), Vector3(ax, 3.62, gz), glass)
+	prop(root, "reading_table", Vector3(x_table, 0.0, -1.76), 0.0, Vector2(3.0, 1.5))
+	var tl := _light(root, Vector3(x_table, 1.45, -1.45), Color(0.84, 0.95, 0.70), 1.25, 4.2)
+	tl.name = "ReadingLampLight"
+	amb.lamp_lights.append({"light": tl, "base": 1.25, "seed": 3.0})
+	for sx in [-0.70, 0.70]:
+		_halo(root, amb, Vector3(x_table + sx, 1.20, -1.62), 0.95, Color(0.40, 0.95, 0.55, 0.22))
+
+	# Brass card catalogue by the door back to the Study
+	prop(root, "card_catalog", Vector3(x_catalog, 0.0, -2.22), 0.0, Vector2(1.7, 0.8))
+	_halo(root, amb, Vector3(x_catalog - 0.48, 1.84, -2.10), 0.8, Color(0.40, 0.95, 0.55, 0.22))
+	_door(root, x_door_study, "PROFESSOR'S STUDY")
+
+	# Light: three chandeliers down the nave
+	_chandelier(root, amb, 6.0, -0.6, 1.70, false)
+	_chandelier(root, amb, 13.6, -0.6, 1.95, true)
+	_chandelier(root, amb, 21.2, -0.6, 1.80, false)
+
+	# Low foreground: a kick-stool and returned books waiting to be shelved
+	prop(root, "ottoman", Vector3(20.3, 0.0, 3.05), -10.0, Vector2(0.9, 0.7))
+	_book_pile(root, Vector3(18.2, 0.0, 2.90), 6, 5)
+	_book_pile(root, Vector3(8.6, 0.0, 2.80), 5, 11)
+	_book_pile(root, Vector3(9.2, 0.0, 3.25), 3, 2)
+
+
+static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
+	var room_len: float = GameState.CAMPUS_ROOMS["lounge"]["len"]
+	_shell(root, room_len, {
+		"key": "lounge", "floor": CampusTextures.parquet(), "floor_tile": 2.0, "floor_rough": 0.58,
+		"wall": CampusTextures.damask("lounge", Color(0.185, 0.130, 0.080), Color(0.245, 0.175, 0.105)), "wall_tile": 1.2,
+		"wood": "Mahogany", "trim": "Walnut", "wainscot_h": 1.50,
+	})
+	var x_portraits := _hot_x("campus_portraits", 2.6)
+	var x_gram := _hot_x("campus_gramophone", 4.9)
+	var x_sofa := _hot_x("campus_dispatches", 7.6)
+	var x_hearth := _hot_x("campus_lounge_hearth", 11.0)
+	var x_chess := _hot_x("campus_chess_nook", 15.4)
+	var x_side := _hot_x("campus_tea_sideboard", 18.9)
+	var x_door := _hot_x("campus_door", 22.1, "library")
+
+	# Carpets
+	var runner := CampusMaterials.picture("rug_lounge_runner", CampusTextures.rug("lounge", Color(0.062, 0.082, 0.145), Color(0.235, 0.090, 0.055), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41)), 0.97)
+	_flat(root, Vector2(15.0, 2.25), Vector3(12.0, 0.010, 0.05), runner).set_meta("campus_part", "RugRunner")
+	var carpet := CampusMaterials.picture("rug_lounge_carpet", CampusTextures.rug("lounge_sq", Color(0.235, 0.090, 0.055), Color(0.062, 0.082, 0.145), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41), false), 0.97)
+	_flat(root, Vector2(6.0, 4.2), Vector3(x_hearth, 0.010, 3.85), carpet).set_meta("campus_part", "RugCarpet")
+
+	# Framed faculty portraits
+	for i in range(3):
+		_portrait(root, x_portraits - 1.25 + float(i) * 1.25, 3.05, i)
+	_sconce(root, amb, x_portraits - 1.90, 3.0)
+	prop(root, "ottoman", Vector3(x_portraits - 0.6, 0.0, WALL_Z + 0.40), 0.0, Vector2(0.9, 0.7))
+
+	# Brass gramophone (the record turns while it plays)
+	var gram := prop(root, "gramophone", Vector3(x_gram, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.0, 0.8))
+	var rec := gram.find_child("Rig_Record", true, false) as Node3D
+	if rec:
+		amb.records.append(rec)
+
+	# Chesterfield under the window, colleagues' dispatches on the low table before it
+	_window(root, amb, x_sofa, 1.72, 2.30, 2.60, _wood("Walnut"), true, "VelvetGreen")
+	prop(root, "chesterfield", Vector3(x_sofa, 0.0, WALL_Z + 0.55), 0.0, Vector2(2.4, 1.1))
+	prop(root, "coffee_table", Vector3(x_sofa, 0.0, -1.58), 0.0, Vector2(1.3, 0.7))
+	_quad(root, Vector2(0.34, 0.24), Vector3(x_sofa + 0.28, 0.452, -1.50), CampusMaterials.picture("letter", CampusTextures.printed_page("letter", false), 0.92), Vector3(-90.0, 12.0, 0.0))
+
+	# The grand stone hearth
+	prop(root, "hearth", Vector3(x_hearth, 0.0, WALL_Z + 0.46), 0.0, Vector2(3.8, 1.4))
+	_fire(root, amb, Vector3(x_hearth, 0.26, WALL_Z + 0.50), 1.15, 2.5, 10.5)
+
+	# Chess and newspaper nook by the second window
+	_window(root, amb, x_chess, 1.72, 1.50, 2.60, _wood("Walnut"), true, "VelvetGreen")
+	prop(root, "chess_table", Vector3(x_chess, 0.0, -1.92), 0.0, Vector2(2.6, 1.2))
+	_quad(root, Vector2(0.50, 0.40), Vector3(x_chess, 0.80, -1.92 - 0.395), CampusMaterials.picture("gazette", CampusTextures.printed_page("gazette", true), 0.92), Vector3(4.0, 0.0, 0.0))
+
+	# Mahogany sideboard: the tea and coffee bar, under a framed chart
+	prop(root, "sideboard", Vector3(x_side, 0.0, WALL_Z + 0.34), 0.0, Vector2(2.3, 0.8))
+	_framed(root, Vector3(x_side, 3.05, WALL_Z + 0.05), Vector2(1.75, 1.20), CampusMaterials.picture("arkham_map", StudyTextures.get_arkham_map_albedo(), 0.86, 0.0, Color(0.70, 0.64, 0.52)), _mat("Gilt"))
+	_sconce(root, amb, x_side - 1.35, 3.0)
+	_sconce(root, amb, x_side + 1.35, 3.0)
+
+	# Door to the Orne Library
+	_door(root, x_door, "ORNE LIBRARY")
+
+	_chandelier(root, amb, 4.6, -0.9, 1.70, false)
+	_chandelier(root, amb, 13.4, -0.9, 1.85, true)
+	_chandelier(root, amb, 20.4, -0.9, 1.70, false)
+
+	# Foreground: a low table and footstool on the hearth carpet, the day's papers on the floor
+	prop(root, "coffee_table", Vector3(x_hearth + 0.2, 0.0, 3.30), 4.0, Vector2(1.4, 0.8))
+	prop(root, "ottoman", Vector3(x_hearth - 1.9, 0.0, 2.95), 14.0, Vector2(0.9, 0.7))
+	prop(root, "ottoman", Vector3(x_hearth + 2.3, 0.0, 3.05), -10.0, Vector2(0.9, 0.7))
+	_book_pile(root, Vector3(4.2, 0.0, 2.85), 4, 6)
+	_book_pile(root, Vector3(18.4, 0.0, 2.95), 5, 9)

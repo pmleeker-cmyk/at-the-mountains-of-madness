@@ -12,6 +12,8 @@ var _journal_head: Label
 var _journal_close_btn: Button
 var _journal_whisper: Label
 var _tab_container: TabContainer
+var _case_vbox: VBoxContainer
+const CASEBOARD_TAB := 4
 var _status_label: Label
 var _seals_label: Label
 var _notes_vbox: VBoxContainer
@@ -391,6 +393,16 @@ func _build_journal() -> void:
 	stick_note.add_theme_color_override("font_color", Color(0.80, 0.77, 0.70, 0.80))
 	ctrl_tab.add_child(stick_note)
 
+	# Tab 5: Caseboard (the campus investigation: leads, their steps and what has been packed)
+	var case_scroll := ScrollContainer.new()
+	case_scroll.name = "Caseboard"
+	case_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tab_container.add_child(case_scroll)
+	_case_vbox = VBoxContainer.new()
+	_case_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_case_vbox.add_theme_constant_override("separation", 8)
+	case_scroll.add_child(_case_vbox)
+
 	_journal_whisper = Label.new()
 	_journal_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_journal_whisper.add_theme_font_size_override("font_size", 11)
@@ -422,7 +434,92 @@ func toggle_journal(force = null) -> void:
 		ui.star_lock.close_star_lock()
 		ui.puzzle.close_puzzle()
 		ui.dialog.close_log()
+		# On campus the journal opens at the Caseboard: that is what the Professor is working from
+		if GameState.chapter == 0 and force == null:
+			_tab_container.current_tab = CASEBOARD_TAB
 		_refresh_journal_content()
+
+
+## Text of the Caseboard as shown (for tests and screen readers).
+func get_caseboard_text() -> String:
+	var parts: Array[String] = []
+	for lbl in _case_vbox.find_children("*", "Label", true, false):
+		parts.append((lbl as Label).text)
+	return "\n".join(parts)
+
+
+func _refresh_caseboard() -> void:
+	for c in _case_vbox.get_children():
+		_case_vbox.remove_child(c)
+		c.queue_free()
+	var board := GameState.get_campus_caseboard()
+	var closed := 0
+	for lead in board:
+		if String(lead["status"]) == "CLOSED":
+			closed += 1
+	var head := Label.new()
+	head.text = "INVESTIGATION NOTES · AUTUMN TERM 1931 · %d OF %d LEADS CLOSED" % [closed, board.size()]
+	head.add_theme_font_size_override("font_size", 13)
+	head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	_case_vbox.add_child(head)
+	if GameState.chapter == 0:
+		var next := GameState.next_campus_lead()
+		var nl := Label.new()
+		nl.text = "NEXT   " + (String(next["text"]) if not next.is_empty() else "Every lead is closed. Depart from the Study door when you are ready.")
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nl.add_theme_font_size_override("font_size", 12)
+		nl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		_case_vbox.add_child(nl)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_case_vbox.add_child(grid)
+	for lead in board:
+		var status := String(lead["status"])
+		var col := MenuStyle.COL_CYAN if status == "CLOSED" else (MenuStyle.COL_BRASS_HI if status == "IN HAND" else MenuStyle.COL_BRASS)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", MenuStyle.card_style(col, Color(0.06, 0.055, 0.05, 0.9)))
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 3)
+		card.add_child(cv)
+		var th := Label.new()
+		th.text = "%s   [%s]" % [String(lead["title"]), status]
+		th.add_theme_font_size_override("font_size", 12)
+		th.add_theme_color_override("font_color", col)
+		cv.add_child(th)
+		var rm := Label.new()
+		rm.text = String(lead["room"])
+		rm.add_theme_font_size_override("font_size", 10)
+		rm.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66, 0.75))
+		cv.add_child(rm)
+		var sm := Label.new()
+		sm.text = String(lead["summary"])
+		sm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sm.custom_minimum_size.x = 240.0
+		sm.add_theme_font_size_override("font_size", 11)
+		sm.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		cv.add_child(sm)
+		for st in lead["steps"]:
+			var sl := Label.new()
+			var done := bool(st["done"])
+			sl.text = ("✓  " if done else "·   ") + String(st["text"])
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.custom_minimum_size.x = 240.0
+			sl.add_theme_font_size_override("font_size", 11)
+			sl.add_theme_color_override("font_color", MenuStyle.COL_CYAN if done else Color(0.78, 0.74, 0.66, 0.85))
+			cv.add_child(sl)
+		grid.add_child(card)
+
+	var packed := Label.new()
+	packed.text = GameState.get_campus_prep_summary()
+	packed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	packed.add_theme_font_size_override("font_size", 11)
+	packed.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	_case_vbox.add_child(packed)
 
 
 func _refresh_journal_content() -> void:
@@ -460,6 +557,10 @@ func _refresh_journal_content() -> void:
 		"   ·   ".join(pack_parts),
 		obj, pick_lbl, stealth_txt.capitalize(),
 	]
+	if GameState.chapter == 0:
+		# Campus is calm: no survival readings here, only the term's work
+		var room_name := String(GameState.CAMPUS_ROOMS.get(GameState.campus_room, GameState.CAMPUS_ROOMS["study"])["name"]).capitalize()
+		_status_label.text = "GOAL          %s\n\nYOU ARE IN   %s, Miskatonic University\nPROGRESS   %s\n\n%s" % [goal_text, room_name, obj, GameState.get_campus_prep_summary()]
 	_status_label.text = GameState.key_text(_status_label.text)
 	var rom := ["I", "II", "III"]
 	var s_parts: Array[String] = []
@@ -472,6 +573,8 @@ func _refresh_journal_content() -> void:
 		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
 		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
 	_refresh_rebind_buttons()
+
+	_refresh_caseboard()
 
 	for c in _notes_vbox.get_children():
 		c.queue_free()

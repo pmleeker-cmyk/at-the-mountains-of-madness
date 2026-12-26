@@ -1331,6 +1331,14 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	camera.rotation_degrees = Vector3(-6.0, 0.0, _cam_roll)
 
 
+## Put the camera straight onto the Professor (used when a door leads to another room).
+func snap_camera() -> void:
+	_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.15, 7.2, maxf(7.2, GameState.world_len - 7.2))
+	_cam_y = 2.55
+	if is_instance_valid(camera):
+		camera.position = Vector3(_cam_x, _cam_y, _cam_z)
+
+
 func spawn_debris(wx: float, wy: float, color: Color, count: int = 8) -> void:
 	if not is_instance_valid(dynamic_root):
 		return
