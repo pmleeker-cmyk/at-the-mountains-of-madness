@@ -40,6 +40,10 @@ GENERATED = {
     "prop_campus_stack_upper.glb": ("build_campus_study", "build_stack_upper"),
     "prop_campus_chandelier.glb": ("build_campus_study", "build_chandelier"),
     "prop_campus_sconce.glb": ("build_campus_study", "build_sconce"),
+    # Small hero props that dress the campus rooms
+    "prop_campus_mail_tray.glb": ("build_campus_heroes", "build_mail_tray"),
+    "prop_campus_armillary.glb": ("build_campus_heroes", "build_armillary"),
+    "prop_campus_library_ladder.glb": ("build_campus_heroes", "build_library_ladder"),
     # Orne Memorial Library
     "prop_campus_alcove.glb": ("build_campus_library", "build_alcove"),
     "prop_campus_cage_gate.glb": ("build_campus_library", "build_cage_gate"),
