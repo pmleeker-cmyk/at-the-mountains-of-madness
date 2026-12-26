@@ -124,6 +124,7 @@ func resume_saved_expedition() -> bool:
 	GameState.started = true
 	modals.title.hide_title()
 	modals.ending.hide_ending()
+	modals.chapter_card.hide_chapter_card()
 	hud.set_gameplay_visible(true)
 	AudioEngine.play_sfx("paper")
 	if GameState.escape_active:
@@ -400,6 +401,8 @@ func _process(delta: float) -> void:
 				GameState.field_thought.emit("Shattered sky-bridges facing an impossible black mountain range... attune the three Astral Pylons.", 3.8)
 				GameState.toast_requested.emit("CHAPTER III: THE VIOLET RIM — Attune all 3 Astral Survey Pylons [E]", 4.5)
 				AudioEngine.play_sfx("mirage_thunder", -5.0)
+	elif modals.chapter_card.is_visible():
+		modals.chapter_card.hide_chapter_card()
 
 	var cur_zone := GameState.get_current_zone()
 	var ztype: String = String(cur_zone.get("type", ""))
