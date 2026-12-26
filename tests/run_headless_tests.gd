@@ -3748,6 +3748,19 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.actors.spawn_debris(10.0, 1.0, Color(0.6, 0.8, 0.9), 80)
 	_assert(main.actors.debris_chunks.size() <= main.actors.MAX_DEBRIS_CHUNKS and main.actors._debris_mesh != null, "Debris spawner shares pooled BoxMesh and enforces MAX_DEBRIS_CHUNKS ceiling (got %d)" % main.actors.debris_chunks.size())
 
+	# 18. Part 2 Batch 5: Unfiltered GameplaySFX Bus & Procedural Shepard Tone Dread Stem
+	var sfx_bus := AudioServer.get_bus_index("GameplaySFX")
+	var amb_bus := AudioServer.get_bus_index("Ambience")
+	var prev_m := GameState.muted
+	GameState.muted = false
+	GameState.insight = 75.0
+	AudioEngine.tick_expedition_ambience(0.1, 2, 80.0)
+	var shep_high := AudioEngine._target_shepard_db
+	AudioEngine.tick_expedition_ambience(0.1, 0, 80.0)
+	var shep_campus := AudioEngine._target_shepard_db
+	GameState.muted = prev_m
+	_assert(sfx_bus >= 0 and AudioServer.get_bus_effect_count(sfx_bus) == 0 and amb_bus >= 0 and AudioServer.get_bus_effect_count(amb_bus) >= 2 and shep_high > -30.0 and shep_campus <= -79.0, "Unfiltered GameplaySFX bus isolates survival cues from filtered Ambience bus and Shepard Tone fades in at high Insight")
+
 
 
 
