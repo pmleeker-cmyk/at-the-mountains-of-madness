@@ -52,6 +52,9 @@ var _professor_joints: Dictionary = {}
 var _shoggoth_joints: Dictionary = {}
 var _foot_step_side: int = 1
 var _last_shog_trail_x: float = -999.0
+const INTERACT_ANIM_SEC := 0.62
+var _interact_timer: float = 0.0
+var _breath_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -155,107 +158,24 @@ func _load_glb(path: String) -> Node3D:
 	return fallback
 
 
-func _prof_box(parent: Node3D, sz: Vector3, pos: Vector3, col: Color, rough: float = 0.86, metal: float = 0.06, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.roughness = rough
-	mat.metallic = metal
-	bm.material = mat
-	mi.mesh = bm
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	parent.add_child(mi)
-	return mi
-
-
 func _build_professor_rig() -> Node3D:
-	# 1931 Miskatonic University Professor of History attire (tweed jacket, waistcoat, tie, spectacles, book satchel)
-	var rig := Node3D.new()
+	# 1931 Miskatonic History Professor: sculpted Blender rig (blender/build_professor.py) in tweed,
+	# waistcoat, collar & tie, flannel slacks and oxfords, with hip/knee/shoulder/elbow/head joints.
+	var rig := _load_glb("res://assets/models/char_professor.glb")
 	rig.name = "ProfessorCostume"
-
-	var c_tweed := Color(0.28, 0.20, 0.14)
-	var c_lapel := Color(0.20, 0.14, 0.10)
-	var c_vest := Color(0.15, 0.14, 0.14)
-	var c_shirt := Color(0.90, 0.87, 0.80)
-	var c_tie := Color(0.50, 0.13, 0.13)
-	var c_trouser := Color(0.14, 0.15, 0.18)
-	var c_shoe := Color(0.13, 0.08, 0.05)
-	var c_skin := Color(0.84, 0.69, 0.56)
-	var c_hair := Color(0.16, 0.11, 0.08)
-	var c_brass := Color(0.82, 0.66, 0.34)
-	var c_leather := Color(0.32, 0.19, 0.10)
-
-	# Tailored tweed torso, waistcoat, shirt collar, necktie & diagonal satchel strap
-	_prof_box(rig, Vector3(0.36, 0.62, 0.42), Vector3(0.0, 1.12, 0.0), c_tweed)
-	_prof_box(rig, Vector3(0.38, 0.16, 0.44), Vector3(0.0, 0.82, 0.0), c_tweed)
-	_prof_box(rig, Vector3(0.10, 0.46, 0.24), Vector3(0.15, 1.16, 0.0), c_vest)
-	_prof_box(rig, Vector3(0.08, 0.16, 0.18), Vector3(0.17, 1.36, 0.0), c_shirt)
-	_prof_box(rig, Vector3(0.05, 0.30, 0.06), Vector3(0.19, 1.24, 0.0), c_tie)
-	_prof_box(rig, Vector3(0.06, 0.34, 0.08), Vector3(0.17, 1.22, 0.12), c_lapel, 0.88, 0.04, Vector3(0.0, 0.0, -8.0))
-	_prof_box(rig, Vector3(0.06, 0.34, 0.08), Vector3(0.17, 1.22, -0.12), c_lapel, 0.88, 0.04, Vector3(0.0, 0.0, -8.0))
-	# Cross-body leather book satchel at back-hip
-	_prof_box(rig, Vector3(0.22, 0.28, 0.10), Vector3(-0.18, 0.88, -0.22), c_leather, 0.72, 0.08)
-	_prof_box(rig, Vector3(0.06, 0.05, 0.04), Vector3(-0.18, 0.90, -0.27), c_brass, 0.32, 0.75)
-
-	# Head pivot with neat 1930s hair & gold-rimmed round spectacles
-	var head := Node3D.new()
-	head.name = "Rig_Head"
-	head.position = Vector3(0.0, 1.46, 0.0)
-	rig.add_child(head)
-	_prof_box(head, Vector3(0.14, 0.10, 0.14), Vector3(0.0, 0.04, 0.0), c_skin, 0.78, 0.02)
-	_prof_box(head, Vector3(0.24, 0.26, 0.24), Vector3(0.02, 0.18, 0.0), c_skin, 0.76, 0.02)
-	_prof_box(head, Vector3(0.26, 0.10, 0.26), Vector3(0.0, 0.30, 0.0), c_hair, 0.82, 0.04)
-	_prof_box(head, Vector3(0.12, 0.18, 0.25), Vector3(-0.08, 0.21, 0.0), c_hair, 0.82, 0.04)
-	# Gold-rimmed spectacles
-	_prof_box(head, Vector3(0.03, 0.05, 0.07), Vector3(0.15, 0.20, 0.06), c_brass, 0.28, 0.80)
-	_prof_box(head, Vector3(0.03, 0.05, 0.07), Vector3(0.15, 0.20, -0.06), c_brass, 0.28, 0.80)
-	_prof_box(head, Vector3(0.02, 0.02, 0.06), Vector3(0.15, 0.21, 0.0), c_brass, 0.28, 0.80)
-
-	# Articulated Legs (flannel trousers + leather oxfords)
-	var hip_f := Node3D.new()
-	hip_f.name = "Rig_HipFront"
-	hip_f.position = Vector3(0.0, 0.78, 0.11)
-	rig.add_child(hip_f)
-	_prof_box(hip_f, Vector3(0.17, 0.68, 0.16), Vector3(0.0, -0.34, 0.0), c_trouser)
-	_prof_box(hip_f, Vector3(0.25, 0.11, 0.15), Vector3(0.04, -0.72, 0.0), c_shoe, 0.50, 0.18)
-
-	var hip_b := Node3D.new()
-	hip_b.name = "Rig_HipBack"
-	hip_b.position = Vector3(0.0, 0.78, -0.11)
-	rig.add_child(hip_b)
-	_prof_box(hip_b, Vector3(0.17, 0.68, 0.16), Vector3(0.0, -0.34, 0.0), c_trouser.darkened(0.08))
-	_prof_box(hip_b, Vector3(0.25, 0.11, 0.15), Vector3(0.04, -0.72, 0.0), c_shoe, 0.50, 0.18)
-
-	# Articulated Arms (tweed sleeves + cuffs + hands + optional Ice Pick)
-	var arm_f := Node3D.new()
-	arm_f.name = "Rig_ArmFront"
-	arm_f.position = Vector3(0.0, 1.34, 0.27)
-	rig.add_child(arm_f)
-	_prof_box(arm_f, Vector3(0.14, 0.54, 0.13), Vector3(0.0, -0.27, 0.0), c_tweed)
-	_prof_box(arm_f, Vector3(0.12, 0.06, 0.12), Vector3(0.0, -0.55, 0.0), c_shirt)
-	_prof_box(arm_f, Vector3(0.10, 0.10, 0.10), Vector3(0.02, -0.61, 0.0), c_skin, 0.76, 0.02)
-
-	var pick := Node3D.new()
-	pick.name = "Rig_IcePick"
-	pick.position = Vector3(0.06, -0.62, 0.02)
-	arm_f.add_child(pick)
-	_prof_box(pick, Vector3(0.05, 0.58, 0.05), Vector3(0.12, 0.0, 0.0), c_leather, 0.78, 0.08, Vector3(0.0, 0.0, -78.0))
-	_prof_box(pick, Vector3(0.05, 0.28, 0.04), Vector3(0.36, 0.06, 0.0), Color(0.76, 0.80, 0.84), 0.30, 0.82)
-	pick.visible = false
-
-	var arm_b := Node3D.new()
-	arm_b.name = "Rig_ArmBack"
-	arm_b.position = Vector3(0.0, 1.34, -0.27)
-	rig.add_child(arm_b)
-	_prof_box(arm_b, Vector3(0.14, 0.54, 0.13), Vector3(0.0, -0.27, 0.0), c_tweed.darkened(0.08))
-	_prof_box(arm_b, Vector3(0.12, 0.06, 0.12), Vector3(0.0, -0.55, 0.0), c_shirt)
-	_prof_box(arm_b, Vector3(0.10, 0.10, 0.10), Vector3(0.02, -0.61, 0.0), c_skin, 0.76, 0.02)
-
-	_apply_actor_grit(rig, _cloth_normal_tex, 2.4, 0.80, 0.12)
 	return rig
+
+
+## Plays the professor's reach-and-inspect gesture (called when the player uses something).
+func play_interact() -> void:
+	_interact_timer = INTERACT_ANIM_SEC
+
+
+func is_professor_rig_articulated() -> bool:
+	for key in ["Rig_Torso", "Rig_Head", "Rig_HipFront", "Rig_HipBack", "Rig_KneeFront", "Rig_KneeBack", "Rig_ArmFront", "Rig_ArmBack", "Rig_ElbowFront", "Rig_ElbowBack"]:
+		if not _professor_joints.has(key):
+			return false
+	return true
 
 
 func sync_player_costume() -> void:
@@ -936,7 +856,18 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_root.position.x = GameState.player_x
 	dyer_root.position.y = GameState.player_y
 	dyer_root.position.z = lerpf(dyer_root.position.z, target_z, clampf(delta * 12.0, 0.0, 1.0))
-	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * 18.0, 0.0, 1.0))
+	var is_professor := GameState.chapter in [0, 4]
+	var interacting := _interact_timer > 0.0
+	_interact_timer = maxf(0.0, _interact_timer - delta)
+	var yaw_rate := 18.0
+	if is_professor:
+		# Stand three-quarters toward the camera so the face, tie and lapels read; when using
+		# something, turn in toward the furniture along the back wall.
+		var facing := 1.0 if GameState.player_dir >= 0 else -1.0
+		var quarter := 0.95 if interacting else (-0.40 if GameState.chapter == 0 else -0.22)
+		target_yaw += quarter * facing
+		yaw_rate = 9.0 if GameState.chapter == 0 else 14.0
+	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * yaw_rate, 0.0, 1.0))
 
 	# Expressive squash-and-stretch (jump stretch, landing impact squash, low crawl/slide crouch)
 	var target_sy := 1.0
@@ -1028,6 +959,44 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var rest_arm := 0.16 if GameState.has_pickaxe else 0.04
 		var stride_a := clampf(speed_abs * 0.09, 0.0, 0.65) if moving else 0.0
 		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * stride_a * 0.72, anim_rate)
+
+	# Professor rig extras: knee and elbow flex through the stride, breathing chest, shoulder
+	# counter-twist, and a reach-and-inspect gesture while using something.
+	if is_professor:
+		_breath_phase += delta * (2.6 if (moving and speed_abs > 4.5) else 1.5)
+		var breath := sin(_breath_phase)
+		var grounded_walk := moving and not airborne and not sliding and not mantling
+		var stride_k := clampf(speed_abs * 0.10, 0.0, 0.72) if grounded_walk else 0.0
+		var dyer_cw := cos(_walk_cycle)
+		var knee_f := -maxf(0.0, dyer_cw) * stride_k * 1.25
+		var knee_b := -maxf(0.0, -dyer_cw) * stride_k * 1.25
+		if airborne:
+			knee_f = -0.85
+			knee_b = -0.35
+		elif sliding or mantling:
+			knee_f = -0.95
+			knee_b = -0.50
+		elif GameState.sneaking:
+			knee_f -= 0.38
+			knee_b -= 0.38
+		_lerp_joint_z(_dyer_joints, "Rig_KneeFront", knee_f, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_KneeBack", knee_b, anim_rate)
+		var elbow_f := 0.20 + maxf(0.0, -dyer_sw) * stride_k * 0.95
+		var elbow_b := 0.20 + maxf(0.0, dyer_sw) * stride_k * 0.95
+		if GameState.swing_timer > 0.0 or GameState.aim_active or GameState.throw_timer > 0.0 or mantling:
+			elbow_f = 0.10
+		if interacting:
+			var reach := sin(clampf(1.0 - _interact_timer / INTERACT_ANIM_SEC, 0.0, 1.0) * PI)
+			_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.30 + reach * 0.95, clampf(delta * 22.0, 0.0, 1.0))
+			elbow_f = 0.35 + reach * 0.55
+		_lerp_joint_z(_dyer_joints, "Rig_ElbowFront", elbow_f, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_ElbowBack", elbow_b, anim_rate)
+		if _dyer_joints.has("Rig_Torso") and is_instance_valid(_dyer_joints["Rig_Torso"]):
+			var torso_j := _dyer_joints["Rig_Torso"] as Node3D
+			torso_j.scale = Vector3(1.0 + breath * 0.012, 1.0 + breath * 0.008, 1.0 + breath * 0.012)
+			torso_j.rotation.y = lerpf(torso_j.rotation.y, -dyer_sw * stride_k * 0.16, anim_rate)
+			torso_j.rotation.z = lerpf(torso_j.rotation.z, (-0.10 if interacting else 0.0) - stride_k * 0.05, anim_rate)
+		_lerp_joint_y(_dyer_joints, "Rig_Head", (0.30 if interacting else sin(_time * 0.55) * 0.12 * (0.0 if moving else 1.0)), clampf(delta * 6.0, 0.0, 1.0))
 
 	# Physical swinging brass belt storm-lantern & 1931 Folding Bellows Camera rig pivots
 	var lantern_swing := -clampf(GameState.player_vx * float(GameState.player_dir) * 0.052, -0.42, 0.42)
