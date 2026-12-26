@@ -301,6 +301,8 @@ func _update_charges_and_flares(dt: float) -> void:
 
 
 func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
+	if GameState.chapter == 0:
+		return
 	if (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
 		_next_tendril -= dt
 		if _next_tendril <= 0.0 and actors.tendrils.size() < (4 if GameState.escape_active else 3):
