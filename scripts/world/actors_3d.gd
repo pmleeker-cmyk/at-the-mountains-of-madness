@@ -183,6 +183,10 @@ func is_professor_rig_articulated() -> bool:
 
 func sync_player_costume() -> void:
 	var use_professor := GameState.chapter in [0, 4]
+	if GameState.equipped_outfit == "tweed_professor":
+		use_professor = true
+	elif GameState.equipped_outfit in ["antarctic_parka", "innsmouth_oilskin", "carpathian_cloak"]:
+		use_professor = false
 	if dyer_professor_rig and is_instance_valid(dyer_professor_rig):
 		dyer_professor_rig.visible = use_professor
 	if dyer_parka_rig and is_instance_valid(dyer_parka_rig):
