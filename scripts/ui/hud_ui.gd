@@ -16,6 +16,7 @@ var _damage_rect: ColorRect
 var _frost_rect: ColorRect
 var _sanity_rect: ColorRect
 
+var _vitals_box: VBoxContainer
 var _heat_bar: ProgressBar
 var _san_bar: ProgressBar
 var _san_label: Label
@@ -128,10 +129,11 @@ func _build_hud() -> void:
 	_hud_root.add_child(_aim_overlay)
 
 	# Top-left vitals
-	var vitals := VBoxContainer.new()
-	vitals.position = Vector2(22, 18)
-	vitals.add_theme_constant_override("separation", 6)
-	_hud_root.add_child(vitals)
+	_vitals_box = VBoxContainer.new()
+	_vitals_box.position = Vector2(22, 18)
+	_vitals_box.add_theme_constant_override("separation", 6)
+	_hud_root.add_child(_vitals_box)
+	var vitals := _vitals_box
 
 	var ink_out := Color(0.02, 0.03, 0.04, 0.94)
 	for spec in [["HEAT", COL_OCHRE], ["SAN", COL_SNOW], ["ECHO", COL_FLARE_HI]]:
@@ -369,13 +371,17 @@ func set_gameplay_visible(vis: bool) -> void:
 func refresh() -> void:
 	if not _heat_bar:
 		return
+	var in_study := GameState.chapter == 0
+	if _vitals_box:
+		_vitals_box.visible = not in_study
 	_heat_bar.value = GameState.heat
 	_san_bar.value = GameState.sanity
 	_echo_bar.value = GameState.echo
-	_echo_row.visible = GameState.echo >= 5.0
+	_echo_row.visible = (not in_study) and GameState.echo >= 5.0
 
 	var z := GameState.get_current_zone()
 	_zone_label.text = String(z.get("label", "LAKE'S CAMP"))
+	_lamp_btn.visible = not in_study
 	_lamp_btn.text = GameState.key_text("LAMP [L]" if (GameState.lamp_on and GameState.battery > 0.0) else "LAMP OFF [L]")
 	_radio_btn.text = GameState.key_text("RADIO [R]")
 	_mute_btn.text = "MUTED" if GameState.muted else "AUDIO"
@@ -392,8 +398,8 @@ func refresh() -> void:
 		if bool(p["attuned"]):
 			att_p += 1
 	var obj := "MURALS %d/3" % GameState.murals_decoded.size()
-	if GameState.chapter == 0:
-		obj = "AUTUMN TERM"
+	if in_study:
+		obj = "AUTUMN TERM · MISKATONIC UNIVERSITY"
 	elif GameState.chapter == 4:
 		obj = "WARDS %d/3" % lit_b
 	elif GameState.chapter == 3:
@@ -401,19 +407,22 @@ func refresh() -> void:
 	elif GameState.chapter == 2:
 		obj = "BEACONS %d/3" % lit_b
 
-	var parts: Array[String] = ["FLARES %s" % flare_dots]
-	if GameState.thermite_flares > 0:
-		parts.append("THERMITE %d" % GameState.thermite_flares)
-	parts.append("LAMP %d%%" % roundi(GameState.battery))
-	parts.append("CAM [V] %d" % GameState.flashbulbs)
-	parts.append(obj)
-	if GameState.has_pickaxe:
-		parts.append("TEMPERED PICK" if GameState.pick_tempered else "ICE PICK")
-	if GameState.flasks > 0:
-		parts.append("FLASK [Q] %d" % GameState.flasks)
-	if GameState.charges > 0:
-		parts.append("CHARGE [C] %d" % GameState.charges)
-	_pack_label.text = GameState.key_text("  ·  ".join(parts))
+	if in_study:
+		_pack_label.text = obj
+	else:
+		var parts: Array[String] = ["FLARES %s" % flare_dots]
+		if GameState.thermite_flares > 0:
+			parts.append("THERMITE %d" % GameState.thermite_flares)
+		parts.append("LAMP %d%%" % roundi(GameState.battery))
+		parts.append("CAM [V] %d" % GameState.flashbulbs)
+		parts.append(obj)
+		if GameState.has_pickaxe:
+			parts.append("TEMPERED PICK" if GameState.pick_tempered else "ICE PICK")
+		if GameState.flasks > 0:
+			parts.append("FLASK [Q] %d" % GameState.flasks)
+		if GameState.charges > 0:
+			parts.append("CHARGE [C] %d" % GameState.charges)
+		_pack_label.text = GameState.key_text("  ·  ".join(parts))
 
 	if GameState.aim_active:
 		var is_therm_aim := GameState.aim_kind == "flare" and GameState.thermite_flares > 0
