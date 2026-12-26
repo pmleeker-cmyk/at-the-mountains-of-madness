@@ -1126,7 +1126,7 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.trigger_ending("cold", "TEST", "Body")
 	mf.update(0.0)
 	foc = get_viewport().gui_get_focus_owner()
-	_assert(foc is Button and (foc as Button).text == "REPLAY SAME SEED", "Ending screen highlights Replay")
+	_assert(foc is Button and (foc as Button).text == "RETURN TO MISKATONIC CAMPUS", "Ending screen highlights Return to Miskatonic Campus")
 	mf.handle_input(key_ev)
 	_assert(not mf.using_controller and main.modals.dialog._log_hint.text.contains("Esc"), "Pressing a key switches the hints back to keyboard wording")
 
@@ -1391,8 +1391,12 @@ func _run_regressions(main: MainGame) -> void:
 
 	# Nothing solid-looking stands in the walking lane except real barriers and hazards
 	var lane_note := ""
-	for chapter_try in [1, 2, 3, 4]:
-		if chapter_try == 2:
+	for chapter_try in [0, 1, 2, 3, 4]:
+		if chapter_try == 0:
+			GameState.enter_miskatonic_campus()
+		elif chapter_try == 1:
+			GameState.build_expedition("81S-777", "standard")
+		elif chapter_try == 2:
 			GameState.enter_subterranean_sea()
 		elif chapter_try == 3:
 			GameState.enter_violet_rim()
@@ -1609,15 +1613,15 @@ func _run_regressions(main: MainGame) -> void:
 	_assert(too_high == 1 and absf(GameState.player_y) < 0.02, "Without the pick, a jump under a walkway explains once that it is out of reach")
 	GameState.has_pickaxe = saved_pick
 
-	# Title screen keeps its options tucked away
+	# Title screen keeps its options tucked away and hides all seed UI from the player
 	GameState.started = false
 	main.hud.set_gameplay_visible(false)
 	var ts: TitleScreen = main.modals.title
 	ts.show_title()
-	_assert(ts.is_showing() and not ts._options_box.visible and not ts._seed_input.is_visible_in_tree() and ts._start_btn.is_visible_in_tree(), "Title screen opens with only Begin and one options button")
-	_assert(ts._options_btn.text.contains(GameState.seed_code) and ts._options_btn.text.contains("Standard"), "The options button shows the seed and difficulty in use")
+	_assert(ts.is_showing() and not ts._options_box.visible and ts._start_btn.is_visible_in_tree() and ts._start_btn.text.contains("BEGIN AUTUMN TERM"), "Title screen opens with only Begin Autumn Term and one options button")
+	_assert((not ts._options_btn.text.contains(GameState.seed_code)) and (not ts._options_btn.text.to_lower().contains("seed")) and ts._options_btn.text.contains("Standard"), "The options button shows difficulty in use without exposing world seeds")
 	ts._options_btn.pressed.emit()
-	_assert(ts._options_box.visible and ts._seed_input.is_visible_in_tree() and ts._btn_hard.is_visible_in_tree(), "Pressing it reveals seed, difficulty and harder rules")
+	_assert(ts._options_box.visible and ts._btn_hard.is_visible_in_tree(), "Pressing it reveals difficulty and harder rules")
 	ts._btn_hard.pressed.emit()
 	ts.sync_title_controls() # the game does this itself after rebuilding the world
 	_assert(GameState.difficulty == "hard" and ts._options_btn.text.contains("Hard"), "Choosing Hard shows on the options button")
@@ -1772,6 +1776,74 @@ func _run_regressions(main: MainGame) -> void:
 	main.rebuild_all()
 	var mold_resumed: bool = main.resume_saved_expedition()
 	_assert(mold_tag.contains("CELLAR MOLD") and mold_hurt and mold_purged and mold_resumed and bool(GameState.fungal_patches[0]["purged"]), "Shunned cellar mold warns, harms on contact, purges via Flare [F], and persists purged flag across save/resume")
+
+	# R20. Miskatonic Campus Hub (Chapter 0), Autumn Term Casebook & Hidden-Seed Randomness
+	GameState.started = false
+	GameState.ended = false
+	main.modals.title.show_title()
+	main.modals.title._start_btn.pressed.emit()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var campus_date := GameState.get_world_date_label()
+	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), true, false)
+	main.predators._update_shoggoth(0.5, true)
+	main.hazards._update_weather_and_hazards(0.5, GameState.get_current_zone(), true, false)
+	main._process(0.05)
+	_assert(GameState.chapter == 0 and GameState.zones.size() == 4 and campus_date.contains("OCTOBER 1931") and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and not main.actors.shoggoth_root.visible, "Begin Autumn Term launches Chapter 0 calm Miskatonic Campus Hub with 0 drain and hidden Shoggoth")
+
+	# Journal and Ending screens display atmospheric in-world dates and never expose seed codes
+	main.modals.journal.toggle_journal(true)
+	var j_head := main.modals.journal._journal_head.text
+	main.modals.journal.toggle_journal(false)
+	_assert(j_head.contains("OCTOBER 1931") and (not j_head.contains(GameState.seed_code)) and (not j_head.to_lower().contains("seed")), "Field Journal header displays atmospheric in-world date with no seed code")
+
+	# Exploring Campus Hub hotspots: Orne folio, Casebook desk, Save/Resume without seed on Resume button
+	var orne_h := {}
+	var desk_h := {}
+	var ant_h := {}
+	var blk_h := {}
+	for ch_h in GameState.hotspots:
+		var ck := String(ch_h.get("kind", ""))
+		if ck == "campus_lore_orne":
+			orne_h = ch_h
+		elif ck == "casebook_desk":
+			desk_h = ch_h
+		elif ck == "lead_antarctica":
+			ant_h = ch_h
+		elif ck == "lead_arkham_blackout":
+			blk_h = ch_h
+	main.interactions.interact(orne_h)
+	main.modals.dialog.close_log()
+	main.interactions.interact(desk_h)
+	var desk_choices := main.modals.dialog.has_choices()
+	main.modals.dialog.close_log()
+	GameState.started = false
+	main.modals.title.show_title()
+	var resume_txt := main.modals.title._btn_resume.text
+	var campus_resumed := main.resume_saved_expedition()
+	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0, "Campus Casebook saves/resumes Chapter 0 and Resume button shows location without seed code")
+
+	# Lake's Telegram pulls player into randomized Antarctica (Chapter 1) with Ross Island date
+	main.interactions.interact(ant_h)
+	main.modals.dialog.select_log_choice(0)
+	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND"), "Prof. Lake's Antarctic Telegram departs from Campus Hub into Chapter I Antarctica")
+
+	# Return to Campus from EndingScreen and trigger Arkham Blackout (Chapter IV) via Humming Crate
+	GameState.ended = false
+	GameState.trigger_ending("escape", "TEST ESCAPE", "Antarctica survived.")
+	var end_eye := main.modals.ending._end_eyebrow.text
+	_assert(end_eye.contains("ROSS ISLAND") and (not end_eye.contains(GameState.seed_code)) and (not end_eye.contains("LOG ")), "Ending Screen dispatch eyebrow displays in-world date with no seed code")
+	main.modals.ending._replay_btn.pressed.emit()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(GameState.chapter == 0 and not main.modals.ending.is_showing(), "Return to Miskatonic Campus button on Ending Screen returns player to Chapter 0 Hub")
+	for ch_h2 in GameState.hotspots:
+		if String(ch_h2.get("kind", "")) == "lead_arkham_blackout":
+			blk_h = ch_h2
+	main.interactions.interact(blk_h)
+	main.modals.dialog.select_log_choice(0)
+	_assert(GameState.chapter == 4 and GameState.beacons.size() == 3, "Unlatching the Humming Antarctic Crate triggers Chapter IV Arkham Blackout")
+
 
 
 

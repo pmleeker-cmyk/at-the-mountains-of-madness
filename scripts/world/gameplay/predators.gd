@@ -60,6 +60,8 @@ func _move_shoggoth_step(step_dx: float, dt: float) -> void:
 
 
 func _update_shoggoth(dt: float, in_ruins: bool) -> void:
+	if GameState.chapter == 0:
+		return
 	var diff := GameState.get_difficulty()
 	var lit_beacons := 0
 	if GameState.chapter in [2, 4]:
@@ -194,7 +196,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 	# Climax victory & Chapter II Gate Descent
 	if GameState.escape_active:
 		if GameState.escape_mode == "seal" and GameState.player_x < 8.4:
-			GameState.trigger_ending("escape", "EXPEDITION SURVIVOR", "You outrun the collapsing basalt halls, sprint across the glacial drift back to Lake's Camp, and roar skyward into the polar gale. Seed %s sealed — %d severed." % [GameState.seed_code, GameState.kills])
+			GameState.trigger_ending("escape", "EXPEDITION SURVIVOR", "You outrun the collapsing basalt halls, sprint across the glacial drift back to Lake's Camp, and roar skyward into the polar gale. The five-pointed gate is sealed — %d severed." % GameState.kills)
 			return
 		if GameState.escape_mode == "open":
 			if not GameState.gate_opened:

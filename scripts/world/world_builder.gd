@@ -221,7 +221,7 @@ func rebuild_world() -> void:
 	elif GameState.chapter == 3:
 		_parallax_skyline_root = _build_parallax_violet_rim_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
-	elif GameState.chapter == 4:
+	elif GameState.chapter in [0, 4]:
 		_parallax_skyline_root = MiskatonicBuilder.build_arkham_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
 
@@ -238,7 +238,7 @@ func rebuild_world() -> void:
 		fmat.albedo_color = Color(0.032, 0.026, 0.055)
 		fmat.roughness = 0.78
 		fmat.metallic_specular = 0.18
-	elif GameState.chapter == 4:
+	elif GameState.chapter in [0, 4]:
 		fmat.albedo_color = Color(0.11, 0.09, 0.08)
 		fmat.roughness = 0.84
 		fmat.metallic_specular = 0.14
@@ -1296,7 +1296,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
 	var is_sea: bool = ztype == "sea"
 	var is_rim: bool = ztype == "rim"
-	var is_miskatonic: bool = GameState.chapter == 4
+	var is_miskatonic: bool = GameState.chapter in [0, 4]
 	var is_polar_night: bool = (not in_ruins) and GameState.is_mutator_active("polar_night")
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
 	var mirage := GameState.mirage_flash if is_rim else 0.0

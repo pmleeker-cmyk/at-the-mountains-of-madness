@@ -24,6 +24,20 @@ func reset() -> void:
 
 
 func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
+	if GameState.chapter == 0:
+		GameState.heat = 100.0
+		GameState.sanity = 100.0
+		GameState.battery = 100.0
+		GameState.echo = 0.0
+		var campus_arch: Dictionary = cur_zone.get("archetype", {})
+		if not campus_arch.is_empty():
+			var cz_idx: int = int(cur_zone["index"])
+			if not GameState.visited_zones.has(cz_idx):
+				GameState.visited_zones[cz_idx] = true
+				if GameState.callout_cd <= 0.0:
+					GameState.callout_cd = 5.0
+					GameState.field_thought.emit(String(campus_arch.get("note", "")), 3.4)
+		return
 	var diff := GameState.get_difficulty()
 	var ztype: String = String(cur_zone.get("type", ""))
 	var is_rim := ztype == "rim"

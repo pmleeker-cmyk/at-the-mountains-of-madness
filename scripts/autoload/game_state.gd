@@ -1528,6 +1528,176 @@ func enter_violet_rim() -> void:
 	state_changed.emit()
 
 
+func get_world_date_label(ch: int = -1) -> String:
+	var c := chapter if ch < 0 else ch
+	match c:
+		0:
+			return "ARKHAM · OCTOBER 1931 · AUTUMN TERM"
+		1:
+			return "ROSS ISLAND · JANUARY 1931"
+		2:
+			return "SUBTERRANEAN SEA · FEBRUARY 1931"
+		3:
+			return "THE VIOLET RIM · FEBRUARY 1931"
+		4:
+			return "MISKATONIC UNIVERSITY · OCTOBER 1931"
+		_:
+			return "ARKHAM · 1931"
+
+
+func get_chapter_location_label(ch: int = -1) -> String:
+	var c := chapter if ch < 0 else ch
+	match c:
+		0:
+			return "Miskatonic Campus"
+		1:
+			return "Ross Island"
+		2:
+			return "Subterranean Sea"
+		3:
+			return "The Violet Rim"
+		4:
+			return "Miskatonic Blackout"
+		_:
+			return "Miskatonic"
+
+
+func enter_miskatonic_campus() -> void:
+	chapter = 0
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.4
+
+	var campus_rng := make_rng(seed_code + "|campus")
+	var campus_rumors: Array[String] = [
+		"Rain taps against the leaded panes of History Hall. A freshly decoded wire from Prof. Lake's Antarctic party sits on your desk.",
+		"Autumn fog rolls off the Miskatonic River. In Special Collections next door, a newly arrived basalt crate has begun to hum at 38 Hz.",
+		"The October faculty circular mentions Dr. Armitage's locked folio in Orne Library—and an urgent charter request aboard the S.S. Arkham.",
+	]
+	var opening_rumor: String = campus_rumors[campus_rng.randi_range(0, campus_rumors.size() - 1)]
+
+	zones = [
+		{
+			"index": 0,
+			"type": "miskatonic_geology",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": true,
+			"label": "HISTORY OFFICE & MAILROOM",
+			"archetype": {"key": "campus_office", "name": "HISTORY HALL", "tint": Color(0.24, 0.19, 0.14), "icicle_mul": 0.0, "heat_mul": 0.0, "note": opening_rumor},
+		},
+		{
+			"index": 1,
+			"type": "miskatonic_geology",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "SPECIAL COLLECTIONS & MUSEUM",
+			"archetype": {"key": "campus_museum", "name": "MISKATONIC MUSEUM", "tint": Color(0.22, 0.18, 0.13), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Glass specimen cases line the corridor—and one crated Antarctic slab hums faintly behind brass latches."},
+		},
+		{
+			"index": 2,
+			"type": "miskatonic_library",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": true,
+			"label": "ORNE MEMORIAL LIBRARY",
+			"archetype": {"key": "campus_library", "name": "ORNE LIBRARY", "tint": Color(0.21, 0.17, 0.12), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Tall mahogany stacks and cast-iron galleries—Dr. Armitage and Prof. Wilmarth have left notes for your review."},
+		},
+		{
+			"index": 3,
+			"type": "miskatonic_folklore",
+			"x0": ZONE_LEN * 3.0,
+			"x1": ZONE_LEN * 4.0,
+			"indoor": true,
+			"label": "MISKATONIC QUAD & CAMPUS GATE",
+			"archetype": {"key": "campus_quad", "name": "CAMPUS GATE", "tint": Color(0.18, 0.22, 0.24), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Wrought-iron gates open onto Arkham's autumn streets and the docks where the S.S. Arkham awaits."},
+		},
+	]
+	world_len = ZONE_LEN * 4.0
+	ruins_start_x = world_len + 10.0
+	stove_x = 4.2
+	gate_x = ZONE_LEN * 3.0 + 11.2
+
+	alcoves.clear()
+	ice_walls.clear()
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads.clear()
+	beacons.clear()
+	low_tunnels.clear()
+	platforms = [
+		{"id": "plat_campus_stair_2", "x0": ZONE_LEN * 2.0 + 1.6, "x1": ZONE_LEN * 2.0 + 4.0, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_campus_stacks_2", "x0": ZONE_LEN * 2.0 + 3.7, "x1": ZONE_LEN * 2.0 + 12.6, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+	]
+	hotspots = [
+		{"id": "campus_casebook", "kind": "casebook_desk", "label": "History Desk · Autumn Term Casebook", "x": 4.2, "y": 0.0},
+		{"id": "campus_lead_antarctica", "kind": "lead_antarctica", "label": "Prof. Lake's Antarctic Telegram", "x": 11.4, "y": 0.0},
+		{"id": "campus_museum_cabinet", "kind": "museum_cabinet", "label": "Special Collections Curio Cabinet", "x": ZONE_LEN + 5.2, "y": 0.0},
+		{"id": "campus_lead_blackout", "kind": "lead_arkham_blackout", "label": "Humming Antarctic Crate", "x": ZONE_LEN + 11.8, "y": 0.0},
+		{"id": "campus_lore_orne", "kind": "campus_lore_orne", "label": "Dr. Armitage's Restricted Folio", "x": ZONE_LEN * 2.0 + 6.2, "y": 0.0},
+		{"id": "campus_lore_wilmarth", "kind": "campus_lore_wilmarth", "label": "Prof. Wilmarth's Folklore Letters", "x": ZONE_LEN * 2.0 + 9.4, "y": 2.35},
+		{"id": "campus_gate", "kind": "campus_gate", "label": "Miskatonic Campus Gate · Depart", "x": gate_x, "y": 0.0},
+	]
+
+	player_x = 3.2
+	player_y = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	current_surface = "basalt"
+	drop_through_timer = 0.0
+	drop_through_from_y = 0.0
+	mantle_timer = 0.0
+	in_low_tunnel = false
+	slide_timer = 0.0
+	air_dash_used = false
+	gust_state = "calm"
+	gust_intensity = 0.0
+	mirage_flash = 0.0
+	shoggoth_x = world_len - 2.0
+	shoggoth_state = "STALK"
+	shoggoth_stun = 99.0
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	catwalk_linger_timer = 0.0
+	heat = 100.0
+	sanity = 100.0
+	battery = 100.0
+	echo = 0.0
+	lamp_on = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+
+	add_journal_note(
+		"campus_autumn_1931",
+		"log",
+		"AUTUMN TERM · MISKATONIC UNIVERSITY",
+		"History Dept.",
+		"As a junior Professor of History at Miskatonic University, you have been asked to review two urgent campus leads: Prof. Lake's wireless telegram from the Antarctic plateau, and a humming basalt specimen crate delivered to Special Collections."
+	)
+	chapter_entered.emit(0)
+	state_changed.emit()
+
+
 func enter_miskatonic_university() -> void:
 	chapter = 4
 	escape_active = false
@@ -1861,6 +2031,8 @@ func current_objective() -> Dictionary:
 		if not gate_opened:
 			return {"text": "Stay alive until the gate finishes opening", "x": -1.0}
 		return {"text": "Step through the open gate", "x": gate_x}
+	if chapter == 0:
+		return {"text": "Explore Miskatonic Campus — read Lake's Telegram or inspect the Humming Crate", "x": _objective_x("lead_antarctica")}
 	if chapter == 1:
 		if not has_pickaxe:
 			return {"text": "Find the Ice Pick at the wrecked sled", "x": _objective_x("sled")}
@@ -2133,7 +2305,9 @@ func load_saved_run() -> bool:
 	is_daily_dispatch = bool(d.get("is_daily_dispatch", false))
 	build_expedition(sc, diff_k)
 	var saved_chap := int(d.get("chapter", 1))
-	if saved_chap == 2:
+	if saved_chap == 0:
+		enter_miskatonic_campus()
+	elif saved_chap == 2:
 		enter_subterranean_sea()
 	elif saved_chap == 3:
 		enter_violet_rim()

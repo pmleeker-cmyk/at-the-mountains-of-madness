@@ -80,17 +80,17 @@ func _build_ending() -> void:
 	vb.add_child(btns)
 
 	var replay_btn := Button.new()
-	replay_btn.text = "REPLAY SAME SEED"
+	replay_btn.text = "RETURN TO MISKATONIC CAMPUS"
 	MenuStyle.style_button(replay_btn)
 	replay_btn.pressed.connect(func():
 		if ui._main_game():
-			ui._main_game().restart_expedition(false)
+			ui._main_game().start_miskatonic_campus(true)
 	)
 	btns.add_child(replay_btn)
 	_replay_btn = replay_btn
 
 	var new_btn := Button.new()
-	new_btn.text = "NEW RANDOM SEED"
+	new_btn.text = "NEW ANTARCTIC EXPEDITION"
 	MenuStyle.style_button(new_btn)
 	new_btn.pressed.connect(func():
 		if ui._main_game():
@@ -99,7 +99,7 @@ func _build_ending() -> void:
 	btns.add_child(new_btn)
 
 	_miskatonic_btn = Button.new()
-	_miskatonic_btn.text = "CONTINUE TO MISKATONIC UNIVERSITY (CH. IV)"
+	_miskatonic_btn.text = "CONTINUE TO ARKHAM BLACKOUT (CH. IV)"
 	MenuStyle.style_button(_miskatonic_btn, false, true)
 	_miskatonic_btn.visible = false
 	_miskatonic_btn.pressed.connect(func():
@@ -132,8 +132,8 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	var mut_lbls := GameState.get_active_mutator_labels()
 	var mut_txt := (" · " + "+".join(mut_lbls)) if not mut_lbls.is_empty() else ""
-	_end_eyebrow.text = "DISPATCH · LOG %s · %s%s · SEVERED %d · PLATES %d · INSIGHT %d%%" % [
-		GameState.seed_code, d_lbl, mut_txt, GameState.kills, GameState.photos_taken.size(), roundi(GameState.insight)
+	_end_eyebrow.text = "DISPATCH · %s · %s%s · SEVERED %d · PLATES %d · INSIGHT %d%%" % [
+		GameState.get_world_date_label(), d_lbl, mut_txt, GameState.kills, GameState.photos_taken.size(), roundi(GameState.insight)
 	]
 	_end_title.text = title
 	_end_body.text = body
