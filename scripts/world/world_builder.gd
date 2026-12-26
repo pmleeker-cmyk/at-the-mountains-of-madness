@@ -36,6 +36,8 @@ var _platform_nodes: Array[Node3D] = []
 var _low_tunnel_nodes: Array[Node3D] = []
 var _fungal_nodes: Array[Node3D] = []
 var _parallax_skyline_root: Node3D
+## Far mountain ranges, aurora and snow curtains (Ch. I, III) or the sea-cavern's far arches (Ch. II); null otherwise.
+var expedition_horizon: ExpeditionHorizons
 var _beacon_lights: Array[OmniLight3D] = []
 var _beacon_orbs: Array[MeshInstance3D] = []
 var _pylon_lights: Array[OmniLight3D] = []
@@ -224,6 +226,11 @@ func rebuild_world() -> void:
 	elif GameState.chapter == 4:
 		_parallax_skyline_root = MiskatonicBuilder.build_arkham_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
+	expedition_horizon = null
+	if ExpeditionHorizons.has_horizon(GameState.chapter):
+		expedition_horizon = ExpeditionHorizons.new()
+		_zone_root.add_child(expedition_horizon)
+		expedition_horizon.build(GameState.chapter)
 
 	# Deep dark bedrock under-plane dropped well below y=0.0 to eliminate all Z-fighting
 	var floor_mesh := MeshInstance3D.new()
@@ -1308,6 +1315,9 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins) or GameState.chapter == 3 or GameState.chapter == 4
 		if _parallax_skyline_root.visible:
 			_parallax_skyline_root.position.x = GameState.player_x * (0.52 if GameState.chapter == 3 else (0.48 if is_miskatonic else 0.56))
+
+	if expedition_horizon and is_instance_valid(expedition_horizon):
+		expedition_horizon.advance(delta, GameState.player_x, in_ruins, gust)
 
 	if _snow_particles:
 		_snow_particles.visible = not is_cozy_campus
