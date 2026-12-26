@@ -1884,11 +1884,11 @@ func get_triumvirate_status() -> Dictionary:
 
 
 func has_eibon_frost_ward() -> bool:
-	return bool(letters_received.get("circle_auburn", false))
+	return bool(letters_received.get("circle_auburn", false)) or equipped_curio == "eibon_seal"
 
 
 func has_black_stone_resonance() -> bool:
-	return bool(letters_received.get("circle_cross_plains", false))
+	return bool(letters_received.get("circle_cross_plains", false)) or equipped_curio == "black_stone_shard"
 
 
 ## What the Professor is walking on at (x, z) in the current campus room: the wool runner ("rug"),
@@ -2693,6 +2693,200 @@ func enter_dunwich_expedition() -> void:
 	state_changed.emit()
 
 
+func enter_hyperborea_expedition() -> void:
+	chapter = 7
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "hyperborea_rim",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "GLACIAL RIM OF COMMORIOM",
+			"archetype": {"key": "commoriom_rim", "name": "COMMORIOM RIM", "tint": Color(0.14, 0.22, 0.30), "icicle_mul": 1.0, "heat_mul": 0.85, "note": "Elder Hyperborea sleeps beneath blue glacier ice—just as Clark Ashton Smith's Book of Eibon foretold."},
+		},
+		{
+			"index": 1,
+			"type": "hyperborea_vault",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "VAULT OF THE BOOK OF EIBON",
+			"archetype": {"key": "eibon_vault", "name": "EIBON VAULT", "tint": Color(0.18, 0.14, 0.28), "icicle_mul": 0.6, "heat_mul": 0.65, "note": "Folded Saturnian thresholds bridge the frozen galleries above the black obsidian floor."},
+		},
+		{
+			"index": 2,
+			"type": "hyperborea_threshold",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": true,
+			"label": "THRESHOLD OF MOUNT VOORMITHADRETH",
+			"archetype": {"key": "voormithadreth", "name": "VOORMITHADRETH", "tint": Color(0.12, 0.18, 0.26), "icicle_mul": 0.5, "heat_mul": 0.75, "note": "Seal Eibon's polar threshold before the sleeper beneath the mountain stirs."},
+		},
+	]
+	world_len = ZONE_LEN * 3.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.8
+	alcoves = [{"x": 10.8, "w": 2.6}, {"x": ZONE_LEN + 9.4, "w": 2.6}]
+	ice_walls = [{"x": ZONE_LEN + 6.2, "hp": 2.4, "max_hp": 2.4}]
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals = [{"id": "witch_eibon_0", "x": ZONE_LEN + 2.6, "y_low": 0.0, "y_high": 2.35, "active": true}]
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads.clear()
+	beacons = [{"x": ZONE_LEN + 11.4, "lit": false}]
+	platforms = [
+		{"id": "plat_hyp_0", "x0": ZONE_LEN + 3.0, "x1": ZONE_LEN + 12.6, "y": 2.35, "kind": "basalt_catwalk", "one_way": true},
+		{"id": "plat_hyp_1", "x0": ZONE_LEN * 2.0 + 3.2, "x1": ZONE_LEN * 2.0 + 11.2, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels.clear()
+	hotspots = [
+		{"id": "stove_hyp", "kind": "stove", "label": "Hyperborean Brazier & Save", "x": stove_x, "y": 0.0},
+		{"id": "witch_hyp_up", "kind": "witch_fold", "target_y": 2.35, "target_x": ZONE_LEN + 3.6, "label": "Step Through Saturnian Threshold (Up)", "x": ZONE_LEN + 2.6, "y": 0.0},
+		{"id": "eibon_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Kindle Hyperborean Ward-Brazier", "x": ZONE_LEN + 11.4, "y": 0.0},
+		{"id": "hyp_seal_gate", "kind": "hyperborea_seal", "label": "Seal Eibon's Polar Threshold", "x": gate_x, "y": 0.0},
+	]
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 4.5
+	shoggoth_state = "STALK"
+	shoggoth_stun = 4.0
+	heat = maxf(heat, 94.0)
+	sanity = maxf(sanity, 78.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	flasks = maxi(flasks, 1)
+	has_pickaxe = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note("chapter_7_hyperborea", "mural", "CHAPTER VII · THE GLACIAL THRESHOLD OF COMMORIOM", "Clark Ashton Smith", "Guided by the Auburn correspondence and the Book of Eibon, you descend into the pre-glacial vaults of Commoriom to seal the threshold beneath Mount Voormithadreth.")
+	chapter_entered.emit(7)
+	state_changed.emit()
+
+
+func enter_stregoicavar_expedition() -> void:
+	chapter = 8
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "stregoicavar_path",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "STREGOICAVAR FOOTPATH",
+			"archetype": {"key": "stregoicavar_path", "name": "MOUNTAIN PATH", "tint": Color(0.22, 0.16, 0.14), "icicle_mul": 0.0, "heat_mul": 0.30, "note": "Midsummer twilight settles over the ruined valley named in von Junzt's Unausprechlichen Kulten."},
+		},
+		{
+			"index": 1,
+			"type": "stregoicavar_shelf",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": false,
+			"label": "MONOLITH FRACTURE SHELF",
+			"archetype": {"key": "monolith_shelf", "name": "FRACTURE SHELF", "tint": Color(0.18, 0.14, 0.16), "icicle_mul": 0.0, "heat_mul": 0.35, "note": "Ancient black basalt seams block the ascent—strike them with Robert E. Howard's Black Stone Resonance or a Blasting Charge."},
+		},
+		{
+			"index": 2,
+			"type": "stregoicavar_summit",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": false,
+			"label": "THE BLACK STONE SUMMIT",
+			"archetype": {"key": "black_stone_summit", "name": "BLACK STONE", "tint": Color(0.24, 0.12, 0.18), "icicle_mul": 0.0, "heat_mul": 0.40, "note": "The octagonal Black Stone hums beneath the stars. Fracture its resonance before midnight falls."},
+		},
+	]
+	world_len = ZONE_LEN * 3.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.8
+	alcoves = [{"x": 10.4, "w": 2.6}, {"x": ZONE_LEN + 10.0, "w": 2.6}]
+	ice_walls = [{"x": ZONE_LEN + 5.8, "hp": 2.2, "max_hp": 2.2}]
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads.clear()
+	beacons = [{"x": ZONE_LEN + 11.8, "lit": false}]
+	platforms = [
+		{"id": "plat_bs_0", "x0": ZONE_LEN + 3.0, "x1": ZONE_LEN + 12.2, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+		{"id": "plat_bs_1", "x0": ZONE_LEN * 2.0 + 3.0, "x1": ZONE_LEN * 2.0 + 11.0, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels.clear()
+	hotspots = [
+		{"id": "stove_bs", "kind": "stove", "label": "Campfire & Save", "x": stove_x, "y": 0.0},
+		{"id": "bs_folio", "kind": "elder_tablet", "label": "Von Junzt's Unausprechlichen Kulten Leaf", "title": "UNAUSPRECHLICHEN KULTEN · LEAF 42", "text": "The Black Stone of Stregoicavar answers only to iron struck along its northern seam—or dynamite packed into the basal cleft.", "x": 10.0, "y": 0.0},
+		{"id": "bs_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Light Watch-Fire Beacon", "x": ZONE_LEN + 11.8, "y": 0.0},
+		{"id": "bs_altar", "kind": "black_stone_altar", "label": "Shatter the Black Stone Monolith", "x": gate_x, "y": 0.0},
+	]
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 4.5
+	shoggoth_state = "STALK"
+	shoggoth_stun = 4.0
+	heat = maxf(heat, 94.0)
+	sanity = maxf(sanity, 78.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	charges = maxi(charges, 1)
+	has_pickaxe = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note("chapter_8_stregoicavar", "mural", "CHAPTER VIII · THE BLACK STONE OF STREGOICAVAR", "Robert E. Howard", "Following the Cross Plains correspondence and Friedrich von Junzt's Unausprechlichen Kulten, you ascend the twilight ridge of Stregoicavar to shatter the Black Stone before midnight.")
+	chapter_entered.emit(8)
+	state_changed.emit()
+
+
 func _place_ghost_bands() -> void:
 	# Drops each ghost band into a free spot on the dial. This uses its own
 	# random stream, so the three core bands and the rest of the world come out
@@ -3149,6 +3343,10 @@ func load_saved_run() -> bool:
 		enter_innsmouth_expedition()
 	elif saved_chap == 6:
 		enter_dunwich_expedition()
+	elif saved_chap == 7:
+		enter_hyperborea_expedition()
+	elif saved_chap == 8:
+		enter_stregoicavar_expedition()
 	chapter_transition_timer = 0.0
 
 	# 2. Lay the saved values over the fresh world
@@ -3266,6 +3464,13 @@ func apply_equipped_curio() -> void:
 		"ibn_ghazi_phial":
 			thermite_flares = maxi(thermite_flares, 2)
 			flashbulbs = maxi(flashbulbs, 4)
+		"eibon_seal":
+			flasks = maxi(flasks, 1)
+			insight = maxf(insight, 10.0)
+		"black_stone_shard":
+			charges = maxi(charges, 1)
+			if has_pickaxe:
+				pick_tempered = true
 
 
 func record_photo_plate(plate_id: String, title: String, motif: String, caption: String) -> bool:
@@ -3314,7 +3519,7 @@ func record_ending(kind: String) -> void:
 		endings.append(kind)
 	var curios: Array = arch["curios"]
 	arch["kills"] = int(arch["kills"]) + kills
-	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "dunwich_banished"]:
+	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "dunwich_banished", "hyperborea_threshold", "black_stone_shattered"]:
 		arch["cleared"] = int(arch["cleared"]) + 1
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
@@ -3329,6 +3534,10 @@ func record_ending(kind: String) -> void:
 		curios.append("innsmouth_tiara")
 	if kind == "dunwich_banished" and not curios.has("ibn_ghazi_phial"):
 		curios.append("ibn_ghazi_phial")
+	if kind == "hyperborea_threshold" and not curios.has("eibon_seal"):
+		curios.append("eibon_seal")
+	if kind == "black_stone_shattered" and not curios.has("black_stone_shard"):
+		curios.append("black_stone_shard")
 	arch["curios"] = curios
 	var f := FileAccess.open(archive_path, FileAccess.WRITE)
 	if f:

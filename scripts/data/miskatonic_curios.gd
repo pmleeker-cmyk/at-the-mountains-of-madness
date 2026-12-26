@@ -11,6 +11,8 @@ const ORDER: Array[String] = [
 	"munoz_flask",
 	"innsmouth_tiara",
 	"ibn_ghazi_phial",
+	"eibon_seal",
+	"black_stone_shard",
 ]
 
 const CATALOG := {
@@ -55,5 +57,17 @@ const CATALOG := {
 		"short": "Ibn-Ghazi Phial",
 		"desc": "Start with at least 2 Thermite/Salt Flares and 4 Magnesium Flashbulbs.",
 		"unlock_hint": "Complete Chapter VI (Banished from Sentinel Hill).",
+	},
+	"eibon_seal": {
+		"name": "Eibon's Hyperborean Seal (C. A. Smith)",
+		"short": "Eibon Seal",
+		"desc": "25% slower core heat loss, +1 Flask [Q], and +10% starting Insight.",
+		"unlock_hint": "Complete Chapter VII (The Glacial Threshold of Commoriom).",
+	},
+	"black_stone_shard": {
+		"name": "Shard of the Black Stone (R. E. Howard)",
+		"short": "Black Stone Shard",
+		"desc": "+25% Ice-Pick breach damage, +1 Blasting Charge [C], and tempered pick edge.",
+		"unlock_hint": "Complete Chapter VIII (The Black Stone of Stregoicavar).",
 	},
 }

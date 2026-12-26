@@ -201,6 +201,32 @@ func launch_dunwich_expedition() -> void:
 	hud.refresh()
 
 
+func launch_hyperborea_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_hyperborea_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
+
+
+func launch_stregoicavar_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_stregoicavar_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
+
+
 func start_miskatonic_university() -> void:
 	modals.title.hide_title()
 	modals.ending.hide_ending()
