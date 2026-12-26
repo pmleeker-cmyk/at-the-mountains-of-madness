@@ -20,6 +20,8 @@ var _rub_on_decoded: Callable
 var _back_btn: Button
 var _sweep_btn: Button
 var _instr_lbl: Label
+var _hint_box: HBoxContainer # footer control hints
+var _glyph_btns: Array[Button] = [] # the five "which seal is it" buttons
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -28,119 +30,59 @@ func _init(modals_ui: ModalsUI) -> void:
 
 # ── INTERACTIVE 1931 CHARCOAL MURAL RUBBING & GLYPH DECRYPTION ────────────────
 func _build_mural_rubbing() -> void:
-	_rub_overlay = ColorRect.new()
-	_rub_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rub_overlay.color = Color(0.02, 0.024, 0.032, 0.84)
-	_rub_overlay.visible = false
-	ui.add_child(_rub_overlay)
+	var case := ApparatusKit.build_case(ui, "BASALT RELIEF RUBBING · SEAL I", "Rub the frost from the relief, then name the Elder Seal beneath.")
+	_rub_overlay = case["overlay"]
+	_rub_card = case["card"]
+	_rub_style = case["style"]
+	_rub_head = case["head"]
+	_instr_lbl = case["sub"]
+	_rub_status_lbl = case["status"]
+	_rub_whisper = case["whisper"]
+	_hint_box = case["hints"]
+	_back_btn = case["back"]
+	_back_btn.focus_mode = Control.FOCUS_ALL
+	_back_btn.pressed.connect(close_mural_rubbing)
+	var body: VBoxContainer = case["body"]
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rub_overlay.add_child(center)
-
-	_rub_card = PanelContainer.new()
-	_rub_card.custom_minimum_size = Vector2(640, 468)
-	_rub_style = MenuStyle.card_style(MenuStyle.COL_BRASS, Color(0.09, 0.082, 0.070, 0.98))
-	_rub_card.add_theme_stylebox_override("panel", _rub_style)
-	center.add_child(_rub_card)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	_rub_card.add_child(vb)
-
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	_rub_head = Label.new()
-	_rub_head.text = "BASALT RELIEF RUBBING · SEAL I"
-	_rub_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rub_head.add_theme_font_size_override("font_size", 15)
-	_rub_head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	top.add_child(_rub_head)
-
-	var back_btn := Button.new()
-	_back_btn = back_btn
-	MenuStyle.style_button(back_btn)
-	back_btn.pressed.connect(close_mural_rubbing)
-	top.add_child(back_btn)
-
-	var instr := Label.new()
-	_instr_lbl = instr
-	instr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	instr.add_theme_font_size_override("font_size", 12)
-	instr.add_theme_color_override("font_color", Color(0.84, 0.82, 0.76, 0.90))
-	vb.add_child(instr)
-
-	var slate_frame := PanelContainer.new()
-	var sf_style := StyleBoxFlat.new()
-	sf_style.bg_color = Color(0.05, 0.055, 0.062, 1.0)
-	sf_style.border_color = Color(0.55, 0.45, 0.28, 0.90)
-	sf_style.set_border_width_all(2)
-	sf_style.set_content_margin_all(4)
-	slate_frame.add_theme_stylebox_override("panel", sf_style)
-	vb.add_child(slate_frame)
-
+	var slate_frame := ApparatusKit.well()
+	body.add_child(slate_frame)
 	_rub_slate = MuralRubbingSlate.new()
 	_rub_slate.custom_minimum_size = Vector2(592, 224)
 	_rub_slate.clarity_changed.connect(_on_rub_clarity_changed)
 	slate_frame.add_child(_rub_slate)
 
 	var prog_row := HBoxContainer.new()
-	prog_row.add_theme_constant_override("separation", 10)
-	vb.add_child(prog_row)
-
-	var c_lbl := Label.new()
-	c_lbl.text = "CHARCOAL CLARITY"
-	c_lbl.add_theme_font_size_override("font_size", 11)
-	c_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	prog_row.add_child(c_lbl)
-
+	prog_row.add_theme_constant_override("separation", MenuStyle.GAP)
+	body.add_child(prog_row)
+	prog_row.add_child(ApparatusKit.engraved("CHARCOAL CLARITY"))
 	_rub_clarity_bar = ProgressBar.new()
 	_rub_clarity_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rub_clarity_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_rub_clarity_bar.max_value = 100.0
-	_rub_clarity_bar.show_percentage = false
-	_rub_clarity_bar.custom_minimum_size = Vector2(0, 10)
-	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color(0.05, 0.055, 0.06, 0.95)
-	bar_bg.border_color = Color(0.35, 0.29, 0.19, 0.8)
-	bar_bg.set_border_width_all(1)
-	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = MenuStyle.COL_CYAN
-	_rub_clarity_bar.add_theme_stylebox_override("background", bar_bg)
-	_rub_clarity_bar.add_theme_stylebox_override("fill", bar_fill)
+	ApparatusKit.style_meter(_rub_clarity_bar)
 	prog_row.add_child(_rub_clarity_bar)
 
-	var sweep_btn := Button.new()
-	_sweep_btn = sweep_btn
-	MenuStyle.style_button(sweep_btn, false, true)
-	sweep_btn.pressed.connect(sweep_mural_charcoal)
-	prog_row.add_child(sweep_btn)
-
-	_rub_status_lbl = Label.new()
-	_rub_status_lbl.text = "Rub frost off the stone relief to reveal the incised Elder glyph."
-	_rub_status_lbl.add_theme_font_size_override("font_size", 12)
-	_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
-	vb.add_child(_rub_status_lbl)
-
 	var g_row := HBoxContainer.new()
-	g_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	g_row.add_theme_constant_override("separation", 8)
-	vb.add_child(g_row)
+	body.add_child(g_row)
 	for i in range(GameState.SEAL_GLYPHS.size()):
 		var g_name: String = String(GameState.SEAL_GLYPHS[i])
-		var gb := Button.new()
+		var gb := ApparatusKit.action_button()
+		gb.focus_mode = Control.FOCUS_ALL
 		gb.text = "[%d] %s" % [i + 1, g_name]
 		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		MenuStyle.style_button(gb)
 		gb.pressed.connect(guess_mural_glyph.bind(g_name))
 		g_row.add_child(gb)
+		_glyph_btns.append(gb)
 
-	_rub_whisper = Label.new()
-	_rub_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_rub_whisper.add_theme_font_size_override("font_size", 11)
-	_rub_whisper.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32, 0.85))
-	_rub_whisper.visible = false
-	vb.add_child(_rub_whisper)
+	_sweep_btn = ApparatusKit.action_button("primary")
+	_sweep_btn.focus_mode = Control.FOCUS_ALL
+	_sweep_btn.pressed.connect(sweep_mural_charcoal)
+	(case["actions"] as HBoxContainer).add_child(_sweep_btn)
+	# Up from the sweep button goes to the seals; down from the seals comes back.
+	for gb in _glyph_btns:
+		gb.focus_neighbor_bottom = gb.get_path_to(_sweep_btn)
+	_sweep_btn.focus_neighbor_top = _sweep_btn.get_path_to(_glyph_btns[2])
+	_sweep_btn.focus_neighbor_left = _sweep_btn.get_path_to(_glyph_btns[2])
 
 
 func open_mural_rubbing(h: Dictionary, on_decoded: Callable) -> void:
@@ -159,8 +101,8 @@ func open_mural_rubbing(h: Dictionary, on_decoded: Callable) -> void:
 	_rub_head.text = "%s · CHARCOAL RUBBING (SEAL %s)" % [String(h.get("label", "ELDER MURAL")).to_upper(), rom]
 	_rub_slate.setup(String(h.get("glyph", "STAR")), GameState.hash_seed(GameState.seed_code + String(h.get("id", ""))))
 	_rub_clarity_bar.value = 0.0
-	_rub_status_lbl.text = ui.focus.hint("Drag mouse across the frosted basalt (or press [SPACE] to sweep), then pick [1–5].", "Press [A] to sweep charcoal across the frosted basalt, then move down and pick the Seal.")
-	_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	_rub_status_lbl.text = "Frost still hides the carving."
+	_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
 	GameState.mural_rubbing_open = true
 	_rub_overlay.visible = true
 	AudioEngine.play_sfx("paper")
@@ -171,10 +113,15 @@ func refresh_hints() -> void:
 		_back_btn.text = ui.focus.hint("STEP BACK [ESC]", "STEP BACK [B]")
 	if _sweep_btn:
 		_sweep_btn.text = ui.focus.hint("SWEEP CHARCOAL [SPACE]", "SWEEP CHARCOAL [A]")
-	if _instr_lbl:
-		_instr_lbl.text = ui.focus.hint(
-			"Drag charcoal across the frosted relief (or press [SPACE] to sweep), then identify the carved Elder Seal.",
-			"Sweep charcoal across the frosted relief with [A], then move down to the Seals and identify the carved one.")
+	var pad: bool = ui.focus.using_controller
+	for i in range(_glyph_btns.size()):
+		var g_name: String = String(GameState.SEAL_GLYPHS[i])
+		_glyph_btns[i].text = g_name if pad else "[%d] %s" % [i + 1, g_name]
+	if _hint_box:
+		if pad:
+			ApparatusKit.set_hints(_hint_box, [["A", "Sweep / choose"], ["▲  ▼", "Reach the seals"]])
+		else:
+			ApparatusKit.set_hints(_hint_box, [["DRAG", "Rub by hand"], ["1–5", "Name the seal"]])
 
 
 func focus_root() -> Control:
@@ -209,8 +156,8 @@ func _on_rub_clarity_changed(clarity: float) -> void:
 	if _rub_clarity_bar:
 		_rub_clarity_bar.value = clampf(clarity * 100.0, 0.0, 100.0)
 	if clarity >= 0.55 and _rub_status_lbl:
-		_rub_status_lbl.text = "Carved relief emerging clearly (%d%%) — select the matching Seal glyph%s." % [roundi(clarity * 100.0), ui.focus.hint(" [1–5]", " below")]
-		_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
+		_rub_status_lbl.text = "Relief emerging (%d%%) — name the matching seal." % roundi(clarity * 100.0)
+		_rub_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
 
 
 func guess_mural_glyph(glyph: String) -> bool:
@@ -227,6 +174,6 @@ func guess_mural_glyph(glyph: String) -> bool:
 	# Wrong identification scrapes stone and emits Echo without closing the slate
 	AudioEngine.play_sfx("damage")
 	GameState.emit_echo(float(_rub_hotspot.get("x", GameState.player_x)), 10.0, 6.0)
-	_rub_status_lbl.text = "MISMATCH: '%s' does not fit the grooves — your pick rings against basalt (+10 Echo)." % glyph
-	_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
+	_rub_status_lbl.text = "MISMATCH · %s does not fit the grooves (+10 Echo)" % glyph
+	_rub_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_STRAIN)
 	return false
