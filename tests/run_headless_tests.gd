@@ -670,6 +670,7 @@ func _run_all() -> void:
 
 	await _run_regressions(main)
 	_run_campus_calendar_and_correspondence_tests(main)
+	_run_phase2_combat_combo_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2594,4 +2595,79 @@ func _run_campus_calendar_and_correspondence_tests(main: MainGame) -> void:
 	# 8. Departing via Study Door applies received letter boons & specializations
 	main.launch_antarctic_expedition()
 	_assert(GameState.chapter == 1 and GameState.thermite_flares >= 2 and GameState.charges >= 1 and GameState.flasks >= 1 and GameState.insight >= 16.0, "Departing Miskatonic applies received correspondence boons and Field Kit Specializations")
+
+
+func _run_phase2_combat_combo_tests(main: MainGame) -> void:
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 18.0
+	GameState.player_y = 0.0
+	GameState.player_dir = 1
+	GameState.player_grounded = true
+	GameState.has_pickaxe = true
+	GameState.pick_tempered = false
+
+	# 1. Flare + Ice Pick Thermal Fracture shatters a 2.4-HP ice wall in one swing and purges fungal mold
+	var walls_before := GameState.ice_walls.size()
+	GameState.ice_walls.append({"x": 19.4, "hp": 2.4, "max_hp": 2.4})
+	var mold := {"x": 19.3, "purged": false}
+	GameState.fungal_patches.append(mold)
+	main.actors.flares.append({"x": 19.0, "y": 0.2, "t": 12.0})
+	GameState.swing_cd = 0.0
+	main.tools._swing_pick()
+	_assert(GameState.ice_walls.size() == walls_before and bool(mold.get("purged", false)), "Flare + Ice Pick Thermal Fracture shatters a 2.4-HP ice wall (2.5x) and purges fungal mold in one swing")
+	main.actors.flares.clear()
+
+	# 2. Lamp + Flash Camera Photochemical Overload on a telegraphing creature
+	var test_mark := MeshInstance3D.new()
+	var test_migo := {
+		"kind": "migo",
+		"x": 21.0,
+		"y": 0.0,
+		"home_x": 21.0,
+		"state": "WINDUP",
+		"timer": 0.4,
+		"cd": 0.0,
+		"dir": -1,
+		"target_x": 18.0,
+		"vis": 1.0,
+		"mark": test_mark,
+	}
+	main.mythos.creatures.append(test_migo)
+	GameState.lamp_on = true
+	GameState.battery = 80.0
+	GameState.flashbulbs = 3
+	GameState.camera_cd = 0.0
+	GameState.insight = 10.0
+	GameState.flare_flash_combos = 0
+	var flash_res: Dictionary = main.tools.trigger_camera_flash()
+	_assert(bool(flash_res.get("fired", false)) and String(test_migo.get("state", "")) == "STUNNED" and float(test_migo.get("timer", 0.0)) >= 6.0 and GameState.insight >= 15.0 and GameState.flare_flash_combos == 1, "Lamp + Flash Camera triggers Photochemical Overload (+3s stun, +5 Insight, combo counter)")
+
+	# 3. Ice-Pick Perfect Deflect during creature WINDUP/STRIKE
+	test_migo["x"] = 19.4
+	test_migo["y"] = 0.0
+	test_migo["state"] = "WINDUP"
+	test_migo["timer"] = 0.35
+	GameState.sanity = 60.0
+	GameState.invuln = 0.0
+	GameState.kills = 0
+	GameState.swing_cd = 0.0
+	main.tools._swing_pick()
+	_assert(String(test_migo.get("state", "")) == "RETREAT" and float(test_migo.get("timer", 0.0)) >= 7.0 and GameState.sanity >= 65.0 and GameState.invuln >= 0.55 and GameState.kills == 1, "Ice-Pick Perfect Deflect retreats telegraphing creature for 7.5s, restores +5 Sanity, and grants invuln")
+
+	# 4. Perfect Dash Evade inside active predator telegraph zone
+	test_migo["x"] = 19.2
+	test_migo["state"] = "WINDUP"
+	test_migo["target_x"] = GameState.player_x
+	_assert(main.mythos.is_player_in_telegraph(), "is_player_in_telegraph() detects active creature WINDUP targeting the player")
+	GameState.dash_cd = 0.0
+	GameState.heat = 80.0
+	GameState.invuln = 0.0
+	GameState.stealth_evades = 0
+	main.player._trigger_dash()
+	_assert(is_equal_approx(GameState.dash_cd, 0.35) and is_equal_approx(GameState.heat, 80.0) and GameState.invuln >= 0.42 and GameState.stealth_evades == 1, "Perfect Dash Evade halves dash cooldown (0.35s), refunds heat cost, extends invuln (0.42s), and increments stealth_evades")
+	main.mythos.creatures.erase(test_migo)
+	test_mark.free()
+
 

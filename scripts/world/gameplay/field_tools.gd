@@ -38,18 +38,38 @@ func _swing_pick() -> void:
 		var w: Dictionary = GameState.ice_walls[i]
 		if absf(float(w["x"]) - hit_x) < 2.2:
 			var wall_dmg := (2.2 if GameState.pick_tempered else 1.0) if GameState.has_pickaxe else 0.35
+			var thermal_soft := false
+			for fl in actors.flares:
+				if absf(float(fl["x"]) - float(w["x"])) < 3.6:
+					thermal_soft = true
+					break
+			if thermal_soft:
+				wall_dmg *= 2.5
 			w["hp"] = float(w["hp"]) - wall_dmg
 			hit = true
 			AudioEngine.play_sfx("hit")
-			actors.spawn_debris(float(w["x"]), 1.6, Color(0.56, 0.82, 0.94), 6)
+			actors.spawn_debris(float(w["x"]), 1.6, Color(0.95, 0.56, 0.32) if thermal_soft else Color(0.56, 0.82, 0.94), 8 if thermal_soft else 6)
 			if float(w["hp"]) <= 0.0:
 				var wx: float = float(w["x"])
 				GameState.ice_walls.remove_at(i)
-				actors.spawn_debris(wx, 1.8, Color(0.62, 0.88, 0.98), 14)
+				actors.spawn_debris(wx, 1.8, Color(0.95, 0.62, 0.36) if thermal_soft else Color(0.62, 0.88, 0.98), 14)
 				world_builder.refresh_prop_visuals()
-				GameState.float_text_requested.emit(wx, 2.2, "ICE SHATTERED", Color(0.79, 0.93, 0.97))
+				GameState.float_text_requested.emit(wx, 2.2, "FLARE + PICK: THERMAL SHATTER!" if thermal_soft else "ICE SHATTERED", Color(1.0, 0.78, 0.48) if thermal_soft else Color(0.79, 0.93, 0.97))
 			else:
 				GameState.float_text_requested.emit(float(w["x"]), 2.0, "CRACK ([C] BLAST)" if GameState.charges > 0 else "CRACK", Color(0.66, 0.86, 0.91))
+
+	# Flare + Ice Pick combo: burning flare softens fungal floor mold so one pick swing purges it
+	for fp in GameState.fungal_patches:
+		if not bool(fp.get("purged", false)) and absf(float(fp["x"]) - hit_x) < 2.2:
+			for fl in actors.flares:
+				if absf(float(fl["x"]) - float(fp["x"])) < 3.6:
+					fp["purged"] = true
+					hit = true
+					AudioEngine.play_sfx("hit")
+					actors.spawn_debris(float(fp["x"]), 0.4, Color(0.84, 0.92, 0.36), 10)
+					world_builder.refresh_prop_visuals()
+					GameState.float_text_requested.emit(float(fp["x"]), 1.6, "FLARE + PICK: MOLD PURGED!", Color(0.84, 0.96, 0.44))
+					break
 
 	for i in range(actors.tendrils.size() - 1, -1, -1):
 		var t: Dictionary = actors.tendrils[i]
