@@ -3474,6 +3474,16 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.hud.refresh()
 	_assert(goals_ok and GameState.ENDINGS_TOTAL == 15 and main.hud._banner_label.text.contains("DEPTH COVER"), "Chapters V-VIII show bespoke HUD goals, DEPTH COVER badge activates, and ENDINGS_TOTAL is 15")
 
+	# 12. Polish Track 2: Interactive Red-String Corkboard Direct Departure
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.modals.journal.toggle_journal(true)
+	var departed := main.modals.journal.depart_from_caseboard_pin("dunwich")
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(departed and GameState.chapter == 6 and not GameState.journal_open, "Clicking a Red-String Corkboard pin departs directly to the chosen expedition (Dunwich Ch. VI)")
+
 
 
 

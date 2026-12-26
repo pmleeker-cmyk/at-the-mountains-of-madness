@@ -3,9 +3,17 @@ extends Control
 ## Procedural 1931 Miskatonic Investigation Corkboard with pinned expedition cards
 ## and live red-string connections reacting to discovered clues and archived clears.
 
+signal node_selected(node_id: String)
+
 var _nodes: Array[Dictionary] = []
 var _strings: Array[Dictionary] = []
 var _selected_id: String = "miskatonic"
+
+
+func select_node(nid: String) -> void:
+	_selected_id = nid
+	node_selected.emit(nid)
+	queue_redraw()
 
 
 func _init() -> void:
@@ -124,9 +132,8 @@ func _gui_input(event: InputEvent) -> void:
 		for n in _nodes:
 			var p := _node_screen_pos(String(n["id"]), board_rect)
 			if mpos.distance_to(p) <= 58.0:
-				_selected_id = String(n["id"])
 				AudioEngine.play_sfx("paper")
-				queue_redraw()
+				select_node(String(n["id"]))
 				return
 
 

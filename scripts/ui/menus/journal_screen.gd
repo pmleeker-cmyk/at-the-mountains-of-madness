@@ -449,6 +449,8 @@ func get_caseboard_text() -> String:
 
 
 const CaseboardMapCanvasScript := preload("res://scripts/ui/menus/caseboard_map_canvas.gd")
+var _caseboard_selected_pin: String = "miskatonic"
+var _caseboard_depart_btn: Button = null
 
 
 func get_caseboard_map_summary() -> Dictionary:
@@ -458,10 +460,49 @@ func get_caseboard_map_summary() -> Dictionary:
 	return {}
 
 
+func depart_from_caseboard_pin(pin_id: String = "") -> bool:
+	var target := pin_id if pin_id != "" else _caseboard_selected_pin
+	var mg := ui._main_game()
+	if mg == null or GameState.chapter != 0:
+		return false
+	toggle_journal(false)
+	match target:
+		"antarctica":
+			mg.launch_antarctic_expedition()
+		"miskatonic":
+			mg.start_miskatonic_university()
+		"innsmouth":
+			mg.launch_innsmouth_expedition()
+		"dunwich":
+			mg.launch_dunwich_expedition()
+		"hyperborea":
+			mg.launch_hyperborea_expedition()
+		"stregoicavar":
+			mg.launch_stregoicavar_expedition()
+		_:
+			return false
+	return true
+
+
+func _on_caseboard_pin_selected(pin_id: String) -> void:
+	_caseboard_selected_pin = pin_id
+	if _caseboard_depart_btn != null and is_instance_valid(_caseboard_depart_btn):
+		var labels := {
+			"miskatonic": "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)",
+			"antarctica": "DEPART FOR ANTARCTICA (CH. I · ROSS ICE BARRIER)",
+			"innsmouth": "DEPART FOR INNSMOUTH (CH. V · DEVIL'S REEF)",
+			"dunwich": "DEPART FOR DUNWICH (CH. VI · SENTINEL HILL)",
+			"hyperborea": "DEPART FOR COMMORIOM (CH. VII · C. A. SMITH)",
+			"stregoicavar": "DEPART FOR STREGOICAVAR (CH. VIII · R. E. HOWARD)",
+		}
+		_caseboard_depart_btn.text = String(labels.get(pin_id, "DEPART ON EXPEDITION"))
+
+
 func _refresh_caseboard() -> void:
 	for c in _case_vbox.get_children():
 		_case_vbox.remove_child(c)
 		c.queue_free()
+	_caseboard_depart_btn = null
 	var board := GameState.get_campus_caseboard()
 	var closed := 0
 	for lead in board:
@@ -474,7 +515,19 @@ func _refresh_caseboard() -> void:
 	_case_vbox.add_child(head)
 	var map_canvas: Control = CaseboardMapCanvasScript.new()
 	map_canvas.call("refresh_from_state")
+	map_canvas.connect("node_selected", _on_caseboard_pin_selected)
 	_case_vbox.add_child(map_canvas)
+	if GameState.chapter == 0:
+		var act_row := HBoxContainer.new()
+		act_row.add_theme_constant_override("separation", 8)
+		_caseboard_depart_btn = Button.new()
+		_caseboard_depart_btn.text = "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)"
+		MenuStyle.style_button(_caseboard_depart_btn, false, false)
+		_caseboard_depart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_caseboard_depart_btn.pressed.connect(func(): depart_from_caseboard_pin(_caseboard_selected_pin))
+		act_row.add_child(_caseboard_depart_btn)
+		_case_vbox.add_child(act_row)
+		_on_caseboard_pin_selected(_caseboard_selected_pin)
 	if GameState.chapter == 0:
 		var next := GameState.next_campus_lead()
 		var nl := Label.new()
