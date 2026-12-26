@@ -1,27 +1,54 @@
 extends Control
 class_name HudUI
+## The in-game heads-up display: vitals (top left), compass + goal plate (top
+## centre), zone name and quick buttons (top right), the pocket strip (bottom
+## left), the journal hint (bottom right), subtitles, and the small tags that
+## float over things in the world.
+##
+## Layout rules that keep it calm:
+## - Under the goal plate there is ONE message slot. It shows either an urgent
+##   alert (Shoggoth, whiteout, aiming...) or a toast, never both stacked.
+## - Quiet states (HIDDEN IN SHADOW, DEPTH COVER) are a small tag under the
+##   vitals, not a banner.
+## - While a dialog, journal or other menu is open, the bottom strip, messages,
+##   subtitles and floating tags step aside so nothing collides with the card.
+## - On campus (chapter 0) there are no vitals, alerts or status tags at all.
 
-const COL_SNOW := Color(0.91, 0.89, 0.82)
-const COL_BRASS := Color(0.72, 0.58, 0.34)
-const COL_BRASS_HI := Color(0.86, 0.75, 0.54)
-const COL_FLARE := Color(0.79, 0.20, 0.15)
-const COL_FLARE_HI := Color(0.95, 0.41, 0.33)
-const COL_OCHRE := Color(0.72, 0.52, 0.24)
-const COL_CYAN := Color(0.61, 0.90, 0.93)
-const COL_VIOLET := Color(0.80, 0.58, 1.0)
+const COL_SNOW := MenuStyle.COL_VELLUM
+const COL_BRASS := MenuStyle.COL_BRASS
+const COL_BRASS_HI := MenuStyle.COL_BRASS_HI
+const COL_FLARE := MenuStyle.COL_CRIMSON
+const COL_FLARE_HI := MenuStyle.COL_FLARE_HI
+const COL_OCHRE := Color(0.80, 0.60, 0.28)
+const COL_CYAN := MenuStyle.COL_CYAN
+const COL_VIOLET := MenuStyle.COL_VIOLET
 const COL_THERMITE := Color(0.68, 0.96, 1.0)
+const COL_STEALTH := MenuStyle.COL_VERDIGRIS
+
+## Distance from the screen edge to every HUD group.
+const EDGE := 16.0
+## Widest a toast, alert or subtitle may get before it wraps to a second line.
+const MSG_MAX_W := 640.0
+## How solid the dark plates behind HUD text are (1.0 = fully opaque).
+const PLATE_ALPHA := 0.80
+## Floating world tags stay below the top-centre stack and above the subtitle line.
+const TAG_TOP := 128.0
+const TAG_BOTTOM := 150.0
 
 var _hud_root: Control
 var _damage_rect: ColorRect
 var _frost_rect: ColorRect
 var _sanity_rect: ColorRect
 
+var _vitals_panel: PanelContainer
 var _vitals_box: VBoxContainer
 var _heat_bar: ProgressBar
 var _san_bar: ProgressBar
 var _san_label: Label
 var _echo_row: HBoxContainer
 var _echo_bar: ProgressBar
+var _status_pill: PanelContainer # quiet state tag under the vitals
+var _status_pill_label: Label
 
 var _zone_label: Label
 var _lamp_btn: Button
@@ -29,13 +56,21 @@ var _radio_btn: Button
 var _mute_btn: Button
 var _journal_btn: Button
 
-var _pack_label: Label
-var _banner_label: Label
+var _bottom_bar: HBoxContainer
+var _pack_panel: PanelContainer
+var _pack_label: Label # full pocket text; shown as-is on campus, drawn as pips on expeditions
+var _pack_row: HBoxContainer # the pip / gauge version of the pocket text
+var _pack_signature: String = ""
+var _alert_panel: PanelContainer
+var _banner_label: Label # current banner text; on screen only while it is an urgent alert
+var _banner_kind: String = "" # "critical", "notice", "status", "ambient" or ""
 var _surveyor_strip: _SurveyorStrip
+var _thought_panel: PanelContainer
 var _thought_label: Label
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _prompt_panel: PanelContainer
+var _prompt_key: PanelContainer
 var _prompt_label: Label
 var _danger_panel: PanelContainer
 var _danger_label: Label
@@ -64,14 +99,22 @@ func _ready() -> void:
 	GameState.input_device_changed.connect(refresh)
 
 
+## Runs every frame, even while a menu has the game paused, so the HUD can step
+## aside the moment a dialog opens and come back when it closes.
+func _process(_delta: float) -> void:
+	_sync_layers()
+
+
 func _make_bar(fill_col: Color) -> ProgressBar:
 	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(92, 6)
+	bar.custom_minimum_size = Vector2(112, 5)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.show_percentage = false
 	bar.max_value = 100.0
 	bar.value = 100.0
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(1, 1, 1, 0.14)
+	bg.bg_color = Color(MenuStyle.COL_VELLUM, 0.16)
 	bar.add_theme_stylebox_override("background", bg)
 	var fg := StyleBoxFlat.new()
 	fg.bg_color = fill_col
@@ -79,19 +122,54 @@ func _make_bar(fill_col: Color) -> ProgressBar:
 	return bar
 
 
-func _make_panel_style(bg_col: Color, border_col: Color, bw: int = 1) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg_col
-	sb.border_color = border_col
-	sb.border_width_left = bw
-	sb.border_width_right = bw
-	sb.border_width_top = bw
-	sb.border_width_bottom = bw
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 5
+## A dark translucent plate with an optional 1px hairline: the backing for every
+## HUD group, so text reads the same over white snow and black vaults.
+func _plate(alpha: float = PLATE_ALPHA, border_col: Color = Color(MenuStyle.COL_BRASS, 0.32), pad_x: int = 12, pad_y: int = 6) -> StyleBoxFlat:
+	var sb := MenuStyle.strip_style(alpha, border_col)
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
 	return sb
+
+
+func _panel(style: StyleBox) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## A small flat text button for the top-right corner and the journal hint.
+func _quiet_button(text: String) -> Button:
+	var btn := Button.new()
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.text = text
+	btn.flat = true
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
+	btn.add_theme_color_override("font_hover_color", MenuStyle.COL_BRASS_HI)
+	btn.add_theme_color_override("font_pressed_color", MenuStyle.COL_BRASS)
+	var empty := StyleBoxEmpty.new()
+	empty.content_margin_left = 2
+	empty.content_margin_right = 2
+	for state in ["normal", "hover", "pressed", "focus"]:
+		btn.add_theme_stylebox_override(state, empty)
+	return btn
+
+
+## Sets a label's text and lets it wrap only when it would be wider than max_w.
+func _set_fitted_text(lbl: Label, text: String, max_w: float = MSG_MAX_W) -> void:
+	lbl.text = text
+	var font := lbl.get_theme_font("font")
+	var font_size := lbl.get_theme_font_size("font_size")
+	var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	if text_w > max_w:
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.custom_minimum_size.x = max_w
+	else:
+		lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lbl.custom_minimum_size.x = 0.0
 
 
 func _build_hud() -> void:
@@ -128,28 +206,43 @@ func _build_hud() -> void:
 	_aim_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_aim_overlay)
 
-	# Top-left vitals
-	_vitals_box = VBoxContainer.new()
-	_vitals_box.position = Vector2(22, 18)
-	_vitals_box.add_theme_constant_override("separation", 6)
-	_hud_root.add_child(_vitals_box)
-	var vitals := _vitals_box
+	_build_top_left()
+	_build_top_right()
+	_build_top_centre()
+	_build_bottom()
+	_build_world_tags()
 
-	var ink_out := Color(0.02, 0.03, 0.04, 0.94)
+
+## Top left: Heat / Sanity / Echo meters on one plate, with the quiet status
+## tag (HIDDEN IN SHADOW, DEPTH COVER...) tucked underneath.
+func _build_top_left() -> void:
+	var left_col := VBoxContainer.new()
+	left_col.position = Vector2(EDGE, EDGE - 4.0)
+	left_col.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(left_col)
+
+	_vitals_panel = _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 12, 9))
+	_vitals_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left_col.add_child(_vitals_panel)
+
+	_vitals_box = VBoxContainer.new()
+	_vitals_box.add_theme_constant_override("separation", 7)
+	_vitals_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vitals_panel.add_child(_vitals_box)
+
 	for spec in [["HEAT", COL_OCHRE], ["SAN", COL_SNOW], ["ECHO", COL_FLARE_HI]]:
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var lbl := Label.new()
 		lbl.text = spec[0]
-		lbl.custom_minimum_size = Vector2(44, 0)
-		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.add_theme_color_override("font_color", COL_FLARE_HI if spec[0] == "ECHO" else Color(0.88, 0.84, 0.74, 0.94))
-		lbl.add_theme_color_override("font_outline_color", ink_out)
-		lbl.add_theme_constant_override("outline_size", 3)
+		lbl.custom_minimum_size = Vector2(38, 0)
+		MenuStyle.style_label(lbl, "micro", COL_FLARE_HI if spec[0] == "ECHO" else MenuStyle.COL_VELLUM_DIM)
 		var bar := _make_bar(spec[1])
 		row.add_child(lbl)
 		row.add_child(bar)
-		vitals.add_child(row)
+		_vitals_box.add_child(row)
 		if spec[0] == "HEAT":
 			_heat_bar = bar
 		elif spec[0] == "SAN":
@@ -160,38 +253,50 @@ func _build_hud() -> void:
 			_echo_bar = bar
 			_echo_row.visible = false
 
-	# Top-right zone & micro actions
-	var right_box := VBoxContainer.new()
-	right_box.anchor_left = 1.0
-	right_box.anchor_right = 1.0
-	right_box.offset_left = -310
-	right_box.offset_right = -22
-	right_box.offset_top = 18
-	right_box.offset_bottom = 86
-	right_box.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_hud_root.add_child(right_box)
+	_status_pill = _panel(_plate(0.74, Color(COL_STEALTH, 0.8), 10, 3))
+	_status_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_status_pill.visible = false
+	left_col.add_child(_status_pill)
+	_status_pill_label = Label.new()
+	MenuStyle.style_label(_status_pill_label, "micro", COL_STEALTH)
+	_status_pill.add_child(_status_pill_label)
+
+
+## Top right: where you are, and the three quick buttons, on one plate.
+func _build_top_right() -> void:
+	var right_col := VBoxContainer.new()
+	right_col.anchor_left = 1.0
+	right_col.anchor_right = 1.0
+	right_col.offset_left = -360
+	right_col.offset_right = -EDGE
+	right_col.offset_top = EDGE - 4.0
+	right_col.offset_bottom = 90
+	right_col.alignment = BoxContainer.ALIGNMENT_BEGIN
+	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(right_col)
+
+	var zone_panel := _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 14, 7))
+	zone_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right_col.add_child(zone_panel)
+	var zone_box := VBoxContainer.new()
+	zone_box.add_theme_constant_override("separation", 2)
+	zone_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone_panel.add_child(zone_box)
 
 	_zone_label = Label.new()
 	_zone_label.text = "LAKE'S CAMP"
 	_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_zone_label.add_theme_font_size_override("font_size", 13)
 	_zone_label.add_theme_color_override("font_color", COL_SNOW)
-	_zone_label.add_theme_color_override("font_outline_color", ink_out)
-	_zone_label.add_theme_constant_override("outline_size", 3)
-	right_box.add_child(_zone_label)
+	zone_box.add_child(_zone_label)
 
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_END
-	actions.add_theme_constant_override("separation", 10)
-	right_box.add_child(actions)
+	actions.add_theme_constant_override("separation", MenuStyle.GAP)
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone_box.add_child(actions)
 
-	_lamp_btn = Button.new()
-	_lamp_btn.focus_mode = Control.FOCUS_NONE
-	_lamp_btn.text = "LAMP [L]"
-	_lamp_btn.flat = true
-	_lamp_btn.add_theme_font_size_override("font_size", 11)
-	_lamp_btn.add_theme_color_override("font_outline_color", ink_out)
-	_lamp_btn.add_theme_constant_override("outline_size", 3)
+	_lamp_btn = _quiet_button("LAMP [L]")
 	_lamp_btn.pressed.connect(func():
 		if GameState.is_menu_paused() or GameState.ended:
 			return
@@ -201,13 +306,7 @@ func _build_hud() -> void:
 	)
 	actions.add_child(_lamp_btn)
 
-	_radio_btn = Button.new()
-	_radio_btn.focus_mode = Control.FOCUS_NONE
-	_radio_btn.text = "RADIO [R]"
-	_radio_btn.flat = true
-	_radio_btn.add_theme_font_size_override("font_size", 11)
-	_radio_btn.add_theme_color_override("font_outline_color", ink_out)
-	_radio_btn.add_theme_constant_override("outline_size", 3)
+	_radio_btn = _quiet_button("RADIO [R]")
 	_radio_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
@@ -215,13 +314,7 @@ func _build_hud() -> void:
 	)
 	actions.add_child(_radio_btn)
 
-	_mute_btn = Button.new()
-	_mute_btn.focus_mode = Control.FOCUS_NONE
-	_mute_btn.text = "AUDIO"
-	_mute_btn.flat = true
-	_mute_btn.add_theme_font_size_override("font_size", 11)
-	_mute_btn.add_theme_color_override("font_outline_color", ink_out)
-	_mute_btn.add_theme_constant_override("outline_size", 3)
+	_mute_btn = _quiet_button("AUDIO")
 	_mute_btn.pressed.connect(func():
 		GameState.muted = not GameState.muted
 		GameState.save_settings()
@@ -230,129 +323,168 @@ func _build_hud() -> void:
 	)
 	actions.add_child(_mute_btn)
 
-	# Top-center banner (climax / stealth / weather / windup / Chapter II)
-	_banner_label = Label.new()
-	_banner_label.anchor_left = 0.2
-	_banner_label.anchor_right = 0.8
-	_banner_label.offset_top = 14
-	_banner_label.offset_bottom = 36
-	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_label.add_theme_font_size_override("font_size", 12)
-	_banner_label.add_theme_color_override("font_outline_color", ink_out)
-	_banner_label.add_theme_constant_override("outline_size", 3)
-	_hud_root.add_child(_banner_label)
+
+## Top centre: the brass bearing strip with the goal line on one plate, and
+## under it the single message slot shared by urgent alerts and toasts.
+func _build_top_centre() -> void:
+	var top_col := VBoxContainer.new()
+	top_col.anchor_left = 0.0
+	top_col.anchor_right = 1.0
+	top_col.offset_top = EDGE - 4.0
+	top_col.offset_bottom = EDGE - 4.0
+	top_col.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	top_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(top_col)
+
+	var goal_plate := _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 16, 7))
+	goal_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	top_col.add_child(goal_plate)
+	var goal_box := VBoxContainer.new()
+	goal_box.add_theme_constant_override("separation", 3)
+	goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_plate.add_child(goal_box)
 
 	# 1931 Brass Surveyor's Bearing Strip (diegetic expedition traverse & sonar strip)
 	_surveyor_strip = _SurveyorStrip.new()
-	_surveyor_strip.anchor_left = 0.28
-	_surveyor_strip.anchor_right = 0.72
-	_surveyor_strip.offset_top = 38
-	_surveyor_strip.offset_bottom = 58
+	_surveyor_strip.custom_minimum_size = Vector2(500, 20)
 	_surveyor_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(_surveyor_strip)
+	goal_box.add_child(_surveyor_strip)
 
 	# What to do next, always on screen, under the strip whose gold pointer shows where
 	_objective_label = Label.new()
-	_objective_label.anchor_left = 0.2
-	_objective_label.anchor_right = 0.8
-	_objective_label.offset_top = 60
-	_objective_label.offset_bottom = 80
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_objective_label.add_theme_font_size_override("font_size", 13)
-	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
-	_objective_label.add_theme_color_override("font_outline_color", ink_out)
-	_objective_label.add_theme_constant_override("outline_size", 4)
-	_hud_root.add_child(_objective_label)
+	_objective_label.add_theme_color_override("font_color", COL_BRASS_HI)
+	goal_box.add_child(_objective_label)
 
-	# Toast notification (below the goal line)
-	_toast_panel = PanelContainer.new()
-	_toast_panel.anchor_left = 0.22
-	_toast_panel.anchor_right = 0.78
-	_toast_panel.offset_top = 86
-	_toast_panel.offset_bottom = 118
-	_toast_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.09, 0.08, 0.07, 0.94), Color(0.72, 0.58, 0.34, 0.65)))
+	# Urgent alert (climax / weather / windup / aiming)
+	_alert_panel = _panel(_plate(0.86, COL_FLARE_HI, 16, 5))
+	_alert_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_alert_panel.visible = false
+	top_col.add_child(_alert_panel)
+	_banner_label = Label.new()
+	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_alert_panel.add_child(_banner_label)
+
+	# Toast notification (same slot as the alert; they never show together)
+	_toast_panel = _panel(_plate(0.86, Color(MenuStyle.COL_BRASS, 0.7), 16, 6))
+	_toast_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_toast_panel.visible = false
-	_hud_root.add_child(_toast_panel)
-
+	top_col.add_child(_toast_panel)
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", 12)
+	_toast_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_toast_label.add_theme_color_override("font_color", COL_SNOW)
 	_toast_panel.add_child(_toast_label)
 
+
+## Bottom: the low pocket strip on the left, the journal hint on the right,
+## and the subtitle line floating above them.
+func _build_bottom() -> void:
+	_bottom_bar = HBoxContainer.new()
+	_bottom_bar.anchor_left = 0.0
+	_bottom_bar.anchor_right = 1.0
+	_bottom_bar.anchor_top = 1.0
+	_bottom_bar.anchor_bottom = 1.0
+	_bottom_bar.offset_left = EDGE
+	_bottom_bar.offset_right = -EDGE
+	_bottom_bar.offset_top = -(EDGE - 4.0) - 30.0
+	_bottom_bar.offset_bottom = -(EDGE - 4.0)
+	_bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_bottom_bar)
+
 	# Bottom-left pocket strip
+	_pack_panel = _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 14, 5))
+	_pack_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_pack_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bottom_bar.add_child(_pack_panel)
+	var pack_box := HBoxContainer.new()
+	pack_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pack_panel.add_child(pack_box)
+
 	_pack_label = Label.new()
-	_pack_label.anchor_top = 1.0
-	_pack_label.anchor_bottom = 1.0
-	_pack_label.offset_left = 22
-	_pack_label.offset_right = 1030
-	_pack_label.offset_top = -36
-	_pack_label.offset_bottom = -14
-	_pack_label.add_theme_font_size_override("font_size", 12)
-	_pack_label.add_theme_color_override("font_color", Color(0.92, 0.89, 0.82, 0.96))
-	_pack_label.add_theme_color_override("font_outline_color", ink_out)
-	_pack_label.add_theme_constant_override("outline_size", 3)
-	_hud_root.add_child(_pack_label)
+	_pack_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	MenuStyle.style_label(_pack_label, "caption", MenuStyle.COL_VELLUM)
+	pack_box.add_child(_pack_label)
+
+	_pack_row = HBoxContainer.new()
+	_pack_row.add_theme_constant_override("separation", MenuStyle.GAP)
+	_pack_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pack_box.add_child(_pack_row)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_bar.add_child(spacer)
 
 	# Bottom-right journal hint
-	_journal_btn = Button.new()
-	_journal_btn.focus_mode = Control.FOCUS_NONE
-	_journal_btn.text = "[TAB] JOURNAL & NOTES"
-	_journal_btn.flat = true
-	_journal_btn.anchor_left = 1.0
-	_journal_btn.anchor_right = 1.0
-	_journal_btn.anchor_top = 1.0
-	_journal_btn.anchor_bottom = 1.0
-	_journal_btn.offset_left = -230
-	_journal_btn.offset_right = -20
-	_journal_btn.offset_top = -38
-	_journal_btn.offset_bottom = -12
-	_journal_btn.add_theme_font_size_override("font_size", 11)
-	_journal_btn.add_theme_color_override("font_color", Color(0.90, 0.85, 0.76, 0.88))
-	_journal_btn.add_theme_color_override("font_outline_color", ink_out)
-	_journal_btn.add_theme_constant_override("outline_size", 3)
+	_journal_btn = _quiet_button("[TAB] JOURNAL")
+	_journal_btn.flat = false
+	_journal_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var j_style := _plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 14, 5)
+	var j_hover := _plate(0.86, MenuStyle.COL_BRASS, 14, 5)
+	_journal_btn.add_theme_stylebox_override("normal", j_style)
+	_journal_btn.add_theme_stylebox_override("hover", j_hover)
+	_journal_btn.add_theme_stylebox_override("pressed", j_hover)
+	_journal_btn.add_theme_stylebox_override("focus", j_style)
 	_journal_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
 			m.journal.toggle_journal()
 	)
-	_hud_root.add_child(_journal_btn)
+	_bottom_bar.add_child(_journal_btn)
 
-	# Solo Dyer field observation subtitle
+	# Solo Dyer field observation subtitle: centred, sitting clear above the strip
+	var sub_col := VBoxContainer.new()
+	sub_col.anchor_left = 0.0
+	sub_col.anchor_right = 1.0
+	sub_col.anchor_top = 1.0
+	sub_col.anchor_bottom = 1.0
+	sub_col.offset_top = -160
+	sub_col.offset_bottom = -(EDGE - 4.0) - 30.0 - MenuStyle.GAP
+	sub_col.alignment = BoxContainer.ALIGNMENT_END
+	sub_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(sub_col)
+
+	_thought_panel = _panel(_plate(0.72, Color(0, 0, 0, 0), 16, 5))
+	_thought_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_thought_panel.visible = false
+	sub_col.add_child(_thought_panel)
 	_thought_label = Label.new()
-	_thought_label.anchor_left = 0.15
-	_thought_label.anchor_right = 0.85
-	_thought_label.anchor_top = 1.0
-	_thought_label.anchor_bottom = 1.0
-	_thought_label.offset_top = -66
-	_thought_label.offset_bottom = -42
 	_thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_thought_label.add_theme_font_size_override("font_size", 13)
 	_thought_label.add_theme_color_override("font_color", COL_SNOW)
-	_thought_label.add_theme_color_override("font_outline_color", ink_out)
-	_thought_label.add_theme_constant_override("outline_size", 3)
-	_thought_label.visible = false
-	_hud_root.add_child(_thought_label)
+	_thought_panel.add_child(_thought_label)
 
-	# World-projected interaction prompt
-	_prompt_panel = PanelContainer.new()
-	_prompt_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.07, 0.06, 0.86), Color(0.72, 0.58, 0.34, 0.72)))
+
+## The small tags that float over things in the world: the brass "[E] ..."
+## prompt and the red danger warning.
+func _build_world_tags() -> void:
+	# World-projected interaction prompt: a keycap, then what the key does
+	_prompt_panel = _panel(_plate(0.90, MenuStyle.COL_BRASS, 8, 4))
 	_prompt_panel.visible = false
 	_hud_root.add_child(_prompt_panel)
+	var prompt_row := HBoxContainer.new()
+	prompt_row.add_theme_constant_override("separation", 8)
+	prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_panel.add_child(prompt_row)
+	_prompt_key = MenuStyle.keycap("E")
+	prompt_row.add_child(_prompt_key)
 	_prompt_label = Label.new()
-	_prompt_label.add_theme_font_size_override("font_size", 12)
+	_prompt_label.add_theme_font_size_override("font_size", 13)
 	_prompt_label.add_theme_color_override("font_color", COL_SNOW)
-	_prompt_panel.add_child(_prompt_label)
+	prompt_row.add_child(_prompt_label)
 
 	# World-projected danger warning (red: never used for anything helpful)
-	_danger_panel = PanelContainer.new()
-	_danger_style_hot = _make_panel_style(Color(0.16, 0.04, 0.03, 0.90), COL_FLARE_HI)
-	_danger_style_calm = _make_panel_style(Color(0.08, 0.07, 0.06, 0.86), Color(0.72, 0.58, 0.34, 0.72))
-	_danger_panel.add_theme_stylebox_override("panel", _danger_style_hot)
+	_danger_style_hot = _plate(0.92, COL_FLARE_HI, 10, 4)
+	(_danger_style_hot as StyleBoxFlat).bg_color = Color(0.20, 0.05, 0.04, 0.92)
+	_danger_style_calm = _plate(0.88, Color(MenuStyle.COL_BRASS, 0.7), 10, 4)
+	_danger_panel = _panel(_danger_style_hot)
 	_danger_panel.visible = false
 	_hud_root.add_child(_danger_panel)
 	_danger_label = Label.new()
-	_danger_label.add_theme_font_size_override("font_size", 12)
+	_danger_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_danger_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.80))
 	_danger_panel.add_child(_danger_label)
 
@@ -360,12 +492,118 @@ func _build_hud() -> void:
 func set_gameplay_visible(vis: bool) -> void:
 	if _hud_root:
 		_hud_root.visible = vis
-	if not vis:
-		for it in _float_items:
-			var lbl: Label = it["label"]
-			if is_instance_valid(lbl):
-				lbl.queue_free()
-		_float_items.clear()
+	# Every scene change passes through here first, so messages left over from
+	# the last scene (a creature warning, a field thought) never follow the
+	# player onto campus or into the next chapter.
+	_toast_timer = 0.0
+	_thought_timer = 0.0
+	if _toast_panel:
+		_toast_panel.visible = false
+		_thought_panel.visible = false
+		_prompt_panel.visible = false
+		_danger_panel.visible = false
+	for it in _float_items:
+		var lbl: Label = it["label"]
+		if is_instance_valid(lbl):
+			lbl.queue_free()
+	_float_items.clear()
+
+
+## True while a dialog, journal, puzzle, chapter card or the ending is on top.
+func _menu_on_top() -> bool:
+	return GameState.is_menu_paused() or GameState.ended
+
+
+## Decides which of the overlapping-prone parts may be on screen right now.
+func _sync_layers() -> void:
+	if not _bottom_bar:
+		return
+	var covered := _menu_on_top()
+	var on_campus := GameState.chapter == 0
+	_bottom_bar.visible = not covered
+	# One message slot: a critical alert beats a toast, a toast beats a standing notice.
+	var toast_live := _toast_timer > 0.0
+	var alert_on := (not covered) and (not on_campus) and _banner_label.text != "" \
+		and (_banner_kind == "critical" or (_banner_kind == "notice" and not toast_live))
+	_alert_panel.visible = alert_on
+	_toast_panel.visible = toast_live and not alert_on and not covered
+	_status_pill.visible = (not covered) and (not on_campus) and _banner_kind == "status" and _banner_label.text != ""
+	_thought_panel.visible = _thought_timer > 0.0 and not covered
+	if covered:
+		_prompt_panel.visible = false
+		_danger_panel.visible = false
+
+
+## A short uppercase name in the pocket strip, e.g. FLARES.
+func _pack_caption(text: String, col: Color = MenuStyle.COL_VELLUM_DIM) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	MenuStyle.style_label(lbl, "micro", col)
+	return lbl
+
+
+## A count or value in the pocket strip, e.g. the 3 in CAMERA 3.
+func _pack_value(text: String, col: Color = MenuStyle.COL_VELLUM) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	MenuStyle.style_label(lbl, "caption", col)
+	return lbl
+
+
+## The bare key name for a hint such as "[V]", following controller / rebinds.
+func _key_name(hint: String) -> String:
+	return GameState.key_text(hint).trim_prefix("[").trim_suffix("]")
+
+
+## One group in the pocket strip: parts sit close together, groups sit apart
+## with a thin brass rule between them.
+func _pack_group(parts: Array) -> void:
+	if _pack_row.get_child_count() > 0:
+		var rule := ColorRect.new()
+		rule.color = Color(MenuStyle.COL_BRASS, 0.30)
+		rule.custom_minimum_size = Vector2(1, 12)
+		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pack_row.add_child(rule)
+	var group := HBoxContainer.new()
+	group.add_theme_constant_override("separation", 7)
+	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in parts:
+		group.add_child(part)
+	_pack_row.add_child(group)
+
+
+## Rebuilds the expedition pocket strip as pips and gauges. status_count < 0
+## means the chapter status is free text rather than a "n of 3" counter.
+func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color) -> void:
+	for child in _pack_row.get_children():
+		_pack_row.remove_child(child)
+		child.queue_free()
+
+	var flare_parts: Array = [_pack_caption("FLARES"), _Pips.new(GameState.flares, 5, COL_FLARE_HI)]
+	if GameState.thermite_flares > 0:
+		flare_parts.append(_Pips.new(GameState.thermite_flares, GameState.thermite_flares, COL_THERMITE))
+	_pack_group(flare_parts)
+
+	var lamp_lit := GameState.lamp_on and GameState.battery > 0.0
+	var lamp_col := COL_FLARE_HI if GameState.battery < 20.0 else (COL_BRASS_HI if lamp_lit else Color(MenuStyle.COL_VELLUM, 0.45))
+	_pack_group([_pack_caption("LAMP"), _Gauge.new(GameState.battery / 100.0, lamp_col)])
+
+	_pack_group([MenuStyle.keycap(_key_name("[V]")), _pack_caption("CAMERA"), _pack_value(str(GameState.flashbulbs))])
+
+	if status_count >= 0:
+		_pack_group([_pack_caption(status_name), _Pips.new(status_count, 3, status_col, true)])
+	elif status_name != "":
+		_pack_group([_pack_caption(status_name, MenuStyle.COL_VELLUM)])
+
+	if GameState.has_pickaxe:
+		_pack_group([_pack_caption("TEMPERED PICK" if GameState.pick_tempered else "ICE PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
+	if GameState.flasks > 0:
+		_pack_group([MenuStyle.keycap(_key_name("[Q]")), _pack_caption("FLASK"), _pack_value(str(GameState.flasks))])
+	if GameState.charges > 0:
+		_pack_group([MenuStyle.keycap(_key_name("[C]")), _pack_caption("CHARGE"), _pack_value(str(GameState.charges))])
 
 
 func refresh() -> void:
@@ -374,6 +612,7 @@ func refresh() -> void:
 	var in_study := GameState.chapter == 0
 	if _vitals_box:
 		_vitals_box.visible = not in_study
+		_vitals_panel.visible = not in_study
 	_heat_bar.value = GameState.heat
 	_san_bar.value = GameState.sanity
 	_echo_bar.value = GameState.echo
@@ -397,25 +636,43 @@ func refresh() -> void:
 	for p in GameState.survey_pylons:
 		if bool(p["attuned"]):
 			att_p += 1
+	# The chapter's own progress: a "n of 3" counter where there is one, else a line of text.
 	var obj := "MURALS %d/3" % GameState.murals_decoded.size()
+	var status_name := "MURALS"
+	var status_count := GameState.murals_decoded.size()
+	var status_col: Color = COL_CYAN
 	if in_study:
 		var ready_n := GameState.get_ready_letters().size()
 		var mail_suffix := ("  ·  ✉ %d MAIL READY" % ready_n) if ready_n > 0 else ""
 		obj = "%s  ·  MISKATONIC UNIVERSITY%s" % [GameState.get_campus_date_label(), mail_suffix]
 	elif GameState.chapter == 8:
 		obj = "THE BLACK STONE · STREGOICAVAR · MIDNIGHT %ds" % ceili(GameState.stregoicavar_midnight_timer)
+		status_count = -1
 	elif GameState.chapter == 7:
 		obj = "EIBON THRESHOLD · COMMORIOM"
+		status_count = -1
 	elif GameState.chapter == 6:
 		obj = GameState.dunwich_hud_status
+		status_count = -1
 	elif GameState.chapter == 5:
 		obj = GameState.innsmouth_hud_status
+		status_count = -1
 	elif GameState.chapter == 4:
 		obj = "WARDS %d/3" % lit_b
+		status_name = "WARDS"
+		status_count = lit_b
+		status_col = COL_BRASS_HI
 	elif GameState.chapter == 3:
 		obj = "PYLONS %d/3" % att_p
+		status_name = "PYLONS"
+		status_count = att_p
+		status_col = COL_VIOLET
 	elif GameState.chapter == 2:
 		obj = "BEACONS %d/3" % lit_b
+		status_name = "BEACONS"
+		status_count = lit_b
+	if status_count < 0:
+		status_name = obj
 
 	if in_study:
 		_pack_label.text = obj
@@ -433,62 +690,85 @@ func refresh() -> void:
 		if GameState.charges > 0:
 			parts.append("CHARGE [C] %d" % GameState.charges)
 		_pack_label.text = GameState.key_text("  ·  ".join(parts))
+	# On campus the plain line is all there is; on expeditions the same facts
+	# are drawn as pips and gauges, rebuilt only when something changed.
+	_pack_label.visible = in_study
+	_pack_row.visible = not in_study
+	var signature := "%s|%s|%s" % [_pack_label.text, GameState.lamp_on, in_study]
+	if signature != _pack_signature:
+		_pack_signature = signature
+		if not in_study:
+			_rebuild_pack_row(status_name, status_count, status_col)
 
+	var banner_col: Color = COL_BRASS_HI
+	_banner_kind = "critical"
 	if GameState.aim_active:
 		var is_therm_aim := GameState.aim_kind == "flare" and GameState.thermite_flares > 0
 		var tool_lbl := "THERMITE FLARE [F]" if is_therm_aim else ("CRIMSON FLARE [F]" if GameState.aim_kind == "flare" else "BLASTING CHARGE [C]")
 		_banner_label.text = "AIMING %s · STEER [MOUSE / W·A·S·D / R-STICK] · RELEASE TO THROW" % tool_lbl
-		_banner_label.add_theme_color_override("font_color", COL_THERMITE if is_therm_aim else (COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI))
+		banner_col = COL_THERMITE if is_therm_aim else (COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI)
 	elif GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0:
 		_banner_label.text = "SHOGGOTH LASHING CATWALK · DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!"
-		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
+		banner_col = COL_FLARE_HI
 	elif GameState.shoggoth_windup > 0.0:
 		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE], FLASH [V], OR FLARE [F]!"
-		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
+		banner_col = COL_FLARE_HI
 	elif GameState.escape_active and GameState.escape_mode == "seal":
 		var dist := maxi(0, roundi(GameState.player_x - GameState.stove_x))
 		_banner_label.text = "COLLAPSE IN PROGRESS · FLEE TO LAKE'S CAMP (%dM)" % dist
-		_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
+		banner_col = COL_FLARE_HI
+		_banner_kind = "notice"
 	elif GameState.escape_active and GameState.escape_mode == "open":
+		_banner_kind = "notice"
 		if not GameState.gate_opened:
 			_banner_label.text = "GATE UNSEALING · HOLD THE THRESHOLD (%.1fS)" % maxf(0.0, GameState.gate_open_timer)
-			_banner_label.add_theme_color_override("font_color", COL_FLARE_HI)
+			banner_col = COL_FLARE_HI
 		else:
 			_banner_label.text = "THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
-			_banner_label.add_theme_color_override("font_color", COL_CYAN)
+			banner_col = COL_CYAN
 	elif GameState.gust_state == "active":
 		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · SLIDE/CROUCH [S/SHIFT] OR SEEK CAIRN!"
-		_banner_label.add_theme_color_override("font_color", COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI)
+		banner_col = COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI
+		if GameState.sheltered_wind:
+			_banner_kind = "notice"
 	elif GameState.gust_state == "warn":
 		_banner_label.text = "KATABATIC GALE RISING · TAKE COVER"
-		_banner_label.add_theme_color_override("font_color", COL_OCHRE)
+		banner_col = COL_OCHRE
+		_banner_kind = "notice"
 	elif GameState.in_low_tunnel:
 		_banner_label.text = "CONCEALED IN LOW ARCH CULVERT"
-		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+		_banner_kind = "status"
 	elif GameState.hidden_full:
 		_banner_label.text = "HIDDEN IN SHADOW"
-		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+		_banner_kind = "status"
 	elif GameState.hidden:
 		_banner_label.text = "KILL HEADLAMP [L] TO HIDE"
-		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+		_banner_kind = "status"
 	elif GameState.depth_cover_active:
 		_banner_label.text = "DEPTH COVER (-35% ECHO)"
-		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.84, 0.88))
+		_banner_kind = "status"
 	elif GameState.chapter == 0 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "MISKATONIC CAMPUS · ARKHAM, OCTOBER 1931"
-		_banner_label.add_theme_color_override("font_color", COL_BRASS_HI)
+		_banner_kind = "ambient"
 	elif GameState.chapter == 4 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "CHAPTER IV · MISKATONIC CAMPUS WARDS (%d / 3)" % lit_b
-		_banner_label.add_theme_color_override("font_color", COL_BRASS_HI)
+		_banner_kind = "ambient"
 	elif GameState.chapter == 3 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "CHAPTER III · ATTUNE ASTRAL PYLONS (%d / 3)" % att_p
-		_banner_label.add_theme_color_override("font_color", COL_VIOLET)
+		_banner_kind = "ambient"
 	elif GameState.chapter == 2 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "CHAPTER II · IGNITE ELDER BEACONS (%d / 3)" % lit_b
-		_banner_label.add_theme_color_override("font_color", COL_CYAN)
+		_banner_kind = "ambient"
 	else:
 		_banner_label.text = ""
-	_banner_label.text = GameState.key_text(_banner_label.text)
+		_banner_kind = ""
+	# "ambient" lines only repeat the zone name and the pocket-strip counter, so
+	# they are kept as text but never drawn. "status" lines go to the quiet tag.
+	_set_fitted_text(_banner_label, GameState.key_text(_banner_label.text))
+	_banner_label.add_theme_color_override("font_color", banner_col)
+	(_alert_panel.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(banner_col, 0.85)
+	_status_pill_label.text = _banner_label.text if _banner_kind == "status" else ""
+	_sync_layers()
 	if _surveyor_strip:
 		_surveyor_strip.queue_redraw()
 
@@ -536,13 +816,13 @@ static func simulate_ballistic_arc(kind: String, vx: float, vy: float, steps: in
 
 func update_dynamic(dt: float, cam: Camera3D) -> void:
 	_hud_time += dt
-	if _toast_timer > 0.0:
+	# A toast's clock only runs while it is actually on screen, so one that had
+	# to wait behind a critical alert still gets its full reading time.
+	if _toast_timer > 0.0 and not _alert_panel.visible:
 		_toast_timer -= dt
-		if _toast_timer <= 0.0:
-			_toast_panel.visible = false
 	if _thought_timer > 0.0:
 		_thought_timer -= dt
-		_thought_label.visible = _thought_timer > 0.0 and not GameState.is_menu_paused() and not GameState.ended
+	_sync_layers()
 
 	_damage_rect.color.a = clampf(GameState.hit_flash * 0.65, 0.0, 0.45)
 	_frost_rect.color.a = clampf((64.0 - GameState.heat) / 140.0 + GameState.gust_intensity * 0.14, 0.0, 0.34)
@@ -560,10 +840,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	if _journal_btn:
 		if GameState.sanity < 20.0:
 			_journal_btn.text = GameState.key_text("[TAB] JOURNAL · IT KNOWS")
-			_journal_btn.add_theme_color_override("font_color", Color(0.90, 0.52, 0.46, 0.82))
+			_journal_btn.add_theme_color_override("font_color", COL_FLARE_HI)
 		else:
-			_journal_btn.text = GameState.key_text("[TAB] JOURNAL & NOTES")
-			_journal_btn.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.68))
+			_journal_btn.text = GameState.key_text("[TAB] JOURNAL")
+			_journal_btn.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM, 0.82))
 	if _surveyor_strip:
 		_surveyor_strip.pulse_time = _hud_time
 		_surveyor_strip.queue_redraw()
@@ -652,19 +932,38 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	if p_text == "":
 		_prompt_panel.visible = false
 	else:
-		_prompt_label.text = GameState.key_text(p_text)
+		_set_prompt_text(GameState.key_text(p_text))
 		_prompt_panel.visible = true
 		var screen_pos := cam.unproject_position(Vector3(p_wx, p_wy, 0.0))
 		_prompt_panel.position = Vector2(
-			clampf(screen_pos.x - _prompt_panel.size.x * 0.5, 16.0, get_viewport_rect().size.x - _prompt_panel.size.x - 16.0),
-			clampf(screen_pos.y - 36.0, 124.0, get_viewport_rect().size.y - 100.0)
+			clampf(screen_pos.x - _prompt_panel.size.x * 0.5, EDGE, get_viewport_rect().size.x - _prompt_panel.size.x - EDGE),
+			clampf(screen_pos.y - 38.0, TAG_TOP, get_viewport_rect().size.y - TAG_BOTTOM)
 		)
 	_keep_tags_apart()
 
 
-## The goal line under the vitals: what to do, which way, and how far.
+## Splits "[E] Open Crate" into a keycap (E) and the words after it, and shrinks
+## the tag back to fit when the new text is shorter than the last one.
+func _set_prompt_text(text: String) -> void:
+	var key := ""
+	var rest := text
+	var close := text.find("]")
+	if text.begins_with("[") and close > 0:
+		key = text.substr(1, close - 1)
+		rest = text.substr(close + 1).strip_edges()
+	var key_lbl: Label = _prompt_key.get_node("Key")
+	if key_lbl.text == key and _prompt_label.text == rest:
+		return
+	_prompt_key.visible = key != ""
+	key_lbl.text = key
+	_prompt_label.text = rest
+	_prompt_panel.reset_size()
+
+
+## The goal line on the top-centre plate: what to do, which way, and how far.
 func _update_objective() -> void:
 	var obj := GameState.current_objective()
+	_objective_label.visible = not obj.is_empty()
 	if obj.is_empty():
 		_objective_label.text = ""
 		return
@@ -737,7 +1036,10 @@ func _update_danger_tag(cam: Camera3D) -> void:
 	if danger.is_empty():
 		_danger_panel.visible = false
 		return
-	_danger_label.text = GameState.key_text(String(danger["text"]))
+	var danger_text := GameState.key_text(String(danger["text"]))
+	if _danger_label.text != danger_text:
+		_danger_label.text = danger_text
+		_danger_panel.reset_size()
 	var calm := bool(danger.get("calm", false))
 	_danger_panel.add_theme_stylebox_override("panel", _danger_style_calm if calm else _danger_style_hot)
 	_danger_label.add_theme_color_override("font_color", COL_BRASS_HI if calm else Color(1.0, 0.86, 0.80))
@@ -745,8 +1047,8 @@ func _update_danger_tag(cam: Camera3D) -> void:
 	var sp := cam.unproject_position(Vector3(float(danger["x"]), float(danger["y"]), 0.0))
 	var view := get_viewport_rect().size
 	_danger_panel.position = Vector2(
-		clampf(sp.x - _danger_panel.size.x * 0.5, 16.0, view.x - _danger_panel.size.x - 16.0),
-		clampf(sp.y - 30.0, 124.0, view.y - 130.0))
+		clampf(sp.x - _danger_panel.size.x * 0.5, EDGE, view.x - _danger_panel.size.x - EDGE),
+		clampf(sp.y - 30.0, TAG_TOP, view.y - TAG_BOTTOM - 30.0))
 
 
 ## Keeps the danger tag clear of the interaction prompt when both are showing.
@@ -760,16 +1062,15 @@ func _keep_tags_apart() -> void:
 
 
 func _on_toast(msg: String, duration: float) -> void:
-	_toast_label.text = GameState.key_text(msg)
-	_toast_panel.visible = true
+	_set_fitted_text(_toast_label, GameState.key_text(msg))
 	_toast_timer = duration
+	_sync_layers()
 
 
 func _on_field_thought(msg: String, duration: float) -> void:
-	_thought_label.text = GameState.key_text("DYER: \"%s\"" % msg)
-	_thought_label.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78, 0.92))
-	_thought_label.visible = true
+	_set_fitted_text(_thought_label, GameState.key_text("DYER: \"%s\"" % msg), 760.0)
 	_thought_timer = duration
+	_sync_layers()
 
 
 func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:
@@ -793,8 +1094,7 @@ class _SurveyorStrip extends Control:
 		var cy := size.y * 0.56
 		var inv := 1.0 / GameState.world_len
 
-		# Subtle dark backdrop plate + thin antique brass hairline
-		draw_rect(Rect2(0.0, cy - 6.5, w, 12.0), Color(0.05, 0.05, 0.05, 0.58), true)
+		# Thin antique brass hairline (the dark plate behind it belongs to the HUD)
 		draw_line(Vector2(0.0, cy), Vector2(w, cy), Color(0.72, 0.58, 0.34, 0.52), 1.0)
 
 		# Elevated catwalks, sky-bridges & glacial shelves (subtle upper spans above main line)
@@ -883,6 +1183,63 @@ class _SurveyorStrip extends Control:
 		var elev_off := -2.6 if GameState.player_y > 1.2 else 0.0
 		var tri := PackedVector2Array([Vector2(px, cy - 6.5 + elev_off), Vector2(px + 4.2, cy + 1.5 + elev_off), Vector2(px - 4.2, cy + 1.5 + elev_off)])
 		draw_colored_polygon(tri, Color(0.94, 0.92, 0.84, 1.0))
+
+
+## A row of small pips: filled ones are what you have, hollow ones are empty
+## slots. Round for supplies, diamond for chapter progress.
+class _Pips extends Control:
+	const STEP := 11.0
+	var filled: int = 0
+	var total: int = 0
+	var col: Color = Color.WHITE
+	var diamond: bool = false
+
+	func _init(p_filled: int = 0, p_total: int = 0, p_col: Color = Color.WHITE, p_diamond: bool = false) -> void:
+		filled = p_filled
+		total = maxi(p_total, p_filled)
+		col = p_col
+		diamond = p_diamond
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(maxf(0.0, float(total) * STEP - 3.0), 10.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		var cy := size.y * 0.5
+		for i in range(total):
+			var c := Vector2(4.0 + float(i) * STEP, cy)
+			var on := i < filled
+			if diamond:
+				var pts := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)])
+				if on:
+					draw_colored_polygon(pts, col)
+				else:
+					pts.append(pts[0])
+					draw_polyline(pts, Color(col, 0.55), 1.0, true)
+			elif on:
+				draw_circle(c, 3.5, col)
+			else:
+				draw_arc(c, 3.0, 0.0, TAU, 16, Color(col, 0.55), 1.0, true)
+
+
+## A tiny battery-style gauge for the headlamp: a brass outline that drains.
+class _Gauge extends Control:
+	var level: float = 1.0
+	var col: Color = Color.WHITE
+
+	func _init(p_level: float = 1.0, p_col: Color = Color.WHITE) -> void:
+		level = clampf(p_level, 0.0, 1.0)
+		col = p_col
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(34.0, 9.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		var body := Rect2(0.5, 0.5, size.x - 4.0, size.y - 1.0)
+		draw_rect(body, Color(col, 0.7), false, 1.0)
+		draw_rect(Rect2(size.x - 3.0, size.y * 0.5 - 2.0, 2.0, 4.0), Color(col, 0.7), true)
+		var inner_w := (body.size.x - 4.0) * level
+		if inner_w > 0.5:
+			draw_rect(Rect2(body.position.x + 2.0, body.position.y + 2.0, inner_w, body.size.y - 4.0), col, true)
 
 
 class _AimTrajectoryOverlay extends Control:

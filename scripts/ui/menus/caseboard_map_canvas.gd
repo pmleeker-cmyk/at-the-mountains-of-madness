@@ -17,9 +17,25 @@ func select_node(nid: String) -> void:
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(0, 215)
+	custom_minimum_size = Vector2(0, 248)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# The board can be highlighted with the keyboard or a controller; left and
+	# right then move the choice from card to card.
+	focus_mode = Control.FOCUS_ALL
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
+
+
+## Moves the choice to the next (+1) or previous (-1) pinned card.
+func step_selection(direction: int) -> void:
+	if _nodes.is_empty():
+		return
+	var idx := 0
+	for i in range(_nodes.size()):
+		if String(_nodes[i]["id"]) == _selected_id:
+			idx = i
+	select_node(String(_nodes[posmod(idx + direction, _nodes.size())]["id"]))
 
 
 func refresh_from_state() -> void:
@@ -125,13 +141,36 @@ func _node_screen_pos(nid: String, rect: Rect2) -> Vector2:
 	return rect.get_center()
 
 
+## Thickness of the walnut frame around the cork.
+const FRAME := 9.0
+## Height of the caption strip along the bottom of the board.
+const CAPTION_H := 30.0
+## Size of one pinned index card.
+const CARD := Vector2(150.0, 46.0)
+
+
+## The cork area the cards are pinned to: inside the frame, above the caption strip.
+func _board_rect() -> Rect2:
+	var inset := FRAME + 6.0
+	return Rect2(inset + CARD.x * 0.5 - 20.0, inset, size.x - 2.0 * (inset + CARD.x * 0.5 - 20.0), size.y - 2.0 * inset - CAPTION_H)
+
+
+func _card_rect(nid: String) -> Rect2:
+	var p := _node_screen_pos(nid, _board_rect())
+	return Rect2(p - CARD * 0.5, CARD)
+
+
 func _gui_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
+		AudioEngine.play_sfx("paper")
+		step_selection(-1 if event.is_action_pressed("ui_left", true) else 1)
+		accept_event()
+		return
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var mpos: Vector2 = (event as InputEventMouseButton).position
-		var board_rect := Rect2(8, 8, size.x - 16, size.y - 36)
 		for n in _nodes:
-			var p := _node_screen_pos(String(n["id"]), board_rect)
-			if mpos.distance_to(p) <= 58.0:
+			# a little slack around the card, so a near miss still counts
+			if _card_rect(String(n["id"])).grow(6.0).has_point(mpos):
 				AudioEngine.play_sfx("paper")
 				select_node(String(n["id"]))
 				return
@@ -142,62 +181,77 @@ func _draw() -> void:
 	var h := size.y
 	if w < 40.0 or h < 40.0:
 		return
+	var font: Font = get_theme_default_font()
 
-	# Corkboard wooden frame and warm cork backdrop
-	draw_rect(Rect2(0, 0, w, h), Color(0.11, 0.08, 0.05, 0.98), true)
-	draw_rect(Rect2(4, 4, w - 8, h - 8), Color(0.20, 0.14, 0.09, 0.96), true)
-	draw_rect(Rect2(4, 4, w - 8, h - 8), Color(0.58, 0.44, 0.24, 0.72), false, 1.5)
+	# Walnut frame with a brass hairline outside and a shadow line where it meets the cork
+	draw_rect(Rect2(0, 0, w, h), Color(0.16, 0.10, 0.06), true)
+	draw_rect(Rect2(0.5, 0.5, w - 1.0, h - 1.0), MenuStyle.COL_BRASS, false, 1.0)
+	var cork := Rect2(FRAME, FRAME, w - FRAME * 2.0, h - FRAME * 2.0)
+	draw_rect(cork, Color(0.36, 0.25, 0.15), true)
+	# Cork grain: small darker and lighter flecks, always in the same places
+	for i in range(150):
+		var fx := cork.position.x + fposmod(sin(float(i) * 127.1) * 43758.5453, 1.0) * cork.size.x
+		var fy := cork.position.y + fposmod(sin(float(i) * 311.7) * 24634.6345, 1.0) * cork.size.y
+		var dark := i % 3 != 0
+		draw_circle(Vector2(fx, fy), 1.0 + float(i % 4) * 0.6, Color(0.20, 0.13, 0.07, 0.28) if dark else Color(0.55, 0.40, 0.24, 0.20))
+	draw_rect(cork, Color(0.05, 0.03, 0.02, 0.75), false, 2.0)
+	draw_rect(cork.grow(-2.0), Color(MenuStyle.COL_BRASS, 0.35), false, 1.0)
 
-	# Subtle corkboard latitude/longitude threads
-	for gx in range(1, 6):
-		var lx := w * float(gx) / 6.0
-		draw_line(Vector2(lx, 6), Vector2(lx, h - 28), Color(0.42, 0.31, 0.19, 0.16), 1.0)
-	for gy in range(1, 4):
-		var ly := (h - 28.0) * float(gy) / 4.0
-		draw_line(Vector2(6, ly), Vector2(w - 6, ly), Color(0.42, 0.31, 0.19, 0.16), 1.0)
+	if has_focus():
+		draw_rect(Rect2(1.5, 1.5, w - 3.0, h - 3.0), MenuStyle.COL_VELLUM, false, 3.0)
 
-	var board_rect := Rect2(8, 8, w - 16, h - 36)
+	var board_rect := _board_rect()
 
-	# Draw red-string & golden-triumvirate connections
+	# Red string between linked places (gold once a place is cleared)
 	for s in _strings:
 		var p0 := _node_screen_pos(String(s["from"]), board_rect)
 		var p1 := _node_screen_pos(String(s["to"]), board_rect)
+		# strings run from pin to pin, and the pins sit at the top of each card
+		p0.y -= CARD.y * 0.5 - 4.0
+		p1.y -= CARD.y * 0.5 - 4.0
 		var is_gold := bool(s.get("gold", false))
-		var col := Color(0.88, 0.70, 0.28, 0.88) if is_gold else Color(0.78, 0.18, 0.16, 0.85)
-		draw_line(p0 + Vector2(1.5, 2.0), p1 + Vector2(1.5, 2.0), Color(0.05, 0.03, 0.02, 0.48), 2.5, true)
+		var col := Color(0.90, 0.72, 0.30, 0.95) if is_gold else Color(0.80, 0.16, 0.14, 0.95)
+		draw_line(p0 + Vector2(1.5, 2.5), p1 + Vector2(1.5, 2.5), Color(0.05, 0.03, 0.02, 0.5), 3.0, true)
 		draw_line(p0, p1, col, 2.0, true)
 
-	# Draw pinned index cards
-	var font: Font = ThemeDB.fallback_font
+	# Pinned index cards
+	var selected_title := ""
 	var selected_note := ""
 	for n in _nodes:
 		var nid := String(n["id"])
-		var p := _node_screen_pos(nid, board_rect)
 		var st := String(n["state"])
 		var is_sel := nid == _selected_id
 		if is_sel:
-			selected_note = "%s (%s) — %s" % [String(n["title"]), st.to_upper(), String(n["note"])]
-
-		var card_w := 126.0
-		var card_h := 38.0
-		var cr := Rect2(p.x - card_w * 0.5, p.y - card_h * 0.5, card_w, card_h)
-		# Card shadow & aged parchment fill
+			selected_title = "%s  ·  %s" % [String(n["title"]), st.to_upper()]
+			selected_note = String(n["note"])
+		var cr := _card_rect(nid)
+		var known := st != "unexplored"
+		# Shadow, then aged paper (a duller scrap for places not yet heard of)
 		draw_rect(Rect2(cr.position + Vector2(2, 3), cr.size), Color(0.04, 0.02, 0.01, 0.55), true)
-		var bg := Color(0.88, 0.83, 0.72, 0.96) if st != "unexplored" else Color(0.42, 0.36, 0.29, 0.82)
-		draw_rect(cr, bg, true)
-		var border := Color(0.88, 0.70, 0.28, 1.0) if (is_sel or st == "cleared") else Color(0.28, 0.20, 0.12, 0.9)
-		draw_rect(cr, border, false, 2.0 if is_sel else 1.2)
+		draw_rect(cr, Color(0.90, 0.85, 0.74) if known else Color(0.68, 0.61, 0.50), true)
+		if is_sel:
+			draw_rect(cr.grow(3.0), MenuStyle.COL_BRASS_HI, false, 2.0)
+		draw_rect(cr, Color(0.20, 0.14, 0.09, 0.9), false, 1.0)
+		# Ruled line under the title, as on an index card
+		draw_line(Vector2(cr.position.x + 8.0, cr.position.y + 26.0), Vector2(cr.end.x - 8.0, cr.position.y + 26.0), Color(0.55, 0.20, 0.16, 0.45 if known else 0.2), 1.0)
 
-		# Pushpin at top center of card
-		var pin_col := Color(0.90, 0.72, 0.24) if st == "cleared" else (Color(0.82, 0.18, 0.16) if st == "active" else Color(0.48, 0.44, 0.38))
-		draw_circle(Vector2(p.x, cr.position.y + 3.0), 4.5, Color(0.08, 0.05, 0.03))
-		draw_circle(Vector2(p.x, cr.position.y + 3.0), 3.4, pin_col)
+		var ink := Color(0.10, 0.07, 0.05) if known else Color(0.13, 0.09, 0.06, 0.92)
+		draw_string(font, Vector2(cr.position.x + 8.0, cr.position.y + 21.0), String(n["title"]), HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 16.0, 13, ink)
+		draw_string(font, Vector2(cr.position.x + 8.0, cr.position.y + 39.0), String(n["sub"]), HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 16.0, 10, Color(ink, 0.8))
 
-		# Title & subtitle
-		var ink := Color(0.12, 0.09, 0.06) if st != "unexplored" else Color(0.82, 0.78, 0.70)
-		draw_string(font, Vector2(cr.position.x + 6.0, cr.position.y + 20.0), String(n["title"]), HORIZONTAL_ALIGNMENT_LEFT, card_w - 12.0, 11, ink)
-		draw_string(font, Vector2(cr.position.x + 6.0, cr.position.y + 32.0), String(n["sub"]), HORIZONTAL_ALIGNMENT_LEFT, card_w - 12.0, 9, Color(ink.r, ink.g, ink.b, 0.76))
+		# Pushpin at the top centre: gold when cleared, red when live, grey when unknown
+		var pin := Vector2(cr.get_center().x, cr.position.y + 4.0)
+		var pin_col := Color(0.92, 0.74, 0.26) if st == "cleared" else (Color(0.84, 0.17, 0.15) if st == "active" else Color(0.50, 0.46, 0.40))
+		draw_circle(pin + Vector2(1.0, 1.5), 5.5, Color(0.04, 0.02, 0.01, 0.6))
+		draw_circle(pin, 5.0, pin_col.darkened(0.35))
+		draw_circle(pin, 3.8, pin_col)
+		draw_circle(pin + Vector2(-1.2, -1.2), 1.3, Color(1, 1, 1, 0.55))
 
-	# Bottom dossier strip
-	draw_rect(Rect2(4, h - 24, w - 8, 20), Color(0.09, 0.07, 0.05, 0.92), true)
-	draw_string(font, Vector2(12, h - 10), selected_note, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, 10, Color(0.92, 0.85, 0.68))
+	# Caption strip: which card is chosen, and what is there
+	var strip := Rect2(cork.position.x, cork.end.y - CAPTION_H, cork.size.x, CAPTION_H)
+	draw_rect(strip, Color(MenuStyle.COL_INK, 0.92), true)
+	draw_line(strip.position, Vector2(strip.end.x, strip.position.y), Color(MenuStyle.COL_BRASS, 0.6), 1.0)
+	var title_w := font.get_string_size(selected_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	draw_string(font, Vector2(strip.position.x + 12.0, strip.position.y + 20.0), selected_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MenuStyle.COL_BRASS_HI)
+	var note_x := strip.position.x + 12.0 + title_w + 16.0
+	draw_string(font, Vector2(note_x, strip.position.y + 20.0), selected_note, HORIZONTAL_ALIGNMENT_LEFT, maxf(40.0, strip.end.x - 12.0 - note_x), 12, MenuStyle.COL_VELLUM)

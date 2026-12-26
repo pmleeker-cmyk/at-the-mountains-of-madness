@@ -31,6 +31,13 @@ var _rebind_status_lbl: Label
 var _listening_action: String = ""
 var _archive_label: Label
 var _base_journal_head: String = "FIELD JOURNAL"
+## The status page as it is drawn: rows of heading and value.
+var _status_rows: GridContainer
+var _seals_rule: Control
+## Holds the one key hint on the Plates page (which key fires the flash).
+var _plates_hint: HBoxContainer
+
+const REBIND_IDLE_TEXT := "KEY & GAMEPAD BINDINGS  ·  select one to change it"
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -54,7 +61,7 @@ func handle_input(event: InputEvent) -> void:
 				# Keep listening: one key cannot drive two actions.
 				AudioEngine.play_sfx("lamp_off", -6.0)
 				if _rebind_status_lbl:
-					_rebind_status_lbl.text = "[%s] is already used by '%s' — press a different key ([ESC] cancels)..." % [OS.get_keycode_string(kc).to_upper(), clash.to_upper()]
+					_rebind_status_lbl.text = "[%s] is already used by '%s'  ·  press a different key  ·  [ESC] cancels" % [OS.get_keycode_string(kc).to_upper(), clash.to_upper()]
 				ui.get_viewport().set_input_as_handled()
 				return
 			GameState.rebind_action_key(_listening_action, kc, true)
@@ -165,19 +172,28 @@ func _refresh_rebind_buttons() -> void:
 			var listening := (_listening_action == act)
 			btn.text = "PRESS KEY / PAD..." if listening else GameState.get_action_binding_label(act)
 			MenuStyle.style_button(btn, listening, not listening and (GameState.custom_keybinds.has(act) or GameState.custom_joybinds.has(act)))
+			_trim_button(btn)
 	if _rebind_status_lbl:
 		if _listening_action != "":
-			_rebind_status_lbl.text = "LISTENING FOR '%s' — Press any Key, Gamepad Button or Trigger ([ESC] cancels)..." % _listening_action.to_upper()
+			_rebind_status_lbl.text = "LISTENING FOR '%s'  ·  press a key, pad button or trigger  ·  [ESC] cancels" % _listening_action.to_upper()
 			_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 		else:
-			_rebind_status_lbl.text = "REBINDABLE CONTROLS — Click any binding to remap Keyboard or Gamepad:"
+			_rebind_status_lbl.text = REBIND_IDLE_TEXT
 			_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+
+
+## The size of the journal card. It fills most of a 1280x720 screen so pages
+## rarely need scrolling, and stays this size on larger screens.
+const CARD_SIZE := Vector2(940, 584)
+## The short names shown on the tabs, in tab order. The pages themselves keep
+## their full names.
+const TAB_TITLES: Array[String] = ["Status", "Field Notes", "Plates", "Controls", "Caseboard"]
 
 
 func _build_journal() -> void:
 	_journal_overlay = ColorRect.new()
 	_journal_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_journal_overlay.color = Color(0.02, 0.025, 0.03, 0.82)
+	_journal_overlay.color = Color(MenuStyle.COL_INK, 0.80)
 	_journal_overlay.visible = false
 	ui.add_child(_journal_overlay)
 
@@ -186,102 +202,132 @@ func _build_journal() -> void:
 	_journal_overlay.add_child(center)
 
 	_journal_card = PanelContainer.new()
-	_journal_card.custom_minimum_size = Vector2(692, 504)
+	_journal_card.custom_minimum_size = CARD_SIZE
 	_journal_style = MenuStyle.card_style()
 	_journal_card.add_theme_stylebox_override("panel", _journal_style)
 	center.add_child(_journal_card)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", MenuStyle.GAP)
 	_journal_card.add_child(vb)
 
+	# Header: the journal's name and date on the left, Close on the right.
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", MenuStyle.PAD)
 	vb.add_child(top)
 	_journal_head = Label.new()
 	_journal_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_journal_head.add_theme_font_size_override("font_size", 15)
-	_journal_head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	_journal_head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# If the line is ever too long it is cut short with "…" instead of running under Close.
+	_journal_head.clip_text = true
+	_journal_head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	MenuStyle.style_label(_journal_head, "body", MenuStyle.COL_BRASS_HI)
 	top.add_child(_journal_head)
 
 	_journal_close_btn = Button.new()
-	MenuStyle.style_button(_journal_close_btn)
+	_journal_close_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_subtle(_journal_close_btn)
 	_journal_close_btn.pressed.connect(func(): toggle_journal(false))
 	top.add_child(_journal_close_btn)
 
 	_tab_container = TabContainer.new()
 	_tab_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_style_tabs(_tab_container)
 	vb.add_child(_tab_container)
 
 	# Tab 1: Status & Seals
 	var status_tab := VBoxContainer.new()
 	status_tab.name = "Status & Seals"
-	status_tab.add_theme_constant_override("separation", 12)
+	status_tab.add_theme_constant_override("separation", MenuStyle.GAP + 4)
 	_tab_container.add_child(status_tab)
 
+	# The status page is drawn as tidy rows; _status_label keeps the same words
+	# as one block of plain text (not shown) for tests and screen readers.
+	_status_rows = GridContainer.new()
+	_status_rows.columns = 2
+	_status_rows.add_theme_constant_override("h_separation", MenuStyle.PAD + 4)
+	_status_rows.add_theme_constant_override("v_separation", MenuStyle.GAP)
+	_status_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_tab.add_child(_status_rows)
+
 	_status_label = Label.new()
-	_status_label.add_theme_font_size_override("font_size", 13)
-	_status_label.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	_status_label.visible = false
 	status_tab.add_child(_status_label)
 
+	_seals_rule = MenuStyle.divider()
+	status_tab.add_child(_seals_rule)
+
 	_seals_label = Label.new()
-	_seals_label.add_theme_font_size_override("font_size", 14)
-	_seals_label.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
+	MenuStyle.style_label(_seals_label, "body", MenuStyle.COL_VERDIGRIS)
 	status_tab.add_child(_seals_label)
 
 	# Tab 2: Field Notes
 	var notes_scroll := ScrollContainer.new()
 	notes_scroll.name = "Field Notes"
+	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_tab_container.add_child(notes_scroll)
 	_notes_vbox = VBoxContainer.new()
 	_notes_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_notes_vbox.add_theme_constant_override("separation", 8)
+	_notes_vbox.add_theme_constant_override("separation", MenuStyle.GAP)
 	notes_scroll.add_child(_notes_vbox)
 
 	# Tab 3: Photographic Plates (1931 Folding Bellows Flash Archive)
 	var plates_tab := VBoxContainer.new()
 	plates_tab.name = "Photographic Plates"
-	plates_tab.add_theme_constant_override("separation", 8)
+	plates_tab.add_theme_constant_override("separation", MenuStyle.GAP)
 	_tab_container.add_child(plates_tab)
 
+	var plates_head := HBoxContainer.new()
+	plates_head.add_theme_constant_override("separation", MenuStyle.GAP)
+	plates_tab.add_child(plates_head)
 	_plates_summary_lbl = Label.new()
-	_plates_summary_lbl.add_theme_font_size_override("font_size", 12)
-	_plates_summary_lbl.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
-	plates_tab.add_child(_plates_summary_lbl)
+	_plates_summary_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuStyle.style_label(_plates_summary_lbl, "caption", MenuStyle.COL_BRASS_HI)
+	plates_head.add_child(_plates_summary_lbl)
+	_plates_hint = HBoxContainer.new()
+	plates_head.add_child(_plates_hint)
+	plates_tab.add_child(MenuStyle.divider())
 
 	var plates_scroll := ScrollContainer.new()
 	plates_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plates_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	plates_tab.add_child(plates_scroll)
 	_plates_vbox = VBoxContainer.new()
 	_plates_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_plates_vbox.add_theme_constant_override("separation", 8)
+	_plates_vbox.add_theme_constant_override("separation", MenuStyle.GAP)
 	plates_scroll.add_child(_plates_vbox)
 
 	# Tab 4: Controls & Settings (Volume, Ink Outline Weight Slider & Rebindable Controls)
 	var ctrl_scroll := ScrollContainer.new()
 	ctrl_scroll.name = "Controls & Settings"
+	ctrl_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ctrl_scroll.follow_focus = true
 	_tab_container.add_child(ctrl_scroll)
 
 	var ctrl_tab := VBoxContainer.new()
 	ctrl_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ctrl_tab.add_theme_constant_override("separation", 10)
+	ctrl_tab.add_theme_constant_override("separation", MenuStyle.GAP)
 	ctrl_scroll.add_child(ctrl_tab)
 
 	var sliders_row := HBoxContainer.new()
-	sliders_row.add_theme_constant_override("separation", 18)
+	sliders_row.add_theme_constant_override("separation", MenuStyle.PAD + 8)
 	ctrl_tab.add_child(sliders_row)
 
 	var vol_row := HBoxContainer.new()
-	vol_row.add_theme_constant_override("separation", 8)
+	vol_row.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	vol_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sliders_row.add_child(vol_row)
 	var vl := Label.new()
-	vl.text = "VOLUME:"
-	vl.add_theme_font_size_override("font_size", 12)
+	vl.text = "VOLUME"
+	MenuStyle.style_label(vl, "caption", MenuStyle.COL_BRASS_HI)
 	vol_row.add_child(vl)
 	_vol_slider = HSlider.new()
 	_vol_slider.min_value = 0.0
 	_vol_slider.max_value = 100.0
 	_vol_slider.value = GameState.volume * 100.0
 	_vol_slider.custom_minimum_size = Vector2(130, 20)
+	_vol_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vol_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_vol_slider.value_changed.connect(func(v: float):
 		GameState.volume = clampf(v / 100.0, 0.0, 1.0)
 		GameState.save_settings()
@@ -290,17 +336,19 @@ func _build_journal() -> void:
 	)
 	vol_row.add_child(_vol_slider)
 	_vol_label = Label.new()
-	_vol_label.custom_minimum_size = Vector2(38, 0)
-	_vol_label.add_theme_font_size_override("font_size", 12)
+	_vol_label.custom_minimum_size = Vector2(40, 0)
+	_vol_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	MenuStyle.style_label(_vol_label, "caption", MenuStyle.COL_VELLUM)
 	_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)
 	vol_row.add_child(_vol_label)
 
 	var out_row := HBoxContainer.new()
-	out_row.add_theme_constant_override("separation", 8)
+	out_row.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	out_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sliders_row.add_child(out_row)
 	var ol := Label.new()
-	ol.text = "INK OUTLINE WEIGHT:"
-	ol.add_theme_font_size_override("font_size", 12)
+	ol.text = "INK OUTLINE"
+	MenuStyle.style_label(ol, "caption", MenuStyle.COL_BRASS_HI)
 	out_row.add_child(ol)
 	_outline_slider = HSlider.new()
 	_outline_slider.min_value = 0.0
@@ -308,14 +356,17 @@ func _build_journal() -> void:
 	_outline_slider.step = 5.0
 	_outline_slider.value = GameState.outline_scale * 100.0
 	_outline_slider.custom_minimum_size = Vector2(136, 20)
+	_outline_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_outline_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_outline_slider.value_changed.connect(func(v: float):
 		GameState.set_outline_scale(v / 100.0)
 		_outline_label.text = "%d%%" % roundi(v)
 	)
 	out_row.add_child(_outline_slider)
 	_outline_label = Label.new()
-	_outline_label.custom_minimum_size = Vector2(42, 0)
-	_outline_label.add_theme_font_size_override("font_size", 12)
+	_outline_label.custom_minimum_size = Vector2(44, 0)
+	_outline_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	MenuStyle.style_label(_outline_label, "caption", MenuStyle.COL_VELLUM)
 	_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
 	out_row.add_child(_outline_label)
 
@@ -354,12 +405,12 @@ func _build_journal() -> void:
 	fx_row.add_child(_fx_chrom_check)
 
 	var btn_bar := HBoxContainer.new()
-	btn_bar.add_theme_constant_override("separation", 8)
+	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
 	ctrl_tab.add_child(btn_bar)
 
 	var fs_btn := Button.new()
 	fs_btn.text = "FULLSCREEN"
-	fs_btn.add_theme_font_size_override("font_size", 11)
+	fs_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	MenuStyle.style_button(fs_btn)
 	fs_btn.pressed.connect(func():
 		var mode := DisplayServer.window_get_mode()
@@ -369,7 +420,7 @@ func _build_journal() -> void:
 
 	var reset_binds_btn := Button.new()
 	reset_binds_btn.text = "RESET DEFAULT BINDS"
-	reset_binds_btn.add_theme_font_size_override("font_size", 11)
+	reset_binds_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	MenuStyle.style_button(reset_binds_btn)
 	reset_binds_btn.pressed.connect(func():
 		_listening_action = ""
@@ -379,28 +430,32 @@ func _build_journal() -> void:
 	)
 	btn_bar.add_child(reset_binds_btn)
 
+	var bar_gap := Control.new()
+	bar_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_bar.add_child(bar_gap)
+
 	var save_btn := Button.new()
-	save_btn.text = "SAVE EXPEDITION & TITLE"
-	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	save_btn.add_theme_font_size_override("font_size", 11)
-	MenuStyle.style_button(save_btn, false, true)
+	save_btn.text = "SAVE & RETURN TO TITLE"
+	save_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(save_btn)
 	save_btn.pressed.connect(func():
 		if ui._main_game():
 			ui._main_game().save_and_return_to_title()
 	)
 	btn_bar.add_child(save_btn)
 
+	ctrl_tab.add_child(MenuStyle.divider())
+
 	_rebind_status_lbl = Label.new()
-	_rebind_status_lbl.text = "REBINDABLE CONTROLS — Click any binding to remap Keyboard or Gamepad:"
-	_rebind_status_lbl.add_theme_font_size_override("font_size", 11)
-	_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	_rebind_status_lbl.text = REBIND_IDLE_TEXT
+	MenuStyle.style_label(_rebind_status_lbl, "caption", MenuStyle.COL_BRASS_HI)
 	ctrl_tab.add_child(_rebind_status_lbl)
 
 	var bind_grid := GridContainer.new()
 	bind_grid.columns = 2
 	bind_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bind_grid.add_theme_constant_override("h_separation", 18)
-	bind_grid.add_theme_constant_override("v_separation", 5)
+	bind_grid.add_theme_constant_override("h_separation", MenuStyle.PAD + 12)
+	bind_grid.add_theme_constant_override("v_separation", MenuStyle.GAP_SM)
 	ctrl_tab.add_child(bind_grid)
 
 	_rebind_btns.clear()
@@ -408,20 +463,21 @@ func _build_journal() -> void:
 		var act: String = String(item["action"])
 		var cell := HBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.add_theme_constant_override("separation", 6)
+		cell.add_theme_constant_override("separation", MenuStyle.GAP_SM)
 
 		var al := Label.new()
 		al.text = String(item["label"])
 		al.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		al.add_theme_font_size_override("font_size", 11)
-		al.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		MenuStyle.style_label(al, "caption", MenuStyle.COL_VELLUM)
 		cell.add_child(al)
 
 		var rb := Button.new()
-		rb.custom_minimum_size = Vector2(138, 26)
-		rb.add_theme_font_size_override("font_size", 11)
+		rb.custom_minimum_size = Vector2(190, 28)
+		rb.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+		rb.clip_text = true
 		rb.text = GameState.get_action_binding_label(act)
 		MenuStyle.style_button(rb)
+		_trim_button(rb)
 		var captured_act: String = act
 		rb.pressed.connect(func(): begin_rebind_action(captured_act))
 		cell.add_child(rb)
@@ -429,33 +485,115 @@ func _build_journal() -> void:
 		bind_grid.add_child(cell)
 
 	var stick_note := Label.new()
-	stick_note.text = "Aiming: hold [F / LT] Flare or [C / RT] Charge, steer with Mouse, W/A/S/D or the Right Stick, and release to throw."
+	stick_note.text = "Aiming: hold Flare or Charge, steer with the mouse, W/A/S/D or the right stick, release to throw."
 	stick_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stick_note.add_theme_font_size_override("font_size", 11)
-	stick_note.add_theme_color_override("font_color", Color(0.80, 0.77, 0.70, 0.80))
+	MenuStyle.style_label(stick_note, "caption", MenuStyle.COL_VELLUM_DIM)
 	ctrl_tab.add_child(stick_note)
 
 	# Tab 5: Caseboard (the campus investigation: leads, their steps and what has been packed)
 	var case_scroll := ScrollContainer.new()
 	case_scroll.name = "Caseboard"
 	case_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	case_scroll.follow_focus = true
 	_tab_container.add_child(case_scroll)
 	_case_vbox = VBoxContainer.new()
 	_case_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_case_vbox.add_theme_constant_override("separation", 8)
+	_case_vbox.add_theme_constant_override("separation", MenuStyle.GAP)
 	case_scroll.add_child(_case_vbox)
+
+	# The pages keep their full names; the tabs show the short ones so all five fit.
+	for i in range(mini(TAB_TITLES.size(), _tab_container.get_tab_count())):
+		_tab_container.set_tab_title(i, TAB_TITLES[i])
 
 	_journal_whisper = Label.new()
 	_journal_whisper.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_journal_whisper.add_theme_font_size_override("font_size", 11)
-	_journal_whisper.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32, 0.85))
+	MenuStyle.style_label(_journal_whisper, "caption", Color(MenuStyle.COL_CRIMSON, 0.9))
 	_journal_whisper.visible = false
 	vb.add_child(_journal_whisper)
 
+	vb.add_child(MenuStyle.divider())
+
 	_archive_label = Label.new()
-	_archive_label.add_theme_font_size_override("font_size", 12)
-	_archive_label.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	_archive_label.clip_text = true
+	_archive_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	MenuStyle.style_label(_archive_label, "caption", MenuStyle.COL_VELLUM_DIM)
 	vb.add_child(_archive_label)
+
+
+## Dresses the tab bar: flat tabs, a brass underline on the open one, and a
+## plain page area with breathing room. No scroll arrows are needed because the
+## short tab names all fit.
+func _style_tabs(tabs: TabContainer) -> void:
+	var page := StyleBoxFlat.new()
+	page.bg_color = Color(0, 0, 0, 0)
+	page.border_color = MenuStyle.COL_BRASS_DIM
+	page.border_width_top = 1
+	page.content_margin_left = 2
+	page.content_margin_right = 2
+	page.content_margin_top = MenuStyle.PAD - 4
+	page.content_margin_bottom = MenuStyle.GAP_SM
+	tabs.add_theme_stylebox_override("panel", page)
+	tabs.add_theme_stylebox_override("tabbar_background", StyleBoxEmpty.new())
+
+	var tab_off := StyleBoxFlat.new()
+	tab_off.bg_color = Color(0, 0, 0, 0)
+	tab_off.content_margin_left = 18
+	tab_off.content_margin_right = 18
+	tab_off.content_margin_top = 8
+	tab_off.content_margin_bottom = 8
+	var tab_hover := tab_off.duplicate() as StyleBoxFlat
+	tab_hover.bg_color = Color(MenuStyle.COL_BRASS, 0.10)
+	var tab_on := tab_off.duplicate() as StyleBoxFlat
+	tab_on.bg_color = Color(MenuStyle.COL_BRASS, 0.14)
+	tab_on.border_color = MenuStyle.COL_BRASS
+	tab_on.border_width_bottom = 2
+	tabs.add_theme_stylebox_override("tab_unselected", tab_off)
+	tabs.add_theme_stylebox_override("tab_hovered", tab_hover)
+	tabs.add_theme_stylebox_override("tab_selected", tab_on)
+	tabs.add_theme_stylebox_override("tab_focus", MenuStyle.focus_style())
+	tabs.add_theme_color_override("font_selected_color", MenuStyle.COL_VELLUM)
+	tabs.add_theme_color_override("font_unselected_color", MenuStyle.COL_VELLUM_DIM)
+	tabs.add_theme_color_override("font_hovered_color", MenuStyle.COL_BRASS_HI)
+	tabs.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
+	tabs.add_theme_constant_override("side_margin", 0)
+	tabs.tab_alignment = TabBar.ALIGNMENT_LEFT
+
+
+## Makes a binding button shorter than the shared button style, so fourteen of
+## them fit on the Controls page without scrolling.
+func _trim_button(btn: Button) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var sb := btn.get_theme_stylebox(state) as StyleBoxFlat
+		if sb:
+			sb.content_margin_top = 4
+			sb.content_margin_bottom = 4
+
+
+## A flat card for an entry inside a journal page: a hairline border and a
+## slightly lighter fill, with no drop shadow (the journal itself has the shadow).
+func _inner_card(border_col: Color, bg_col: Color = Color(MenuStyle.COL_VELLUM, 0.04)) -> StyleBoxFlat:
+	var sb := MenuStyle.card_style(border_col, bg_col)
+	sb.shadow_size = 0
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 12
+	return sb
+
+
+## One row of the status page: a small brass heading and its value beside it.
+func _add_status_row(heading: String, value: String) -> void:
+	var key := Label.new()
+	key.text = heading
+	key.custom_minimum_size = Vector2(96, 0)
+	MenuStyle.style_label(key, "caption", MenuStyle.COL_BRASS)
+	_status_rows.add_child(key)
+	var val := Label.new()
+	val.text = GameState.key_text(value)
+	val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	val.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	MenuStyle.style_label(val, "body", MenuStyle.COL_VELLUM)
+	_status_rows.add_child(val)
 
 
 func toggle_journal(force = null) -> void:
@@ -563,32 +701,45 @@ func _refresh_caseboard() -> void:
 			closed += 1
 	var head := Label.new()
 	head.text = "INVESTIGATION NOTES · AUTUMN TERM 1931 · %d OF %d LEADS CLOSED" % [closed, board.size()]
-	head.add_theme_font_size_override("font_size", 13)
-	head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	_case_vbox.add_child(head)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuStyle.style_label(head, "caption", MenuStyle.COL_BRASS_HI)
+	var head_row := HBoxContainer.new()
+	head_row.add_theme_constant_override("separation", MenuStyle.GAP)
+	head_row.add_child(head)
+	if GameState.chapter == 0:
+		# How to pick a destination, said once and quietly, beside the heading
+		var pick_hint := Label.new()
+		pick_hint.text = ui.focus.hint("Click a card to choose a destination", "Highlight the board, then LEFT / RIGHT to choose")
+		MenuStyle.style_label(pick_hint, "micro", MenuStyle.COL_VELLUM_DIM)
+		head_row.add_child(pick_hint)
+	_case_vbox.add_child(head_row)
 	var map_canvas: Control = CaseboardMapCanvasScript.new()
 	map_canvas.call("refresh_from_state")
 	map_canvas.connect("node_selected", _on_caseboard_pin_selected)
 	_case_vbox.add_child(map_canvas)
 	if GameState.chapter == 0:
-		var act_row := HBoxContainer.new()
-		act_row.add_theme_constant_override("separation", 8)
+		# The one main action of the page sits directly under the board it belongs to.
 		_caseboard_depart_btn = Button.new()
 		_caseboard_depart_btn.text = "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)"
-		MenuStyle.style_button(_caseboard_depart_btn, false, false)
+		_caseboard_depart_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
+		MenuStyle.style_button_primary(_caseboard_depart_btn)
 		_caseboard_depart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_caseboard_depart_btn.pressed.connect(func(): depart_from_caseboard_pin(_caseboard_selected_pin))
-		act_row.add_child(_caseboard_depart_btn)
-		_case_vbox.add_child(act_row)
+		_case_vbox.add_child(_caseboard_depart_btn)
 		_on_caseboard_pin_selected(_caseboard_selected_pin)
-	if GameState.chapter == 0:
 		var next := GameState.next_campus_lead()
+		var next_row := HBoxContainer.new()
+		next_row.add_theme_constant_override("separation", MenuStyle.GAP)
+		next_row.add_child(MenuStyle.pill("NEXT", MenuStyle.COL_BRASS_HI))
 		var nl := Label.new()
-		nl.text = "NEXT   " + (String(next["text"]) if not next.is_empty() else "Every lead is closed. Depart from the Study door when you are ready.")
+		nl.text = String(next["text"]) if not next.is_empty() else "Every lead is closed. Depart from the Study door when you are ready."
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nl.add_theme_font_size_override("font_size", 12)
-		nl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
-		_case_vbox.add_child(nl)
+		MenuStyle.style_label(nl, "body", MenuStyle.COL_VELLUM)
+		next_row.add_child(nl)
+		_case_vbox.add_child(next_row)
+
+	_case_vbox.add_child(MenuStyle.divider())
 
 	# The parchment map: the three rooms, where you stand, and twine to where each lead points
 	var case_map := CaseboardMap.new()
@@ -598,34 +749,33 @@ func _refresh_caseboard() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", MenuStyle.GAP)
+	grid.add_theme_constant_override("v_separation", MenuStyle.GAP)
 	_case_vbox.add_child(grid)
 	for lead in board:
 		var status := String(lead["status"])
-		var col := MenuStyle.COL_CYAN if status == "CLOSED" else (MenuStyle.COL_BRASS_HI if status == "IN HAND" else MenuStyle.COL_BRASS)
+		var col := MenuStyle.COL_VERDIGRIS if status == "CLOSED" else (MenuStyle.COL_BRASS_HI if status == "IN HAND" else MenuStyle.COL_BRASS)
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", MenuStyle.card_style(col, Color(0.06, 0.055, 0.05, 0.9)))
+		card.add_theme_stylebox_override("panel", _inner_card(Color(col, 0.55)))
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 3)
+		cv.add_theme_constant_override("separation", 4)
 		card.add_child(cv)
 		var th := Label.new()
 		th.text = "%s   [%s]" % [String(lead["title"]), status]
-		th.add_theme_font_size_override("font_size", 12)
-		th.add_theme_color_override("font_color", col)
+		th.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		th.custom_minimum_size.x = 240.0
+		MenuStyle.style_label(th, "caption", col)
 		cv.add_child(th)
 		var rm := Label.new()
 		rm.text = String(lead["room"])
-		rm.add_theme_font_size_override("font_size", 10)
-		rm.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66, 0.75))
+		MenuStyle.style_label(rm, "micro", MenuStyle.COL_VELLUM_DIM)
 		cv.add_child(rm)
 		var sm := Label.new()
 		sm.text = String(lead["summary"])
 		sm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sm.custom_minimum_size.x = 240.0
-		sm.add_theme_font_size_override("font_size", 11)
-		sm.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		MenuStyle.style_label(sm, "caption", MenuStyle.COL_VELLUM)
 		cv.add_child(sm)
 		for st in lead["steps"]:
 			var sl := Label.new()
@@ -633,39 +783,35 @@ func _refresh_caseboard() -> void:
 			sl.text = ("✓  " if done else "·   ") + String(st["text"])
 			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sl.custom_minimum_size.x = 240.0
-			sl.add_theme_font_size_override("font_size", 11)
-			sl.add_theme_color_override("font_color", MenuStyle.COL_CYAN if done else Color(0.78, 0.74, 0.66, 0.85))
+			MenuStyle.style_label(sl, "caption", MenuStyle.COL_VERDIGRIS if done else MenuStyle.COL_VELLUM_DIM)
 			cv.add_child(sl)
 		grid.add_child(card)
 
 	var packed := Label.new()
 	packed.text = GameState.get_campus_prep_summary()
 	packed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	packed.add_theme_font_size_override("font_size", 11)
-	packed.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	MenuStyle.style_label(packed, "caption", MenuStyle.COL_BRASS_HI)
 	_case_vbox.add_child(packed)
 
 	var has_bib := (not GameState.weird_tales_read.is_empty()) or bool(GameState.letters_received.get("circle_providence", false)) or bool(GameState.letters_received.get("circle_auburn", false)) or bool(GameState.letters_received.get("circle_cross_plains", false))
 	if has_bib:
 		var bib_panel := PanelContainer.new()
 		bib_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bib_panel.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BRASS, Color(0.055, 0.05, 0.045, 0.92)))
+		bib_panel.add_theme_stylebox_override("panel", _inner_card(MenuStyle.COL_BRASS_DIM))
 		var bib_lbl := Label.new()
 		bib_lbl.text = WeirdTalesArchive.format_bibliography(GameState.weird_tales_read, GameState.letters_received)
 		bib_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		bib_lbl.add_theme_font_size_override("font_size", 11)
-		bib_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		MenuStyle.style_label(bib_lbl, "caption", MenuStyle.COL_VELLUM)
 		bib_panel.add_child(bib_lbl)
 		_case_vbox.add_child(bib_panel)
 
 	var atlas_panel := PanelContainer.new()
 	atlas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	atlas_panel.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_CYAN, Color(0.05, 0.055, 0.06, 0.92)))
+	atlas_panel.add_theme_stylebox_override("panel", _inner_card(MenuStyle.COL_BRASS_DIM))
 	var atlas_lbl := Label.new()
 	atlas_lbl.text = MiskatonicCurios.format_expedition_atlas(GameState.load_archive())
 	atlas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	atlas_lbl.add_theme_font_size_override("font_size", 11)
-	atlas_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	MenuStyle.style_label(atlas_lbl, "caption", MenuStyle.COL_VELLUM)
 	atlas_panel.add_child(atlas_lbl)
 	_case_vbox.add_child(atlas_panel)
 
@@ -699,23 +845,48 @@ func _refresh_journal_content() -> void:
 	var pack_parts: Array[String] = ["Flares %d / 5" % GameState.flares, "Flasks %d" % GameState.flasks, "Charges %d" % GameState.charges, "Flashbulbs [V] %d" % GameState.flashbulbs]
 	if GameState.thermite_flares > 0:
 		pack_parts.append("Thermite %d" % GameState.thermite_flares)
+	# The same facts twice: once as plain text (kept for tests and screen
+	# readers), once as the tidy rows the player actually sees.
+	var rows: Array = []
 	_status_label.text = "GOAL          %s\n\nYOU            Heat %d%%   ·   Sanity %d%%   ·   Insight %d%%   ·   Lamp %d%%\nPACK          %s\nPROGRESS   %s   ·   Tool: %s   ·   %s" % [
 		goal_text,
 		roundi(GameState.heat), roundi(GameState.sanity), roundi(GameState.insight), roundi(GameState.battery),
 		"   ·   ".join(pack_parts),
 		obj, pick_lbl, stealth_txt.capitalize(),
 	]
+	rows = [
+		["GOAL", goal_text],
+		["VITALS", "Heat %d%%   ·   Sanity %d%%   ·   Insight %d%%   ·   Lamp %d%%" % [roundi(GameState.heat), roundi(GameState.sanity), roundi(GameState.insight), roundi(GameState.battery)]],
+		["PACK", "   ·   ".join(pack_parts)],
+		["PROGRESS", obj],
+		["TOOL", pick_lbl],
+		["COVER", stealth_txt.capitalize()],
+	]
 	if GameState.chapter == 0:
 		# Campus is calm: no survival readings here, only the term's work
 		var room_name := String(GameState.CAMPUS_ROOMS.get(GameState.campus_room, GameState.CAMPUS_ROOMS["study"])["name"]).capitalize()
 		_status_label.text = "GOAL          %s\n\nYOU ARE IN   %s, Miskatonic University\nPROGRESS   %s\n\n%s" % [goal_text, room_name, obj, GameState.get_campus_prep_summary()]
+		rows = [
+			["GOAL", goal_text],
+			["LOCATION", "%s, Miskatonic University" % room_name],
+			["PROGRESS", obj],
+			["PACKED", GameState.get_campus_prep_summary()],
+		]
 	_status_label.text = GameState.key_text(_status_label.text)
+	for c in _status_rows.get_children():
+		_status_rows.remove_child(c)
+		c.queue_free()
+	for r in rows:
+		_add_status_row(String(r[0]), String(r[1]))
 	var rom := ["I", "II", "III"]
 	var s_parts: Array[String] = []
 	for i in range(3):
 		var g: String = GameState.known_glyphs[i]
-		s_parts.append("%s: %s" % [rom[i], g if g != "" else "???"])
-	_seals_label.text = "STAR LOCK SEALS:   " + "   ·   ".join(s_parts)
+		s_parts.append("%s  %s" % [rom[i], g if g != "" else "???"])
+	_seals_label.text = "STAR LOCK SEALS      " + "   ·   ".join(s_parts)
+	# The star lock belongs to the expedition; the campus page stays bare.
+	_seals_label.visible = GameState.chapter != 0
+	_seals_rule.visible = GameState.chapter != 0
 
 	if _outline_slider and _outline_label:
 		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
@@ -738,76 +909,87 @@ func _refresh_journal_content() -> void:
 	ui.psychosis._phantom_note_present = tier >= 2
 	if ui.psychosis._phantom_note_present:
 		var pp := PanelContainer.new()
-		pp.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BLOOD_BRASS, Color(0.10, 0.04, 0.04, 0.92)))
+		pp.add_theme_stylebox_override("panel", _inner_card(MenuStyle.COL_CRIMSON, Color(0.10, 0.04, 0.04, 0.92)))
 		var pvb := VBoxContainer.new()
+		pvb.add_theme_constant_override("separation", MenuStyle.GAP_SM)
 		pp.add_child(pvb)
 		var ph := Label.new()
 		ph.text = "UNCATALOGED ENTRY  [HANDWRITING MATCHES YOUR OWN]"
-		ph.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
-		ph.add_theme_font_size_override("font_size", 11)
+		MenuStyle.style_label(ph, "caption", MenuStyle.COL_FLARE_HI)
 		pvb.add_child(ph)
 		var pb := Label.new()
 		var p_idx := GameState.hash_seed(GameState.seed_code) % MenuPsychosis.PHANTOM_NOTES.size()
 		pb.text = MenuPsychosis.PHANTOM_NOTES[p_idx]
 		pb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		pb.add_theme_font_size_override("font_size", 12)
-		pb.add_theme_color_override("font_color", Color(0.92, 0.78, 0.74, 0.92))
+		MenuStyle.style_label(pb, "body", Color(0.92, 0.78, 0.74, 0.92))
 		pvb.add_child(pb)
 		_notes_vbox.add_child(pp)
 
 	if GameState.journal_notes.is_empty() and not ui.psychosis._phantom_note_present:
 		var empty := Label.new()
 		empty.text = "No expedition notes or mural transcriptions recorded yet."
-		empty.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66, 0.65))
+		MenuStyle.style_label(empty, "body", MenuStyle.COL_VELLUM_DIM)
 		_notes_vbox.add_child(empty)
 	else:
 		for n in GameState.journal_notes:
 			var p := PanelContainer.new()
 			var nkind := String(n["kind"])
-			var bcol := MenuStyle.COL_CYAN if nkind == "mural" else (Color(0.84, 0.88, 0.95) if nkind == "photo" else MenuStyle.COL_BRASS)
-			p.add_theme_stylebox_override("panel", MenuStyle.card_style(bcol, Color(0.06, 0.055, 0.05, 0.9)))
+			var bcol := MenuStyle.COL_VERDIGRIS if nkind == "mural" else (MenuStyle.COL_VELLUM_DIM if nkind == "photo" else MenuStyle.COL_BRASS)
+			p.add_theme_stylebox_override("panel", _inner_card(Color(bcol, 0.55)))
 			var nv := VBoxContainer.new()
+			nv.add_theme_constant_override("separation", MenuStyle.GAP_SM)
 			p.add_child(nv)
+			var nrow := HBoxContainer.new()
+			nrow.add_theme_constant_override("separation", MenuStyle.GAP)
+			nv.add_child(nrow)
 			var nh := Label.new()
-			nh.text = "%s  [%s]" % [n["title"], n["tag"]] if String(n["tag"]) != "" else String(n["title"])
-			nh.add_theme_color_override("font_color", bcol)
-			nh.add_theme_font_size_override("font_size", 12)
-			nv.add_child(nh)
+			nh.text = String(n["title"])
+			nh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nh.clip_text = true
+			nh.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			MenuStyle.style_label(nh, "caption", MenuStyle.COL_BRASS_HI if nkind != "mural" else MenuStyle.COL_VERDIGRIS)
+			nrow.add_child(nh)
+			if String(n["tag"]) != "":
+				nrow.add_child(MenuStyle.pill(String(n["tag"]).to_upper(), bcol))
 			var nb := Label.new()
 			nb.text = GameState.key_text(String(n["text"]))
 			nb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			nb.add_theme_font_size_override("font_size", 12)
-			nb.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+			MenuStyle.style_label(nb, "body", MenuStyle.COL_VELLUM)
 			nv.add_child(nb)
 			_notes_vbox.add_child(p)
 
 	var arch := GameState.load_archive()
 	var plates: Array = arch.get("plates", [])
 	if _plates_summary_lbl:
-		_plates_summary_lbl.text = "1931 SILVER-GELATIN ARCHIVE · %d / %d PLATES EXPOSED — Press [V] to fire magnesium flash & stun predators." % [plates.size(), GameState.PLATES_TOTAL]
-		_plates_summary_lbl.text = GameState.key_text(_plates_summary_lbl.text)
+		_plates_summary_lbl.text = "SILVER-GELATIN ARCHIVE  ·  %d / %d PLATES EXPOSED" % [plates.size(), GameState.PLATES_TOTAL]
+	if _plates_hint:
+		for c in _plates_hint.get_children():
+			_plates_hint.remove_child(c)
+			c.queue_free()
+		# key_text swaps in whatever the camera is bound to on this device
+		var cam_key := GameState.key_text("[V]").trim_prefix("[").trim_suffix("]")
+		_plates_hint.add_child(MenuStyle.hint_row([[cam_key, "Fire the flash"]]))
 	if _plates_vbox:
 		for c in _plates_vbox.get_children():
 			c.queue_free()
 		if plates.is_empty():
 			var p_empty := Label.new()
-			p_empty.text = "No photographic plates exposed yet.\n\nPress [V] with your 1931 Folding Bellows Camera near the Ski-Plane Wreck, Thawed Specimen, Basalt Reliefs, Five-Pointed Gate, Awakened Elder Thing, Shoggoth, Predator Clash, Sea Beacons, or Violet Rim Pylons."
-			p_empty.text = GameState.key_text(p_empty.text)
+			p_empty.text = "No plates exposed yet.\n\nPhotograph wrecks, specimens, reliefs, gates, beacons and the things that hunt you. The flash also stuns predators."
 			p_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			p_empty.add_theme_font_size_override("font_size", 12)
-			p_empty.add_theme_color_override("font_color", Color(0.78, 0.76, 0.70, 0.75))
+			MenuStyle.style_label(p_empty, "body", MenuStyle.COL_VELLUM_DIM)
 			_plates_vbox.add_child(p_empty)
 		else:
 			for i in range(plates.size() - 1, -1, -1):
 				var pd: Dictionary = plates[i]
 				var pcard := PanelContainer.new()
-				pcard.add_theme_stylebox_override("panel", MenuStyle.card_style(Color(0.74, 0.78, 0.84, 0.88), Color(0.055, 0.058, 0.066, 0.96)))
+				pcard.add_theme_stylebox_override("panel", _inner_card(Color(MenuStyle.COL_VELLUM, 0.35)))
 				var row := HBoxContainer.new()
-				row.add_theme_constant_override("separation", 14)
+				row.add_theme_constant_override("separation", MenuStyle.PAD - 4)
 				pcard.add_child(row)
 
 				var art := PhotoPlateArt.new()
-				art.custom_minimum_size = Vector2(132, 82)
+				art.custom_minimum_size = Vector2(148, 92)
+				art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				art.motif = String(pd.get("motif", "mural"))
 				art.plate_id = String(pd.get("id", ""))
 				row.add_child(art)
@@ -818,21 +1000,20 @@ func _refresh_journal_content() -> void:
 				row.add_child(meta_vb)
 
 				var pt := Label.new()
-				pt.text = "%s   [1931 GELATIN PLATE]" % String(pd.get("title", "EXPOSED PLATE"))
-				pt.add_theme_font_size_override("font_size", 12)
-				pt.add_theme_color_override("font_color", Color(0.92, 0.95, 0.99))
+				pt.text = String(pd.get("title", "EXPOSED PLATE"))
+				pt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				MenuStyle.style_label(pt, "caption", MenuStyle.COL_BRASS_HI)
 				meta_vb.add_child(pt)
 
 				var pc := Label.new()
 				pc.text = String(pd.get("caption", ""))
 				pc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				pc.add_theme_font_size_override("font_size", 12)
-				pc.add_theme_color_override("font_color", Color(0.84, 0.85, 0.82))
+				MenuStyle.style_label(pc, "body", MenuStyle.COL_VELLUM)
 				meta_vb.add_child(pc)
 
 				_plates_vbox.add_child(pcard)
 
 	var best_txt := "%ds" % int(arch["best_sec"]) if int(arch["best_sec"]) > 0 else "—"
-	_archive_label.text = "ARCHIVE · ENDINGS: %d / %d   ·   PLATES: %d / %d   ·   CLEARED: %d   ·   SEVERED: %d   ·   BEST: %s" % [
+	_archive_label.text = "ARCHIVE      Endings %d / %d   ·   Plates %d / %d   ·   Cleared %d   ·   Severed %d   ·   Best %s" % [
 		(arch["endings"] as Array).size(), GameState.ENDINGS_TOTAL, plates.size(), GameState.PLATES_TOTAL, int(arch["cleared"]), int(arch["kills"]), best_txt
 	]

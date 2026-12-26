@@ -19,6 +19,11 @@ var _ghost_payoff_shown: Dictionary = {} # the ghost band just unlocked and its 
 var _tune_hold: float = 0.0 # how long left/right has been held on the dial
 var _tune_carry: float = 0.0 # fraction of a dial step not yet applied
 var _radio_base_strength: float = 5.0
+var _radio_scale: Control # the hand-drawn tuning scale under the frequency window
+var _hint_box: HBoxContainer # footer control hints
+var _band_tags: Array = [] # the ARKHAM / LAKE / ABYSS / GHOST BANDS tags
+
+const SCALE_INSET := 8 # px kept clear at each end of the scale, matching the slider
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -26,72 +31,115 @@ func _init(modals_ui: ModalsUI) -> void:
 
 
 func _build_radio() -> void:
-	_radio_overlay = ColorRect.new()
-	_radio_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_radio_overlay.color = Color(0.02, 0.025, 0.03, 0.84)
-	_radio_overlay.visible = false
-	ui.add_child(_radio_overlay)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_radio_overlay.add_child(center)
-
-	_radio_card = PanelContainer.new()
-	_radio_card.custom_minimum_size = Vector2(490, 320)
-	_radio_style = MenuStyle.card_style(MenuStyle.COL_BRASS, Color(0.10, 0.09, 0.08, 0.98))
-	_radio_card.add_theme_stylebox_override("panel", _radio_style)
-	center.add_child(_radio_card)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	_radio_card.add_child(vb)
-
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	_radio_head = Label.new()
-	_radio_head.text = "REC-4 · SHORTWAVE TRANSCEIVER"
-	_radio_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_radio_head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	top.add_child(_radio_head)
-	_radio_close_btn = Button.new()
-	_radio_close_btn.focus_mode = Control.FOCUS_NONE
-	MenuStyle.style_button(_radio_close_btn)
+	var case := ApparatusKit.build_case(ui, "REC-4 · SHORTWAVE TRANSCEIVER", "Sweep the dial; a rising signal bar means a carrier is near.")
+	_radio_overlay = case["overlay"]
+	_radio_card = case["card"]
+	_radio_style = case["style"]
+	_radio_head = case["head"]
+	_radio_close_btn = case["back"]
 	_radio_close_btn.pressed.connect(func(): toggle_radio(false))
-	top.add_child(_radio_close_btn)
+	_hint_box = case["hints"]
+	var body: VBoxContainer = case["body"]
+
+	# The receiver face: frequency window, signal gauge, tuning scale, logged bands.
+	var face := ApparatusKit.well()
+	body.add_child(face)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 14)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_bottom", 10)
+	face.add_child(pad)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	pad.add_child(vb)
 
 	_radio_freq_lbl = Label.new()
 	_radio_freq_lbl.text = "92.4 kHz"
 	_radio_freq_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_radio_freq_lbl.add_theme_font_size_override("font_size", 28)
-	_radio_freq_lbl.add_theme_color_override("font_color", Color(0.97, 0.86, 0.65))
+	MenuStyle.style_label(_radio_freq_lbl, "display", MenuStyle.COL_VELLUM)
+	_radio_freq_lbl.add_theme_font_size_override("font_size", 34)
 	vb.add_child(_radio_freq_lbl)
 
+	var sig_row := HBoxContainer.new()
+	sig_row.add_theme_constant_override("separation", MenuStyle.GAP)
+	vb.add_child(sig_row)
+	sig_row.add_child(ApparatusKit.engraved("SIGNAL"))
 	_radio_meter = ProgressBar.new()
 	_radio_meter.max_value = 100.0
-	_radio_meter.show_percentage = false
-	_radio_meter.custom_minimum_size = Vector2(0, 8)
-	vb.add_child(_radio_meter)
+	_radio_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ApparatusKit.style_meter(_radio_meter)
+	sig_row.add_child(_radio_meter)
+
+	# Tuning scale: drawn by hand, with an invisible slider laid over it so the
+	# mouse can still drag the needle.
+	_radio_scale = Control.new()
+	_radio_scale.custom_minimum_size = Vector2(0, 50)
+	_radio_scale.draw.connect(_draw_scale)
+	vb.add_child(_radio_scale)
 
 	_radio_slider = HSlider.new()
+	_radio_slider.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_radio_slider.min_value = 880.0
 	_radio_slider.max_value = 1080.0
 	_radio_slider.step = 2.0
 	_radio_slider.value = 924.0
 	_radio_slider.focus_mode = Control.FOCUS_NONE
+	_radio_slider.mouse_default_cursor_shape = Control.CURSOR_HSIZE
+	var blank_img := Image.create(SCALE_INSET * 2, SCALE_INSET * 2, false, Image.FORMAT_RGBA8)
+	blank_img.fill(Color(0, 0, 0, 0))
+	var blank := ImageTexture.create_from_image(blank_img)
+	for icon in ["grabber", "grabber_highlight", "grabber_disabled", "tick"]:
+		_radio_slider.add_theme_icon_override(icon, blank)
+	for box in ["slider", "grabber_area", "grabber_area_highlight"]:
+		_radio_slider.add_theme_stylebox_override(box, StyleBoxEmpty.new())
 	_radio_slider.value_changed.connect(func(_v: float): update_radio_signal())
-	vb.add_child(_radio_slider)
+	_radio_scale.add_child(_radio_slider)
 
-	_radio_readout = Label.new()
-	_radio_readout.custom_minimum_size = Vector2(0, 96)
-	_radio_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_radio_readout.add_theme_font_size_override("font_size", 12)
-	vb.add_child(_radio_readout)
+	# Logged bands, as small tags under the scale.
+	var tags := HBoxContainer.new()
+	tags.alignment = BoxContainer.ALIGNMENT_CENTER
+	tags.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	vb.add_child(tags)
+	for band in ["ARKHAM", "LAKE", "ABYSS", "GHOST BANDS"]:
+		var tag := MenuStyle.pill(band, MenuStyle.COL_BRASS_HI)
+		tags.add_child(tag)
+		_band_tags.append(tag)
 
+	# What the headphones give: one readout under the receiver face.
+	_radio_readout = case["status"]
+	_radio_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_radio_readout.custom_minimum_size = Vector2(0, 88)
+
+	# Kept for anything that still reads the one-line band summary; the tags show it.
 	_radio_bands_lbl = Label.new()
-	_radio_bands_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_radio_bands_lbl.add_theme_font_size_override("font_size", 11)
-	_radio_bands_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	vb.add_child(_radio_bands_lbl)
+	_radio_bands_lbl.visible = false
+	body.add_child(_radio_bands_lbl)
+	refresh_hints()
+
+
+## Draws the tuning scale: a tick per kHz, numbers every 4 kHz, a marker for
+## each band already logged, and the needle.
+func _draw_scale() -> void:
+	var w := _radio_scale.size.x
+	var x0 := float(SCALE_INSET)
+	var x1 := w - float(SCALE_INSET)
+	var base_y := 20.0
+	_radio_scale.draw_line(Vector2(x0, base_y), Vector2(x1, base_y), MenuStyle.COL_BRASS_DIM, 1.0)
+	for k in range(21):
+		var x := lerpf(x0, x1, float(k) / 20.0)
+		var major := k % 4 == 0
+		_radio_scale.draw_line(Vector2(x, base_y - (9.0 if major else 5.0)), Vector2(x, base_y), MenuStyle.COL_BRASS if major else MenuStyle.COL_BRASS_DIM, 1.5 if major else 1.0)
+		if major:
+			ApparatusKit.draw_text(_radio_scale, Vector2(x - 20.0, base_y + 18.0), str(88 + k), MenuStyle.FS_MICRO, MenuStyle.COL_VELLUM_DIM, 40.0, HORIZONTAL_ALIGNMENT_CENTER)
+	for band in GameState.radio_freqs.keys():
+		if bool(GameState.radio_used.get(band, false)):
+			var bx := lerpf(x0, x1, clampf((float(GameState.radio_freqs[band]) - 88.0) / 20.0, 0.0, 1.0))
+			_radio_scale.draw_colored_polygon(PackedVector2Array([Vector2(bx, base_y + 2.0), Vector2(bx - 4.0, base_y + 8.0), Vector2(bx + 4.0, base_y + 8.0)]), ApparatusKit.COL_SIGNAL)
+	var nx := lerpf(x0, x1, _radio_slider.get_as_ratio())
+	var needle := ApparatusKit.COL_SIGNAL if _radio_base_strength >= 91.0 else MenuStyle.COL_VELLUM
+	_radio_scale.draw_line(Vector2(nx, 2.0), Vector2(nx, base_y + 1.0), needle, 2.0)
+	_radio_scale.draw_colored_polygon(PackedVector2Array([Vector2(nx - 5.0, 0.0), Vector2(nx + 5.0, 0.0), Vector2(nx, 7.0)]), needle)
 
 
 func toggle_radio(force = null) -> void:
@@ -118,6 +166,11 @@ func toggle_radio(force = null) -> void:
 func refresh_hints() -> void:
 	if _radio_close_btn:
 		_radio_close_btn.text = ui.focus.hint("CLOSE [ESC]", "CLOSE [B]")
+	if _hint_box:
+		ApparatusKit.set_hints(_hint_box, [
+			[ui.focus.hint("A · D", "◀  ▶"), "Tune the dial", func(): _nudge_dial(-1), func(): _nudge_dial(1)],
+			[ui.focus.hint("DRAG", "HOLD"), ui.focus.hint("Sweep the scale", "Sweep faster")],
+		])
 	if GameState.radio_open:
 		update_radio_signal()
 
@@ -129,6 +182,11 @@ func focus_root() -> Control:
 func update(delta: float) -> void:
 	if GameState.radio_open:
 		drive_dial(Input.get_axis("move_left", "move_right"), delta)
+
+
+## One notch left or right, for a click on the footer's key badge.
+func _nudge_dial(notches: int) -> void:
+	_radio_slider.value = clampf(_radio_slider.value + float(notches) * _radio_slider.step, _radio_slider.min_value, _radio_slider.max_value)
 
 
 ## Turns the dial while left/right is held (A/D, arrows, D-pad or left stick):
@@ -232,18 +290,27 @@ func update_radio_signal() -> void:
 	elif locked_band in GameState.GHOST_BANDS:
 		_tune_ghost_band(locked_band, f)
 	else:
-		var static_msg := "[STATIC] Sweep 88.0–108.0 kHz %s and watch the signal bar to lock Arkham, Lake, the Abyss, or fainter ghost relays..." % ui.focus.hint("[A/D or drag]", "[D-Pad / Stick]")
+		var static_msg := "[STATIC] Nothing but hiss between the bands."
 		if ui.psychosis.get_psychosis_tier() >= 2:
-			static_msg = "[STATIC] ...faint five-note breathing between the bands... Sweep the dial to lock a frequency."
+			static_msg = "[STATIC] ...faint five-note breathing between the bands..."
 		_radio_readout.text = static_msg
-		_radio_readout.add_theme_color_override("font_color", Color(0.55, 0.46, 0.48) if ui.psychosis.get_psychosis_tier() >= 2 else Color(0.45, 0.52, 0.56))
+		_radio_readout.add_theme_color_override("font_color", Color(0.72, 0.56, 0.54) if ui.psychosis.get_psychosis_tier() >= 2 else MenuStyle.COL_VELLUM_DIM)
 		AudioEngine.set_radio_static(0.045)
 
 	var s_txt := ("ARKHAM: %.1f" % float(GameState.radio_freqs["ship"])) if bool(GameState.radio_used["ship"]) else "ARKHAM: SCAN"
 	var l_txt := ("LAKE: %.1f" % float(GameState.radio_freqs["lake"])) if bool(GameState.radio_used["lake"]) else "LAKE: SCAN"
 	var a_txt := ("ABYSS: %.1f" % float(GameState.radio_freqs["abyss"])) if bool(GameState.radio_used["abyss"]) else "ABYSS: SCAN"
+	var g_txt := "GHOST BANDS: %d/%d" % [GameState.ghost_bands_found(), GameState.GHOST_BANDS.size()]
 	_radio_readout.text = GameState.key_text(_radio_readout.text)
-	_radio_bands_lbl.text = "%s  ·  %s  ·  %s  ·  GHOST BANDS: %d/%d" % [s_txt, l_txt, a_txt, GameState.ghost_bands_found(), GameState.GHOST_BANDS.size()]
+	_radio_bands_lbl.text = "%s  ·  %s  ·  %s  ·  %s" % [s_txt, l_txt, a_txt, g_txt]
+	# Tags under the scale: dim until the band has been found, then lit with its frequency.
+	var tag_txt := [s_txt, l_txt, a_txt, g_txt]
+	var tag_lit := [bool(GameState.radio_used["ship"]), bool(GameState.radio_used["lake"]), bool(GameState.radio_used["abyss"]), GameState.ghost_bands_found() > 0]
+	for i in range(_band_tags.size()):
+		var tag: Control = _band_tags[i]
+		(tag.get_node("Tag") as Label).text = String(tag_txt[i]).replace(": SCAN", " · —").replace(": ", " · ")
+		tag.modulate.a = 1.0 if tag_lit[i] else 0.5
+	_radio_scale.queue_redraw()
 
 
 # Ghost bands: faint relays from elsewhere in the Mythos. Each pays out once per
@@ -255,7 +322,7 @@ func _tune_ghost_band(band: String, f: float) -> void:
 	var head := ""
 	var quote := ""
 	var payoff := ""
-	var col := MenuStyle.COL_CYAN
+	var col := ApparatusKit.COL_SIGNAL
 	var static_level := 0.03
 	match band:
 		"wilmarth":
