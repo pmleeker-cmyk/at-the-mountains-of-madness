@@ -45,7 +45,7 @@ func _build_title() -> void:
 	vbox.add_child(eye)
 
 	var title := Label.new()
-	title.text = "AT THE MOUNTAINS\nOF MADNESS"
+	title.text = "NOTES FROM\nTHE NORTHWING"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", MenuStyle.COL_SNOW)

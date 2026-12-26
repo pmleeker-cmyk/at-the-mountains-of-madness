@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; Generated for At the Mountains of Madness (Native Godot 4.8 2.5D Edition)
+; Generated for Notes from the Northwing (Native Godot 4.8 2.5D Edition)
 
 config_version=5
 
 [application]
 
-config/name="At the Mountains of Madness"
-config/description="A stark Antarctic cosmic horror 2.5D survival game inspired by H.P. Lovecraft."
+config/name="Notes from the Northwing"
+config/description="A 1931 Miskatonic University Dark Academia & Lovecraftian cosmic horror 2.5D adventure."
 config/version="4.0.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")

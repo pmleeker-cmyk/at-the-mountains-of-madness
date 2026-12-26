@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs a clickable desktop application for At the Mountains of Madness
+# Installs a clickable desktop application for Notes from the Northwing
 # that automatically pulls the latest updates from GitHub before launching.
 #
 # Supports:
-#   - macOS: creates ~/Applications/At the Mountains of Madness.app (with icon)
+#   - macOS: creates ~/Applications/Notes from the Northwing.app (with icon)
 #   - Linux: installs ~/.local/share/applications/mountains-of-madness-latest.desktop
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +17,7 @@ chmod +x "${RUNNER}"
 
 OS_NAME="$(uname -s)"
 if [[ "${OS_NAME}" == "Darwin" ]]; then
-  APP_DIR="${INSTALL_APPS_DIR:-${HOME}/Applications}/At the Mountains of Madness.app"
+  APP_DIR="${INSTALL_APPS_DIR:-${HOME}/Applications}/Notes from the Northwing.app"
   MACOS_DIR="${APP_DIR}/Contents/MacOS"
   RES_DIR="${APP_DIR}/Contents/Resources"
   mkdir -p "${MACOS_DIR}" "${RES_DIR}"
@@ -44,9 +44,9 @@ if [[ "${OS_NAME}" == "Darwin" ]]; then
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key>
-  <string>At the Mountains of Madness</string>
+  <string>Notes from the Northwing</string>
   <key>CFBundleDisplayName</key>
-  <string>At the Mountains of Madness</string>
+  <string>Notes from the Northwing</string>
   <key>CFBundleIdentifier</key>
   <string>com.pmleeker.mountainsofmadness.launcher</string>
   <key>CFBundleVersion</key>
@@ -79,9 +79,9 @@ else
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=At the Mountains of Madness
+Name=Notes from the Northwing
 GenericName=Auto-Updating Lovecraftian Survival
-Comment=Pulls latest GitHub updates and launches At the Mountains of Madness in Godot 4.8
+Comment=Pulls latest GitHub updates and launches Notes from the Northwing in Godot 4.8
 Path=${REPO_DIR}
 Exec="${RUNNER}"
 Icon=${ICON_PNG}
@@ -89,7 +89,7 @@ Terminal=false
 Categories=Game;ActionGame;AdventureGame;
 Keywords=Lovecraft;Miskatonic;Antarctica;Godot;
 StartupNotify=true
-StartupWMClass=At the Mountains of Madness
+StartupWMClass=Notes from the Northwing
 EOF
   chmod 644 "${DESKTOP_FILE}"
 
