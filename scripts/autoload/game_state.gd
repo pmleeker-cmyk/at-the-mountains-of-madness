@@ -3505,7 +3505,7 @@ func load_saved_run() -> bool:
 
 
 func load_archive() -> Dictionary:
-	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1, "plates": [], "curios": ["none"]}
+	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1, "plates": [], "curios": ["none"], "medals": {}}
 	if not FileAccess.file_exists(archive_path):
 		return fallback
 	var txt := FileAccess.get_file_as_string(archive_path)
@@ -3516,6 +3516,7 @@ func load_archive() -> Dictionary:
 			cur_list = ["none"]
 		if not cur_list.has("none"):
 			cur_list.push_front("none")
+		var med_dict: Dictionary = parsed.get("medals", {}) if parsed.get("medals") is Dictionary else {}
 		return {
 			"endings": parsed.get("endings", []),
 			"cleared": int(parsed.get("cleared", 0)),
@@ -3523,6 +3524,7 @@ func load_archive() -> Dictionary:
 			"best_sec": int(parsed.get("best_sec", -1)),
 			"plates": parsed.get("plates", []),
 			"curios": cur_list,
+			"medals": med_dict,
 		}
 	return fallback
 
@@ -3641,6 +3643,19 @@ func record_ending(kind: String) -> void:
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
 			arch["best_sec"] = elapsed
+		var medals: Dictionary = arch.get("medals", {}) if arch.get("medals") is Dictionary else {}
+		var ch_key := "ch%d" % chapter
+		var ch_medals: Array = medals.get(ch_key, []) if medals.get(ch_key) is Array else []
+		if insight >= 80.0 and not ch_medals.has("scholar"):
+			ch_medals.append("scholar")
+		if (stealth_evades >= 2 or echo < 35.0) and not ch_medals.has("ghost"):
+			ch_medals.append("ghost")
+		if heat >= 80.0 and sanity >= 80.0 and not ch_medals.has("unscathed"):
+			ch_medals.append("unscathed")
+		if elapsed <= 240 and not ch_medals.has("swift"):
+			ch_medals.append("swift")
+		medals[ch_key] = ch_medals
+		arch["medals"] = medals
 	if kind in ["escape", "sea_true", "insight"] and not curios.has("pabodie_drill"):
 		curios.append("pabodie_drill")
 	if (kind == "miskatonic_guardian" or puzzle_locks.size() >= 2) and not curios.has("armitage_seal"):

@@ -3575,6 +3575,23 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	GameState.trigger_ending("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Monolith split.")
 	_assert(String(snap_res.get("plate_id", "")) == "plate_black_stone" and GameState.PLATES_TOTAL == 15 and main.modals.ending._end_eyebrow.text.contains("THE ARKHAM ADVERTISER") and main.modals.ending._end_stamp.text.contains("MONOLITH SHATTERED"), "Pickman's Lens exposes Ch. V-VIII plates (plate_black_stone) and renders Arkham Advertiser front-page ending dispatch")
 
+	# 14. Polish Track 4 & 5: 2.5D Foreground Cover Props & Expedition Mastery Medals
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var fg_cover := main.world_builder._prop_root.get_node_or_null("DepthCoverProps")
+	_assert(fg_cover != null and fg_cover.get_child_count() >= 3, "Expedition chapters spawn 2.5D foreground cover silhouettes at z=+1.42 (got %d)" % (fg_cover.get_child_count() if fg_cover else 0))
+	GameState.insight = 88.0
+	GameState.heat = 95.0
+	GameState.sanity = 92.0
+	GameState.echo = 12.0
+	GameState.run_start_msec = Time.get_ticks_msec() - 45000
+	GameState.record_ending("innsmouth_escape")
+	var m_arch := GameState.load_archive()
+	var ch5_medals: Array = (m_arch.get("medals", {}) as Dictionary).get("ch5", [])
+	var atlas_m := MiskatonicCurios.format_expedition_atlas(m_arch)
+	_assert(ch5_medals.has("scholar") and ch5_medals.has("ghost") and ch5_medals.has("unscathed") and ch5_medals.has("swift") and atlas_m.contains("MEDALS"), "Mastery Medals (Scholar, Ghost, Unscathed, Swift) award, persist, and display in Expedition Atlas")
+
 
 
 
