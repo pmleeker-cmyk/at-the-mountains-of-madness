@@ -132,3 +132,82 @@ static func build_arkham_skyline() -> Node3D:
 			_box(root, Vector3(1.8, 4.4, 1.2), Vector3(bx, bh + 1.1, -23.8), m_sil)
 			_box(root, Vector3(0.45, 0.75, 0.2), Vector3(bx, bh - 1.5, -23.1), m_lit)
 	return root
+
+
+static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) -> void:
+	# 1. Special Collections Curio Cabinet (mahogany + brass glass case, behind walking lane)
+	for h in GameState.hotspots:
+		var hk := String(h.get("kind", ""))
+		var hx := float(h.get("x", 0.0))
+		var hy := float(h.get("y", 0.0))
+		if hk == "museum_cabinet":
+			var cab := Node3D.new()
+			cab.name = "Prop_MuseumCabinet"
+			cab.position = Vector3(hx, hy, -1.65)
+			var m_wood := _make_mat(Color(0.20, 0.11, 0.07), 0.78, 0.10)
+			var m_brass := _make_mat(Color(0.82, 0.66, 0.34), 0.30, 0.78)
+			var m_glow := _make_mat(Color(0.56, 0.90, 0.94), 0.20, 0.15, Color(0.45, 0.88, 0.94), 1.65)
+			_box(cab, Vector3(1.55, 2.05, 0.56), Vector3(0.0, 1.02, 0.0), m_wood)
+			_box(cab, Vector3(1.32, 1.12, 0.14), Vector3(0.0, 1.24, 0.24), m_glow)
+			_box(cab, Vector3(1.62, 0.12, 0.62), Vector3(0.0, 2.08, 0.0), m_brass)
+			var cl := OmniLight3D.new()
+			cl.light_color = Color(0.61, 0.90, 0.93)
+			cl.light_energy = 1.25
+			cl.omni_range = 4.6
+			cl.position = Vector3(0.0, 1.4, 0.6)
+			cab.add_child(cl)
+			parent.add_child(cab)
+
+	# 2. Shining Trapezohedron Iron Crate (behind walking lane, crimson-striated crystal inside)
+	for tr in GameState.trapezohedrons:
+		var tx := float(tr.get("x", 0.0))
+		var tnode := Node3D.new()
+		tnode.name = "Prop_TrapezohedronVault"
+		tnode.position = Vector3(tx, 0.0, -1.75)
+		var m_iron := _make_mat(Color(0.09, 0.09, 0.11), 0.52, 0.74)
+		var m_crys := _make_mat(Color(0.32, 0.06, 0.10), 0.18, 0.25, Color(0.95, 0.24, 0.18), 2.1)
+		_box(tnode, Vector3(0.95, 0.92, 0.72), Vector3(0.0, 0.46, 0.0), m_iron)
+		_box(tnode, Vector3(0.30, 0.44, 0.30), Vector3(0.0, 1.15, 0.0), m_crys, Vector3(24.0, 45.0, 18.0))
+		var tl := OmniLight3D.new()
+		tl.light_color = Color(0.95, 0.28, 0.22)
+		tl.light_energy = 1.35
+		tl.omni_range = 4.8
+		tl.position = Vector3(0.0, 1.35, 0.4)
+		tnode.add_child(tl)
+		parent.add_child(tnode)
+
+	# 3. Gilman's 37°/143° Non-Euclidean Corner Fold (violet acute prism behind lane)
+	for wp in GameState.witch_portals:
+		var wx := float(wp.get("x", 0.0))
+		var pnode := Node3D.new()
+		pnode.name = "Prop_WitchCornerFold"
+		pnode.position = Vector3(wx, 0.0, -1.55)
+		var m_vio := _make_mat(Color(0.64, 0.34, 0.96), 0.25, 0.22, Color(0.70, 0.38, 1.0), 2.2)
+		_box(pnode, Vector3(0.18, 2.95, 0.18), Vector3(-0.32, 1.48, 0.0), m_vio, Vector3(0.0, 0.0, 14.0))
+		_box(pnode, Vector3(0.18, 2.95, 0.18), Vector3(0.32, 1.48, 0.0), m_vio, Vector3(0.0, 0.0, -14.0))
+		var pl := OmniLight3D.new()
+		pl.light_color = Color(0.74, 0.46, 0.96)
+		pl.light_energy = 1.85
+		pl.omni_range = 5.4
+		pl.position = Vector3(0.0, 1.6, 0.5)
+		pnode.add_child(pl)
+		parent.add_child(pnode)
+
+	# 4. Shunned House Phosphorescent Cellar Mold (flat danger floor patch, y <= 0.05)
+	for fp in GameState.fungal_patches:
+		var fx := float(fp.get("x", 0.0))
+		var fw := float(fp.get("w", 2.4))
+		var fnode := Node3D.new()
+		fnode.name = "Hazard_CellarMold"
+		fnode.position = Vector3(fx, 0.0, 0.0)
+		var m_mold := _make_mat(Color(0.72, 0.88, 0.32), 0.55, 0.0, Color(0.95, 0.30, 0.14), 1.85)
+		_box(fnode, Vector3(fw, 0.04, 1.35), Vector3(0.0, 0.02, 0.0), m_mold)
+		var ml := OmniLight3D.new()
+		ml.light_color = WorldBuilder3D.COL_DANGER
+		ml.light_energy = 1.6
+		ml.omni_range = 3.8
+		ml.position = Vector3(0.0, 0.45, 0.15)
+		fnode.add_child(ml)
+		parent.add_child(fnode)
+		fungal_nodes_out.append(fnode)
+

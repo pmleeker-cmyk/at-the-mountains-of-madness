@@ -38,7 +38,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		var heat_mul: float = float(arch.get("heat_mul", 1.0))
 		var outdoor_mul := 1.25 if GameState.is_mutator_active("polar_night") else 1.0
 		var base_drain := (0.28 if ztype == "miskatonic_catacombs" else 0.08) if is_miskatonic else (0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul)))
-		GameState.heat = maxf(0.0, GameState.heat - base_drain * float(diff["heat_drain"]) * dt)
+		var curio_mul := 0.85 if GameState.equipped_curio == "munoz_flask" else 1.0
+		GameState.heat = maxf(0.0, GameState.heat - base_drain * curio_mul * float(diff["heat_drain"]) * dt)
 	# Heat or Sanity at zero ends the run whatever drained it (murals, the specimen, a dash, a gale).
 	if GameState.check_vitals():
 		return

@@ -157,6 +157,41 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 				GameState.float_text_requested.emit(float(bh["x"]), 2.8, "BULKHEAD RISING", Color(0.72, 0.58, 0.34))
 				world_builder.refresh_prop_visuals()
 
+	# 5. Shunned House Phosphorescent Cellar Mold (drains Heat & Sanity unless jumped over or burned with a Flare/Charge)
+	for fp in GameState.fungal_patches:
+		if not bool(fp.get("purged", false)) and GameState.player_y < 0.45 and GameState.dash_timer <= 0.0:
+			var half_fw: float = float(fp.get("w", 2.4)) * 0.5
+			if absf(GameState.player_x - float(fp["x"])) < half_fw:
+				GameState.take_damage(7.0, 6.0, "CELLAR MOLD!")
+
+	# 6. Shining Trapezohedron Light-Inversion Darkness Hazard (banished by Headlamp [L], Flare [F], or Flash [V])
+	var in_trap_vault := false
+	for tr in GameState.trapezohedrons:
+		if bool(tr.get("active", true)) and absf(float(tr["x"]) - GameState.player_x) < 5.5:
+			in_trap_vault = true
+			break
+	if in_trap_vault:
+		var has_light := (GameState.lamp_on and GameState.battery > 0.0) or GameState.camera_flash_timer > 0.0
+		if not has_light:
+			for fl in actors.flares:
+				if absf(float(fl["x"]) - GameState.player_x) < 7.5:
+					has_light = true
+					break
+		if not has_light:
+			var prev_hm := GameState.haunter_manifest
+			GameState.haunter_manifest = minf(1.0, GameState.haunter_manifest + dt / 2.6)
+			if prev_hm < 0.45 and GameState.haunter_manifest >= 0.45:
+				AudioEngine.play_sfx("elder")
+			if GameState.haunter_manifest >= 1.0:
+				GameState.take_damage(10.0, 14.0, "DARKNESS STIRS!")
+				GameState.haunter_manifest = 0.25
+		else:
+			if GameState.haunter_manifest >= 0.45:
+				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.4, "BANISHED BY LIGHT!", Color(0.95, 0.88, 0.62))
+			GameState.haunter_manifest = maxf(0.0, GameState.haunter_manifest - dt * 3.5)
+	else:
+		GameState.haunter_manifest = maxf(0.0, GameState.haunter_manifest - dt * 2.5)
+
 
 func _update_charges_and_flares(dt: float) -> void:
 	for i in range(actors.charges.size() - 1, -1, -1):
@@ -221,6 +256,14 @@ func _update_charges_and_flares(dt: float) -> void:
 			GameState.heat = minf(100.0, GameState.heat + 8.5 * dt)
 
 		if fy < 1.65:
+			var purged_any := false
+			for fp in GameState.fungal_patches:
+				if not bool(fp.get("purged", false)) and absf(float(fp["x"]) - fx) < 3.4:
+					fp["purged"] = true
+					purged_any = true
+					GameState.float_text_requested.emit(float(fp["x"]), 1.4, "MOLD PURGED!", Color(0.61, 0.90, 0.93))
+			if purged_any:
+				world_builder.refresh_prop_visuals()
 			for j in range(actors.tendrils.size() - 1, -1, -1):
 				if absf(float(actors.tendrils[j]["x"]) - fx) < (3.8 if is_thermite else 3.0):
 					(actors.tendrils[j]["node"] as Node3D).queue_free()

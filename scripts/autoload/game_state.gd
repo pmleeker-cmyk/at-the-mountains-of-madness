@@ -109,6 +109,8 @@ const HAZARD_TIPS := {
 	"SHOGGOTH!": "THE SHOGGOTH HUNTS BY NOISE AND LIGHT. Dash [SPACE] clear, then hide in a dark alcove with the lamp off [L].",
 	"CATWALK GRASP!": "THE SHOGGOTH CAN REACH THE CATWALKS. Dash [SPACE] clear when it coils.",
 	"ELDER DRONE": "THE ELDER THING'S PIPING WEARS AT YOUR MIND. Put out the lamp [L] or keep your distance.",
+	"CELLAR MOLD!": "PHOSPHORESCENT CELLAR MOLD DRAINS WARMTH AND SANITY. Jump [W] clear, or burn it away with a Flare [F] or Charge [C].",
+	"DARKNESS STIRS!": "THE SHINING TRAPEZOHEDRON HUNTS IN TOTAL DARKNESS. Keep your Headlamp [L] lit, or banish it with a Flare [F] or Flash [V].",
 }
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
@@ -244,11 +246,12 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 	{"list": "secret_walls", "key": "looted", "save_as": "secret_looted"},
 	{"list": "crevasses", "key": "cracked", "save_as": "crev_cracked"},
 	{"list": "bulkheads", "key": "broken", "save_as": "bh_broken"},
+	{"list": "fungal_patches", "key": "purged", "save_as": "mold_purged"},
 ]
 
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
-		"volume", "muted", "outline_scale", "custom_keybinds", "custom_joybinds",
+		"volume", "muted", "outline_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
@@ -261,14 +264,14 @@ const SAVE_EXEMPT_FIELDS := {
 		"world_len", "ruins_start_x", "gate_x", "stove_x", "zones", "hotspots", "alcoves",
 		"windbreaks", "platforms", "low_tunnels", "radio_freqs", "gate_code",
 		"favoured_log_deck", "seeded_logs",
-		"steam_vents",
+		"steam_vents", "trapezohedrons", "witch_portals",
 	],
 	"World objects whose saved part is listed in WORLD_SAVE_FLAGS": [
-		"beacons", "survey_pylons", "secret_walls", "crevasses", "bulkheads",
+		"beacons", "survey_pylons", "secret_walls", "crevasses", "bulkheads", "fungal_patches",
 	],
 	"Weather and ambience of the moment": [
 		"gust_state", "gust_timer", "gust_intensity", "sheltered_wind", "mirage_flash",
-		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x",
+		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x", "haunter_manifest",
 	],
 	"Movement of the moment; Dyer resumes standing still": [
 		"player_vx", "player_vy", "player_grounded", "active_platform_id", "current_surface",
@@ -298,6 +301,7 @@ var volume: float = 0.8
 var muted: bool = false
 var difficulty: String = "standard"
 var outline_scale: float = 1.0
+var equipped_curio: String = "none"
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
 var hazard_tips_seen: Dictionary = {} # which first-time danger explanations have been shown this session
@@ -338,6 +342,10 @@ var steam_vents: Array = []
 var bulkheads: Array = []
 var platforms: Array = []
 var low_tunnels: Array = []
+var trapezohedrons: Array = []
+var witch_portals: Array = []
+var fungal_patches: Array = []
+var haunter_manifest: float = 0.0
 
 # Katabatic polar gale weather & Chapter III Violet Mirage lightning
 var gust_state: String = "calm" # "calm", "warn", "active"
@@ -1244,6 +1252,11 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	mural_rubbing_open = false
 	star_lock_open = false
 	mythos_puzzle_open = false
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	apply_equipped_curio()
 	run_start_msec = Time.get_ticks_msec()
 
 	state_changed.emit()
@@ -1280,6 +1293,10 @@ func enter_subterranean_sea() -> void:
 	survey_pylons.clear()
 	crevasses.clear()
 	windbreaks.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
 	steam_vents = [
 		{"x": ZONE_LEN + 7.6, "phase": 0.4, "cycle": 6.2, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
 		{"x": ZONE_LEN * 3.0 + 3.8, "phase": 3.2, "cycle": 6.2, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
@@ -1410,6 +1427,10 @@ func enter_violet_rim() -> void:
 	beacons.clear()
 	crevasses.clear()
 	windbreaks.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
 	steam_vents = [
 		{"x": ZONE_LEN + 8.4, "phase": 0.8, "cycle": 6.0, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
 		{"x": ZONE_LEN * 3.0 + 3.2, "phase": 3.4, "cycle": 6.0, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
@@ -1587,6 +1608,16 @@ func enter_miskatonic_university() -> void:
 		{"x": ZONE_LEN * 2.0 + 7.6, "phase": 0.6, "cycle": 6.4, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
 		{"x": ZONE_LEN * 4.0 + 7.2, "phase": 3.4, "cycle": 6.2, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
 	]
+	trapezohedrons = [
+		{"id": "trap_mu_geology", "x": 12.2, "active": true},
+	]
+	witch_portals = [
+		{"id": "witch_mu_physics", "x": ZONE_LEN * 2.0 + 2.4, "y_low": 0.0, "y_high": 2.35, "active": true},
+	]
+	fungal_patches = [
+		{"id": "mold_mu_catacomb", "x": ZONE_LEN * 4.0 + 3.6, "w": 2.4, "purged": false},
+	]
+	haunter_manifest = 0.0
 	bulkheads = [
 		{"id": "bulkhead_mu_0", "x": ZONE_LEN + 14.4, "lever_x": ZONE_LEN + 13.5, "closed": false, "timer": 0.0, "hp": 3.5, "broken": false, "drop_y": 0.0},
 		{"id": "bulkhead_mu_1", "x": ZONE_LEN * 3.0 + 14.4, "lever_x": ZONE_LEN * 3.0 + 13.5, "closed": false, "timer": 0.0, "hp": 3.5, "broken": false, "drop_y": 0.0},
@@ -1612,10 +1643,15 @@ func enter_miskatonic_university() -> void:
 	]
 	hotspots = [
 		{"id": "stove_mu", "kind": "stove", "label": "Geology Lab Burner & Save", "x": stove_x, "y": 0.0},
-		{"id": "workbench_mu", "kind": "workbench", "label": "Geology Hall Workbench", "x": 8.2, "y": 0.0},
-		{"id": "crate_mu_0", "kind": "crate", "label": "Special Collections Crate", "x": 13.2, "y": 0.0},
+		{"id": "museum_cabinet_mu", "kind": "museum_cabinet", "label": "Special Collections Curio Cabinet", "x": 6.2, "y": 0.0},
+		{"id": "workbench_mu", "kind": "workbench", "label": "Geology Hall Workbench", "x": 8.6, "y": 0.0},
+		{"id": "crate_mu_0", "kind": "crate", "label": "Special Collections Crate", "x": 14.0, "y": 0.0},
+		{"id": "puz_mu_yith", "kind": "yith_scroll", "label": "Peaslee's Yithian Scroll-Case", "x": ZONE_LEN + 5.0, "y": 0.0},
 		{"id": "lever_mu_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Library Fire Door", "x": ZONE_LEN + 13.5, "y": 0.0},
-		{"id": "pickup_mu_flask", "kind": "flask", "label": "Lab Kerosene Flask", "x": ZONE_LEN * 2.0 + 3.4, "y": 0.0},
+		{"id": "witch_fold_low", "kind": "witch_fold", "target_y": 2.35, "target_x": ZONE_LEN * 2.0 + 3.4, "label": "Step Into 37° Corner Fold (Up)", "x": ZONE_LEN * 2.0 + 2.4, "y": 0.0},
+		{"id": "witch_fold_high", "kind": "witch_fold", "target_y": 0.0, "target_x": ZONE_LEN * 2.0 + 2.4, "label": "Step Into 143° Corner Fold (Down)", "x": ZONE_LEN * 2.0 + 3.4, "y": 2.35},
+		{"id": "pickup_mu_flask", "kind": "flask", "label": "Lab Kerosene Flask", "x": ZONE_LEN * 2.0 + 4.8, "y": 0.0},
+		{"id": "puz_mu_sextant", "kind": "gilman_sextant", "label": "Gilman's Rafters Sextant", "x": ZONE_LEN * 2.0 + 9.0, "y": 2.35},
 		{"id": "lever_mu_1", "kind": "bulkhead_lever", "bulkhead_idx": 1, "label": "Drop Archive Fire Door", "x": ZONE_LEN * 3.0 + 13.5, "y": 0.0},
 		{"id": "upper_mu_museum", "kind": "elder_tablet", "label": "Antarctic Specimen Ledger", "title": "MISKATONIC MUSEUM · ACCESSION 1931-B", "text": "Crated basalt fragments from Ross Island began resonating at 38 Hz the moment the autumn storm knocked out Arkham's power grid.", "x": 10.2, "y": 2.30},
 		{"id": "upper_mu_orne", "kind": "upper_charge", "label": "Orne Restricted Stack Kit", "x": ZONE_LEN + 7.8, "y": 2.35},
@@ -1675,6 +1711,7 @@ func enter_miskatonic_university() -> void:
 	has_pickaxe = true
 	started = true
 	ended = false
+	apply_equipped_curio()
 
 	add_journal_note(
 		"chapter_4_miskatonic",
@@ -1932,6 +1969,9 @@ func load_settings() -> void:
 		if DIFFICULTIES.has(d):
 			difficulty = d
 		outline_scale = clampf(float(cfg.get_value("video", "outline_scale", 1.0)), 0.0, 1.5)
+		var ec := String(cfg.get_value("game", "equipped_curio", "none"))
+		if MiskatonicCurios.CATALOG.has(ec):
+			equipped_curio = ec
 		if cfg.has_section("keybinds"):
 			for act in cfg.get_section_keys("keybinds"):
 				var kc := int(cfg.get_value("keybinds", act, 0))
@@ -1949,6 +1989,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "muted", muted)
 	cfg.set_value("game", "difficulty", difficulty)
+	cfg.set_value("game", "equipped_curio", equipped_curio)
 	cfg.set_value("video", "outline_scale", outline_scale)
 	for act in custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(custom_keybinds[act]))
@@ -2157,20 +2198,57 @@ func load_saved_run() -> bool:
 
 
 func load_archive() -> Dictionary:
-	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1, "plates": []}
+	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1, "plates": [], "curios": ["none"]}
 	if not FileAccess.file_exists(archive_path):
 		return fallback
 	var txt := FileAccess.get_file_as_string(archive_path)
 	var parsed = JSON.parse_string(txt)
 	if typeof(parsed) == TYPE_DICTIONARY:
+		var cur_list: Array = parsed.get("curios", ["none"])
+		if typeof(cur_list) != TYPE_ARRAY:
+			cur_list = ["none"]
+		if not cur_list.has("none"):
+			cur_list.push_front("none")
 		return {
 			"endings": parsed.get("endings", []),
 			"cleared": int(parsed.get("cleared", 0)),
 			"kills": int(parsed.get("kills", 0)),
 			"best_sec": int(parsed.get("best_sec", -1)),
 			"plates": parsed.get("plates", []),
+			"curios": cur_list,
 		}
 	return fallback
+
+
+func unlock_curio(curio_key: String) -> bool:
+	if not MiskatonicCurios.CATALOG.has(curio_key):
+		return false
+	var arch := load_archive()
+	var curios: Array = arch["curios"]
+	if curios.has(curio_key):
+		return false
+	curios.append(curio_key)
+	arch["curios"] = curios
+	var f := FileAccess.open(archive_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(arch))
+		f.close()
+	return true
+
+
+func apply_equipped_curio() -> void:
+	match equipped_curio:
+		"pickman_camera":
+			flashbulbs = maxi(flashbulbs, 5)
+		"armitage_seal":
+			thermite_flares = maxi(thermite_flares, 1)
+			insight = maxf(insight, 15.0)
+		"pabodie_drill":
+			charges = maxi(charges, 1)
+			if has_pickaxe:
+				pick_tempered = true
+		"munoz_flask":
+			flasks = maxi(flasks, 1)
 
 
 func record_photo_plate(plate_id: String, title: String, motif: String, caption: String) -> bool:
@@ -2192,6 +2270,11 @@ func record_photo_plate(plate_id: String, title: String, motif: String, caption:
 			"seed": seed_code,
 		})
 		arch["plates"] = plates
+		if plates.size() >= 2:
+			var curios: Array = arch["curios"]
+			if not curios.has("pickman_camera"):
+				curios.append("pickman_camera")
+				arch["curios"] = curios
 		var f := FileAccess.open(archive_path, FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(arch))
@@ -2212,12 +2295,20 @@ func record_ending(kind: String) -> void:
 	var endings: Array = arch["endings"]
 	if not endings.has(kind):
 		endings.append(kind)
+	var curios: Array = arch["curios"]
 	arch["kills"] = int(arch["kills"]) + kills
 	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian"]:
 		arch["cleared"] = int(arch["cleared"]) + 1
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
 			arch["best_sec"] = elapsed
+	if kind in ["escape", "sea_true", "insight"] and not curios.has("pabodie_drill"):
+		curios.append("pabodie_drill")
+	if (kind == "miskatonic_guardian" or puzzle_locks.size() >= 2) and not curios.has("armitage_seal"):
+		curios.append("armitage_seal")
+	if (kind == "miskatonic_guardian" or (heat > 0.0 and heat <= 25.0)) and not curios.has("munoz_flask"):
+		curios.append("munoz_flask")
+	arch["curios"] = curios
 	var f := FileAccess.open(archive_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(arch))
