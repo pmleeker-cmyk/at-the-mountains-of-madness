@@ -123,6 +123,15 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 		"sea_true": ["WORLD UNSEALED", MenuStyle.COL_CYAN],
 		"insight": ["BEYOND THE MIRAGE", MenuStyle.COL_VIOLET],
 		"miskatonic_guardian": ["ARKHAM SECURED", MenuStyle.COL_CYAN],
+		"innsmouth_escape": ["COAST GUARD RESCUE", MenuStyle.COL_CYAN],
+		"innsmouth_bargain": ["Y'HA-NTHLEI PACT", MenuStyle.COL_VIOLET],
+		"dunwich_banished": ["SENTINEL HILL PURGED", MenuStyle.COL_CYAN],
+		"dunwich_legacy": ["WHATELEY GRIMOIRE", MenuStyle.COL_VIOLET],
+		"hyperborea_threshold": ["EIBON'S SEAL HELD", MenuStyle.COL_CYAN],
+		"hyperborea_sleeper": ["COMMORIOM DREAM", MenuStyle.COL_VIOLET],
+		"black_stone_shattered": ["MONOLITH SHATTERED", MenuStyle.COL_CYAN],
+		"black_stone_vision": ["MIDNIGHT VISION", MenuStyle.COL_VIOLET],
+		"dean_of_northwing": ["UNSPOKEN SYLLABUS", MenuStyle.COL_BRASS_HI],
 		"cold": ["LOST · EXPOSURE", MenuStyle.COL_FLARE_HI],
 		"madness": ["LOST · PSYCHOSIS", MenuStyle.COL_FLARE_HI],
 	}
@@ -132,8 +141,10 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	var mut_lbls := GameState.get_active_mutator_labels()
 	var mut_txt := (" · " + "+".join(mut_lbls)) if not mut_lbls.is_empty() else ""
-	_end_eyebrow.text = "DISPATCH · %s · %s%s · SEVERED %d · PLATES %d · INSIGHT %d%%" % [
-		GameState.get_world_date_label(), d_lbl, mut_txt, GameState.kills, GameState.photos_taken.size(), roundi(GameState.insight)
+	var trait_n := GameState.get_earned_traits().size()
+	var trait_txt := (" · TRAITS %d" % trait_n) if trait_n > 0 else ""
+	_end_eyebrow.text = "THE ARKHAM ADVERTISER · %s · %s%s · PLATES %d · INSIGHT %d%%%s" % [
+		GameState.get_world_date_label(), d_lbl, mut_txt, GameState.photos_taken.size(), roundi(GameState.insight), trait_txt
 	]
 	_end_title.text = title
 	_end_body.text = body

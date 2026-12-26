@@ -610,6 +610,8 @@ func trigger_slide() -> bool:
 
 
 func _trigger_dash() -> void:
+	if GameState.chapter == 0:
+		return
 	if GameState.dash_cd > 0.0:
 		return
 	if not GameState.player_grounded:
