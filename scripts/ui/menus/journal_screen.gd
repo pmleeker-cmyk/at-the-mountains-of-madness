@@ -23,6 +23,9 @@ var _vol_slider: HSlider
 var _vol_label: Label
 var _outline_slider: HSlider
 var _outline_label: Label
+var _fx_shake_check: CheckBox
+var _fx_roll_check: CheckBox
+var _fx_chrom_check: CheckBox
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
 var _listening_action: String = ""
@@ -113,11 +116,16 @@ func step_tab(direction: int) -> void:
 		AudioEngine.play_sfx("paper", -8.0)
 
 
-## Right stick scrolls the open tab.
+## Right stick scrolls the open tab across any connected gamepad.
 func update(delta: float) -> void:
 	if not GameState.journal_open or _tab_container == null:
 		return
-	var push := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	var push := 0.0
+	for pad_id in Input.get_connected_joypads():
+		var axis_val := Input.get_joy_axis(pad_id, JOY_AXIS_RIGHT_Y)
+		if absf(axis_val) >= 0.25:
+			push = axis_val
+			break
 	if absf(push) < 0.25:
 		return
 	var scroll := _find_scroll(_tab_container.get_current_tab_control())
@@ -361,6 +369,40 @@ func _build_journal() -> void:
 	MenuStyle.style_label(_outline_label, "caption", MenuStyle.COL_VELLUM)
 	_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
 	out_row.add_child(_outline_label)
+
+	var fx_row := HBoxContainer.new()
+	fx_row.add_theme_constant_override("separation", 14)
+	ctrl_tab.add_child(fx_row)
+
+	_fx_shake_check = CheckBox.new()
+	_fx_shake_check.text = "SCREEN SHAKE"
+	_fx_shake_check.button_pressed = GameState.fx_screen_shake
+	_fx_shake_check.add_theme_font_size_override("font_size", 11)
+	_fx_shake_check.toggled.connect(func(v: bool):
+		GameState.fx_screen_shake = v
+		GameState.save_settings()
+	)
+	fx_row.add_child(_fx_shake_check)
+
+	_fx_roll_check = CheckBox.new()
+	_fx_roll_check.text = "LOCK CAMERA ROLL"
+	_fx_roll_check.button_pressed = GameState.fx_camera_roll_lock
+	_fx_roll_check.add_theme_font_size_override("font_size", 11)
+	_fx_roll_check.toggled.connect(func(v: bool):
+		GameState.fx_camera_roll_lock = v
+		GameState.save_settings()
+	)
+	fx_row.add_child(_fx_roll_check)
+
+	_fx_chrom_check = CheckBox.new()
+	_fx_chrom_check.text = "CHROMATIC ABERRATION"
+	_fx_chrom_check.button_pressed = GameState.fx_chromatic_aberration
+	_fx_chrom_check.add_theme_font_size_override("font_size", 11)
+	_fx_chrom_check.toggled.connect(func(v: bool):
+		GameState.fx_chromatic_aberration = v
+		GameState.save_settings()
+	)
+	fx_row.add_child(_fx_chrom_check)
 
 	var btn_bar := HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
@@ -849,6 +891,12 @@ func _refresh_journal_content() -> void:
 	if _outline_slider and _outline_label:
 		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
 		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
+	if _fx_shake_check:
+		_fx_shake_check.set_pressed_no_signal(GameState.fx_screen_shake)
+	if _fx_roll_check:
+		_fx_roll_check.set_pressed_no_signal(GameState.fx_camera_roll_lock)
+	if _fx_chrom_check:
+		_fx_chrom_check.set_pressed_no_signal(GameState.fx_chromatic_aberration)
 	_refresh_rebind_buttons()
 
 	_refresh_caseboard()

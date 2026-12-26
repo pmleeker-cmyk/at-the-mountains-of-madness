@@ -8,6 +8,8 @@ extends Node
 
 const SANDBOX_DIR := "user://capture_sandbox"
 
+const ELDER_SHOT_DX := -7.0 # metres along from where the Elder Thing spawns, to a clear stretch of wall
+
 var _main: MainGame
 var _out_dir := "user://shots"
 
@@ -114,6 +116,9 @@ func _run() -> void:
 		["puzzle_hydrophone", "ui", "puzzle_u29_hydrophone", 40.0],
 		["rubbing", "ui", "rubbing", 78.0],
 		["hud_workbench", "ui", "workbench", 8.0],
+		["ch1_shoggoth", "shoggoth", 1, 78.0],
+		["ch1_elder", "elder", 1, 0.0],
+		["ch1_elder_flight", "elder", 1, 1.7],
 		["ch1_migo", "creature", 1, "migo"],
 		["ch1_polyp", "creature", 1, "polyp"],
 		["ch2_nightgaunt", "creature", 2, "nightgaunt"],
@@ -160,6 +165,45 @@ func _run() -> void:
 				continue
 			"ui":
 				await _ui_shot(sname, String(s[2]), float(s[3]))
+				continue
+			"shoggoth":
+				# the Shoggoth hunting in the open, a few metres off, not yet coiled
+				_expedition(int(s[2]), float(s[3]))
+				for _i in range(90):
+					GameState.shoggoth_stun = 0.0
+					GameState.shoggoth_windup = 0.0
+					GameState.shoggoth_lunging = 0.0
+					GameState.shoggoth_state = "HUNT"
+					GameState.shoggoth_x = GameState.player_x + 4.2
+					GameState.invuln = 99.0
+					GameState.heat = 100.0
+					GameState.sanity = 100.0
+					await get_tree().process_frame
+				await _snap(sname)
+				continue
+			"elder":
+				# beside the Awakened Elder Thing: standing (height 0) or on the wing (height > 0)
+				_expedition(int(s[2]), -1.0)
+				var et: Dictionary = _main.actors.elder_node
+				var ex: float = float(et["x"]) + ELDER_SHOT_DX
+				GameState.player_x = ex - 3.4
+				GameState.player_dir = 1
+				for c in _main.mythos.creatures:
+					c["state"] = "RETREAT"
+					c["timer"] = 999.0
+				for _i in range(90):
+					GameState.shoggoth_stun = 99.0
+					GameState.shoggoth_x = ex - 30.0
+					GameState.invuln = 99.0
+					GameState.heat = 100.0
+					GameState.sanity = 100.0
+					# lamp off for the standing shot: lamplight alarms it, and an alarmed one opens its wings
+					GameState.lamp_on = float(s[3]) > 0.0
+					et["x"] = ex
+					et["y"] = float(s[3])
+					et["target_y"] = float(s[3])
+					await get_tree().process_frame
+				await _snap(sname)
 				continue
 			"caseboard":
 				_campus("study", float(s[3]))

@@ -38,6 +38,8 @@ func _ready() -> void:
 	GameState.player_x = 12.6
 	modals.chapter_card.hide_chapter_card()
 	rebuild_all()
+	# Run live simulation exclusively on fixed-rate physics ticks for frame-rate independence.
+	set_process(false)
 
 
 func rebuild_all() -> void:
@@ -533,7 +535,15 @@ func _menu_step(event: InputEvent, play_action: String, ui_action: String) -> bo
 	return event.is_action_pressed(play_action)
 
 
+func _physics_process(delta: float) -> void:
+	step_simulation(delta)
+
+
 func _process(delta: float) -> void:
+	step_simulation(delta)
+
+
+func step_simulation(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 
 	if GameState.chapter == 0:
@@ -593,6 +603,7 @@ func _process(delta: float) -> void:
 		var is_study := GameState.chapter == 0
 		var eff_strain := 0.0 if (is_study or not GameState.fx_chromatic_aberration) else (strain if GameState.started else 0.0)
 		GameState.sync_insight_tier()
+		world_builder.sync_dual_state_platforms()
 		if absf(eff_strain - _last_fx_strain) > 0.002:
 			_last_fx_strain = eff_strain
 			smat.set_shader_parameter("sanity_strain", eff_strain)
