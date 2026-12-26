@@ -108,10 +108,14 @@ func _swing_pick() -> void:
 		hit = true
 
 	if hit:
+		AudioEngine.play_sfx("impact_thwack", -4.0, randf_range(0.95, 1.1))
 		GameState.hit_stop = 0.038
 		GameState.shake = maxf(GameState.shake, 0.36)
 		GameState.emit_echo(hit_x, 7.0, 4.8)
 
+
+const FLARE_FLASH_REACH := 6.5
+const FLARE_FLASH_BONUS_STUN := 1.8
 
 func trigger_camera_flash() -> Dictionary:
 	if not GameState.started or GameState.ended or GameState.is_menu_paused():
@@ -147,6 +151,13 @@ func trigger_camera_flash() -> Dictionary:
 		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.2, 2.5, GameState.world_len - 2.5)
 		AudioEngine.play_tekeli_li("swarm", 0.9, dx_shog)
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "FLASH-BLINDED!", Color(0.94, 0.97, 1.0))
+		# Tool synergy: a flashbulb fired beside a burning flare dazzles for far longer
+		for fl in actors.flares:
+			if absf(float(fl["x"]) - GameState.shoggoth_x) < FLARE_FLASH_REACH:
+				GameState.shoggoth_stun += FLARE_FLASH_BONUS_STUN
+				GameState.flare_flash_combos += 1
+				GameState.float_text_requested.emit(GameState.shoggoth_x, 3.0, "FLARE + FLASH: DAZZLED", Color(1.0, 0.82, 0.55))
+				break
 
 	if not actors.elder_node.is_empty():
 		var et := actors.elder_node

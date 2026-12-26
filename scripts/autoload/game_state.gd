@@ -233,6 +233,7 @@ const RUN_SAVE_FIELDS := {
 	# Run statistics
 	"kills": {},
 	"creature_clashes": {},
+	"flare_flash_combos": {},
 	"bulkheads_sealed": {},
 	"mantles_performed": {},
 	"stealth_evades": {},
@@ -411,6 +412,7 @@ var swing_cd: float = 0.0
 var throw_timer: float = 0.0
 var hurt_timer: float = 0.0
 var invuln: float = 0.0
+var flare_flash_combos: int = 0 # times a flashbulb was fired beside a burning flare
 var hit_stop: float = 0.0
 var shake: float = 0.0
 var hit_flash: float = 0.0
@@ -1251,6 +1253,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	catwalk_linger_timer = 0.0
 	elder_clash_cd = 0.0
 	creature_clashes = 0
+	flare_flash_combos = 0
 	escape_active = false
 	escape_mode = ""
 	gate_open_timer = 0.0
@@ -1595,14 +1598,17 @@ const CAMPUS_ROOMS: Dictionary = {
 	"study": {
 		"type": "miskatonic_study", "len": 24.5, "name": "PROFESSOR'S STUDY", "label": "PROFESSOR'S STUDY · MISKATONIC",
 		"door_name": "Professor's Study", "key": "campus_study", "tint": Color(0.24, 0.17, 0.11), "spawn_x": 12.6, "hearth_x": 3.6,
+		"rug_x0": 4.9, "rug_x1": 19.9, "floor": "wood",
 	},
 	"library": {
 		"type": "miskatonic_orne", "len": 27.0, "name": "ORNE MEMORIAL LIBRARY", "label": "ORNE MEMORIAL LIBRARY · MISKATONIC",
 		"door_name": "Orne Memorial Library", "key": "campus_orne", "tint": Color(0.20, 0.17, 0.13), "spawn_x": 22.6, "hearth_x": -40.0,
+		"rug_x0": 5.0, "rug_x1": 22.0, "floor": "flag",
 	},
 	"lounge": {
 		"type": "miskatonic_lounge", "len": 24.0, "name": "FACULTY LOUNGE", "label": "FACULTY LOUNGE · MISKATONIC",
 		"door_name": "Faculty Lounge", "key": "campus_lounge", "tint": Color(0.25, 0.16, 0.10), "spawn_x": 20.4, "hearth_x": 11.0,
+		"rug_x0": 4.5, "rug_x1": 19.5, "floor": "wood",
 	},
 }
 
@@ -1637,6 +1643,15 @@ func apply_campus_preps() -> void:
 		charges += 1
 	if bool(campus_preps.get("arkham_charter", false)):
 		thermite_flares = mini(4, thermite_flares + 1)
+
+
+## What the Professor is walking on at x in the current campus room: the wool runner ("rug"),
+## oak boards or parquet ("wood"), or the library's stone flags ("flag").
+func campus_surface_at(x: float) -> String:
+	var info: Dictionary = CAMPUS_ROOMS.get(campus_room, CAMPUS_ROOMS["study"])
+	if x >= float(info["rug_x0"]) and x <= float(info["rug_x1"]):
+		return "rug"
+	return String(info["floor"])
 
 
 func has_campus_clue(key: String) -> bool:
@@ -2183,6 +2198,8 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	state_changed.emit()
 
 
+const HURT_HIT_STOP := 0.05
+
 func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	if invuln > 0.0 or ended or chapter_transition_timer > 0.0:
 		return
@@ -2193,6 +2210,8 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	hurt_timer = 0.38
 	shake = maxf(shake, 0.75)
 	hit_flash = 0.55
+	hit_stop = maxf(hit_stop, HURT_HIT_STOP) # the frame holds for an instant so the blow reads
+	AudioEngine.play_sfx("impact_thwack", -6.0)
 	heat = maxf(0.0, heat - h_loss * dmg_mul)
 	sanity = maxf(0.0, sanity - s_loss * dmg_mul)
 	AudioEngine.play_sfx("damage")

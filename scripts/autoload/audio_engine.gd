@@ -17,6 +17,35 @@ var _target_cutoff: float = 4800.0
 var _target_wind_db: float = -20.0
 var _target_static_db: float = -80.0
 
+# Sounds placed in the world: a small pool of players, each on its own bus with a stereo panner
+const SPATIAL_VOICES := 6
+var _spatial: Array[AudioStreamPlayer] = []
+var _spatial_pan: Array[AudioEffectPanner] = []
+var _spatial_idx: int = 0
+
+# Chapter 0 room ambience: looping layers that fade and pan with where the Professor stands
+const CAMPUS_LAYERS: Array[String] = ["rain", "fire", "hum", "gramophone"]
+const CAMPUS_FIRE_X := {"study": 3.6, "lounge": 11.0}
+const CAMPUS_RADIO_X := 16.0
+const CAMPUS_CLOCK_X := 8.62
+const CAMPUS_GRAMOPHONE_X := 4.9
+var _campus_players: Dictionary = {}
+var _campus_panners: Dictionary = {}
+var _campus_target_db: Dictionary = {}
+var _campus_target_pan: Dictionary = {}
+var _campus_room: String = ""
+var _campus_listener_x: float = 0.0
+var _gramophone_on: bool = false
+var _tick_timer: float = 0.0
+var _tick_flip: bool = false
+var _pop_timer: float = 1.0
+var _thunder_timer: float = 14.0
+var _creak_timer: float = 6.0
+var _page_timer: float = 9.0
+## How many of each ambient cue have played (read by the headless tests).
+var campus_cue_counts: Dictionary = {}
+var last_spatial_pan: float = 0.0
+
 
 func _ready() -> void:
 	_setup_bus_effects()
@@ -39,10 +68,41 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 
+	for i in range(SPATIAL_VOICES):
+		var pan := _make_panned_bus("Spatial%d" % i)
+		var sp := AudioStreamPlayer.new()
+		sp.bus = "Spatial%d" % i
+		add_child(sp)
+		_spatial.append(sp)
+		_spatial_pan.append(pan)
+	for layer in CAMPUS_LAYERS:
+		var bus_name := "Campus_" + layer
+		_campus_panners[layer] = _make_panned_bus(bus_name)
+		var lp := AudioStreamPlayer.new()
+		lp.bus = bus_name
+		lp.volume_db = -80.0
+		if _sfx_streams.has("amb_" + layer):
+			lp.stream = _sfx_streams["amb_" + layer]
+		add_child(lp)
+		_campus_players[layer] = lp
+		_campus_target_db[layer] = -80.0
+
 	apply_volume_settings()
 
 
+func _make_panned_bus(bus_name: String) -> AudioEffectPanner:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		AudioServer.add_bus()
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, bus_name)
+		AudioServer.set_bus_send(idx, "Master")
+		AudioServer.add_bus_effect(idx, AudioEffectPanner.new())
+	return AudioServer.get_bus_effect(idx, 0) as AudioEffectPanner
+
+
 func _process(delta: float) -> void:
+	_update_campus_ambience(delta)
 	if _lp_filter:
 		_lp_filter.cutoff_hz = lerpf(_lp_filter.cutoff_hz, _target_cutoff, clampf(delta * 5.0, 0.0, 1.0))
 	if _wind_player:
@@ -75,6 +135,29 @@ func apply_volume_settings() -> void:
 
 
 func set_acoustics(in_ruins: bool, is_sea: bool, hidden_full: bool, paused: bool) -> void:
+	if GameState.chapter == 0:
+		# Campus rooms: clear, warm, and not a breath of Antarctic wind
+		_target_cutoff = 950.0 if paused else 7600.0
+		_target_wind_db = -80.0
+		if _reverb:
+			match GameState.campus_room:
+				"library":
+					# vaulted stone: long and bright
+					_reverb.wet = 0.30
+					_reverb.room_size = 0.86
+					_reverb.damping = 0.32
+				"lounge":
+					_reverb.wet = 0.12
+					_reverb.room_size = 0.46
+					_reverb.damping = 0.62
+				_:
+					# books and carpet soak the Study up
+					_reverb.wet = 0.07
+					_reverb.room_size = 0.30
+					_reverb.damping = 0.72
+		return
+	if _reverb:
+		_reverb.damping = 0.55
 	if paused:
 		_target_cutoff = 950.0
 	elif hidden_full:
@@ -114,6 +197,158 @@ func play_sfx(key: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 	p.play()
 
 
+## Plays a sound from a place in the world: dx metres right (+) or left (-) of the listener.
+## It pans across the stereo field and falls away with distance.
+func play_sfx_at(key: String, dx: float, vol_db: float = 0.0, pitch: float = 1.0, reach: float = 24.0) -> void:
+	last_spatial_pan = clampf(dx / 9.0, -1.0, 1.0) * 0.85
+	if GameState.muted or not _sfx_streams.has(key) or _spatial.is_empty():
+		return
+	var p := _spatial[_spatial_idx]
+	_spatial_pan[_spatial_idx].pan = last_spatial_pan
+	_spatial_idx = (_spatial_idx + 1) % _spatial.size()
+	p.stream = _sfx_streams[key]
+	p.volume_db = vol_db - clampf(absf(dx) / maxf(1.0, reach), 0.0, 1.0) * 16.0
+	p.pitch_scale = pitch
+	p.play()
+
+
+## Tells the audio which campus room the Professor is in and where he stands (room "" outside Chapter 0).
+func set_campus_room(room: String, listener_x: float) -> void:
+	if room != _campus_room:
+		_campus_room = room
+		_tick_timer = 0.4
+		_pop_timer = 0.6
+		_thunder_timer = randf_range(9.0, 18.0)
+		_creak_timer = randf_range(4.0, 9.0)
+		_page_timer = randf_range(6.0, 12.0)
+	_campus_listener_x = listener_x
+	_refresh_campus_targets()
+
+
+func get_campus_room() -> String:
+	return _campus_room
+
+
+## Starts or stops the Faculty Lounge gramophone (the record is pressed on first use).
+func set_gramophone(on: bool) -> void:
+	_gramophone_on = on
+	if on and not _sfx_streams.has("amb_gramophone"):
+		_sfx_streams["amb_gramophone"] = _gen_gramophone_record()
+		(_campus_players["gramophone"] as AudioStreamPlayer).stream = _sfx_streams["amb_gramophone"]
+	if on:
+		play_sfx_at("needle_drop", CAMPUS_GRAMOPHONE_X - _campus_listener_x, -10.0)
+	_refresh_campus_targets()
+
+
+func is_gramophone_on() -> bool:
+	return _gramophone_on
+
+
+## Target loudness of one ambience layer in dB (-80 is silent); for the headless tests.
+func get_campus_layer_db(layer: String) -> float:
+	return float(_campus_target_db.get(layer, -80.0))
+
+
+func get_wind_target_db() -> float:
+	return _target_wind_db
+
+
+func has_sfx(key: String) -> bool:
+	return _sfx_streams.has(key)
+
+
+func _cue(key: String) -> void:
+	campus_cue_counts[key] = int(campus_cue_counts.get(key, 0)) + 1
+
+
+func _near(base_db: float, dx: float, reach: float, far_drop: float) -> float:
+	return base_db - clampf(absf(dx) / reach, 0.0, 1.0) * far_drop
+
+
+## Works out how loud each ambience layer should be, and where it sits, for the room and listener.
+func _refresh_campus_targets() -> void:
+	var room := _campus_room if GameState.chapter == 0 else ""
+	var lx := _campus_listener_x
+	var targets := {"rain": -80.0, "fire": -80.0, "hum": -80.0, "gramophone": -80.0}
+	var pans := {"rain": 0.0, "fire": 0.0, "hum": 0.0, "gramophone": 0.0}
+	match room:
+		"study":
+			targets["rain"] = -27.0
+			var fdx := float(CAMPUS_FIRE_X["study"]) - lx
+			targets["fire"] = _near(-15.0, fdx, 16.0, 11.0)
+			pans["fire"] = clampf(fdx / 9.0, -1.0, 1.0) * 0.8
+			var rdx := CAMPUS_RADIO_X - lx
+			targets["hum"] = _near(-25.0, rdx, 9.0, 20.0)
+			pans["hum"] = clampf(rdx / 7.0, -1.0, 1.0) * 0.8
+		"library":
+			# rain on the lancets is the loudest thing in the room
+			targets["rain"] = -21.5
+		"lounge":
+			targets["rain"] = -28.0
+			var ldx := float(CAMPUS_FIRE_X["lounge"]) - lx
+			targets["fire"] = _near(-10.5, ldx, 16.0, 9.0)
+			pans["fire"] = clampf(ldx / 9.0, -1.0, 1.0) * 0.8
+			if _gramophone_on:
+				var gdx := CAMPUS_GRAMOPHONE_X - lx
+				targets["gramophone"] = _near(-11.0, gdx, 18.0, 10.0)
+				pans["gramophone"] = clampf(gdx / 9.0, -1.0, 1.0) * 0.8
+	_campus_target_db = targets
+	_campus_target_pan = pans
+
+
+func _update_campus_ambience(delta: float) -> void:
+	_refresh_campus_targets()
+	var room := _campus_room if GameState.chapter == 0 else ""
+	var lx := _campus_listener_x
+	var targets := _campus_target_db
+	var pans := _campus_target_pan
+	for layer in CAMPUS_LAYERS:
+		if not _campus_players.has(layer):
+			continue
+		var p := _campus_players[layer] as AudioStreamPlayer
+		var want: float = -80.0 if GameState.muted else float(targets[layer])
+		p.volume_db = lerpf(p.volume_db, want, clampf(delta * 3.5, 0.0, 1.0))
+		(_campus_panners[layer] as AudioEffectPanner).pan = lerpf((_campus_panners[layer] as AudioEffectPanner).pan, float(pans[layer]), clampf(delta * 6.0, 0.0, 1.0))
+		if p.stream != null:
+			if want > -70.0 and not p.playing:
+				p.play()
+			elif want <= -70.0 and p.playing and p.volume_db < -68.0:
+				p.stop()
+	if room == "" or GameState.is_menu_paused():
+		return
+
+	# One-shot room cues, placed where their source stands
+	if room == "study":
+		_tick_timer -= delta
+		if _tick_timer <= 0.0:
+			_tick_timer += 1.0
+			_tick_flip = not _tick_flip
+			play_sfx_at("clock_tick" if _tick_flip else "clock_tock", CAMPUS_CLOCK_X - lx, -19.0, 1.0, 20.0)
+			_cue("clock")
+	if CAMPUS_FIRE_X.has(room):
+		_pop_timer -= delta
+		if _pop_timer <= 0.0:
+			_pop_timer = randf_range(0.5, 1.9) if room == "study" else randf_range(0.3, 1.2)
+			play_sfx_at("fire_pop", float(CAMPUS_FIRE_X[room]) - lx + randf_range(-0.4, 0.4), -17.0 if room == "study" else -13.0, randf_range(0.8, 1.3), 18.0)
+			_cue("fire_pop")
+	_thunder_timer -= delta
+	if _thunder_timer <= 0.0:
+		_thunder_timer = randf_range(22.0, 46.0)
+		play_sfx_at("thunder_far", randf_range(-7.0, 7.0), -15.0 if room == "lounge" else -19.0, randf_range(0.85, 1.1), 60.0)
+		_cue("thunder")
+	if room == "library":
+		_creak_timer -= delta
+		if _creak_timer <= 0.0:
+			_creak_timer = randf_range(9.0, 21.0)
+			play_sfx_at("timber_creak", randf_range(-8.0, 8.0), -20.0, randf_range(0.8, 1.2), 40.0)
+			_cue("timber_creak")
+		_page_timer -= delta
+		if _page_timer <= 0.0:
+			_page_timer = randf_range(11.0, 24.0)
+			play_sfx_at("page_turn", randf_range(-9.0, 9.0), -25.0, randf_range(0.9, 1.15), 40.0)
+			_cue("page_turn")
+
+
 func play_footstep(in_ruins: bool, is_sea: bool, sneaking: bool) -> void:
 	var surf := "sea" if is_sea else ("basalt" if in_ruins else "snow")
 	play_surface_footstep(surf, sneaking, in_ruins, is_sea)
@@ -141,6 +376,18 @@ func play_surface_footstep(surface: String, sneaking: bool = false, in_ruins: bo
 			pitch = randf_range(0.90, 1.03)
 		"sea":
 			key = "step_sea"
+		"rug":
+			key = "step_rug"
+			vol = -19.0 if sneaking else -14.5
+			pitch = randf_range(0.92, 1.08)
+		"wood":
+			key = "step_wood"
+			vol = -15.0 if sneaking else -9.5
+			pitch = randf_range(0.90, 1.10)
+		"flag":
+			key = "step_flag"
+			vol = -14.5 if sneaking else -9.0
+			pitch = randf_range(0.94, 1.08)
 		_:
 			key = "step_sea" if is_sea else ("step_stone" if in_ruins else "step_snow")
 	play_sfx(key, vol, pitch)
@@ -173,7 +420,8 @@ func play_tekeli_li(variant: String = "mimic", intensity: float = 1.0, dx: float
 	GameState.piping_origin_x = GameState.player_x + dx
 	var key := "pipe_swarm" if variant == "swarm" else ("pipe_beckon" if variant == "beckon" else "pipe_mimic")
 	var atten := clampf(1.0 - absf(dx) / 42.0, 0.22, 1.0) * intensity
-	play_sfx(key, linear_to_db(maxf(0.05, atten * 0.72)), randf_range(0.97, 1.03))
+	# heard from the side the thing is on
+	play_sfx_at(key, dx, linear_to_db(maxf(0.05, atten * 0.72)), randf_range(0.97, 1.03), 400.0)
 
 
 func _make_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
@@ -273,6 +521,8 @@ func _gen_piping(notes: Array, total_dur: float) -> AudioStreamWAV:
 
 
 func _synthesize_bank() -> void:
+	_synthesize_campus_bank()
+	_synthesize_expedition_extras()
 	# Seamless loops (polar wind + radio static)
 	_sfx_streams["wind_loop"] = _make_wav(_gen_filtered_noise(2.4, 0.045, 0.42, false), true)
 	_sfx_streams["static_loop"] = _make_wav(_gen_filtered_noise(1.6, 0.48, 0.35, false), true)
@@ -429,3 +679,341 @@ func _synthesize_bank() -> void:
 		[0.24, 740.0, 458.0, 1.15, 0.22],
 		[0.32, 415.0, 258.0, 1.15, 0.24],
 	], 1.55)
+
+
+# ----------------------------------------------------------------------------
+# Campus ambience, foley and the newer expedition cues (all synthesized here)
+# ----------------------------------------------------------------------------
+
+## Noise burst with its own attack time and decay curve.
+func _gen_burst(dur: float, alpha: float, amp: float, attack: float = 0.004, decay_pow: float = 2.0) -> PackedFloat32Array:
+	var n := int(dur * SAMPLE_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var att := maxf(1.0, attack * SAMPLE_RATE)
+	for i in range(n):
+		var t := float(i) / float(maxi(1, n - 1))
+		lp = lp + alpha * (randf_range(-1.0, 1.0) - lp)
+		out[i] = lp * minf(1.0, float(i) / att) * pow(1.0 - t, decay_pow) * amp
+	return out
+
+
+## Folds the tail of a buffer into its head so it loops without a click.
+func _loopable(buf: PackedFloat32Array, fade_sec: float = 0.08) -> PackedFloat32Array:
+	var fade := mini(int(fade_sec * SAMPLE_RATE), buf.size() / 3)
+	var n := buf.size() - fade
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in range(n):
+		out[i] = buf[i]
+	for i in range(fade):
+		var t := float(i) / float(fade)
+		out[i] = buf[i] * t + buf[n + i] * (1.0 - t)
+	return out
+
+
+func _blank(dur: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * SAMPLE_RATE))
+	return out
+
+
+func _synthesize_campus_bank() -> void:
+	# Rain on leaded glass: a soft hiss with single drops ticking on the panes
+	var rain := _blank(3.2)
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in range(rain.size()):
+		var w := randf_range(-1.0, 1.0)
+		lp = lp + 0.55 * (w - lp)
+		lp2 = lp2 + 0.08 * (w - lp2)
+		rain[i] = (lp - lp2) * 0.20
+	for d in range(64):
+		_mix_into(rain, _gen_tone(randf_range(0.008, 0.020), randf_range(1900.0, 4200.0), randf_range(1200.0, 2600.0), "sine", randf_range(0.03, 0.10)), randf_range(0.0, 3.1))
+	_sfx_streams["amb_rain"] = _make_wav(_loopable(rain), true)
+
+	# Hearth: a low breathing roar with wood popping over it
+	var fire := _blank(3.8)
+	var flp := 0.0
+	var hiss := 0.0
+	for i in range(fire.size()):
+		var t := float(i) / float(SAMPLE_RATE)
+		var w2 := randf_range(-1.0, 1.0)
+		flp = flp + 0.022 * (w2 - flp)
+		hiss = hiss + 0.32 * (w2 - hiss)
+		fire[i] = flp * (1.55 + 0.45 * sin(t * 2.1) + 0.25 * sin(t * 5.3)) + (hiss - flp) * 0.035
+	for c in range(30):
+		_mix_into(fire, _gen_burst(randf_range(0.006, 0.022), 0.75, randf_range(0.10, 0.34), 0.0005, 2.6), randf_range(0.0, 3.7))
+	_sfx_streams["amb_fire"] = _make_wav(_loopable(fire), true)
+
+	# Tube radio: mains hum and its harmonics under a breath of valve hiss (whole cycles, so it loops cleanly)
+	var hum := _blank(1.0)
+	var hl := 0.0
+	for i in range(hum.size()):
+		var t2 := float(i) / float(SAMPLE_RATE)
+		hl = hl + 0.5 * (randf_range(-1.0, 1.0) - hl)
+		hum[i] = sin(TAU * 60.0 * t2) * 0.20 + sin(TAU * 120.0 * t2) * 0.13 + sin(TAU * 180.0 * t2) * 0.05 + hl * 0.018
+	_sfx_streams["amb_hum"] = _make_wav(hum, true)
+
+	# Longcase clock
+	var tick := _gen_tone(0.030, 2300.0, 1500.0, "tri", 0.30)
+	_mix_into(tick, _gen_burst(0.012, 0.8, 0.22, 0.0003, 3.0))
+	_sfx_streams["clock_tick"] = _make_wav(tick)
+	var tock := _gen_tone(0.036, 1500.0, 950.0, "tri", 0.32)
+	_mix_into(tock, _gen_burst(0.014, 0.6, 0.20, 0.0003, 3.0))
+	_sfx_streams["clock_tock"] = _make_wav(tock)
+
+	var pop := _gen_burst(0.016, 0.8, 0.55, 0.0003, 2.4)
+	_mix_into(pop, _gen_tone(0.05, 170.0, 80.0, "sine", 0.22))
+	_sfx_streams["fire_pop"] = _make_wav(pop)
+
+	# Distant thunder rolling over Arkham
+	var th := _blank(2.8)
+	var tl := 0.0
+	for i in range(th.size()):
+		var u := float(i) / float(th.size())
+		tl = tl + 0.010 * (randf_range(-1.0, 1.0) - tl)
+		var env := minf(1.0, u * 7.0) * pow(1.0 - u, 1.5) * (0.65 + 0.35 * sin(u * 31.0))
+		th[i] = clampf(tl * env * 5.5, -0.9, 0.9)
+	_sfx_streams["thunder_far"] = _make_wav(th)
+
+	# Old timbers settling: a slow stick-slip groan
+	var creak := _blank(0.8)
+	var ph := 0.0
+	var cl := 0.0
+	for i in range(creak.size()):
+		var u2 := float(i) / float(creak.size())
+		ph += TAU * lerpf(92.0, 138.0, u2) / float(SAMPLE_RATE)
+		var slip := 0.35 + 0.65 * maxf(0.0, sin(u2 * TAU * 9.0 + sin(u2 * 40.0)))
+		cl = cl + 0.25 * ((fmod(ph / PI, 2.0) - 1.0) - cl)
+		creak[i] = cl * slip * sin(u2 * PI) * 0.34
+	_sfx_streams["timber_creak"] = _make_wav(creak)
+
+	# Paper and catalogue foley
+	var page := _blank(0.30)
+	var pl := 0.0
+	for i in range(page.size()):
+		var u3 := float(i) / float(page.size())
+		pl = pl + 0.5 * (randf_range(-1.0, 1.0) - pl)
+		page[i] = pl * pow(sin(u3 * PI), 1.6) * (0.75 + 0.25 * sin(u3 * 90.0)) * 0.30
+	_mix_into(page, _gen_burst(0.03, 0.7, 0.16, 0.001, 2.0), 0.24)
+	_sfx_streams["page_turn"] = _make_wav(page)
+
+	var drawer := _blank(0.50)
+	_mix_into(drawer, _gen_burst(0.34, 0.09, 0.42, 0.05, 0.8), 0.0)
+	_mix_into(drawer, _gen_tone(0.07, 230.0, 120.0, "tri", 0.34), 0.33)
+	_mix_into(drawer, _gen_tone(0.035, 1900.0, 1500.0, "tri", 0.14), 0.36)
+	_sfx_streams["card_drawer"] = _make_wav(drawer)
+
+	var latch := _blank(0.16)
+	_mix_into(latch, _gen_tone(0.022, 980.0, 520.0, "square", 0.20), 0.0)
+	_mix_into(latch, _gen_tone(0.030, 720.0, 380.0, "square", 0.22), 0.075)
+	_mix_into(latch, _gen_burst(0.02, 0.6, 0.14, 0.0005, 2.5), 0.075)
+	_sfx_streams["latch"] = _make_wav(latch)
+
+	# Wrought-iron cage gate shaken on its lock
+	var gate := _blank(0.62)
+	for g in range(7):
+		var gf: float = float([1240.0, 1730.0, 2110.0, 860.0][g % 4]) * randf_range(0.97, 1.03)
+		_mix_into(gate, _gen_tone(randf_range(0.07, 0.14), gf, gf * 0.985, "tri", randf_range(0.08, 0.16)), float(g) * 0.055 + randf_range(0.0, 0.03))
+	_mix_into(gate, _gen_tone(0.12, 150.0, 70.0, "tri", 0.36), 0.0)
+	_mix_into(gate, _gen_tone(0.10, 130.0, 64.0, "tri", 0.28), 0.30)
+	_sfx_streams["gate_rattle"] = _make_wav(gate)
+
+	# Door: brass latch, a slow hinge, the leaf settling home
+	var door := _blank(0.95)
+	_mix_into(door, _gen_tone(0.025, 900.0, 480.0, "square", 0.20), 0.0)
+	var dph := 0.0
+	var dl := 0.0
+	var d0 := int(0.08 * SAMPLE_RATE)
+	var dn := int(0.52 * SAMPLE_RATE)
+	for i in range(dn):
+		var u4 := float(i) / float(dn)
+		dph += TAU * (210.0 + 70.0 * u4 + 14.0 * sin(u4 * 55.0)) / float(SAMPLE_RATE)
+		dl = dl + 0.22 * ((fmod(dph / PI, 2.0) - 1.0) - dl)
+		door[d0 + i] = clampf(door[d0 + i] + dl * sin(u4 * PI) * (0.5 + 0.5 * maxf(0.0, sin(u4 * TAU * 13.0))) * 0.20, -0.95, 0.95)
+	_mix_into(door, _gen_tone(0.16, 95.0, 48.0, "sine", 0.42), 0.68)
+	_mix_into(door, _gen_burst(0.05, 0.2, 0.20, 0.001, 2.0), 0.68)
+	_sfx_streams["door_open"] = _make_wav(door)
+
+	# China: cup set on saucer, a spoon against the rim
+	var tea := _blank(0.55)
+	_mix_into(tea, _gen_tone(0.20, 2640.0, 2610.0, "sine", 0.20), 0.0)
+	_mix_into(tea, _gen_tone(0.14, 3960.0, 3930.0, "sine", 0.10), 0.0)
+	_mix_into(tea, _gen_tone(0.22, 3120.0, 3100.0, "sine", 0.16), 0.17)
+	_mix_into(tea, _gen_tone(0.12, 4680.0, 4650.0, "sine", 0.07), 0.17)
+	_mix_into(tea, _gen_tone(0.10, 2380.0, 2370.0, "sine", 0.09), 0.36)
+	_sfx_streams["tea_clink"] = _make_wav(tea)
+
+	# Shortwave: a heterodyne whistle swept through static, with a few stray dots
+	var tune := _blank(0.70)
+	_mix_into(tune, _gen_filtered_noise(0.66, 0.5, 0.13, true), 0.0)
+	_mix_into(tune, _gen_tone(0.55, 2600.0, 520.0, "sine", 0.12), 0.04)
+	for b in range(4):
+		_mix_into(tune, _gen_tone(0.035, 840.0, 840.0, "sine", 0.12), 0.30 + float(b) * 0.075)
+	_sfx_streams["radio_tune"] = _make_wav(tune)
+
+	# Needle set down on shellac
+	var needle := _blank(0.30)
+	_mix_into(needle, _gen_tone(0.05, 160.0, 70.0, "sine", 0.40), 0.0)
+	_mix_into(needle, _gen_burst(0.26, 0.6, 0.16, 0.002, 1.2), 0.02)
+	_sfx_streams["needle_drop"] = _make_wav(needle)
+
+	# Campus footsteps: wool rug, oak boards, library flagstone
+	var rug := _gen_burst(0.09, 0.05, 0.75, 0.004, 2.0)
+	_mix_into(rug, _gen_tone(0.08, 92.0, 58.0, "sine", 0.22))
+	_sfx_streams["step_rug"] = _make_wav(rug)
+	var wood := _gen_tone(0.075, 195.0, 108.0, "tri", 0.34)
+	_mix_into(wood, _gen_burst(0.03, 0.34, 0.26, 0.0005, 2.4))
+	_mix_into(wood, _gen_tone(0.05, 410.0, 300.0, "sine", 0.08), 0.004)
+	_sfx_streams["step_wood"] = _make_wav(wood)
+	var flag := _gen_burst(0.05, 0.55, 0.32, 0.0004, 2.6)
+	_mix_into(flag, _gen_tone(0.06, 330.0, 190.0, "tri", 0.22))
+	_mix_into(flag, _gen_tone(0.09, 760.0, 700.0, "sine", 0.05), 0.01)
+	_sfx_streams["step_flag"] = _make_wav(flag)
+
+
+## A slow original waltz in A minor, as heard through a 1931 acoustic horn:
+## thin, wavering, and crackling. Eight bars, pressed the first time the record is played.
+func _gen_gramophone_record() -> AudioStreamWAV:
+	var beat := 0.50
+	var bars := 8
+	var total := beat * 3.0 * float(bars)
+	var n := int(total * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	# melody: [beat offset, length in beats, frequency]
+	var a4 := 440.0
+	var mel: Array = [
+		[0.0, 2.0, a4], [2.0, 1.0, 523.25],
+		[3.0, 2.0, 659.25], [5.0, 1.0, 587.33],
+		[6.0, 1.0, 523.25], [7.0, 1.0, 493.88], [8.0, 1.0, a4],
+		[9.0, 3.0, 415.30],
+		[12.0, 2.0, 349.23], [14.0, 1.0, a4],
+		[15.0, 2.0, 523.25], [17.0, 1.0, 493.88],
+		[18.0, 1.0, a4], [19.0, 1.0, 415.30], [20.0, 1.0, 493.88],
+		[21.0, 3.0, a4],
+	]
+	# oom-pah-pah: bass note then two soft chords per bar
+	var bass: Array = [110.0, 110.0, 146.83, 164.81, 87.31, 130.81, 164.81, 110.0]
+	var chords: Array = [
+		[261.63, 329.63], [261.63, 329.63], [293.66, 349.23], [246.94, 329.63],
+		[261.63, 349.23], [261.63, 329.63], [246.94, 329.63], [261.63, 329.63],
+	]
+	var voices: Array = []
+	for m in mel:
+		voices.append([float(m[0]) * beat, float(m[1]) * beat * 0.96, float(m[2]), 0.30, true])
+	for b in range(bars):
+		var t0 := float(b) * 3.0 * beat
+		voices.append([t0, beat * 0.9, float(bass[b]) * 2.0, 0.20, false])
+		for k in [1.0, 2.0]:
+			for cf in chords[b]:
+				voices.append([t0 + k * beat, beat * 0.55, float(cf), 0.085, false])
+	for v in voices:
+		var start := int(float(v[0]) * SAMPLE_RATE)
+		var m_n := int(float(v[1]) * SAMPLE_RATE)
+		var f: float = v[2]
+		var amp: float = v[3]
+		var lead: bool = v[4]
+		var ph1 := 0.0
+		var ph2 := 0.0
+		for i in range(m_n):
+			var idx := start + i
+			if idx >= n:
+				break
+			var u := float(i) / float(maxi(1, m_n - 1))
+			var tt := float(idx) / float(SAMPLE_RATE)
+			# wow from an off-centre record, and a little vibrato on the fiddle line
+			var freq := f * (1.0 + 0.004 * sin(tt * TAU * 0.55)) * ((1.0 + 0.006 * sin(tt * TAU * 5.6)) if lead else 1.0)
+			ph1 += TAU * freq / float(SAMPLE_RATE)
+			ph2 += TAU * freq * 2.0 / float(SAMPLE_RATE)
+			var env := minf(1.0, u * (14.0 if lead else 40.0)) * (pow(1.0 - u, 0.6) if lead else pow(1.0 - u, 1.8))
+			buf[idx] += (sin(ph1) * 0.72 + sin(ph2) * 0.22 + sin(ph1 * 3.0) * 0.10) * env * amp
+	# the horn: no bass and no top, then surface hiss and crackle
+	var lo := 0.0
+	var hi := 0.0
+	var hs := 0.0
+	for i in range(n):
+		hi = hi + 0.36 * (buf[i] - hi)
+		lo = lo + 0.045 * (hi - lo)
+		hs = hs + 0.6 * (randf_range(-1.0, 1.0) - hs)
+		var s := (hi - lo) * 1.5 + hs * 0.022
+		if randf() < 0.0011:
+			s += randf_range(-0.35, 0.35)
+		buf[i] = clampf(s, -0.9, 0.9)
+	return _make_wav(_loopable(buf, 0.03), true)
+
+
+func _synthesize_expedition_extras() -> void:
+	# Katabatic gust: wind that arrives, howls and passes
+	var gust := _blank(1.7)
+	var gl := 0.0
+	for i in range(gust.size()):
+		var u := float(i) / float(gust.size())
+		var alpha := 0.02 + 0.10 * sin(u * PI)
+		gl = gl + alpha * (randf_range(-1.0, 1.0) - gl)
+		gust[i] = clampf(gl * pow(sin(u * PI), 1.4) * 1.5, -0.9, 0.9)
+	_sfx_streams["gust_whoosh"] = _make_wav(gust)
+
+	# Ice working under its own weight: a dry crack and a falling squeal
+	var ice := _blank(0.9)
+	_mix_into(ice, _gen_burst(0.05, 0.85, 0.5, 0.0003, 2.2), 0.0)
+	_mix_into(ice, _gen_tone(0.55, 1750.0, 520.0, "tri", 0.13), 0.03)
+	_mix_into(ice, _gen_tone(0.30, 2900.0, 1300.0, "sine", 0.07), 0.05)
+	_mix_into(ice, _gen_burst(0.03, 0.8, 0.3, 0.0003, 2.2), 0.42)
+	_mix_into(ice, _gen_tone(0.4, 96.0, 44.0, "sine", 0.30), 0.02)
+	_sfx_streams["ice_creak"] = _make_wav(ice)
+
+	# Flying Polyp: a whistling that is half wind and half voice
+	var polyp := _blank(1.5)
+	var pph := 0.0
+	var pl := 0.0
+	for i in range(polyp.size()):
+		var u2 := float(i) / float(polyp.size())
+		var f := 1500.0 + 520.0 * sin(u2 * TAU * 1.5) + 180.0 * sin(u2 * TAU * 7.0)
+		pph += TAU * f / float(SAMPLE_RATE)
+		pl = pl + 0.30 * (randf_range(-1.0, 1.0) - pl)
+		polyp[i] = (sin(pph) * 0.22 + pl * 0.16 * (0.5 + 0.5 * sin(u2 * TAU * 3.0))) * sin(u2 * PI)
+	_sfx_streams["polyp_whistle"] = _make_wav(polyp)
+
+	# Brown Jenkin: a quick, thin tittering
+	var titter := _blank(0.62)
+	for j in range(6):
+		var jf := randf_range(2300.0, 3300.0)
+		_mix_into(titter, _gen_tone(0.07, jf, jf * randf_range(1.15, 1.4), "saw", 0.16), float(j) * 0.09 + randf_range(0.0, 0.02))
+	_sfx_streams["jenkin_titter"] = _make_wav(titter)
+	var skitter := _blank(0.36)
+	for k in range(9):
+		_mix_into(skitter, _gen_burst(0.014, 0.7, 0.24, 0.0003, 2.5), float(k) * 0.036 + randf_range(0.0, 0.008))
+	_sfx_streams["jenkin_skitter"] = _make_wav(skitter)
+
+	# Night-Gaunt: two slow leathery wingbeats and nothing else, for they have no voice
+	var wing := _blank(0.95)
+	for wv in range(2):
+		_mix_into(wing, _gen_burst(0.34, 0.035, 1.6, 0.09, 1.3), float(wv) * 0.46)
+		_mix_into(wing, _gen_burst(0.10, 0.28, 0.22, 0.01, 2.0), float(wv) * 0.46 + 0.10)
+	_sfx_streams["nightgaunt_wing"] = _make_wav(wing)
+
+	# Mi-Go: the buzzing imitation of speech, closer and clearer than the radio ghost
+	var migo := _blank(0.9)
+	var mph := 0.0
+	for i in range(migo.size()):
+		var u3 := float(i) / float(migo.size())
+		var mf := 118.0 + 26.0 * sin(u3 * TAU * 4.0) + 60.0 * floorf(u3 * 5.0) / 5.0
+		mph += TAU * mf / float(SAMPLE_RATE)
+		var form := 0.55 + 0.45 * sin(u3 * TAU * 6.5)
+		migo[i] = (fmod(mph / PI, 2.0) - 1.0) * (0.5 + 0.5 * sin(mph * 7.0)) * form * sin(u3 * PI) * 0.26
+	_sfx_streams["migo_drone"] = _make_wav(migo)
+
+	# A blow that lands: short, dry, with weight under it (hit-stop accompanies it)
+	var thwack := _blank(0.16)
+	_mix_into(thwack, _gen_burst(0.05, 0.5, 0.6, 0.0003, 2.2), 0.0)
+	_mix_into(thwack, _gen_tone(0.13, 150.0, 52.0, "sine", 0.55), 0.0)
+	_sfx_streams["impact_thwack"] = _make_wav(thwack)
+
+	# Predator telegraph: a rising two-note warning that sits above the wind
+	var tele := _blank(0.36)
+	_mix_into(tele, _gen_tone(0.16, 540.0, 620.0, "tri", 0.26), 0.0)
+	_mix_into(tele, _gen_tone(0.18, 720.0, 880.0, "tri", 0.28), 0.15)
+	_sfx_streams["telegraph"] = _make_wav(tele)

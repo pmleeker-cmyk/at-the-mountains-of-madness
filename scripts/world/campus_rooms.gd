@@ -401,6 +401,15 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 # Rooms
 # ----------------------------------------------------------------------------
 
+## The wool runner under the walking lane, laid exactly where GameState says footsteps fall on rug.
+static func _runner(root: Node3D, room: String, mat: Material) -> void:
+	var info: Dictionary = GameState.CAMPUS_ROOMS[room]
+	var x0: float = info["rug_x0"]
+	var x1: float = info["rug_x1"]
+	var rug := _flat(root, Vector2(x1 - x0, 2.25), Vector3((x0 + x1) * 0.5, 0.010, 0.05), mat)
+	rug.set_meta("campus_part", "RugRunner")
+
+
 static func build_room(room: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "CampusRoom_" + room
@@ -444,7 +453,7 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 
 	# Carpets: a long runner under the walking lane and two room carpets toward the camera
 	var runner := CampusMaterials.picture("rug_study_runner", CampusTextures.rug("study", Color(0.215, 0.062, 0.058), Color(0.062, 0.078, 0.135), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39)), 0.97)
-	_flat(root, Vector2(15.0, 2.25), Vector3(12.4, 0.010, 0.05), runner).set_meta("campus_part", "RugRunner")
+	_runner(root, "study", runner)
 	var carpet := CampusMaterials.picture("rug_study_carpet", CampusTextures.rug("study_sq", Color(0.062, 0.078, 0.135), Color(0.215, 0.062, 0.058), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39), false), 0.97)
 	_flat(root, Vector2(5.4, 3.8), Vector3(6.2, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 	_flat(root, Vector2(5.4, 3.8), Vector3(18.6, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
@@ -549,7 +558,7 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 
 	# Long green-and-gold runner down the lane, and a carpet under the reading side
 	var runner := CampusMaterials.picture("rug_library_runner", CampusTextures.rug("library", Color(0.055, 0.125, 0.090), Color(0.20, 0.062, 0.056), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40)), 0.97)
-	_flat(root, Vector2(17.0, 2.25), Vector3(13.5, 0.010, 0.05), runner).set_meta("campus_part", "RugRunner")
+	_runner(root, "library", runner)
 	var carpet := CampusMaterials.picture("rug_library_carpet", CampusTextures.rug("library_sq", Color(0.20, 0.062, 0.056), Color(0.055, 0.125, 0.090), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40), false), 0.97)
 	_flat(root, Vector2(5.4, 3.8), Vector3(19.0, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 
@@ -654,7 +663,7 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 
 	# Carpets
 	var runner := CampusMaterials.picture("rug_lounge_runner", CampusTextures.rug("lounge", Color(0.062, 0.082, 0.145), Color(0.235, 0.090, 0.055), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41)), 0.97)
-	_flat(root, Vector2(15.0, 2.25), Vector3(12.0, 0.010, 0.05), runner).set_meta("campus_part", "RugRunner")
+	_runner(root, "lounge", runner)
 	var carpet := CampusMaterials.picture("rug_lounge_carpet", CampusTextures.rug("lounge_sq", Color(0.235, 0.090, 0.055), Color(0.062, 0.082, 0.145), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41), false), 0.97)
 	_flat(root, Vector2(6.0, 4.2), Vector3(x_hearth, 0.010, 3.85), carpet).set_meta("campus_part", "RugCarpet")
 

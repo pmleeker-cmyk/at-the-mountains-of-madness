@@ -14,6 +14,18 @@ var actors: Actors3D:
 var hud: HudUI:
 	get:
 		return game.hud
+
+# Movement feel
+const CAMPUS_WALK_SPEED := 3.9 # an unhurried walk between rooms
+const CAMPUS_STROLL_SPEED := 2.1 # with sneak held: a slow browse along the shelves
+const COYOTE_TIME := 0.13 # seconds a jump still works after stepping off a ledge
+const JUMP_BUFFER_TIME := 0.15 # seconds a jump pressed early is remembered before landing
+const TURN_ACCEL_GROUND := 62.0
+const TURN_ACCEL_AIR := 30.0
+const APEX_HANG_SPEED := 1.6
+const APEX_HANG_GRAVITY := 0.70
+const FALL_GRAVITY := 1.12
+
 var _step_timer: float = 0.0
 var _reach_tip_shown: bool = false # one-time "too high" note, per session
 
@@ -80,7 +92,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 
 		# Coyote time & buffered jump execution
 		if GameState.player_grounded:
-			GameState.coyote_timer = 0.12
+			GameState.coyote_timer = COYOTE_TIME
 		else:
 			GameState.coyote_timer = maxf(0.0, GameState.coyote_timer - dt)
 		if GameState.jump_buffer > 0.0 and not GameState.in_low_tunnel and not GameState.aim_active:
@@ -101,18 +113,30 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		elif GameState.aim_active and GameState.player_grounded:
 			GameState.player_vx = move_toward(GameState.player_vx, 0.0, 34.0 * dt)
 		else:
+			# On campus the Professor strolls; on expedition he runs
+			var campus := GameState.chapter == 0
 			var max_spd := 3.0 if GameState.sneaking else (7.6 if GameState.escape_active else 6.8)
+			if campus:
+				max_spd = CAMPUS_STROLL_SPEED if GameState.sneaking else CAMPUS_WALK_SPEED
 			if GameState.current_surface == "tar":
 				max_spd *= 0.74
 			var target_vx := signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0
+			var reversing := false
 			if absf(move_dir) > 0.12:
 				var desired_dir := 1 if move_dir > 0.0 else -1
-				if GameState.player_grounded and desired_dir * GameState.player_vx < -2.4:
+				reversing = float(desired_dir) * GameState.player_vx < -0.3
+				if not campus and GameState.player_grounded and desired_dir * GameState.player_vx < -2.4:
 					GameState.turn_skid = 0.15
 					_spawn_move_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 2)
 				GameState.player_dir = desired_dir
 			var accel := (36.0 if GameState.player_grounded else 22.0)
 			var decel := ((28.0 if not in_ruins else 38.0) if GameState.player_grounded else 10.0)
+			if campus:
+				accel = 13.0
+				decel = 17.0
+			elif reversing:
+				# Turn-around: plant and push off hard, so a reversal never feels like skating
+				accel = TURN_ACCEL_GROUND if GameState.player_grounded else TURN_ACCEL_AIR
 			var rate := accel if absf(target_vx) > 0.05 else decel
 			GameState.player_vx = move_toward(GameState.player_vx, target_vx, rate * dt)
 
@@ -145,6 +169,12 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		if not GameState.player_grounded or GameState.player_vy > 0.0:
 			var prev_y := GameState.player_y
 			var grav := 10.0 if GameState.dash_timer > 0.0 else 24.5
+			if GameState.dash_timer <= 0.0:
+				if absf(GameState.player_vy) < APEX_HANG_SPEED:
+					# a breath of hang at the top of the jump makes landings easier to place
+					grav *= APEX_HANG_GRAVITY
+				elif GameState.player_vy < 0.0:
+					grav *= FALL_GRAVITY
 			GameState.player_vy -= grav * dt
 			GameState.player_y += GameState.player_vy * dt
 
@@ -217,6 +247,8 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		_step_timer -= dt
 		if _step_timer <= 0.0:
 			_step_timer = 0.56 if GameState.sneaking else clampf(2.0 / maxf(absf(GameState.player_vx), 2.5), 0.24, 0.44)
+			if GameState.chapter == 0:
+				_step_timer = 0.62 if GameState.sneaking else 0.50
 			AudioEngine.play_surface_footstep(GameState.current_surface, GameState.sneaking)
 			if _is_snow_surface(in_ruins):
 				actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
@@ -262,6 +294,8 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 
 
 func detect_surface_material(in_ruins: bool, is_sea: bool) -> String:
+	if GameState.chapter == 0:
+		return GameState.campus_surface_at(GameState.player_x)
 	if GameState.player_grounded and GameState.player_y < 0.25 and actors != null:
 		for tr in actors.shoggoth_trails:
 			if absf(float(tr["x"]) - GameState.player_x) < 0.82:
@@ -483,7 +517,9 @@ func release_aimed_throw() -> bool:
 func trigger_jump() -> bool:
 	if not GameState.started or GameState.ended or GameState.is_menu_paused() or GameState.in_low_tunnel:
 		return false
-	GameState.jump_buffer = 0.14
+	if GameState.chapter == 0:
+		return false # nobody vaults about his own study
+	GameState.jump_buffer = JUMP_BUFFER_TIME
 	return _try_consume_jump()
 
 
@@ -508,6 +544,8 @@ func _try_consume_jump() -> bool:
 
 func trigger_slide() -> bool:
 	if not GameState.started or GameState.ended or GameState.is_menu_paused() or not GameState.player_grounded:
+		return false
+	if GameState.chapter == 0:
 		return false
 	GameState.slide_timer = 0.36
 	GameState.player_vx = float(GameState.player_dir) * maxf(absf(GameState.player_vx) + 2.6, 9.6)

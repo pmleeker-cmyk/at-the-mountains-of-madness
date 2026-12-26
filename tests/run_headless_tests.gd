@@ -1970,6 +1970,149 @@ func _run_regressions(main: MainGame) -> void:
 	_assert(knee_min < -0.12 and is_equal_approx(main.actors.camera.rotation_degrees.z, 0.0), "Professor walk cycle flexes the knees with zero camera tilt in Chapter 0")
 	GameState.player_vx = 0.0
 
+	# R24. Campus sound: room ambience, placed cues, surface footsteps, calm frame
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 12.0
+	main._process(0.05)
+	var new_keys := ["door_open", "card_drawer", "latch", "gate_rattle", "page_turn", "fire_pop", "tea_clink", "radio_tune", "clock_tick", "clock_tock", "thunder_far", "timber_creak", "needle_drop", "step_rug", "step_wood", "step_flag", "amb_rain", "amb_fire", "amb_hum", "impact_thwack", "telegraph", "gust_whoosh", "ice_creak"]
+	var missing_keys := []
+	for k in new_keys:
+		if not AudioEngine.has_sfx(k):
+			missing_keys.append(k)
+	_assert(missing_keys.is_empty(), "Every campus and expedition cue is synthesized in-engine (missing: %s)" % str(missing_keys))
+	_assert(AudioEngine.get_campus_room() == "study" and AudioEngine.get_wind_target_db() <= -79.0, "Study ambience is active and the Antarctic wind is silent in Chapter 0")
+	_assert(AudioEngine.get_campus_layer_db("fire") > -40.0 and AudioEngine.get_campus_layer_db("rain") > -40.0 and AudioEngine.get_campus_layer_db("hum") > -60.0 and AudioEngine.get_campus_layer_db("gramophone") <= -79.0, "Study plays hearth, rain on glass and tube-radio hum, and no gramophone")
+	GameState.player_x = 4.0
+	main._process(0.05)
+	var fire_near := AudioEngine.get_campus_layer_db("fire")
+	var hum_far := AudioEngine.get_campus_layer_db("hum")
+	GameState.player_x = 16.0
+	main._process(0.05)
+	_assert(fire_near > AudioEngine.get_campus_layer_db("fire") + 3.0 and AudioEngine.get_campus_layer_db("hum") > hum_far + 6.0, "Hearth is louder beside the fire and the radio hum louder beside the set")
+	AudioEngine.campus_cue_counts.clear()
+	GameState.player_x = 14.0
+	for _ai in range(70):
+		main._process(0.05)
+		AudioEngine._update_campus_ambience(0.05)
+	_assert(int(AudioEngine.campus_cue_counts.get("clock", 0)) >= 3 and int(AudioEngine.campus_cue_counts.get("fire_pop", 0)) >= 1 and AudioEngine.last_spatial_pan != 0.0, "Longcase clock ticks once a second and the fire pops, each panned from where it stands")
+	GameState.player_x = 3.0
+	_assert(main.player.detect_surface_material(true, false) == "wood", "Bare oak boards by the Study wall sound as wood")
+	GameState.player_x = 12.0
+	_assert(main.player.detect_surface_material(true, false) == "rug", "The wool runner under the lane sounds as rug")
+	var rug_ok := true
+	for rm in GameState.CAMPUS_ROOM_ORDER:
+		GameState._set_campus_room(rm)
+		main.rebuild_all()
+		var rugs := _tagged(_campus_room_node(main, rm), "RugRunner")
+		var info: Dictionary = GameState.CAMPUS_ROOMS[rm]
+		if rugs.size() != 1:
+			rug_ok = false
+			continue
+		var rug_mi := rugs[0] as MeshInstance3D
+		var rb: AABB = rug_mi.global_transform * rug_mi.get_aabb()
+		if absf(rb.position.x - float(info["rug_x0"])) > 0.05 or absf(rb.end.x - float(info["rug_x1"])) > 0.05:
+			rug_ok = false
+	_assert(rug_ok, "In every room the drawn runner covers exactly the stretch that sounds as rug")
+	GameState._set_campus_room("library")
+	main.rebuild_all()
+	GameState.player_x = 2.0
+	main._process(0.05)
+	_assert(main.player.detect_surface_material(true, false) == "flag" and AudioEngine.get_campus_layer_db("fire") <= -79.0 and AudioEngine.get_campus_layer_db("hum") <= -79.0 and AudioEngine.get_campus_layer_db("rain") > -24.0, "Library has stone-flag footsteps, louder rain on the lancets and no hearth or radio")
+	_assert(AudioEngine._reverb.wet >= 0.28 and AudioEngine._reverb.room_size >= 0.8, "Library sounds vaulted: long, wet reverb")
+	AudioEngine.campus_cue_counts.clear()
+	for _ai in range(520):
+		AudioEngine._update_campus_ambience(0.05)
+	_assert(int(AudioEngine.campus_cue_counts.get("timber_creak", 0)) >= 1 and int(AudioEngine.campus_cue_counts.get("page_turn", 0)) >= 1 and int(AudioEngine.campus_cue_counts.get("clock", 0)) == 0, "Library timbers creak and pages turn somewhere in the stacks; no clock ticks there")
+	GameState._set_campus_room("lounge")
+	main.rebuild_all()
+	GameState.player_x = 11.0
+	main._process(0.05)
+	_assert(AudioEngine.get_campus_layer_db("fire") > fire_near and AudioEngine._reverb.wet < 0.2, "Lounge fireplace roars louder than the Study hearth")
+	_assert(AudioEngine.get_campus_layer_db("gramophone") <= -79.0, "Gramophone is silent until it is wound")
+	GameState.campus_gramophone_on = false
+	main.interactions.interact(_campus_hotspot("campus_gramophone"))
+	main._process(0.05)
+	_assert(AudioEngine.is_gramophone_on() and AudioEngine.has_sfx("amb_gramophone") and AudioEngine.get_campus_layer_db("gramophone") > -30.0, "Winding the gramophone presses and plays the crackly waltz")
+	main.interactions.interact(_campus_hotspot("campus_gramophone"))
+	main._process(0.05)
+	_assert((not AudioEngine.is_gramophone_on()) and AudioEngine.get_campus_layer_db("gramophone") <= -79.0, "Lifting the needle stops the record")
+	AudioEngine.campus_cue_counts.clear()
+	for _ai in range(1000):
+		AudioEngine._update_campus_ambience(0.05)
+	_assert(int(AudioEngine.campus_cue_counts.get("thunder", 0)) >= 1, "Distant thunder rolls past the Lounge windows")
+	# Calm frame: nothing freezes or jolts the campus, and the Professor only walks
+	GameState.hit_stop = 0.3
+	GameState.shake = 1.2
+	main._process(0.05)
+	_assert(GameState.hit_stop == 0.0 and GameState.shake == 0.0, "Hit-stop and camera shake are cleared every frame in Chapter 0")
+	GameState.player_grounded = true
+	var jumped: bool = main.player.trigger_jump()
+	var slid: bool = main.player.trigger_slide()
+	_assert((not jumped) and (not slid) and GameState.player_vy == 0.0 and GameState.slide_timer <= 0.0, "The Professor neither jumps nor slides on campus")
+	_assert(PlayerController.CAMPUS_WALK_SPEED < 4.5 and PlayerController.CAMPUS_WALK_SPEED < 6.8 * 0.7, "Campus walk is a relaxed pace, well under the expedition run")
+
+	# R25. Expedition movement feel and combat feedback
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.chapter_transition_timer = 0.0
+	main._process(0.05)
+	_assert(AudioEngine.get_campus_room() == "" and AudioEngine.get_campus_layer_db("fire") <= -79.0 and AudioEngine.get_campus_layer_db("rain") <= -79.0 and AudioEngine.get_wind_target_db() > -40.0, "On expedition the campus ambience is silent and the polar wind returns")
+	GameState.player_x = 30.0
+	GameState.player_y = 0.0
+	GameState.player_grounded = false
+	GameState.coyote_timer = PlayerController.COYOTE_TIME * 0.5
+	GameState.player_vy = -1.0
+	_assert(main.player.trigger_jump() and GameState.player_vy > 8.0, "Coyote time: a jump just after leaving a ledge still fires")
+	GameState.player_y = 0.6
+	GameState.player_vy = -6.0
+	GameState.player_grounded = false
+	GameState.coyote_timer = 0.0
+	var early: bool = main.player.trigger_jump()
+	_assert((not early) and GameState.jump_buffer > 0.1, "Jump buffer: a jump pressed in the air is remembered")
+	var buffered := false
+	for _ji in range(4):
+		main.player.update_movement(0.03, false, false)
+		if GameState.player_vy > 8.0:
+			buffered = true
+			break
+	_assert(buffered, "Jump buffer: the remembered jump fires on landing")
+	GameState.player_y = 0.0
+	GameState.player_vy = 0.0
+	GameState.player_grounded = true
+	GameState.jump_buffer = 0.0
+	_assert(PlayerController.TURN_ACCEL_GROUND > 36.0 * 1.5 and PlayerController.FALL_GRAVITY > 1.0 and PlayerController.APEX_HANG_GRAVITY < 1.0, "Turn-arounds push off harder than a standing start; jumps hang at the apex and fall faster")
+	GameState.invuln = 0.0
+	GameState.hit_stop = 0.0
+	GameState.take_damage(1.0, 1.0, "TEST BLOW")
+	_assert(GameState.hit_stop >= GameState.HURT_HIT_STOP and GameState.shake > 0.5, "On expedition a blow holds the frame for an instant and jolts the camera")
+	GameState.hit_stop = 0.0
+	GameState.invuln = 0.0
+	GameState.heat = 100.0
+	GameState.sanity = 100.0
+	# Flare + flashbulb synergy
+	GameState.flashbulbs = 2
+	GameState.camera_cd = 0.0
+	GameState.player_x = GameState.ruins_start_x + 6.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = GameState.player_x + 4.0
+	GameState.shoggoth_stun = 0.0
+	main.tools.trigger_camera_flash()
+	var plain_stun := GameState.shoggoth_stun
+	GameState.camera_cd = 0.0
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_x = GameState.player_x + 4.0
+	main.actors.spawn_flare(GameState.shoggoth_x + 1.0, 1, 0.0, 0.0, 0.2)
+	main.tools.trigger_camera_flash()
+	_assert(GameState.shoggoth_stun > plain_stun + 1.5 and GameState.flare_flash_combos == 1, "Tool synergy: a flashbulb fired beside a burning flare dazzles the Shoggoth for longer")
+	for fl in main.actors.flares:
+		(fl["node"] as Node3D).queue_free()
+	main.actors.flares.clear()
+	GameState.shoggoth_stun = 0.0
+
 	# R21. Launching the game must never overwrite the player's saved expedition
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()

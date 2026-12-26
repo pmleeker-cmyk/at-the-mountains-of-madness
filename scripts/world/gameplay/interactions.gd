@@ -405,8 +405,7 @@ func interact(h: Dictionary) -> void:
 		"campus_gramophone":
 			GameState.campus_gramophone_on = not GameState.campus_gramophone_on
 			AudioEngine.play_sfx("latch", -4.0)
-			if AudioEngine.has_method("set_gramophone"):
-				AudioEngine.call("set_gramophone", GameState.campus_gramophone_on)
+			AudioEngine.set_gramophone(GameState.campus_gramophone_on)
 			GameState.float_text_requested.emit(float(h["x"]), 2.3, "GRAMOPHONE PLAYING" if GameState.campus_gramophone_on else "GRAMOPHONE STOPPED", Color(0.86, 0.75, 0.54))
 			GameState.state_changed.emit()
 		"campus_portraits":

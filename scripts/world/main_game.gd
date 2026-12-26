@@ -51,7 +51,7 @@ func _reset_timers() -> void:
 func _on_chapter_entered(ch: int) -> void:
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
-	AudioEngine.play_sfx("chapter_chord")
+	AudioEngine.play_sfx("page_turn" if ch == 0 else "chapter_chord")
 	modals.chapter_card.show_chapter_card()
 	if GameState.started and not GameState.ended:
 		var cp_lbl := "Miskatonic Campus" if ch == 0 else ("Chapter IV: Miskatonic Blackout" if ch == 4 else ("Chapter III: The Violet Rim" if ch == 3 else "Chapter II: Subterranean Sea"))
@@ -442,6 +442,12 @@ func _menu_step(event: InputEvent, play_action: String, ui_action: String) -> bo
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 
+	if GameState.chapter == 0:
+		# The campus is calm: nothing ever freezes the frame or jolts the camera there
+		GameState.hit_stop = 0.0
+		GameState.shake = 0.0
+		GameState.hit_flash = 0.0
+
 	if GameState.hit_stop > 0.0:
 		GameState.hit_stop = maxf(0.0, GameState.hit_stop - dt)
 		GameState.shake = maxf(0.0, GameState.shake - dt * 0.8)
@@ -482,6 +488,7 @@ func _process(delta: float) -> void:
 			AudioEngine.play_sfx("mirage_thunder", -8.0)
 
 	world_builder.update_atmosphere(dt, cur_zone)
+	AudioEngine.set_campus_room(GameState.campus_room if GameState.chapter == 0 else "", GameState.player_x)
 
 	if _post_fx_rect and _post_fx_rect.material is ShaderMaterial:
 		var smat := _post_fx_rect.material as ShaderMaterial
