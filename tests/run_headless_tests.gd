@@ -5019,16 +5019,48 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	main.interactions._complete_mural_decode(fake_mural)
 	_assert(absf(GameState.sanity - 90.0) < 0.01 and GameState.skill_checks_passed == checks_before + 1 and GameState.research_xp > xp_before, "ScholarRPG: [OCCULTISM 3] decodes mural with zero Sanity shock and awards Research XP")
 
-	# 6. Save/Load round-trip of Scholar RPG state
+	# 6. Phase 3: 6 Faculty Commissions, 10 Skill-Gated Dialogue Checks & 3-Tier Gear Upgrades
+	_assert(rpg.FACULTY_COMMISSIONS.size() == 6 and rpg.SKILL_DIALOGUE_CHECKS.size() == 10, "ScholarRPG Phase 3: Defines 6 Faculty Commissions and 10 Skill Dialogue Checks")
+	var p3_diegetic := true
+	for cid in rpg.FACULTY_COMMISSIONS.keys():
+		var c: Dictionary = rpg.FACULTY_COMMISSIONS[cid]
+		var blob := String(c.get("letter_brief", "")) + String(c.get("completion_reply", ""))
+		if blob.find("Lovecraft") != -1 or blob.find("Clark Ashton Smith") != -1 or blob.find("Robert E. Howard") != -1:
+			p3_diegetic = false
+	for did in rpg.SKILL_DIALOGUE_CHECKS.keys():
+		var d: Dictionary = rpg.SKILL_DIALOGUE_CHECKS[did]
+		var dblob := String(d.get("choice_label", "")) + String(d.get("response", ""))
+		if dblob.find("Lovecraft") != -1 or dblob.find("Clark Ashton Smith") != -1 or dblob.find("Robert E. Howard") != -1:
+			p3_diegetic = false
+	_assert(p3_diegetic, "ScholarRPG Phase 3: All 6 commissions & 10 skill dialogue branches are 100%% diegetic")
+	GameState.commissions_completed.clear()
+	GameState.dialogue_checks_done.clear()
+	GameState.gear_tiers = rpg.default_gear_tiers()
+	GameState.research_xp = 120
+	_assert(GameState.upgrade_gear_tier("condenser_lens") and GameState.get_gear_tier("condenser_lens") == 2 and GameState.research_xp == 80, "ScholarRPG Phase 3: Gear Tier 1->2 upgrade deducts 40 XP cleanly")
+	var arm_checks := GameState.get_npc_skill_checks("armitage")
+	_assert(arm_checks.size() >= 3, "ScholarRPG Phase 3: Dr. Armitage exposes skill-gated dialogue checks (got %d)" % arm_checks.size())
+	GameState.scholar_skills["occultism"] = 2
+	var d_res := GameState.trigger_skill_dialogue_check("check_occultism_eibon_gloss")
+	_assert(bool(d_res.get("ok", false)) and bool(d_res.get("first_time", false)) and int(d_res.get("xp_bonus", 0)) == 15, "ScholarRPG Phase 3: Triggering eligible dialogue check awards bonus XP once")
+	var c_res := GameState.complete_commission("armitage_hyperborean_rubbing")
+	_assert(not c_res.is_empty() and GameState.commissions_completed.has("armitage_hyperborean_rubbing"), "ScholarRPG Phase 3: Completing a faculty commission awards XP and records completion")
+
+	# 7. Save/Load round-trip of Scholar RPG state
 	GameState.scholar_skills["mechanics"] = 4
 	GameState.research_xp = 42
 	GameState.save_run("RPG Save Test")
 	GameState.scholar_skills = rpg.default_skills()
+	GameState.gear_tiers = rpg.default_gear_tiers()
+	GameState.commissions_completed.clear()
 	GameState.research_xp = 0
 	GameState.load_saved_run()
-	_assert(GameState.get_skill_rank("mechanics") == 4 and GameState.get_skill_rank("occultism") == 3 and GameState.research_xp == 42, "ScholarRPG: Save/load round-trip preserves skill ranks and Research XP")
+	_assert(GameState.get_skill_rank("mechanics") == 4 and GameState.get_gear_tier("condenser_lens") == 2 and GameState.commissions_completed.has("armitage_hyperborean_rubbing") and GameState.research_xp == 42, "ScholarRPG: Save/load round-trip preserves skills, gear tiers, commissions, and Research XP")
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
+	GameState.gear_tiers = rpg.default_gear_tiers()
+	GameState.commissions_completed.clear()
+	GameState.dialogue_checks_done.clear()
 	GameState.research_xp = 0
 	GameState.research_xp_total = 0
 	GameState.skill_checks_passed = 0

@@ -264,6 +264,9 @@ const RUN_SAVE_FIELDS := {
 	"research_xp": {"min": 0},
 	"research_xp_total": {"min": 0},
 	"skill_checks_passed": {"min": 0},
+	"commissions_completed": {},
+	"dialogue_checks_done": {},
+	"gear_tiers": {},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -3261,6 +3264,90 @@ var scholar_skills: Dictionary = ScholarRPGScript.default_skills()
 var research_xp: int = 0
 var research_xp_total: int = 0
 var skill_checks_passed: int = 0
+var commissions_completed: Dictionary = {}
+var dialogue_checks_done: Dictionary = {}
+var gear_tiers: Dictionary = ScholarRPGScript.default_gear_tiers()
+
+
+func get_gear_tier(gear_key: String) -> int:
+	return clampi(int(gear_tiers.get(gear_key, 1)), 1, ScholarRPGScript.GEAR_TIER_MAX)
+
+
+func upgrade_gear_tier(gear_key: String) -> bool:
+	if not ScholarRPGScript.GEAR_UPGRADES.has(gear_key):
+		return false
+	var cur := get_gear_tier(gear_key)
+	var cost := ScholarRPGScript.gear_upgrade_cost(cur)
+	if cost < 0 or research_xp < cost:
+		return false
+	research_xp -= cost
+	var nxt := cur + 1
+	gear_tiers[gear_key] = nxt
+	if gear_key == "ice_pick_temper":
+		pick_tempered = true
+	elif gear_key == "silver_plate_stock":
+		flashbulbs = mini(8, flashbulbs + 2)
+	var gname := String(ScholarRPGScript.GEAR_UPGRADES[gear_key]["name"])
+	toast_requested.emit("%s UPGRADED TO TIER %d / %d" % [gname, nxt, ScholarRPGScript.GEAR_TIER_MAX], 3.0)
+	state_changed.emit()
+	return true
+
+
+func is_commission_ready(comm_id: String) -> bool:
+	if commissions_completed.has(comm_id):
+		return false
+	var c: Dictionary = ScholarRPGScript.FACULTY_COMMISSIONS.get(comm_id, {})
+	if c.is_empty():
+		return false
+	if c.has("req_plate"):
+		var pid := String(c["req_plate"])
+		if photos_taken.has(pid):
+			return true
+		var arch := load_archive()
+		for p in arch.get("plates", []):
+			if typeof(p) == TYPE_DICTIONARY and String(p.get("id", "")) == pid:
+				return true
+		return false
+	if c.has("req_flag"):
+		return bool(get(String(c["req_flag"])))
+	return false
+
+
+func complete_commission(comm_id: String) -> Dictionary:
+	if commissions_completed.has(comm_id):
+		return {}
+	var c: Dictionary = ScholarRPGScript.FACULTY_COMMISSIONS.get(comm_id, {})
+	if c.is_empty():
+		return {}
+	commissions_completed[comm_id] = true
+	var xp := int(c.get("xp_reward", 40))
+	award_research_xp(xp, "Commission: %s" % String(c.get("title", comm_id)))
+	return c
+
+
+func get_npc_skill_checks(npc_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for cid in ScholarRPGScript.SKILL_DIALOGUE_CHECKS.keys():
+		var chk: Dictionary = ScholarRPGScript.SKILL_DIALOGUE_CHECKS[cid]
+		if String(chk.get("npc", "")) == npc_id:
+			out.append(chk)
+	return out
+
+
+func trigger_skill_dialogue_check(check_id: String) -> Dictionary:
+	var chk: Dictionary = ScholarRPGScript.SKILL_DIALOGUE_CHECKS.get(check_id, {})
+	if chk.is_empty():
+		return {"ok": false, "reason": "unknown"}
+	var sk := String(chk.get("skill", ""))
+	var req := int(chk.get("min_rank", 2))
+	if not passes_skill_check(sk, req):
+		return {"ok": false, "reason": "rank_too_low", "required": req, "skill": sk}
+	var first_time := not dialogue_checks_done.has(check_id)
+	if first_time:
+		dialogue_checks_done[check_id] = true
+		skill_checks_passed += 1
+		award_research_xp(int(chk.get("xp_bonus", 15)), "Faculty Discourse")
+	return {"ok": true, "first_time": first_time, "response": String(chk.get("response", "")), "xp_bonus": int(chk.get("xp_bonus", 15)) if first_time else 0}
 
 
 func get_skill_rank(skill_key: String) -> int:
