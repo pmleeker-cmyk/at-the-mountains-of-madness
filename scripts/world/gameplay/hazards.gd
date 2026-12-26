@@ -303,7 +303,8 @@ func _update_charges_and_flares(dt: float) -> void:
 func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
 	if GameState.chapter == 0:
 		return
-	if (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
+	var is_tendril_ch := GameState.chapter in [1, 2, 3, 4]
+	if is_tendril_ch and (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
 		_next_tendril -= dt
 		if _next_tendril <= 0.0 and actors.tendrils.size() < (4 if GameState.escape_active else 3):
 			_next_tendril = randf_range(2.2, 4.0) if GameState.escape_active else (randf_range(4.8, 8.8) if in_ruins else randf_range(7.5, 12.5))
@@ -327,7 +328,8 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 				actors.tendrils.remove_at(i)
 
 	var is_rim := String(cur_zone.get("type", "")) == "rim"
-	if (in_ruins and not is_sea and not is_rim) or GameState.escape_active:
+	var is_glacial_ch := GameState.chapter in [1, 2, 3, 7]
+	if is_glacial_ch and ((in_ruins and not is_sea and not is_rim) or GameState.escape_active):
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var ic_mul: float = float(arch.get("icicle_mul", 1.0))
 		_next_icicle -= dt
