@@ -12,6 +12,7 @@ signal campus_room_entered(room: String)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 signal insight_tier_changed(new_tier: int, old_tier: int)
+signal scholar_skill_upgraded(skill_key: String, new_rank: int)
 
 const VERSION := "4.0.0"
 const ZONE_LEN := 16.0
@@ -258,6 +259,11 @@ const RUN_SAVE_FIELDS := {
 	"escape_mode": {},
 	"gate_open_timer": {"min": 0.0},
 	"gate_opened": {},
+	# v5.0 Scholar RPG progression
+	"scholar_skills": {},
+	"research_xp": {"min": 0},
+	"research_xp_total": {"min": 0},
+	"skill_checks_passed": {"min": 0},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -3080,6 +3086,7 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 		eff_amount *= 0.65
 	if equipped_outfit == "carpathian_cloak":
 		eff_amount *= 0.90
+	eff_amount *= ScholarRPGScript.stealth_echo_mul(get_skill_rank("stealth"))
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
@@ -3101,14 +3108,15 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	var dmg_mul: float = get_difficulty()["damage_mul"]
 	if assay_shield:
 		dmg_mul *= 0.80
-	invuln = 0.95
+	var comp_rank := get_skill_rank("composure")
+	invuln = 0.95 + ScholarRPGScript.composure_grace_bonus(comp_rank)
 	hurt_timer = 0.38
 	shake = maxf(shake, 0.75)
 	hit_flash = 0.55
 	hit_stop = maxf(hit_stop, HURT_HIT_STOP) # the frame holds for an instant so the blow reads
 	AudioEngine.play_sfx("impact_thwack", -6.0)
 	heat = maxf(0.0, heat - h_loss * dmg_mul)
-	sanity = maxf(0.0, sanity - s_loss * dmg_mul)
+	sanity = maxf(0.0, sanity - s_loss * dmg_mul * ScholarRPGScript.composure_sanity_mul(comp_rank))
 	AudioEngine.play_sfx("damage")
 	float_text_requested.emit(player_x, player_y + 2.2, msg, Color(0.95, 0.41, 0.33))
 	if HAZARD_TIPS.has(msg) and not hazard_tips_seen.has(HAZARD_TIPS[msg]):
@@ -3247,6 +3255,56 @@ func start_climax(mode: String) -> void:
 
 
 const ArkhamAdvertiserScript := preload("res://scripts/data/arkham_advertiser.gd")
+const ScholarRPGScript := preload("res://scripts/data/scholar_rpg.gd")
+
+var scholar_skills: Dictionary = ScholarRPGScript.default_skills()
+var research_xp: int = 0
+var research_xp_total: int = 0
+var skill_checks_passed: int = 0
+
+
+func get_skill_rank(skill_key: String) -> int:
+	return ScholarRPGScript.clamp_rank(int(scholar_skills.get(skill_key, ScholarRPGScript.RANK_MIN)))
+
+
+func passes_skill_check(skill_key: String, required_rank: int) -> bool:
+	return get_skill_rank(skill_key) >= required_rank
+
+
+func award_research_xp(amount: int, reason: String = "") -> int:
+	if amount <= 0:
+		return 0
+	research_xp += amount
+	research_xp_total += amount
+	if reason != "":
+		toast_requested.emit("+%d RESEARCH XP · %s (Total: %d XP)" % [amount, reason, research_xp], 2.6)
+	state_changed.emit()
+	return amount
+
+
+func upgrade_scholar_skill(skill_key: String) -> bool:
+	if not ScholarRPGScript.SKILLS.has(skill_key):
+		return false
+	var cur := get_skill_rank(skill_key)
+	var cost := ScholarRPGScript.upgrade_cost(cur)
+	if cost < 0 or research_xp < cost:
+		return false
+	research_xp -= cost
+	var nxt := cur + 1
+	scholar_skills[skill_key] = nxt
+	scholar_skill_upgraded.emit(skill_key, nxt)
+	var sname := String(ScholarRPGScript.SKILLS[skill_key]["name"])
+	toast_requested.emit("%s RAISED TO RANK %d / %d" % [sname, nxt, ScholarRPGScript.RANK_MAX], 3.0)
+	state_changed.emit()
+	return true
+
+
+func get_scholar_summary() -> String:
+	var parts: Array[String] = []
+	for k in ScholarRPGScript.SKILL_ORDER:
+		var abbr := String(ScholarRPGScript.SKILLS[k]["name"]).substr(0, 3)
+		parts.append("%s %d" % [abbr, get_skill_rank(k)])
+	return "XP %d · %s" % [research_xp, " · ".join(parts)]
 
 
 func get_catwalk_field_note(ch: int, idx: int) -> Dictionary:

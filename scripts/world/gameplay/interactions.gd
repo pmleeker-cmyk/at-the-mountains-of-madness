@@ -636,6 +636,11 @@ func interact(h: Dictionary) -> void:
 			elif hid == "crate_anom" or hid == "crate_sea":
 				GameState.charges += 1
 				bonus = "+1 FLARE · +1 CHARGE [C]"
+			if GameState.passes_skill_check("mechanics", 3):
+				GameState.flashbulbs = mini(8, GameState.flashbulbs + 1)
+				GameState.skill_checks_passed += 1
+				GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK)
+				bonus += " · [MECH 3] +1 FLASH"
 			AudioEngine.play_sfx("brass")
 			GameState.float_text_requested.emit(float(h["x"]), 2.1, bonus, Color(0.95, 0.41, 0.33))
 			world_builder.refresh_prop_visuals()
@@ -794,29 +799,44 @@ func _complete_mural_decode(h: Dictionary) -> void:
 	var glyph: String = String(h["glyph"])
 	GameState.murals_decoded[hid] = true
 	GameState.known_glyphs[m_idx] = glyph
-	GameState.insight = minf(100.0, GameState.insight + 28.0)
-	GameState.sanity = maxf(0.0, GameState.sanity - 10.0)
+	var occ_rank := GameState.get_skill_rank("occultism")
+	var occ_ins_mul := GameState.ScholarRPGScript.occultism_insight_mul(occ_rank)
+	GameState.insight = minf(100.0, GameState.insight + 28.0 * occ_ins_mul)
+	var shock := 10.0 * GameState.ScholarRPGScript.occultism_shock_mul(occ_rank)
+	var check_tag := ""
+	if GameState.passes_skill_check("occultism", 3):
+		shock = 0.0
+		GameState.skill_checks_passed += 1
+		GameState.award_research_xp(GameState.ScholarRPGScript.XP_MURAL_DECODE + GameState.ScholarRPGScript.XP_SKILL_CHECK, "Mural Decoded [OCC 3]")
+		check_tag = " · [OCCULTISM 3: ZERO SHOCK]"
+	else:
+		GameState.award_research_xp(GameState.ScholarRPGScript.XP_MURAL_DECODE, "Mural Decoded")
+	GameState.sanity = maxf(0.0, GameState.sanity - shock)
 	AudioEngine.play_sfx("hit")
 	GameState.emit_echo(float(h["x"]), 18.0, 8.0)
 	GameState.shake = 0.4
-	GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAL %s: %s" % [rom, glyph], Color(0.61, 0.90, 0.93))
+	GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAL %s: %s%s" % [rom, glyph, check_tag], Color(0.61, 0.90, 0.93))
 	GameState.add_journal_note(hid, "mural", String(h["label"]), "Seal %s: %s" % [rom, glyph], String(lore["text"]))
 	GameState.save_run("Mural %s (%s)" % [rom, glyph])
 	world_builder.refresh_prop_visuals()
 	hud.refresh()
-	modals.dialog.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s · Saved" % [GameState.murals_decoded.size(), rom, glyph], [])
+	modals.dialog.open_log(String(h["label"]), "%s\n\nCarved beneath the relief is Star Seal %s: [ %s ]" % [lore["text"], rom, glyph], "Mural %d/3 · Seal %s: %s · Saved%s" % [GameState.murals_decoded.size(), rom, glyph, check_tag], [])
 
 
 func _on_catalog_specimen(wx: float) -> void:
+	var occ_rank := GameState.get_skill_rank("occultism")
+	var ins_gain := 25.0 * GameState.ScholarRPGScript.occultism_insight_mul(occ_rank)
+	var shock := 8.0 * GameState.ScholarRPGScript.occultism_shock_mul(occ_rank)
 	GameState.has_specimen_notes = true
-	GameState.insight = minf(100.0, GameState.insight + 25.0)
-	GameState.sanity = maxf(0.0, GameState.sanity - 8.0)
+	GameState.insight = minf(100.0, GameState.insight + ins_gain)
+	GameState.sanity = maxf(0.0, GameState.sanity - shock)
+	GameState.award_research_xp(GameState.ScholarRPGScript.XP_MURAL_DECODE, "Specimen Cataloged")
 	AudioEngine.play_sfx("elder")
-	GameState.add_journal_note("specimen_notes", "mural", "ELDER THING ANATOMY", "+25 Insight", "Five-fold radial symmetry—tough leathery barrel torso, prismatic cilia, and star-headed sensory stalks. Its nervous geometry mirrors the five-pointed gate.")
+	GameState.add_journal_note("specimen_notes", "mural", "ELDER THING ANATOMY", "+%d Insight" % roundi(ins_gain), "Five-fold radial symmetry—tough leathery barrel torso, prismatic cilia, and star-headed sensory stalks. Its nervous geometry mirrors the five-pointed gate.")
 	world_builder.refresh_prop_visuals()
 	hud.refresh()
 	modals.dialog.close_log()
-	GameState.float_text_requested.emit(wx, 2.2, "+25 INS", Color(0.87, 0.89, 0.87))
+	GameState.float_text_requested.emit(wx, 2.2, "+%d INS · +%d XP" % [roundi(ins_gain), GameState.ScholarRPGScript.XP_MURAL_DECODE], Color(0.87, 0.89, 0.87))
 
 
 func _open_beacon_decision() -> void:

@@ -47,6 +47,7 @@ func _swing_pick() -> void:
 					break
 			if thermal_soft:
 				wall_dmg *= 2.5
+			wall_dmg *= GameState.ScholarRPGScript.mechanics_pick_mul(GameState.get_skill_rank("mechanics"))
 			w["hp"] = float(w["hp"]) - wall_dmg
 			hit = true
 			AudioEngine.play_sfx("hit")
@@ -213,9 +214,11 @@ func trigger_camera_flash() -> Dictionary:
 		var p_gain := float(subj["insight"])
 		new_plate = GameState.record_photo_plate(plate_id, p_title, p_motif, p_caption)
 		if new_plate:
-			GameState.insight = minf(100.0, GameState.insight + p_gain)
-			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.45, "PLATE EXPOSED! +%d INS" % roundi(p_gain), Color(0.94, 0.97, 1.0))
-			GameState.toast_requested.emit("EXPOSED PLATE: %s (+%d Insight — view in Journal [TAB])" % [p_title, roundi(p_gain)], 3.4)
+			var eff_gain := p_gain * GameState.ScholarRPGScript.occultism_insight_mul(GameState.get_skill_rank("occultism"))
+			GameState.insight = minf(100.0, GameState.insight + eff_gain)
+			GameState.award_research_xp(GameState.ScholarRPGScript.XP_NEW_PLATE, "Plate Exposed")
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.45, "PLATE EXPOSED! +%d INS · +%d XP" % [roundi(eff_gain), GameState.ScholarRPGScript.XP_NEW_PLATE], Color(0.94, 0.97, 1.0))
+			GameState.toast_requested.emit("EXPOSED PLATE: %s (+%d Insight, +%d XP — view in Journal [TAB])" % [p_title, roundi(eff_gain), GameState.ScholarRPGScript.XP_NEW_PLATE], 3.4)
 		else:
 			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.35, "PLATE ON FILE", Color(0.75, 0.84, 0.90))
 
