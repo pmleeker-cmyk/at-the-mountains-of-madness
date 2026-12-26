@@ -751,6 +751,7 @@ func _run_all() -> void:
 	_run_depth1_setpieces_and_alt_endings_tests(main)
 
 	await _run_expedition_atmosphere_tests(main)
+	await _run_town_scenery_tests(main)
 
 	_run_professor_realism_tests(main)
 
@@ -4211,3 +4212,123 @@ func _run_expedition_atmosphere_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 	await get_tree().process_frame
 	_assert(wb.expedition_air == null, "Returning to the campus removes the expedition atmosphere")
+
+
+## Largest z (nearest the camera) reached by any mesh under a node.
+func _front_z(node: Node, best: float = -1000.0) -> float:
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var box: AABB = mi.global_transform * mi.get_aabb()
+		best = maxf(best, box.end.z)
+	for c in node.get_children():
+		best = _front_z(c, best)
+	return best
+
+
+func _town_parts(bay: Node, part: String) -> int:
+	var n := 0
+	for c in bay.get_children():
+		if String(c.get_meta("town_part", "")) == part:
+			n += 1
+	return n
+
+
+## Chapters V and VI stand in their own New England scenery, not on the Antarctic ice.
+func _check_town_chapter(main: MainGame, chapter: int, expected: Dictionary) -> void:
+	var wb: WorldBuilder3D = main.world_builder
+	var bays: Dictionary = {}
+	var strangers: Array[String] = []
+	for c in wb._zone_root.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		if c.has_meta("town_zone"):
+			bays[String(c.get_meta("town_zone"))] = c
+		elif not (c is MeshInstance3D or c is Light3D):
+			strangers.append(String(c.name))
+	_assert(bays.size() == GameState.zones.size() and strangers.is_empty(), "Chapter %d: every zone has its own town scenery and no glacier or ruin scene is left (%d bays, strangers %s)" % [chapter, bays.size(), str(strangers)])
+	for z in GameState.zones:
+		var ztype: String = z["type"]
+		if not bays.has(ztype):
+			_assert(false, "Chapter %d: zone %s has town scenery" % [chapter, ztype])
+			continue
+		var bay: Node3D = bays[ztype]
+		var cx: float = float(z["x0"]) + GameState.ZONE_LEN * 0.5
+		_assert(absf(bay.position.x - cx) < 0.01 and _town_parts(bay, "Ground") == 1, "%s: scenery is centred on its zone and has one ground" % ztype)
+		var models: Array[String] = []
+		var nearest := -1000.0
+		for c in bay.get_children():
+			if c.has_meta("town_model"):
+				models.append(String(c.get_meta("town_model")))
+				nearest = maxf(nearest, _front_z(c))
+		var want: Array = expected[ztype]
+		var missing: Array[String] = []
+		for m in want:
+			if not models.has(String(m)):
+				missing.append(String(m))
+		_assert(missing.is_empty(), "%s: shows its own kit models (missing %s)" % [ztype, str(missing)])
+		_assert(nearest <= TownBuilder.PROP_FRONT_Z + 0.01, "%s: every kit model stands behind the walking lane (nearest z %.2f)" % [ztype, nearest])
+		var indoor: bool = bool(z["indoor"])
+		_assert((_town_parts(bay, "Backdrop") == 1) != indoor, "%s: outdoor zones have a painted distance, indoor zones a wall" % ztype)
+		_assert(TownBuilder.weather_for(chapter, indoor) == ("" if indoor else ("rain" if chapter == 5 else "leaves")), "%s: rain on the coast, leaves inland, nothing under a roof" % ztype)
+		if not indoor:
+			var img := TownBuilder.backdrop(ztype).get_image()
+			var top: Color = img.get_pixel(img.get_width() / 2, 2)
+			var low: Color = img.get_pixel(img.get_width() / 2, img.get_height() - 3)
+			var edge_l: Color = img.get_pixel(0, img.get_height() / 3)
+			var edge_r: Color = img.get_pixel(img.get_width() - 1, img.get_height() / 3)
+			_assert(top != low and edge_l.is_equal_approx(edge_r), "%s: the backdrop is a real picture whose edges match so zones join without a seam" % ztype)
+			var warm: bool = top.r > top.b or img.get_pixel(img.get_width() / 2, img.get_height() / 2).r > img.get_pixel(img.get_width() / 2, img.get_height() / 2).b
+			_assert(warm == (chapter == 6), "%s: sea-green dusk over Innsmouth, a red autumn dusk over Dunwich" % ztype)
+	# standing in an outdoor zone: no snow, and the sky moves to the town's own colour
+	for z in GameState.zones:
+		var ztype: String = z["type"]
+		GameState.player_x = float(z["x0"]) + 8.0
+		for _i in range(40):
+			wb.update_atmosphere(0.1, z)
+		var mood: Dictionary = TownBuilder.mood(ztype)
+		var bg: Color = wb._world_env.environment.background_color
+		var want_bg: Color = mood["bg"]
+		_assert(absf(bg.r - want_bg.r) < 0.01 and absf(bg.b - want_bg.b) < 0.01, "%s: the sky settles on the town's own colour, not the polar blue" % ztype)
+		_assert(wb._snow_particles.visible != bool(z["indoor"]), "%s: weather falls outdoors only" % ztype)
+		var flake := ((wb._snow_particles.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color
+		if not bool(z["indoor"]):
+			_assert((flake.r > flake.b + 0.3) == (chapter == 6), "%s: what falls is grey rain in Innsmouth and russet leaves in Dunwich, never white snow" % ztype)
+
+
+func _run_town_scenery_tests(main: MainGame) -> void:
+	_assert(not TownBuilder.handles("glacier") and not TownBuilder.handles("miskatonic_study") and TownBuilder.weather_for(1, false) == "", "Town scenery leaves the Antarctic and campus zones alone")
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(3):
+		await get_tree().process_frame
+	_check_town_chapter(main, 5, {
+		"innsmouth_square": ["prop_innsmouth_gambrel_facade"],
+		"innsmouth_gilman": ["prop_innsmouth_gilman_door"],
+		"innsmouth_wharf": ["prop_innsmouth_wharf_pilings", "prop_innsmouth_tide_surge"],
+		"innsmouth_reef": ["prop_innsmouth_reef_beacon", "prop_innsmouth_tide_surge"],
+	})
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(3):
+		await get_tree().process_frame
+	_check_town_chapter(main, 6, {
+		"dunwich_store": ["prop_dunwich_elm", "prop_dunwich_stone_wall", "prop_dunwich_stone_wall_gap"],
+		"dunwich_farm": ["prop_dunwich_whateley_porch"],
+		"dunwich_glen": ["prop_dunwich_elm", "prop_dunwich_stone_wall_gap", "prop_dunwich_monolith"],
+		"dunwich_altar": ["prop_dunwich_altar_ring", "prop_dunwich_monolith"],
+	})
+	# back on the ice the old scenery returns
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(3):
+		await get_tree().process_frame
+	var town_left := 0
+	for c in main.world_builder._zone_root.get_children():
+		if c.has_meta("town_zone") and not c.is_queued_for_deletion():
+			town_left += 1
+	_assert(GameState.chapter == 1 and town_left == 0, "Chapter I keeps its Antarctic scenery: no town scenery is built there")
