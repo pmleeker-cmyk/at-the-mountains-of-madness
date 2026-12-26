@@ -688,6 +688,8 @@ func _run_all() -> void:
 
 	_run_professor_realism_tests(main)
 
+	_run_hero_creature_tests(main)
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
 	main.queue_free()
@@ -3848,3 +3850,237 @@ func _run_expedition_atmosphere_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 	await get_tree().process_frame
 	_assert(wb.expedition_air == null, "Returning to the campus removes the expedition atmosphere")
+
+
+## Triangles drawn with the named material on the meshes hanging directly from one joint of a model.
+func _material_tris(model: Node, joint: String, material_name: String) -> int:
+	var holder := model.find_child(joint, true, false)
+	if holder == null:
+		return 0
+	var tris := 0
+	for child in holder.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(si)
+			if mat != null and mat.resource_name == material_name:
+				var idx: PackedInt32Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX]
+				tris += idx.size() / 3
+	return tris
+
+
+func _model_tris(model: Node) -> int:
+	var tris := 0
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for si in range(mi.mesh.get_surface_count()):
+			var idx: PackedInt32Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX]
+			tris += idx.size() / 3
+	return tris
+
+
+func _named_material(model: Node, material_name: String) -> StandardMaterial3D:
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(si)
+			if mat != null and mat.resource_name == material_name:
+				return mat as StandardMaterial3D
+	return null
+
+
+## The two hero creatures: the Shoggoth and the Awakened Elder Thing (blender/build_hero_creatures.py).
+## Each must keep the parts that make it what it is, stay light, stand on the floor, and move.
+func _run_hero_creature_tests(main: MainGame) -> void:
+	# 1. Shoggoth model: eyes, three-joint pseudopods, heaving segments, bubbles, iridescent skin
+	var shog: Node3D = (load("res://assets/models/creature_shoggoth.glb") as PackedScene).instantiate()
+	add_child(shog)
+	var pods_ok := true
+	for i in range(6):
+		var root := shog.find_child("Rig_Pseudopod_%d" % i, true, false)
+		var mid: Node = root.get_node_or_null("Rig_PseudopodMid_%d" % i) if root != null else null
+		var tip: Node = mid.get_node_or_null("Rig_PseudopodTip_%d" % i) if mid != null else null
+		if tip == null:
+			pods_ok = false
+			continue
+		for part in ["Rig_Pseudopod_%d" % i, "Rig_PseudopodMid_%d" % i, "Rig_PseudopodTip_%d" % i]:
+			if _material_tris(shog, part, "ShogProtoplasm") < 40:
+				pods_ok = false
+	_assert(pods_ok, "Shoggoth has six pseudopods, each a root, middle and tip joint chained one from the next, each with its own flesh")
+	var eyes_ok := true
+	var eye_tris := 0
+	for i in range(3):
+		var lit := _material_tris(shog, "Rig_EyeCluster_%d" % i, "ShogEye")
+		eye_tris += lit
+		if lit < 100 or _material_tris(shog, "Rig_EyeCluster_%d" % i, "ShogPupil") < 20 or _material_tris(shog, "Rig_EyeCluster_%d" % i, "ShogSocket") < 20:
+			eyes_ok = false
+	var eye_mat := _named_material(shog, "ShogEye")
+	_assert(eyes_ok and eye_mat != null and eye_mat.emission_enabled and eye_mat.emission.r > 0.8 and eye_mat.emission.g < 0.3, "Each of the three eye clusters holds several glowing crimson eyes with sockets and slit pupils (%d eye triangles)" % eye_tris)
+	var lobes_ok := true
+	for i in range(Actors3D.SHOGGOTH_SEGMENTS):
+		if _material_tris(shog, "Rig_Segment_%d" % i, "ShogProtoplasm") + _material_tris(shog, "Rig_Segment_%d" % i, "ShogCrest") < 100:
+			lobes_ok = false
+	for i in range(Actors3D.SHOGGOTH_BUBBLES):
+		if _material_tris(shog, "Rig_Bubble_%d" % i, "ShogBubble") < 40:
+			lobes_ok = false
+	_assert(lobes_ok and shog.find_child("Rig_Segment_%d" % Actors3D.SHOGGOTH_SEGMENTS, true, false) == null and shog.find_child("Rig_Bubble_%d" % Actors3D.SHOGGOTH_BUBBLES, true, false) == null, "Shoggoth body is built of %d separate heaving segments and %d bubbles, matching what the game animates" % [Actors3D.SHOGGOTH_SEGMENTS, Actors3D.SHOGGOTH_BUBBLES])
+	var skin := _named_material(shog, "ShogProtoplasm")
+	var skin_ok := skin != null and skin.albedo_texture != null and skin.emission_enabled and skin.emission_texture != null
+	var teal := 0.0
+	var violet := 0.0
+	var bronze := 0.0
+	var dark := 0.0
+	if skin_ok:
+		teal = _pixel_share(skin.albedo_texture, func(c: Color) -> bool: return c.s > 0.35 and c.v > 0.12 and c.h > 0.40 and c.h < 0.56)
+		violet = _pixel_share(skin.albedo_texture, func(c: Color) -> bool: return c.s > 0.35 and c.v > 0.12 and c.h > 0.62 and c.h < 0.82)
+		bronze = _pixel_share(skin.albedo_texture, func(c: Color) -> bool: return c.s > 0.35 and c.v > 0.12 and c.h > 0.08 and c.h < 0.22)
+		dark = _pixel_share(skin.albedo_texture, func(c: Color) -> bool: return c.v < 0.10)
+	_assert(skin_ok and teal > 0.02 and violet > 0.02 and bronze > 0.01 and dark > 0.35, "Shoggoth skin is black protoplasm with an iridescent film that also glows faintly (teal %.2f, violet %.2f, bronze %.2f, black %.2f)" % [teal, violet, bronze, dark])
+	var shog_box := _merged_aabb(shog)
+	var shog_tris := _model_tris(shog)
+	_assert(shog_box.position.y > -0.03 and shog_box.position.y < 0.06 and shog_box.end.y > 2.3 and shog_box.end.y < 2.9 and shog_box.size.x > 4.5 and shog_box.size.x < 6.2 and absf(shog_box.get_center().x) < 0.3, "Shoggoth stands on the floor, centred, about as big as before (%.2f wide, %.2f high)" % [shog_box.size.x, shog_box.end.y])
+	_assert(shog_tris > 3000 and shog_tris <= 9000, "Shoggoth stays light: %d triangles" % shog_tris)
+	shog.free()
+
+	# 2. Elder Thing model: ribbed five-ridged barrel, star head, folded fan wings, lower limbs
+	var elder: Node3D = (load("res://assets/models/creature_elder_thing.glb") as PackedScene).instantiate()
+	add_child(elder)
+	var body_mi := elder.find_child("Body", true, false)
+	var rings: Dictionary = {}
+	if body_mi != null:
+		for child in body_mi.get_children():
+			var mi := child as MeshInstance3D
+			if mi == null:
+				continue
+			for si in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.mesh.surface_get_material(si)
+				if mat == null or mat.resource_name != "ElderHide":
+					continue
+				var verts: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+				for v in verts:
+					var at: Vector3 = mi.transform * v
+					var key := roundi(at.y * 200.0)
+					if not rings.has(key):
+						rings[key] = []
+					(rings[key] as Array).append(Vector2(at.x, at.z))
+	var ring_keys: Array = rings.keys()
+	ring_keys.sort()
+	# ribs: going up the torso, the girth swells and pinches in turn
+	var girth: Array[float] = []
+	for key in ring_keys:
+		var widest := 0.0
+		for p in rings[key]:
+			widest = maxf(widest, (p as Vector2).length())
+		girth.append(widest)
+	var ribs := 0
+	for i in range(1, girth.size() - 1):
+		if girth[i] > girth[i - 1] + 0.004 and girth[i] > girth[i + 1] + 0.004:
+			ribs += 1
+	# ridges: around the middle ring, the radius rises and falls five times
+	var ridges := 0
+	if ring_keys.size() > 4:
+		var mid_ring: Array = rings[ring_keys[ring_keys.size() / 2]]
+		var by_angle: Array = []
+		for p in mid_ring:
+			by_angle.append(Vector2((p as Vector2).angle(), (p as Vector2).length()))
+		by_angle.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var radii: Array[float] = []
+		for p in by_angle:
+			if radii.is_empty() or absf((p as Vector2).y - radii[radii.size() - 1]) > 0.0005:
+				radii.append((p as Vector2).y)
+		for i in range(radii.size()):
+			var before: float = radii[(i - 1 + radii.size()) % radii.size()]
+			var after: float = radii[(i + 1) % radii.size()]
+			if radii[i] > before and radii[i] >= after:
+				ridges += 1
+	var torso_h := (float(ring_keys[ring_keys.size() - 1]) - float(ring_keys[0])) / 200.0 if not ring_keys.is_empty() else 0.0
+	_assert(ribs >= 7 and ridges == 5 and torso_h > 1.3 and torso_h < 1.9, "Elder Thing has a ribbed barrel torso with five bulging ridges (%d ribs, %d ridges, %.2f m tall)" % [ribs, ridges, torso_h])
+	var star: Node3D = elder.find_child("Rig_HeadStar", true, false) as Node3D
+	var star_box := _merged_aabb(star) if star != null else AABB()
+	var cilia_tris := _material_tris(elder, "Rig_HeadStar", "ElderCiliaRose") + _material_tris(elder, "Rig_HeadStar", "ElderCiliaCyan") + _material_tris(elder, "Rig_HeadStar", "ElderCiliaGold")
+	_assert(star != null and _material_tris(elder, "Rig_HeadStar", "ElderHead") > 300 and _material_tris(elder, "Rig_HeadStar", "ElderEye") >= 5 * 20 and cilia_tris > 200 and star_box.size.x > 1.2 and star_box.size.z > 1.2 and star_box.size.y < star_box.size.x * 0.7 and star_box.position.y > 2.3, "Elder Thing carries a wide five-pointed star head above the torso, with five eyes and a fringe of cilia (%.2f m across)" % star_box.size.x)
+	var wings_ok := true
+	var wing_span := 0.0
+	var wing_top := -INF
+	for side in ["Left", "Right"]:
+		var wing := elder.find_child("Rig_Wing%s" % side, true, false)
+		var membrane := 0
+		for r in range(Actors3D.ELDER_WING_RIBS):
+			var rib: Node3D = (wing.get_node_or_null("Rig_Wing%sRib_%d" % [side, r]) as Node3D) if wing != null else null
+			if rib == null or _material_tris(elder, "Rig_Wing%sRib_%d" % [side, r], "ElderWingStrut") < 20:
+				wings_ok = false
+				continue
+			membrane += _material_tris(elder, "Rig_Wing%sRib_%d" % [side, r], "ElderWing") + _material_tris(elder, "Rig_Wing%sRib_%d" % [side, r], "ElderWingFold")
+			var rib_box := _merged_aabb(rib)
+			wing_span = maxf(wing_span, maxf(absf(rib_box.position.x), absf(rib_box.end.x)))
+			wing_top = maxf(wing_top, rib_box.end.y)
+		if membrane < 8 * (Actors3D.ELDER_WING_RIBS - 1) * 2:
+			wings_ok = false
+	_assert(wings_ok and wing_span < 1.35 and wing_top < 2.15, "Each wing is a fan of %d ribs with membrane between, folded down the flank at rest (reaches %.2f m out, %.2f m up)" % [Actors3D.ELDER_WING_RIBS, wing_span, wing_top])
+	var elder_box := _merged_aabb(elder)
+	var elder_tris := _model_tris(elder)
+	_assert(_material_tris(elder, "Rig_Tentacles", "ElderFoot") > 300 and elder_box.position.y > -0.03 and elder_box.position.y < 0.06 and elder_box.end.y > 2.8 and elder_box.end.y < 3.4, "Elder Thing stands on five lower limbs, %.2f m tall" % elder_box.end.y)
+	_assert(elder_tris > 3000 and elder_tris <= 9000, "Elder Thing stays light: %d triangles" % elder_tris)
+	elder.free()
+
+	# 3. In the game: the new joints are found and really move
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var sj: Dictionary = main.actors._shoggoth_joints
+	GameState.player_x = GameState.ruins_start_x + 12.0
+	GameState.player_y = 0.0
+	GameState.shoggoth_x = GameState.player_x + 4.8
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_state = "HUNT"
+	GameState.hidden_full = false
+	var tip_lo := INF
+	var tip_hi := -INF
+	var bub_lo := INF
+	var bub_hi := -INF
+	var seg_lo := INF
+	var seg_hi := -INF
+	for _i in range(80):
+		main.actors.sync_visuals(0.05, false)
+		if sj.has("Rig_PseudopodTip_2") and sj.has("Rig_Bubble_0") and sj.has("Rig_Segment_0"):
+			var tz: float = (sj["Rig_PseudopodTip_2"] as Node3D).rotation.z
+			tip_lo = minf(tip_lo, tz)
+			tip_hi = maxf(tip_hi, tz)
+			var bs: float = (sj["Rig_Bubble_0"] as Node3D).scale.x
+			bub_lo = minf(bub_lo, bs)
+			bub_hi = maxf(bub_hi, bs)
+			var ss: float = (sj["Rig_Segment_0"] as Node3D).scale.x
+			seg_lo = minf(seg_lo, ss)
+			seg_hi = maxf(seg_hi, ss)
+	_assert(tip_hi - tip_lo > 0.5 and tip_lo < -0.2 and tip_hi > 0.2, "Hunting Shoggoth lashes the tips of its pseudopods back and forth (%.2f to %.2f rad)" % [tip_lo, tip_hi])
+	_assert(bub_lo < 0.6 and bub_hi > 1.15 and seg_hi - seg_lo > 0.08 and seg_lo > 0.85 and seg_hi < 1.15, "Shoggoth bubbles swell and burst (%.2f to %.2f) while its segments heave gently (%.2f to %.2f)" % [bub_lo, bub_hi, seg_lo, seg_hi])
+	_assert(absf(main.actors.shoggoth_root.position.x - GameState.shoggoth_x) < 0.001 and main.actors.shoggoth_root.position.y == 0.0 and main.actors.shoggoth_root.visible, "The Shoggoth model still stands exactly where the game says the Shoggoth is")
+
+	_assert(not main.actors.elder_node.is_empty(), "Chapter I has its Elder Thing for the wing check")
+	if not main.actors.elder_node.is_empty():
+		var et: Dictionary = main.actors.elder_node
+		var ej: Dictionary = et["joints"]
+		et["y"] = 0.0
+		et["alert"] = 0.0
+		et["clash_timer"] = 0.0
+		for _i in range(60):
+			main.actors.sync_visuals(0.05, false)
+		var have_ribs := ej.has("Rig_WingLeftRib_0") and ej.has("Rig_WingLeftRib_4") and ej.has("Rig_WingRightRib_0") and ej.has("Rig_WingRightRib_4")
+		_assert(have_ribs, "The game finds the Elder Thing's wing ribs")
+		if have_ribs:
+			var folded: float = absf((ej["Rig_WingRightRib_4"] as Node3D).rotation.z)
+			et["y"] = 1.6
+			for _i in range(60):
+				main.actors.sync_visuals(0.05, false)
+			var r0: float = (ej["Rig_WingRightRib_0"] as Node3D).rotation.z
+			var r4: float = (ej["Rig_WingRightRib_4"] as Node3D).rotation.z
+			var l4: float = (ej["Rig_WingLeftRib_4"] as Node3D).rotation.z
+			_assert(folded < 0.05 and r0 > 0.7 and r4 > r0 + 1.0 and l4 < -(r0 + 1.0), "Elder Thing keeps its wings folded on the ground and fans them open in flight (top rib turns %.2f rad, lowest %.2f)" % [r4, r0])
+			et["y"] = 0.0
+			for _i in range(60):
+				main.actors.sync_visuals(0.05, false)
+			_assert(absf((ej["Rig_WingRightRib_4"] as Node3D).rotation.z) < 0.1 and absf((ej["Rig_WingLeftRib_4"] as Node3D).rotation.z) < 0.1, "Back on the ground the wings fold away again")
+

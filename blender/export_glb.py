@@ -8,9 +8,8 @@ v3.5.0 Hero Assets, Living Creatures & 1931 Landmarks:
   placket, multi-loop backpack mountaineering rope coil, physical swinging brass
   belt storm-lantern rig (Rig_BeltLantern), and toggleable gleaming forged-steel
   Ice Pick rig (Rig_IcePick) attached to Dyer's right hand.
-- Living Shoggoth (creature_shoggoth.glb): sculpted wet obsidian-tar protoplasm
-  with 6 articulated reaching pseudopod pivots (Rig_Pseudopod_0..5) and 3
-  tracking crimson eye-cluster pivots (Rig_EyeCluster_0..2).
+- The Shoggoth and the Elder Thing are no longer exported from here: both are
+  built from script by build_hero_creatures.py (run build_generated.py).
 - 1931 Landmarks: wrecked 1931 Antarctic high-wing ski-plane fuselage half-buried
   at Lake's Camp (env_camp.glb) and colossal distant Elder City five-sided
   cyclopean towers silhouetted behind the mountains (env_camp.glb & env_glacier.glb).
@@ -38,9 +37,9 @@ EXPORT_MAP = [
     ("prop_alcove.blend", "prop_alcove.glb", False),
     ("dyer.blend", "char_dyer.glb", False),
     ("danforth.blend", "char_danforth.glb", False),
-    ("shoggoth.blend", "creature_shoggoth.glb", False),
+    # creature_shoggoth.glb and creature_elder_thing.glb now come from build_hero_creatures.py;
+    # exporting the old .blend scenes here would overwrite the new rigs.
     ("creatures.blend", "creature_penguin.glb", False),
-    ("elder_thing.blend", "creature_elder_thing.glb", False),
 ]
 
 # Curated gritty 1931 PBR overrides: material_substring -> (linear RGBA, roughness, metallic)

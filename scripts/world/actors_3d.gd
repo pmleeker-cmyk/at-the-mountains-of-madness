@@ -65,6 +65,12 @@ const GLANCE_PROP_Z := -1.3 # campus furniture stands along the back wall
 const CAMPUS_SHADOW_Y := 0.022 # just above the rugs (0.010)
 const INTERACT_ANIM_SEC := 0.62
 var _interact_timer: float = 0.0
+const SHOGGOTH_SEGMENTS := 6 # Rig_Segment_n: body lobes that heave out of step
+const SHOGGOTH_BUBBLES := 8 # Rig_Bubble_n: blisters of film that swell and burst
+const ELDER_WING_RIBS := 5 # Rig_WingLeftRib_n / Rig_WingRightRib_n: the leaves of each fan wing
+const ELDER_WING_RAISE := 0.96 # radians the whole fan lifts from its folded place down the flank
+const ELDER_WING_FAN := 0.366 # further radians between one rib and the next when the fan is open
+var _shog_heave: float = 0.0
 var _breath_phase: float = 0.0
 
 
@@ -1168,6 +1174,13 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			_lerp_joint_y(ej, "Rig_HeadStar", _time * (1.8 if et_clash > 0.0 else 0.45), clampf(delta * 6.0, 0.0, 1.0))
 			var tent_sway := -0.32 if flying else sin(_time * 1.8) * 0.08
 			_lerp_joint_z(ej, "Rig_Tentacles", tent_sway, clampf(delta * 10.0, 0.0, 1.0))
+			# Fan wings: folded down the flanks at rest; in flight each rib swings up and apart
+			var wing_open: float = lerpf(float(elder_node.get("wing_open", 0.0)), 1.0 if flying else 0.0, clampf(delta * 4.0, 0.0, 1.0))
+			elder_node["wing_open"] = wing_open
+			for r_i in range(ELDER_WING_RIBS):
+				var rib_turn := wing_open * (ELDER_WING_RAISE + float(r_i) * ELDER_WING_FAN + sin(w_phase - float(r_i) * 0.5) * 0.06)
+				_lerp_joint_z(ej, "Rig_WingLeftRib_%d" % r_i, -rib_turn, 1.0)
+				_lerp_joint_z(ej, "Rig_WingRightRib_%d" % r_i, rib_turn, 1.0)
 		if elder_node.has("glow") and is_instance_valid(elder_node["glow"]):
 			var eg := elder_node["glow"] as OmniLight3D
 			eg.light_color = Color(0.76, 0.44, 1.0) if et_clash > 0.0 else Color(0.42, 0.88, 0.94)
@@ -1246,6 +1259,25 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			target_pz = -side_sgn * (0.24 - elev_h * 0.75) + writhe
 		_lerp_joint_z(_shoggoth_joints, pkey, target_pz, clampf(delta * 10.0, 0.0, 1.0))
 		_lerp_joint_y(_shoggoth_joints, pkey, target_py, clampf(delta * 8.0, 0.0, 1.0))
+		# the two joints beyond the root: a wave runs out along the pseudopod so it lashes like a whip
+		var whip := 0.44 if (lashing or GameState.shoggoth_state in ["WINDUP", "LUNGE"]) else (0.28 if tracking_dyer else 0.15)
+		var whip_t := _time * (9.0 if (tracking_dyer or lashing) else 3.4) + float(p_i) * 1.35
+		_lerp_joint_z(_shoggoth_joints, "Rig_PseudopodMid_%d" % p_i, side_sgn * sin(whip_t - 0.9) * whip, clampf(delta * 12.0, 0.0, 1.0))
+		_lerp_joint_z(_shoggoth_joints, "Rig_PseudopodTip_%d" % p_i, side_sgn * sin(whip_t - 1.8) * whip * 1.5, clampf(delta * 12.0, 0.0, 1.0))
+
+	# Body segments heave out of step, and the film bubbles swell until they burst
+	_shog_heave += delta * (9.0 if GameState.shoggoth_stun > 0.0 else (5.2 if (tracking_dyer or lashing) else 2.3))
+	for s_i in range(SHOGGOTH_SEGMENTS):
+		var seg: Node3D = _shoggoth_joints.get("Rig_Segment_%d" % s_i) as Node3D
+		if seg != null:
+			var swell := sin(_shog_heave + float(s_i) * 1.9) * 0.07
+			seg.scale = Vector3(1.0 + swell, 1.0 - swell * 0.6, 1.0 + swell)
+	for b_i in range(SHOGGOTH_BUBBLES):
+		var bub: Node3D = _shoggoth_joints.get("Rig_Bubble_%d" % b_i) as Node3D
+		if bub != null:
+			var grow := fposmod(_shog_heave * (0.16 + float(b_i) * 0.021) + float(b_i) * 0.37, 1.0)
+			var b_scale := (0.35 + 0.95 * sqrt(grow / 0.9)) if grow < 0.9 else lerpf(1.30, 0.35, (grow - 0.9) / 0.1)
+			bub.scale = Vector3(b_scale, b_scale, b_scale)
 
 	# Vertical Catwalk Lash warning ring & erupting tar pseudopod column
 	if shoggoth_lash_reticle and shoggoth_lash_spike:
