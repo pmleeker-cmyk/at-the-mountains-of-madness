@@ -236,6 +236,7 @@ const RUN_SAVE_FIELDS := {
 	"letters_sent": {},
 	"letters_received": {},
 	"campus_specs": {},
+	"weird_tales_read": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -463,6 +464,7 @@ var campus_period: int = 0 # 0 = MORNING, 1 = AFTERNOON, 2 = EVENING
 var letters_sent: Dictionary = {} # letter_id -> arrival campus_day (int)
 var letters_received: Dictionary = {} # letter_id -> true once opened/claimed
 var campus_specs: Dictionary = {} # up to 2 Field Kit Specializations selected before departure
+var weird_tales_read: Dictionary = {} # WeirdTalesArchive entry_id -> true (Lovecraft, Smith, Howard)
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -1783,6 +1785,67 @@ func apply_campus_preps() -> void:
 	if bool(campus_specs.get("mountaineer", false)):
 		flasks = mini(4, flasks + 1)
 		charges += 1
+	# Apply Weird Tales Triumvirate (Lovecraft, Smith, Howard) cross-citation boons
+	for tid in WeirdTalesArchive.ENTRY_ORDER:
+		if not bool(weird_tales_read.get(tid, false)):
+			continue
+		var entry: Dictionary = WeirdTalesArchive.ENTRIES[tid]
+		var boon: Dictionary = entry.get("boon", {})
+		if boon.has("insight"):
+			insight = minf(100.0, insight + float(boon["insight"]))
+		if boon.has("thermite_flares"):
+			thermite_flares = mini(4, thermite_flares + int(boon["thermite_flares"]))
+		if boon.has("battery"):
+			battery = minf(100.0, battery + float(boon["battery"]))
+		if boon.has("flasks"):
+			flasks = mini(4, flasks + int(boon["flasks"]))
+		if boon.has("charges"):
+			charges += int(boon["charges"])
+		if boon.has("flashbulbs"):
+			flashbulbs = mini(8, flashbulbs + int(boon["flashbulbs"]))
+	var tri := get_triumvirate_status()
+	if bool(tri["complete"]):
+		insight = minf(100.0, insight + 10.0)
+		thermite_flares = mini(4, thermite_flares + 1)
+		flasks = mini(4, flasks + 1)
+		charges += 1
+
+
+func read_weird_tale(tid: String) -> bool:
+	if not WeirdTalesArchive.ENTRIES.has(tid):
+		return false
+	var first_time := not bool(weird_tales_read.get(tid, false))
+	weird_tales_read[tid] = true
+	var e: Dictionary = WeirdTalesArchive.ENTRIES[tid]
+	var note_body := "%s (%s)\n\n%s\n\n%s\n\nPrimary Source: %s\nField Boon: %s" % [
+		String(e["author_name"]),
+		String(e["publication"]),
+		String(e["excerpt"]),
+		String(e["margin_note"]),
+		String(e["url"]),
+		String(e["boon_label"]),
+	]
+	add_journal_note("wt_" + tid, "log", "WEIRD TALES · " + String(e["title"]).to_upper(), String(e["author_name"]), note_body)
+	state_changed.emit()
+	return first_time
+
+
+func get_triumvirate_status() -> Dictionary:
+	var authors_hit := {"lovecraft": false, "smith": false, "howard": false}
+	var count := 0
+	for tid in WeirdTalesArchive.ENTRY_ORDER:
+		if bool(weird_tales_read.get(tid, false)):
+			count += 1
+			var a := String(WeirdTalesArchive.ENTRIES[tid]["author"])
+			authors_hit[a] = true
+	var complete := bool(authors_hit["lovecraft"]) and bool(authors_hit["smith"]) and bool(authors_hit["howard"])
+	return {
+		"lovecraft": bool(authors_hit["lovecraft"]),
+		"smith": bool(authors_hit["smith"]),
+		"howard": bool(authors_hit["howard"]),
+		"count": count,
+		"complete": complete,
+	}
 
 
 ## What the Professor is walking on at x in the current campus room: the wool runner ("rug"),
@@ -2003,6 +2066,19 @@ func get_campus_caseboard() -> Array[Dictionary]:
 				{"text": "Receive the Essex County Registry reply at your Study Desk", "done": bool(innsmouth["registry"])},
 			],
 			"status": "CLOSED" if bool(innsmouth["unlocked"]) else "IN HAND",
+		})
+	var tri := get_triumvirate_status()
+	if int(tri["count"]) >= 1:
+		board.append({
+			"title": "THE WEIRD TALES CROSS-CITATIONS",
+			"room": "Faculty Lounge Pulp Stack",
+			"summary": "Cross-reference published stories by Lovecraft, Clark Ashton Smith, and Robert E. Howard against Miskatonic's restricted holdings for the Triumvirate Deduction Bonus.",
+			"steps": [
+				{"text": "H. P. Lovecraft (Providence, RI) — Necronomicon & Cyclopean geometry", "done": bool(tri["lovecraft"])},
+				{"text": "Clark Ashton Smith (Auburn, CA) — Book of Eibon & Hyperborea", "done": bool(tri["smith"])},
+				{"text": "Robert E. Howard (Cross Plains, TX) — Unausprechlichen Kulten & Black Stone", "done": bool(tri["howard"])},
+			],
+			"status": "CLOSED" if bool(tri["complete"]) else "IN HAND",
 		})
 	for lead in board:
 		if lead.has("status"):
