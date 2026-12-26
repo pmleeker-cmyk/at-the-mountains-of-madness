@@ -71,3 +71,50 @@ const CATALOG := {
 		"unlock_hint": "Complete Chapter VIII (The Black Stone of Stregoicavar).",
 	},
 }
+
+const ATLAS_CAMPAIGNS: Array = [
+	{"name": "Ch. I · At the Mountains of Madness", "endings": ["escape", "sea_true", "insight"]},
+	{"name": "Ch. II · The Subterranean Sea", "endings": ["sea_true", "insight"]},
+	{"name": "Ch. III · Beyond the Mountains (Violet Rim)", "endings": ["insight"]},
+	{"name": "Ch. IV · Miskatonic Blackout (Arkham)", "endings": ["miskatonic_guardian"]},
+	{"name": "Ch. V · The Shadow Over Innsmouth", "endings": ["innsmouth_escape"]},
+	{"name": "Ch. VI · The Dunwich Horror", "endings": ["dunwich_banished"]},
+	{"name": "Ch. VII · Glacial Threshold of Commoriom (C. A. Smith)", "endings": ["hyperborea_threshold"]},
+	{"name": "Ch. VIII · The Black Stone of Stregoicavar (R. E. Howard)", "endings": ["black_stone_shattered"]},
+]
+
+
+static func get_synergy(primary: String, secondary: String) -> Dictionary:
+	if primary == "none" or secondary == "none" or primary == secondary:
+		return {}
+	var pair := [primary, secondary]
+	pair.sort()
+	var key := String(pair[0]) + "+" + String(pair[1])
+	match key:
+		"black_stone_shard+eibon_seal":
+			return {"id": "triumvirate_relics", "name": "WEIRD TALES TRIUMVIRATE SYNERGY", "desc": "+10 Insight & +1 Thermite Flare", "insight": 10.0, "thermite_flares": 1}
+		"ibn_ghazi_phial+innsmouth_tiara":
+			return {"id": "essex_valley", "name": "NEW ENGLAND COAST & VALLEY SYNERGY", "desc": "+1 Kerosene Flask & +2 Flashbulbs", "flasks": 1, "flashbulbs": 2}
+		"armitage_seal+pabodie_drill":
+			return {"id": "miskatonic_faculty", "name": "MISKATONIC EXPEDITION SYNERGY", "desc": "+1 Blasting Charge & +10% Battery", "charges": 1, "battery": 10.0}
+	return {}
+
+
+static func format_expedition_atlas(arch: Dictionary) -> String:
+	var endings: Array = arch.get("endings", [])
+	var curios: Array = arch.get("curios", [])
+	var cleared_n := 0
+	var lines: Array[String] = []
+	for camp in ATLAS_CAMPAIGNS:
+		var done := false
+		for eid in (camp["endings"] as Array):
+			if endings.has(eid):
+				done = true
+				break
+		if done:
+			cleared_n += 1
+		lines.append(("✓  [CLEARED]     " if done else "·  [UNEXPLORED]  ") + String(camp["name"]))
+	var header := "MISKATONIC EXPEDITION ATLAS · %d / %d CAMPAIGNS CLEARED · %d / %d CURIOS" % [cleared_n, ATLAS_CAMPAIGNS.size(), curios.size(), ORDER.size() - 1]
+	lines.push_front(header)
+	return "\n".join(lines)
+

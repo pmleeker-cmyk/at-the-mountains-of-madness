@@ -239,6 +239,7 @@ const RUN_SAVE_FIELDS := {
 	"campus_specs": {},
 	"weird_tales_read": {},
 	"faculty_spoken": {},
+	"secondary_curio": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -473,6 +474,7 @@ var letters_received: Dictionary = {} # letter_id -> true once opened/claimed
 var campus_specs: Dictionary = {} # up to 2 Field Kit Specializations selected before departure
 var weird_tales_read: Dictionary = {} # WeirdTalesArchive entry_id -> true (Lovecraft, Smith, Howard)
 var faculty_spoken: Dictionary = {} # colleague_id -> true once consulted this term
+var secondary_curio: String = "none" # second Museum Curio equipped for Dual-Curio Synergy
 var innsmouth_hud_status: String = "SPRING TIDE: LOW (0.0m)"
 var dunwich_hud_status: String = "IBN-GHAZI: UNSEEN · ALTAR 0/3"
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
@@ -1673,6 +1675,13 @@ func advance_campus_time(periods: int = 1) -> Array[String]:
 	for lid in now_ready:
 		if not prev_ready.has(lid):
 			newly_arrived.append(lid)
+	var ev := CampusFaculty.get_calendar_event(campus_day, campus_period)
+	if not ev.is_empty():
+		var eid := String(ev["id"])
+		if not has_campus_clue(eid):
+			campus_clues[eid] = true
+			add_journal_note("campus_" + eid, "log", String(ev["title"]), String(ev["tag"]), String(ev["body"]))
+			toast_requested.emit(String(ev["toast"]), 3.4)
 	state_changed.emit()
 	return newly_arrived
 
@@ -1884,11 +1893,11 @@ func get_triumvirate_status() -> Dictionary:
 
 
 func has_eibon_frost_ward() -> bool:
-	return bool(letters_received.get("circle_auburn", false)) or equipped_curio == "eibon_seal"
+	return bool(letters_received.get("circle_auburn", false)) or equipped_curio == "eibon_seal" or secondary_curio == "eibon_seal"
 
 
 func has_black_stone_resonance() -> bool:
-	return bool(letters_received.get("circle_cross_plains", false)) or equipped_curio == "black_stone_shard"
+	return bool(letters_received.get("circle_cross_plains", false)) or equipped_curio == "black_stone_shard" or secondary_curio == "black_stone_shard"
 
 
 ## What the Professor is walking on at (x, z) in the current campus room: the wool runner ("rug"),
@@ -3446,8 +3455,8 @@ func unlock_curio(curio_key: String) -> bool:
 	return true
 
 
-func apply_equipped_curio() -> void:
-	match equipped_curio:
+func _apply_single_curio(ck: String) -> void:
+	match ck:
 		"pickman_camera":
 			flashbulbs = maxi(flashbulbs, 5)
 		"armitage_seal":
@@ -3471,6 +3480,26 @@ func apply_equipped_curio() -> void:
 			charges = maxi(charges, 1)
 			if has_pickaxe:
 				pick_tempered = true
+
+
+func apply_equipped_curio() -> void:
+	_apply_single_curio(equipped_curio)
+	if secondary_curio != "none" and secondary_curio != equipped_curio:
+		_apply_single_curio(secondary_curio)
+		var syn := MiskatonicCurios.get_synergy(equipped_curio, secondary_curio)
+		if not syn.is_empty():
+			if syn.has("insight"):
+				insight = minf(100.0, insight + float(syn["insight"]))
+			if syn.has("thermite_flares"):
+				thermite_flares = mini(4, thermite_flares + int(syn["thermite_flares"]))
+			if syn.has("flasks"):
+				flasks = mini(4, flasks + int(syn["flasks"]))
+			if syn.has("flashbulbs"):
+				flashbulbs = mini(8, flashbulbs + int(syn["flashbulbs"]))
+			if syn.has("charges"):
+				charges += int(syn["charges"])
+			if syn.has("battery"):
+				battery = minf(100.0, battery + float(syn["battery"]))
 
 
 func record_photo_plate(plate_id: String, title: String, motif: String, caption: String) -> bool:

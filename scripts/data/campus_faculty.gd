@@ -78,3 +78,32 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 				"note_title": "PABODIE'S BRIEFING · FACULTY LOUNGE",
 			}
 	return {}
+
+
+static func get_calendar_event(campus_day: int, campus_period: int) -> Dictionary:
+	if campus_day == 1 and campus_period >= 1:
+		return {
+			"id": "event_dean_cable",
+			"title": "OCT 13 · DEAN'S ROSS ISLAND CABLE",
+			"tag": "Campus Event",
+			"body": "A university messenger slips a yellow cablegram under your study door: the Dean has cleared emergency funding for your relief kit, and Capt. Douglas reports clear skies past Cape Horn.",
+			"toast": "CAMPUS EVENT (OCT 13): Dean's Ross Island cablegram delivered to your Study!",
+		}
+	if campus_day == 2 and campus_period >= 2:
+		return {
+			"id": "event_orne_flicker",
+			"title": "OCT 14 · ORNE LIBRARY LAMP FLICKER",
+			"tag": "Campus Event",
+			"body": "As rain lashes the North Wing at dusk, every green-shaded lamp in Orne Memorial Library dims for three seconds while the Ross Island specimen crate beside your door hums at 38 Hz.",
+			"toast": "CAMPUS EVENT (OCT 14): North Wing lamps flicker as the specimen crate hums!",
+		}
+	if campus_day >= 3:
+		return {
+			"id": "event_final_sail",
+			"title": "OCT 15 · FINAL SAILING ADVISORY",
+			"tag": "Campus Event",
+			"body": "Pier 4's harbor bell tolls through the autumn fog. The brig Arkham, the Newburyport coastal coach, and the Dunwich valley road all stand open whenever you choose to step through your study door.",
+			"toast": "CAMPUS EVENT (OCT 15): Final sailing advisory posted for Pier 4!",
+		}
+	return {}
+
