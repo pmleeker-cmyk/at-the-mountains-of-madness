@@ -15,7 +15,7 @@ signal blast_detonated(world_x: float)
 const VERSION := "4.0.0"
 const ZONE_LEN := 16.0
 const ENDINGS_TOTAL := 15
-const PLATES_TOTAL := 10
+const PLATES_TOTAL := 15
 
 const DIFFICULTIES := {
 	"standard": {
