@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Auto-updating launcher for At the Mountains of Madness.
+# Pulls the latest main branch from GitHub, then launches the game in Godot 4.8.
+
+REPO_URL="https://github.com/pmleeker-cmyk/at-the-mountains-of-madness.git"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ -n "${MOM_REPO_DIR:-}" && -d "${MOM_REPO_DIR}/.git" ]]; then
+  REPO_DIR="${MOM_REPO_DIR}"
+elif [[ -f "${SCRIPT_DIR}/../project.godot" ]]; then
+  REPO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+else
+  REPO_DIR="${HOME}/Games/at-the-mountains-of-madness"
+  if [[ ! -d "${REPO_DIR}/.git" ]]; then
+    mkdir -p "$(dirname "${REPO_DIR}")"
+    git clone "${REPO_URL}" "${REPO_DIR}"
+  fi
+fi
+
+cd "${REPO_DIR}"
+
+# Pull latest updates from GitHub (fast-forward only; safe if offline or dirty)
+if command -v git >/dev/null 2>&1 && [[ -d "${REPO_DIR}/.git" ]]; then
+  CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+  if [[ "${CURRENT_BRANCH}" == "main" ]] && git diff --quiet && git diff --cached --quiet; then
+    git pull --ff-only origin main >/dev/null 2>&1 || true
+  fi
+fi
+
+find_godot() {
+  if [[ -n "${GODOT_BIN:-}" && -x "${GODOT_BIN}" ]]; then
+    echo "${GODOT_BIN}"
+    return 0
+  fi
+  for cmd in godot godot4 godot-4; do
+    if command -v "${cmd}" >/dev/null 2>&1; then
+      command -v "${cmd}"
+      return 0
+    fi
+  done
+  local candidates=(
+    "/Applications/Godot.app/Contents/MacOS/Godot"
+    "/Applications/Godot_mono.app/Contents/MacOS/Godot"
+    "${HOME}/Applications/Godot.app/Contents/MacOS/Godot"
+    "${HOME}/.local/godot/Godot_v4.8-stable_linux.x86_64"
+    "${HOME}/.local/bin/godot"
+  )
+  for c in "${candidates[@]}"; do
+    if [[ -x "${c}" ]]; then
+      echo "${c}"
+      return 0
+    fi
+  done
+  # Glob for versioned Godot 4.8 apps on macOS or Linux
+  shopt -s nullglob
+  for app in /Applications/Godot*.app/Contents/MacOS/Godot "${HOME}"/Applications/Godot*.app/Contents/MacOS/Godot "${HOME}"/.local/godot/Godot*; do
+    if [[ -x "${app}" ]]; then
+      echo "${app}"
+      shopt -u nullglob
+      return 0
+    fi
+  done
+  shopt -u nullglob
+  return 1
+}
+
+GODOT_EXEC="$(find_godot || true)"
+if [[ -z "${GODOT_EXEC}" ]]; then
+  MSG="Godot 4.8 was not found. Install Godot 4.8 (in /Applications/Godot.app or on PATH), or set GODOT_BIN."
+  echo "Error: ${MSG}" >&2
+  if [[ "$(uname -s)" == "Darwin" ]] && command -v osascript >/dev/null 2>&1; then
+    osascript -e "display dialog \"${MSG}\" with title \"At the Mountains of Madness\" buttons {\"OK\"} default button \"OK\" with icon caution" >/dev/null 2>&1 || true
+  elif command -v zenity >/dev/null 2>&1; then
+    zenity --error --title="At the Mountains of Madness" --text="${MSG}" >/dev/null 2>&1 || true
+  fi
+  exit 1
+fi
+
+exec "${GODOT_EXEC}" --path "${REPO_DIR}"
