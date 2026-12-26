@@ -35,84 +35,154 @@ static func build_miskatonic_bay(cx: float, ztype: String, zone_idx: int) -> Nod
 	root.position = Vector3(cx, 0.0, 0.0)
 
 	var is_catacombs := ztype == "miskatonic_catacombs"
-	var brick_col := Color(0.11, 0.12, 0.13) if is_catacombs else Color(0.24, 0.13, 0.11)
-	var trim_col := Color(0.16, 0.18, 0.17) if is_catacombs else Color(0.42, 0.39, 0.34)
-	var wood_col := Color(0.10, 0.09, 0.08) if is_catacombs else Color(0.17, 0.11, 0.07)
-	var floor_col := Color(0.09, 0.10, 0.10) if is_catacombs else Color(0.15, 0.12, 0.10)
+	var is_calm := GameState.chapter == 0
+	var brick_col := Color(0.11, 0.12, 0.13) if is_catacombs else Color(0.22, 0.12, 0.09)
+	var trim_col := Color(0.16, 0.18, 0.17) if is_catacombs else Color(0.38, 0.32, 0.25)
+	var wood_col := Color(0.10, 0.09, 0.08) if is_catacombs else Color(0.19, 0.11, 0.065)
+	var walnut_col := Color(0.14, 0.08, 0.05)
+	var floor_col := Color(0.09, 0.10, 0.10) if is_catacombs else Color(0.17, 0.115, 0.075)
 
-	var m_brick := _make_mat(brick_col, 0.92, 0.04)
-	var m_trim := _make_mat(trim_col, 0.86, 0.08)
-	var m_wood := _make_mat(wood_col, 0.84, 0.06)
-	var m_floor := _make_mat(floor_col, 0.80, 0.08)
-	var m_iron := _make_mat(Color(0.08, 0.09, 0.10), 0.55, 0.62)
-	var m_glass := _make_mat(Color(0.14, 0.22, 0.30), 0.25, 0.15, Color(0.24, 0.38, 0.52), 0.72)
-	var m_lamp := _make_mat(Color(0.95, 0.78, 0.44), 0.25, 0.10, Color(0.96, 0.74, 0.34), 2.4)
+	var m_brick := _make_mat(brick_col, 0.90, 0.04)
+	var m_trim := _make_mat(trim_col, 0.84, 0.08)
+	var m_wood := _make_mat(wood_col, 0.78, 0.08)
+	var m_walnut := _make_mat(walnut_col, 0.74, 0.10)
+	var m_floor := _make_mat(floor_col, 0.68, 0.10)
+	var m_iron := _make_mat(Color(0.09, 0.085, 0.08), 0.50, 0.65)
+	var m_brass := _make_mat(Color(0.80, 0.63, 0.30), 0.28, 0.80)
+	var m_rug := _make_mat(Color(0.36, 0.09, 0.10), 0.94, 0.0)
+	var m_rug_gold := _make_mat(Color(0.68, 0.52, 0.24), 0.85, 0.12)
+	var m_velvet := _make_mat(Color(0.30, 0.08, 0.09), 0.92, 0.0)
+	var m_emerald := _make_mat(Color(0.12, 0.52, 0.28), 0.22, 0.10, Color(0.18, 0.72, 0.36), 1.65)
+	var m_glass := _make_mat(Color(0.16, 0.20, 0.28), 0.22, 0.15, Color(0.42, 0.36, 0.32) if is_calm else Color(0.24, 0.38, 0.52), 0.85 if is_calm else 0.72)
+	var m_lamp := _make_mat(Color(1.0, 0.84, 0.48), 0.20, 0.10, Color(1.0, 0.78, 0.36), 2.8 if is_calm else 2.2)
 
-	# Continuous corridor floor slab (strictly at y <= 0.0) & high ceiling cornice (y >= 5.2)
+	# Continuous oak corridor floor slab (y <= 0.0) & coffered walnut ceiling (y >= 5.1)
 	_box(root, Vector3(16.6, 0.30, 5.4), Vector3(0.0, -0.15, -1.3), m_floor)
-	_box(root, Vector3(16.6, 0.42, 5.4), Vector3(0.0, 5.45, -1.6), m_trim)
+	_box(root, Vector3(16.6, 0.42, 5.4), Vector3(0.0, 5.45, -1.6), m_walnut)
 
-	# Georgian brick / catacomb stone back wall & wainscotting (strictly behind z = -2.8)
+	if not is_catacombs:
+		# Cozy burgundy & gold woven Persian corridor runner (flat on floor, y <= 0.015)
+		_box(root, Vector3(16.4, 0.014, 1.48), Vector3(0.0, 0.007, -0.15), m_rug)
+		_box(root, Vector3(16.4, 0.016, 0.07), Vector3(0.0, 0.008, -0.82), m_rug_gold)
+		_box(root, Vector3(16.4, 0.016, 0.07), Vector3(0.0, 0.008, 0.52), m_rug_gold)
+		# Dark timber coffered ceiling beams & brass pendant chandeliers (high overhead, y >= 4.2)
+		for bx_c in [-6.4, -2.1, 2.1, 6.4]:
+			_box(root, Vector3(0.32, 0.36, 5.2), Vector3(bx_c, 5.12, -1.5), m_wood)
+		for ch_x in [-4.25, 4.25]:
+			_box(root, Vector3(0.05, 0.85, 0.05), Vector3(ch_x, 4.82, -1.05), m_iron)
+			_box(root, Vector3(0.95, 0.09, 0.45), Vector3(ch_x, 4.38, -1.05), m_brass)
+			for gx in [-0.36, 0.0, 0.36]:
+				_box(root, Vector3(0.14, 0.22, 0.14), Vector3(ch_x + gx, 4.50, -1.05), m_lamp)
+
+	# Warm Georgian brick / catacomb stone back wall & paneled walnut wainscoting (strictly behind z = -2.8)
 	_box(root, Vector3(16.6, 5.6, 0.45), Vector3(0.0, 2.75, -3.55), m_brick)
-	_box(root, Vector3(16.6, 1.35, 0.16), Vector3(0.0, 0.68, -3.26), m_wood)
-	_box(root, Vector3(16.6, 0.18, 0.22), Vector3(0.0, 1.38, -3.22), m_trim)
+	_box(root, Vector3(16.6, 1.45, 0.16), Vector3(0.0, 0.72, -3.26), m_wood)
+	_box(root, Vector3(16.6, 0.14, 0.24), Vector3(0.0, 1.46, -3.20), m_walnut)
+	_box(root, Vector3(16.6, 0.12, 0.22), Vector3(0.0, 0.08, -3.22), m_walnut)
+	if not is_catacombs:
+		for wp in [-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0]:
+			_box(root, Vector3(1.45, 0.92, 0.06), Vector3(wp, 0.76, -3.16), m_walnut)
 
-	# Limestone Gothic / Georgian pilasters & overhead arch spandrels
+	# Limestone & walnut Gothic pilasters with brass capitals
 	for px in [-6.4, -2.1, 2.1, 6.4]:
-		_box(root, Vector3(0.56, 5.4, 0.52), Vector3(px, 2.70, -3.10), m_trim)
+		_box(root, Vector3(0.56, 5.4, 0.52), Vector3(px, 2.70, -3.10), m_trim if is_catacombs else m_walnut)
 		_box(root, Vector3(0.74, 0.24, 0.64), Vector3(px, 4.95, -3.04), m_trim)
+		if not is_catacombs:
+			_box(root, Vector3(0.62, 0.08, 0.58), Vector3(px, 1.48, -3.06), m_brass)
 
-	# Leaded Gothic campus windows (or damp catacomb stone arches in Zone 4)
+	# Tall leaded Gothic campus windows with burgundy velvet drapes (or catacomb arches)
 	if not is_catacombs:
 		for wx in [-4.25, 0.0, 4.25]:
 			_box(root, Vector3(2.15, 2.65, 0.10), Vector3(wx, 3.15, -3.30), m_glass)
-			_box(root, Vector3(2.35, 0.18, 0.20), Vector3(wx, 1.80, -3.24), m_trim)
-			_box(root, Vector3(2.35, 0.22, 0.20), Vector3(wx, 4.52, -3.24), m_trim)
-			# Mullion crossbars
-			_box(root, Vector3(0.08, 2.65, 0.14), Vector3(wx, 3.15, -3.22), m_iron)
-			_box(root, Vector3(2.15, 0.08, 0.14), Vector3(wx, 3.15, -3.22), m_iron)
+			_box(root, Vector3(2.38, 0.18, 0.22), Vector3(wx, 1.80, -3.22), m_trim)
+			_box(root, Vector3(2.42, 0.22, 0.24), Vector3(wx, 4.52, -3.20), m_wood)
+			# Leaded mullions
+			_box(root, Vector3(0.07, 2.65, 0.14), Vector3(wx, 3.15, -3.22), m_iron)
+			_box(root, Vector3(0.07, 2.65, 0.14), Vector3(wx - 0.54, 3.15, -3.22), m_iron)
+			_box(root, Vector3(0.07, 2.65, 0.14), Vector3(wx + 0.54, 3.15, -3.22), m_iron)
+			_box(root, Vector3(2.15, 0.07, 0.14), Vector3(wx, 3.15, -3.22), m_iron)
+			_box(root, Vector3(2.15, 0.07, 0.14), Vector3(wx, 3.85, -3.22), m_iron)
+			# Burgundy velvet window drapes framing each Gothic window
+			_box(root, Vector3(0.28, 2.86, 0.22), Vector3(wx - 1.06, 3.12, -3.14), m_velvet)
+			_box(root, Vector3(0.28, 2.86, 0.22), Vector3(wx + 1.06, 3.12, -3.14), m_velvet)
+			# Brass curtain rod
+			_box(root, Vector3(2.58, 0.06, 0.06), Vector3(wx, 4.58, -3.05), m_brass)
 	else:
-		# Deep catacomb rib arches & cyan-emerald Six-Thousand-Step Well masonry
 		var m_well := _make_mat(Color(0.08, 0.24, 0.26), 0.4, 0.2, Color(0.18, 0.64, 0.72), 1.35)
 		for wx in [-4.25, 0.0, 4.25]:
 			_box(root, Vector3(2.4, 3.0, 0.18), Vector3(wx, 2.6, -3.28), m_iron)
 		_box(root, Vector3(3.4, 0.18, 1.2), Vector3(3.6, 0.02, -2.55), m_well)
 
-	# Zone-specific background set-dressing (strictly at z <= -2.35)
+	# Colorful Dark Academia book-spine palette
+	var book_mats: Array[StandardMaterial3D] = [
+		_make_mat(Color(0.46, 0.11, 0.10), 0.82, 0.05), # oxblood
+		_make_mat(Color(0.12, 0.26, 0.16), 0.84, 0.05), # forest green
+		_make_mat(Color(0.13, 0.18, 0.30), 0.84, 0.05), # midnight navy
+		_make_mat(Color(0.58, 0.42, 0.18), 0.76, 0.14), # antique ochre-gold
+		_make_mat(Color(0.32, 0.20, 0.12), 0.85, 0.04), # aged calfskin
+	]
+
+	# Zone-specific Dark Academia set-dressing (strictly at z <= -2.35)
 	if ztype == "miskatonic_library":
-		# Tall mahogany bookstacks & folio rows in Orne Memorial Library
-		for bx in [-5.2, -1.2, 2.8, 5.4]:
-			_box(root, Vector3(1.55, 4.2, 0.55), Vector3(bx, 2.10, -2.85), m_wood)
-			for sy in [0.75, 1.55, 2.35, 3.15, 3.85]:
-				_box(root, Vector3(1.42, 0.08, 0.58), Vector3(bx, sy, -2.82), m_trim)
+		# Tall mahogany bookstacks packed with colorful leather-bound volumes
+		for bi in range(4):
+			var bx: float = [-5.2, -1.2, 2.8, 5.4][bi]
+			_box(root, Vector3(1.58, 4.25, 0.56), Vector3(bx, 2.12, -2.85), m_wood)
+			_box(root, Vector3(1.68, 0.14, 0.62), Vector3(bx, 4.26, -2.84), m_walnut)
+			for si in range(5):
+				var sy: float = [0.75, 1.55, 2.35, 3.15, 3.85][si]
+				_box(root, Vector3(1.44, 0.07, 0.58), Vector3(bx, sy, -2.82), m_walnut)
+				# Row of varied leather-bound book spines
+				for k in range(5):
+					var bmat: StandardMaterial3D = book_mats[(bi * 3 + si * 2 + k) % book_mats.size()]
+					var bh := 0.34 + float((k + si) % 3) * 0.06
+					_box(root, Vector3(0.22, bh, 0.36), Vector3(bx - 0.52 + float(k) * 0.26, sy + 0.04 + bh * 0.5, -2.72), bmat)
 	elif ztype == "miskatonic_geology":
-		# Museum mahogany specimen cabinets behind the walkway
+		# Mahogany bookcases, framed gilt portraits, museum display cases & emerald banker's lamps
+		var m_portrait := _make_mat(Color(0.18, 0.14, 0.10), 0.80, 0.05)
 		for cx_b in [-3.8, 0.8, 4.8]:
-			_box(root, Vector3(2.1, 1.85, 0.62), Vector3(cx_b, 0.92, -2.85), m_wood)
-			_box(root, Vector3(1.9, 0.95, 0.50), Vector3(cx_b, 1.30, -2.75), m_glass)
+			_box(root, Vector3(2.1, 1.78, 0.62), Vector3(cx_b, 0.89, -2.85), m_wood)
+			_box(root, Vector3(1.9, 0.85, 0.50), Vector3(cx_b, 1.26, -2.74), m_glass)
+			# Emerald-glass banker's lamp atop every other cabinet
+			_box(root, Vector3(0.14, 0.22, 0.14), Vector3(cx_b + 0.62, 1.89, -2.78), m_brass)
+			_box(root, Vector3(0.28, 0.14, 0.18), Vector3(cx_b + 0.62, 2.04, -2.76), m_emerald)
+		# Framed gilt-brass oil portraits between pilasters
+		for ptx in [-2.1, 2.1]:
+			_box(root, Vector3(0.92, 1.18, 0.08), Vector3(ptx, 2.85, -2.80), m_brass)
+			_box(root, Vector3(0.76, 1.02, 0.09), Vector3(ptx, 2.85, -2.78), m_portrait)
 	elif ztype == "miskatonic_physics":
-		# Tillinghast brass coils & violet quartz resonators
-		var m_coil := _make_mat(Color(0.72, 0.56, 0.28), 0.35, 0.75)
+		# Tillinghast brass coils, walnut lab benches & violet quartz resonators
 		var m_uv := _make_mat(Color(0.62, 0.36, 0.96), 0.2, 0.2, Color(0.62, 0.36, 0.96), 2.1)
 		for rx in [-3.6, 1.6, 5.0]:
-			_box(root, Vector3(0.45, 2.4, 0.45), Vector3(rx, 1.2, -2.85), m_coil)
-			_box(root, Vector3(0.32, 0.32, 0.32), Vector3(rx, 2.55, -2.85), m_uv, Vector3(0.0, 45.0, 45.0))
+			_box(root, Vector3(0.55, 0.92, 0.55), Vector3(rx, 0.46, -2.85), m_wood)
+			_box(root, Vector3(0.40, 1.55, 0.40), Vector3(rx, 1.68, -2.85), m_brass)
+			_box(root, Vector3(0.30, 0.30, 0.30), Vector3(rx, 2.62, -2.85), m_uv, Vector3(0.0, 45.0, 45.0))
 	elif ztype == "miskatonic_folklore":
-		# Wilmarth's archive desks & brass phonograph horns
-		var m_brass := _make_mat(Color(0.76, 0.60, 0.32), 0.32, 0.78)
+		# Cozy Faculty reading tables, emerald banker's lamps, brass phonographs & tufted oxblood leather armchairs
+		var m_oxblood := _make_mat(Color(0.32, 0.09, 0.08), 0.62, 0.08)
 		for fx in [-4.0, 0.4, 4.4]:
-			_box(root, Vector3(1.8, 0.95, 0.68), Vector3(fx, 0.48, -2.82), m_wood)
-			_box(root, Vector3(0.36, 0.32, 0.36), Vector3(fx + 0.25, 1.12, -2.76), m_brass)
+			_box(root, Vector3(1.85, 0.92, 0.68), Vector3(fx, 0.46, -2.82), m_wood)
+			_box(root, Vector3(0.30, 0.14, 0.18), Vector3(fx - 0.55, 1.12, -2.74), m_emerald)
+			_box(root, Vector3(0.12, 0.18, 0.12), Vector3(fx - 0.55, 1.00, -2.74), m_brass)
+			_box(root, Vector3(0.34, 0.30, 0.34), Vector3(fx + 0.35, 1.08, -2.76), m_brass)
+		# Tufted oxblood leather wingback armchairs tucked beside the tables (z = -2.60)
+		for ax in [-2.1, 2.3]:
+			_box(root, Vector3(0.86, 0.44, 0.72), Vector3(ax, 0.26, -2.65), m_oxblood)
+			_box(root, Vector3(0.86, 0.92, 0.22), Vector3(ax, 0.76, -2.92), m_oxblood)
+			_box(root, Vector3(0.16, 0.58, 0.68), Vector3(ax - 0.36, 0.44, -2.65), m_oxblood)
+			_box(root, Vector3(0.16, 0.58, 0.68), Vector3(ax + 0.36, 0.44, -2.65), m_oxblood)
 
-	# Warm brass gas/electric wall sconces mounted high on pilasters
-	for sx in [-4.25, 4.25]:
+	# Warm amber brass gas/electric wall sconces casting rich cozy pools of light
+	for sx in [-4.25, 0.0, 4.25]:
+		if is_catacombs and sx == 0.0:
+			continue
 		_box(root, Vector3(0.16, 0.42, 0.22), Vector3(sx, 3.65, -3.02), m_iron)
 		_box(root, Vector3(0.24, 0.28, 0.24), Vector3(sx, 3.92, -2.92), m_lamp)
 		var sconce := OmniLight3D.new()
-		sconce.light_color = Color(0.38, 0.78, 0.84) if is_catacombs else Color(0.95, 0.74, 0.42)
-		sconce.light_energy = 1.15 if is_catacombs else 1.35
-		sconce.omni_range = 8.5
-		sconce.position = Vector3(sx, 3.75, -2.4)
+		sconce.light_color = Color(0.38, 0.78, 0.84) if is_catacombs else Color(1.0, 0.74, 0.38)
+		sconce.light_energy = 1.15 if is_catacombs else (2.15 if is_calm else 1.45)
+		sconce.omni_range = 10.5 if is_calm else 8.5
+		sconce.position = Vector3(sx, 3.65, -2.1)
 		root.add_child(sconce)
 
 	return root
@@ -161,17 +231,25 @@ static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) 
 			var desk := Node3D.new()
 			desk.name = "Prop_CasebookDesk"
 			desk.position = Vector3(hx, hy, -1.70)
-			var m_wood := _make_mat(Color(0.22, 0.13, 0.08), 0.78, 0.08)
-			var m_lamp := _make_mat(Color(0.95, 0.80, 0.44), 0.22, 0.12, Color(0.95, 0.76, 0.36), 2.1)
-			var m_paper := _make_mat(Color(0.88, 0.84, 0.74), 0.90, 0.0)
-			_box(desk, Vector3(1.50, 0.86, 0.72), Vector3(0.0, 0.43, 0.0), m_wood)
-			_box(desk, Vector3(0.46, 0.05, 0.34), Vector3(-0.22, 0.89, 0.05), m_paper)
-			_box(desk, Vector3(0.24, 0.36, 0.24), Vector3(0.42, 1.04, -0.05), m_lamp)
+			var m_wood := _make_mat(Color(0.22, 0.13, 0.08), 0.76, 0.08)
+			var m_brass := _make_mat(Color(0.84, 0.67, 0.32), 0.28, 0.80)
+			var m_emerald := _make_mat(Color(0.14, 0.56, 0.30), 0.20, 0.10, Color(0.22, 0.78, 0.40), 2.1)
+			var m_paper := _make_mat(Color(0.90, 0.85, 0.74), 0.90, 0.0)
+			var m_book1 := _make_mat(Color(0.46, 0.11, 0.10), 0.82, 0.04)
+			var m_book2 := _make_mat(Color(0.14, 0.26, 0.17), 0.82, 0.04)
+			_box(desk, Vector3(1.56, 0.86, 0.74), Vector3(0.0, 0.43, 0.0), m_wood)
+			_box(desk, Vector3(0.46, 0.05, 0.34), Vector3(-0.08, 0.89, 0.05), m_paper)
+			# Stacked leather books on left side of desk
+			_box(desk, Vector3(0.28, 0.09, 0.22), Vector3(-0.54, 0.91, -0.04), m_book1)
+			_box(desk, Vector3(0.24, 0.08, 0.20), Vector3(-0.52, 0.99, -0.02), m_book2, Vector3(0.0, 12.0, 0.0))
+			# Iconic emerald-glass banker's lamp on right side of desk
+			_box(desk, Vector3(0.16, 0.22, 0.16), Vector3(0.46, 0.97, -0.05), m_brass)
+			_box(desk, Vector3(0.32, 0.14, 0.20), Vector3(0.46, 1.12, -0.04), m_emerald)
 			var dl := OmniLight3D.new()
-			dl.light_color = Color(0.96, 0.78, 0.44)
-			dl.light_energy = 1.35
-			dl.omni_range = 4.6
-			dl.position = Vector3(0.42, 1.35, 0.45)
+			dl.light_color = Color(0.98, 0.82, 0.46)
+			dl.light_energy = 1.65
+			dl.omni_range = 5.4
+			dl.position = Vector3(0.46, 1.35, 0.45)
 			desk.add_child(dl)
 			parent.add_child(desk)
 		elif hk == "lead_antarctica":
