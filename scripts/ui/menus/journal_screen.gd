@@ -440,11 +440,22 @@ func toggle_journal(force = null) -> void:
 		_refresh_journal_content()
 
 
+## The parchment map at the head of the Caseboard, once the Caseboard has been filled in.
+func get_caseboard_map() -> CaseboardMap:
+	for c in _case_vbox.get_children():
+		if c is CaseboardMap and not c.is_queued_for_deletion():
+			return c as CaseboardMap
+	return null
+
+
 ## Text of the Caseboard as shown (for tests and screen readers).
 func get_caseboard_text() -> String:
 	var parts: Array[String] = []
 	for lbl in _case_vbox.find_children("*", "Label", true, false):
 		parts.append((lbl as Label).text)
+	var case_map := get_caseboard_map()
+	if case_map:
+		parts.append(case_map.describe())
 	return "\n".join(parts)
 
 
@@ -470,6 +481,11 @@ func _refresh_caseboard() -> void:
 		nl.add_theme_font_size_override("font_size", 12)
 		nl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
 		_case_vbox.add_child(nl)
+
+	# The parchment map: the three rooms, where you stand, and twine to where each lead points
+	var case_map := CaseboardMap.new()
+	_case_vbox.add_child(case_map)
+	case_map.refresh()
 
 	var grid := GridContainer.new()
 	grid.columns = 2

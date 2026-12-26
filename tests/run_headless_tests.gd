@@ -1840,8 +1840,24 @@ func _run_regressions(main: MainGame) -> void:
 	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase"])
 	var obj_first := GameState.current_objective()
 	_assert(String(obj_first["text"]).contains("telegram") and absf(float(obj_first["x"]) - 16.0) < 0.01, "First campus goal points at Lake's telegram in the Study")
+	# The Caseboard's parchment map: before any lead, the rooms and where you stand, and no twine
+	main.modals.journal.toggle_journal()
+	var map0: CaseboardMap = main.modals.journal.get_caseboard_map()
+	var map0_state: Dictionary = map0.get_map_state() if map0 else {}
+	var map0_text: String = main.modals.journal.get_caseboard_text()
+	var map0_ok: bool = map0 != null and map0.get_parent() == main.modals.journal._case_vbox and map0.custom_minimum_size.y >= 150.0
+	main.modals.journal.toggle_journal(false)
+	_assert(map0_ok, "Caseboard shows the parchment map at its head")
+	_assert(map0_state.get("rooms", []) == ["lounge", "library", "study"] and String(map0_state.get("current", "")) == "study", "Caseboard map lays the three rooms out in door order and marks the Study as where you stand")
+	_assert((map0_state.get("routes", ["x"]) as Array).is_empty() and map0_text.contains("MAP   You are in The Study.") and not map0_text.contains("Twine"), "Caseboard map has no twine before any lead is found")
 	main.interactions.interact(_campus_hotspot("lead_antarctica"))
 	main.modals.dialog.close_log()
+	main.modals.journal.toggle_journal()
+	var map1: CaseboardMap = main.modals.journal.get_caseboard_map()
+	var map1_routes: Array = map1.get_map_state()["routes"] if map1 else []
+	var map1_text: String = main.modals.journal.get_caseboard_text()
+	main.modals.journal.toggle_journal(false)
+	_assert(map1_routes == ["antarctica"] and map1_text.contains("Twine runs from the Study to Antarctica.") and not map1_text.contains("Special Collections"), "Reading Lake's telegram strings twine from the Study to Antarctica, and nowhere else yet")
 	var obj_lib := GameState.current_objective()
 	_assert(GameState.has_campus_clue("telegram_read") and String(obj_lib["text"]).contains("card catalogue") and absf(float(obj_lib["x"]) - 10.2) < 0.01, "After the telegram the goal leads through the Study's door to the Orne Library")
 
@@ -1917,8 +1933,19 @@ func _run_regressions(main: MainGame) -> void:
 	var case_tab: int = main.modals.journal._tab_container.current_tab
 	var case_txt: String = main.modals.journal.get_caseboard_text()
 	var status_txt: String = main.modals.journal._status_label.text
+	var map2: CaseboardMap = main.modals.journal.get_caseboard_map()
+	var map2_state: Dictionary = map2.get_map_state() if map2 else {}
+	var map2_count: int = main.modals.journal._case_vbox.find_children("*", "CaseboardMap", true, false).size()
 	main.modals.journal.toggle_journal(false)
 	var board := GameState.get_campus_caseboard()
+	var map2_pins: Dictionary = map2_state.get("pins", {})
+	var want_pins: Dictionary = {"lounge": [], "library": [], "study": []}
+	for lead in board:
+		for room_word: String in ["Lounge", "Library", "Study"]:
+			if String(lead["room"]).contains(room_word):
+				(want_pins[room_word.to_lower()] as Array).append(String(lead["status"]))
+	_assert(map2_count == 1 and map2_state.get("routes", []) == ["antarctica", "special_collections"] and String(map2_state.get("current", "")) == GameState.campus_room, "With the call slip found the Caseboard map also strings twine to Special Collections, and follows you from room to room")
+	_assert(map2_pins.size() == 3 and map2_pins["lounge"] == want_pins["lounge"] and map2_pins["library"] == want_pins["library"] and map2_pins["study"] == want_pins["study"] and (want_pins["study"] as Array).size() >= 3, "Caseboard map pins every lead to its room with that lead's status")
 	var closed_n := 0
 	for lead in board:
 		if String(lead["status"]) == "CLOSED":
