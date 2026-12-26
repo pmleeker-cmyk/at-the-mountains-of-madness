@@ -238,6 +238,7 @@ const RUN_SAVE_FIELDS := {
 	"letters_received": {},
 	"campus_specs": {},
 	"weird_tales_read": {},
+	"faculty_spoken": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -470,6 +471,7 @@ var letters_sent: Dictionary = {} # letter_id -> arrival campus_day (int)
 var letters_received: Dictionary = {} # letter_id -> true once opened/claimed
 var campus_specs: Dictionary = {} # up to 2 Field Kit Specializations selected before departure
 var weird_tales_read: Dictionary = {} # WeirdTalesArchive entry_id -> true (Lovecraft, Smith, Howard)
+var faculty_spoken: Dictionary = {} # colleague_id -> true once consulted this term
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -1814,6 +1816,25 @@ func apply_campus_preps() -> void:
 		thermite_flares = mini(4, thermite_flares + 1)
 		flasks = mini(4, flasks + 1)
 		charges += 1
+	# Apply Faculty consultation boons (Phase 5)
+	if bool(faculty_spoken.get("armitage", false)):
+		insight = minf(100.0, insight + 5.0)
+	if bool(faculty_spoken.get("wilmarth", false)):
+		insight = minf(100.0, insight + 5.0)
+	if bool(faculty_spoken.get("pabodie", false)):
+		battery = minf(100.0, battery + 10.0)
+
+
+func consult_faculty(colleague_id: String) -> Dictionary:
+	var dlg := CampusFaculty.get_dialogue(colleague_id, campus_day, letters_received, get_triumvirate_status(), get_innsmouth_dossier_status())
+	if dlg.is_empty():
+		return {}
+	var first_time := not bool(faculty_spoken.get(colleague_id, false))
+	faculty_spoken[colleague_id] = true
+	add_journal_note("faculty_" + colleague_id, "log", String(dlg["note_title"]), String(dlg["tag"]), String(dlg["body"]))
+	state_changed.emit()
+	dlg["first_time"] = first_time
+	return dlg
 
 
 func read_weird_tale(tid: String) -> bool:
