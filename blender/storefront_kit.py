@@ -171,7 +171,8 @@ def flat_material(name, color, emit=False):
     """A new material that is either toon-shaded (emit=False) or a flat unlit colour."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    m["nw_flat"] = (srgb(*color), bool(emit))
+    m["nw_flat"] = [float(c) for c in srgb(*color)]
+    m["nw_emit"] = bool(emit)
     return m
 
 
@@ -203,8 +204,8 @@ def toonify_all(look, overrides=None):
                 emit = True
                 base = tuple(ec.default_value)
         if "nw_flat" in m:
-            col, emit = m["nw_flat"]
-            base = tuple(col)
+            base = tuple(m["nw_flat"])
+            emit = bool(m["nw_emit"])
         if key in overrides:
             ov = overrides[key]
             if isinstance(ov[0], str):
@@ -463,7 +464,7 @@ def paper_grain(arr, seed, strength=0.035):
     rng = np.random.default_rng(seed)
     fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
     coarse = rng.normal(0.0, 1.0, (max(2, h // 6), max(2, w // 6))).astype(np.float32)
-    coarse = np.asarray(Image.fromarray(coarse, "F").resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.5)))
+    coarse = np.asarray(Image.fromarray(coarse, "F").resize((w, h), Image.BICUBIC))
     n = fine * 0.75 + coarse * 0.9
     lum = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
     # ink solids stay solid; grain shows mostly in the printed mid and light tones
