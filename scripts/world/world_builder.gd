@@ -1297,6 +1297,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	var is_sea: bool = ztype == "sea"
 	var is_rim: bool = ztype == "rim"
 	var is_miskatonic: bool = GameState.chapter in [0, 4]
+	var is_cozy_campus: bool = GameState.chapter == 0
 	var is_polar_night: bool = (not in_ruins) and GameState.is_mutator_active("polar_night")
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
 	var mirage := GameState.mirage_flash if is_rim else 0.0
@@ -1310,7 +1311,12 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		_snow_particles.position.x = GameState.player_x
 		var pmat := _snow_particles.process_material as ParticleProcessMaterial
 		if pmat:
-			if is_miskatonic:
+			if is_cozy_campus:
+				# Gentle floating golden dust motes in the warm lamplight
+				pmat.gravity = Vector3(-0.25, -0.18, 0.0)
+				pmat.initial_velocity_min = 0.25
+				pmat.initial_velocity_max = 0.65
+			elif is_miskatonic:
 				pmat.gravity = Vector3(-3.8, -11.5, 0.0)
 				pmat.initial_velocity_min = 6.5
 				pmat.initial_velocity_max = 10.5
@@ -1321,7 +1327,9 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		var qm := _snow_particles.draw_pass_1 as QuadMesh
 		if qm and qm.material is StandardMaterial3D:
 			var sm := qm.material as StandardMaterial3D
-			if is_miskatonic:
+			if is_cozy_campus:
+				sm.albedo_color = Color(0.98, 0.84, 0.54, 0.38)
+			elif is_miskatonic:
 				sm.albedo_color = Color(0.64, 0.72, 0.80, 0.34)
 			elif is_rim:
 				sm.albedo_color = Color(0.76, 0.56, 1.0, 0.52 + mirage * 0.25)
@@ -1385,7 +1393,17 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		var target_bg: Color
 		var target_amb: float
 		var target_fog: float
-		if is_rim:
+		if is_cozy_campus:
+			# Cozy Dark Academia autumn twilight: warm espresso-mahogany glow, readable golden ambience
+			target_bg = Color(0.068, 0.044, 0.028)
+			target_amb = 0.36
+			target_fog = 0.009
+		elif is_miskatonic:
+			# Storm blackout campus: moody dark amber & mahogany shadows
+			target_bg = Color(0.032, 0.024, 0.020)
+			target_amb = 0.20
+			target_fog = 0.016
+		elif is_rim:
 			target_bg = Color(0.036, 0.022, 0.075).lerp(Color(0.24, 0.14, 0.42), mirage * 0.85)
 			target_amb = 0.24 + mirage * 0.28
 			target_fog = 0.014
@@ -1412,16 +1430,16 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		env.fog_density = lerpf(env.fog_density, target_fog, t)
 
 	if _sun_light:
-		var target_sun := 0.18 if is_sea else (0.08 if in_ruins else (0.14 if is_polar_night else 1.42 - gust * 0.35))
-		var target_sun_col := Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.84, 0.90, 0.98))
+		var target_sun := 0.46 if is_cozy_campus else (0.16 if is_miskatonic else (0.18 if is_sea else (0.08 if in_ruins else (0.14 if is_polar_night else 1.42 - gust * 0.35))))
+		var target_sun_col := Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.84, 0.90, 0.98))))
 		if is_rim:
 			target_sun = 0.32 + mirage * 1.85
 		_sun_light.light_color = _sun_light.light_color.lerp(target_sun_col, clampf(delta * 6.0, 0.0, 1.0))
 		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
 	if _rim_light:
-		var target_rim := (0.82 + mirage * 1.65) if is_rim else (0.56 if is_sea else (0.36 if in_ruins else 0.74))
-		var target_rim_col := Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94)
+		var target_rim := 0.62 if is_cozy_campus else (0.42 if is_miskatonic else ((0.82 + mirage * 1.65) if is_rim else (0.56 if is_sea else (0.36 if in_ruins else 0.74))))
+		var target_rim_col := Color(0.98, 0.74, 0.40) if is_cozy_campus else (Color(0.86, 0.64, 0.38) if is_miskatonic else (Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94)))
 		_rim_light.light_color = _rim_light.light_color.lerp(target_rim_col, clampf(delta * 6.0, 0.0, 1.0))
 		_rim_light.light_energy = lerpf(_rim_light.light_energy, target_rim, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
