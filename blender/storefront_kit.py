@@ -471,7 +471,7 @@ def paper_grain(arr, seed, strength=0.035):
     fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
     coarse = rng.normal(0.0, 1.0, (max(2, h // 6), max(2, w // 6))).astype(np.float32)
     coarse = np.asarray(Image.fromarray(coarse, "F").resize((w, h), Image.BICUBIC))
-    n = fine * 0.75 + coarse * 0.9
+    n = fine * 0.8 + coarse * 0.4
     lum = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
     # ink solids stay solid; grain shows mostly in the printed mid and light tones
     amt = strength * (0.25 + 0.75 * np.clip(lum * 2.2, 0, 1))

@@ -499,9 +499,9 @@ def build_scene_1():
 # per output: (lens mm, shift_x, shift_y)   shift is in frame widths: +x moves the view right
 SCENE_1_CAMS = {
     "main":   (50.0, 0.0, 0.0),
-    "header": (62.0, -0.060, 0.0),
-    "small":  (70.0, -0.130, 0.020),
-    "hero":   (50.0, -0.200, 0.0),
+    "header": (62.0, -0.120, 0.0),
+    "small":  (80.0, -0.420, 0.020),
+    "hero":   (50.0, -0.500, 0.0),
 }
 
 
@@ -736,7 +736,7 @@ def build_corkboard(k):
     order = [0, 2, 3, 1, 4, 0, 5, 2, 6, 3]
     path = [pins[i] for i in order]
     for (p0, p1) in zip(path[:-1], path[1:]):
-        k.tube([(p0[0], by + p0[1], zf + 0.014 - p0[1] * 0.123), (p1[0], by + p1[1], zf + 0.014 - p1[1] * 0.123)], 0.0045, string, segs=4, name="String")
+        k.tube([(p0[0], by + p0[1], zf + 0.014 - p0[1] * 0.123), (p1[0], by + p1[1], zf + 0.014 - p1[1] * 0.123)], 0.006, string, segs=4, name="String")
     for (x, y) in pins:
         k.sphere(0.013, (x, by + y, zf + 0.016 - y * 0.123), pin, segs=8, rings=5, name="Pin")
 
@@ -780,7 +780,7 @@ def build_scene_2():
     kit_part(k, "FieldJournal", build_journal, loc=(0.02, -0.10, top + 0.045), rot=(0, 0, -6.0), scale=1.0)
     kit_part(k, "FoldingCameraDesk", build_folding_camera, loc=(0.62, -0.08, top + 0.012), rot=(0, 0, -128.0), scale=1.25)
     kit_part(k, "DeskClutter", build_desk_clutter, loc=(-0.34, -0.30, top + 0.012), rot=(0, 0, 8.0), scale=1.0)
-    kit_part(k, "Corkboard", build_corkboard, loc=(1.62, 1.30, 0.0), rot=(0, 0, -22.0), scale=1.0)
+    kit_part(k, "Corkboard", build_corkboard, loc=(1.50, 1.30, 0.0), rot=(0, 0, -22.0), scale=0.92)
 
     # --- the storm outside ---------------------------------------------------------------------
     crag = sk.flat_material("StormCrag", (0.20, 0.19, 0.30))
@@ -826,7 +826,7 @@ def build_scene_2():
         bm.faces.new([bm.verts.new((x, y, z)), bm.verts.new((x + 0.007, y, z)), bm.verts.new((x + 0.007 - ln * 0.28, y, z - ln)), bm.verts.new((x - ln * 0.28, y, z - ln))])
     bolts.append(_mesh_obj("RainStreaks", bm, [rain_m]))
     sk.move_to(bolts, "NoInk")
-    lead = [o for o in bpy.data.objects if o.name.startswith("Leading")]
+    lead = [o for o in bpy.data.objects if o.name.startswith("Leading") or o.name.startswith("String")]
     sk.move_to(lead, "NoInk")
     for o in lead + bolts:
         o.visible_shadow = False
@@ -837,7 +837,8 @@ def build_scene_2():
     if bulb is not None:
         sk.add_light("POINT", "warm", bulb + Vector((0.0, -0.02, -0.035)), 9.0, name="BankerLamp")
         sk.add_light("POINT", "accent", bulb + Vector((0.0, 0.0, 0.22)), 14.0, name="ShadeGlow")
-    sk.add_light("SPOT", "warm", (3.2, -1.8, 2.6), 90.0, target=(1.35, 0.8, 1.22), spot_deg=50.0, name="HearthGlow")
+    sk.add_light("SPOT", "warm", (2.7, -2.3, 1.7), 110.0, target=(1.50, 1.30, 1.48), spot_deg=19.0, name="HearthGlowBoard")
+    sk.add_light("SPOT", "warm", (3.2, -1.8, 2.6), 90.0, target=(0.75, 0.05, 0.9), spot_deg=26.0, name="HearthGlowDesk")
 
     set_world_sky(lambda nt: banded_sky(nt, [
         (0.00, (0.60, 0.55, 0.82)),
