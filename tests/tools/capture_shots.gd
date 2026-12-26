@@ -189,9 +189,12 @@ func _ui_shot(sname: String, what: String, px: float) -> void:
 		m.journal.toggle_journal()
 		m.journal.select_journal_tab(int(what.substr(7)))
 	elif what == "card":
+		# the game hides the card as soon as this timer runs out, so hold it open
+		GameState.chapter_transition_timer = 99.0
 		m.chapter_card.show_chapter_card()
 		await _settle(60)
 		await _snap(sname)
+		GameState.chapter_transition_timer = 0.0
 		m.chapter_card.hide_chapter_card()
 		return
 	elif what == "ending":
