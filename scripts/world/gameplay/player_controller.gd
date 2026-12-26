@@ -91,13 +91,13 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			GameState.dash_timer = maxf(0.0, GameState.dash_timer - dt)
 			GameState.player_vx = float(GameState.dash_dir) * 15.2
 			if randf() < dt * 24.0:
-				actors.spawn_debris(GameState.player_x - float(GameState.dash_dir) * 0.35, GameState.player_y + 0.12, puff_col, 1)
+				_spawn_move_debris(GameState.player_x - float(GameState.dash_dir) * 0.35, GameState.player_y + 0.12, puff_col, 1)
 		elif GameState.slide_timer > 0.0:
 			GameState.slide_timer = maxf(0.0, GameState.slide_timer - dt)
 			var slide_drag := 13.5 if not in_ruins else 17.0
 			GameState.player_vx = move_toward(GameState.player_vx, float(GameState.player_dir) * 2.2, slide_drag * dt)
 			if randf() < dt * 22.0:
-				actors.spawn_debris(GameState.player_x - float(GameState.player_dir) * 0.25, GameState.player_y + 0.08, puff_col, 1)
+				_spawn_move_debris(GameState.player_x - float(GameState.player_dir) * 0.25, GameState.player_y + 0.08, puff_col, 1)
 		elif GameState.aim_active and GameState.player_grounded:
 			GameState.player_vx = move_toward(GameState.player_vx, 0.0, 34.0 * dt)
 		else:
@@ -109,7 +109,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 				var desired_dir := 1 if move_dir > 0.0 else -1
 				if GameState.player_grounded and desired_dir * GameState.player_vx < -2.4:
 					GameState.turn_skid = 0.15
-					actors.spawn_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 2)
+					_spawn_move_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 2)
 				GameState.player_dir = desired_dir
 			var accel := (36.0 if GameState.player_grounded else 22.0)
 			var decel := ((28.0 if not in_ruins else 38.0) if GameState.player_grounded else 10.0)
@@ -174,7 +174,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 						GameState.land_squash = 0.16
 						GameState.current_surface = detect_surface_material(in_ruins, is_sea)
 						AudioEngine.play_surface_footstep(GameState.current_surface, GameState.sneaking)
-						actors.spawn_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 3)
+						_spawn_move_debris(GameState.player_x, GameState.player_y + 0.08, puff_col, 3)
 						if _is_snow_surface(in_ruins):
 							actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
 						if p_impact > 6.8 and in_ruins and not GameState.sneaking:
@@ -201,7 +201,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 					GameState.land_squash = 0.18
 					GameState.current_surface = detect_surface_material(in_ruins, is_sea)
 					AudioEngine.play_surface_footstep(GameState.current_surface, GameState.sneaking)
-					actors.spawn_debris(GameState.player_x, 0.08, puff_col, 4)
+					_spawn_move_debris(GameState.player_x, 0.08, puff_col, 4)
 					if _is_snow_surface(in_ruins):
 						actors.spawn_snow_footprint(GameState.player_x, 0.0, GameState.player_dir)
 					if impact > 6.5 and in_ruins and not GameState.sneaking:
@@ -502,7 +502,7 @@ func _try_consume_jump() -> bool:
 	AudioEngine.play_sfx("dash", -9.0)
 	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
 	var puff_col := Color(0.70, 0.82, 0.90) if not in_ruins else Color(0.28, 0.30, 0.34)
-	actors.spawn_debris(GameState.player_x, GameState.player_y + 0.1, puff_col, 4)
+	_spawn_move_debris(GameState.player_x, GameState.player_y + 0.1, puff_col, 4)
 	return true
 
 
@@ -514,7 +514,7 @@ func trigger_slide() -> bool:
 	AudioEngine.play_sfx("dash", -8.0)
 	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
 	var puff_col := Color(0.70, 0.82, 0.90) if not in_ruins else Color(0.26, 0.28, 0.32)
-	actors.spawn_debris(GameState.player_x, GameState.player_y + 0.1, puff_col, 5)
+	_spawn_move_debris(GameState.player_x, GameState.player_y + 0.1, puff_col, 5)
 	return true
 
 
@@ -536,5 +536,12 @@ func _trigger_dash() -> void:
 	AudioEngine.play_sfx("dash")
 	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
 	var puff_col := Color(0.68, 0.80, 0.88) if not in_ruins else Color(0.26, 0.29, 0.32)
-	actors.spawn_debris(GameState.player_x - float(GameState.dash_dir) * 0.3, GameState.player_y + 0.15, puff_col, 5)
+	_spawn_move_debris(GameState.player_x - float(GameState.dash_dir) * 0.3, GameState.player_y + 0.15, puff_col, 5)
 	GameState.emit_echo(GameState.player_x, 5.0, 3.8)
+
+
+func _spawn_move_debris(wx: float, wy: float, col: Color, count: int) -> void:
+	# University oak floors and Persian runners do not kick up Antarctic snow or basalt rock chunks
+	if GameState.chapter in [0, 4]:
+		return
+	actors.spawn_debris(wx, wy, col, count)

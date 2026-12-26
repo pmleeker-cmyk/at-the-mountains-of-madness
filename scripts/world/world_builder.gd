@@ -1308,6 +1308,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			_parallax_skyline_root.position.x = GameState.player_x * (0.52 if GameState.chapter == 3 else (0.48 if is_miskatonic else 0.56))
 
 	if _snow_particles:
+		_snow_particles.visible = not is_cozy_campus
 		_snow_particles.position.x = GameState.player_x
 		var pmat := _snow_particles.process_material as ParticleProcessMaterial
 		if pmat:

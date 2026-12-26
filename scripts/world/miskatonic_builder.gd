@@ -138,12 +138,23 @@ static func build_miskatonic_bay(cx: float, ztype: String, zone_idx: int) -> Nod
 					var bh := 0.34 + float((k + si) % 3) * 0.06
 					_box(root, Vector3(0.22, bh, 0.36), Vector3(bx - 0.52 + float(k) * 0.26, sy + 0.04 + bh * 0.5, -2.72), bmat)
 	elif ztype == "miskatonic_geology":
-		# Mahogany bookcases, framed gilt portraits, museum display cases & emerald banker's lamps
+		# Antique mahogany museum display vitrines with dark velvet backing, brass trim & miniature curios
 		var m_portrait := _make_mat(Color(0.18, 0.14, 0.10), 0.80, 0.05)
+		var m_baize := _make_mat(Color(0.08, 0.16, 0.11), 0.94, 0.0)
+		var m_relic_stone := _make_mat(Color(0.46, 0.43, 0.38), 0.86, 0.06)
+		var m_relic_jar := _make_mat(Color(0.54, 0.36, 0.18), 0.35, 0.20)
 		for cx_b in [-3.8, 0.8, 4.8]:
 			_box(root, Vector3(2.1, 1.78, 0.62), Vector3(cx_b, 0.89, -2.85), m_wood)
-			_box(root, Vector3(1.9, 0.85, 0.50), Vector3(cx_b, 1.26, -2.74), m_glass)
-			# Emerald-glass banker's lamp atop every other cabinet
+			# Recessed dark forest-green velvet vitrine backing (no glowing screen)
+			_box(root, Vector3(1.86, 0.82, 0.12), Vector3(cx_b, 1.26, -2.58), m_baize)
+			_box(root, Vector3(1.94, 0.06, 0.16), Vector3(cx_b, 1.68, -2.54), m_brass)
+			_box(root, Vector3(1.94, 0.06, 0.16), Vector3(cx_b, 0.85, -2.54), m_brass)
+			_box(root, Vector3(1.86, 0.05, 0.18), Vector3(cx_b, 1.24, -2.54), m_walnut)
+			# Miniature curios inside the vitrine
+			_box(root, Vector3(0.24, 0.26, 0.16), Vector3(cx_b - 0.52, 1.40, -2.52), m_relic_stone)
+			_box(root, Vector3(0.20, 0.22, 0.16), Vector3(cx_b + 0.02, 1.38, -2.52), m_brass)
+			_box(root, Vector3(0.22, 0.24, 0.16), Vector3(cx_b + 0.52, 1.39, -2.52), m_relic_jar)
+			# Emerald-glass banker's lamp atop the cabinet
 			_box(root, Vector3(0.14, 0.22, 0.14), Vector3(cx_b + 0.62, 1.89, -2.78), m_brass)
 			_box(root, Vector3(0.28, 0.14, 0.18), Vector3(cx_b + 0.62, 2.04, -2.76), m_emerald)
 		# Framed gilt-brass oil portraits between pilasters
@@ -214,17 +225,35 @@ static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) 
 			var cab := Node3D.new()
 			cab.name = "Prop_MuseumCabinet"
 			cab.position = Vector3(hx, hy, -1.65)
-			var m_wood := _make_mat(Color(0.20, 0.11, 0.07), 0.78, 0.10)
-			var m_brass := _make_mat(Color(0.82, 0.66, 0.34), 0.30, 0.78)
-			var m_glow := _make_mat(Color(0.56, 0.90, 0.94), 0.20, 0.15, Color(0.45, 0.88, 0.94), 1.65)
-			_box(cab, Vector3(1.55, 2.05, 0.56), Vector3(0.0, 1.02, 0.0), m_wood)
-			_box(cab, Vector3(1.32, 1.12, 0.14), Vector3(0.0, 1.24, 0.24), m_glow)
-			_box(cab, Vector3(1.62, 0.12, 0.62), Vector3(0.0, 2.08, 0.0), m_brass)
+			var m_wood := _make_mat(Color(0.20, 0.11, 0.07), 0.76, 0.10)
+			var m_walnut := _make_mat(Color(0.14, 0.08, 0.05), 0.74, 0.10)
+			var m_brass := _make_mat(Color(0.82, 0.66, 0.34), 0.28, 0.80)
+			var m_baize := _make_mat(Color(0.08, 0.18, 0.12), 0.94, 0.0)
+			var m_relic1 := _make_mat(Color(0.52, 0.46, 0.38), 0.84, 0.08)
+			var m_relic2 := _make_mat(Color(0.46, 0.12, 0.11), 0.78, 0.06)
+			var m_relic3 := _make_mat(Color(0.22, 0.56, 0.58), 0.35, 0.25)
+			# Mahogany cabinet body & cornice
+			_box(cab, Vector3(1.58, 2.08, 0.58), Vector3(0.0, 1.04, 0.0), m_wood)
+			_box(cab, Vector3(1.68, 0.12, 0.64), Vector3(0.0, 2.10, 0.0), m_walnut)
+			_box(cab, Vector3(1.64, 0.06, 0.62), Vector3(0.0, 2.03, 0.0), m_brass)
+			# Recessed green-velvet curio display bay with brass frame & two walnut shelves
+			_box(cab, Vector3(1.30, 1.18, 0.10), Vector3(0.0, 1.30, 0.26), m_baize)
+			_box(cab, Vector3(1.36, 0.05, 0.14), Vector3(0.0, 1.90, 0.28), m_brass)
+			_box(cab, Vector3(1.36, 0.05, 0.14), Vector3(0.0, 0.70, 0.28), m_brass)
+			_box(cab, Vector3(0.05, 1.24, 0.14), Vector3(-0.66, 1.30, 0.28), m_brass)
+			_box(cab, Vector3(0.05, 1.24, 0.14), Vector3(0.66, 1.30, 0.28), m_brass)
+			_box(cab, Vector3(1.28, 0.05, 0.16), Vector3(0.0, 1.28, 0.28), m_walnut)
+			# Miniature curios resting on the two shelves
+			_box(cab, Vector3(0.22, 0.24, 0.14), Vector3(-0.36, 1.44, 0.30), m_brass)
+			_box(cab, Vector3(0.24, 0.26, 0.14), Vector3(0.04, 1.45, 0.30), m_relic1)
+			_box(cab, Vector3(0.18, 0.22, 0.14), Vector3(0.40, 1.43, 0.30), m_relic3)
+			_box(cab, Vector3(0.26, 0.20, 0.14), Vector3(-0.32, 0.84, 0.30), m_relic2)
+			_box(cab, Vector3(0.22, 0.24, 0.14), Vector3(0.26, 0.86, 0.30), m_brass)
 			var cl := OmniLight3D.new()
-			cl.light_color = Color(0.61, 0.90, 0.93)
-			cl.light_energy = 1.25
+			cl.light_color = Color(0.98, 0.80, 0.44)
+			cl.light_energy = 1.45
 			cl.omni_range = 4.6
-			cl.position = Vector3(0.0, 1.4, 0.6)
+			cl.position = Vector3(0.0, 1.65, 0.65)
 			cab.add_child(cl)
 			parent.add_child(cab)
 		elif hk == "casebook_desk":
