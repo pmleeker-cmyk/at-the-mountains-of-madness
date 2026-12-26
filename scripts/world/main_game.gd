@@ -421,8 +421,13 @@ func _process(delta: float) -> void:
 		var strain := clampf((65.0 - GameState.sanity) / 55.0, 0.0, 1.0)
 		if GameState.started and GameState.echo > 70.0:
 			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
-		smat.set_shader_parameter("sanity_strain", strain if GameState.started else 0.0)
-		smat.set_shader_parameter("edge_strength", 0.84 * GameState.outline_scale)
+		var is_study := GameState.chapter == 0
+		smat.set_shader_parameter("sanity_strain", 0.0 if is_study else (strain if GameState.started else 0.0))
+		smat.set_shader_parameter("edge_strength", 0.0 if is_study else (0.84 * GameState.outline_scale))
+		smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
+		smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
+		smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)
+		smat.set_shader_parameter("vignette_strength", 0.20 if is_study else 0.34)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)

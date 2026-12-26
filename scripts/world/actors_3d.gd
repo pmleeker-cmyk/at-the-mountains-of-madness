@@ -1346,7 +1346,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		else:
 			target_cam_z = 11.4 + clampf(speed_abs * 0.04, 0.0, 0.32)
 			target_fov = 38.0 + clampf(speed_abs * 0.22, 0.0, 1.8)
-		target_roll = clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
+		target_roll = 0.0 if GameState.chapter == 0 else clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
 
 	_cam_x = lerpf(_cam_x, target_cam_x, clampf(delta * 6.5, 0.0, 1.0))
 	_cam_y = lerpf(_cam_y, target_cam_y, clampf(delta * 7.5, 0.0, 1.0))
