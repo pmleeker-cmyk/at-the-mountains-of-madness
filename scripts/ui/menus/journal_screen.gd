@@ -534,6 +534,17 @@ func _refresh_caseboard() -> void:
 		bib_panel.add_child(bib_lbl)
 		_case_vbox.add_child(bib_panel)
 
+	var atlas_panel := PanelContainer.new()
+	atlas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	atlas_panel.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_CYAN, Color(0.05, 0.055, 0.06, 0.92)))
+	var atlas_lbl := Label.new()
+	atlas_lbl.text = MiskatonicCurios.format_expedition_atlas(GameState.load_archive())
+	atlas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	atlas_lbl.add_theme_font_size_override("font_size", 11)
+	atlas_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	atlas_panel.add_child(atlas_lbl)
+	_case_vbox.add_child(atlas_panel)
+
 
 func _refresh_journal_content() -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()

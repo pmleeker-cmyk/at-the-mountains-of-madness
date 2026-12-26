@@ -681,6 +681,7 @@ func _run_all() -> void:
 	_run_phase8_triumvirate_deepening_tests(main)
 	_run_phase9_hud_and_curios_tests(main)
 	_run_phase10_smith_howard_expeditions_tests(main)
+	_run_phase11_12_events_atlas_synergy_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -3105,6 +3106,39 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 			break
 	var arch8 := GameState.load_archive()
 	_assert(GameState.ended and (arch8["endings"] as Array).has("black_stone_shattered") and (arch8["curios"] as Array).has("black_stone_shard"), "Shattering the Black Stone triggers black_stone_shattered ending and unlocks Shard of the Black Stone")
+
+
+func _run_phase11_12_events_atlas_synergy_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Phase 11: Advancing time triggers Oct 13 Dean's Cable and Oct 14 Orne Lamp Flicker events
+	GameState.advance_campus_time(4) # Oct 13 Afternoon
+	var has_ev1 := GameState.has_campus_clue("event_dean_cable")
+	GameState.advance_campus_time(4) # Oct 14 Evening
+	var has_ev2 := GameState.has_campus_clue("event_orne_flicker")
+	_assert(has_ev1 and has_ev2, "Advancing October 1931 campus days triggers Dean's Cable (Oct 13) and Orne Lamp Flicker (Oct 14)")
+
+	# 2. Phase 12: Dual-Curio Synergy applies named Weird Tales Triumvirate Synergy (Eibon Seal + Black Stone Shard)
+	var syn := MiskatonicCurios.get_synergy("eibon_seal", "black_stone_shard")
+	GameState.equipped_curio = "eibon_seal"
+	GameState.secondary_curio = "black_stone_shard"
+	GameState.insight = 0.0
+	GameState.thermite_flares = 0
+	GameState.charges = 0
+	GameState.apply_equipped_curio()
+	_assert(String(syn.get("id", "")) == "triumvirate_relics" and GameState.insight >= 20.0 and GameState.thermite_flares >= 1 and GameState.charges >= 1 and GameState.has_eibon_frost_ward() and GameState.has_black_stone_resonance(), "Dual-Curio Synergy (Eibon Seal + Black Stone Shard) applies both relics plus Triumvirate Synergy bonus")
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "none"
+
+	# 3. Phase 12: Miskatonic Expedition Atlas tracks all 8 campaigns inside the Journal Caseboard
+	var atlas_txt := MiskatonicCurios.format_expedition_atlas(GameState.load_archive())
+	main.modals.journal.toggle_journal(true)
+	var case_txt := main.modals.journal.get_caseboard_text()
+	main.modals.journal.toggle_journal(false)
+	_assert(atlas_txt.contains("MISKATONIC EXPEDITION ATLAS") and atlas_txt.contains("Ch. VII") and atlas_txt.contains("Ch. VIII") and case_txt.contains("MISKATONIC EXPEDITION ATLAS"), "Miskatonic Expedition Atlas tracks all 8 campaigns and renders inside the Journal Caseboard")
+
 
 
 
