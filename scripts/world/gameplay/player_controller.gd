@@ -140,7 +140,8 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			var rate := accel if absf(target_vx) > 0.05 else decel
 			GameState.player_vx = move_toward(GameState.player_vx, target_vx, rate * dt)
 
-		GameState.player_x = clampf(GameState.player_x + GameState.player_vx * dt, 1.5, GameState.world_len - 1.5)
+		# wind_push_vx: a Flying Polyp's whirlwind dragging him, on top of his own movement
+		GameState.player_x = clampf(GameState.player_x + (GameState.player_vx + GameState.wind_push_vx) * dt, 1.5, GameState.world_len - 1.5)
 
 		# Low crawl/slide arch lintel collision (blocks upright walking; allows crouch/slide underneath)
 		for tun in GameState.low_tunnels:
