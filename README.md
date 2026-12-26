@@ -1,24 +1,18 @@
 # Notes from the Northwing *(v4.0.0 — Complete Native Godot 4.8 Edition)*
 
-A **100% native desktop 2.5D Antarctic cosmic horror survival game** built in **Godot 4.8** using real 3D **Blender 4.0.2** hero rigs & environments, Mignola-style chiaroscuro ink-outline rendering, woodcut triptych story cards, a 1931 Folding Bellows Flash Camera, multi-tier vertical platforming & Ice-Pick ledge mantling, emergent predator clashes, procedural surface acoustics, full rebindable keyboard + mouse + twin-stick gamepad controls, and standalone Linux (`.AppImage` + `.tar.gz`), macOS (`.dmg` + `.zip`), and Windows (`.zip`) executables *(zero browser, zero Electron)*.
+A **100% native desktop 2.5D/3D Dark Academia & Lovecraftian cosmic horror game** built in **Godot 4.8** using 46 real 3D **Blender** hero rigs & environments, Mignola-style chiaroscuro ink-outline rendering, woodcut triptych story cards, a 1931 Folding Bellows Flash Camera, 2.5D depth-lane stealth, multi-tier vertical platforming & Ice-Pick ledge mantling, zero external audio assets (100% procedural WAV synthesis), full rebindable keyboard + mouse + twin-stick gamepad controls, and standalone Linux (`.AppImage` + `.tar.gz`), macOS (`.dmg` + `.zip`), and Windows (`.zip`) executables *(zero browser, zero Electron)*.
 
-Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked Forward Camp** across katabatic polar ridges, through multi-tier cyclopean catwalks inside the **Elder Thing city**, down into **Chapter II: The Subterranean Sea**, and—at full expedition Insight—up the western basalt stair into **Chapter III: The Violet Rim**, facing the colossal forbidden range beyond the western mirage.
+Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study, Orne Memorial Library, and Faculty Lounge—with free 3D floor movement, correspondence, faculty consultations, Dual-Curio Vitrine, and 1931 Wardrobe), then depart across **8 playable expeditions**: **Antarctica (Chapters I–III)**, **Miskatonic Blackout (Chapter IV)**, **The Shadow Over Innsmouth (Chapter V)**, **The Dunwich Horror (Chapter VI)**, **Glacial Threshold of Commoriom (Chapter VII · Clark Ashton Smith)**, and **The Black Stone of Stregoicavar (Chapter VIII · Robert E. Howard)**.
 
 ---
 
 ## Key v4.0.0 Complete Edition Features
 
-- **Playable Chapter III (*The Violet Rim*) & Mignola Woodcut Triptychs:** Igniting all 3 Chapter II Elder Beacons at `95%+ Insight` unlocks an ascent to **Chapter III: The Violet Rim**—four open-sky zones of shattered five-sided sky-bridges, Ice-Pick mantle shafts, violet mirage lightning storms, the colossal parallax *Range Beyond the Mountains*, and **3 Astral Survey Pylons** culminating in the *Beyond the Mountains* ending. All Chapter transitions (I, II, III) and all 5 Ending Dispatches render bespoke **3-panel Mignola woodcut ink triptychs**.
-- **Living Ecosystem, Vertical Predator Counterplay & Surface Acoustics:**
-  - **Vertical Shoggoth Catwalk Lash:** Lingering on an elevated catwalk during `HUNT` triggers a telegraphed upward pseudopod spike & crimson reticle—counterable by dashing, dropping through (`S + Space`), firing the 1931 Flash Camera (`V`), throwing a flare, or severing the pseudopod mid-lash with the Ice Pick (`X`).
-  - **Flying Awakened Elder Thing & Emergent Predator Clash:** Articulated five-winged **Elder Thing** (`Rig_WingLeft`, `Rig_WingRight`, `Rig_HeadStar`, `Rig_Tentacles`) ascends to upper galleries when provoked—and when an Elder Thing and the Shoggoth cross paths in the same vault, they erupt into a violent **Predator Clash**, stunning the Shoggoth and opening a tactical bypass window.
-  - **Diegetic Surface-Material Acoustics:** Distinct procedural audio & physics across `snow`, `ice`, hollow `catwalk` basalt (`1.35×` echo), `sea` stone, and viscous Shoggoth `tar` (`0.74×` drag + sticky echo).
-- **1931 Folding Bellows Flash Camera, Field Workbenches & Seed Mutators:**
-  - **1931 Magnesium Flash Camera (`V`):** Fires a blinding magnesium flash cone that stuns the coiling/lashing Shoggoth, repels the Elder Thing, and exposes **10 collectible silver-gelatin Photographic Plates** archived with custom monochrome artwork in the Field Journal (`user://archive.json`).
-  - **Camp Stove & Field Workbench Tinkering:** Craft **Cyan-White Thermite Flares** (long-burn warming flares), recharge **Magnesium Flashbulbs** from headlamp battery, rig **Improvised Blasting Charges**, or **Temper your Ice Pick** (`2.2×` ice-wall breach & wider `1.24m` ledge-mantle reach).
-  - **Daily Polar Dispatch & Expedition Mutators:** One-click deterministic UTC **Daily Dispatch** seed plus 3 stackable mutators (*Polar Night*, *Shattered Mind*, *Resonant Halls*).
-- **Accessibility, Rebindable Controls & Twin-Stick Aiming:** Live keyboard & gamepad button remapping in `Controls & Settings`, right-stick twin-stick trajectory aiming for flares & blasting charges, and a `0%–150%` **Ink Outline Weight** shader slider persisted in `user://settings.cfg`.
-- **Single-File Linux AppImage, macOS Universal DMG & Windows Portable Builds:** Automated Node-24 GitHub Actions pipeline exporting `MountainsOfMadness-linux-x86_64.AppImage`, `MountainsOfMadness-linux-x86_64.tar.gz` (with `./install-desktop-entry.sh`), `MountainsOfMadness-macos-universal.dmg`, `MountainsOfMadness-macos-universal.zip`, and `MountainsOfMadness-windows-x86_64.zip`.
+- **9 Playable Chapters & 15 Endings:** Full Miskatonic Campus hub (Ch. 0) plus 8 expeditions spanning H. P. Lovecraft, Clark Ashton Smith, and Robert E. Howard—featuring 2-choice climax modals, 4 alternate endings, persistent **Expedition Mastery Medals** (*Scholar*, *Ghost*, *Unscathed*, *Swift*), and the unlockable *Dean of the Northwing* Grand Archival Epilogue.
+- **2.5D Depth-Lane Movement & Foreground Stealth Cover:** Step into foreground cover silhouettes or background shadow lanes (`I`/`K`, `Shift + W`/`S`, or Gamepad Left Stick Y) across Chapters I–VIII for `-35%` movement echo and full crouched stealth, while automatically recentering on elevated catwalks.
+- **Visual Red-String Investigation Corkboard & Dual-Curio Synergies:** Interactive 1931 corkboard in the Field Journal (`Tab`) pinning all 6 destinations with dynamic crimson/gold strings and one-click expedition departures, paired with a Dual-Slot Study Curio Vitrine and Multi-Room Campus Deductions.
+- **1931 Folding Bellows Flash Camera (`V`):** Fires a blinding magnesium flash cone (with photophobic Deep One recoil in Innsmouth), exposes **15 collectible silver-gelatin Photographic Plates** across Chapters I–VIII, and feeds *The Arkham Advertiser* front-page ending dispatches.
+- **Living Ecosystem, Emergent Counterplay & Procedural Acoustics:** Vertical Shoggoth catwalk lashes, Elder Thing clashes, Dunwich invisible footstep splashes & whippoorwill silence, Stregoicavar Watch-Fire repulsion, Innsmouth Spring Tide surf & Gilman House door-bolting, and diegetic surface-material acoustics (`rug`, `wood`, `flagstone`, `snow`, `ice`, `catwalk`, `sea`, `tar`).
 
 ---
 
@@ -26,26 +20,36 @@ Guide solo expedition geologist **Prof. William Dyer** from **Lake's Wrecked For
 
 | Action | Default Keyboard / Mouse | Default Gamepad |
 |---|---|---|
-| Run | `A` / `D` or `←` / `→` | Left Stick / D-Pad |
+| Move Left / Right | `A` / `D` or `←` / `→` | Left Stick / D-Pad |
+| 2.5D Depth Lane (Campus & Expedition Cover) | `W`/`S` (Campus) · `I`/`K` or `Shift + W`/`S` (Expedition) | Left Stick `↑` / `↓` |
 | Jump & Ice-Pick Ledge Mantle | `W` / `↑` (variable height) | `A` |
 | Crouch / Slide / Low Arch Culvert | `S` / `Shift` / `↓` | `LB` |
 | Platform Drop-Through | `S` + `Space` (or double-tap `S`) | `LB` + `B` |
-| Dash / Air-Dash | `Space` | `B` |
+| Dash / Air-Dash (Expeditions only) | `Space` | `B` |
 | Swing Ice Pick (or Sever Lash) | `X` | `RB` |
-| 1931 Flash Camera (Stun & Plate) | `V` | `R3` (click right stick) |
+| 1931 Flash Camera (Stun & 15 Plates) | `V` | `R3` (click right stick) |
 | Inspect / Interact / Workbench | `E` / `Enter` | `X` |
 | Aim & Throw Flare (Crimson/Thermite) | Hold `F` (Mouse / `W·A·S·D`), release | Hold `LT` + Right Stick |
 | Aim & Throw Blasting Charge | Hold `C` (Mouse / `W·A·S·D`), release | Hold `RT` + Right Stick |
 | Use Kerosene Flask | `Q` | `D-Pad Up` |
 | Toggle Carbide Headlamp | `L` | `Y` |
 | Shortwave Radio | `R` | `Start` |
-| Field Journal, Plates & Keybinds | `Tab` | `Back` / `Select` |
+| Field Journal, Red-String Caseboard & Plates | `Tab` | `Back` / `Select` |
 | 3-Ring Star-Lock Dial | `1`–`3` or `W`/`S` ring · `A`/`D` or Drag spin · `E` lock | `D-Pad`/Stick `↑`/`↓` ring · `←`/`→` spin · `A` lock · `Y` force |
 | Menus: Move Highlight / Select / Back | Mouse · `Esc` backs out | `D-Pad` or Left Stick · `A` · `B` |
 | Tune Radio Dial | `A` / `D` or drag | `D-Pad` or Left Stick (hold to sweep) |
 | Journal Tabs / Scroll | Mouse | `LB` / `RB` · Right Stick |
 | Cancel Aim or Rebind | `Esc` | — |
 | Mute / Unmute Audio | `M` | — |
+
+---
+
+## 1931 Miskatonic Field Manual
+
+- **Survival Vitals:** Balance **Body Heat** (Antarctic/Commoriom sub-zero cold vs. temperate New England autumn chill), **Mental Sanity** (driving 4-tier Insight perception & dynamic Shepard-Tone dread without ever sabotaging your controls), **Headlamp Battery** (with a dim ambient emergency filament halo at `0%` charge so ledges stay readable), and **Flares** (capped at `5` Crimson / `4` Thermite Flares).
+- **2.5D Depth-Lane Stealth:** On expedition floors, press `I`/`K`, `Shift + W`/`S`, or Gamepad Left Stick `↑`/`↓` to step into foreground cover silhouettes or background shadow lanes (`-35%` movement echo; crouching deep in cover with headlamp off grants full stealth). Elevated catwalks automatically recenter to `Z = 0.0` for crisp platforming.
+- **Pickman's Lens (15 Plates):** Press `V` (or `R3`) to fire a blinding magnesium flash cone and expose 15 archival silver-gelatin plates across Chapters I–VIII.
+- **Dual-Curio Synergies & 1931 Wardrobe:** Pair any two unlocked curios in the Study Vitrine for named synergies (multiplicatively balanced so survival tension stays intact), and switch between 5 period coats at the Study Desk before departing via the **Red-String Investigation Corkboard** (`Tab`).
 
 ---
 

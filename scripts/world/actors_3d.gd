@@ -155,6 +155,21 @@ func _apply_actor_grit(node: Node, normal_tex: Texture2D, uv_scale: float, min_r
 		_apply_actor_grit(child, normal_tex, uv_scale, min_roughness, spec)
 
 
+## Keeps a sculpted rig's own textures but makes its cloth, fur and leather matte, so the headlamp
+## does not sparkle on them. Metal, glass and anything that glows are left as they are.
+func _soften_actor_sheen(node: Node, min_roughness: float, spec: float) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+				if mat and not mat.emission_enabled and mat.metallic < 0.45 and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					mat.roughness = maxf(mat.roughness, min_roughness)
+					mat.metallic_specular = spec
+	for child in node.get_children():
+		_soften_actor_sheen(child, min_roughness, spec)
+
+
 func _load_glb(path: String) -> Node3D:
 	if ResourceLoader.exists(path):
 		var sc: PackedScene = load(path)
@@ -234,8 +249,10 @@ func _build_dyer() -> void:
 	dyer_mesh.name = "DyerVisualRoot"
 	dyer_root.add_child(dyer_mesh)
 
+	# Sculpted Blender rig (blender/build_dyer.py). It carries its own canvas, fur and leather textures,
+	# so it is not given the generic cloth grit that would paint over them: only the shine is taken off.
 	dyer_parka_rig = _load_glb("res://assets/models/char_dyer.glb")
-	_apply_actor_grit(dyer_parka_rig, _cloth_normal_tex, 2.0, 0.88, 0.14)
+	_soften_actor_sheen(dyer_parka_rig, 0.88, 0.14)
 	_parka_joints.clear()
 	_collect_joints(dyer_parka_rig, _parka_joints)
 	dyer_mesh.add_child(dyer_parka_rig)
@@ -1175,7 +1192,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	# Living Shoggoth: protoplasmic breathing, tracking crimson eye-clusters, & reaching pseudopod pivots
 	var lashing := GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0
-	var show_shog := GameState.chapter != 0 and (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0 or lashing)
+	var show_shog := GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0 or lashing)
 	shoggoth_root.visible = show_shog
 	shoggoth_root.position = Vector3(GameState.shoggoth_x, 0.0, 0.05)
 	if GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0:
@@ -1382,15 +1399,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			var depth_cam := GameState.player_z * (0.42 if GameState.chapter == 0 else 0.34)
 			target_cam_z = 11.4 + depth_cam + clampf(speed_abs * 0.04, 0.0, 0.32)
 			target_fov = 38.0 + clampf(speed_abs * 0.22, 0.0, 1.8)
-		target_roll = 0.0 if GameState.chapter == 0 else clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
+		target_roll = 0.0 if (GameState.chapter == 0 or GameState.fx_camera_roll_lock) else clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
 
 	_cam_x = lerpf(_cam_x, target_cam_x, clampf(delta * 6.5, 0.0, 1.0))
 	_cam_y = lerpf(_cam_y, target_cam_y, clampf(delta * 7.5, 0.0, 1.0))
 	_cam_z = lerpf(_cam_z, target_cam_z, clampf(delta * 5.0, 0.0, 1.0))
 	_cam_fov = lerpf(_cam_fov, target_fov, clampf(delta * 7.0, 0.0, 1.0))
 	_cam_roll = lerpf(_cam_roll, target_roll, clampf(delta * 8.0, 0.0, 1.0))
-	var sx := (randf() - 0.5) * GameState.shake * 0.45 if GameState.shake > 0.01 else 0.0
-	var sy := (randf() - 0.5) * GameState.shake * 0.32 if GameState.shake > 0.01 else 0.0
+	var do_shake := GameState.fx_screen_shake and GameState.shake > 0.01
+	var sx := (randf() - 0.5) * GameState.shake * 0.45 if do_shake else 0.0
+	var sy := (randf() - 0.5) * GameState.shake * 0.32 if do_shake else 0.0
 	camera.position = Vector3(_cam_x + sx, _cam_y + sy, _cam_z)
 	camera.fov = _cam_fov
 	camera.rotation_degrees = Vector3(-6.0, 0.0, _cam_roll)
@@ -1404,18 +1422,30 @@ func snap_camera() -> void:
 		camera.position = Vector3(_cam_x, _cam_y, _cam_z)
 
 
+const MAX_DEBRIS_CHUNKS := 48
+var _debris_mesh: BoxMesh = null
+var _debris_mats: Dictionary = {}
+
+
 func spawn_debris(wx: float, wy: float, color: Color, count: int = 8) -> void:
 	if not is_instance_valid(dynamic_root):
 		return
-	for _i in range(count):
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(randf_range(0.12, 0.26), randf_range(0.08, 0.22), randf_range(0.10, 0.20))
-		var mat := StandardMaterial3D.new()
+	if _debris_mesh == null:
+		_debris_mesh = BoxMesh.new()
+		_debris_mesh.size = Vector3(1.0, 1.0, 1.0)
+	var col_key := color.to_html(false)
+	var mat: StandardMaterial3D = _debris_mats.get(col_key, null)
+	if mat == null:
+		mat = StandardMaterial3D.new()
 		mat.albedo_color = color
 		mat.roughness = 0.72
-		bm.material = mat
-		mi.mesh = bm
+		_debris_mats[col_key] = mat
+	var allowed := mini(count, maxi(0, MAX_DEBRIS_CHUNKS - debris_chunks.size()))
+	for _i in range(allowed):
+		var mi := MeshInstance3D.new()
+		mi.mesh = _debris_mesh
+		mi.material_override = mat
+		mi.scale = Vector3(randf_range(0.12, 0.26), randf_range(0.08, 0.22), randf_range(0.10, 0.20))
 		mi.position = Vector3(wx + randf_range(-0.35, 0.35), wy + randf_range(-0.25, 0.45), randf_range(-0.3, 0.4))
 		dynamic_root.add_child(mi)
 		var life := randf_range(0.55, 0.95)

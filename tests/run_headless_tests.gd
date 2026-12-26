@@ -76,6 +76,72 @@ func _run_all() -> void:
 			printerr("Missing model: %s" % path)
 	_assert(all_models_ok, "All 12 Blender .glb 3D models imported cleanly into Godot")
 
+	# 1b. Innsmouth (Chapter V) and Dunwich (Chapter VI) prop kits: every model is there, has meshes,
+	# stands on the ground and is the size its builder in blender/ says. [width x, height y, depth z] in metres.
+	var kit_props := {
+		"prop_innsmouth_gambrel_facade": Vector3(5.6, 6.5, 1.25),
+		"prop_innsmouth_wharf_pilings": Vector3(3.9, 3.4, 1.25),
+		"prop_innsmouth_gilman_door": Vector3(1.62, 2.84, 0.34),
+		"prop_innsmouth_reef_beacon": Vector3(1.3, 2.6, 0.92),
+		"prop_innsmouth_tide_surge": Vector3(8.0, 0.32, 4.0),
+		"prop_dunwich_stone_wall": Vector3(3.3, 1.17, 0.77),
+		"prop_dunwich_stone_wall_gap": Vector3(3.3, 1.58, 0.93),
+		"prop_dunwich_monolith": Vector3(2.14, 3.6, 1.0),
+		"prop_dunwich_altar_ring": Vector3(7.75, 3.0, 3.33),
+		"prop_dunwich_elm": Vector3(7.25, 7.6, 3.1),
+		"prop_dunwich_whateley_porch": Vector3(5.36, 3.82, 2.38),
+	}
+	var kit_bad: Array[String] = []
+	for kit_name: String in kit_props.keys():
+		var kit_path := "res://assets/models/%s.glb" % kit_name
+		if not ResourceLoader.exists(kit_path):
+			kit_bad.append("%s: file missing" % kit_name)
+			continue
+		var kit_scene := load(kit_path) as PackedScene
+		if kit_scene == null:
+			kit_bad.append("%s: does not load as a scene" % kit_name)
+			continue
+		var kit_inst := kit_scene.instantiate() as Node3D
+		if kit_inst == null:
+			kit_bad.append("%s: root is not a 3D node" % kit_name)
+			continue
+		add_child(kit_inst)
+		var kit_tris := 0
+		var kit_untextured := 0
+		var kit_meshes := kit_inst.find_children("*", "MeshInstance3D", true, false)
+		for kit_mi in kit_meshes:
+			var kit_mesh := (kit_mi as MeshInstance3D).mesh
+			for si in range(kit_mesh.get_surface_count()):
+				var arrays := kit_mesh.surface_get_arrays(si)
+				var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				kit_tris += (idx.size() if not idx.is_empty() else verts.size()) / 3
+				if kit_mesh.surface_get_material(si) == null:
+					kit_untextured += 1
+		var kit_box := _merged_aabb(kit_inst)
+		var want: Vector3 = kit_props[kit_name]
+		if kit_meshes.is_empty():
+			kit_bad.append("%s: no mesh" % kit_name)
+		elif kit_tris < 200 or kit_tris > 9000:
+			kit_bad.append("%s: %d triangles (wanted 200 to 9000)" % [kit_name, kit_tris])
+		elif kit_untextured > 0:
+			kit_bad.append("%s: %d surfaces without a material" % [kit_name, kit_untextured])
+		elif absf(kit_box.position.y) > 0.06:
+			kit_bad.append("%s: base at y=%.3f, not on the ground" % [kit_name, kit_box.position.y])
+		elif absf(kit_box.size.x - want.x) > maxf(0.1, want.x * 0.04) or absf(kit_box.size.y - want.y) > maxf(0.1, want.y * 0.04) or absf(kit_box.size.z - want.z) > maxf(0.1, want.z * 0.04):
+			kit_bad.append("%s: size %s, wanted about %s" % [kit_name, str(kit_box.size), str(want)])
+		elif absf(kit_box.get_center().x) > want.x * 0.25:
+			kit_bad.append("%s: centre at x=%.2f, not centred on its origin" % [kit_name, kit_box.get_center().x])
+		kit_inst.free()
+	_assert(kit_bad.is_empty(), "All 11 Innsmouth and Dunwich kit props load, have meshes and materials, stand on the ground and are the expected size (problems: %s)" % str(kit_bad))
+	var kit_glow_ok := true
+	for kit_glow: Array in [["prop_innsmouth_reef_beacon", "BeaconLens"], ["prop_innsmouth_gilman_door", "WindowGlow"], ["prop_dunwich_whateley_porch", "LanternGlow"], ["prop_innsmouth_tide_surge", "TideSurge"]]:
+		var glow_path := "res://assets/models/%s.glb" % String(kit_glow[0])
+		if not ResourceLoader.exists(glow_path) or not _scene_has_material(load(glow_path) as PackedScene, String(kit_glow[1])):
+			kit_glow_ok = false
+			printerr("Kit prop %s has no material named %s" % [String(kit_glow[0]), String(kit_glow[1])])
+	_assert(kit_glow_ok, "Kit props keep the named materials Godot can animate: BeaconLens, WindowGlow, LanternGlow and TideSurge")
+
 	# 2. Deterministic seeding & difficulty scaling
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()
@@ -687,6 +753,8 @@ func _run_all() -> void:
 	await _run_expedition_atmosphere_tests(main)
 
 	_run_professor_realism_tests(main)
+
+	await _run_dyer_parka_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -1842,7 +1910,10 @@ func _run_regressions(main: MainGame) -> void:
 
 	# R23. Three-room campus hub: Study <-> Orne Library <-> Faculty Lounge
 	_assert(GameState.campus_room == "study" and GameState.CAMPUS_ROOMS.size() == 3 and GameState.CAMPUS_ROOM_ORDER == ["lounge", "library", "study"], "Chapter 0 begins in the Study, one of three joined campus rooms")
-	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase"])
+	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase", "mail_tray", "armillary"])
+	_check_room_depth(main, "study", 0)
+	_check_prop_rests_on(main, "study", "mail_tray", "desk", 0.11, 0.36)
+	_check_prop_rests_on(main, "study", "armillary", "coffee_table", 0.58, 0.46)
 	_check_wall_art(main, "study", {"MapAntarctica": 1, "PlateStrata": 2, "PinnedAdvertiser": 1, "PinnedTelegram": 1, "PinnedPhoto": 1, "PinnedArkhamMap": 1, "WaxSeal": 1})
 	var obj_first := GameState.current_objective()
 	_assert(String(obj_first["text"]).contains("telegram") and absf(float(obj_first["x"]) - 16.0) < 0.01, "First campus goal points at Lake's telegram in the Study")
@@ -1871,7 +1942,11 @@ func _run_regressions(main: MainGame) -> void:
 	main.interactions.interact(_campus_hotspot("campus_door", "library"))
 	main._process(0.05)
 	_assert(GameState.campus_room == "library" and String(GameState.zones[0]["type"]) == "miskatonic_orne" and is_equal_approx(GameState.world_len, 27.0) and is_equal_approx(GameState.player_x, 24.6) and main.is_room_fading() and GameState.chapter == 0, "Study door leads into the Orne Library, arriving beside the door back, behind a fade")
-	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door"])
+	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door", "library_ladder"])
+	_check_room_depth(main, "library", 2)
+	var ladder_node := _campus_model_node(main, "library", "library_ladder")
+	var ladder_box := _merged_aabb(ladder_node) if ladder_node else AABB()
+	_assert(ladder_node != null and absf(ladder_box.position.y) < 0.03 and ladder_box.size.y > 2.4 and ladder_box.end.y < 2.90 and ladder_box.size.x < 1.0 and ladder_box.position.z > CampusRooms.WALL_Z, "library ladder stands on the floor, reaches up under the mezzanine deck and stays out of the wall (%.2f tall)" % ladder_box.size.y)
 	main.interactions.interact(_campus_hotspot("campus_restricted_cage"))
 	main.modals.dialog.close_log()
 	main.interactions.interact(_campus_hotspot("campus_armitage_lectern"))
@@ -1905,6 +1980,8 @@ func _run_regressions(main: MainGame) -> void:
 	main._process(0.05)
 	_assert(GameState.campus_room == "lounge" and String(GameState.zones[0]["type"]) == "miskatonic_lounge" and is_equal_approx(GameState.player_x, 22.1), "Library door leads into the Faculty Lounge")
 	_check_campus_room(main, "lounge", ["chesterfield", "chess_table", "hearth", "sideboard", "gramophone", "portrait_frame", "coffee_table", "door"])
+	_check_room_depth(main, "lounge", 0)
+	_check_campus_materials(main)
 	_check_wall_art(main, "lounge", {"MapAntarctica": 1, "PortraitCanvas": 3})
 	main.interactions.interact(_campus_hotspot("campus_dispatches"))
 	var dispatch_choices := main.modals.dialog.has_choices()
@@ -2496,6 +2573,153 @@ func _check_wall_art(main: MainGame, room: String, expected: Dictionary) -> void
 			var first: Texture2D = ((canvases[0] as MeshInstance3D).get_active_material(0) as StandardMaterial3D).albedo_texture
 			var second: Texture2D = ((canvases[1] as MeshInstance3D).get_active_material(0) as StandardMaterial3D).albedo_texture
 			_assert(first != second and first.get_image().get_data() != second.get_image().get_data(), "lounge portraits show different sitters")
+
+
+## True if any mesh surface in the scene uses a material with this name.
+func _scene_has_material(scene: PackedScene, material_name: String) -> bool:
+	if scene == null:
+		return false
+	var inst := scene.instantiate()
+	var found := false
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for si in range(mesh.get_surface_count()):
+			var m := mesh.surface_get_material(si)
+			if m != null and m.resource_name == material_name:
+				found = true
+	inst.free()
+	return found
+
+
+## Lighting depth in a campus room: shade along every seam (floor to wall, wall to ceiling, and
+## both corners), a floor that is not glossy enough to glare, and moonlight shafts only where
+## there are lancet windows. Every piece is a see-through overlay, never a solid thing in the way.
+func _check_room_depth(main: MainGame, room: String, moon_shafts: int) -> void:
+	var node := _campus_room_node(main, room)
+	var floors: Array = _tagged(node, "Floor")
+	var floor_seams: Array = _tagged(node, "SeamShadowFloor")
+	var crown_seams: Array = _tagged(node, "SeamShadowCrown")
+	var corners: Array = _tagged(node, "SeamShadowCorner")
+	_assert(floors.size() >= 4 and floor_seams.size() == floors.size() and crown_seams.size() == floors.size() and corners.size() == 4, "%s has shade along the skirting and under the crown in every bay, and in both corners (%d bays, %d/%d/%d)" % [room, floors.size(), floor_seams.size(), crown_seams.size(), corners.size()])
+	var shades_ok := true
+	for n: Node in floor_seams + crown_seams + corners:
+		var mi := n as MeshInstance3D
+		var mat := mi.material_override as StandardMaterial3D
+		if mat == null or mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or mat.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or mat.blend_mode != BaseMaterial3D.BLEND_MODE_MIX or mat.albedo_color.r > 0.01 or mat.albedo_color.a < 0.25 or mat.albedo_color.a > 0.60 or mat.albedo_texture == null or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			shades_ok = false
+	_assert(shades_ok, "%s seam shade is soft black overlay: see-through, unlit, never more than 60%% dark" % room)
+	var seam_place_ok := true
+	for n: Node in floor_seams:
+		var mi := n as MeshInstance3D
+		var plane := mi.mesh as PlaneMesh
+		# above the floor and the rugs, below the furniture's own contact shadows, and wholly behind the walking lane
+		if plane == null or mi.global_position.y <= 0.010 or mi.global_position.y >= 0.022 or mi.global_position.z + plane.size.y * 0.5 > -1.2:
+			seam_place_ok = false
+	_assert(seam_place_ok, "%s skirting shade lies on the floor behind the walking lane" % room)
+	var floor_mat := (floors[0] as MeshInstance3D).material_override as StandardMaterial3D if not floors.is_empty() else null
+	_assert(floor_mat != null and floor_mat.metallic_specular <= CampusRooms.FLOOR_SPECULAR_MAX + 0.001 and CampusRooms.FLOOR_SPECULAR_MAX <= 0.15, "%s floor is not glossy enough to throw white glare under the chandeliers" % room)
+	if room == "library":
+		_assert(floor_mat != null and floor_mat.normal_enabled and floor_mat.normal_texture == CampusTextures.flagstone_normal(), "library floor uses the flagstone relief with cut mortar joints")
+	var shafts: Array = _tagged(node, "MoonShaft")
+	var shafts_ok := shafts.size() == moon_shafts
+	for n: Node in shafts:
+		var mi := n as MeshInstance3D
+		var mat := mi.material_override as StandardMaterial3D
+		var quad := mi.mesh as QuadMesh
+		if mat == null or quad == null or mat.blend_mode != BaseMaterial3D.BLEND_MODE_ADD or mat.albedo_color.a > 0.20 or mat.albedo_color.b < mat.albedo_color.r or mi.rotation_degrees.x >= 0.0 or mi.global_position.z + quad.size.y * 0.5 * sin(deg_to_rad(-mi.rotation_degrees.x)) > -1.2:
+			shafts_ok = false
+	_assert(shafts_ok, "%s has %d faint, cool moonlight shafts slanting in behind the walking lane (found %d)" % [room, moon_shafts, shafts.size()])
+
+
+## How far a normal map's pixel leans away from flat (0 = dead flat).
+func _normal_tilt(img: Image, x: int, y: int) -> float:
+	var c: Color = img.get_pixel(x, y)
+	return Vector2(c.r - 0.5, c.g - 0.5).length()
+
+
+## Surface detail on the campus materials: polish that follows the wood grain, tarnish on old
+## brass and gilt (but not on silver or iron), a knotted weave on every rug at the rug's own
+## size, and flagstones whose mortar joints are cut into the surface.
+func _check_campus_materials(main: MainGame) -> void:
+	var oak := CampusMaterials.get_named("Walnut")
+	var rough_img: Image = oak.roughness_texture.get_image() if oak and oak.roughness_texture else null
+	var rough_lo := 1.0
+	var rough_hi := 0.0
+	if rough_img:
+		for i in range(128):
+			var r: float = rough_img.get_pixel(40, i).r
+			rough_lo = minf(rough_lo, r)
+			rough_hi = maxf(rough_hi, r)
+	_assert(rough_img != null and oak.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_RED and rough_hi - rough_lo > 0.15 and rough_lo > 0.5 and oak.roughness <= 1.0, "Wood polish follows the grain: roughness varies ring to ring, and never goes mirror-bright (%.2f to %.2f)" % [rough_lo, rough_hi])
+	var brass := CampusMaterials.get_named("Brass")
+	var gilt := CampusMaterials.get_named("Gilt")
+	var silver := CampusMaterials.get_named("Silver")
+	var iron := CampusMaterials.get_named("Iron")
+	var tarnish: Image = brass.albedo_texture.get_image() if brass and brass.albedo_texture else null
+	var clean_px := 0
+	var bloom_px := 0
+	if tarnish:
+		for i in range(0, 128, 2):
+			for j in range(0, 128, 2):
+				var c: Color = tarnish.get_pixel(i, j)
+				if c.r > 0.95:
+					clean_px += 1
+				elif c.r < 0.75 and c.g > c.r and c.g > c.b:
+					bloom_px += 1
+	_assert(tarnish != null and brass.roughness_texture != null and brass.uv1_triplanar and gilt.albedo_texture == brass.albedo_texture and clean_px > bloom_px and bloom_px > 40, "Brass and gilt carry tarnish: mostly clean metal with brown-green blooms (%d clean, %d bloom samples)" % [clean_px, bloom_px])
+	_assert(silver.albedo_texture == null and iron.albedo_texture == null and silver.metallic > 0.5, "Silver and iron stay untarnished")
+	var rugs_ok := true
+	var rug_count := 0
+	for room: String in ["study", "library", "lounge"]:
+		var node := _campus_room_node(main, room)
+		if node == null:
+			continue
+		for n: Node in _tagged(node, "Rug"):
+			var mat := (n as MeshInstance3D).material_override as StandardMaterial3D
+			rug_count += 1
+			if mat == null or not mat.normal_enabled or mat.normal_texture == null or mat.albedo_texture == null or mat.normal_texture.get_width() != mat.albedo_texture.get_width() or mat.normal_texture.get_height() != mat.albedo_texture.get_height() or not mat.uv1_scale.is_equal_approx(Vector3.ONE) or mat.roughness < 0.9:
+				rugs_ok = false
+	_assert(rugs_ok and rug_count >= 2, "Every rug in the room has a knotted weave the same size as its pattern, mapped 1:1, and stays matt (%d rugs)" % rug_count)
+	var weave: Image = CampusTextures.weave_normal(64, 32).get_image()
+	_assert(_normal_tilt(weave, 9, 9) > 0.02 or _normal_tilt(weave, 10, 10) > 0.02 or _normal_tilt(weave, 11, 9) > 0.02, "The rug weave has real relief")
+	var flags: Image = CampusTextures.flagstone_normal().get_image()
+	var joint_tilt := maxf(_normal_tilt(flags, 2, 30), _normal_tilt(flags, 40, 2))
+	var slab_tilt := _normal_tilt(flags, 64, 32)
+	_assert(joint_tilt > 0.12 and slab_tilt < joint_tilt * 0.5, "Flagstone joints are cut in while the middle of a flag is near flat (joint %.2f, slab %.2f)" % [joint_tilt, slab_tilt])
+
+
+## The first placed model of this kind in a campus room, or null.
+func _campus_model_node(main: MainGame, room: String, model: String) -> Node3D:
+	var node := _campus_room_node(main, room)
+	if node == null:
+		return null
+	for p in node.get_children():
+		if String(p.get_meta("campus_model", "")) == model:
+			return p as Node3D
+	return null
+
+
+## A small prop sits on top of a piece of furniture: its base is on (not in, not above) the
+## furniture's top surface, it is wholly within the furniture's footprint, and it is the stated size.
+func _check_prop_rests_on(main: MainGame, room: String, model: String, furniture: String, height: float, width: float) -> void:
+	var prop_node := _campus_model_node(main, room, model)
+	var base: Node3D = null
+	var best := INF
+	var room_node := _campus_room_node(main, room)
+	if prop_node and room_node:
+		for p in room_node.get_children():
+			# the nearest one across the floor: a room can hold two of the same piece, one of them in the foreground
+			var across: float = Vector2((p as Node3D).position.x - prop_node.position.x, (p as Node3D).position.z - prop_node.position.z).length()
+			if String(p.get_meta("campus_model", "")) == furniture and across < best:
+				best = across
+				base = p as Node3D
+	_assert(prop_node != null and base != null, "%s has a %s on the %s" % [room, model, furniture])
+	if prop_node == null or base == null:
+		return
+	var pb := _merged_aabb(prop_node)
+	var fb := _merged_aabb(base)
+	_assert(absf(pb.size.y - height) < 0.06 and absf(maxf(pb.size.x, pb.size.z) - width) < 0.10, "%s is the right size (%.2f tall, %.2f across)" % [model, pb.size.y, maxf(pb.size.x, pb.size.z)])
+	_assert(pb.position.x > fb.position.x and pb.end.x < fb.end.x and pb.position.z > fb.position.z and pb.end.z < fb.end.z and pb.position.y > fb.position.y + 0.3 and pb.position.y < fb.end.y, "%s rests within the %s's top, not hanging over its edge or floating above it (base y %.3f)" % [model, furniture, pb.position.y])
 
 
 func _merged_aabb(node: Node3D) -> AABB:
@@ -3592,6 +3816,135 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	var atlas_m := MiskatonicCurios.format_expedition_atlas(m_arch)
 	_assert(ch5_medals.has("scholar") and ch5_medals.has("ghost") and ch5_medals.has("unscathed") and ch5_medals.has("swift") and atlas_m.contains("MEDALS"), "Mastery Medals (Scholar, Ghost, Unscathed, Swift) award, persist, and display in Expedition Atlas")
 
+	# 15. Audit Batch 1: Ice wall coordinate save/load, corrupt archive safety, Ch. 0 dash guard, Ch. 0-8 checkpoint labels
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	if GameState.ice_walls.size() >= 2:
+		var removed_x := float(GameState.ice_walls[0]["x"])
+		var kept_x := float(GameState.ice_walls[1]["x"])
+		GameState.ice_walls.remove_at(0)
+		GameState.save_run("Ice Wall Check")
+		main.resume_saved_expedition()
+		var has_removed := false
+		var has_kept := false
+		for iw in GameState.ice_walls:
+			if absf(float(iw["x"]) - removed_x) < 0.15:
+				has_removed = true
+			if absf(float(iw["x"]) - kept_x) < 0.15:
+				has_kept = true
+		_assert(not has_removed and has_kept, "Ice wall save/reload restores exact surviving walls instead of popping from back")
+	var orig_arch := FileAccess.get_file_as_string(GameState.archive_path)
+	var cf := FileAccess.open(GameState.archive_path, FileAccess.WRITE)
+	if cf:
+		cf.store_string("{\"curios\": \"corrupted\", \"endings\": 42, \"plates\": null, \"medals\": []}")
+		cf.close()
+	var safe_arch := GameState.load_archive()
+	var rf := FileAccess.open(GameState.archive_path, FileAccess.WRITE)
+	if rf:
+		rf.store_string(orig_arch)
+		rf.close()
+	_assert(safe_arch["curios"] is Array and (safe_arch["curios"] as Array).has("none") and safe_arch["endings"] is Array and safe_arch["medals"] is Dictionary, "load_archive() safely recovers from corrupted non-array JSON fields without crashing")
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.dash_timer = 0.0
+	GameState.dash_cd = 0.0
+	main.player._trigger_dash()
+	_assert(GameState.dash_timer == 0.0 and MainGame.chapter_checkpoint_label(5).contains("Innsmouth") and MainGame.chapter_checkpoint_label(8).contains("Stregoicavar"), "Chapter 0 blocks combat dashing and checkpoint labels accurately name Chapters 0-8")
+
+	# 16. Audit Batch 2: Regional Scoping (no Antarctic Shoggoth, icicles, or polar frostbite in Innsmouth/Dunwich)
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.heat = 100.0
+	GameState.equipped_curio = "none"
+	GameState.equipped_outfit = "auto"
+	main._process(0.5)
+	main._process(0.5)
+	_assert(not main.actors.shoggoth_root.visible and GameState.heat > 99.5, "Dunwich [Ch. VI] hides Antarctic Shoggoth and uses temperate autumn chill instead of polar frostbite (heat=%.2f)" % GameState.heat)
+
+	# 17. Audit Batch 3: Pooled Debris Cap (<= 48) & Icicle Catwalk Collisions
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.actors.spawn_debris(10.0, 1.0, Color(0.6, 0.8, 0.9), 80)
+	_assert(main.actors.debris_chunks.size() <= main.actors.MAX_DEBRIS_CHUNKS and main.actors._debris_mesh != null, "Debris spawner shares pooled BoxMesh and enforces MAX_DEBRIS_CHUNKS ceiling (got %d)" % main.actors.debris_chunks.size())
+
+	# 18. Part 2 Batch 5: Unfiltered GameplaySFX Bus & Procedural Shepard Tone Dread Stem
+	var sfx_bus := AudioServer.get_bus_index("GameplaySFX")
+	var amb_bus := AudioServer.get_bus_index("Ambience")
+	var prev_m := GameState.muted
+	GameState.muted = false
+	GameState.insight = 75.0
+	AudioEngine.tick_expedition_ambience(0.1, 2, 80.0)
+	var shep_high := AudioEngine._target_shepard_db
+	AudioEngine.tick_expedition_ambience(0.1, 0, 80.0)
+	var shep_campus := AudioEngine._target_shepard_db
+	GameState.muted = prev_m
+	_assert(sfx_bus >= 0 and AudioServer.get_bus_effect_count(sfx_bus) == 0 and amb_bus >= 0 and AudioServer.get_bus_effect_count(amb_bus) >= 2 and shep_high > -30.0 and shep_campus <= -79.0, "Unfiltered GameplaySFX bus isolates survival cues from filtered Ambience bus and Shepard Tone fades in at high Insight")
+
+	# 19. Part 2 Batch 6: 4-Tier Insight Signal, Dual-State Lantern/Shadow Platforms & Accessibility Settings
+	GameState.insight = 10.0
+	GameState.sync_insight_tier()
+	GameState.insight = 60.0
+	var t_frac := GameState.sync_insight_tier()
+	var lantern_plat := {"x0": 10.0, "x1": 16.0, "y": 2.35, "phase_mode": "lantern_solid"}
+	var shadow_plat := {"x0": 10.0, "x1": 16.0, "y": 2.35, "phase_mode": "shadow_solid"}
+	GameState.lamp_on = true
+	GameState.battery = 50.0
+	GameState.insight = 10.0
+	var l_lit := main.player.is_platform_solid(lantern_plat)
+	var s_lit := main.player.is_platform_solid(shadow_plat)
+	GameState.lamp_on = false
+	var l_dark := main.player.is_platform_solid(lantern_plat)
+	var s_dark := main.player.is_platform_solid(shadow_plat)
+	GameState.fx_screen_shake = false
+	GameState.fx_camera_roll_lock = true
+	GameState.fx_chromatic_aberration = false
+	GameState.save_settings()
+	GameState.fx_screen_shake = true
+	GameState.fx_camera_roll_lock = false
+	GameState.fx_chromatic_aberration = true
+	GameState.load_settings()
+	var a11y_ok := (not GameState.fx_screen_shake) and GameState.fx_camera_roll_lock and (not GameState.fx_chromatic_aberration)
+	GameState.fx_screen_shake = true
+	GameState.fx_camera_roll_lock = false
+	GameState.fx_chromatic_aberration = true
+	GameState.save_settings()
+	_assert(t_frac == 2 and l_lit and (not s_lit) and (not l_dark) and s_dark and a11y_ok, "4-tier Insight, Dual-State Lantern/Shadow platforms, and accessibility flags persist cleanly")
+
+	# 20. 1931 Narrative Pack: 15 Arkham Advertiser Dispatches, 12 Catwalk Notes & 6 Faculty Debriefs
+	var disp_ok := true
+	for ek in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "innsmouth_bargain", "dunwich_banished", "dunwich_legacy", "hyperborea_threshold", "hyperborea_sleeper", "black_stone_shattered", "black_stone_vision", "dean_of_northwing", "cold", "madness"]:
+		var txt: String = GameState.ArkhamAdvertiserScript.format_ending_dispatch(ek, "")
+		if not txt.contains("THE ARKHAM ADVERTISER"):
+			disp_ok = false
+	var cw_ok := true
+	for ch_i in [5, 6, 7, 8]:
+		for ni in range(3):
+			var n: Dictionary = GameState.get_catwalk_field_note(ch_i, ni)
+			if String(n.get("title", "")) == "" or String(n.get("body", "")) == "":
+				cw_ok = false
+	var d_arm := CampusFaculty.get_dialogue("armitage", 1, {}, {}, {}, ["dunwich_banished", "hyperborea_threshold"])
+	var d_wil := CampusFaculty.get_dialogue("wilmarth", 1, {}, {}, {}, ["innsmouth_escape", "black_stone_shattered"])
+	var d_pab := CampusFaculty.get_dialogue("pabodie", 1, {}, {}, {}, ["hyperborea_threshold", "black_stone_shattered"])
+	var deb_ok := String(d_arm["body"]).contains("fourteenth quire") and String(d_wil["body"]).contains("Friedrich von Junzt") and String(d_pab["body"]).contains("mercurial barometer")
+	_assert(disp_ok and cw_ok and deb_ok, "1931 Narrative Pack wires all 15 Arkham Advertiser dispatches, 12 Ch. V-VIII catwalk notes, and 6 faculty debriefs")
+
+	# 21. Pre-Release Polish: Master -1.0 dB Limiter, Ch. VI-VIII Procedural Audio Cues & Wilmarth Gaspard du Nord
+	var master_lim: AudioEffectLimiter = AudioServer.get_bus_effect(0, 0) as AudioEffectLimiter
+	var prev_mut2 := GameState.muted
+	GameState.muted = false
+	AudioEngine._exp_ambient_timer = 0.05
+	var comm_cue := AudioEngine.tick_expedition_ambience(0.2, 7, 80.0)
+	AudioEngine._strego_drum_timer = 0.05
+	var drum_cue := AudioEngine.tick_expedition_ambience(0.2, 8, 80.0, 0.0, 99.0, 15.0)
+	var drum_fast_interval := AudioEngine._strego_drum_timer
+	GameState.muted = prev_mut2
+	var d_wil_comm := CampusFaculty.get_dialogue("wilmarth", 1, {}, {}, {}, ["hyperborea_threshold"])
+	_assert(master_lim != null and is_equal_approx(master_lim.ceiling_db, -1.0) and AudioEngine._sfx_streams.has("ibn_ghazi_shimmer") and comm_cue == "commoriom_resonance" and drum_cue == "stregoicavar_drum" and drum_fast_interval < 0.55 and String(d_wil_comm["body"]).contains("Gaspard du Nord"), "Master bus enforces -1.0 dB FS limiter, Ch. VI-VIII audio cues & 72-144 BPM drum ramp work, and Wilmarth cites Gaspard du Nord")
+
 
 
 
@@ -3622,6 +3975,229 @@ func _material_span(rig: Node3D, joint: String, material_name: String, forward_o
 				lo = minf(lo, y)
 				hi = maxf(hi, y)
 	return Vector2(lo, hi)
+
+
+## Widest point (distance from the body's centre line, toward or away from the camera) of a material between two heights.
+func _material_half_width(rig: Node3D, joint: String, material_name: String, y0: float, y1: float) -> float:
+	var widest := 0.0
+	var holder := rig.find_child(joint, true, false) as Node3D
+	if holder == null:
+		return widest
+	for child in holder.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var to_rig: Transform3D = rig.global_transform.affine_inverse() * mi.global_transform
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(si)
+			if mat == null or mat.resource_name != material_name:
+				continue
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var at: Vector3 = to_rig * v
+				if at.y >= y0 and at.y <= y1:
+					widest = maxf(widest, absf(at.z))
+	return widest
+
+
+## How many times the cloth turns in and out on the way round the body between two heights: a plain
+## barrel gives a handful, a pleated skirt many.
+func _material_ripples(rig: Node3D, joint: String, material_name: String, y0: float, y1: float) -> int:
+	var by_angle: Dictionary = {}
+	var holder := rig.find_child(joint, true, false) as Node3D
+	if holder == null:
+		return 0
+	for child in holder.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var to_rig: Transform3D = rig.global_transform.affine_inverse() * mi.global_transform
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(si)
+			if mat == null or mat.resource_name != material_name:
+				continue
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var at: Vector3 = to_rig * v
+				if at.y >= y0 and at.y <= y1:
+					by_angle[int(round(rad_to_deg(atan2(at.z, at.x))))] = Vector2(at.x, at.z).length()
+	var keys: Array = by_angle.keys()
+	keys.sort()
+	var turns := 0
+	var going := 0
+	var last_extreme := -1.0
+	for key in keys:
+		var r: float = by_angle[key]
+		if last_extreme < 0.0:
+			last_extreme = r
+			continue
+		if going >= 0 and r < last_extreme - 0.006:
+			if going > 0:
+				turns += 1
+			going = -1
+			last_extreme = r
+		elif going <= 0 and r > last_extreme + 0.006:
+			if going < 0:
+				turns += 1
+			going = 1
+			last_extreme = r
+		elif (going > 0 and r > last_extreme) or (going < 0 and r < last_extreme):
+			last_extreme = r
+	return turns
+
+
+func _run_dyer_parka_tests(main: MainGame) -> void:
+	var actors: Actors3D = main.actors
+	var wb: WorldBuilder3D = main.world_builder
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.shoggoth_stun = 99.0
+	GameState.player_vx = 0.0
+	actors.sync_visuals(0.05, false)
+	var rig: Node3D = actors.dyer_parka_rig
+	_assert(GameState.chapter == 1 and rig.visible and not actors.dyer_professor_rig.visible, "Chapter I puts Prof. Dyer in the polar parka")
+
+	# 1. Every joint the game animates is there, with the knees and elbows the Professor has
+	var missing: Array = []
+	for key in ["Rig_Torso", "Rig_Head", "Rig_HipFront", "Rig_HipBack", "Rig_KneeFront", "Rig_KneeBack", "Rig_ArmFront", "Rig_ArmBack", "Rig_ElbowFront", "Rig_ElbowBack", "Rig_IcePick", "Rig_BeltLantern", "Rig_FieldCamera"]:
+		if not actors._parka_joints.has(key):
+			missing.append(key)
+	_assert(missing.is_empty(), "The parka rig has every joint the game animates (missing: %s)" % str(missing))
+	for j in actors._parka_joints.values():
+		(j as Node3D).rotation = Vector3.ZERO
+
+	# 2. The same man under the hood: a real face, in proportion
+	var head_mats: Dictionary = {}
+	for child in (rig.find_child("Rig_Head", true, false) as Node3D).get_children():
+		var mi := child as MeshInstance3D
+		if mi == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var m: Material = mi.mesh.surface_get_material(si)
+			head_mats[m.resource_name] = m
+	var has_face := true
+	for need in ["DyerSkin", "DyerEyeWhite", "DyerIris", "DyerPupil", "DyerLip", "DyerBrow", "DyerBrass", "DyerLens", "DyerWoolCap", "DyerParka", "DyerHoodLining", "DyerFur"]:
+		if not head_mats.has(need):
+			has_face = false
+	_assert(has_face, "Under the hood there is a face: skin, eye whites, irises, pupils, lips, brows and his spectacles")
+	var hood := _material_span(rig, "Rig_Head", "DyerParka")
+	var height := hood.y
+	_assert(height > 1.78 and height < 1.86, "Hood up, Dyer stands about 1.82 m (%.2f m)" % height)
+	var chin_y := _material_span(rig, "Rig_Head", "DyerSkin", 0.075).x
+	var eyes := _material_span(rig, "Rig_Head", "DyerEyeWhite")
+	var eye_y := (eyes.x + eyes.y) * 0.5
+	var lip := _material_span(rig, "Rig_Head", "DyerLip")
+	_assert(eye_y - chin_y > 0.10 and eye_y - chin_y < 0.16 and lip.x - chin_y > 0.025 and lip.x - chin_y < 0.06, "Eyes, mouth and chin are spaced as on the campus Professor")
+	var ruff := _material_span(rig, "Rig_Head", "DyerFur")
+	_assert(ruff.x < chin_y - 0.02 and ruff.y > eyes.y + 0.06 and ruff.y < height, "A fur ruff frames the face from below the chin to over the brow")
+	var scarf := _material_span(rig, "Rig_Torso", "DyerScarf")
+	_assert(scarf.y > chin_y - 0.03 and scarf.y < chin_y + 0.03 and scarf.x < 1.30, "The scarf fills the collar up to the chin, so no long bare neck shows, and its end hangs down the chest")
+	var fur_mat := head_mats.get("DyerFur") as BaseMaterial3D
+	_assert(fur_mat != null and fur_mat.albedo_texture != null and fur_mat.normal_enabled, "The fur has its own texture and relief")
+
+	# 3. Mittens with a thumb and a fur-topped gauntlet, on both hands
+	var mitts_ok := true
+	for elbow in ["Rig_ElbowFront", "Rig_ElbowBack"]:
+		var mitt := _material_span(rig, elbow, "DyerMitten")
+		var cuff := _material_span(rig, elbow, "DyerFur")
+		if mitt.y - mitt.x < 0.20 or mitt.y - mitt.x > 0.32 or cuff.y < mitt.y - 0.03 or cuff.x > mitt.y:
+			mitts_ok = false
+	_assert(mitts_ok, "Each hand wears a gauntlet mitten with a fur cuff")
+
+	# 4. Tall boots with soles and fur tops, on both feet
+	var boots_ok := true
+	for knee in ["Rig_KneeFront", "Rig_KneeBack"]:
+		var boot := _material_span(rig, knee, "DyerBoot")
+		var sole := _material_span(rig, knee, "DyerSole")
+		var top := _material_span(rig, knee, "DyerFur")
+		if boot.y < 0.30 or boot.y > 0.40 or sole.x > 0.01 or sole.x < -0.01 or top.y < boot.y:
+			boots_ok = false
+	_assert(boots_ok, "Each foot wears a tall boot with a sole on the ground and a fur top")
+
+	# 5. The coat hangs like cloth: drawn in at the belt, bloused above, pleated skirt below
+	var hem_w := _material_half_width(rig, "Rig_Torso", "DyerParka", 0.69, 0.74)
+	var belt_w := _material_half_width(rig, "Rig_Torso", "DyerParka", 0.975, 1.0)
+	var chest_w := _material_half_width(rig, "Rig_Torso", "DyerParka", 1.14, 1.20)
+	_assert(hem_w > belt_w + 0.015 and chest_w > belt_w + 0.008, "The belt draws the parka in (hem %.0f, belt %.0f, chest %.0f mm half-width)" % [hem_w * 1000.0, belt_w * 1000.0, chest_w * 1000.0])
+	var pleats := _material_ripples(rig, "Rig_Torso", "DyerParka", 0.70, 0.712)
+	_assert(pleats >= 10, "The skirt of the parka falls in pleats (%d folds round the hem)" % pleats)
+	var belt := _material_span(rig, "Rig_Torso", "DyerLeather")
+	var hem_fur := _material_span(rig, "Rig_Torso", "DyerFur")
+	_assert(belt.x < 0.97 and hem_fur.x < 0.70 and hem_fur.y < 0.75, "A leather belt and a fur-trimmed hem finish the coat")
+
+	# 6. Bulky, but still a man: shoulder to shoulder with sleeves, mittens and the lantern at his hip
+	var box := AABB()
+	var first := true
+	for mi_node in rig.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi_node as MeshInstance3D
+		var b: AABB = (rig.global_transform.affine_inverse() * m3.global_transform) * m3.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	_assert(box.size.z > 0.54 and box.size.z < 0.68 and box.position.y > -0.01 and box.position.y < 0.01, "In the parka he measures %.0f mm across and stands on the ground" % (box.size.z * 1000.0))
+
+	# 7. The game shows the model's own cloth, fur and leather rather than painting grit over them
+	var own_textures := true
+	var textured := 0
+	for mi_node in rig.find_children("*", "MeshInstance3D", true, false):
+		var m4 := mi_node as MeshInstance3D
+		for si in range(m4.mesh.get_surface_count()):
+			if m4.get_surface_override_material(si) != null:
+				own_textures = false
+			var sm := m4.mesh.surface_get_material(si) as BaseMaterial3D
+			if sm != null and sm.albedo_texture != null:
+				textured += 1
+	_assert(own_textures and textured >= 12, "The parka rig keeps its own textured materials (%d textured surfaces)" % textured)
+	var matte := true
+	var brass_bright := false
+	for mi_node in rig.find_children("*", "MeshInstance3D", true, false):
+		var m5 := mi_node as MeshInstance3D
+		for si in range(m5.mesh.get_surface_count()):
+			var cm := m5.mesh.surface_get_material(si) as BaseMaterial3D
+			if cm.resource_name in ["DyerParka", "DyerFur", "DyerTrousers", "DyerBoot", "DyerMitten", "DyerScarf", "DyerSkin"] and (cm.roughness < 0.85 or cm.metallic_specular > 0.2):
+				matte = false
+			if cm.resource_name == "DyerBrass" and cm.metallic > 0.8 and cm.roughness < 0.4:
+				brass_bright = true
+	_assert(matte and brass_bright, "Cloth, fur, leather and skin are matte under the headlamp, while the brass still gleams")
+
+	# 8. Ice axe, lantern and camera still answer to the game
+	GameState.has_pickaxe = false
+	actors.sync_visuals(0.05, false)
+	var pick_hidden := not actors.is_ice_pick_visible()
+	GameState.has_pickaxe = true
+	actors.sync_visuals(0.05, false)
+	_assert(pick_hidden and actors.is_ice_pick_visible() and actors.is_field_camera_rigged(), "The ice axe appears in his hand only once he has it, and the field camera is rigged")
+	var pick := _material_span(rig, "Rig_IcePick", "DyerSteel")
+	_assert(pick.y - pick.x > 0.3, "The ice axe has a steel head and spike")
+	GameState.has_pickaxe = false
+
+	# 9. A contact shadow lies under him in each of Chapters I, II and III
+	var shadow_chapters: Array = []
+	for ch in [1, 2, 3]:
+		if ch == 2:
+			GameState.enter_subterranean_sea()
+		elif ch == 3:
+			GameState.enter_violet_rim()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		GameState.shoggoth_stun = 99.0
+		GameState.player_y = 0.0
+		for _i in range(4):
+			await get_tree().process_frame
+		var air: ExpeditionAtmosphere = wb.expedition_air
+		if air == null or not is_instance_valid(air):
+			continue
+		wb.advance_expedition_air(0.016, false, actors, main.mythos)
+		var shadow: MeshInstance3D = air.contact_shadows.get("player")
+		if GameState.chapter == ch and shadow != null and shadow.visible and absf(shadow.position.x - GameState.player_x) < 0.01 and shadow.position.y > 0.0 and shadow.position.y < 0.1 and _shadow_alpha(shadow) > 0.5 and ((shadow.mesh as PlaneMesh).material as StandardMaterial3D).albedo_texture != null and rig.visible:
+			shadow_chapters.append(ch)
+	_assert(shadow_chapters == [1, 2, 3], "A contact shadow lies under Dyer's boots in Chapters I, II and III (found in %s)" % str(shadow_chapters))
+
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
 
 
 func _run_professor_realism_tests(main: MainGame) -> void:

@@ -20,6 +20,7 @@ OUT_DIR = os.path.join(os.path.dirname(HERE), "assets", "models")
 # output file -> (module, function)
 GENERATED = {
     "char_professor.glb": ("build_professor", "build"),
+    "char_dyer.glb": ("build_dyer", "build"),
     # Mythos creatures of the expedition chapters
     "creature_migo.glb": ("build_creatures", "build_migo"),
     "creature_polyp.glb": ("build_creatures", "build_polyp"),
@@ -40,6 +41,10 @@ GENERATED = {
     "prop_campus_stack_upper.glb": ("build_campus_study", "build_stack_upper"),
     "prop_campus_chandelier.glb": ("build_campus_study", "build_chandelier"),
     "prop_campus_sconce.glb": ("build_campus_study", "build_sconce"),
+    # Small hero props that dress the campus rooms
+    "prop_campus_mail_tray.glb": ("build_campus_heroes", "build_mail_tray"),
+    "prop_campus_armillary.glb": ("build_campus_heroes", "build_armillary"),
+    "prop_campus_library_ladder.glb": ("build_campus_heroes", "build_library_ladder"),
     # Orne Memorial Library
     "prop_campus_alcove.glb": ("build_campus_library", "build_alcove"),
     "prop_campus_cage_gate.glb": ("build_campus_library", "build_cage_gate"),
@@ -57,6 +62,19 @@ GENERATED = {
     "prop_campus_portrait_frame.glb": ("build_campus_lounge", "build_portrait_frame"),
     "prop_campus_coffee_table.glb": ("build_campus_lounge", "build_coffee_table"),
     "prop_campus_ottoman.glb": ("build_campus_lounge", "build_ottoman"),
+    # Chapter V: coastal Innsmouth
+    "prop_innsmouth_gambrel_facade.glb": ("build_innsmouth", "build_gambrel_facade"),
+    "prop_innsmouth_wharf_pilings.glb": ("build_innsmouth", "build_wharf_pilings"),
+    "prop_innsmouth_gilman_door.glb": ("build_innsmouth", "build_gilman_door"),
+    "prop_innsmouth_reef_beacon.glb": ("build_innsmouth", "build_reef_beacon"),
+    "prop_innsmouth_tide_surge.glb": ("build_innsmouth", "build_tide_surge"),
+    # Chapter VI: autumn Dunwich
+    "prop_dunwich_stone_wall.glb": ("build_dunwich", "build_stone_wall"),
+    "prop_dunwich_stone_wall_gap.glb": ("build_dunwich", "build_stone_wall_gap"),
+    "prop_dunwich_monolith.glb": ("build_dunwich", "build_monolith"),
+    "prop_dunwich_altar_ring.glb": ("build_dunwich", "build_altar_ring"),
+    "prop_dunwich_elm.glb": ("build_dunwich", "build_elm"),
+    "prop_dunwich_whateley_porch.glb": ("build_dunwich", "build_whateley_porch"),
 }
 
 

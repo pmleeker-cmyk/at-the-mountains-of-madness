@@ -41,6 +41,9 @@ const METALS: Dictionary = {
 	"Iron": [Color(0.10, 0.10, 0.105), 0.52, 0.55],
 }
 
+## Metals old enough to have tarnished.
+const PATINATED: Array[String] = ["Brass", "Gilt"]
+
 # colour, roughness
 const PLAIN: Dictionary = {
 	"Soot": [Color(0.030, 0.027, 0.025), 0.97],
@@ -95,6 +98,10 @@ static func get_named(name: String) -> StandardMaterial3D:
 		m.normal_texture = StudyTextures.get_wood_normal()
 		m.normal_scale = 0.35
 		m.uv1_scale = Vector3(0.55, 2.6, 1.0)
+		# the polish breaks along the grain
+		m.roughness = minf(1.0, float(WOODS[name][1]) / 0.84)
+		m.roughness_texture = CampusTextures.grain_rough()
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	elif LEATHERS.has(name):
 		m.albedo_color = LEATHERS[name][0]
 		m.roughness = LEATHERS[name][1]
@@ -116,6 +123,14 @@ static func get_named(name: String) -> StandardMaterial3D:
 		m.roughness = METALS[name][1]
 		m.metallic = METALS[name][2]
 		m.metallic_specular = 0.55
+		if name in PATINATED:
+			# aged, not factory-new: soft tarnish blooms that are also duller than the clean metal
+			m.albedo_texture = CampusTextures.patina()
+			m.roughness = minf(1.0, float(METALS[name][1]) / 0.66)
+			m.roughness_texture = CampusTextures.patina_rough()
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			m.uv1_triplanar = true
+			m.uv1_scale = Vector3(1.6, 1.6, 1.6)
 	elif PLAIN.has(name):
 		m.albedo_color = PLAIN[name][0]
 		m.roughness = PLAIN[name][1]
@@ -199,6 +214,18 @@ static func masonry(name: String) -> StandardMaterial3D:
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3(0.45, 0.45, 0.45)
 	_cache[key] = m
+	return m
+
+
+## A knotted wool rug: its picture mapped 1:1, with a weave of the same size laid over it as relief.
+static func rug(key: String, tex: Texture2D) -> StandardMaterial3D:
+	var ck := "picture_" + key
+	if _cache.has(ck):
+		return _cache[ck]
+	var m := picture(key, tex, 0.97)
+	m.normal_enabled = true
+	m.normal_texture = CampusTextures.weave_normal(tex.get_width(), tex.get_height())
+	m.normal_scale = 0.55
 	return m
 
 

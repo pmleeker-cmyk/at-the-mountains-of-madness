@@ -44,6 +44,10 @@ var _creak_timer: float = 6.0
 var _page_timer: float = 9.0
 var _exp_ambient_timer: float = 3.5
 var _heartbeat_timer: float = 1.2
+var _strego_drum_timer: float = 0.83
+var _shepard_player: AudioStreamPlayer
+var _target_shepard_db: float = -80.0
+const CRITICAL_SFX_KEYS := ["jump", "land", "dash", "telegraph", "hit", "impact_thwack", "swing", "explosion", "camera_flash"]
 ## How many of each ambient cue have played (read by the headless tests).
 var campus_cue_counts: Dictionary = {}
 var last_spatial_pan: float = 0.0
@@ -54,24 +58,34 @@ func _ready() -> void:
 	_synthesize_bank()
 
 	_wind_player = AudioStreamPlayer.new()
+	_wind_player.bus = "Ambience"
 	_wind_player.stream = _sfx_streams["wind_loop"]
 	_wind_player.volume_db = -20.0
 	add_child(_wind_player)
 	_wind_player.play()
 
 	_static_player = AudioStreamPlayer.new()
+	_static_player.bus = "Ambience"
 	_static_player.stream = _sfx_streams["static_loop"]
 	_static_player.volume_db = -80.0
 	add_child(_static_player)
 	_static_player.play()
 
+	_shepard_player = AudioStreamPlayer.new()
+	_shepard_player.bus = "Ambience"
+	_shepard_player.stream = _sfx_streams["shepard_loop"]
+	_shepard_player.volume_db = -80.0
+	add_child(_shepard_player)
+	_shepard_player.play()
+
 	for _i in range(12):
 		var p := AudioStreamPlayer.new()
+		p.bus = "Ambience"
 		add_child(p)
 		_pool.append(p)
 
 	for i in range(SPATIAL_VOICES):
-		var pan := _make_panned_bus("Spatial%d" % i)
+		var pan := _make_panned_bus("Spatial%d" % i, "Ambience")
 		var sp := AudioStreamPlayer.new()
 		sp.bus = "Spatial%d" % i
 		add_child(sp)
@@ -79,7 +93,7 @@ func _ready() -> void:
 		_spatial_pan.append(pan)
 	for layer in CAMPUS_LAYERS:
 		var bus_name := "Campus_" + layer
-		_campus_panners[layer] = _make_panned_bus(bus_name)
+		_campus_panners[layer] = _make_panned_bus(bus_name, "Ambience")
 		var lp := AudioStreamPlayer.new()
 		lp.bus = bus_name
 		lp.volume_db = -80.0
@@ -92,13 +106,13 @@ func _ready() -> void:
 	apply_volume_settings()
 
 
-func _make_panned_bus(bus_name: String) -> AudioEffectPanner:
+func _make_panned_bus(bus_name: String, send_to: String = "Master") -> AudioEffectPanner:
 	var idx := AudioServer.get_bus_index(bus_name)
 	if idx < 0:
 		AudioServer.add_bus()
 		idx = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(idx, bus_name)
-		AudioServer.set_bus_send(idx, "Master")
+		AudioServer.set_bus_send(idx, send_to)
 		AudioServer.add_bus_effect(idx, AudioEffectPanner.new())
 	return AudioServer.get_bus_effect(idx, 0) as AudioEffectPanner
 
@@ -113,20 +127,44 @@ func _process(delta: float) -> void:
 	if _static_player:
 		var s_db := -80.0 if GameState.muted else _target_static_db
 		_static_player.volume_db = lerpf(_static_player.volume_db, s_db, clampf(delta * 10.0, 0.0, 1.0))
+	if _shepard_player:
+		var sh_db := -80.0 if (GameState.muted or GameState.chapter == 0) else _target_shepard_db
+		_shepard_player.volume_db = lerpf(_shepard_player.volume_db, sh_db, clampf(delta * 2.5, 0.0, 1.0))
 
 
 func _setup_bus_effects() -> void:
-	var bus_idx := 0 # Master
+	# Master bus peak limiter (-1.0 dB FS ceiling) prevents clipping during simultaneous flare, flash & screech cues
+	var master_idx := 0
+	var limiter := AudioEffectLimiter.new()
+	limiter.ceiling_db = -1.0
+	limiter.threshold_db = -2.0
+	AudioServer.add_bus_effect(master_idx, limiter)
+
+	# Unfiltered GameplaySFX bus: survival/platforming cues stay crisp even under heavy dread filtering
+	var sfx_idx := AudioServer.get_bus_index("GameplaySFX")
+	if sfx_idx < 0:
+		AudioServer.add_bus()
+		sfx_idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(sfx_idx, "GameplaySFX")
+		AudioServer.set_bus_send(sfx_idx, "Master")
+
+	# Filtered Ambience bus: carries low-pass dread filter & room reverb without muffling GameplaySFX
+	var amb_idx := AudioServer.get_bus_index("Ambience")
+	if amb_idx < 0:
+		AudioServer.add_bus()
+		amb_idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(amb_idx, "Ambience")
+		AudioServer.set_bus_send(amb_idx, "Master")
 	_lp_filter = AudioEffectLowPassFilter.new()
 	_lp_filter.cutoff_hz = 4800.0
 	_lp_filter.resonance = 0.65
-	AudioServer.add_bus_effect(bus_idx, _lp_filter)
+	AudioServer.add_bus_effect(amb_idx, _lp_filter)
 
 	_reverb = AudioEffectReverb.new()
 	_reverb.room_size = 0.72
 	_reverb.damping = 0.55
 	_reverb.wet = 0.14
-	AudioServer.add_bus_effect(bus_idx, _reverb)
+	AudioServer.add_bus_effect(amb_idx, _reverb)
 
 
 func apply_volume_settings() -> void:
@@ -193,6 +231,7 @@ func play_sfx(key: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 		return
 	var p := _pool[_pool_idx]
 	_pool_idx = (_pool_idx + 1) % _pool.size()
+	p.bus = "GameplaySFX" if CRITICAL_SFX_KEYS.has(key) else "Ambience"
 	p.stream = _sfx_streams[key]
 	p.volume_db = vol_db
 	p.pitch_scale = pitch
@@ -1043,11 +1082,62 @@ func _synthesize_expedition_extras() -> void:
 	_mix_into(bell, _gen_tone(0.9, 368.0, 364.0, "tri", 0.12), 0.0)
 	_sfx_streams["stregoicavar_bell"] = _make_wav(bell)
 
+	# Seamless 4.0s procedural Shepard-Tone infinite dread stem (4 gliding octaves with raised-cosine spectral bell)
+	var sh_dur := 4.0
+	var sh_n := int(sh_dur * float(SAMPLE_RATE))
+	var shep := PackedFloat32Array()
+	shep.resize(sh_n)
+	var ph := [0.0, 0.0, 0.0, 0.0]
+	for i in range(sh_n):
+		var u := float(i) / float(sh_n)
+		var acc := 0.0
+		for v in range(4):
+			var oct_pos := fmod(u + float(v) * 0.25, 1.0)
+			var freq := 55.0 * pow(2.0, oct_pos * 4.0)
+			var bell_env := 0.5 - 0.5 * cos(oct_pos * TAU)
+			ph[v] = float(ph[v]) + TAU * freq / float(SAMPLE_RATE)
+			acc += sin(float(ph[v])) * bell_env * 0.075
+		shep[i] = acc
+	_sfx_streams["shepard_loop"] = _make_wav(shep, true)
+
+	# Stregoicavar ritual frame-drum thump (ramps dynamically from 72 BPM to 144 BPM before midnight)
+	var drum := _blank(0.28)
+	_mix_into(drum, _gen_tone(0.24, 92.0, 48.0, "sine", 0.36), 0.0)
+	_mix_into(drum, _gen_burst(0.04, 0.25, 0.16, 0.002, 2.5), 0.0)
+	_sfx_streams["stregoicavar_drum"] = _make_wav(drum)
+
+	# Dunwich Ibn-Ghazi mineral powder crystalline shimmer
+	var shim := _blank(0.95)
+	_mix_into(shim, _gen_tone(0.85, 2240.0, 2680.0, "sine", 0.14), 0.0)
+	_mix_into(shim, _gen_tone(0.75, 3360.0, 3120.0, "tri", 0.10), 0.08)
+	_mix_into(shim, _gen_burst(0.45, 0.65, 0.12, 0.04, 1.6), 0.02)
+	_sfx_streams["ibn_ghazi_shimmer"] = _make_wav(shim)
+
+	# Commoriom (Ch. VII) glacial sub-arctic harmonic resonance
+	var glac := _blank(1.6)
+	_mix_into(glac, _gen_tone(1.5, 110.0, 108.5, "sine", 0.18), 0.0)
+	_mix_into(glac, _gen_tone(1.3, 440.0, 446.0, "tri", 0.09), 0.12)
+	_sfx_streams["commoriom_resonance"] = _make_wav(glac)
+
 
 func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level: float = 0.0, dunwich_dist: float = 99.0, midnight_timer: float = 120.0) -> String:
 	if chapter == 0 or GameState.muted:
+		_target_shepard_db = -80.0
 		return ""
+	# Shepard-Tone infinite dread fades in at Fractured/Awakened Insight (>= 50) or low Sanity (< 35)
+	var dread := maxf(clampf((GameState.insight - 50.0) / 50.0, 0.0, 1.0), clampf((35.0 - sanity) / 35.0, 0.0, 1.0))
+	_target_shepard_db = lerpf(-34.0, -14.0, dread) if dread > 0.02 else -80.0
 	var played := ""
+	# Stregoicavar (Ch. VIII) 72-to-144 BPM drum ramp as midnight approaches
+	if chapter == 8 and midnight_timer > 0.0:
+		var ramp := clampf(1.0 - (midnight_timer / 90.0), 0.0, 1.0)
+		var bpm := lerpf(72.0, 144.0, ramp)
+		_strego_drum_timer -= dt
+		if _strego_drum_timer <= 0.0:
+			_strego_drum_timer = 60.0 / bpm
+			play_sfx("stregoicavar_drum", lerpf(-18.0, -9.0, ramp), lerpf(0.95, 1.08, ramp))
+			campus_cue_counts["stregoicavar_drum"] = int(campus_cue_counts.get("stregoicavar_drum", 0)) + 1
+			played = "stregoicavar_drum"
 	# Dynamic low-Sanity heartbeat (pulses faster as Sanity falls below 38)
 	if sanity < 38.0:
 		_heartbeat_timer -= dt
@@ -1078,6 +1168,12 @@ func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level
 					campus_cue_counts["whippoorwill"] = int(campus_cue_counts.get("whippoorwill", 0)) + 1
 					played = "whippoorwill"
 				_exp_ambient_timer = 5.2
+			7:
+				# Commoriom glacial sub-arctic harmonic resonance
+				play_sfx("commoriom_resonance", -13.0, randf_range(0.96, 1.04))
+				campus_cue_counts["commoriom_resonance"] = int(campus_cue_counts.get("commoriom_resonance", 0)) + 1
+				_exp_ambient_timer = 6.2
+				played = "commoriom_resonance"
 			8:
 				# Stregoicavar distant iron bell tolls as midnight approaches (< 45s)
 				if midnight_timer < 45.0:

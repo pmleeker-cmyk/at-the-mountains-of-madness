@@ -13,6 +13,10 @@ const WALL_Z := -3.3
 const FRONT_Z := 6.6
 const ROOM_H := 5.7
 const SEG := 6.0
+const DESK_TOP_Y := 0.7975 # top surface of prop_campus_desk
+const LOW_TABLE_TOP_Y := 0.553 # top surface of prop_campus_coffee_table at the Study's 1.25 scale
+const MOON_SHAFT_TILT := 26.0 # degrees a moonlight shaft leans out from the wall
+const FLOOR_SPECULAR_MAX := 0.15 # polished floors above this threw white glare under the chandeliers
 const LANE_CLEAR_Z := -1.2
 const FOREGROUND_MAX_H := 0.46
 
@@ -108,6 +112,19 @@ static func _contact_shadow(parent: Node3D, pos: Vector3, size: Vector2, yaw_deg
 	var mat := CampusMaterials.overlay("shadow_%d" % int(strength * 100.0), CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, strength))
 	var sh := _flat(parent, size * 1.5, Vector3(pos.x, 0.022, pos.z), mat, yaw_deg)
 	sh.name = "ContactShadow"
+
+
+## Shade laid over a seam: black, full along the quad's top edge and gone by its bottom edge.
+static func _shade(strength: float) -> StandardMaterial3D:
+	return CampusMaterials.overlay("shade_%d" % int(strength * 100.0), CampusTextures.edge_fade(), Color(0.0, 0.0, 0.0, strength))
+
+
+## Cool moonlight slanting in through a window and down to the floor in front of it.
+static func _moon_shaft(parent: Node3D, pos: Vector3, size: Vector2) -> void:
+	var mat := CampusMaterials.overlay("moon_shaft", CampusTextures.light_shaft(), Color(0.52, 0.66, 1.0, 0.19), true)
+	var shaft := _quad(parent, size, pos, mat, Vector3(-MOON_SHAFT_TILT, 0.0, 0.0))
+	shaft.name = "MoonShaft"
+	shaft.set_meta("campus_part", "MoonShaft")
 
 
 static func _halo(parent: Node3D, amb: CampusAmbience, pos: Vector3, size: float, tint: Color, fire: bool = false) -> void:
@@ -403,7 +420,8 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 	var depth := FRONT_Z - WALL_Z
 	var mid_z := (FRONT_Z + WALL_Z) * 0.5
 	var floor_tile: float = style["floor_tile"]
-	var floor_mat := CampusMaterials.tiled("floor_" + String(style["key"]), style["floor"], Vector2(SEG / floor_tile, depth / floor_tile), float(style["floor_rough"]), StudyTextures.get_wood_normal() if bool(style.get("floor_wood", true)) else CampusTextures.stone_normal(), 0.22)
+	var floor_mat := CampusMaterials.tiled("floor_" + String(style["key"]), style["floor"], Vector2(SEG / floor_tile, depth / floor_tile), float(style["floor_rough"]), StudyTextures.get_wood_normal() if bool(style.get("floor_wood", true)) else CampusTextures.flagstone_normal(), 0.22 if bool(style.get("floor_wood", true)) else 0.70)
+	floor_mat.metallic_specular = minf(floor_mat.metallic_specular, FLOOR_SPECULAR_MAX)
 	var wall_mat: Material
 	if style.get("wall") != null:
 		var wt: float = style["wall_tile"]
@@ -424,6 +442,9 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 		_add(root, cp, ceil_mat, Vector3(cx, ROOM_H, mid_z), Vector3(180.0, 0.0, 0.0)).set_meta("campus_part", "Ceiling")
 		# back wall
 		_quad(root, Vector2(SEG, ROOM_H), Vector3(cx, ROOM_H * 0.5, WALL_Z), wall_mat).set_meta("campus_part", "BackWall")
+		# depth at the seams: shade on the floor along the skirting, and on the wall under the crown moulding
+		_flat(root, Vector2(SEG, 1.50), Vector3(cx, 0.016, WALL_Z + 0.10 + 0.75), _shade(0.55)).set_meta("campus_part", "SeamShadowFloor")
+		_quad(root, Vector2(SEG, 1.30), Vector3(cx, ROOM_H - 0.32 - 0.65, WALL_Z + 0.012), _shade(0.42)).set_meta("campus_part", "SeamShadowCrown")
 		# wainscot: skirting, panelled dado, moulded cap
 		_box(root, Vector3(SEG, 0.20, 0.10), Vector3(cx, 0.10, WALL_Z + 0.05), trim)
 		_box(root, Vector3(SEG, wh - 0.20, 0.05), Vector3(cx, 0.20 + (wh - 0.20) * 0.5, WALL_Z + 0.025), wood)
@@ -452,6 +473,9 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 		_box(root, Vector3(0.12, 0.20, depth), Vector3(inx - side * 0.03, 0.10, mid_z), trim)
 		_box(root, Vector3(0.14, 0.09, depth), Vector3(inx - side * 0.04, wh, mid_z), trim)
 		_box(root, Vector3(0.22, 0.22, depth), Vector3(inx - side * 0.08, ROOM_H - 0.11, mid_z), trim)
+		# the corner itself falls into shade, on the back wall and across the floor
+		_quad(root, Vector2(ROOM_H, 1.70), Vector3(ex - side * 0.85, ROOM_H * 0.5, WALL_Z + 0.014), _shade(0.50), Vector3(0.0, 0.0, 90.0 * -side)).set_meta("campus_part", "SeamShadowCorner")
+		_flat(root, Vector2(depth, 1.70), Vector3(ex - side * 0.85, 0.017, mid_z), _shade(0.40), 90.0 * -side).set_meta("campus_part", "SeamShadowCorner")
 		# corner post where the end wall meets the back wall
 		_box(root, Vector3(0.26, ROOM_H, 0.26), Vector3(ex - side * 0.13, ROOM_H * 0.5, WALL_Z + 0.13), trim)
 
@@ -511,9 +535,9 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	var x_gate := _hot_x("campus_gate", 22.6)
 
 	# Carpets: a long runner under the walking lane and two room carpets toward the camera
-	var runner := CampusMaterials.picture("rug_study_runner", CampusTextures.rug("study", Color(0.215, 0.062, 0.058), Color(0.062, 0.078, 0.135), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39)), 0.97)
+	var runner := CampusMaterials.rug("rug_study_runner", CampusTextures.rug("study", Color(0.215, 0.062, 0.058), Color(0.062, 0.078, 0.135), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39)))
 	_runner(root, "study", runner)
-	var carpet := CampusMaterials.picture("rug_study_carpet", CampusTextures.rug("study_sq", Color(0.062, 0.078, 0.135), Color(0.215, 0.062, 0.058), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39), false), 0.97)
+	var carpet := CampusMaterials.rug("rug_study_carpet", CampusTextures.rug("study_sq", Color(0.062, 0.078, 0.135), Color(0.215, 0.062, 0.058), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39), false))
 	_flat(root, Vector2(5.4, 3.8), Vector3(6.2, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 	_flat(root, Vector2(5.4, 3.8), Vector3(18.6, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 
@@ -543,6 +567,8 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	# The desk: casebook, banker's lamp, swivel chair; bookcase and Arkham map behind
 	prop(root, "bookcase", Vector3(x_desk - 1.05, 0.0, WALL_Z + 0.24), 0.0, Vector2(1.9, 0.7))
 	prop(root, "desk", Vector3(x_desk, 0.0, -1.72), 0.0, Vector2(2.1, 1.3))
+	# the morning's post, under seal, in a brass tray at the desk's near corner
+	prop(root, "mail_tray", Vector3(x_desk - 0.58, DESK_TOP_Y, -1.72 + 0.14), -9.0)
 	var lamp_pos := Vector3(x_desk + 0.66, 1.22, -1.72 - 0.16)
 	var dl := _light(root, lamp_pos + Vector3(0.0, 0.05, 0.30), Color(0.86, 0.95, 0.70), 1.15, 3.4)
 	dl.name = "BankerLampLight"
@@ -571,6 +597,8 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	# the telegram came under seal
 	_quad(root, Vector2(0.075, 0.075), Vector3(x_pin + 0.27, 2.585, pz + 0.004), CampusMaterials.overlay("wax_seal", WallArt.wax_seal(), Color.WHITE)).set_meta("campus_part", "WaxSeal")
 	prop(root, "coffee_table", Vector3(x_pin, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.3, 0.7), 1.25)
+	# a brass armillary sphere on the low table under the pinboard
+	prop(root, "armillary", Vector3(x_pin - 0.02, LOW_TABLE_TOP_Y, WALL_Z + 0.31), 20.0)
 	_box(root, Vector3(0.26, 0.20, 0.18), Vector3(x_pin + 0.36, 0.67, WALL_Z + 0.34), _mat("LeatherBrown"), Vector3(0.0, -16.0, 0.0), true)
 	_cyl(root, 0.055, 0.07, Vector3(x_pin + 0.37, 0.67, WALL_Z + 0.46), _mat("Brass"), Vector3(90.0, -16.0, 0.0))
 
@@ -621,9 +649,9 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 		_box(root, Vector3(0.58, 0.26, 0.40), Vector3(px, 0.13, WALL_Z + 0.18), stone_dark)
 
 	# Long green-and-gold runner down the lane, and a carpet under the reading side
-	var runner := CampusMaterials.picture("rug_library_runner", CampusTextures.rug("library", Color(0.055, 0.125, 0.090), Color(0.20, 0.062, 0.056), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40)), 0.97)
+	var runner := CampusMaterials.rug("rug_library_runner", CampusTextures.rug("library", Color(0.055, 0.125, 0.090), Color(0.20, 0.062, 0.056), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40)))
 	_runner(root, "library", runner)
-	var carpet := CampusMaterials.picture("rug_library_carpet", CampusTextures.rug("library_sq", Color(0.20, 0.062, 0.056), Color(0.055, 0.125, 0.090), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40), false), 0.97)
+	var carpet := CampusMaterials.rug("rug_library_carpet", CampusTextures.rug("library_sq", Color(0.20, 0.062, 0.056), Color(0.055, 0.125, 0.090), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40), false))
 	_flat(root, Vector2(5.4, 3.8), Vector3(19.0, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 
 	# Door to the Faculty Lounge
@@ -646,6 +674,8 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 		_cyl(root, 0.10, 0.10, Vector3(cxp, 0.05, mezz_z + 0.50), _mat("Iron"), Vector3.ZERO, 10)
 		_cyl(root, 0.09, 0.12, Vector3(cxp, 2.70, mezz_z + 0.50), _mat("Iron"), Vector3.ZERO, 10)
 	prop(root, "spiral_stair", Vector3(9.55, 0.0, -2.12), 0.0, Vector2(1.7, 1.5))
+	# the rolling ladder, left leaning on its rail against the open stacks
+	prop(root, "library_ladder", Vector3(x_stacks + 1.45, 0.0, WALL_Z + 1.12), 0.0, Vector2(0.6, 0.4))
 
 	# The Restricted Stacks: Armitage's cage across the first bay, the Necronomicon on its stand inside
 	prop(root, "cage_gate", Vector3(x_cage, 0.0, mezz_z + 0.56))
@@ -682,6 +712,8 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 			_sky_light(root, amb, Vector2(0.48, 0.44), Vector3(ax + sx, 2.84, gz))
 			_sky_light(root, amb, Vector2(0.24, 0.26), Vector3(ax + sx, 3.17, gz))
 		_sky_light(root, amb, Vector2(0.32, 0.32), Vector3(ax, 3.62, gz))
+		# moonlight through the pair of lancets, slanting down to the flags
+		_moon_shaft(root, Vector3(ax, 1.72, gz + 0.86), Vector2(1.75, 3.50))
 	prop(root, "reading_table", Vector3(x_table, 0.0, -1.76), 0.0, Vector2(3.0, 1.5))
 	var tl := _light(root, Vector3(x_table, 1.45, -1.45), Color(0.84, 0.95, 0.70), 1.25, 4.2)
 	tl.name = "ReadingLampLight"
@@ -722,9 +754,9 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 	var x_door := _hot_x("campus_door", 22.1, "library")
 
 	# Carpets
-	var runner := CampusMaterials.picture("rug_lounge_runner", CampusTextures.rug("lounge", Color(0.062, 0.082, 0.145), Color(0.235, 0.090, 0.055), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41)), 0.97)
+	var runner := CampusMaterials.rug("rug_lounge_runner", CampusTextures.rug("lounge", Color(0.062, 0.082, 0.145), Color(0.235, 0.090, 0.055), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41)))
 	_runner(root, "lounge", runner)
-	var carpet := CampusMaterials.picture("rug_lounge_carpet", CampusTextures.rug("lounge_sq", Color(0.235, 0.090, 0.055), Color(0.062, 0.082, 0.145), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41), false), 0.97)
+	var carpet := CampusMaterials.rug("rug_lounge_carpet", CampusTextures.rug("lounge_sq", Color(0.235, 0.090, 0.055), Color(0.062, 0.082, 0.145), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41), false))
 	_flat(root, Vector2(6.0, 4.2), Vector3(x_hearth, 0.010, 3.85), carpet).set_meta("campus_part", "RugCarpet")
 
 	# Framed faculty portraits
