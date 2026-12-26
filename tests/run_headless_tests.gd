@@ -3188,6 +3188,19 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 			break
 	_assert(GameState.ended and (GameState.load_archive()["endings"] as Array).has("black_stone_vision"), "Choosing choice 1 at the Black Stone triggers VISION OF STREGOICAVAR alternate ending")
 
+	# 3. Depth Track 2: Environmental storytelling & elevated catwalk lore across Chapters V-VIII
+	var upper_counts := []
+	for launch_fn in [main.launch_innsmouth_expedition, main.launch_dunwich_expedition, main.launch_hyperborea_expedition, main.launch_stregoicavar_expedition]:
+		launch_fn.call()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		var cnt := 0
+		for h in GameState.hotspots:
+			if float(h.get("y", 0.0)) >= 2.0 and String(h.get("kind", "")) in ["elder_tablet", "upper_flare", "upper_charge"]:
+				cnt += 1
+		upper_counts.append(cnt)
+	_assert(upper_counts == [3, 3, 3, 3], "Chapters V-VIII each feature 3 elevated catwalk lore artifacts & supply caches (got %s)" % str(upper_counts))
+
 
 
 

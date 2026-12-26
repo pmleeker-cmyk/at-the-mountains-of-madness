@@ -2528,10 +2528,13 @@ func enter_innsmouth_expedition() -> void:
 	hotspots = [
 		{"id": "stove_inns", "kind": "stove", "label": "Bus Depot Brazier & Save", "x": stove_x, "y": 0.0},
 		{"id": "inns_bolt_204", "kind": "innsmouth_door", "door_id": "gilman_204", "label": "Bolt Gilman House Room 204 Door (6s Hold)", "x": ZONE_LEN + 3.6, "y": 0.0},
+		{"id": "inns_bus_ticket", "kind": "elder_tablet", "label": "Newburyport Motor-Coach Stub", "title": "JOE SARGENT'S COACH · OCT 1931", "text": "A crumpled bus stub pinned under the upper porch rail: 'Last coach departs Town Square before the spring tide crests the seawall. Do not linger past high water.'", "x": 10.4, "y": 2.25},
 		{"id": "inns_assay_bench", "kind": "geology_assay", "label": "Marsh Refining Co. Gold-Alloy Assay", "x": ZONE_LEN + 8.8, "y": 2.35},
 		{"id": "inns_wharf_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Ignite Harbor Channel Lamp", "x": ZONE_LEN * 2.0 + 5.8, "y": 0.0},
+		{"id": "inns_marsh_manifest", "kind": "elder_tablet", "label": "Marsh Refining Co. Bullion Ledger", "title": "MARSH REFINING CO. · ASSAY LEDGER", "text": "Water-stained entries list impossible gold-alloy ingots dredged from Devil's Reef—too dense for terrestrial metallurgy, matching Miskatonic's Geology assay.", "x": ZONE_LEN * 2.0 + 7.8, "y": 2.30},
 		{"id": "inns_zadok", "kind": "innsmouth_zadok", "label": "Speak with Old Zadok Allen (Wharf Pilings)", "x": ZONE_LEN * 2.0 + 9.6, "y": 0.0},
 		{"id": "inns_lever_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Wharf Sea-Gate", "x": ZONE_LEN * 2.0 + 12.1, "y": 0.0},
+		{"id": "inns_reef_cache", "kind": "upper_flare", "label": "Coast Guard Storm Flare Cache", "x": ZONE_LEN * 3.0 + 6.8, "y": 2.30},
 		{"id": "inns_reef_extract", "kind": "innsmouth_extract", "label": "Signal Coast Guard Cutter (Escape Innsmouth)", "x": gate_x, "y": 0.0},
 	]
 
@@ -2658,7 +2661,10 @@ func enter_dunwich_expedition() -> void:
 	hotspots = [
 		{"id": "stove_dun", "kind": "stove", "label": "Osborn's Store Stove & Save", "x": stove_x, "y": 0.0},
 		{"id": "dun_powder_crate", "kind": "dunwich_powder", "label": "Armitage's Powder of Ibn-Ghazi Case", "x": 9.2, "y": 0.0},
+		{"id": "dun_store_ledger", "kind": "elder_tablet", "label": "Osborn's General Store Account Book", "title": "OSBORN'S STORE · WHATELEY ACCOUNT", "text": "Month after month, old Wizard Whateley bought timber and cattle enough for twenty men—yet no livestock ever stayed long in the upper barn.", "x": 9.8, "y": 2.25},
 		{"id": "dun_whateley_diary", "kind": "elder_tablet", "label": "Wilbur Whateley's Ciphered Diary", "title": "WHATELEY FARMHOUSE · CIPHERED ENTRY", "text": "The twin on Sentinel Hill cannot bear the mineral salt of Ibn-Ghazi—once dusted in the autumn wind, Armitage's Latin formula unbinds it from the hilltop.", "x": ZONE_LEN + 7.2, "y": 0.0},
+		{"id": "dun_loft_sketch", "kind": "elder_tablet", "label": "Armitage's Sentinel Hill Field Sketch", "title": "DR. ARMITAGE · SENTINEL HILL NOTES", "text": "Three measured verses at the standing-stone altar break the summons. Dust the air first—or rely on 60+ Insight to read the distortion in the ferns.", "x": ZONE_LEN + 8.6, "y": 2.35},
+		{"id": "dun_glen_cache", "kind": "upper_flare", "label": "Sheriff's Magnesium Flare Pouch", "x": ZONE_LEN * 2.0 + 8.0, "y": 2.28},
 		{"id": "dun_dust_trigger", "kind": "dunwich_dust", "label": "Scatter Powder of Ibn-Ghazi (Reveal Horror)", "x": ZONE_LEN * 3.0 + 4.4, "y": 0.0},
 		{"id": "dun_sentinel_altar", "kind": "dunwich_altar", "label": "Sentinel Hill Stone Altar (Armitage's Counter-Incantation)", "x": gate_x, "y": 0.0},
 	]
@@ -2770,7 +2776,10 @@ func enter_hyperborea_expedition() -> void:
 	hotspots = [
 		{"id": "stove_hyp", "kind": "stove", "label": "Hyperborean Brazier & Save", "x": stove_x, "y": 0.0},
 		{"id": "witch_hyp_up", "kind": "witch_fold", "target_y": 2.35, "target_x": ZONE_LEN + 3.6, "label": "Step Through Saturnian Threshold (Up)", "x": ZONE_LEN + 2.6, "y": 0.0},
+		{"id": "hyp_eibon_leaf", "kind": "elder_tablet", "label": "Book of Eibon · Hyperborean Marginalia", "title": "BOOK OF EIBON · COMMORIOM LEAF", "text": "Clark Ashton Smith's Auburn marginalia: 'Before the white glacier buried Commoriom, Eibon sealed the Saturnian arch against the black gulf beneath Voormithadreth.'", "x": ZONE_LEN + 7.2, "y": 2.35},
+		{"id": "hyp_cache", "kind": "upper_charge", "label": "Frozen Explorer's Thermal Charge", "x": ZONE_LEN + 10.6, "y": 2.35},
 		{"id": "eibon_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Kindle Hyperborean Ward-Brazier", "x": ZONE_LEN + 11.4, "y": 0.0},
+		{"id": "hyp_obsidian_rubbing", "kind": "elder_tablet", "label": "Obsidian Cavern Rubbing", "title": "VOORMITHADRETH · OBSIDIAN RUBBING", "text": "A charcoal rubbing of a toad-like silhouette carved in elder basalt—warm to the touch despite the sub-zero gale.", "x": ZONE_LEN * 2.0 + 7.2, "y": 2.30},
 		{"id": "hyp_seal_gate", "kind": "hyperborea_seal", "label": "Seal Eibon's Polar Threshold", "x": gate_x, "y": 0.0},
 	]
 	player_x = 4.6
@@ -2867,7 +2876,10 @@ func enter_stregoicavar_expedition() -> void:
 	hotspots = [
 		{"id": "stove_bs", "kind": "stove", "label": "Campfire & Save", "x": stove_x, "y": 0.0},
 		{"id": "bs_folio", "kind": "elder_tablet", "label": "Von Junzt's Unausprechlichen Kulten Leaf", "title": "UNAUSPRECHLICHEN KULTEN · LEAF 42", "text": "The Black Stone of Stregoicavar answers only to iron struck along its northern seam—or dynamite packed into the basal cleft.", "x": 10.0, "y": 0.0},
+		{"id": "bs_shepherd_note", "kind": "elder_tablet", "label": "Hungarian Shepherd's Warning", "title": "STREGOICAVAR · SHEPHERD'S NOTE", "text": "No villager climbs past the fracture shelf on Midsummer Eve. Those who sleep beside the octagonal stone wake speaking tongues older than the Magyar hills.", "x": ZONE_LEN + 6.4, "y": 2.30},
+		{"id": "bs_cache", "kind": "upper_charge", "label": "Smuggler's Blasting Powder Tin", "x": ZONE_LEN + 9.6, "y": 2.30},
 		{"id": "bs_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Light Watch-Fire Beacon", "x": ZONE_LEN + 11.8, "y": 0.0},
+		{"id": "bs_von_junzt_plate", "kind": "elder_tablet", "label": "Unausprechlichen Kulten · Torn Plate IV", "title": "VON JUNZT · TORN PLATE IV", "text": "Kindle the mountain watch-fire to halve the speed of the midnight summoning—giving you time to strike the northern fault seam.", "x": ZONE_LEN * 2.0 + 7.0, "y": 2.30},
 		{"id": "bs_altar", "kind": "black_stone_altar", "label": "Shatter the Black Stone Monolith", "x": gate_x, "y": 0.0},
 	]
 	player_x = 4.6
