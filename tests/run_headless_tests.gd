@@ -1802,18 +1802,16 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.journal.toggle_journal(false)
 	_assert(j_head.contains("OCTOBER 1931") and (not j_head.contains(GameState.seed_code)) and (not j_head.to_lower().contains("seed")), "Field Journal header displays atmospheric in-world date with no seed code")
 
-	# Exploring the Study gathers all 5 Preparations from Fireplace, Lectern, and Pinboard
+	# Exploring the Study gathers its own Preparations from the Fireplace and the Pinboard
 	var campus_map: Dictionary = {}
 	for ch_h in GameState.hotspots:
 		campus_map[String(ch_h.get("kind", ""))] = ch_h
-	main.interactions.interact(campus_map["campus_lore_orne"])
-	main.modals.dialog.close_log()
 	main.interactions.interact(campus_map["campus_faculty_hearth"])
 	main.modals.dialog.close_log()
 	main.interactions.interact(campus_map["campus_noticeboard"])
 	main.modals.dialog.close_log()
 	var prep_summary := GameState.get_campus_prep_summary()
-	_assert(GameState.campus_preps.size() == 5 and prep_summary.contains("PREPARATIONS READY (5)") and prep_summary.contains("Faculty Hearth Kit"), "Exploring Study Fireplace, Lectern, and Pinboard gathers all 5 Preparations")
+	_assert(GameState.campus_preps.size() == 3 and prep_summary.contains("PREPARATIONS READY (3)") and prep_summary.contains("Faculty Hearth Kit"), "Study Fireplace and Pinboard pack the three Study Preparations")
 
 	main.interactions.interact(campus_map["casebook_desk"])
 	var desk_choices := main.modals.dialog.has_choices()
@@ -1822,13 +1820,107 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.title.show_title()
 	var resume_txt := main.modals.title._btn_resume.text
 	var campus_resumed := main.resume_saved_expedition()
-	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0 and GameState.campus_preps.size() == 5 and (not main.modals.chapter_card.is_visible()), "Study Casebook saves/resumes Chapter 0 cleanly without leaving the chapter card frozen")
+	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0 and GameState.campus_preps.size() == 3 and (not main.modals.chapter_card.is_visible()), "Study Casebook saves/resumes Chapter 0 cleanly without leaving the chapter card frozen")
+
+	# R23. Three-room campus hub: Study <-> Orne Library <-> Faculty Lounge
+	_assert(GameState.campus_room == "study" and GameState.CAMPUS_ROOMS.size() == 3 and GameState.CAMPUS_ROOM_ORDER == ["lounge", "library", "study"], "Chapter 0 begins in the Study, one of three joined campus rooms")
+	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase"])
+	var obj_first := GameState.current_objective()
+	_assert(String(obj_first["text"]).contains("telegram") and absf(float(obj_first["x"]) - 16.0) < 0.01, "First campus goal points at Lake's telegram in the Study")
+	main.interactions.interact(_campus_hotspot("lead_antarctica"))
+	main.modals.dialog.close_log()
+	var obj_lib := GameState.current_objective()
+	_assert(GameState.has_campus_clue("telegram_read") and String(obj_lib["text"]).contains("card catalogue") and absf(float(obj_lib["x"]) - 10.2) < 0.01, "After the telegram the goal leads through the Study's door to the Orne Library")
+
+	# Study -> Library through the carved door
+	main.interactions.interact(_campus_hotspot("campus_door", "library"))
+	main._process(0.05)
+	_assert(GameState.campus_room == "library" and String(GameState.zones[0]["type"]) == "miskatonic_orne" and is_equal_approx(GameState.world_len, 27.0) and is_equal_approx(GameState.player_x, 24.6) and main.is_room_fading() and GameState.chapter == 0, "Study door leads into the Orne Library, arriving beside the door back, behind a fade")
+	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door"])
+	main.interactions.interact(_campus_hotspot("campus_restricted_cage"))
+	main.modals.dialog.close_log()
+	main.interactions.interact(_campus_hotspot("campus_armitage_lectern"))
+	main.modals.dialog.close_log()
+	_assert((not GameState.has_campus_clue("cage_key")) and not bool(GameState.campus_preps.get("armitage_folio", false)), "Restricted cage and Armitage's lectern stay locked without the call slip")
+	main.interactions.interact(_campus_hotspot("campus_card_catalog"))
+	main.modals.dialog.close_log()
+	var obj_lectern := GameState.current_objective()
+	main.interactions.interact(_campus_hotspot("campus_armitage_lectern"))
+	main.modals.dialog.close_log()
+	main.interactions.interact(_campus_hotspot("campus_restricted_cage"))
+	main.modals.dialog.close_log()
+	_assert(GameState.has_campus_clue("call_slip") and GameState.has_campus_clue("cage_key") and bool(GameState.campus_preps.get("armitage_folio", false)) and String(obj_lectern["text"]).contains("lectern") and absf(float(obj_lectern["x"]) - 7.7) < 0.01, "Lead chain: card catalogue call slip -> Armitage's key -> Restricted cage folio")
+	main.interactions.interact(_campus_hotspot("campus_peaslee_archive"))
+	main.modals.dialog.close_log()
+	main.interactions.interact(_campus_hotspot("campus_stacks"))
+	var stacks_open: bool = main.modals.dialog.is_open() if main.modals.dialog.has_method("is_open") else true
+	main.modals.dialog.close_log()
+	_assert(bool(GameState.campus_preps.get("peaslee_glyph", false)) and stacks_open, "Peaslee's archive table and the open stacks can be consulted")
+
+	# Library save and resume keeps the room
+	GameState.save_run("Miskatonic Campus")
+	GameState._set_campus_room("study")
+	GameState.campus_clues.clear()
+	var lib_loaded := GameState.load_saved_run()
+	_assert(lib_loaded and GameState.chapter == 0 and GameState.campus_room == "library" and is_equal_approx(GameState.world_len, 27.0) and not _campus_hotspot("campus_card_catalog").is_empty() and GameState.has_campus_clue("cage_key"), "A campus checkpoint resumes in the room, with the leads followed so far")
+	main.world_builder.rebuild_world()
+
+	# Library -> Lounge
+	main.interactions.interact(_campus_hotspot("campus_door", "lounge"))
+	main._process(0.05)
+	_assert(GameState.campus_room == "lounge" and String(GameState.zones[0]["type"]) == "miskatonic_lounge" and is_equal_approx(GameState.player_x, 22.1), "Library door leads into the Faculty Lounge")
+	_check_campus_room(main, "lounge", ["chesterfield", "chess_table", "hearth", "sideboard", "gramophone", "portrait_frame", "coffee_table", "door"])
+	main.interactions.interact(_campus_hotspot("campus_dispatches"))
+	var dispatch_choices := main.modals.dialog.has_choices()
+	for _dc in range(3):
+		main.modals.dialog.select_log_choice(0)
+	main.modals.dialog.close_log()
+	_assert(dispatch_choices and bool(GameState.campus_preps.get("pabodie_blueprints", false)) and bool(GameState.campus_preps.get("wilmarth_notes", false)) and bool(GameState.campus_preps.get("arkham_charter", false)), "Colleagues' dispatches are read one by one: Pabodie's blueprints, Wilmarth's notes, the Arkham charter")
+	for lk in ["campus_lounge_hearth", "campus_chess_nook", "campus_tea_sideboard", "campus_portraits"]:
+		main.interactions.interact(_campus_hotspot(lk))
+		main.modals.dialog.close_log()
+	var lounge_amb := _campus_ambience(main)
+	main.interactions.interact(_campus_hotspot("campus_gramophone"))
+	var rec_rot0: float = (lounge_amb.records[0] as Node3D).rotation.y if not lounge_amb.records.is_empty() else 0.0
+	for _ga in range(30):
+		lounge_amb.advance(0.05)
+	var rec_rot1: float = (lounge_amb.records[0] as Node3D).rotation.y if not lounge_amb.records.is_empty() else 0.0
+	_assert(GameState.campus_gramophone_on and not lounge_amb.records.is_empty() and absf(rec_rot1 - rec_rot0) > 0.5 and GameState.has_campus_clue("advertiser_read") and GameState.has_campus_clue("tea_taken"), "Lounge gramophone toggles and its record turns; newspaper, tea and portraits respond")
+	main.interactions.interact(_campus_hotspot("campus_gramophone"))
+	_assert(not GameState.campus_gramophone_on, "Gramophone toggles off again")
+
+	# Lounge -> Library -> Study, arriving at the right doors
+	main.interactions.interact(_campus_hotspot("campus_door", "library"))
+	var back_lib_x := GameState.player_x
+	main.interactions.interact(_campus_hotspot("campus_door", "study"))
+	main._process(0.05)
+	_assert(is_equal_approx(back_lib_x, 1.9) and GameState.campus_room == "study" and is_equal_approx(GameState.player_x, 10.2) and is_equal_approx(GameState.world_len, 24.5) and GameState.visited_campus_rooms.size() == 3, "Walking back arrives beside each connecting door and ends in the Study")
+	var full_summary := GameState.get_campus_prep_summary()
+	var obj_done := GameState.current_objective()
+	_assert(GameState.campus_preps.size() == 8 and full_summary.contains("PREPARATIONS READY (8)") and GameState.next_campus_lead().is_empty() and String(obj_done["text"]).contains("depart") and absf(float(obj_done["x"]) - 22.6) < 0.01, "All eight Preparations gathered across three rooms; the goal turns to departure")
+
+	# Caseboard / Investigation Notes in the Journal
+	main.modals.journal.toggle_journal()
+	var case_tab: int = main.modals.journal._tab_container.current_tab
+	var case_txt: String = main.modals.journal.get_caseboard_text()
+	var status_txt: String = main.modals.journal._status_label.text
+	main.modals.journal.toggle_journal(false)
+	var board := GameState.get_campus_caseboard()
+	var closed_n := 0
+	for lead in board:
+		if String(lead["status"]) == "CLOSED":
+			closed_n += 1
+	_assert(case_tab == main.modals.journal.CASEBOARD_TAB and case_txt.contains("INVESTIGATION NOTES") and case_txt.contains("THE RESTRICTED STACKS") and case_txt.contains("[CLOSED]") and board.size() == 6 and closed_n == 5 and not case_txt.to_lower().contains("seed"), "Journal opens on the Caseboard on campus and lists six leads with their steps")
+	_assert((not status_txt.contains("Heat")) and (not status_txt.contains("Sanity")) and status_txt.contains("Professor's Study"), "Campus journal status shows the term's work, never Heat or Sanity readings")
+	campus_map.clear()
+	for ch_h3 in GameState.hotspots:
+		campus_map[String(ch_h3.get("kind", ""))] = ch_h3
 
 	# Departing via Study Door launches Chapter I Antarctica in polar parka with Preparations applied
 	main.interactions.interact(campus_map["campus_gate"])
 	main.modals.dialog.select_log_choice(0)
 	main._process(0.05)
-	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND") and GameState.insight >= 12.0 and GameState.upper_caches_marked and GameState.flasks >= 1 and GameState.flashbulbs >= 4 and main.actors.dyer_parka_rig.visible and not main.actors.dyer_professor_rig.visible, "Departing via Study Door launches Chapter I Antarctica in polar parka with gathered Preparations applied")
+	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND") and GameState.insight >= 12.0 and GameState.upper_caches_marked and GameState.flasks >= 1 and GameState.flashbulbs >= 4 and String(GameState.known_glyphs[0]) == String(GameState.gate_code[0]) and GameState.charges >= 1 and GameState.thermite_flares >= 1 and main.actors.dyer_parka_rig.visible and not main.actors.dyer_professor_rig.visible, "Departing via Study Door launches Chapter I Antarctica in polar parka with gathered Preparations applied")
 
 	# Return to Campus from EndingScreen and trigger Arkham Blackout (Chapter IV) via Humming Crate
 	GameState.ended = false
@@ -1838,7 +1930,7 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.ending._replay_btn.pressed.emit()
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
-	_assert(GameState.chapter == 0 and not main.modals.ending.is_showing() and GameState.campus_preps.is_empty(), "Return to Miskatonic Campus button returns to a fresh Chapter 0 Hub")
+	_assert(GameState.chapter == 0 and not main.modals.ending.is_showing() and GameState.campus_preps.is_empty() and GameState.campus_clues.is_empty() and GameState.campus_room == "study", "Return to Miskatonic Campus button returns to a fresh Chapter 0 Hub")
 	var blk_h := {}
 	for ch_h2 in GameState.hotspots:
 		if String(ch_h2.get("kind", "")) == "lead_arkham_blackout":
@@ -1893,5 +1985,162 @@ func _run_regressions(main: MainGame) -> void:
 	await get_tree().process_frame
 
 
+func _campus_hotspot(kind: String, to_room: String = "") -> Dictionary:
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == kind and (to_room == "" or String(h.get("to", "")) == to_room):
+			return h
+	return {}
 
 
+func _campus_room_node(main: MainGame, room: String) -> Node3D:
+	var found: Node3D = null
+	for n in main.world_builder._zone_root.get_children():
+		if String(n.get_meta("campus_room", "")) == room and not n.is_queued_for_deletion():
+			found = n as Node3D
+	return found
+
+
+func _campus_ambience(main: MainGame) -> CampusAmbience:
+	var room := _campus_room_node(main, GameState.campus_room)
+	return room.get_node("Ambience") as CampusAmbience if room else null
+
+
+## Nodes under `node` that CampusRooms tagged with this part name (names are not unique, tags are).
+func _tagged(node: Node, part: String) -> Array:
+	var out: Array = []
+	for n in node.find_children("*", "", true, false):
+		if String(n.get_meta("campus_part", "")).begins_with(part):
+			out.append(n)
+	return out
+
+
+func _merged_aabb(node: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var box: AABB = m.global_transform * m.get_aabb()
+		out = box if first else out.merge(box)
+		first = false
+	return out
+
+
+## Checks one built campus room: sculpted Blender furniture at every hotspot, a clear walking
+## lane, low foreground, a closed shell, living atmosphere, signage, and the calm Chapter 0 rules.
+func _check_campus_room(main: MainGame, room: String, expected_models: Array) -> void:
+	var node := _campus_room_node(main, room)
+	_assert(node != null, "%s: room is built by CampusRooms" % room)
+	if node == null:
+		return
+	var models: Dictionary = {}
+	var lane_ok := true
+	var fg_ok := true
+	var sculpted_ok := true
+	var swapped_ok := true
+	var worst := ""
+	for p in node.get_children():
+		if not p.has_meta("campus_model"):
+			continue
+		var pn := p as Node3D
+		var model := String(p.get_meta("campus_model"))
+		models[model] = int(models.get(model, 0)) + 1
+		var box := _merged_aabb(pn)
+		if model in ["chandelier", "sconce", "portrait_frame", "mezzanine", "stack_upper"]:
+			pass
+		elif pn.position.z < 1.0:
+			if box.end.z > -1.2 + 0.02:
+				lane_ok = false
+				worst = "%s front z=%.2f" % [model, box.end.z]
+		elif box.end.y > CampusRooms.foreground_max_height(box.position.z) or box.position.z < 2.2:
+			fg_ok = false
+			worst = "%s top y=%.2f near z=%.2f" % [model, box.end.y, box.position.z]
+		for mi in pn.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if m.mesh is BoxMesh or m.mesh is PrimitiveMesh:
+				if not (m.mesh is QuadMesh):
+					sculpted_ok = false
+			elif m.mesh != null:
+				for si in range(m.mesh.get_surface_count()):
+					var src := m.mesh.surface_get_material(si)
+					if src != null and CampusMaterials.has(String(src.resource_name)) and m.get_surface_override_material(si) != CampusMaterials.get_named(String(src.resource_name)):
+						swapped_ok = false
+	var missing: Array = []
+	for em in expected_models:
+		if not models.has(em):
+			missing.append(em)
+		elif not ResourceLoader.exists(CampusRooms.model_path(String(em))):
+			missing.append(em)
+	_assert(missing.is_empty(), "%s: furnished with sculpted Blender models %s (missing %s)" % [room, str(expected_models), str(missing)])
+	_assert(sculpted_ok and swapped_ok, "%s: furniture is sculpted mesh with shared campus materials, no procedural boxes" % room)
+	_assert(lane_ok, "%s: all furniture behind the walking lane keeps z <= -1.2 (%s)" % [room, worst])
+	_assert(fg_ok, "%s: foreground pieces stay low and well in front of the Professor (%s)" % [room, worst])
+
+	# every furniture hotspot has a model standing at its x
+	var aligned := true
+	var off := ""
+	for h in GameState.hotspots:
+		var hx := float(h["x"])
+		var best := INF
+		for p in node.get_children():
+			if p.has_meta("campus_model") and (p as Node3D).position.z < 1.0:
+				best = minf(best, absf((p as Node3D).position.x - hx))
+		if best > 0.75 and String(h.get("kind", "")) not in ["campus_noticeboard", "campus_portraits", "campus_stacks"]:
+			aligned = false
+			off = "%s at %.1f (nearest %.2f)" % [String(h.get("kind", "")), hx, best]
+	_assert(aligned, "%s: every hotspot has its furniture standing at the same x (%s)" % [room, off])
+
+	# closed shell, signage, atmosphere
+	var floors := _tagged(node, "Floor")
+	var walls := _tagged(node, "BackWall")
+	var ends := _tagged(node, "EndWall")
+	var ceils := _tagged(node, "Ceiling")
+	var flat_ok := true
+	for f in floors + walls + ends + ceils + _tagged(node, "Rug") + _tagged(node, "Window") + _tagged(node, "PortraitCanvas"):
+		var fm := (f as MeshInstance3D).mesh
+		if not (fm is PlaneMesh or fm is QuadMesh):
+			flat_ok = false
+	_assert(floors.size() >= 4 and walls.size() >= 4 and ends.size() == 2 and ceils.size() >= 4 and flat_ok, "%s: closed room shell; floor, walls, rugs, windows and portraits use 1:1 UV Plane/Quad meshes" % room)
+	var door_n := 0
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) in ["campus_door", "campus_gate"]:
+			door_n += 1
+	var signs := _tagged(node, "RoomSign")
+	var sign_txt := ""
+	for sg in signs:
+		sign_txt += (sg as Label3D).text + "|"
+	_assert(signs.size() >= door_n and int(models.get("door", 0)) == door_n, "%s: every door is a carved door under a lettered sign (%s)" % [room, sign_txt])
+	var amb := node.get_node("Ambience") as CampusAmbience
+	var rain0: float = amb.rain_materials[0].uv1_offset.y if not amb.rain_materials.is_empty() else 0.0
+	var lamp_total0 := 0.0
+	for fl in amb.fire_lights:
+		lamp_total0 += (fl["light"] as OmniLight3D).light_energy
+	var pend0: float = amb.pendulums[0].rotation.z if not amb.pendulums.is_empty() else 0.0
+	var fire_moved := false
+	var pend_moved := false
+	for _ai in range(12):
+		amb.advance(0.07)
+		var lamp_total := 0.0
+		for fl in amb.fire_lights:
+			lamp_total += (fl["light"] as OmniLight3D).light_energy
+		if absf(lamp_total - lamp_total0) > 0.02:
+			fire_moved = true
+		if not amb.pendulums.is_empty() and absf(amb.pendulums[0].rotation.z - pend0) > 0.01:
+			pend_moved = true
+	var rain_moved: bool = (not amb.rain_materials.is_empty()) and absf(amb.rain_materials[0].uv1_offset.y - rain0) > 0.01
+	var has_fire := room != "library"
+	_assert(rain_moved and _tagged(node, "DustMotes").size() == 1 and amb.lamp_lights.size() >= 3 and amb.halos.size() >= 3, "%s: rain runs down the windows, dust hangs in the lamplight, lamps glow" % room)
+	if has_fire:
+		_assert(fire_moved and amb.flames.size() >= 3 and _tagged(node, "Embers").size() >= 1, "%s: firelight flickers over licking flames and rising embers" % room)
+	if room == "study":
+		_assert(pend_moved and amb.pendulum_swings >= 0, "study: the grandfather clock's pendulum swings")
+	var light_n := node.find_children("*", "OmniLight3D", true, false).size()
+	_assert(light_n <= 8, "%s: at most 8 lights so every surface is lit by all of them (%d)" % [room, light_n])
+
+	# the calm Chapter 0 rules hold in every room
+	for _pi in range(3):
+		main._process(0.05)
+	var smat := main._post_fx_rect.material as ShaderMaterial
+	var snow_hidden: bool = main.world_builder._snow_particles == null or not main.world_builder._snow_particles.visible
+	var sky_hidden: bool = main.world_builder._parallax_skyline_root == null or not is_instance_valid(main.world_builder._parallax_skyline_root) or not main.world_builder._parallax_skyline_root.visible
+	_assert(is_zero_approx(main.actors.camera.rotation_degrees.z) and is_zero_approx(float(smat.get_shader_parameter("edge_strength"))) and is_zero_approx(float(smat.get_shader_parameter("dither_strength"))) and snow_hidden and sky_hidden, "%s: zero camera tilt, no ink outlines or dithering, no snow and nothing outdoors drawn" % room)
+	_assert(main.actors.penguin_nodes.is_empty() and main.actors.elder_node.is_empty() and main.actors.tendrils.is_empty() and main.actors.icicles.is_empty() and not main.actors.shoggoth_root.visible and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and main.actors.dyer_professor_rig.visible, "%s: no enemies, tendrils or icicles; Heat, Sanity and Echo untouched" % room)

@@ -74,6 +74,7 @@ func _run() -> void:
 		["study_left", "campus", "study", 5.0],
 		["study_mid", "campus", "study", 12.4],
 		["study_right", "campus", "study", 19.5],
+		["caseboard", "caseboard", "study", 12.4],
 		["library_left", "campus", "library", 5.0],
 		["library_mid", "campus", "library", 12.4],
 		["library_right", "campus", "library", 19.5],
@@ -96,6 +97,16 @@ func _run() -> void:
 				_campus(String(s[2]), float(s[3]))
 			"exp":
 				_expedition(int(s[2]), float(s[3]))
+			"caseboard":
+				_campus("study", float(s[3]))
+				GameState.campus_clues["telegram_read"] = true
+				GameState.campus_clues["call_slip"] = true
+				GameState.campus_preps["faculty_kit"] = true
+				GameState.campus_preps["pabodie_blueprints"] = true
+				await _settle(10)
+				_main.modals.journal.toggle_journal()
 		await _settle(70)
 		await _snap(sname)
+		if GameState.journal_open:
+			_main.modals.journal.toggle_journal(false)
 	get_tree().quit(0)

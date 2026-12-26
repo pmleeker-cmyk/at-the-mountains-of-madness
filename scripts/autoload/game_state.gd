@@ -8,6 +8,7 @@ signal float_text_requested(world_x: float, world_y: float, text: String, color:
 signal log_requested(title: String, body: String, tag: String, choices: Array)
 signal ending_triggered(kind: String, title: String, body: String)
 signal chapter_entered(chapter_num: int)
+signal campus_room_entered(room: String)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 
@@ -223,6 +224,9 @@ const RUN_SAVE_FIELDS := {
 	# Apparatus puzzles & Miskatonic campus preparations
 	"puzzle_locks": {},
 	"campus_preps": {},
+	"campus_clues": {},
+	"campus_room": {},
+	"visited_campus_rooms": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -256,7 +260,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
-		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen",
+		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -438,6 +442,10 @@ var murals_decoded: Dictionary = {}
 var crates_looted: Dictionary = {}
 var puzzle_locks: Dictionary = {} # apparatus puzzles solved this run, by hotspot id
 var campus_preps: Dictionary = {} # preparations gathered on Miskatonic Campus before departing
+var campus_clues: Dictionary = {} # leads followed on campus this term (call slip, cage key, telegram read, ...)
+var campus_room: String = "study" # which of the three Chapter 0 rooms the Professor is standing in
+var visited_campus_rooms: Dictionary = {} # campus rooms entered this term
+var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
 var seams_revealed: bool = false # sextant: hidden caches shown on the surveyor strip
@@ -1564,24 +1572,50 @@ func get_chapter_location_label(ch: int = -1) -> String:
 			return "Miskatonic"
 
 
+const CAMPUS_PREP_ORDER: Array[String] = [
+	"armitage_folio", "wilmarth_notes", "faculty_kit", "gilman_battery",
+	"darkroom_flash", "peaslee_glyph", "pabodie_blueprints", "arkham_charter",
+]
+
 const CAMPUS_PREP_LABELS: Dictionary = {
 	"armitage_folio": "Armitage's Folio (+12 Insight)",
 	"wilmarth_notes": "Wilmarth's Letters (Upper Caches Marked)",
 	"faculty_kit": "Faculty Hearth Kit (+1 Flask, +1 Flare)",
 	"gilman_battery": "Gilman's Coils (+15% Headlamp)",
 	"darkroom_flash": "Darkroom Plates (+2 Flashbulbs)",
+	"peaslee_glyph": "Peaslee's Rubbing (First Gate Glyph Known)",
+	"pabodie_blueprints": "Pabodie's Drill Blueprints (+1 Blasting Charge)",
+	"arkham_charter": "S.S. Arkham Charter (+1 Thermite Flare)",
+}
+
+## The three rooms of Chapter 0, in the order they join: Lounge <-> Library <-> Study.
+const CAMPUS_ROOM_ORDER: Array[String] = ["lounge", "library", "study"]
+
+const CAMPUS_ROOMS: Dictionary = {
+	"study": {
+		"type": "miskatonic_study", "len": 24.5, "name": "PROFESSOR'S STUDY", "label": "PROFESSOR'S STUDY · MISKATONIC",
+		"door_name": "Professor's Study", "key": "campus_study", "tint": Color(0.24, 0.17, 0.11), "spawn_x": 12.6, "hearth_x": 3.6,
+	},
+	"library": {
+		"type": "miskatonic_orne", "len": 27.0, "name": "ORNE MEMORIAL LIBRARY", "label": "ORNE MEMORIAL LIBRARY · MISKATONIC",
+		"door_name": "Orne Memorial Library", "key": "campus_orne", "tint": Color(0.20, 0.17, 0.13), "spawn_x": 22.6, "hearth_x": -40.0,
+	},
+	"lounge": {
+		"type": "miskatonic_lounge", "len": 24.0, "name": "FACULTY LOUNGE", "label": "FACULTY LOUNGE · MISKATONIC",
+		"door_name": "Faculty Lounge", "key": "campus_lounge", "tint": Color(0.25, 0.16, 0.10), "spawn_x": 20.4, "hearth_x": 11.0,
+	},
 }
 
 
 func get_campus_prep_summary() -> String:
 	var items: Array[String] = []
-	for k in ["armitage_folio", "wilmarth_notes", "faculty_kit", "gilman_battery", "darkroom_flash"]:
+	for k in CAMPUS_PREP_ORDER:
 		if bool(campus_preps.get(k, false)):
 			items.append("✓ " + String(CAMPUS_PREP_LABELS[k]))
 	if equipped_curio != "none" and MiskatonicCurios.CATALOG.has(equipped_curio):
 		items.append("✓ Curio: " + String(MiskatonicCurios.CATALOG[equipped_curio]["name"]))
 	if items.is_empty():
-		return "No preparations packed yet (check the Fireplace Pack, Library Lectern, Study Pinboard, or Curio Vitrine)."
+		return "No preparations packed yet (try the Study fireplace and pinboard, the Orne Library, and the Faculty Lounge)."
 	return "PREPARATIONS READY (%d):\n" % items.size() + "   ·   ".join(items)
 
 
@@ -1597,6 +1631,201 @@ func apply_campus_preps() -> void:
 		battery = minf(100.0, battery + 15.0)
 	if bool(campus_preps.get("darkroom_flash", false)):
 		flashbulbs = mini(8, flashbulbs + 2)
+	if bool(campus_preps.get("peaslee_glyph", false)) and gate_code.size() > 0 and known_glyphs.size() > 0 and String(known_glyphs[0]) == "":
+		known_glyphs[0] = String(gate_code[0])
+	if bool(campus_preps.get("pabodie_blueprints", false)):
+		charges += 1
+	if bool(campus_preps.get("arkham_charter", false)):
+		thermite_flares = mini(4, thermite_flares + 1)
+
+
+func has_campus_clue(key: String) -> bool:
+	return bool(campus_clues.get(key, false))
+
+
+func _campus_hotspots(room: String) -> Array:
+	match room:
+		"library":
+			return [
+				{"id": "campus_door_lounge", "kind": "campus_door", "to": "lounge", "label": "Door · Faculty Lounge", "x": 1.9, "y": 0.0},
+				{"id": "campus_restricted_cage", "kind": "campus_restricted_cage", "label": "Restricted Stacks · Dr. Armitage's Cage", "x": 4.6, "y": 0.0},
+				{"id": "campus_armitage_lectern", "kind": "campus_armitage_lectern", "label": "Dr. Armitage's Locked Lectern", "x": 7.7, "y": 0.0},
+				{"id": "campus_stacks", "kind": "campus_stacks", "label": "Open Stacks · History & Geology", "x": 12.4, "y": 0.0},
+				{"id": "campus_peaslee_archive", "kind": "campus_peaslee_archive", "label": "Reading Table · Peaslee's Archive", "x": 17.2, "y": 0.0},
+				{"id": "campus_card_catalog", "kind": "campus_card_catalog", "label": "Brass Card Catalogue", "x": 21.4, "y": 0.0},
+				{"id": "campus_door_study", "kind": "campus_door", "to": "study", "label": "Door · Professor's Study", "x": 24.6, "y": 0.0},
+			]
+		"lounge":
+			return [
+				{"id": "campus_portraits", "kind": "campus_portraits", "label": "Faculty Portraits", "x": 2.6, "y": 0.0},
+				{"id": "campus_gramophone", "kind": "campus_gramophone", "label": "Brass Gramophone", "x": 4.9, "y": 0.0},
+				{"id": "campus_dispatches", "kind": "campus_dispatches", "label": "Chesterfield · Colleagues' Dispatches", "x": 7.6, "y": 0.0},
+				{"id": "campus_lounge_hearth", "kind": "campus_lounge_hearth", "label": "Stone Hearth", "x": 11.0, "y": 0.0},
+				{"id": "campus_chess_nook", "kind": "campus_chess_nook", "label": "Chess Table · Arkham Advertiser", "x": 15.4, "y": 0.0},
+				{"id": "campus_tea_sideboard", "kind": "campus_tea_sideboard", "label": "Sideboard · Tea & Coffee", "x": 18.9, "y": 0.0},
+				{"id": "campus_door_library", "kind": "campus_door", "to": "library", "label": "Door · Orne Memorial Library", "x": 22.1, "y": 0.0},
+			]
+	return [
+		{"id": "campus_faculty_hearth", "kind": "campus_faculty_hearth", "label": "Study Fireplace · Dyer & Pabodie's Field Pack", "x": 3.6, "y": 0.0},
+		{"id": "campus_museum_cabinet", "kind": "museum_cabinet", "label": "Built-In Curio Vitrine", "x": 7.2, "y": 0.0},
+		{"id": "campus_door_library", "kind": "campus_door", "to": "library", "label": "Door · Orne Memorial Library", "x": 10.2, "y": 0.0},
+		{"id": "campus_casebook", "kind": "casebook_desk", "label": "Oak Desk · Autumn Term Casebook", "x": 13.4, "y": 0.0},
+		{"id": "campus_lead_antarctica", "kind": "lead_antarctica", "label": "Prof. Lake's Telegram & Shortwave", "x": 16.0, "y": 0.0},
+		{"id": "campus_noticeboard", "kind": "campus_noticeboard", "label": "Study Pinboard · Gazette & Camera Kit", "x": 18.4, "y": 0.0},
+		{"id": "campus_lead_blackout", "kind": "lead_arkham_blackout", "label": "Humming Antarctic Crate", "x": 20.6, "y": 0.0},
+		{"id": "campus_gate", "kind": "campus_gate", "label": "Study Door · Depart Miskatonic", "x": 22.6, "y": 0.0},
+	]
+
+
+## Lays out one campus room: its length, single zone and hotspots. Nothing else changes.
+func _set_campus_room(room: String) -> void:
+	if not CAMPUS_ROOMS.has(room):
+		room = "study"
+	campus_room = room
+	var info: Dictionary = CAMPUS_ROOMS[room]
+	var notes: Dictionary = {
+		"study": "Rain taps softly against your study's leaded window. A freshly decoded wire from Prof. Lake's Antarctic party rests beside the shortwave set.",
+		"library": "Rain runs down the lancet windows of the Orne Library. Somewhere above, a timber settles and a page turns.",
+		"lounge": "The Faculty Lounge fire roars against the October damp. Somebody has left the Arkham Advertiser open by the chessboard.",
+	}
+	world_len = float(info["len"])
+	zones = [
+		{
+			"index": 0,
+			"type": String(info["type"]),
+			"x0": 0.0,
+			"x1": world_len,
+			"indoor": true,
+			"label": String(info["label"]),
+			"archetype": {"key": String(info["key"]), "name": String(info["name"]), "tint": info["tint"], "icicle_mul": 0.0, "heat_mul": 0.0, "note": String(notes[room])},
+		},
+	]
+	ruins_start_x = world_len + 10.0
+	stove_x = float(info["hearth_x"])
+	gate_x = 22.6 if room == "study" else world_len + 40.0
+	hotspots = _campus_hotspots(room)
+	shoggoth_x = world_len - 1.5
+
+
+## Walk through a door into another campus room; the Professor arrives beside the door he came through.
+func enter_campus_room(room: String, from_room: String = "") -> void:
+	if chapter != 0 or not CAMPUS_ROOMS.has(room):
+		return
+	if from_room == "":
+		from_room = campus_room
+	_set_campus_room(room)
+	player_x = float(CAMPUS_ROOMS[room]["spawn_x"])
+	for h in hotspots:
+		if String(h.get("kind", "")) == "campus_door" and String(h.get("to", "")) == from_room:
+			player_x = float(h["x"])
+	player_y = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_grounded = true
+	visited_campus_rooms[room] = true
+	campus_room_entered.emit(room)
+	state_changed.emit()
+
+
+## The hotspot kind and room where the next open campus lead continues, or {} when every lead is closed.
+func next_campus_lead() -> Dictionary:
+	if not has_campus_clue("telegram_read"):
+		return {"room": "study", "kind": "lead_antarctica", "text": "Read Prof. Lake's telegram beside the shortwave set"}
+	if not bool(campus_preps.get("armitage_folio", false)):
+		if not has_campus_clue("call_slip"):
+			return {"room": "library", "kind": "campus_card_catalog", "text": "Look up Lake's five-pointed fossils in the Orne Library card catalogue"}
+		if not has_campus_clue("cage_key"):
+			return {"room": "library", "kind": "campus_armitage_lectern", "text": "Show the call slip at Dr. Armitage's lectern"}
+		return {"room": "library", "kind": "campus_restricted_cage", "text": "Unlock the Restricted Stacks cage with Armitage's key"}
+	if not bool(campus_preps.get("peaslee_glyph", false)):
+		return {"room": "library", "kind": "campus_peaslee_archive", "text": "Study Peaslee's archive at the library reading table"}
+	if not (bool(campus_preps.get("wilmarth_notes", false)) and bool(campus_preps.get("pabodie_blueprints", false)) and bool(campus_preps.get("arkham_charter", false))):
+		return {"room": "lounge", "kind": "campus_dispatches", "text": "Read your colleagues' dispatches in the Faculty Lounge"}
+	if not bool(campus_preps.get("faculty_kit", false)):
+		return {"room": "study", "kind": "campus_faculty_hearth", "text": "Collect Dyer and Pabodie's field pack by the Study fireplace"}
+	if not bool(campus_preps.get("gilman_battery", false)):
+		return {"room": "study", "kind": "campus_noticeboard", "text": "Check the Study pinboard for the Gazette and camera kit"}
+	return {}
+
+
+## Where to walk in the current room to follow a lead that continues in `room`: the hotspot itself, or the door toward it.
+func campus_lead_x(room: String, kind: String) -> float:
+	if room == campus_room:
+		return _objective_x(kind)
+	var here := CAMPUS_ROOM_ORDER.find(campus_room)
+	var there := CAMPUS_ROOM_ORDER.find(room)
+	if here < 0 or there < 0:
+		return -1.0
+	var via: String = CAMPUS_ROOM_ORDER[here + (1 if there > here else -1)]
+	for h in hotspots:
+		if String(h.get("kind", "")) == "campus_door" and String(h.get("to", "")) == via:
+			return float(h["x"])
+	return -1.0
+
+
+## The Investigation Notes shown on the Journal's Caseboard: one entry per lead, with its steps.
+func get_campus_caseboard() -> Array[Dictionary]:
+	var p := campus_preps
+	var board: Array[Dictionary] = []
+	board.append({
+		"title": "LAKE'S SILENCE", "room": "Professor's Study",
+		"summary": "The Ross Island wireless went dead mid-sentence. The S.S. Arkham waits at Pier 4.",
+		"steps": [
+			{"text": "Read Prof. Lake's last telegram at the shortwave set", "done": has_campus_clue("telegram_read")},
+			{"text": "Depart from the Study door when your preparations are packed", "done": false, "open_ended": true},
+		],
+	})
+	board.append({
+		"title": "THE RESTRICTED STACKS", "room": "Orne Memorial Library",
+		"summary": "Lake's five-pointed fossils match something Dr. Armitage keeps under lock and key.",
+		"steps": [
+			{"text": "Find the reference in the brass card catalogue", "done": has_campus_clue("call_slip")},
+			{"text": "Present the call slip at Dr. Armitage's lectern", "done": has_campus_clue("cage_key")},
+			{"text": "Unlock the cage and consult the Pnakotic folio", "done": bool(p.get("armitage_folio", false))},
+		],
+	})
+	board.append({
+		"title": "PEASLEE'S ARCHIVE", "room": "Orne Memorial Library",
+		"summary": "Prof. Peaslee's Australian rubbings show the same curvilinear script as Lake's sketches.",
+		"steps": [
+			{"text": "Compare the rubbings at the reading table", "done": bool(p.get("peaslee_glyph", false))},
+		],
+	})
+	board.append({
+		"title": "COLLEAGUES' DISPATCHES", "room": "Faculty Lounge",
+		"summary": "Three colleagues left papers for you by the Chesterfield.",
+		"steps": [
+			{"text": "Pabodie's drill blueprints", "done": bool(p.get("pabodie_blueprints", false))},
+			{"text": "Wilmarth's Vermont notes", "done": bool(p.get("wilmarth_notes", false))},
+			{"text": "The S.S. Arkham charter", "done": bool(p.get("arkham_charter", false))},
+		],
+	})
+	board.append({
+		"title": "FIELD PROVISIONS", "room": "Professor's Study",
+		"summary": "What you can carry south from your own study.",
+		"steps": [
+			{"text": "Dyer & Pabodie's pack by the fireplace", "done": bool(p.get("faculty_kit", false))},
+			{"text": "Gazette lead, dry-cell and flashbulbs at the pinboard", "done": bool(p.get("gilman_battery", false))},
+		],
+	})
+	board.append({
+		"title": "THE HUMMING CRATE", "room": "Professor's Study",
+		"summary": "A Ross Island specimen crate thrums at 38 Hz beside your door. Opening it will not be quiet.",
+		"steps": [
+			{"text": "Examine the crate", "done": has_campus_clue("crate_inspected")},
+		],
+	})
+	for lead in board:
+		var done_n := 0
+		var need_n := 0
+		for st in lead["steps"]:
+			if bool(st.get("open_ended", false)):
+				continue
+			need_n += 1
+			if bool(st["done"]):
+				done_n += 1
+		lead["status"] = "CLOSED" if done_n == need_n else ("IN HAND" if done_n > 0 else "OPEN")
+	return board
 
 
 ## as_backdrop: build the Study behind the title screen without starting a run
@@ -1613,29 +1842,8 @@ func enter_miskatonic_campus(as_backdrop: bool = false) -> void:
 	aim_kind = ""
 	chapter_transition_timer = 2.4
 
-	var campus_rng := make_rng(seed_code + "|campus")
-	var campus_rumors: Array[String] = [
-		"Rain taps softly against your study's leaded window. A freshly decoded wire from Prof. Lake's Antarctic party rests beside your banker's lamp.",
-		"Embers pop in the hearth. Near the study door, a newly arrived basalt crate from Ross Island hums faintly beneath its brass hasp.",
-		"The October faculty circular mentions Dr. Armitage's locked folio on your lectern—and an urgent charter aboard the S.S. Arkham at Pier 4.",
-	]
-	var opening_rumor: String = campus_rumors[campus_rng.randi_range(0, campus_rumors.size() - 1)]
-
-	world_len = 24.5
-	zones = [
-		{
-			"index": 0,
-			"type": "miskatonic_study",
-			"x0": 0.0,
-			"x1": world_len,
-			"indoor": true,
-			"label": "PROFESSOR'S STUDY · MISKATONIC",
-			"archetype": {"key": "campus_study", "name": "PROFESSOR'S STUDY", "tint": Color(0.24, 0.17, 0.11), "icicle_mul": 0.0, "heat_mul": 0.0, "note": opening_rumor},
-		},
-	]
-	ruins_start_x = world_len + 10.0
-	stove_x = 3.6
-	gate_x = 22.6
+	_set_campus_room("study")
+	visited_campus_rooms = {"study": true}
 
 	alcoves.clear()
 	ice_walls.clear()
@@ -1652,17 +1860,6 @@ func enter_miskatonic_campus(as_backdrop: bool = false) -> void:
 	beacons.clear()
 	low_tunnels.clear()
 	platforms.clear()
-	hotspots = [
-		{"id": "campus_faculty_hearth", "kind": "campus_faculty_hearth", "label": "Study Fireplace · Dyer & Pabodie's Field Pack", "x": 3.6, "y": 0.0},
-		{"id": "campus_museum_cabinet", "kind": "museum_cabinet", "label": "Built-In Curio Vitrine", "x": 7.2, "y": 0.0},
-		{"id": "campus_lore_orne", "kind": "campus_lore_orne", "label": "Study Lectern · Armitage & Wilmarth's Notes", "x": 10.2, "y": 0.0},
-		{"id": "campus_casebook", "kind": "casebook_desk", "label": "Oak Desk · Autumn Term Casebook", "x": 13.4, "y": 0.0},
-		{"id": "campus_lead_antarctica", "kind": "lead_antarctica", "label": "Prof. Lake's Antarctic Telegram", "x": 16.0, "y": 0.0},
-		{"id": "campus_noticeboard", "kind": "campus_noticeboard", "label": "Study Pinboard · Gazette & Camera Kit", "x": 18.4, "y": 0.0},
-		{"id": "campus_lead_blackout", "kind": "lead_arkham_blackout", "label": "Humming Antarctic Crate", "x": 20.6, "y": 0.0},
-		{"id": "campus_gate", "kind": "campus_gate", "label": "Study Door · Depart Miskatonic", "x": gate_x, "y": 0.0},
-	]
-
 	player_x = 12.6
 	player_y = 0.0
 	player_vx = 0.0
@@ -1702,7 +1899,7 @@ func enter_miskatonic_campus(as_backdrop: bool = false) -> void:
 		"log",
 		"AUTUMN TERM · PROFESSOR'S STUDY",
 		"History Dept.",
-		"In your oak-paneled study in History Hall, two urgent leads await: Prof. Lake's wireless telegram from Ross Island, and a humming Antarctic specimen crate set beside your door."
+		"In your oak-paneled study in History Hall, two urgent leads await: Prof. Lake's wireless telegram from Ross Island, and a humming Antarctic specimen crate set beside your door. The Orne Library and the Faculty Lounge are a door away."
 	)
 	chapter_entered.emit(0)
 	state_changed.emit()
@@ -2043,7 +2240,10 @@ func current_objective() -> Dictionary:
 			return {"text": "Stay alive until the gate finishes opening", "x": -1.0}
 		return {"text": "Step through the open gate", "x": gate_x}
 	if chapter == 0:
-		return {"text": "Explore Miskatonic Campus — read Lake's Telegram or inspect the Humming Crate", "x": _objective_x("lead_antarctica")}
+		var lead := next_campus_lead()
+		if lead.is_empty():
+			return {"text": "Preparations packed — depart from the Study door, or examine the Humming Crate", "x": campus_lead_x("study", "campus_gate")}
+		return {"text": String(lead["text"]), "x": campus_lead_x(String(lead["room"]), String(lead["kind"]))}
 	if chapter == 1:
 		if not has_pickaxe:
 			return {"text": "Find the Ice Pick at the wrecked sled", "x": _objective_x("sled")}
@@ -2341,6 +2541,8 @@ func load_saved_run() -> bool:
 		ice_walls.pop_back()
 
 	# 3. Keep loaded values consistent with the rebuilt world and with each other
+	if chapter == 0:
+		_set_campus_room(campus_room)
 	player_x = clampf(player_x, 1.5, world_len - 1.5)
 	shoggoth_x = clampf(shoggoth_x, 2.5, world_len - 2.5)
 	lamp_on = lamp_on and battery > 0.0

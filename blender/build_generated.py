@@ -20,6 +20,38 @@ OUT_DIR = os.path.join(os.path.dirname(HERE), "assets", "models")
 # output file -> (module, function)
 GENERATED = {
     "char_professor.glb": ("build_professor", "build"),
+    # Professor's Study and fittings shared by all three campus rooms
+    "prop_campus_wingback.glb": ("build_campus_study", "build_wingback"),
+    "prop_campus_fireplace.glb": ("build_campus_study", "build_fireplace"),
+    "prop_campus_desk.glb": ("build_campus_study", "build_desk"),
+    "prop_campus_grandfather_clock.glb": ("build_campus_study", "build_grandfather_clock"),
+    "prop_campus_globe.glb": ("build_campus_study", "build_globe"),
+    "prop_campus_radio.glb": ("build_campus_study", "build_radio"),
+    "prop_campus_vitrine.glb": ("build_campus_study", "build_vitrine"),
+    "prop_campus_crate.glb": ("build_campus_study", "build_crate"),
+    "prop_campus_door.glb": ("build_campus_study", "build_door"),
+    "prop_campus_bookcase.glb": ("build_campus_study", "build_bookcase"),
+    "prop_campus_stack_lower.glb": ("build_campus_study", "build_stack_lower"),
+    "prop_campus_stack_upper.glb": ("build_campus_study", "build_stack_upper"),
+    "prop_campus_chandelier.glb": ("build_campus_study", "build_chandelier"),
+    "prop_campus_sconce.glb": ("build_campus_study", "build_sconce"),
+    # Orne Memorial Library
+    "prop_campus_alcove.glb": ("build_campus_library", "build_alcove"),
+    "prop_campus_cage_gate.glb": ("build_campus_library", "build_cage_gate"),
+    "prop_campus_card_catalog.glb": ("build_campus_library", "build_card_catalog"),
+    "prop_campus_reading_table.glb": ("build_campus_library", "build_reading_table"),
+    "prop_campus_lectern.glb": ("build_campus_library", "build_lectern"),
+    "prop_campus_mezzanine.glb": ("build_campus_library", "build_mezzanine"),
+    "prop_campus_spiral_stair.glb": ("build_campus_library", "build_spiral_stair"),
+    # Faculty Lounge
+    "prop_campus_chesterfield.glb": ("build_campus_lounge", "build_chesterfield"),
+    "prop_campus_chess_table.glb": ("build_campus_lounge", "build_chess_table"),
+    "prop_campus_hearth.glb": ("build_campus_lounge", "build_hearth"),
+    "prop_campus_sideboard.glb": ("build_campus_lounge", "build_sideboard"),
+    "prop_campus_gramophone.glb": ("build_campus_lounge", "build_gramophone"),
+    "prop_campus_portrait_frame.glb": ("build_campus_lounge", "build_portrait_frame"),
+    "prop_campus_coffee_table.glb": ("build_campus_lounge", "build_coffee_table"),
+    "prop_campus_ottoman.glb": ("build_campus_lounge", "build_ottoman"),
 }
 
 

@@ -221,7 +221,7 @@ func rebuild_world() -> void:
 	elif GameState.chapter == 3:
 		_parallax_skyline_root = _build_parallax_violet_rim_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
-	elif GameState.chapter in [0, 4]:
+	elif GameState.chapter == 4:
 		_parallax_skyline_root = MiskatonicBuilder.build_arkham_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
 
@@ -273,7 +273,8 @@ func rebuild_world() -> void:
 			continue
 		if ztype.begins_with("miskatonic_"):
 			var mu_bay := MiskatonicBuilder.build_miskatonic_bay(cx, ztype, int(z["index"]))
-			_apply_surface_grit(mu_bay, _stone_normal_tex, 0.40, 0.86)
+			if GameState.chapter != 0:
+				_apply_surface_grit(mu_bay, _stone_normal_tex, 0.40, 0.86)
 			_zone_root.add_child(mu_bay)
 			continue
 
@@ -1303,7 +1304,8 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	var mirage := GameState.mirage_flash if is_rim else 0.0
 
 	if _parallax_skyline_root and is_instance_valid(_parallax_skyline_root):
-		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins) or GameState.chapter == 3 or is_miskatonic
+		# Chapter 0's rooms are closed boxes: nothing outdoors is drawn at all
+		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins) or GameState.chapter == 3 or GameState.chapter == 4
 		if _parallax_skyline_root.visible:
 			_parallax_skyline_root.position.x = GameState.player_x * (0.52 if GameState.chapter == 3 else (0.48 if is_miskatonic else 0.56))
 

@@ -22,6 +22,7 @@ var survival := Survival.new(self)
 func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
+	GameState.campus_room_entered.connect(_on_campus_room_entered)
 	hud.actors = actors
 	# The Study is only the backdrop of the title screen here: no run has begun,
 	# so nothing may be saved over the player's checkpoint and no play input runs.
@@ -57,6 +58,53 @@ func _on_chapter_entered(ch: int) -> void:
 		GameState.save_run(cp_lbl)
 
 
+## Walk through a campus door: the screen dips to black, the next room is built, and it fades back in.
+func travel_campus_room(room: String) -> void:
+	if GameState.chapter != 0 or not GameState.CAMPUS_ROOMS.has(room) or room == GameState.campus_room:
+		return
+	modals.dialog.close_log()
+	AudioEngine.play_sfx("door_open")
+	GameState.enter_campus_room(room)
+
+
+func _on_campus_room_entered(room: String) -> void:
+	world_builder.rebuild_world()
+	actors.rebuild_creatures()
+	actors.snap_camera()
+	player.reset()
+	hud.refresh()
+	_start_room_fade()
+	if GameState.started and not GameState.ended:
+		GameState.toast_requested.emit(String(GameState.CAMPUS_ROOMS[room]["name"]), 2.2)
+		GameState.save_run("Miskatonic Campus")
+
+
+var _room_fade: ColorRect
+var _room_fade_tween: Tween
+
+
+func _start_room_fade() -> void:
+	if _room_fade == null:
+		_room_fade = ColorRect.new()
+		_room_fade.name = "RoomFade"
+		_room_fade.color = Color(0.02, 0.014, 0.01, 1.0)
+		_room_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_room_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		$PostFXLayer.add_child(_room_fade)
+	if _room_fade_tween and _room_fade_tween.is_valid():
+		_room_fade_tween.kill()
+	_room_fade.modulate.a = 1.0
+	_room_fade.visible = true
+	_room_fade_tween = create_tween()
+	_room_fade_tween.tween_interval(0.08)
+	_room_fade_tween.tween_property(_room_fade, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_room_fade_tween.tween_callback(func(): _room_fade.visible = false)
+
+
+func is_room_fading() -> bool:
+	return _room_fade != null and _room_fade.visible
+
+
 func _on_state_changed() -> void:
 	world_builder.refresh_prop_visuals()
 	hud.refresh()
@@ -88,6 +136,8 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 	if roll_fresh_world:
 		GameState.is_daily_dispatch = false
 		GameState.campus_preps.clear()
+		GameState.campus_clues.clear()
+		GameState.campus_gramophone_on = false
 		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	modals.title.hide_title()
 	modals.ending.hide_ending()

@@ -325,8 +325,8 @@ static func build_professor_study(_cx: float) -> Node3D:
 
 
 static func build_miskatonic_bay(cx: float, ztype: String, zone_idx: int) -> Node3D:
-	if ztype == "miskatonic_study":
-		return build_professor_study(cx)
+	if ztype in ["miskatonic_study", "miskatonic_orne", "miskatonic_lounge"]:
+		return CampusRooms.build_room(GameState.campus_room)
 	var root := Node3D.new()
 	root.name = "MiskatonicBay_%s_%d" % [ztype, zone_idx]
 	root.position = Vector3(cx, 0.0, 0.0)
@@ -513,6 +513,9 @@ static func build_arkham_skyline() -> Node3D:
 
 
 static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) -> void:
+	# Chapter 0's rooms are furnished whole by CampusRooms from the sculpted Blender set
+	if GameState.chapter == 0:
+		return
 	# 1. Special Collections Curio Cabinet (mahogany + brass glass case, behind walking lane)
 	for h in GameState.hotspots:
 		var hk := String(h.get("kind", ""))

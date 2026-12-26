@@ -102,6 +102,8 @@ func interact(h: Dictionary) -> void:
 			_open_autumn_casebook("HISTORY OFFICE · AUTUMN TERM CASEBOOK", "Your oak desk is stacked with Arkham correspondence, a fresh wireless relay from Ross Island, and a Special Collections accession slip stamped URGENT.\n\nChoose a lead to pursue, or keep walking Miskatonic Campus.")
 		"lead_antarctica":
 			AudioEngine.play_sfx("paper")
+			AudioEngine.play_sfx("radio_tune", -9.0)
+			GameState.campus_clues["telegram_read"] = true
 			modals.dialog.open_log(
 				"PROF. LAKE'S ANTARCTIC TELEGRAM",
 				"\"FOUND FOURTEEN BARREL-SHAPED SPECIMENS IN SUB-GLACIAL LIMESTONE — FIVE-POINTED SYMMETRY — SURGICAL DISSECTION IN PROGRESS — WIND RISING — SEND RELIEF PARTY AT ONCE. — LAKE\"\n\nThe wireless fell silent four hours ago. The university's brig S.S. Arkham is steaming at the wharf.",
@@ -113,6 +115,7 @@ func interact(h: Dictionary) -> void:
 			)
 		"lead_arkham_blackout":
 			AudioEngine.play_sfx("brass")
+			GameState.campus_clues["crate_inspected"] = true
 			modals.dialog.open_log(
 				"HUMMING ANTARCTIC CRATE · SPECIAL COLLECTIONS",
 				"A banded pine crate from the Ross Island advance shipment vibrates with a low 38 Hz thrum. Frost crystals bloom along its brass hasp even in the warm October air.\n\nUnlatching it now may trip the campus breakers and wake whatever sleeps inside.",
@@ -246,6 +249,173 @@ func interact(h: Dictionary) -> void:
 				"SILVER-GELATIN DARKROOM LOFT",
 				"Under the crimson safelight, %d of %d expedition photographic plates hang drying above the fixing trays. You pack two fresh magnesium flashbulbs into your bellows camera case.\n\n[CAMPUS PREP READY: +2 Magnesium Flashbulbs [V] on departure]" % [plate_cnt, GameState.PLATES_TOTAL],
 				"Darkroom Archive · Prep Ready",
+				[]
+			)
+		"campus_door":
+			game.travel_campus_room(String(h.get("to", "study")))
+		"campus_card_catalog":
+			AudioEngine.play_sfx("card_drawer")
+			var new_slip := not GameState.has_campus_clue("call_slip")
+			GameState.campus_clues["call_slip"] = true
+			GameState.add_journal_note(
+				"campus_call_slip",
+				"log",
+				"CALL SLIP · PNAKOTIC FRAGMENTS",
+				"Orne Card Catalogue",
+				"Drawer 'PA-PT' of the Orne catalogue cross-references 'five-pointed radiates, pre-Cambrian' to a single restricted shelf mark: Pnakotic Fragments, folio, by leave of the Librarian only."
+			)
+			if new_slip:
+				GameState.float_text_requested.emit(float(h["x"]), 2.1, "LEAD: CALL SLIP", Color(0.86, 0.75, 0.54))
+			modals.dialog.open_log(
+				"BRASS CARD CATALOGUE",
+				"You run a thumb along the brass label-holders and draw out 'PA-PT'. Between typed cards for Palaeontology and Polar Voyages sits one in Dr. Armitage's own hand:\n\n\"Radiates, five-pointed, pre-Cambrian — see PNAKOTIC FRAGMENTS (folio). RESTRICTED. Apply at the Librarian's lectern.\"\n\nYou copy the shelf mark onto a call slip." + ("\n\n[LEAD: take the call slip to Dr. Armitage's lectern]" if not GameState.has_campus_clue("cage_key") else ""),
+				"Lead Logged · Caseboard",
+				[]
+			)
+		"campus_armitage_lectern":
+			if not GameState.has_campus_clue("call_slip"):
+				AudioEngine.play_sfx("latch")
+				modals.dialog.open_log(
+					"DR. ARMITAGE'S LOCKED LECTERN",
+					"A heavy folio lies clasped and chained to the Librarian's lectern beneath a green-shaded lamp. A card in a brass holder reads:\n\n\"Restricted volumes issued against a completed call slip only. — H. Armitage, Librarian\"\n\nThe card catalogue stands by the door to your study.",
+					"Locked · Call Slip Needed",
+					[]
+				)
+			else:
+				AudioEngine.play_sfx("latch")
+				AudioEngine.play_sfx("paper", -6.0)
+				var new_key := not GameState.has_campus_clue("cage_key")
+				GameState.campus_clues["cage_key"] = true
+				GameState.add_journal_note(
+					"campus_armitage_key",
+					"log",
+					"ARMITAGE'S NOTE & CAGE KEY",
+					"Librarian's Lectern",
+					"Dr. Armitage left the Restricted Stacks key in the lectern drawer against your call slip, with a note: 'Read the folio standing up, and do not read it aloud.'"
+				)
+				if new_key:
+					GameState.float_text_requested.emit(float(h["x"]), 2.1, "LEAD: CAGE KEY", Color(0.86, 0.75, 0.54))
+				modals.dialog.open_log(
+					"DR. ARMITAGE'S LOCKED LECTERN",
+					"You lay the call slip on the slope. In the drawer beneath, where the Librarian leaves such things for colleagues he trusts, is an iron key on a faded ribbon and a note in his small upright hand:\n\n\"Dyer — if this is about Lake's wire, you had better see the folio before you sail. Read it standing up, and do not read it aloud. — H.A.\"" + ("\n\n[LEAD: the Restricted Stacks cage is at the far end of the library]" if not bool(GameState.campus_preps.get("armitage_folio", false)) else ""),
+					"Lead Logged · Caseboard",
+					[]
+				)
+		"campus_restricted_cage":
+			if not GameState.has_campus_clue("cage_key"):
+				AudioEngine.play_sfx("gate_rattle")
+				modals.dialog.open_log(
+					"RESTRICTED STACKS · LOCKED",
+					"The wrought-iron gate does not give. Behind the bars, under a single shaded bulb, you can make out black-letter spines: the Latin Necronomicon of Olaus Wormius, the Pnakotic Fragments, the Book of Eibon.\n\nDr. Armitage keeps the key at his lectern.",
+					"Locked · Armitage's Key Needed",
+					[]
+				)
+			else:
+				AudioEngine.play_sfx("gate_rattle", -4.0)
+				AudioEngine.play_sfx("page_turn")
+				var new_arm := not bool(GameState.campus_preps.get("armitage_folio", false))
+				GameState.campus_preps["armitage_folio"] = true
+				GameState.add_journal_note(
+					"campus_orne_folio",
+					"log",
+					"ARMITAGE'S FOLIO · PNAKOTIC FRAGMENTS",
+					"Restricted Stacks",
+					"Dr. Henry Armitage's penciled notes in the Pnakotic folio describe star-headed builders, five-pointed masonry and a 'gate of five' that answers to three signs. The Necronomicon beside it he has marked: 'not for this errand.'"
+				)
+				if new_arm:
+					GameState.float_text_requested.emit(float(h["x"]), 2.1, "PREP: +12 INSIGHT", Color(0.61, 0.90, 0.93))
+				modals.dialog.open_log(
+					"RESTRICTED STACKS · THE PNAKOTIC FOLIO",
+					"The key turns with a dry click. You leave the Necronomicon where it lies — Armitage's slip in it says 'not for this errand' — and open the Pnakotic folio to his pencil marks:\n\n\"Star-headed. Five-fold symmetry in body and in building. Their gates answer to three signs, cut where the wall-pictures are oldest.\"\n\nIt is Lake's telegram, written before there were men to send one.\n\n[PREPARATION READY: +12 Insight on departure]",
+					"Prep Logged · Field Journal",
+					[]
+				)
+		"campus_peaslee_archive":
+			AudioEngine.play_sfx("page_turn")
+			var new_pea := not bool(GameState.campus_preps.get("peaslee_glyph", false))
+			GameState.campus_preps["peaslee_glyph"] = true
+			GameState.add_journal_note(
+				"campus_peaslee_archive",
+				"log",
+				"PEASLEE'S ARCHIVE · THE RUBBINGS",
+				"Orne Reading Table",
+				"Prof. Nathaniel Peaslee's archive box holds charcoal rubbings of curvilinear glyphs. One sign recurs at the head of every row, and matches the first mark in Lake's wired sketch."
+			)
+			if new_pea:
+				GameState.float_text_requested.emit(float(h["x"]), 2.1, "PREP: FIRST GLYPH KNOWN", Color(0.61, 0.90, 0.93))
+			modals.dialog.open_log(
+				"READING TABLE · PEASLEE'S ARCHIVE",
+				"Under the twin green lamps, Prof. Peaslee's archive box is open at a sheaf of charcoal rubbings, each annotated in a hand that changes halfway down the page.\n\nOne curved sign heads every row. You lay Lake's wired sketch beside it: the same sign, first of three.\n\n[PREPARATION READY: the first Gate glyph is already known on departure]",
+				"Prep Logged · Field Journal",
+				[]
+			)
+		"campus_stacks":
+			AudioEngine.play_sfx("page_turn")
+			var stack_rng := GameState.make_rng(GameState.seed_code + "|stacks|%d" % int(GameState.campus_clues.get("stacks_browsed", 0)))
+			GameState.campus_clues["stacks_browsed"] = int(GameState.campus_clues.get("stacks_browsed", 0)) + 1
+			var shelf_finds: Array[String] = [
+				"Shackleton's 'South', its margins full of your own undergraduate pencil: 'the cold is the least of it.'",
+				"A bound run of the Miskatonic Geological Bulletin. Lake's 1929 paper on Comanchian fossils falls open at a plate of triangular striations.",
+				"Poe's 'Narrative of Arthur Gordon Pym', library copy, much thumbed at the last chapter and its white birds.",
+				"The Pabodie drill prospectus, with a subscription list of half the faculty and one anonymous Boston donor.",
+				"A folio atlas of the Antarctic, the interior left honestly white. Somebody has drawn a mountain range in ink, then tried to scrape it off.",
+			]
+			modals.dialog.open_log(
+				"OPEN STACKS · HISTORY & GEOLOGY",
+				"The iron mezzanine ticks overhead as the building settles. You pull a volume at random:\n\n" + shelf_finds[stack_rng.randi_range(0, shelf_finds.size() - 1)],
+				"Orne Memorial Library",
+				[]
+			)
+		"campus_dispatches":
+			AudioEngine.play_sfx("paper")
+			_open_campus_dispatches()
+		"campus_lounge_hearth":
+			AudioEngine.play_sfx("fire_pop")
+			modals.dialog.open_log(
+				"FACULTY LOUNGE · STONE HEARTH",
+				"You hold your hands to the fire. Above the mantel the university arms catch the light, and along the shelf stand the rowing cup, a carriage clock ten minutes slow, and a photograph of the 1929 Pabodie drill trials on the athletic field.\n\nIt is hard, in this room, to believe in a place where nothing burns.",
+				"A Moment's Warmth",
+				[]
+			)
+		"campus_chess_nook":
+			AudioEngine.play_sfx("paper")
+			GameState.campus_clues["advertiser_read"] = true
+			GameState.add_journal_note(
+				"campus_advertiser",
+				"log",
+				"ARKHAM ADVERTISER · OCTOBER 1931",
+				"Faculty Lounge",
+				"The Advertiser reports the Miskatonic relief charter of the brig Arkham, 'to sail on the tide for the Ross Sea', beside a small notice that the Geology Hall night watchman has asked for a transfer."
+			)
+			modals.dialog.open_log(
+				"CHESS TABLE · THE ARKHAM ADVERTISER",
+				"A game stands abandoned mid-attack; white's king is three moves from trouble and nobody has had the heart to finish it. The Advertiser on its stand is folded to the shipping column:\n\n\"MISKATONIC RELIEF PARTY TO SAIL — Brig ARKHAM chartered for the Ross Sea — No word from Prof. Lake since Tuesday.\"\n\nLower down, in small type: \"The night watchman at Geology Hall has requested a transfer, citing a noise in the specimen room.\"",
+				"Arkham Advertiser",
+				[]
+			)
+		"campus_tea_sideboard":
+			AudioEngine.play_sfx("tea_clink")
+			GameState.campus_clues["tea_taken"] = true
+			modals.dialog.open_log(
+				"SIDEBOARD · TEA & COFFEE",
+				"The urn is hot and the shortbread is the steward's own. You pour a cup of the strong black tea the department runs on and stand a moment with it, listening to the rain.\n\nThere will be no china where you are going.",
+				"Faculty Lounge",
+				[]
+			)
+		"campus_gramophone":
+			GameState.campus_gramophone_on = not GameState.campus_gramophone_on
+			AudioEngine.play_sfx("latch", -4.0)
+			if AudioEngine.has_method("set_gramophone"):
+				AudioEngine.call("set_gramophone", GameState.campus_gramophone_on)
+			GameState.float_text_requested.emit(float(h["x"]), 2.3, "GRAMOPHONE PLAYING" if GameState.campus_gramophone_on else "GRAMOPHONE STOPPED", Color(0.86, 0.75, 0.54))
+			GameState.state_changed.emit()
+		"campus_portraits":
+			AudioEngine.play_sfx("paper", -8.0)
+			GameState.campus_clues["portraits_seen"] = true
+			modals.dialog.open_log(
+				"FACULTY PORTRAITS",
+				"Three gilt frames hang in the lamplight: old Dean Halsey, who stayed through the typhoid year; Dr. Armitage, painted before Dunwich and looking a good deal younger; and Prof. Lake of Biology, presented by the Class of 1926.\n\nThe brass plate under Lake's portrait has been polished more recently than the others.",
+				"Faculty Lounge",
 				[]
 			)
 		"campus_gate":
@@ -579,6 +749,52 @@ func _on_depart_antarctica() -> void:
 func _on_depart_arkham_blackout() -> void:
 	modals.dialog.close_log()
 	game.start_miskatonic_university()
+
+
+## The three colleagues' papers on the Faculty Lounge coffee table, read one at a time.
+const CAMPUS_DISPATCHES: Array[Dictionary] = [
+	{
+		"prep": "pabodie_blueprints", "label": "Unroll Pabodie's Drill Blueprints", "float": "PREP: +1 BLASTING CHARGE",
+		"title": "PABODIE'S DRILL BLUEPRINTS", "tag": "Engineering Dept.",
+		"body": "Frank Pabodie's blue-line drawings of the sectional ice drill, with a pencilled table of dynamite charges for 'obstinate strata'. Clipped to the corner is a requisition he has already signed: one spare blasting charge, to your account.",
+	},
+	{
+		"prep": "wilmarth_notes", "label": "Read Wilmarth's Vermont Notes", "float": "PREP: CACHES MARKED",
+		"title": "WILMARTH'S VERMONT NOTES", "tag": "English Dept.",
+		"body": "Prof. Albert Wilmarth's close-written notes from Brattleboro: 'They cache what they value high and out of the wind. Look up, Dyer — to ledges and upper galleries. And listen to the shortwave; not every voice on it will be ours.'",
+	},
+	{
+		"prep": "arkham_charter", "label": "Sign the S.S. Arkham Charter", "float": "PREP: +1 THERMITE FLARE",
+		"title": "S.S. ARKHAM CHARTER", "tag": "Bursar's Office",
+		"body": "The charter-party for the brig Arkham, Capt. J. B. Douglas, awaiting your signature. The ship's stores list is attached; the chandler has thrown in a long-burn thermite flare 'with the compliments of the house'.",
+	},
+]
+
+
+func _open_campus_dispatches() -> void:
+	var choices: Array = []
+	var unread := 0
+	for d in CAMPUS_DISPATCHES:
+		if not bool(GameState.campus_preps.get(String(d["prep"]), false)):
+			unread += 1
+			choices.append({"label": String(d["label"]), "action": _on_read_campus_dispatch.bind(String(d["prep"]))})
+	choices.append({"label": "Leave the Papers", "subtle": true, "action": modals.dialog.close_log})
+	var body := "Three colleagues have left papers for you on the low table by the Chesterfield, weighted with the lounge ashtray: a roll of engineering blue-lines, a packet of close-written notes, and a legal document with a ship's seal."
+	if unread == 0:
+		body = "You have been through all three: Pabodie's blueprints, Wilmarth's notes and the Arkham charter. They are squared away in your case.\n\n" + GameState.get_campus_prep_summary()
+	modals.dialog.open_log("CHESTERFIELD · COLLEAGUES' DISPATCHES", body, "Faculty Lounge · %d Unread" % unread, choices)
+
+
+func _on_read_campus_dispatch(prep: String) -> void:
+	for d in CAMPUS_DISPATCHES:
+		if String(d["prep"]) != prep:
+			continue
+		AudioEngine.play_sfx("paper")
+		GameState.campus_preps[prep] = true
+		GameState.add_journal_note("campus_dispatch_" + prep, "log", String(d["title"]), String(d["tag"]), String(d["body"]))
+		GameState.float_text_requested.emit(GameState.player_x, 2.1, String(d["float"]), Color(0.86, 0.75, 0.54))
+		GameState.state_changed.emit()
+	_open_campus_dispatches()
 
 
 func _on_miskatonic_guardian_ending() -> void:
