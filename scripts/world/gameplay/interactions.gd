@@ -467,6 +467,33 @@ func interact(h: Dictionary) -> void:
 		"innsmouth_extract":
 			AudioEngine.play_sfx("beacon")
 			GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Your brass signal lamp cuts through the salt fog over Devil's Reef. The Newburyport Coast Guard launch pulls you aboard as the October spring tide swallows the rotting wharves of Innsmouth — %d%% Insight." % roundi(GameState.insight))
+		"dunwich_powder":
+			if not GameState.crates_looted.has(h["id"]):
+				GameState.crates_looted[h["id"]] = true
+				GameState.thermite_flares = mini(4, GameState.thermite_flares + 2)
+				GameState.flashbulbs = mini(8, GameState.flashbulbs + 2)
+				AudioEngine.play_sfx("pickup")
+				GameState.float_text_requested.emit(float(h["x"]), 2.2, "+2 IBN-GHAZI SALT FLARES · +2 FLASHBULBS", Color(0.68, 0.95, 1.0))
+			else:
+				GameState.toast_requested.emit("Armitage's reagent case is empty.", 2.0)
+		"dunwich_dust":
+			var d_res := game.dunwich.dust_with_ibn_ghazi(GameState.player_x)
+			AudioEngine.play_sfx("camera_flash")
+			if bool(d_res.get("dusted", false)):
+				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "IBN-GHAZI DUSTED! HORROR REVEALED!", Color(0.76, 0.95, 1.0))
+				GameState.toast_requested.emit("The Dunwich Horror stands revealed in glowing mineral dust — recite the Counter-Incantation at the Altar!", 3.2)
+			else:
+				GameState.toast_requested.emit("The mineral cloud drifts down the slope, drawing the unseen horror closer...", 2.4)
+		"dunwich_altar":
+			var inc := game.dunwich.advance_incantation(GameState.player_x, float(h["x"]), GameState.insight)
+			if bool(inc.get("ok", false)):
+				AudioEngine.play_sfx("beacon")
+				var stg := int(inc["stage"])
+				GameState.float_text_requested.emit(float(h["x"]), 2.5, "COUNTER-INCANTATION %d / 3!" % stg, Color(0.84, 0.68, 1.0))
+				if bool(inc.get("banished", false)):
+					GameState.trigger_ending("dunwich_banished", "BANISHED FROM SENTINEL HILL", "Lightning splits the autumn clouds over Sentinel Hill as Dr. Armitage's third Latin verse unbinds the horror from the hilltop altar. The whippoorwills fall silent across Dunwich Valley — %d%% Insight." % roundi(GameState.insight))
+			else:
+				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi first (or reach 60+ Insight) to expose the horror!", 2.8)
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
@@ -765,6 +792,7 @@ func _open_autumn_casebook(title: String, body: String) -> void:
 			{"label": "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I)", "action": _on_depart_antarctica},
 			{"label": "Investigate the Humming Crate — Arkham Blackout (Ch. IV)", "danger": true, "action": _on_depart_arkham_blackout},
 			{"label": inns_lbl, "action": _on_depart_innsmouth},
+			{"label": "Drive North to Dunwich Valley — Sentinel Hill (Ch. VI)", "action": _on_depart_dunwich},
 			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
 		]
 	)
@@ -773,6 +801,11 @@ func _open_autumn_casebook(title: String, body: String) -> void:
 func _on_depart_innsmouth() -> void:
 	modals.dialog.close_log()
 	game.launch_innsmouth_expedition()
+
+
+func _on_depart_dunwich() -> void:
+	modals.dialog.close_log()
+	game.launch_dunwich_expedition()
 
 
 func _open_study_desk() -> void:

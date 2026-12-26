@@ -677,6 +677,7 @@ func _run_all() -> void:
 	_run_campus_3d_floor_movement_tests(main)
 	_run_phase5_living_campus_tests(main)
 	_run_phase6_innsmouth_expedition_tests(main)
+	_run_phase7_dunwich_expedition_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2942,6 +2943,43 @@ func _run_phase6_innsmouth_expedition_tests(main: MainGame) -> void:
 	main.interactions.interact(ext_h)
 	var arch_endings: Array = GameState.load_archive().get("endings", [])
 	_assert(GameState.ended and arch_endings.has("innsmouth_escape"), "Devil's Reef coastal signal lamp triggers ESCAPE FROM DEVIL'S REEF ending")
+
+
+func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Chapter VI launches with 4 autumn Dunwich zones
+	_assert(GameState.chapter == 6 and GameState.zones.size() == 4 and String(GameState.zones[3]["label"]).contains("SENTINEL HILL"), "Chapter VI Dunwich Expedition launches with 4 autumn Massachusetts zones")
+
+	# 2. Save and resume preserves Chapter VI
+	GameState.player_x = GameState.ZONE_LEN * 3.0 + 4.4
+	var saved_c6 := GameState.save_run("Sentinel Hill Check")
+	GameState.chapter = 1
+	var res_c6 := main.resume_saved_expedition()
+	_assert(saved_c6 and res_c6 and GameState.chapter == 6 and GameState.zones.size() == 4, "Save and resume restores Chapter VI Dunwich Expedition cleanly")
+
+	# 3. Powder of Ibn-Ghazi reveals the invisible horror, enabling 3-stage Sentinel Hill Counter-Incantation
+	var dust_h: Dictionary = {}
+	var altar_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("id", "")) == "dun_dust_trigger":
+			dust_h = h
+		elif String(h.get("id", "")) == "dun_sentinel_altar":
+			altar_h = h
+	GameState.player_x = float(dust_h["x"])
+	main.dunwich.entity_x = GameState.player_x + 2.0
+	main.interactions.interact(dust_h)
+	_assert(main.dunwich.is_entity_visible(), "Powder of Ibn-Ghazi reveals the invisible Dunwich Horror")
+
+	GameState.player_x = float(altar_h["x"])
+	main.interactions.interact(altar_h)
+	main.interactions.interact(altar_h)
+	main.interactions.interact(altar_h)
+	var arch_endings2: Array = GameState.load_archive().get("endings", [])
+	_assert(main.dunwich.banished and GameState.ended and arch_endings2.has("dunwich_banished"), "Three-stage Sentinel Hill Counter-Incantation banishes the horror and records dunwich_banished")
+
 
 
 

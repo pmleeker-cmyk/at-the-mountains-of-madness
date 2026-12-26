@@ -19,6 +19,7 @@ var interactions := Interactions.new(self)
 var survival := Survival.new(self)
 var mythos := MythosCreatures.new(self)
 var innsmouth := InnsmouthMechanics.new()
+var dunwich := DunwichMechanics.new()
 
 
 func _ready() -> void:
@@ -53,6 +54,7 @@ func _reset_timers() -> void:
 	innsmouth.reset()
 	if GameState.chapter == 5:
 		innsmouth.add_door("gilman_204", GameState.ZONE_LEN + 3.6)
+	dunwich.reset(GameState.ZONE_LEN * 3.0 + 6.0)
 
 
 func _on_chapter_entered(ch: int) -> void:
@@ -181,6 +183,19 @@ func launch_innsmouth_expedition() -> void:
 	GameState.is_daily_dispatch = false
 	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	GameState.enter_innsmouth_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
+
+
+func launch_dunwich_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_dunwich_expedition()
 	GameState.run_start_msec = Time.get_ticks_msec()
 	rebuild_all()
 	hud.refresh()
@@ -563,6 +578,10 @@ func _process(delta: float) -> void:
 			GameState.heat = maxf(0.0, GameState.heat - float(tide["heat_drain"]))
 		if bool(tide["fog_horn_masking"]):
 			GameState.echo = maxf(0.0, GameState.echo - 6.0 * dt)
+	elif GameState.chapter == 6:
+		var d_res := dunwich.step(dt, GameState.player_x)
+		if float(d_res["tremor"]) > 0.65 and not bool(d_res["banished"]):
+			GameState.shake = maxf(GameState.shake, float(d_res["tremor"]) * 0.18)
 	GameState.unseen_cd = maxf(0.0, GameState.unseen_cd - dt)
 	GameState.callout_cd = maxf(0.0, GameState.callout_cd - dt)
 	GameState.land_squash = maxf(0.0, GameState.land_squash - dt)
