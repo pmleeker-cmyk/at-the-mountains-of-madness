@@ -7,15 +7,23 @@ extends RefCounted
 var ui: ModalsUI
 var _title_overlay: ColorRect
 var _start_btn: Button
-var _legend: Label
 var _btn_std: Button
 var _btn_hard: Button
 var _btn_resume: Button
+var _resume_note: Label
 var _mutator_btns: Dictionary = {}
 var _mutator_hint_lbl: Label
 var _options_btn: Button
 var _options_box: VBoxContainer
+var _options_panel: PanelContainer
 var _btn_miskatonic: Button
+var _btn_quit: Button
+var _hint_holder: MarginContainer
+
+## Width of the title column on the left of the screen.
+const COLUMN_W := 400.0
+## Gap between the screen edge and the title column.
+const EDGE := 72
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -23,67 +31,164 @@ func _init(modals_ui: ModalsUI) -> void:
 
 
 func _build_title() -> void:
+	# A faint all-over tint, so the Study stays visible behind the title.
 	_title_overlay = ColorRect.new()
 	_title_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title_overlay.color = Color(0.045, 0.030, 0.020, 0.56)
+	_title_overlay.color = Color(MenuStyle.COL_INK, 0.16)
 	ui.add_child(_title_overlay)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title_overlay.add_child(center)
+	# A soft shadow that is dark on the left (under the text) and clear on the right.
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.34, 0.62, 1.0])
+	grad.colors = PackedColorArray([
+		Color(MenuStyle.COL_INK, 0.94), Color(MenuStyle.COL_INK, 0.74),
+		Color(MenuStyle.COL_INK, 0.0), Color(MenuStyle.COL_INK, 0.0)])
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.width = 256
+	grad_tex.height = 4
+	var scrim := TextureRect.new()
+	scrim.texture = grad_tex
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_overlay.add_child(scrim)
 
+	var frame := MarginContainer.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.add_theme_constant_override("margin_left", EDGE)
+	frame.add_theme_constant_override("margin_right", EDGE)
+	frame.add_theme_constant_override("margin_top", 72)
+	frame.add_theme_constant_override("margin_bottom", 72)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_overlay.add_child(frame)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", MenuStyle.PAD + 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(row)
+
+	# --- Left column: title block, then the action group ---
 	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(588, 0)
-	vbox.add_theme_constant_override("separation", 10)
-	center.add_child(vbox)
+	vbox.custom_minimum_size = Vector2(COLUMN_W, 0)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", MenuStyle.GAP)
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(vbox)
 
 	var eye := Label.new()
 	eye.text = "MISKATONIC UNIVERSITY · ARKHAM · OCTOBER 1931"
-	eye.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	eye.add_theme_font_size_override("font_size", 11)
-	eye.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	MenuStyle.style_label(eye, "caption", MenuStyle.COL_BRASS_HI)
 	vbox.add_child(eye)
 
 	var title := Label.new()
 	title.text = "NOTES FROM\nTHE NORTHWING"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 40)
-	title.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	MenuStyle.style_label(title, "display", MenuStyle.COL_VELLUM)
+	title.add_theme_constant_override("line_spacing", -4)
 	vbox.add_child(title)
 
+	var rule := MenuStyle.divider(MenuStyle.COL_BRASS)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rule.custom_minimum_size = Vector2(96, 1)
+	vbox.add_child(rule)
+
 	var sub := Label.new()
-	sub.text = "You are a young Professor of History at Miskatonic University. Begin in your study at History Hall, follow urgent dispatches from Antarctica and Special Collections, and return with your mind intact."
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.text = "A young Professor of History, a study in History Hall, and urgent dispatches from the Antarctic. Return with your mind intact."
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 12)
-	sub.add_theme_color_override("font_color", Color(0.90, 0.86, 0.78, 0.94))
+	sub.custom_minimum_size = Vector2(COLUMN_W, 0)
+	MenuStyle.style_label(sub, "body", MenuStyle.COL_VELLUM_DIM)
 	vbox.add_child(sub)
 
-	# Difficulty and mutators are tucked away until asked for; randomness runs quietly under the hood
+	var breath := Control.new()
+	breath.custom_minimum_size = Vector2(0, MenuStyle.GAP)
+	vbox.add_child(breath)
+
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	actions.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	actions.custom_minimum_size = Vector2(300, 0)
+	vbox.add_child(actions)
+
+	_btn_resume = Button.new()
+	_btn_resume.text = "CONTINUE"
+	_btn_resume.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_btn_resume.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
+	MenuStyle.style_button_primary(_btn_resume)
+	_btn_resume.visible = false
+	_btn_resume.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		if ui._main_game():
+			ui._main_game().resume_saved_expedition()
+	)
+	actions.add_child(_btn_resume)
+
+	# One quiet line under Continue saying how far the saved journey has got.
+	_resume_note = Label.new()
+	MenuStyle.style_label(_resume_note, "caption", MenuStyle.COL_VELLUM_DIM)
+	_resume_note.visible = false
+	actions.add_child(_resume_note)
+
+	_start_btn = Button.new()
+	_start_btn.text = "BEGIN AUTUMN TERM"
+	_start_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_start_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
+	_start_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		GameState.is_daily_dispatch = false
+		if ui._main_game():
+			ui._main_game().start_miskatonic_campus(true)
+	)
+	actions.add_child(_start_btn)
+
+	# Difficulty, harder rules and the chapter jump stay folded away until asked for.
 	_options_btn = Button.new()
-	_options_btn.add_theme_font_size_override("font_size", 11)
+	_options_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_options_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
 	MenuStyle.style_button(_options_btn)
-	_options_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_options_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		_options_box.visible = not _options_box.visible
 		sync_title_controls()
 	)
-	vbox.add_child(_options_btn)
+	actions.add_child(_options_btn)
+
+	_btn_quit = Button.new()
+	_btn_quit.text = "QUIT TO DESKTOP"
+	_btn_quit.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_btn_quit.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
+	MenuStyle.style_button_subtle(_btn_quit)
+	_btn_quit.pressed.connect(func(): ui.get_tree().quit())
+	actions.add_child(_btn_quit)
+
+	# --- The options card: opens beside the action group, so nothing above it moves ---
+	_options_panel = PanelContainer.new()
+	_options_panel.add_theme_stylebox_override("panel", MenuStyle.card_style())
+	_options_panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	_options_panel.custom_minimum_size = Vector2(392, 0)
+	_options_panel.visible = false
+	row.add_child(_options_panel)
 
 	_options_box = VBoxContainer.new()
-	_options_box.add_theme_constant_override("separation", 10)
+	_options_box.add_theme_constant_override("separation", MenuStyle.GAP)
 	_options_box.visible = false
-	vbox.add_child(_options_box)
+	_options_panel.add_child(_options_box)
 
+	var opt_head := Label.new()
+	opt_head.text = "TERM OPTIONS"
+	MenuStyle.style_label(opt_head, "header", MenuStyle.COL_BRASS_HI)
+	_options_box.add_child(opt_head)
+	_options_box.add_child(MenuStyle.divider())
+
+	_options_box.add_child(_section_label("DIFFICULTY"))
 	var diff_row := HBoxContainer.new()
-	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	diff_row.add_theme_constant_override("separation", 10)
+	diff_row.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
 	_options_box.add_child(diff_row)
 
 	_btn_std = Button.new()
 	_btn_std.text = "STANDARD"
-	MenuStyle.style_button(_btn_std)
+	_btn_std.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_std.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
 	_btn_std.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		GameState.difficulty = "standard"
@@ -93,7 +198,8 @@ func _build_title() -> void:
 
 	_btn_hard = Button.new()
 	_btn_hard.text = "HARD"
-	MenuStyle.style_button(_btn_hard, true)
+	_btn_hard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_hard.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
 	_btn_hard.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		GameState.difficulty = "hard"
@@ -101,16 +207,10 @@ func _build_title() -> void:
 	)
 	diff_row.add_child(_btn_hard)
 
+	_options_box.add_child(_section_label("HARDER RULES"))
 	var mut_row := HBoxContainer.new()
-	mut_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	mut_row.add_theme_constant_override("separation", 8)
+	mut_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
 	_options_box.add_child(mut_row)
-
-	var mut_lbl := Label.new()
-	mut_lbl.text = "HARDER RULES:"
-	mut_lbl.add_theme_font_size_override("font_size", 11)
-	mut_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	mut_row.add_child(mut_lbl)
 
 	_mutator_btns.clear()
 	for m_key in ["polar_night", "shattered_mind", "blood_echo"]:
@@ -118,8 +218,8 @@ func _build_title() -> void:
 		var mb := Button.new()
 		mb.text = String(m_def["short"])
 		mb.tooltip_text = String(m_def["desc"])
-		mb.add_theme_font_size_override("font_size", 11)
-		MenuStyle.style_button(mb)
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mb.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO + 1)
 		var captured_key: String = m_key
 		mb.pressed.connect(func():
 			AudioEngine.play_sfx("brass")
@@ -130,75 +230,51 @@ func _build_title() -> void:
 		_mutator_btns[m_key] = mb
 
 	_mutator_hint_lbl = Label.new()
-	_mutator_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mutator_hint_lbl.add_theme_font_size_override("font_size", 11)
-	_mutator_hint_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.80))
+	_mutator_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mutator_hint_lbl.custom_minimum_size = Vector2(340, 0)
+	MenuStyle.style_label(_mutator_hint_lbl, "caption", MenuStyle.COL_VELLUM_DIM)
 	_options_box.add_child(_mutator_hint_lbl)
 
-	var camp_row := HBoxContainer.new()
-	camp_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_options_box.add_child(camp_row)
-
-	var btn_mu := Button.new()
-	btn_mu.text = "JUMP TO ARKHAM BLACKOUT (CH. IV)"
-	MenuStyle.style_button(btn_mu, false, true)
-	btn_mu.pressed.connect(func():
+	_options_box.add_child(_section_label("EXPEDITIONS"))
+	_btn_miskatonic = Button.new()
+	_btn_miskatonic.text = "JUMP TO ARKHAM BLACKOUT (CH. IV)"
+	_btn_miskatonic.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
+	MenuStyle.style_button(_btn_miskatonic)
+	_btn_miskatonic.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		if ui._main_game():
 			ui._main_game().start_miskatonic_university()
 	)
-	camp_row.add_child(btn_mu)
-	_btn_miskatonic = btn_mu
+	_options_box.add_child(_btn_miskatonic)
 
-	var start_wrap := HBoxContainer.new()
-	start_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
-	start_wrap.add_theme_constant_override("separation", 12)
-	vbox.add_child(start_wrap)
+	# --- Control hints: one compact row at the foot of the screen ---
+	_hint_holder = MarginContainer.new()
+	_hint_holder.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint_holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint_holder.add_theme_constant_override("margin_left", EDGE)
+	_hint_holder.add_theme_constant_override("margin_bottom", 28)
+	_hint_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_overlay.add_child(_hint_holder)
 
-	_btn_resume = Button.new()
-	_btn_resume.text = "  RESUME JOURNEY  "
-	_btn_resume.add_theme_font_size_override("font_size", 15)
-	_btn_resume.add_theme_stylebox_override("normal", MenuStyle.btn_style(Color(0.14, 0.095, 0.06, 0.96), MenuStyle.COL_BRASS_HI))
-	_btn_resume.add_theme_stylebox_override("hover", MenuStyle.btn_style(MenuStyle.COL_BRASS_HI, MenuStyle.COL_SNOW))
-	_btn_resume.add_theme_stylebox_override("pressed", MenuStyle.btn_style(MenuStyle.COL_BRASS, MenuStyle.COL_SNOW))
-	_btn_resume.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	_btn_resume.add_theme_color_override("font_hover_color", Color(0.06, 0.04, 0.03))
-	_btn_resume.add_theme_stylebox_override("focus", MenuStyle.focus_style())
-	_btn_resume.visible = false
-	_btn_resume.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		if ui._main_game():
-			ui._main_game().resume_saved_expedition()
-	)
-	start_wrap.add_child(_btn_resume)
 
-	var start_btn := Button.new()
-	start_btn.text = "  BEGIN AUTUMN TERM  "
-	start_btn.add_theme_font_size_override("font_size", 16)
-	MenuStyle.style_button(start_btn)
-	start_btn.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		GameState.is_daily_dispatch = false
-		if ui._main_game():
-			ui._main_game().start_miskatonic_campus(true)
-	)
-	start_wrap.add_child(start_btn)
-	_start_btn = start_btn
-	vbox.move_child(start_wrap, sub.get_index() + 1)
-
-	var legend := Label.new()
-	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	legend.add_theme_font_size_override("font_size", 11)
-	legend.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72, 0.78))
-	vbox.add_child(legend)
-	_legend = legend
+## A small brass caption that names one group of options.
+func _section_label(text: String) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	MenuStyle.style_label(lbl, "micro", MenuStyle.COL_BRASS)
+	return lbl
 
 
 func refresh_hints() -> void:
-	if _legend:
-		_legend.text = ui.focus.hint(
-			"A/D: Move · W: Jump · E: Use · SPACE: Dash · TAB: Journal, with every control listed inside",
-			"STICK: Move · A: Jump · X: Use · B: Dash · BACK: Journal, with every control listed inside")
+	if _hint_holder == null:
+		return
+	for c in _hint_holder.get_children():
+		_hint_holder.remove_child(c)
+		c.queue_free()
+	var pairs: Array = [["A/D", "Move"], ["W", "Jump"], ["E", "Use"], ["SPACE", "Dash"], ["TAB", "Journal"]]
+	if ui.focus.using_controller:
+		pairs = [["STICK", "Move"], ["A", "Jump"], ["X", "Use"], ["B", "Dash"], ["BACK", "Journal"]]
+	_hint_holder.add_child(MenuStyle.hint_row(pairs))
 
 
 func is_showing() -> bool:
@@ -215,8 +291,8 @@ func default_focus() -> Control:
 
 func sync_title_controls() -> void:
 	if _btn_std and _btn_hard:
-		_btn_std.modulate = Color.WHITE if GameState.difficulty == "standard" else Color(0.65, 0.65, 0.65)
-		_btn_hard.modulate = Color.WHITE if GameState.difficulty == "hard" else Color(0.65, 0.65, 0.65)
+		_style_choice(_btn_std, GameState.difficulty == "standard")
+		_style_choice(_btn_hard, GameState.difficulty == "hard")
 	var active_descs: Array[String] = []
 	for m_key in ["polar_night", "shattered_mind", "blood_echo"]:
 		var active := GameState.is_mutator_active(m_key)
@@ -224,42 +300,65 @@ func sync_title_controls() -> void:
 		if _mutator_btns.has(m_key):
 			var mb: Button = _mutator_btns[m_key]
 			mb.text = ("✓ " if active else "") + String(m_def["short"])
-			MenuStyle.style_button(mb, active)
-			mb.modulate = Color.WHITE if active else Color(0.74, 0.72, 0.68)
+			if active:
+				MenuStyle.style_button(mb, true)
+			else:
+				MenuStyle.style_button_subtle(mb)
 		if active:
 			active_descs.append(String(m_def["desc"]))
+	if _options_panel and _options_box:
+		_options_panel.visible = _options_box.visible
 	if _options_btn:
 		var d_name := "Hard" if GameState.difficulty == "hard" else "Standard"
 		var extra := ""
 		var extra_n := GameState.get_active_mutator_labels().size()
 		if extra_n > 0:
 			extra = " · %d harder rule%s" % [extra_n, "" if extra_n == 1 else "s"]
-		_options_btn.text = "  %s TERM OPTIONS · %s%s  " % ["▲" if _options_box.visible else "▼", d_name, extra]
+		_options_btn.text = "TERM OPTIONS · %s%s  %s" % [d_name, extra, "◂" if _options_box.visible else "▸"]
 	if _mutator_hint_lbl:
 		if active_descs.is_empty():
-			_mutator_hint_lbl.text = "Polar Night (0% daylight) · Shattered Mind (35% San) · Resonant Halls (+45% Echo)"
-			_mutator_hint_lbl.add_theme_color_override("font_color", Color(0.80, 0.76, 0.68, 0.72))
+			_mutator_hint_lbl.text = "Optional. Each rule makes the expedition harsher."
+			_mutator_hint_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
 		else:
-			_mutator_hint_lbl.text = "ACTIVE: " + "   |   ".join(active_descs)
+			_mutator_hint_lbl.text = "\n".join(active_descs)
 			_mutator_hint_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 	if _btn_resume:
 		var sum := GameState.get_saved_run_summary()
 		if not sum.is_empty():
 			var ch := int(sum["chapter"])
 			var loc_lbl := GameState.get_chapter_location_label(ch).to_upper()
-			var prog := "MURALS %d/3" % int(sum["murals"])
+			var prog := "Murals %d / 3" % int(sum["murals"])
 			if ch == 0:
-				prog = "AUTUMN TERM"
+				prog = "Autumn term"
 			elif ch == 4:
-				prog = "WARDS %d/3" % int(sum["beacons"])
+				prog = "Wards %d / 3" % int(sum["beacons"])
 			elif ch == 3:
-				prog = "PYLONS %d/3" % int(sum.get("pylons", 0))
+				prog = "Pylons %d / 3" % int(sum.get("pylons", 0))
 			elif ch == 2:
-				prog = "BEACONS %d/3" % int(sum["beacons"])
-			_btn_resume.text = "  RESUME · %s (%s)  " % [loc_lbl, prog]
+				prog = "Beacons %d / 3" % int(sum["beacons"])
+			_btn_resume.text = "CONTINUE · %s" % loc_lbl
 			_btn_resume.visible = true
+			_resume_note.text = "Saved journey · %s" % prog
+			_resume_note.visible = true
 		else:
 			_btn_resume.visible = false
+			_resume_note.visible = false
+	# Only one button is the solid-brass main action: Continue when there is a
+	# saved journey, otherwise Begin Autumn Term.
+	if _start_btn:
+		if _btn_resume and _btn_resume.visible:
+			MenuStyle.style_button(_start_btn)
+		else:
+			MenuStyle.style_button_primary(_start_btn)
+
+
+## Shows which of a pair of choices is switched on: solid brass for the one in
+## use, a quiet outline for the other.
+func _style_choice(btn: Button, chosen: bool) -> void:
+	if chosen:
+		MenuStyle.style_button_primary(btn)
+	else:
+		MenuStyle.style_button_subtle(btn)
 
 
 func show_title() -> void:

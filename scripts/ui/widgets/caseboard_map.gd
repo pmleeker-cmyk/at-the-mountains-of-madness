@@ -33,7 +33,7 @@ var _pins: Dictionary = {}
 
 func _init() -> void:
 	name = "CaseboardMap"
-	custom_minimum_size = Vector2(480.0, 176.0)
+	custom_minimum_size = Vector2(480.0, 184.0)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -117,13 +117,14 @@ func _draw() -> void:
 	var full := Rect2(Vector2.ZERO, size)
 	# the sheet: aged paper, darker at the edge, foxed
 	draw_rect(full, PAPER_EDGE)
+	draw_rect(Rect2(0.5, 0.5, size.x - 1.0, size.y - 1.0), MenuStyle.COL_BRASS, false, 1.0)
 	draw_rect(full.grow(-3.0), PAPER)
 	for i in range(46):
 		var fp := Vector2(_hash(float(i), 1.0) * size.x, _hash(float(i), 2.0) * size.y)
 		draw_circle(fp, 2.0 + _hash(float(i), 3.0) * 7.0, Color(0.50, 0.36, 0.20, 0.05 + 0.06 * _hash(float(i), 4.0)))
 	draw_rect(full.grow(-7.0), INK_FAINT, false, 1.0)
 	var area := full.grow(-10.0)
-	_text(area.position + Vector2(8.0, 16.0), "MISKATONIC UNIVERSITY  ·  ARKHAM, MASS.  ·  AUTUMN TERM 1931", 11, INK)
+	_text(area.position + Vector2(8.0, 16.0), "MISKATONIC UNIVERSITY  ·  ARKHAM, MASS.  ·  AUTUMN TERM 1931", 12, INK)
 
 	var rects: Dictionary = _room_rects(area)
 
@@ -136,7 +137,7 @@ func _draw() -> void:
 		river.append(Vector2(lerpf(area.position.x + 6.0, plan_right, t), ry + sin(t * 9.0) * 3.0))
 	draw_polyline(river, SEA, 5.0, true)
 	draw_polyline(river, INK_FAINT, 1.0, true)
-	_text(Vector2(area.position.x + 16.0, ry - 5.0), "Miskatonic R.", 9, INK_FAINT)
+	_text(Vector2(area.position.x + 16.0, ry - 5.0), "Miskatonic R.", 10, INK_FAINT)
 
 	# Special Collections: the caged stacks behind the Library
 	var cage := Rect2()
@@ -150,7 +151,7 @@ func _draw() -> void:
 			draw_line(Vector2(bx, cage.position.y), Vector2(bx, cage.end.y), INK_FAINT, 1.0)
 		draw_rect(cage, INK, false, 1.5)
 		draw_line(Vector2(cage.get_center().x, cage.end.y), Vector2(cage.get_center().x, lib.position.y), INK, 1.5)
-		_text(Vector2(cage.position.x - 60.0, cage.position.y - 4.0), "SPECIAL COLLECTIONS", 9, INK, cage.size.x + 120.0, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(cage.position.x - 60.0, cage.position.y - 4.0), "SPECIAL COLLECTIONS", 10, INK, cage.size.x + 120.0, HORIZONTAL_ALIGNMENT_CENTER)
 
 	# the three rooms and the doors between them
 	for i in range(_rooms.size()):
@@ -159,7 +160,7 @@ func _draw() -> void:
 		var here: bool = room == _current
 		draw_rect(r, Color(PAPER.lightened(0.10) if here else PAPER.darkened(0.04), 1.0))
 		draw_rect(r, INK, false, 2.5 if here else 1.5)
-		_text(Vector2(r.position.x, r.position.y + 15.0), String(ROOM_TITLES.get(room, room.to_upper())), 10, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(r.position.x, r.position.y + 15.0), String(ROOM_TITLES.get(room, room.to_upper())), 11, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		if i + 1 < _rooms.size():
 			var nr: Rect2 = rects[_rooms[i + 1]]
 			var dy: float = r.get_center().y + 6.0
@@ -206,8 +207,8 @@ func _draw() -> void:
 	var camp: Vector2 = pole + Vector2(cos(1.45), sin(1.45)) * rad * 0.30
 	draw_line(camp + Vector2(-4.0, -4.0), camp + Vector2(4.0, 4.0), INK, 1.5)
 	draw_line(camp + Vector2(-4.0, 4.0), camp + Vector2(4.0, -4.0), INK, 1.5)
-	_text(Vector2(inset.position.x, inset.position.y - 2.0), "ANTARCTICA", 10, INK, inset.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(camp + Vector2(7.0, -3.0), "Lake's camp", 9, INK)
+	_text(Vector2(inset.position.x, inset.position.y - 2.0), "ANTARCTICA", 11, INK, inset.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(camp + Vector2(12.0, -10.0), "Lake's camp", 10, INK)
 
 	# crimson twine, last, so it lies over everything
 	if _routes.has("antarctica") and rects.has("study"):
