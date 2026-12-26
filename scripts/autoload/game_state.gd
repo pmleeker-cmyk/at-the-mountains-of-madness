@@ -240,6 +240,7 @@ const RUN_SAVE_FIELDS := {
 	"weird_tales_read": {},
 	"faculty_spoken": {},
 	"secondary_curio": {},
+	"equipped_outfit": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -478,6 +479,23 @@ var campus_specs: Dictionary = {} # up to 2 Field Kit Specializations selected b
 var weird_tales_read: Dictionary = {} # WeirdTalesArchive entry_id -> true (Lovecraft, Smith, Howard)
 var faculty_spoken: Dictionary = {} # colleague_id -> true once consulted this term
 var secondary_curio: String = "none" # second Museum Curio equipped for Dual-Curio Synergy
+const OUTFIT_CATALOG := {
+	"auto": {"name": "Season & Field Default", "desc": "Tweed jacket on Campus, Polar Parka on Expeditions."},
+	"tweed_professor": {"name": "1931 Miskatonic Tweed", "desc": "Classic Northwing history professor attire on Campus and in the field."},
+	"antarctic_parka": {"name": "Polar Expedition Parka", "desc": "Heavy fur-lined expedition coat from the 1931 Ross Ice Barrier."},
+	"innsmouth_oilskin": {"name": "Newburyport Oilskin Slicker", "desc": "Weatherproof coastal slicker (-10% cold/wet drain)."},
+	"carpathian_cloak": {"name": "Carpathian Mountaineer Cloak", "desc": "Heavy dark wool cloak (-10% movement echo on expeditions)."},
+}
+var equipped_outfit: String = "auto"
+
+
+func is_grand_epilogue_unlocked() -> bool:
+	var arch := load_archive()
+	var ends: Array = arch.get("endings", [])
+	var has_lovecraft := ends.has("escape") or ends.has("sea_true") or ends.has("insight") or ends.has("innsmouth_escape") or ends.has("innsmouth_bargain") or ends.has("dunwich_banished") or ends.has("dunwich_legacy")
+	var has_smith := ends.has("hyperborea_threshold") or ends.has("hyperborea_sleeper")
+	var has_howard := ends.has("black_stone_shattered") or ends.has("black_stone_vision")
+	return (has_lovecraft and has_smith and has_howard) or ends.size() >= 4
 var innsmouth_hud_status: String = "SPRING TIDE: LOW (0.0m)"
 var dunwich_hud_status: String = "IBN-GHAZI: UNSEEN · ALTAR 0/3"
 var stregoicavar_midnight_timer: float = 90.0
@@ -3050,6 +3068,8 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 		eff_amount *= 0.90
 	if depth_cover_active:
 		eff_amount *= 0.65
+	if equipped_outfit == "carpathian_cloak":
+		eff_amount *= 0.90
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):

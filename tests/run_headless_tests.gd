@@ -3309,6 +3309,24 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main._process(0.1)
 	_assert(GameState.shoggoth_stun >= 2.0, "Stregoicavar [Ch. VIII]: Lit Watch-Fire Beacon repels approaching mountain threats")
 
+	# 10. Item 5: 1931 Professor Wardrobe & Grand Archival Epilogue
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.interactions._on_equip_outfit("carpathian_cloak")
+	GameState.depth_cover_active = false
+	GameState.stealth_evades = 0
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "none"
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	_assert(GameState.equipped_outfit == "carpathian_cloak" and is_equal_approx(GameState.echo, 9.0), "1931 Wardrobe equips Carpathian Mountaineer Cloak (-10% movement echo)")
+	var ep_unlocked := GameState.is_grand_epilogue_unlocked()
+	main.interactions._on_trigger_grand_epilogue()
+	var arch_ep := GameState.load_archive()
+	_assert(ep_unlocked and GameState.ended and (arch_ep["endings"] as Array).has("dean_of_northwing"), "Grand Archival Epilogue unlocks after clearing the Weird Tales Triumvirate and archives dean_of_northwing")
+	GameState.equipped_outfit = "auto"
+
 
 
 

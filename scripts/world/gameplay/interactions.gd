@@ -906,17 +906,57 @@ func _open_study_desk() -> void:
 		mail_line = "IN TRANSIT (%d): Outgoing inquiries are on the road; pass time by the hearth or desk to await replies." % pending.size()
 	var body := "Your oak desk is stacked with Miskatonic stationery, a wax seal, and your Autumn Term casebook.\n\n%s\n\n%s" % [mail_line, GameState.get_campus_prep_summary()]
 	var corr_lbl := "✉ Write Letters & Check Mail (%d READY)" % ready.size() if not ready.is_empty() else "✉ Write Letters & Request Records (%d in transit)" % pending.size()
+	var outfit_name := String(GameState.OUTFIT_CATALOG.get(GameState.equipped_outfit, {}).get("name", "Season Default"))
+	var desk_choices: Array = [
+		{"label": corr_lbl, "action": _open_correspondence_tray},
+		{"label": "★ Pack Field Kit Specializations (%d / 2 selected)" % spec_n, "action": _open_field_specializations},
+		{"label": "Professor's Wardrobe — Attire: %s" % outfit_name, "action": _open_professor_wardrobe},
+		{"label": "Pass Time — Advance to Next Period", "action": func(): _pass_campus_time(1)},
+		{"label": "Departures & Expedition Casebook", "action": func(): _open_autumn_casebook("HISTORY OFFICE · EXPEDITION DEPARTURES", "Choose a lead to pursue, or keep preparing on Miskatonic Campus.")},
+	]
+	if GameState.is_grand_epilogue_unlocked():
+		desk_choices.append({"label": "✦ Grand Archival Epilogue — The Unspoken Syllabus", "action": _on_trigger_grand_epilogue})
+	desk_choices.append({"label": "Leave Desk", "subtle": true, "action": modals.dialog.close_log})
 	modals.dialog.open_log(
 		"HISTORY OFFICE · STUDY OAK DESK",
 		body,
 		GameState.get_campus_date_label(),
-		[
-			{"label": corr_lbl, "action": _open_correspondence_tray},
-			{"label": "★ Pack Field Kit Specializations (%d / 2 selected)" % spec_n, "action": _open_field_specializations},
-			{"label": "Pass Time — Advance to Next Period", "action": func(): _pass_campus_time(1)},
-			{"label": "Departures & Expedition Casebook", "action": func(): _open_autumn_casebook("HISTORY OFFICE · EXPEDITION DEPARTURES", "Choose a lead to pursue, or keep preparing on Miskatonic Campus.")},
-			{"label": "Leave Desk", "subtle": true, "action": modals.dialog.close_log},
-		]
+		desk_choices
+	)
+
+
+func _open_professor_wardrobe() -> void:
+	var w_choices: Array = []
+	for oid in ["auto", "tweed_professor", "antarctic_parka", "innsmouth_oilskin", "carpathian_cloak"]:
+		var meta: Dictionary = GameState.OUTFIT_CATALOG[oid]
+		var tag := " [WORN]" if GameState.equipped_outfit == oid else ""
+		w_choices.append({
+			"label": "%s%s — %s" % [meta["name"], tag, meta["desc"]],
+			"action": _on_equip_outfit.bind(oid),
+		})
+	w_choices.append({"label": "Back to Study Desk", "subtle": true, "action": _open_study_desk})
+	modals.dialog.open_log(
+		"NORTHWING STUDY · 1931 WARDROBE",
+		"Choose your 1931 academic or expedition attire. Your coat carries across both Miskatonic Campus and field expeditions.",
+		"Professor's Wardrobe",
+		w_choices
+	)
+
+
+func _on_equip_outfit(outfit_id: String) -> void:
+	GameState.equipped_outfit = outfit_id
+	AudioEngine.play_sfx("pickup")
+	actors.sync_player_costume()
+	GameState.toast_requested.emit("WARDROBE: %s" % String(GameState.OUTFIT_CATALOG.get(outfit_id, {}).get("name", outfit_id)), 2.6)
+	_open_professor_wardrobe()
+
+
+func _on_trigger_grand_epilogue() -> void:
+	modals.dialog.close_log()
+	GameState.trigger_ending(
+		"dean_of_northwing",
+		"DEAN OF THE NORTHWING · THE UNSPOKEN SYLLABUS",
+		"Autumn rain taps softly against the Northwing leaded glass as you close the brass clasps on the Miskatonic Expedition Atlas. From Lake's Camp and Devil's Reef to Sentinel Hill, Hyperborean Commoriom, and the Black Stone of Stregoicavar, the Unspoken Syllabus is sealed in the Orne Library vault—ready for the next scholar brave enough to read between the lines."
 	)
 
 
