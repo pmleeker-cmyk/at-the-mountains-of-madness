@@ -44,6 +44,15 @@ Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study,
 
 ---
 
+## 1931 Miskatonic Field Manual
+
+- **Survival Vitals:** Balance **Body Heat** (Antarctic/Commoriom sub-zero cold vs. temperate New England autumn chill), **Mental Sanity** (driving 4-tier Insight perception & dynamic Shepard-Tone dread without ever sabotaging your controls), **Headlamp Battery** (with a dim ambient emergency filament halo at `0%` charge so ledges stay readable), and **Flares** (capped at `5` Crimson / `4` Thermite Flares).
+- **2.5D Depth-Lane Stealth:** On expedition floors, press `I`/`K`, `Shift + W`/`S`, or Gamepad Left Stick `↑`/`↓` to step into foreground cover silhouettes or background shadow lanes (`-35%` movement echo; crouching deep in cover with headlamp off grants full stealth). Elevated catwalks automatically recenter to `Z = 0.0` for crisp platforming.
+- **Pickman's Lens (15 Plates):** Press `V` (or `R3`) to fire a blinding magnesium flash cone and expose 15 archival silver-gelatin plates across Chapters I–VIII.
+- **Dual-Curio Synergies & 1931 Wardrobe:** Pair any two unlocked curios in the Study Vitrine for named synergies (multiplicatively balanced so survival tension stays intact), and switch between 5 period coats at the Study Desk before departing via the **Red-String Investigation Corkboard** (`Tab`).
+
+---
+
 ## Project Layout
 
 ```text

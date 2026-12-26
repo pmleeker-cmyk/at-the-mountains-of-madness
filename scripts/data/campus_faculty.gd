@@ -62,6 +62,8 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 				lines.append("\"Funny thing about those pulp stories on the table—the fellow in Auburn writes of Hyperborea and Eibon as though he'd read Armitage's locked cage.\"")
 			if cleared_endings.has("innsmouth_escape") or cleared_endings.has("innsmouth_bargain"):
 				lines.append("\"Set that box down and close the window shutters immediately. That pale gold tiara from Devil's Reef was cast in no New England mint—keep Pickman's lens covered with your handkerchief lest the silhouettes linger on your retina.\"")
+			if cleared_endings.has("hyperborea_threshold") or cleared_endings.has("hyperborea_sleeper"):
+				lines.append("\"Armitage showed me your Commoriom rubbings—every glyph matches the Eibon fragments Gaspard du Nord translated into Norman-French from the Hyperborean original. The polar ice is keeping older secrets than Lake ever dreamed.\"")
 			if cleared_endings.has("black_stone_shattered") or cleared_endings.has("black_stone_vision"):
 				lines.append("\"You have corroborated Friedrich von Junzt where fifty scholars claimed he was raving in his Dusseldorf garret. The Black Stone of Stregoicavar belongs to an elder world whose survivors still creep through the high shadows.\"")
 			return {

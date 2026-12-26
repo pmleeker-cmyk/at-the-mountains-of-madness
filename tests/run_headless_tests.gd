@@ -3930,6 +3930,19 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	var deb_ok := String(d_arm["body"]).contains("fourteenth quire") and String(d_wil["body"]).contains("Friedrich von Junzt") and String(d_pab["body"]).contains("mercurial barometer")
 	_assert(disp_ok and cw_ok and deb_ok, "1931 Narrative Pack wires all 15 Arkham Advertiser dispatches, 12 Ch. V-VIII catwalk notes, and 6 faculty debriefs")
 
+	# 21. Pre-Release Polish: Master -1.0 dB Limiter, Ch. VI-VIII Procedural Audio Cues & Wilmarth Gaspard du Nord
+	var master_lim: AudioEffectLimiter = AudioServer.get_bus_effect(0, 0) as AudioEffectLimiter
+	var prev_mut2 := GameState.muted
+	GameState.muted = false
+	AudioEngine._exp_ambient_timer = 0.05
+	var comm_cue := AudioEngine.tick_expedition_ambience(0.2, 7, 80.0)
+	AudioEngine._strego_drum_timer = 0.05
+	var drum_cue := AudioEngine.tick_expedition_ambience(0.2, 8, 80.0, 0.0, 99.0, 15.0)
+	var drum_fast_interval := AudioEngine._strego_drum_timer
+	GameState.muted = prev_mut2
+	var d_wil_comm := CampusFaculty.get_dialogue("wilmarth", 1, {}, {}, {}, ["hyperborea_threshold"])
+	_assert(master_lim != null and is_equal_approx(master_lim.ceiling_db, -1.0) and AudioEngine._sfx_streams.has("ibn_ghazi_shimmer") and comm_cue == "commoriom_resonance" and drum_cue == "stregoicavar_drum" and drum_fast_interval < 0.55 and String(d_wil_comm["body"]).contains("Gaspard du Nord"), "Master bus enforces -1.0 dB FS limiter, Ch. VI-VIII audio cues & 72-144 BPM drum ramp work, and Wilmarth cites Gaspard du Nord")
+
 
 
 
