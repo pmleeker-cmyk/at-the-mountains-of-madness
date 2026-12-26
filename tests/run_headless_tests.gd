@@ -3559,6 +3559,22 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 	_assert(departed and GameState.chapter == 6 and not GameState.journal_open, "Clicking a Red-String Corkboard pin departs directly to the chosen expedition (Dunwich Ch. VI)")
 
+	# 13. Polish Track 3: Chapter V-VIII Photographic Plates & Arkham Advertiser Ending Front Page
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.flashbulbs = 3
+	GameState.camera_cd = 0.0
+	GameState.shoggoth_x = 2.0
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "black_stone_altar":
+			GameState.player_x = float(h["x"]) - 2.0
+			GameState.player_dir = 1
+			break
+	var snap_res := main.tools.trigger_camera_flash()
+	GameState.trigger_ending("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Monolith split.")
+	_assert(String(snap_res.get("plate_id", "")) == "plate_black_stone" and GameState.PLATES_TOTAL == 15 and main.modals.ending._end_eyebrow.text.contains("THE ARKHAM ADVERTISER") and main.modals.ending._end_stamp.text.contains("MONOLITH SHATTERED"), "Pickman's Lens exposes Ch. V-VIII plates (plate_black_stone) and renders Arkham Advertiser front-page ending dispatch")
+
 
 
 
