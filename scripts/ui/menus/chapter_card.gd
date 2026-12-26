@@ -66,7 +66,7 @@ func show_chapter_card() -> void:
 		_chap_eyebrow.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 		_chap_title.text = "MISKATONIC UNIVERSITY"
 		_chap_title.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
-		_chap_sub.text = "Autumn Term · Explore History Hall, Special Collections, Orne Library, and the Campus Gate."
+		_chap_sub.text = "Autumn Term · History Hall, Special Collections, Orne Library, Faculty Club, Science Annex, and Pier 4."
 		_chap_sub.add_theme_color_override("font_color", Color(0.90, 0.85, 0.76, 0.90))
 		if _chap_triptych:
 			_chap_triptych.set_story("chapter_4")

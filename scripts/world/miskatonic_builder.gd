@@ -235,6 +235,82 @@ static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) 
 			gl.position = Vector3(0.0, 3.15, 0.6)
 			gate.add_child(gl)
 			parent.add_child(gate)
+		elif hk == "campus_faculty_hearth":
+			var hearth := Node3D.new()
+			hearth.name = "Prop_FacultyHearth"
+			hearth.position = Vector3(hx, hy, -1.85)
+			var m_brick := _make_mat(Color(0.28, 0.14, 0.11), 0.90, 0.05)
+			var m_mantel := _make_mat(Color(0.18, 0.11, 0.07), 0.78, 0.08)
+			var m_ember := _make_mat(Color(0.96, 0.48, 0.16), 0.25, 0.0, Color(0.98, 0.56, 0.18), 2.8)
+			_box(hearth, Vector3(2.10, 2.25, 0.65), Vector3(0.0, 1.12, 0.0), m_brick)
+			_box(hearth, Vector3(2.26, 0.16, 0.74), Vector3(0.0, 2.28, 0.04), m_mantel)
+			_box(hearth, Vector3(1.12, 0.78, 0.24), Vector3(0.0, 0.45, 0.24), m_ember)
+			var hl := OmniLight3D.new()
+			hl.light_color = Color(0.98, 0.62, 0.28)
+			hl.light_energy = 1.9
+			hl.omni_range = 6.2
+			hl.position = Vector3(0.0, 0.95, 0.65)
+			hearth.add_child(hl)
+			parent.add_child(hearth)
+		elif hk == "campus_noticeboard":
+			var board := Node3D.new()
+			board.name = "Prop_CampusNoticeboard"
+			board.position = Vector3(hx, hy, -1.82)
+			var m_wood := _make_mat(Color(0.20, 0.12, 0.07), 0.80, 0.08)
+			var m_cork := _make_mat(Color(0.42, 0.30, 0.18), 0.92, 0.0)
+			var m_paper := _make_mat(Color(0.90, 0.86, 0.76), 0.88, 0.0, Color(0.86, 0.78, 0.62), 0.55)
+			_box(board, Vector3(1.85, 1.32, 0.16), Vector3(0.0, 1.55, 0.0), m_wood)
+			_box(board, Vector3(1.66, 1.12, 0.18), Vector3(0.0, 1.55, 0.02), m_cork)
+			for px in [-0.48, 0.02, 0.48]:
+				_box(board, Vector3(0.36, 0.46, 0.04), Vector3(px, 1.58, 0.12), m_paper)
+			parent.add_child(board)
+		elif hk == "campus_lead_gilman":
+			var chalk := Node3D.new()
+			chalk.name = "Prop_GilmanChalkboard"
+			chalk.position = Vector3(hx, hy, -1.82)
+			var m_slate := _make_mat(Color(0.08, 0.11, 0.12), 0.90, 0.04)
+			var m_frame := _make_mat(Color(0.22, 0.14, 0.08), 0.78, 0.08)
+			var m_chalk := _make_mat(Color(0.76, 0.56, 0.98), 0.30, 0.0, Color(0.72, 0.46, 0.98), 1.65)
+			_box(chalk, Vector3(2.10, 1.40, 0.14), Vector3(0.0, 1.50, 0.0), m_frame)
+			_box(chalk, Vector3(1.92, 1.22, 0.16), Vector3(0.0, 1.50, 0.02), m_slate)
+			_box(chalk, Vector3(0.68, 0.06, 0.04), Vector3(-0.22, 1.62, 0.11), m_chalk, Vector3(0.0, 0.0, 37.0))
+			_box(chalk, Vector3(0.68, 0.06, 0.04), Vector3(0.26, 1.42, 0.11), m_chalk, Vector3(0.0, 0.0, -37.0))
+			parent.add_child(chalk)
+		elif hk == "campus_darkroom":
+			var dark := Node3D.new()
+			dark.name = "Prop_DarkroomLoft"
+			dark.position = Vector3(hx, hy, -1.72)
+			var m_wood := _make_mat(Color(0.16, 0.10, 0.07), 0.82, 0.08)
+			var m_tray := _make_mat(Color(0.62, 0.68, 0.72), 0.32, 0.65)
+			var m_safe := _make_mat(Color(0.88, 0.28, 0.16), 0.25, 0.0, Color(0.95, 0.32, 0.16), 2.2)
+			_box(dark, Vector3(1.65, 0.88, 0.62), Vector3(0.0, 0.44, 0.0), m_wood)
+			_box(dark, Vector3(0.48, 0.10, 0.36), Vector3(-0.35, 0.94, 0.04), m_tray)
+			_box(dark, Vector3(0.48, 0.10, 0.36), Vector3(0.32, 0.94, 0.04), m_tray)
+			_box(dark, Vector3(0.26, 0.26, 0.22), Vector3(0.0, 1.85, -0.05), m_safe)
+			var sl := OmniLight3D.new()
+			sl.light_color = Color(0.92, 0.36, 0.20)
+			sl.light_energy = 1.2
+			sl.omni_range = 4.2
+			sl.position = Vector3(0.0, 1.75, 0.35)
+			dark.add_child(sl)
+			parent.add_child(dark)
+		elif hk == "campus_wharf_arkham":
+			var wharf := Node3D.new()
+			wharf.name = "Prop_SSArkhamWharf"
+			wharf.position = Vector3(hx, hy, -1.85)
+			var m_hull := _make_mat(Color(0.09, 0.10, 0.12), 0.72, 0.25)
+			var m_timber := _make_mat(Color(0.24, 0.16, 0.10), 0.86, 0.06)
+			var m_lantern := _make_mat(Color(0.62, 0.92, 0.95), 0.20, 0.12, Color(0.56, 0.90, 0.95), 2.3)
+			_box(wharf, Vector3(3.40, 2.60, 0.75), Vector3(0.4, 1.30, -0.35), m_hull)
+			_box(wharf, Vector3(0.32, 1.15, 0.32), Vector3(-1.10, 0.58, 0.15), m_timber)
+			_box(wharf, Vector3(0.26, 0.34, 0.26), Vector3(-1.10, 1.32, 0.15), m_lantern)
+			var wl := OmniLight3D.new()
+			wl.light_color = Color(0.61, 0.90, 0.93)
+			wl.light_energy = 1.65
+			wl.omni_range = 5.8
+			wl.position = Vector3(-1.10, 1.45, 0.55)
+			wharf.add_child(wl)
+			parent.add_child(wharf)
 
 	# 2. Shining Trapezohedron Iron Crate (behind walking lane, crimson-striated crystal inside)
 	for tr in GameState.trapezohedrons:

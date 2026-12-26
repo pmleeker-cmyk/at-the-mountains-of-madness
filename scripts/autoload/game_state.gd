@@ -220,8 +220,9 @@ const RUN_SAVE_FIELDS := {
 	"radio_used": {"fixed_keys": true},
 	"sonar_bonus_sec": {"min": 0.0},
 	"upper_caches_marked": {},
-	# Apparatus puzzles
+	# Apparatus puzzles & Miskatonic campus preparations
 	"puzzle_locks": {},
+	"campus_preps": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -436,6 +437,7 @@ var has_specimen_notes: bool = false
 var murals_decoded: Dictionary = {}
 var crates_looted: Dictionary = {}
 var puzzle_locks: Dictionary = {} # apparatus puzzles solved this run, by hotspot id
+var campus_preps: Dictionary = {} # preparations gathered on Miskatonic Campus before departing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
 var seams_revealed: bool = false # sextant: hidden caches shown on the surveyor strip
@@ -1562,6 +1564,41 @@ func get_chapter_location_label(ch: int = -1) -> String:
 			return "Miskatonic"
 
 
+const CAMPUS_PREP_LABELS: Dictionary = {
+	"armitage_folio": "Armitage's Folio (+12 Insight)",
+	"wilmarth_notes": "Wilmarth's Letters (Upper Caches Marked)",
+	"faculty_kit": "Faculty Hearth Kit (+1 Flask, +1 Flare)",
+	"gilman_battery": "Gilman's Coils (+15% Headlamp)",
+	"darkroom_flash": "Darkroom Plates (+2 Flashbulbs)",
+}
+
+
+func get_campus_prep_summary() -> String:
+	var items: Array[String] = []
+	for k in ["armitage_folio", "wilmarth_notes", "faculty_kit", "gilman_battery", "darkroom_flash"]:
+		if bool(campus_preps.get(k, false)):
+			items.append("✓ " + String(CAMPUS_PREP_LABELS[k]))
+	if equipped_curio != "none" and MiskatonicCurios.CATALOG.has(equipped_curio):
+		items.append("✓ Curio: " + String(MiskatonicCurios.CATALOG[equipped_curio]["name"]))
+	if items.is_empty():
+		return "No campus preparations gathered yet (visit Orne Library, Faculty Club, Science Annex, or Special Collections)."
+	return "PREPARATIONS READY (%d):\n" % items.size() + "   ·   ".join(items)
+
+
+func apply_campus_preps() -> void:
+	if bool(campus_preps.get("armitage_folio", false)):
+		insight = minf(100.0, insight + 12.0)
+	if bool(campus_preps.get("wilmarth_notes", false)):
+		upper_caches_marked = true
+	if bool(campus_preps.get("faculty_kit", false)):
+		flasks = mini(4, flasks + 1)
+		flares = mini(5, flares + 1)
+	if bool(campus_preps.get("gilman_battery", false)):
+		battery = minf(100.0, battery + 15.0)
+	if bool(campus_preps.get("darkroom_flash", false)):
+		flashbulbs = mini(8, flashbulbs + 2)
+
+
 func enter_miskatonic_campus() -> void:
 	chapter = 0
 	escape_active = false
@@ -1616,14 +1653,32 @@ func enter_miskatonic_campus() -> void:
 			"x0": ZONE_LEN * 3.0,
 			"x1": ZONE_LEN * 4.0,
 			"indoor": true,
-			"label": "MISKATONIC QUAD & CAMPUS GATE",
-			"archetype": {"key": "campus_quad", "name": "CAMPUS GATE", "tint": Color(0.18, 0.22, 0.24), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Wrought-iron gates open onto Arkham's autumn streets and the docks where the S.S. Arkham awaits."},
+			"label": "FACULTY CLUB & COMMON ROOM",
+			"archetype": {"key": "campus_faculty", "name": "FACULTY CLUB", "tint": Color(0.24, 0.17, 0.12), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Coal embers crackle in the Faculty Hearth beside pinned Arkham Gazette clippings and expedition supply packs."},
+		},
+		{
+			"index": 4,
+			"type": "miskatonic_physics",
+			"x0": ZONE_LEN * 4.0,
+			"x1": ZONE_LEN * 5.0,
+			"indoor": true,
+			"label": "SCIENCE ANNEX & DARKROOM",
+			"archetype": {"key": "campus_science", "name": "SCIENCE ANNEX", "tint": Color(0.18, 0.15, 0.25), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Walter Gilman's chalk equations cover the slate below the silver-gelatin darkroom loft."},
+		},
+		{
+			"index": 5,
+			"type": "miskatonic_folklore",
+			"x0": ZONE_LEN * 5.0,
+			"x1": ZONE_LEN * 6.0,
+			"indoor": true,
+			"label": "MISKATONIC RIVER DOCKS & GATE",
+			"archetype": {"key": "campus_quad", "name": "RIVER DOCKS", "tint": Color(0.16, 0.21, 0.24), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Wrought-iron campus gates open onto Pier 4, where the expedition brig S.S. Arkham awaits in the autumn fog."},
 		},
 	]
-	world_len = ZONE_LEN * 4.0
+	world_len = ZONE_LEN * 6.0
 	ruins_start_x = world_len + 10.0
 	stove_x = 4.2
-	gate_x = ZONE_LEN * 3.0 + 11.2
+	gate_x = ZONE_LEN * 5.0 + 5.4
 
 	alcoves.clear()
 	ice_walls.clear()
@@ -1633,7 +1688,9 @@ func enter_miskatonic_campus() -> void:
 	windbreaks.clear()
 	steam_vents.clear()
 	trapezohedrons.clear()
-	witch_portals.clear()
+	witch_portals = [
+		{"id": "witch_campus_annex", "x": ZONE_LEN * 4.0 + 2.4, "y_low": 0.0, "y_high": 2.35, "active": true},
+	]
 	fungal_patches.clear()
 	haunter_manifest = 0.0
 	bulkheads.clear()
@@ -1642,6 +1699,8 @@ func enter_miskatonic_campus() -> void:
 	platforms = [
 		{"id": "plat_campus_stair_2", "x0": ZONE_LEN * 2.0 + 1.6, "x1": ZONE_LEN * 2.0 + 4.0, "y": 1.22, "kind": "stair_step", "one_way": true},
 		{"id": "plat_campus_stacks_2", "x0": ZONE_LEN * 2.0 + 3.7, "x1": ZONE_LEN * 2.0 + 12.6, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_campus_stair_4", "x0": ZONE_LEN * 4.0 + 3.6, "x1": ZONE_LEN * 4.0 + 5.8, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_campus_darkroom_4", "x0": ZONE_LEN * 4.0 + 5.5, "x1": ZONE_LEN * 4.0 + 13.4, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
 	]
 	hotspots = [
 		{"id": "campus_casebook", "kind": "casebook_desk", "label": "History Desk · Autumn Term Casebook", "x": 4.2, "y": 0.0},
@@ -1650,7 +1709,14 @@ func enter_miskatonic_campus() -> void:
 		{"id": "campus_lead_blackout", "kind": "lead_arkham_blackout", "label": "Humming Antarctic Crate", "x": ZONE_LEN + 11.8, "y": 0.0},
 		{"id": "campus_lore_orne", "kind": "campus_lore_orne", "label": "Dr. Armitage's Restricted Folio", "x": ZONE_LEN * 2.0 + 6.2, "y": 0.0},
 		{"id": "campus_lore_wilmarth", "kind": "campus_lore_wilmarth", "label": "Prof. Wilmarth's Folklore Letters", "x": ZONE_LEN * 2.0 + 9.4, "y": 2.35},
-		{"id": "campus_gate", "kind": "campus_gate", "label": "Miskatonic Campus Gate · Depart", "x": gate_x, "y": 0.0},
+		{"id": "campus_faculty_hearth", "kind": "campus_faculty_hearth", "label": "Faculty Club Hearth · Dyer & Pabodie", "x": ZONE_LEN * 3.0 + 5.4, "y": 0.0},
+		{"id": "campus_noticeboard", "kind": "campus_noticeboard", "label": "Arkham Gazette & Faculty Noticeboard", "x": ZONE_LEN * 3.0 + 11.8, "y": 0.0},
+		{"id": "campus_witch_low", "kind": "witch_fold", "target_y": 2.35, "target_x": ZONE_LEN * 4.0 + 6.2, "label": "Step Into Gilman's 37° Chalk Fold (Up)", "x": ZONE_LEN * 4.0 + 2.4, "y": 0.0},
+		{"id": "campus_witch_high", "kind": "witch_fold", "target_y": 0.0, "target_x": ZONE_LEN * 4.0 + 2.4, "label": "Step Into 143° Chalk Fold (Down)", "x": ZONE_LEN * 4.0 + 6.2, "y": 2.35},
+		{"id": "campus_lead_gilman", "kind": "campus_lead_gilman", "label": "Walter Gilman's Chalkboard & Coils", "x": ZONE_LEN * 4.0 + 9.2, "y": 0.0},
+		{"id": "campus_darkroom", "kind": "campus_darkroom", "label": "Silver-Gelatin Darkroom Loft", "x": ZONE_LEN * 4.0 + 10.6, "y": 2.35},
+		{"id": "campus_gate", "kind": "campus_gate", "label": "Wrought-Iron Campus Gate · Casebook", "x": gate_x, "y": 0.0},
+		{"id": "campus_wharf_arkham", "kind": "campus_wharf_arkham", "label": "Pier 4 · S.S. Arkham Gangplank", "x": ZONE_LEN * 5.0 + 11.8, "y": 0.0},
 	]
 
 	player_x = 3.2
@@ -1692,7 +1758,7 @@ func enter_miskatonic_campus() -> void:
 		"log",
 		"AUTUMN TERM · MISKATONIC UNIVERSITY",
 		"History Dept.",
-		"As a junior Professor of History at Miskatonic University, you have been asked to review two urgent campus leads: Prof. Lake's wireless telegram from the Antarctic plateau, and a humming basalt specimen crate delivered to Special Collections."
+		"As a junior Professor of History at Miskatonic University, you have been asked to review urgent campus leads across History Hall, Special Collections, Orne Library, the Faculty Club, the Science Annex, and Pier 4 before boarding the S.S. Arkham."
 	)
 	chapter_entered.emit(0)
 	state_changed.emit()
@@ -1882,6 +1948,7 @@ func enter_miskatonic_university() -> void:
 	started = true
 	ended = false
 	apply_equipped_curio()
+	apply_campus_preps()
 
 	add_journal_note(
 		"chapter_4_miskatonic",
