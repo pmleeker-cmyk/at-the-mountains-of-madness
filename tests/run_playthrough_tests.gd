@@ -98,7 +98,7 @@ func _step() -> void:
 		GameState.heat = 100.0
 	if _pin_sanity:
 		GameState.sanity = 100.0
-	main._process(DT)
+	main.step_simulation(DT)
 	_frames += 1
 
 
@@ -343,6 +343,7 @@ func _run_all() -> void:
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
 	main.set_process(false) # the suite advances the game itself, one fixed step at a time
+	main.set_physics_process(false)
 	await get_tree().process_frame
 
 	for seed_code in ["81S-777", "84S-412"]:

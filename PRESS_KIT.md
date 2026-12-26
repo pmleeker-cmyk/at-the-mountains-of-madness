@@ -42,7 +42,7 @@
 
 ---
 
-## Storefront Capsule Assets (`docs/storefront/`)
+## Storefront Capsule Assets
 
 All five capsules are Blender renders staged from the game's own `.glb` models (Prof. Dyer, the Study desk, bookcase and globe, the Innsmouth gambrel house, the Dunwich standing stones, the Lake's Camp mountain range) plus a few shot-only props modelled in the same script, with the game's flat ink-outline chiaroscuro look. No AI-generated imagery is used in them.
 
