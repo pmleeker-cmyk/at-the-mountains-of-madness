@@ -99,7 +99,7 @@ func interact(h: Dictionary) -> void:
 			GameState.save_run("History Office Desk")
 			AudioEngine.play_sfx("paper")
 			GameState.float_text_requested.emit(float(h["x"]), 2.1, "CASEBOOK SAVED", Color(0.86, 0.75, 0.54))
-			_open_autumn_casebook("HISTORY OFFICE · AUTUMN TERM CASEBOOK", "Your oak desk is stacked with Arkham correspondence, a fresh wireless relay from Ross Island, and a Special Collections accession slip stamped URGENT.\n\nChoose a lead to pursue, or keep walking Miskatonic Campus.")
+			_open_study_desk()
 		"lead_antarctica":
 			AudioEngine.play_sfx("paper")
 			AudioEngine.play_sfx("radio_tune", -9.0)
@@ -107,9 +107,10 @@ func interact(h: Dictionary) -> void:
 			modals.dialog.open_log(
 				"PROF. LAKE'S ANTARCTIC TELEGRAM",
 				"\"FOUND FOURTEEN BARREL-SHAPED SPECIMENS IN SUB-GLACIAL LIMESTONE — FIVE-POINTED SYMMETRY — SURGICAL DISSECTION IN PROGRESS — WIND RISING — SEND RELIEF PARTY AT ONCE. — LAKE\"\n\nThe wireless fell silent four hours ago. The university's brig S.S. Arkham is steaming at the wharf.",
-				"Antarctic Relief Lead",
+				"Antarctic Relief Lead · " + GameState.get_campus_date_label(),
 				[
 					{"label": "Board S.S. Arkham for Ross Island (Begin Antarctica Expedition)", "action": _on_depart_antarctica},
+					{"label": "Tune Study Cathedral Shortwave (1931 Broadcasts)", "action": _open_study_shortwave},
 					{"label": "Return to Campus", "subtle": true, "action": modals.dialog.close_log},
 				]
 			)
@@ -180,8 +181,12 @@ func interact(h: Dictionary) -> void:
 			modals.dialog.open_log(
 				"STUDY FIREPLACE · DYER & PABODIE'S PACK",
 				"Warmth radiates from the brick hearth beside the canvas pack Prof. Dyer and Frank Pabodie dropped off this morning:\n\n\"Lake's party knew the ice better than anyone, yet their wireless went dead mid-sentence. Take our spare kerosene flask and flare—you'll need both once the katabatic gale rises.\"\n\n[PREPARATION READY: +1 Kerosene Flask & +1 Flare on departure]",
-				"Field Provisions Packed",
-				[]
+				"Field Provisions · " + GameState.get_campus_date_label(),
+				[
+					{"label": "Sit by the Fire & Pass Time (+1 Period)", "action": func(): _pass_campus_time(1)},
+					{"label": "Retire Until Next Morning (Wait for Mail)", "action": func(): _pass_campus_time(3 - GameState.campus_period)},
+					{"label": "Step Back", "subtle": true, "action": modals.dialog.close_log},
+				]
 			)
 		"campus_noticeboard":
 			AudioEngine.play_sfx("paper")
@@ -374,8 +379,12 @@ func interact(h: Dictionary) -> void:
 			modals.dialog.open_log(
 				"FACULTY LOUNGE · STONE HEARTH",
 				"You hold your hands to the fire. Above the mantel the university arms catch the light, and along the shelf stand the rowing cup, a carriage clock ten minutes slow, and a photograph of the 1929 Pabodie drill trials on the athletic field.\n\nIt is hard, in this room, to believe in a place where nothing burns.",
-				"A Moment's Warmth",
-				[]
+				"A Moment's Warmth · " + GameState.get_campus_date_label(),
+				[
+					{"label": "Rest by the Hearth (+1 Period)", "action": func(): _pass_campus_time(1)},
+					{"label": "Retire Until Next Morning (Wait for Mail)", "action": func(): _pass_campus_time(3 - GameState.campus_period)},
+					{"label": "Step Back", "subtle": true, "action": modals.dialog.close_log},
+				]
 			)
 		"campus_chess_nook":
 			AudioEngine.play_sfx("paper")
@@ -731,11 +740,189 @@ func _open_autumn_casebook(title: String, body: String) -> void:
 	modals.dialog.open_log(
 		title,
 		full_body,
-		"Autumn Term · October 1931",
+		"Autumn Term · " + GameState.get_campus_date_label(),
 		[
 			{"label": "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I)", "action": _on_depart_antarctica},
 			{"label": "Investigate the Humming Crate — Arkham Blackout (Ch. IV)", "danger": true, "action": _on_depart_arkham_blackout},
 			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
+		]
+	)
+
+
+func _open_study_desk() -> void:
+	var ready := GameState.get_ready_letters()
+	var pending := GameState.get_pending_letters()
+	var spec_n := GameState.campus_specs.size()
+	var mail_line := "Your brass mail tray is quiet."
+	if not ready.is_empty():
+		mail_line = "MAIL WAITING (%d): Sealed replies rest in your brass tray!" % ready.size()
+	elif not pending.is_empty():
+		mail_line = "IN TRANSIT (%d): Outgoing inquiries are on the road; pass time by the hearth or desk to await replies." % pending.size()
+	var body := "Your oak desk is stacked with Miskatonic stationery, a wax seal, and your Autumn Term casebook.\n\n%s\n\n%s" % [mail_line, GameState.get_campus_prep_summary()]
+	var corr_lbl := "✉ Write Letters & Check Mail (%d READY)" % ready.size() if not ready.is_empty() else "✉ Write Letters & Request Records (%d in transit)" % pending.size()
+	modals.dialog.open_log(
+		"HISTORY OFFICE · STUDY OAK DESK",
+		body,
+		GameState.get_campus_date_label(),
+		[
+			{"label": corr_lbl, "action": _open_correspondence_tray},
+			{"label": "★ Pack Field Kit Specializations (%d / 2 selected)" % spec_n, "action": _open_field_specializations},
+			{"label": "Pass Time — Advance to Next Period", "action": func(): _pass_campus_time(1)},
+			{"label": "Departures & Expedition Casebook", "action": func(): _open_autumn_casebook("HISTORY OFFICE · EXPEDITION DEPARTURES", "Choose a lead to pursue, or keep preparing on Miskatonic Campus.")},
+			{"label": "Leave Desk", "subtle": true, "action": modals.dialog.close_log},
+		]
+	)
+
+
+func _open_correspondence_tray() -> void:
+	var ready := GameState.get_ready_letters()
+	var choices: Array = []
+	for lid in ready:
+		var info: Dictionary = CampusCorrespondence.LETTERS[lid]
+		var captured_id: String = lid
+		choices.append({
+			"label": "OPEN REPLY · %s" % String(info["short"]),
+			"action": func(): _read_letter_reply(captured_id),
+		})
+	for lid in CampusCorrespondence.LETTER_ORDER:
+		if not GameState.letters_sent.has(lid):
+			var info: Dictionary = CampusCorrespondence.LETTERS[lid]
+			var captured_id: String = lid
+			var d_str := "1 day" if int(info["transit_days"]) == 1 else "%d days" % int(info["transit_days"])
+			choices.append({
+				"label": "Write · %s (%s)" % [String(info["short"]), d_str],
+				"action": func(): _post_campus_letter(captured_id),
+			})
+	choices.append({"label": "Back to Study Desk", "subtle": true, "action": _open_study_desk})
+
+	var lines: Array[String] = []
+	if not ready.is_empty():
+		lines.append("ARRIVED REPLIES (%d): Open below to file records and claim preparations." % ready.size())
+	var pending := GameState.get_pending_letters()
+	if not pending.is_empty():
+		var p_names: Array[String] = []
+		for pid in pending:
+			var arr := CampusCorrespondence.START_OCT_DAY + int(GameState.letters_sent[pid])
+			p_names.append("%s (Oct %d)" % [String(CampusCorrespondence.LETTERS[pid]["short"]), arr])
+		lines.append("IN TRANSIT: " + " · ".join(p_names))
+	if lines.is_empty():
+		lines.append("Draft formal Miskatonic University inquiries requesting restricted folios, town surveys, and colleague transcripts. Posting a letter advances the day by one period.")
+	modals.dialog.open_log(
+		"STUDY CORRESPONDENCE & RECORD REQUESTS",
+		"\n\n".join(lines),
+		GameState.get_campus_date_label(),
+		choices
+	)
+
+
+func _post_campus_letter(letter_id: String) -> void:
+	if not GameState.send_campus_letter(letter_id):
+		return
+	var info: Dictionary = CampusCorrespondence.LETTERS[letter_id]
+	var arr_day := CampusCorrespondence.START_OCT_DAY + int(GameState.letters_sent[letter_id])
+	AudioEngine.play_sfx("paper")
+	GameState.save_run("History Office Desk")
+	GameState.toast_requested.emit("Letter posted to %s · Expected Oct %d" % [String(info["recipient"]), arr_day], 3.4)
+	modals.dialog.open_log(
+		"LETTER POSTED · %s" % String(info["short"]).to_upper(),
+		"You seal the Miskatonic letterhead in red wax and place it in the outgoing Northwing post:\n\n%s\n\nExpected reply: October %d, 1931." % [String(info["request_blurb"]), arr_day],
+		GameState.get_campus_date_label(),
+		[
+			{"label": "Back to Correspondence Tray", "action": _open_correspondence_tray},
+			{"label": "Return to Study", "subtle": true, "action": modals.dialog.close_log},
+		]
+	)
+
+
+func _read_letter_reply(letter_id: String) -> void:
+	var info: Dictionary = CampusCorrespondence.LETTERS[letter_id]
+	var fresh := GameState.claim_campus_letter(letter_id)
+	AudioEngine.play_sfx("paper")
+	if fresh:
+		GameState.save_run("History Office Desk")
+		GameState.float_text_requested.emit(GameState.player_x, 2.2, "RECORD FILED · " + String(info["boon_label"]).to_upper(), Color(0.61, 0.90, 0.93))
+	modals.dialog.open_log(
+		String(info["reply_title"]),
+		String(info["reply_body"]),
+		String(info["reply_tag"]) + " · " + GameState.get_campus_date_label(),
+		[
+			{"label": "Back to Correspondence Tray", "action": _open_correspondence_tray},
+			{"label": "Return to Study", "subtle": true, "action": modals.dialog.close_log},
+		]
+	)
+
+
+func _open_field_specializations() -> void:
+	var lines: Array[String] = ["Choose up to 2 Field Kit Specializations to pack before departing Miskatonic University:"]
+	var choices: Array = []
+	for sid in CampusCorrespondence.SPEC_ORDER:
+		var s: Dictionary = CampusCorrespondence.SPECIALIZATIONS[sid]
+		var on := bool(GameState.campus_specs.get(sid, false))
+		lines.append("%s %s — %s" % ["[PACKED]" if on else "[      ]", String(s["name"]), String(s["desc"])])
+		var captured_sid: String = sid
+		choices.append({
+			"label": ("%s %s" % ["✓ Unpack" if on else "+ Pack", String(s["name"])]),
+			"action": func(): _toggle_spec_choice(captured_sid),
+		})
+	choices.append({"label": "Back to Study Desk", "subtle": true, "action": _open_study_desk})
+	modals.dialog.open_log(
+		"FIELD KIT SPECIALIZATIONS (%d / 2)" % GameState.campus_specs.size(),
+		"\n\n".join(lines),
+		GameState.get_campus_date_label(),
+		choices
+	)
+
+
+func _toggle_spec_choice(spec_id: String) -> void:
+	var ok := GameState.toggle_campus_spec(spec_id)
+	if ok:
+		AudioEngine.play_sfx("latch", -4.0)
+		GameState.save_run("History Office Desk")
+	else:
+		AudioEngine.play_sfx("brass", -8.0)
+		GameState.toast_requested.emit("Field kit full (2/2) — unpack one specialization first.", 2.6)
+	_open_field_specializations()
+
+
+func _pass_campus_time(periods: int) -> void:
+	var arrived := GameState.advance_campus_time(periods)
+	AudioEngine.play_sfx("paper", -6.0)
+	GameState.save_run("Miskatonic Campus")
+	var msg := "Time passes — %s." % GameState.get_campus_date_label()
+	if not arrived.is_empty():
+		var names: Array[String] = []
+		for lid in arrived:
+			names.append(String(CampusCorrespondence.LETTERS[lid]["short"]))
+		msg += "\n\nNEW MAIL DELIVERED TO YOUR STUDY DESK:\n• " + "\n• ".join(names)
+		GameState.toast_requested.emit("New mail arrived at your Study Desk! (%d)" % arrived.size(), 3.6)
+	else:
+		var pending := GameState.get_pending_letters()
+		if not pending.is_empty():
+			msg += "\n\n%d outgoing inquiry still in transit." % pending.size()
+		else:
+			msg += "\n\nRain steadies against the Northwing glass."
+	modals.dialog.open_log(
+		"AUTUMN TERM · " + GameState.get_campus_date_label(),
+		msg,
+		"Miskatonic Campus",
+		[
+			{"label": "Check Correspondence at Study Desk", "action": _open_correspondence_tray} if (GameState.campus_room == "study" and not GameState.get_ready_letters().is_empty()) else {"label": "Continue", "action": modals.dialog.close_log},
+		]
+	)
+
+
+func _open_study_shortwave() -> void:
+	var stations := CampusCorrespondence.get_study_broadcasts(GameState.campus_day)
+	var body_lines: Array[String] = ["The cathedral vacuum-tube dial glows warm amber in the Study:"]
+	for st in stations:
+		body_lines.append("[%s · %s]\n%s" % [String(st["freq"]), String(st["station"]), String(st["body"])])
+	AudioEngine.play_sfx("radio_tune", -6.0)
+	modals.dialog.open_log(
+		"STUDY CATHEDRAL SHORTWAVE · 1931 BANDS",
+		"\n\n".join(body_lines),
+		GameState.get_campus_date_label(),
+		[
+			{"label": "Close Receiver", "subtle": true, "action": modals.dialog.close_log},
 		]
 	)
 

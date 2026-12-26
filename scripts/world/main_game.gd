@@ -140,6 +140,11 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 		GameState.is_daily_dispatch = false
 		GameState.campus_preps.clear()
 		GameState.campus_clues.clear()
+		GameState.campus_day = 0
+		GameState.campus_period = 0
+		GameState.letters_sent.clear()
+		GameState.letters_received.clear()
+		GameState.campus_specs.clear()
 		GameState.campus_gramophone_on = false
 		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	modals.title.hide_title()

@@ -231,6 +231,11 @@ const RUN_SAVE_FIELDS := {
 	"campus_clues": {},
 	"campus_room": {},
 	"visited_campus_rooms": {},
+	"campus_day": {"min": 0},
+	"campus_period": {"min": 0},
+	"letters_sent": {},
+	"letters_received": {},
+	"campus_specs": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -453,6 +458,11 @@ var campus_preps: Dictionary = {} # preparations gathered on Miskatonic Campus b
 var campus_clues: Dictionary = {} # leads followed on campus this term (call slip, cage key, telegram read, ...)
 var campus_room: String = "study" # which of the three Chapter 0 rooms the Professor is standing in
 var visited_campus_rooms: Dictionary = {} # campus rooms entered this term
+var campus_day: int = 0 # 0 = Oct 12, 1931; increments when time passes on campus
+var campus_period: int = 0 # 0 = MORNING, 1 = AFTERNOON, 2 = EVENING
+var letters_sent: Dictionary = {} # letter_id -> arrival campus_day (int)
+var letters_received: Dictionary = {} # letter_id -> true once opened/claimed
+var campus_specs: Dictionary = {} # up to 2 Field Kit Specializations selected before departure
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -1619,15 +1629,107 @@ const CAMPUS_ROOMS: Dictionary = {
 }
 
 
+func get_campus_date_label() -> String:
+	return CampusCorrespondence.format_campus_date(campus_day, campus_period)
+
+
+func get_ready_letters() -> Array[String]:
+	var ready: Array[String] = []
+	for lid in CampusCorrespondence.LETTER_ORDER:
+		if letters_sent.has(lid) and not bool(letters_received.get(lid, false)):
+			if int(letters_sent[lid]) <= campus_day:
+				ready.append(lid)
+	return ready
+
+
+func get_pending_letters() -> Array[String]:
+	var pending: Array[String] = []
+	for lid in CampusCorrespondence.LETTER_ORDER:
+		if letters_sent.has(lid) and not bool(letters_received.get(lid, false)):
+			if int(letters_sent[lid]) > campus_day:
+				pending.append(lid)
+	return pending
+
+
+func advance_campus_time(periods: int = 1) -> Array[String]:
+	var prev_ready := get_ready_letters()
+	var total := campus_period + maxi(1, periods)
+	campus_day += int(total / 3)
+	campus_period = total % 3
+	var now_ready := get_ready_letters()
+	var newly_arrived: Array[String] = []
+	for lid in now_ready:
+		if not prev_ready.has(lid):
+			newly_arrived.append(lid)
+	state_changed.emit()
+	return newly_arrived
+
+
+func send_campus_letter(letter_id: String) -> bool:
+	if not CampusCorrespondence.LETTERS.has(letter_id):
+		return false
+	if letters_sent.has(letter_id):
+		return false
+	var info: Dictionary = CampusCorrespondence.LETTERS[letter_id]
+	var transit: int = int(info.get("transit_days", 1))
+	letters_sent[letter_id] = campus_day + transit
+	advance_campus_time(1)
+	return true
+
+
+func claim_campus_letter(letter_id: String) -> bool:
+	if not CampusCorrespondence.LETTERS.has(letter_id):
+		return false
+	if not letters_sent.has(letter_id) or int(letters_sent[letter_id]) > campus_day:
+		return false
+	if bool(letters_received.get(letter_id, false)):
+		return false
+	letters_received[letter_id] = true
+	var info: Dictionary = CampusCorrespondence.LETTERS[letter_id]
+	add_journal_note(
+		"letter_" + letter_id,
+		"log",
+		String(info["reply_title"]),
+		String(info["reply_tag"]),
+		String(info["journal_summary"])
+	)
+	state_changed.emit()
+	return true
+
+
+func toggle_campus_spec(spec_id: String) -> bool:
+	if not CampusCorrespondence.SPECIALIZATIONS.has(spec_id):
+		return false
+	if bool(campus_specs.get(spec_id, false)):
+		campus_specs.erase(spec_id)
+		state_changed.emit()
+		return true
+	var active_count := 0
+	for k in CampusCorrespondence.SPEC_ORDER:
+		if bool(campus_specs.get(k, false)):
+			active_count += 1
+	if active_count >= 2:
+		return false
+	campus_specs[spec_id] = true
+	state_changed.emit()
+	return true
+
+
 func get_campus_prep_summary() -> String:
 	var items: Array[String] = []
 	for k in CAMPUS_PREP_ORDER:
 		if bool(campus_preps.get(k, false)):
 			items.append("✓ " + String(CAMPUS_PREP_LABELS[k]))
+	for lid in CampusCorrespondence.LETTER_ORDER:
+		if bool(letters_received.get(lid, false)):
+			items.append("✉ " + String(CampusCorrespondence.LETTERS[lid]["short"]))
+	for sid in CampusCorrespondence.SPEC_ORDER:
+		if bool(campus_specs.get(sid, false)):
+			items.append("★ " + String(CampusCorrespondence.SPECIALIZATIONS[sid]["name"]))
 	if equipped_curio != "none" and MiskatonicCurios.CATALOG.has(equipped_curio):
 		items.append("✓ Curio: " + String(MiskatonicCurios.CATALOG[equipped_curio]["name"]))
 	if items.is_empty():
-		return "No preparations packed yet (try the Study fireplace and pinboard, the Orne Library, and the Faculty Lounge)."
+		return "No preparations packed yet (try the Study desk, fireplace, pinboard, Orne Library, and Faculty Lounge)."
 	return "PREPARATIONS READY (%d):\n" % items.size() + "   ·   ".join(items)
 
 
@@ -1649,6 +1751,38 @@ func apply_campus_preps() -> void:
 		charges += 1
 	if bool(campus_preps.get("arkham_charter", false)):
 		thermite_flares = mini(4, thermite_flares + 1)
+	# Apply boons from received 1931 correspondence
+	if bool(letters_received.get("armitage_reagent", false)):
+		thermite_flares = mini(4, thermite_flares + 1)
+		insight = minf(100.0, insight + 8.0)
+	if bool(letters_received.get("wilmarth_cylinder", false)):
+		upper_caches_marked = true
+		insight = minf(100.0, insight + 6.0)
+	if bool(letters_received.get("pabodie_schematics", false)):
+		charges += 1
+		battery = minf(100.0, battery + 10.0)
+	if bool(letters_received.get("essex_innsmouth", false)):
+		insight = minf(100.0, insight + 8.0)
+	if bool(letters_received.get("uscg_devils_reef", false)):
+		sonar_bonus_sec = maxf(sonar_bonus_sec, 4.0)
+		flasks = mini(4, flasks + 1)
+	if bool(letters_received.get("dunwich_parish", false)):
+		flashbulbs = mini(8, flashbulbs + 2)
+		insight = minf(100.0, insight + 6.0)
+	# Apply selected Field Kit Specializations (up to 2)
+	if bool(campus_specs.get("cartographer", false)):
+		upper_caches_marked = true
+		sonar_bonus_sec += 3.0
+		insight = minf(100.0, insight + 10.0)
+	if bool(campus_specs.get("chemist", false)):
+		flares = mini(5, flares + 1)
+		thermite_flares = mini(4, thermite_flares + 1)
+	if bool(campus_specs.get("photographer", false)):
+		flashbulbs = mini(8, flashbulbs + 2)
+		battery = minf(100.0, battery + 10.0)
+	if bool(campus_specs.get("mountaineer", false)):
+		flasks = mini(4, flasks + 1)
+		charges += 1
 
 
 ## What the Professor is walking on at x in the current campus room: the wool runner ("rug"),
@@ -1835,6 +1969,27 @@ func get_campus_caseboard() -> Array[Dictionary]:
 		"steps": [
 			{"text": "Examine the crate", "done": has_campus_clue("crate_inspected")},
 		],
+	})
+	var corr_steps: Array = []
+	for lid in CampusCorrespondence.LETTER_ORDER:
+		var linfo: Dictionary = CampusCorrespondence.LETTERS[lid]
+		var txt := String(linfo["short"])
+		var is_done := bool(letters_received.get(lid, false))
+		if is_done:
+			txt += " — reply filed"
+		elif letters_sent.has(lid):
+			var arr_d := int(letters_sent[lid])
+			if arr_d <= campus_day:
+				txt += " — REPLY WAITING AT DESK"
+			else:
+				txt += " — posted (arrives Oct %d)" % (CampusCorrespondence.START_OCT_DAY + arr_d)
+		else:
+			txt += " — write at Study Desk"
+		corr_steps.append({"text": txt, "done": is_done})
+	board.append({
+		"title": "CORRESPONDENCE & RECORDS", "room": "Study Oak Desk · " + get_campus_date_label(),
+		"summary": "Write formal Miskatonic inquiries at your oak desk, pass time by the hearth, and collect replies in your mail tray.",
+		"steps": corr_steps,
 	})
 	for lead in board:
 		var done_n := 0
