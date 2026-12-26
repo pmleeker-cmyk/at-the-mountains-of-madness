@@ -271,11 +271,14 @@ func interact(h: Dictionary) -> void:
 			)
 			if new_slip:
 				GameState.float_text_requested.emit(float(h["x"]), 2.1, "LEAD: CALL SLIP", Color(0.86, 0.75, 0.54))
+			var cat_choices: Array = []
+			if not GameState.has_campus_clue("innsmouth_catalog_19"):
+				cat_choices.append({"label": "Pull Drawer #19 ('IN-IP' · Innsmouth Harbor Survey)", "action": _on_campus_innsmouth_catalog})
 			modals.dialog.open_log(
 				"BRASS CARD CATALOGUE",
 				"You run a thumb along the brass label-holders and draw out 'PA-PT'. Between typed cards for Palaeontology and Polar Voyages sits one in Dr. Armitage's own hand:\n\n\"Radiates, five-pointed, pre-Cambrian — see PNAKOTIC FRAGMENTS (folio). RESTRICTED. Apply at the Librarian's lectern.\"\n\nYou copy the shelf mark onto a call slip." + ("\n\n[LEAD: take the call slip to Dr. Armitage's lectern]" if not GameState.has_campus_clue("cage_key") else ""),
 				"Lead Logged · Caseboard",
-				[]
+				cat_choices
 			)
 		"campus_armitage_lectern":
 			if not GameState.has_campus_clue("call_slip"):
@@ -964,11 +967,33 @@ func _open_campus_dispatches() -> void:
 		if not bool(GameState.campus_preps.get(String(d["prep"]), false)):
 			unread += 1
 			choices.append({"label": String(d["label"]), "action": _on_read_campus_dispatch.bind(String(d["prep"]))})
+	if not GameState.has_campus_clue("innsmouth_reef_clipping"):
+		choices.append({"label": "Inspect Devil's Reef Coast Guard Clipping (Innsmouth)", "action": _on_campus_innsmouth_clipping})
 	choices.append({"label": "Leave the Papers", "subtle": true, "action": modals.dialog.close_log})
 	var body := "Three colleagues have left papers for you on the low table by the Chesterfield, weighted with the lounge ashtray: a roll of engineering blue-lines, a packet of close-written notes, and a legal document with a ship's seal."
 	if unread == 0:
 		body = "You have been through all three: Pabodie's blueprints, Wilmarth's notes and the Arkham charter. They are squared away in your case.\n\n" + GameState.get_campus_prep_summary()
 	modals.dialog.open_log("CHESTERFIELD · COLLEAGUES' DISPATCHES", body, "Faculty Lounge · %d Unread" % unread, choices)
+
+
+func _on_campus_innsmouth_catalog() -> void:
+	AudioEngine.play_sfx("card_drawer")
+	GameState.campus_clues["innsmouth_catalog_19"] = true
+	var body := "Drawer #19 ('IN-IP') holds a salt-stained 1846 U.S. Coast Survey index card cross-referenced to the Marsh Refining Co. and Gilman House, Innsmouth, Mass. A pencilled margin note reads: 'Spring-tide depth anomaly off Devil's Reef — verify against Newburyport Coast Guard logs.'"
+	GameState.add_journal_note("campus_innsmouth_catalog", "log", "DRAWER #19 · INNSMOUTH HARBOR SURVEY", "Coastal Lead", body)
+	GameState.float_text_requested.emit(GameState.player_x, 2.1, "LEAD: INNSMOUTH DRAWER #19", Color(0.61, 0.90, 0.93))
+	GameState.state_changed.emit()
+	modals.dialog.open_log("ORNE CATALOGUE · DRAWER #19", body, "Innsmouth Dossier Updated", [])
+
+
+func _on_campus_innsmouth_clipping() -> void:
+	AudioEngine.play_sfx("paper")
+	GameState.campus_clues["innsmouth_reef_clipping"] = true
+	var body := "Tucked beneath the Arkham Advertiser sits a torn Newburyport Coast Guard notice: 'Mariners advised to keep two miles seaward of Devil's Reef during October spring tides. Uncharted nocturnal motor-coach departures from Innsmouth Town Square continue despite rail closure.'"
+	GameState.add_journal_note("campus_innsmouth_clipping", "log", "DEVIL'S REEF COAST GUARD NOTICE", "Coastal Lead", body)
+	GameState.float_text_requested.emit(GameState.player_x, 2.1, "LEAD: DEVIL'S REEF CLIPPING", Color(0.61, 0.90, 0.93))
+	GameState.state_changed.emit()
+	modals.dialog.open_log("DEVIL'S REEF · COAST GUARD CLIPPING", body, "Innsmouth Dossier Updated", [])
 
 
 func _on_read_campus_dispatch(prep: String) -> void:

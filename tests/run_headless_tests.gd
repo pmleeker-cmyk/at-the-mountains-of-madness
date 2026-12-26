@@ -672,6 +672,7 @@ func _run_all() -> void:
 	_run_campus_calendar_and_correspondence_tests(main)
 	_run_phase2_combat_combo_tests(main)
 	_run_phase3_ecology_and_insight_tests(main)
+	_run_phase4_innsmouth_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2744,6 +2745,60 @@ func _run_phase3_ecology_and_insight_tests(main: MainGame) -> void:
 		jenkin["timer"] = 0.5
 		main.mythos.update(0.05)
 		_assert(main.mythos._in_lit_beacon_perimeter(GameState.player_x, 7.0) and String(jenkin["state"]) == "RETREAT", "Lit Campus Ward / Elder Beacon perimeter repels Brown Jenkin out of WINDUP")
+
+
+func _run_phase4_innsmouth_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Innsmouth dossier starts hidden until a coastal lead is found
+	var st0 := GameState.get_innsmouth_dossier_status()
+	_assert(int(st0["found"]) == 0 and not bool(st0["unlocked"]), "Innsmouth coastal dossier starts with 0 leads found")
+
+	# 2. Pulling Orne Card Catalogue Drawer #19 surfaces the Caseboard dossier in IN HAND state
+	GameState._set_campus_room("library")
+	main.rebuild_all()
+	main.interactions._on_campus_innsmouth_catalog()
+	var st1 := GameState.get_innsmouth_dossier_status()
+	var board1 := GameState.get_campus_caseboard()
+	var has_innsmouth_card := false
+	for card in board1:
+		if String(card["title"]).contains("INNSMOUTH COACH"):
+			has_innsmouth_card = true
+	_assert(int(st1["found"]) == 1 and not bool(st1["unlocked"]) and has_innsmouth_card, "Orne Library Drawer #19 surfaces the Innsmouth Coastal Bus dossier on the Caseboard")
+
+	# 3. Corroborating with Devil's Reef Coast Guard clipping unlocks the Innsmouth dossier & persists across save/resume
+	main.interactions._on_campus_innsmouth_clipping()
+	var st2 := GameState.get_innsmouth_dossier_status()
+	GameState.save_run("Innsmouth Lead Check")
+	GameState.campus_clues.clear()
+	var resumed := main.resume_saved_expedition()
+	var st_resumed := GameState.get_innsmouth_dossier_status()
+	_assert(bool(st2["unlocked"]) and resumed and bool(st_resumed["unlocked"]) and int(st_resumed["found"]) == 2, "Corroborating Drawer #19 + Devil's Reef clipping unlocks Innsmouth dossier and persists on save/resume")
+
+	# 4. InnsmouthMechanics: Spring Tide surge cycles force vertical traversal
+	var coast := InnsmouthMechanics.new()
+	var r_low := coast.step(1.0, 0.0)
+	_assert(String(r_low["tide_state"]) == "LOW" and not bool(r_low["submerged"]), "Innsmouth Spring Tide starts LOW with dry ground")
+	var r_rise := coast.step(13.5, 0.0)
+	_assert(String(r_rise["tide_state"]) == "RISING" and String(r_rise["warning"]).contains("SPRING TIDE RISING"), "Spring Tide emits a warning when transitioning from LOW to RISING")
+	var r_surge_ground := coast.step(5.0, 0.0)
+	var r_surge_ledge := coast.step(0.5, 1.8)
+	_assert(String(r_surge_ground["tide_state"]) == "SURGE" and bool(r_surge_ground["submerged"]) and float(r_surge_ground["heat_drain"]) > 0.0 and not bool(r_surge_ledge["submerged"]) and is_zero_approx(float(r_surge_ledge["heat_drain"])), "Spring Tide SURGE drains heat at ground level while upper ledges stay dry")
+
+	# 5. InnsmouthMechanics: Gilman House door-bolting buys 6.0s against pursuers before splintering
+	coast.add_door("gilman_204", 12.0)
+	var bolted := coast.bolt_door("gilman_204")
+	var p_mid := coast.advance_pursuer("gilman_204", 3.0)
+	var p_break := coast.advance_pursuer("gilman_204", 3.5)
+	_assert(bolted and bool(p_mid["holding"]) and is_equal_approx(float(p_mid["remaining"]), 3.0) and bool(p_break["breached"]) and not coast.is_door_holding("gilman_204"), "Gilman House door-bolting holds pursuers for 6.0s then splinters cleanly")
+
+	# 6. InnsmouthMechanics: Devil's Reef fog-horn stealth masking window
+	coast.reset()
+	coast.step(13.0, 0.0)
+	_assert(coast.is_fog_horn_masking(), "Devil's Reef fog-horn activates stealth-masking window near the end of its cycle")
+
 
 
 
