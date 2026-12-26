@@ -2411,6 +2411,142 @@ func enter_miskatonic_university() -> void:
 	state_changed.emit()
 
 
+func enter_innsmouth_expedition() -> void:
+	chapter = 5
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "innsmouth_square",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "INNSMOUTH TOWN SQUARE",
+			"archetype": {"key": "innsmouth_square", "name": "TOWN SQUARE", "tint": Color(0.14, 0.22, 0.24), "icicle_mul": 0.0, "heat_mul": 0.35, "note": "Salt mist clings to sagging gambrel roofs. The October spring tide is rising fast—climb to upper porches when the surge rolls in."},
+		},
+		{
+			"index": 1,
+			"type": "innsmouth_gilman",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "GILMAN HOUSE · UPPER FLOORS",
+			"archetype": {"key": "gilman_house", "name": "GILMAN HOUSE", "tint": Color(0.18, 0.16, 0.14), "icicle_mul": 0.0, "heat_mul": 0.20, "note": "Footsteps creak in the lower corridor. Bolt Room 204's timber door and cross the upper transoms."},
+		},
+		{
+			"index": 2,
+			"type": "innsmouth_wharf",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": false,
+			"label": "ESOTERIC ORDER WHARF",
+			"archetype": {"key": "order_wharf", "name": "MARSH WHARF", "tint": Color(0.12, 0.24, 0.26), "icicle_mul": 0.0, "heat_mul": 0.45, "note": "Barnacle-crusted pilings groan under the swell. Time your crossings with the Devil's Reef fog-horn."},
+		},
+		{
+			"index": 3,
+			"type": "innsmouth_reef",
+			"x0": ZONE_LEN * 3.0,
+			"x1": ZONE_LEN * 4.0,
+			"indoor": false,
+			"label": "DEVIL'S REEF SEA-WALL",
+			"archetype": {"key": "devils_reef", "name": "DEVIL'S REEF", "tint": Color(0.10, 0.20, 0.28), "icicle_mul": 0.0, "heat_mul": 0.50, "note": "The Newburyport Coast Guard cutter waits offshore—reach the brass signal lamp at the end of the sea-wall."},
+		},
+	]
+	world_len = ZONE_LEN * 4.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.6
+
+	alcoves = [
+		{"x": 10.6, "w": 2.6},
+		{"x": ZONE_LEN + 11.4, "w": 2.6},
+		{"x": ZONE_LEN * 2.0 + 9.2, "w": 2.6},
+	]
+	ice_walls.clear()
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads = [
+		{"id": "bulkhead_inns_0", "x": ZONE_LEN * 2.0 + 13.0, "lever_x": ZONE_LEN * 2.0 + 12.1, "closed": false, "timer": 0.0, "hp": 3.5, "broken": false, "drop_y": 0.0},
+	]
+	beacons = [
+		{"x": ZONE_LEN * 2.0 + 5.8, "lit": false},
+	]
+	platforms = [
+		{"id": "plat_inns_step_0", "x0": 5.0, "x1": 7.0, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_inns_porch_0", "x0": 6.8, "x1": 14.0, "y": 2.25, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_inns_step_1", "x0": ZONE_LEN + 2.2, "x1": ZONE_LEN + 4.4, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_inns_gilman_1", "x0": ZONE_LEN + 4.2, "x1": ZONE_LEN + 13.6, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_inns_wharf_2", "x0": ZONE_LEN * 2.0 + 3.0, "x1": ZONE_LEN * 2.0 + 12.6, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+		{"id": "plat_inns_reef_3", "x0": ZONE_LEN * 3.0 + 2.6, "x1": ZONE_LEN * 3.0 + 11.4, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels = [
+		{"id": "tunnel_inns_cellar", "x0": ZONE_LEN + 7.2, "x1": ZONE_LEN + 10.2, "clearance": 1.15, "top_y": 2.35, "kind": "miskatonic_shaft"},
+	]
+	hotspots = [
+		{"id": "stove_inns", "kind": "stove", "label": "Bus Depot Brazier & Save", "x": stove_x, "y": 0.0},
+		{"id": "inns_bolt_204", "kind": "innsmouth_door", "door_id": "gilman_204", "label": "Bolt Gilman House Room 204 Door (6s Hold)", "x": ZONE_LEN + 3.6, "y": 0.0},
+		{"id": "inns_assay_bench", "kind": "geology_assay", "label": "Marsh Refining Co. Gold-Alloy Assay", "x": ZONE_LEN + 8.8, "y": 2.35},
+		{"id": "inns_wharf_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Ignite Harbor Channel Lamp", "x": ZONE_LEN * 2.0 + 5.8, "y": 0.0},
+		{"id": "inns_lever_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Wharf Sea-Gate", "x": ZONE_LEN * 2.0 + 12.1, "y": 0.0},
+		{"id": "inns_reef_extract", "kind": "innsmouth_extract", "label": "Signal Coast Guard Cutter (Escape Innsmouth)", "x": gate_x, "y": 0.0},
+	]
+
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 5.0
+	shoggoth_state = "STALK"
+	shoggoth_stun = 3.0
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	heat = maxf(heat, 92.0)
+	sanity = maxf(sanity, 75.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	flashbulbs = maxi(flashbulbs, 3)
+	has_pickaxe = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note(
+		"chapter_5_innsmouth",
+		"mural",
+		"CHAPTER V · THE SHADOW OVER INNSMOUTH (OCTOBER 1931)",
+		"Expedition #5",
+		"You step off the Newburyport motor coach into salt-drenched Innsmouth as the October spring tide begins to swell. Bolt Gilman House Room 204 if pursued, climb to upper porches during surges, and reach the Devil's Reef sea-wall signal lamp."
+	)
+	chapter_entered.emit(5)
+	state_changed.emit()
+
+
 func _place_ghost_bands() -> void:
 	# Drops each ghost band into a free spot on the dial. This uses its own
 	# random stream, so the three core bands and the rest of the world come out
@@ -2861,6 +2997,8 @@ func load_saved_run() -> bool:
 		enter_violet_rim()
 	elif saved_chap == 4:
 		enter_miskatonic_university()
+	elif saved_chap == 5:
+		enter_innsmouth_expedition()
 	chapter_transition_timer = 0.0
 
 	# 2. Lay the saved values over the fresh world

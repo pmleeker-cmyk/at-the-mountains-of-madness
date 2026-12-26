@@ -676,6 +676,7 @@ func _run_all() -> void:
 	_run_phase4b_weird_tales_tests(main)
 	_run_campus_3d_floor_movement_tests(main)
 	_run_phase5_living_campus_tests(main)
+	_run_phase6_innsmouth_expedition_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2909,6 +2910,39 @@ func _run_phase5_living_campus_tests(main: MainGame) -> void:
 	_assert(saved_f and resumed and GameState.faculty_spoken.size() == 3, "Save and resume persists consulted faculty colleagues (saved=%s resumed=%s keys=%s)" % [str(saved_f), str(resumed), str(GameState.faculty_spoken.keys())])
 	main.launch_antarctic_expedition()
 	_assert(GameState.chapter == 1 and GameState.insight >= 34.0, "Departing Miskatonic applies faculty consultation boons alongside Triumvirate rewards")
+
+
+func _run_phase6_innsmouth_expedition_tests(main: MainGame) -> void:
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Chapter V builds 4 coastal zones and registers Gilman House Room 204 door
+	_assert(GameState.chapter == 5 and GameState.zones.size() == 4 and String(GameState.zones[0]["label"]).contains("INNSMOUTH") and main.innsmouth.doors.has("gilman_204"), "Chapter V Innsmouth Expedition launches with 4 coastal zones and Gilman House door")
+
+	# 2. Bolting Gilman House Room 204 via hotspot holds pursuers
+	var bolt_h: Dictionary = {}
+	var ext_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("id", "")) == "inns_bolt_204":
+			bolt_h = h
+		elif String(h.get("id", "")) == "inns_reef_extract":
+			ext_h = h
+	main.interactions.interact(bolt_h)
+	_assert(main.innsmouth.is_door_holding("gilman_204"), "Interacting with Gilman House Room 204 hotspot bolts the timber door")
+
+	# 3. Save and resume preserves Chapter V
+	GameState.player_x = GameState.ZONE_LEN + 5.0
+	var saved_c5 := GameState.save_run("Gilman House Check")
+	GameState.chapter = 1
+	var res_c5 := main.resume_saved_expedition()
+	_assert(saved_c5 and res_c5 and GameState.chapter == 5 and GameState.zones.size() == 4, "Save and resume restores Chapter V Innsmouth Expedition cleanly")
+
+	# 4. Reaching Devil's Reef signal lamp triggers ESCAPE FROM DEVIL'S REEF ending
+	main.interactions.interact(ext_h)
+	var arch_endings: Array = GameState.load_archive().get("endings", [])
+	_assert(GameState.ended and arch_endings.has("innsmouth_escape"), "Devil's Reef coastal signal lamp triggers ESCAPE FROM DEVIL'S REEF ending")
+
 
 
 
