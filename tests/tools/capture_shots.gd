@@ -55,6 +55,10 @@ func _expedition(ch: int, px: float) -> void:
 		_main.launch_innsmouth_expedition()
 	elif ch == 6:
 		_main.launch_dunwich_expedition()
+	elif ch == 7:
+		_main.launch_hyperborea_expedition()
+	elif ch == 8:
+		_main.launch_stregoicavar_expedition()
 	GameState.chapter_transition_timer = 0.0
 	_main.modals.chapter_card.hide_chapter_card()
 	if px >= 0.0:
@@ -101,6 +105,12 @@ func _run() -> void:
 		["ch6_farm", "exp", 6, 24.0],
 		["ch6_glen", "exp", 6, 40.0],
 		["ch6_altar", "exp", 6, 56.0],
+		["ch7_rim", "exp", 7, 8.0],
+		["ch7_vault", "exp", 7, 24.0],
+		["ch7_threshold", "exp", 7, 40.0],
+		["ch8_path", "exp", 8, 8.0],
+		["ch8_shelf", "exp", 8, 24.0],
+		["ch8_summit", "exp", 8, 40.0],
 		["ch1_lunge", "lunge", 1, 78.0],
 		["study_dialog", "ui", "dialog", 12.4],
 		["journal_status", "ui", "journal0", 12.4],

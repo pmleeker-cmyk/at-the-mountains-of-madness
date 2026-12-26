@@ -78,6 +78,18 @@ GENERATED = {
     "prop_dunwich_altar_ring.glb": ("build_dunwich", "build_altar_ring"),
     "prop_dunwich_elm.glb": ("build_dunwich", "build_elm"),
     "prop_dunwich_whateley_porch.glb": ("build_dunwich", "build_whateley_porch"),
+    # Chapter VII: glacial Commoriom beneath Mount Voormithadreth
+    "prop_commoriom_ice_arch.glb": ("build_commoriom_stregoicavar", "build_ice_arch"),
+    "prop_commoriom_obsidian_pillar.glb": ("build_commoriom_stregoicavar", "build_obsidian_pillar"),
+    "prop_commoriom_toad_idol.glb": ("build_commoriom_stregoicavar", "build_toad_idol"),
+    "prop_commoriom_glacier_spire.glb": ("build_commoriom_stregoicavar", "build_glacier_spire"),
+    "prop_commoriom_brazier.glb": ("build_commoriom_stregoicavar", "build_brazier"),
+    # Chapter VIII: the Black Stone of Stregoicavar
+    "prop_stregoicavar_black_stone.glb": ("build_commoriom_stregoicavar", "build_black_stone"),
+    "prop_stregoicavar_pine.glb": ("build_commoriom_stregoicavar", "build_pine"),
+    "prop_stregoicavar_ruin_wall.glb": ("build_commoriom_stregoicavar", "build_ruin_wall"),
+    "prop_stregoicavar_watch_fire.glb": ("build_commoriom_stregoicavar", "build_watch_fire"),
+    "prop_stregoicavar_crag.glb": ("build_commoriom_stregoicavar", "build_crag"),
 }
 
 

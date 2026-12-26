@@ -752,6 +752,7 @@ func _run_all() -> void:
 
 	await _run_expedition_atmosphere_tests(main)
 	await _run_town_scenery_tests(main)
+	await _run_weird_tales_scenery_tests(main)
 
 	_run_professor_realism_tests(main)
 
@@ -4592,6 +4593,132 @@ func _run_town_scenery_tests(main: MainGame) -> void:
 		if c.has_meta("town_zone") and not c.is_queued_for_deletion():
 			town_left += 1
 	_assert(GameState.chapter == 1 and town_left == 0, "Chapter I keeps its Antarctic scenery: no town scenery is built there")
+
+
+func _weird_parts(bay: Node, part: String) -> int:
+	var n := 0
+	for c in bay.get_children():
+		if String(c.get_meta("weird_part", "")) == part:
+			n += 1
+	return n
+
+
+## Chapters VII and VIII stand in their own scenery: glacial Commoriom and the Black Stone's mountain.
+func _check_weird_chapter(main: MainGame, chapter: int, expected: Dictionary) -> void:
+	var wb: WorldBuilder3D = main.world_builder
+	var bays: Dictionary = {}
+	var strangers: Array[String] = []
+	for c in wb._zone_root.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		if c.has_meta("weird_zone"):
+			bays[String(c.get_meta("weird_zone"))] = c
+		elif not (c is MeshInstance3D or c is Light3D):
+			strangers.append(String(c.name))
+	_assert(GameState.chapter == chapter and bays.size() == GameState.zones.size() and bays.size() == expected.size() and strangers.is_empty(), "Chapter %d: every zone has its own scenery and no glacier or ruin scene is left (%d bays, strangers %s)" % [chapter, bays.size(), str(strangers)])
+	for z in GameState.zones:
+		var key := WeirdTalesScenery.key_for(z, chapter)
+		if not bays.has(key) or not expected.has(key):
+			_assert(false, "Chapter %d: zone %s has its own scenery" % [chapter, String(z["label"])])
+			continue
+		var bay: Node3D = bays[key]
+		var cx: float = float(z["x0"]) + GameState.ZONE_LEN * 0.5
+		_assert(absf(bay.position.x - cx) < 0.01 and _weird_parts(bay, "Ground") == 1, "%s: scenery is centred on its zone and has one ground" % key)
+		var models: Array[String] = []
+		var nearest := -1000.0
+		for c in bay.get_children():
+			if c.has_meta("weird_model"):
+				models.append(String(c.get_meta("weird_model")))
+				nearest = maxf(nearest, _front_z(c))
+		var missing: Array[String] = []
+		for m in expected[key]:
+			if not models.has(String(m)):
+				missing.append(String(m))
+		_assert(missing.is_empty(), "%s: shows its own kit models (missing %s)" % [key, str(missing)])
+		var foreign := false
+		for m in models:
+			if not m.begins_with("prop_commoriom_" if chapter == 7 else "prop_stregoicavar_"):
+				foreign = true
+		_assert(not foreign and models.size() >= 4, "%s: is dressed only from its own chapter's kit (%d models)" % [key, models.size()])
+		_assert(nearest > -900.0 and nearest <= WeirdTalesScenery.PROP_FRONT_Z + 0.01, "%s: every kit model stands behind the walking lane (nearest z %.2f)" % [key, nearest])
+		var indoor: bool = bool(z["indoor"])
+		_assert((_weird_parts(bay, "Backdrop") == 1) != indoor and (_weird_parts(bay, "CavernWall") == 1) == indoor, "%s: outdoor zones have a painted distance, zones under the ice a cavern wall" % key)
+		_assert(WeirdTalesScenery.weather_for(key, indoor) == ("snow" if key == "commoriom_rim" else ""), "%s: snow only on the open glacier" % key)
+		var bg: Color = WeirdTalesScenery.mood(key)["bg"]
+		_assert((bg.b > bg.r) == (chapter == 7), "%s: glacial blue-indigo under Commoriom, crimson-slate twilight over Stregoicavar" % key)
+		if not indoor:
+			var img := WeirdTalesScenery.backdrop(key).get_image()
+			var top: Color = img.get_pixel(img.get_width() / 2, 2)
+			var low: Color = img.get_pixel(img.get_width() / 2, img.get_height() - 3)
+			var edge_l: Color = img.get_pixel(0, img.get_height() / 3)
+			var edge_r: Color = img.get_pixel(img.get_width() - 1, img.get_height() / 3)
+			_assert(top != low and edge_l.is_equal_approx(edge_r), "%s: the backdrop is a real picture whose edges match so zones join without a seam" % key)
+
+
+func _run_weird_tales_scenery_tests(main: MainGame) -> void:
+	_assert(not WeirdTalesScenery.handles("glacier") and not WeirdTalesScenery.handles("innsmouth_square") and WeirdTalesScenery.key_for({"archetype": {"key": "commoriom_rim"}}, 1) == "" and WeirdTalesScenery.key_for({"archetype": {"key": "commoriom_rim"}}, 8) == "" and WeirdTalesScenery.key_for({"archetype": {}}, 7) == "", "Weird Tales scenery answers only to its own zones in its own chapters")
+	var kit_ok := true
+	for model in ["prop_commoriom_ice_arch", "prop_commoriom_obsidian_pillar", "prop_commoriom_toad_idol", "prop_commoriom_glacier_spire", "prop_commoriom_brazier", "prop_stregoicavar_black_stone", "prop_stregoicavar_pine", "prop_stregoicavar_ruin_wall", "prop_stregoicavar_watch_fire", "prop_stregoicavar_crag"]:
+		var scene := load("res://assets/models/%s.glb" % model) as PackedScene
+		if scene == null:
+			kit_ok = false
+			continue
+		var inst := scene.instantiate()
+		add_child(inst)
+		var tris := _model_tris(inst)
+		if tris < 20 or tris > 12000:
+			kit_ok = false
+			print("  %s has %d triangles" % [model, tris])
+		inst.queue_free()
+	_assert(kit_ok, "All ten Commoriom and Stregoicavar kit models load and stay light (under 12,000 triangles each)")
+	main.launch_hyperborea_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(3):
+		await get_tree().process_frame
+	_check_weird_chapter(main, 7, {
+		"commoriom_rim": ["prop_commoriom_glacier_spire", "prop_commoriom_obsidian_pillar", "prop_commoriom_brazier"],
+		"eibon_vault": ["prop_commoriom_ice_arch", "prop_commoriom_obsidian_pillar", "prop_commoriom_brazier"],
+		"voormithadreth": ["prop_commoriom_toad_idol", "prop_commoriom_ice_arch", "prop_commoriom_brazier"],
+	})
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(3):
+		await get_tree().process_frame
+	_check_weird_chapter(main, 8, {
+		"stregoicavar_path": ["prop_stregoicavar_pine", "prop_stregoicavar_ruin_wall", "prop_stregoicavar_crag"],
+		"monolith_shelf": ["prop_stregoicavar_crag", "prop_stregoicavar_watch_fire", "prop_stregoicavar_pine"],
+		"black_stone_summit": ["prop_stregoicavar_black_stone", "prop_stregoicavar_watch_fire", "prop_stregoicavar_ruin_wall"],
+	})
+	# Chapters I, V and VI keep the scenery they had
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(3):
+		await get_tree().process_frame
+	var weird_in_town := 0
+	var town_bays := 0
+	for c in main.world_builder._zone_root.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		if c.has_meta("weird_zone"):
+			weird_in_town += 1
+		if c.has_meta("town_zone"):
+			town_bays += 1
+	_assert(GameState.chapter == 5 and weird_in_town == 0 and town_bays == GameState.zones.size(), "Chapter V keeps its Innsmouth scenery: no Weird Tales scenery is built there")
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(3):
+		await get_tree().process_frame
+	var weird_left := 0
+	for c in main.world_builder._zone_root.get_children():
+		if c.has_meta("weird_zone") and not c.is_queued_for_deletion():
+			weird_left += 1
+	_assert(GameState.chapter == 1 and weird_left == 0, "Chapter I keeps its Antarctic scenery: no Weird Tales scenery is built there")
 
 
 ## Triangles drawn with the named material on the meshes hanging directly from one joint of a model.
