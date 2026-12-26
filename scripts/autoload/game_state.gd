@@ -1581,7 +1581,7 @@ func get_campus_prep_summary() -> String:
 	if equipped_curio != "none" and MiskatonicCurios.CATALOG.has(equipped_curio):
 		items.append("✓ Curio: " + String(MiskatonicCurios.CATALOG[equipped_curio]["name"]))
 	if items.is_empty():
-		return "No campus preparations gathered yet (visit Orne Library, Faculty Club, Science Annex, or Special Collections)."
+		return "No preparations packed yet (check the Fireplace Pack, Library Lectern, Study Pinboard, or Curio Vitrine)."
 	return "PREPARATIONS READY (%d):\n" % items.size() + "   ·   ".join(items)
 
 
@@ -1613,72 +1613,27 @@ func enter_miskatonic_campus() -> void:
 
 	var campus_rng := make_rng(seed_code + "|campus")
 	var campus_rumors: Array[String] = [
-		"Rain taps against the leaded panes of History Hall. A freshly decoded wire from Prof. Lake's Antarctic party sits on your desk.",
-		"Autumn fog rolls off the Miskatonic River. In Special Collections next door, a newly arrived basalt crate has begun to hum at 38 Hz.",
-		"The October faculty circular mentions Dr. Armitage's locked folio in Orne Library—and an urgent charter request aboard the S.S. Arkham.",
+		"Rain taps softly against your study's leaded window. A freshly decoded wire from Prof. Lake's Antarctic party rests beside your banker's lamp.",
+		"Embers pop in the hearth. Near the study door, a newly arrived basalt crate from Ross Island hums faintly beneath its brass hasp.",
+		"The October faculty circular mentions Dr. Armitage's locked folio on your lectern—and an urgent charter aboard the S.S. Arkham at Pier 4.",
 	]
 	var opening_rumor: String = campus_rumors[campus_rng.randi_range(0, campus_rumors.size() - 1)]
 
+	world_len = 24.5
 	zones = [
 		{
 			"index": 0,
-			"type": "miskatonic_geology",
+			"type": "miskatonic_study",
 			"x0": 0.0,
-			"x1": ZONE_LEN,
+			"x1": world_len,
 			"indoor": true,
-			"label": "HISTORY OFFICE & MAILROOM",
-			"archetype": {"key": "campus_office", "name": "HISTORY HALL", "tint": Color(0.24, 0.19, 0.14), "icicle_mul": 0.0, "heat_mul": 0.0, "note": opening_rumor},
-		},
-		{
-			"index": 1,
-			"type": "miskatonic_geology",
-			"x0": ZONE_LEN,
-			"x1": ZONE_LEN * 2.0,
-			"indoor": true,
-			"label": "SPECIAL COLLECTIONS & MUSEUM",
-			"archetype": {"key": "campus_museum", "name": "MISKATONIC MUSEUM", "tint": Color(0.22, 0.18, 0.13), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Glass specimen cases line the corridor—and one crated Antarctic slab hums faintly behind brass latches."},
-		},
-		{
-			"index": 2,
-			"type": "miskatonic_library",
-			"x0": ZONE_LEN * 2.0,
-			"x1": ZONE_LEN * 3.0,
-			"indoor": true,
-			"label": "ORNE MEMORIAL LIBRARY",
-			"archetype": {"key": "campus_library", "name": "ORNE LIBRARY", "tint": Color(0.21, 0.17, 0.12), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Tall mahogany stacks and cast-iron galleries—Dr. Armitage and Prof. Wilmarth have left notes for your review."},
-		},
-		{
-			"index": 3,
-			"type": "miskatonic_folklore",
-			"x0": ZONE_LEN * 3.0,
-			"x1": ZONE_LEN * 4.0,
-			"indoor": true,
-			"label": "FACULTY CLUB & COMMON ROOM",
-			"archetype": {"key": "campus_faculty", "name": "FACULTY CLUB", "tint": Color(0.24, 0.17, 0.12), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Coal embers crackle in the Faculty Hearth beside pinned Arkham Gazette clippings and expedition supply packs."},
-		},
-		{
-			"index": 4,
-			"type": "miskatonic_physics",
-			"x0": ZONE_LEN * 4.0,
-			"x1": ZONE_LEN * 5.0,
-			"indoor": true,
-			"label": "SCIENCE ANNEX & DARKROOM",
-			"archetype": {"key": "campus_science", "name": "SCIENCE ANNEX", "tint": Color(0.18, 0.15, 0.25), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Walter Gilman's chalk equations cover the slate below the silver-gelatin darkroom loft."},
-		},
-		{
-			"index": 5,
-			"type": "miskatonic_folklore",
-			"x0": ZONE_LEN * 5.0,
-			"x1": ZONE_LEN * 6.0,
-			"indoor": true,
-			"label": "MISKATONIC RIVER DOCKS & GATE",
-			"archetype": {"key": "campus_quad", "name": "RIVER DOCKS", "tint": Color(0.16, 0.21, 0.24), "icicle_mul": 0.0, "heat_mul": 0.0, "note": "Wrought-iron campus gates open onto Pier 4, where the expedition brig S.S. Arkham awaits in the autumn fog."},
+			"label": "PROFESSOR'S STUDY · MISKATONIC",
+			"archetype": {"key": "campus_study", "name": "PROFESSOR'S STUDY", "tint": Color(0.24, 0.17, 0.11), "icicle_mul": 0.0, "heat_mul": 0.0, "note": opening_rumor},
 		},
 	]
-	world_len = ZONE_LEN * 6.0
 	ruins_start_x = world_len + 10.0
-	stove_x = 4.2
-	gate_x = ZONE_LEN * 5.0 + 5.4
+	stove_x = 3.6
+	gate_x = 22.6
 
 	alcoves.clear()
 	ice_walls.clear()
@@ -1688,38 +1643,25 @@ func enter_miskatonic_campus() -> void:
 	windbreaks.clear()
 	steam_vents.clear()
 	trapezohedrons.clear()
-	witch_portals = [
-		{"id": "witch_campus_annex", "x": ZONE_LEN * 4.0 + 2.4, "y_low": 0.0, "y_high": 2.35, "active": true},
-	]
+	witch_portals.clear()
 	fungal_patches.clear()
 	haunter_manifest = 0.0
 	bulkheads.clear()
 	beacons.clear()
 	low_tunnels.clear()
-	platforms = [
-		{"id": "plat_campus_stair_2", "x0": ZONE_LEN * 2.0 + 1.6, "x1": ZONE_LEN * 2.0 + 4.0, "y": 1.22, "kind": "stair_step", "one_way": true},
-		{"id": "plat_campus_stacks_2", "x0": ZONE_LEN * 2.0 + 3.7, "x1": ZONE_LEN * 2.0 + 12.6, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
-		{"id": "plat_campus_stair_4", "x0": ZONE_LEN * 4.0 + 3.6, "x1": ZONE_LEN * 4.0 + 5.8, "y": 1.22, "kind": "stair_step", "one_way": true},
-		{"id": "plat_campus_darkroom_4", "x0": ZONE_LEN * 4.0 + 5.5, "x1": ZONE_LEN * 4.0 + 13.4, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
-	]
+	platforms.clear()
 	hotspots = [
-		{"id": "campus_casebook", "kind": "casebook_desk", "label": "History Desk · Autumn Term Casebook", "x": 4.2, "y": 0.0},
-		{"id": "campus_lead_antarctica", "kind": "lead_antarctica", "label": "Prof. Lake's Antarctic Telegram", "x": 11.4, "y": 0.0},
-		{"id": "campus_museum_cabinet", "kind": "museum_cabinet", "label": "Special Collections Curio Cabinet", "x": ZONE_LEN + 5.2, "y": 0.0},
-		{"id": "campus_lead_blackout", "kind": "lead_arkham_blackout", "label": "Humming Antarctic Crate", "x": ZONE_LEN + 11.8, "y": 0.0},
-		{"id": "campus_lore_orne", "kind": "campus_lore_orne", "label": "Dr. Armitage's Restricted Folio", "x": ZONE_LEN * 2.0 + 6.2, "y": 0.0},
-		{"id": "campus_lore_wilmarth", "kind": "campus_lore_wilmarth", "label": "Prof. Wilmarth's Folklore Letters", "x": ZONE_LEN * 2.0 + 9.4, "y": 2.35},
-		{"id": "campus_faculty_hearth", "kind": "campus_faculty_hearth", "label": "Faculty Club Hearth · Dyer & Pabodie", "x": ZONE_LEN * 3.0 + 5.4, "y": 0.0},
-		{"id": "campus_noticeboard", "kind": "campus_noticeboard", "label": "Arkham Gazette & Faculty Noticeboard", "x": ZONE_LEN * 3.0 + 11.8, "y": 0.0},
-		{"id": "campus_witch_low", "kind": "witch_fold", "target_y": 2.35, "target_x": ZONE_LEN * 4.0 + 6.2, "label": "Step Into Gilman's 37° Chalk Fold (Up)", "x": ZONE_LEN * 4.0 + 2.4, "y": 0.0},
-		{"id": "campus_witch_high", "kind": "witch_fold", "target_y": 0.0, "target_x": ZONE_LEN * 4.0 + 2.4, "label": "Step Into 143° Chalk Fold (Down)", "x": ZONE_LEN * 4.0 + 6.2, "y": 2.35},
-		{"id": "campus_lead_gilman", "kind": "campus_lead_gilman", "label": "Walter Gilman's Chalkboard & Coils", "x": ZONE_LEN * 4.0 + 9.2, "y": 0.0},
-		{"id": "campus_darkroom", "kind": "campus_darkroom", "label": "Silver-Gelatin Darkroom Loft", "x": ZONE_LEN * 4.0 + 10.6, "y": 2.35},
-		{"id": "campus_gate", "kind": "campus_gate", "label": "Wrought-Iron Campus Gate · Casebook", "x": gate_x, "y": 0.0},
-		{"id": "campus_wharf_arkham", "kind": "campus_wharf_arkham", "label": "Pier 4 · S.S. Arkham Gangplank", "x": ZONE_LEN * 5.0 + 11.8, "y": 0.0},
+		{"id": "campus_faculty_hearth", "kind": "campus_faculty_hearth", "label": "Study Fireplace · Dyer & Pabodie's Field Pack", "x": 3.6, "y": 0.0},
+		{"id": "campus_museum_cabinet", "kind": "museum_cabinet", "label": "Built-In Curio Vitrine", "x": 7.2, "y": 0.0},
+		{"id": "campus_lore_orne", "kind": "campus_lore_orne", "label": "Study Lectern · Armitage & Wilmarth's Notes", "x": 10.2, "y": 0.0},
+		{"id": "campus_casebook", "kind": "casebook_desk", "label": "Oak Desk · Autumn Term Casebook", "x": 13.4, "y": 0.0},
+		{"id": "campus_lead_antarctica", "kind": "lead_antarctica", "label": "Prof. Lake's Antarctic Telegram", "x": 16.0, "y": 0.0},
+		{"id": "campus_noticeboard", "kind": "campus_noticeboard", "label": "Study Pinboard · Gazette & Camera Kit", "x": 18.4, "y": 0.0},
+		{"id": "campus_lead_blackout", "kind": "lead_arkham_blackout", "label": "Humming Antarctic Crate", "x": 20.6, "y": 0.0},
+		{"id": "campus_gate", "kind": "campus_gate", "label": "Study Door · Depart Miskatonic", "x": gate_x, "y": 0.0},
 	]
 
-	player_x = 3.2
+	player_x = 12.6
 	player_y = 0.0
 	player_vx = 0.0
 	player_vy = 0.0
@@ -1736,7 +1678,7 @@ func enter_miskatonic_campus() -> void:
 	gust_state = "calm"
 	gust_intensity = 0.0
 	mirage_flash = 0.0
-	shoggoth_x = world_len - 2.0
+	shoggoth_x = world_len - 1.5
 	shoggoth_state = "STALK"
 	shoggoth_stun = 99.0
 	shoggoth_windup = 0.0
@@ -1756,9 +1698,9 @@ func enter_miskatonic_campus() -> void:
 	add_journal_note(
 		"campus_autumn_1931",
 		"log",
-		"AUTUMN TERM · MISKATONIC UNIVERSITY",
+		"AUTUMN TERM · PROFESSOR'S STUDY",
 		"History Dept.",
-		"As a junior Professor of History at Miskatonic University, you have been asked to review urgent campus leads across History Hall, Special Collections, Orne Library, the Faculty Club, the Science Annex, and Pier 4 before boarding the S.S. Arkham."
+		"In your oak-paneled study in History Hall, two urgent leads await: Prof. Lake's wireless telegram from Ross Island, and a humming Antarctic specimen crate set beside your door."
 	)
 	chapter_entered.emit(0)
 	state_changed.emit()

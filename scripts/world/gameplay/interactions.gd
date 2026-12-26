@@ -126,18 +126,19 @@ func interact(h: Dictionary) -> void:
 			AudioEngine.play_sfx("paper")
 			var new_arm := not bool(GameState.campus_preps.get("armitage_folio", false))
 			GameState.campus_preps["armitage_folio"] = true
+			GameState.campus_preps["wilmarth_notes"] = true
 			GameState.add_journal_note(
 				"campus_orne_folio",
 				"log",
-				"DR. ARMITAGE'S RESTRICTED FOLIO",
-				"Orne Library",
-				"Dr. Henry Armitage left a penciled slip inside the Pnakotic Manuscripts: 'Should you sail south with Dyer's relief team, carry spare kerosene and watch for five-pointed masonry older than any human dynasty.'"
+				"ARMITAGE'S FOLIO & WILMARTH'S LETTERS",
+				"Study Lectern",
+				"Dr. Henry Armitage's penciled Pnakotic notes and Prof. Albert Wilmarth's Vermont letters warn of five-pointed masonry and hidden upper-gallery caches beneath the ice."
 			)
 			if new_arm:
-				GameState.float_text_requested.emit(float(h["x"]), 2.1, "PREP: +12 INSIGHT", Color(0.61, 0.90, 0.93))
+				GameState.float_text_requested.emit(float(h["x"]), 2.1, "PREP: +12 INSIGHT · CACHES MARKED", Color(0.61, 0.90, 0.93))
 			modals.dialog.open_log(
-				"DR. ARMITAGE'S RESTRICTED FOLIO",
-				"Dr. Henry Armitage has left an annotated folio open on the reading lectern:\n\n\"My dear colleague — the sketches wired from Ross Island match fragments in our locked cage. Pack warm, trust your headlamp, and check the Museum Curio Cabinet before you depart.\"\n\n[CAMPUS PREP READY: +12 Insight when your expedition departs]",
+				"STUDY LECTERN · ARMITAGE & WILMARTH",
+				"Resting open on your walnut lectern are Dr. Armitage's annotated Pnakotic folio and Prof. Wilmarth's letters from Brattleboro:\n\n\"My dear colleague — the sketches wired from Ross Island match fragments in our locked cage. Watch the upper galleries and listen closely to the shortwave dial.\"\n\n[PREPARATIONS READY: +12 Insight & Upper Caches Marked on departure]",
 				"Prep Logged · Field Journal",
 				[]
 			)
@@ -167,41 +168,53 @@ func interact(h: Dictionary) -> void:
 			GameState.add_journal_note(
 				"campus_faculty_briefing",
 				"log",
-				"FACULTY CLUB · DYER & PABODIE",
-				"Faculty Club",
-				"Over coal-warmed coffee, Prof. William Dyer and engineer Frank Pabodie press an extra kerosene flask and signal flare into your rucksack before you head down to Pier 4."
+				"HEARTH PACK · DYER & PABODIE",
+				"Study Fireplace",
+				"Prof. William Dyer and engineer Frank Pabodie left a canvas field pack warming beside your fireplace—an extra kerosene flask and signal flare for the southern voyage."
 			)
 			if new_fac:
 				GameState.float_text_requested.emit(float(h["x"]), 2.1, "PREP: +1 FLASK · +1 FLARE", Color(0.86, 0.75, 0.54))
 			modals.dialog.open_log(
-				"FACULTY CLUB HEARTH · DYER & PABODIE",
-				"Prof. William Dyer sets down his pipe beside Frank Pabodie's drill schematics:\n\n\"Lake's party knew the ice better than anyone, yet their wireless went dead mid-sentence. Take our spare kerosene flask and flare—you'll need both once the katabatic gale rises.\"\n\n[CAMPUS PREP READY: +1 Kerosene Flask & +1 Flare on departure]",
-				"Faculty Provisions Ready",
+				"STUDY FIREPLACE · DYER & PABODIE'S PACK",
+				"Warmth radiates from the brick hearth beside the canvas pack Prof. Dyer and Frank Pabodie dropped off this morning:\n\n\"Lake's party knew the ice better than anyone, yet their wireless went dead mid-sentence. Take our spare kerosene flask and flare—you'll need both once the katabatic gale rises.\"\n\n[PREPARATION READY: +1 Kerosene Flask & +1 Flare on departure]",
+				"Field Provisions Packed",
 				[]
 			)
 		"campus_noticeboard":
 			AudioEngine.play_sfx("paper")
+			var new_pin := not bool(GameState.campus_preps.get("gilman_battery", false))
+			GameState.campus_preps["gilman_battery"] = true
+			GameState.campus_preps["darkroom_flash"] = true
 			var nb_rng := GameState.make_rng(GameState.seed_code + "|noticeboard")
 			var gazette_leads: Array[Dictionary] = [
 				{
 					"title": "ARKHAM GAZETTE · DEVIL'S REEF SURVEY",
 					"tag": "Innsmouth Lead",
-					"body": "Pinned under a brass tack is a folded Gazette clipping: federal hydrographers off Innsmouth logged a low metallic hum along Devil's Reef matching the 95.4 kHz shortwave carrier. A note in pencil reads: 'Check the Assay Bench before sailing.'",
+					"body": "Pinned under a brass tack is a folded Gazette clipping: federal hydrographers off Innsmouth logged a low metallic hum along Devil's Reef matching the 95.4 kHz shortwave carrier. Below it sit Walter Gilman's dry-cell battery and two fresh magnesium flashbulbs.",
 				},
 				{
 					"title": "ARKHAM GAZETTE · DUNWICH HILL STORMS",
 					"tag": "Dunwich Lead",
-					"body": "A faded 1928 clipping from Sentinel Hill rests beside Dr. Armitage's library requisition. In the margin, a former student wrote: 'Should anything unseen stalk the halls, tune the REC-4 dial low and keep magnesium flashbulbs ready.'",
+					"body": "A faded 1928 clipping from Sentinel Hill rests beside your camera case: 'Should anything unseen stalk the halls, tune the REC-4 dial low and keep magnesium flashbulbs ready.' You pack two fresh flashbulbs and Gilman's spare dry-cell.",
 				},
 				{
 					"title": "ARKHAM GAZETTE · KINGSPORT FOG BELL",
 					"tag": "Kingsport Lead",
-					"body": "Harbor notices warn of anomalous autumn fog banks rolling up the Miskatonic from Kingsport Head. Fishermen report a faint five-voiced piping carried seaward whenever the barometer drops.",
+					"body": "Harbor notices warn of anomalous autumn fog banks rolling up the Miskatonic from Kingsport Head, carrying a faint five-voiced piping seaward. Beneath the pinboard you gather Gilman's dry-cell battery and two fresh magnesium flashbulbs.",
 				},
 			]
 			var lead: Dictionary = gazette_leads[nb_rng.randi_range(0, gazette_leads.size() - 1)]
+			var arch := GameState.load_archive()
+			var plate_cnt := (arch.get("plates", []) as Array).size()
 			GameState.add_journal_note("campus_gazette_lead", "log", String(lead["title"]), String(lead["tag"]), String(lead["body"]))
-			modals.dialog.open_log(String(lead["title"]), String(lead["body"]), String(lead["tag"]) + " · Logged", [])
+			if new_pin:
+				GameState.float_text_requested.emit(float(h["x"]), 2.1, "PREP: +15% LAMP · +2 FLASHBULBS", Color(0.95, 0.78, 0.44))
+			modals.dialog.open_log(
+				String(lead["title"]),
+				String(lead["body"]) + "\n\nSilver-Gelatin Archive: %d / %d plates exposed.\n[PREPARATIONS READY: +15%% Headlamp Battery & +2 Flashbulbs [V] on departure]" % [plate_cnt, GameState.PLATES_TOTAL],
+				String(lead["tag"]) + " · Prep Ready",
+				[]
+			)
 		"campus_lead_gilman":
 			AudioEngine.play_sfx("dial_lock")
 			var new_gil := not bool(GameState.campus_preps.get("gilman_battery", false))

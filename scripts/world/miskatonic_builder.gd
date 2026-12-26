@@ -29,7 +29,164 @@ static func _box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot_d
 	return mi
 
 
+static func build_professor_study(cx: float) -> Node3D:
+	# Handcrafted single-room 1931 Miskatonic History Professor's Study (24.5m wide).
+	# Every decorative piece sits strictly behind z <= -1.65, on the floor (y <= 0.02),
+	# or overhead (y >= 4.2) so the walking lane stays 100% clear.
+	var root := Node3D.new()
+	root.name = "MiskatonicProfessorStudy"
+	root.position = Vector3(cx, 0.0, 0.0)
+
+	var m_floor := _make_mat(Color(0.18, 0.12, 0.075), 0.66, 0.10)
+	var m_brick := _make_mat(Color(0.21, 0.11, 0.085), 0.90, 0.04)
+	var m_wood := _make_mat(Color(0.20, 0.115, 0.068), 0.76, 0.08)
+	var m_walnut := _make_mat(Color(0.14, 0.08, 0.048), 0.72, 0.10)
+	var m_trim := _make_mat(Color(0.36, 0.30, 0.23), 0.84, 0.08)
+	var m_iron := _make_mat(Color(0.09, 0.085, 0.08), 0.48, 0.66)
+	var m_brass := _make_mat(Color(0.82, 0.65, 0.31), 0.26, 0.82)
+	var m_rug := _make_mat(Color(0.38, 0.09, 0.10), 0.94, 0.0)
+	var m_rug_navy := _make_mat(Color(0.10, 0.14, 0.22), 0.94, 0.0)
+	var m_rug_gold := _make_mat(Color(0.70, 0.54, 0.24), 0.84, 0.12)
+	var m_velvet := _make_mat(Color(0.32, 0.08, 0.09), 0.92, 0.0)
+	var m_oxblood := _make_mat(Color(0.34, 0.09, 0.08), 0.60, 0.08)
+	var m_parchment := _make_mat(Color(0.78, 0.71, 0.56), 0.88, 0.0)
+	var m_glass := _make_mat(Color(0.15, 0.19, 0.26), 0.22, 0.15, Color(0.36, 0.30, 0.28), 0.65)
+	var m_lamp := _make_mat(Color(1.0, 0.84, 0.48), 0.20, 0.10, Color(1.0, 0.78, 0.36), 2.8)
+	var m_globe := _make_mat(Color(0.24, 0.44, 0.42), 0.42, 0.14)
+
+	# Continuous oak floor & coffered walnut ceiling (room spans local x = -12.25 .. +12.25)
+	_box(root, Vector3(25.6, 0.30, 5.6), Vector3(0.0, -0.15, -1.3), m_floor)
+	_box(root, Vector3(25.6, 0.42, 5.6), Vector3(0.0, 5.45, -1.6), m_walnut)
+
+	# Large centered woven Persian area rug (burgundy field, navy inset, gold trim; flat y <= 0.016)
+	_box(root, Vector3(19.6, 0.012, 1.85), Vector3(0.0, 0.006, -0.25), m_rug)
+	_box(root, Vector3(18.6, 0.014, 1.48), Vector3(0.0, 0.007, -0.25), m_rug_navy)
+	_box(root, Vector3(17.8, 0.016, 1.24), Vector3(0.0, 0.008, -0.25), m_rug)
+	_box(root, Vector3(19.2, 0.016, 0.07), Vector3(0.0, 0.008, -1.10), m_rug_gold)
+	_box(root, Vector3(19.2, 0.016, 0.07), Vector3(0.0, 0.008, 0.60), m_rug_gold)
+
+	# Coffered dark-timber ceiling beams & 3 hanging antique brass chandeliers (y >= 4.2)
+	for bx_c in [-10.0, -5.0, 0.0, 5.0, 10.0]:
+		_box(root, Vector3(0.32, 0.36, 5.4), Vector3(bx_c, 5.12, -1.5), m_wood)
+	for ch_x in [-7.2, 0.8, 8.2]:
+		_box(root, Vector3(0.05, 0.85, 0.05), Vector3(ch_x, 4.82, -1.05), m_iron)
+		_box(root, Vector3(1.10, 0.09, 0.48), Vector3(ch_x, 4.38, -1.05), m_brass)
+		for gx in [-0.42, 0.0, 0.42]:
+			_box(root, Vector3(0.14, 0.22, 0.14), Vector3(ch_x + gx, 4.50, -1.05), m_lamp)
+		var cl := OmniLight3D.new()
+		cl.light_color = Color(1.0, 0.78, 0.42)
+		cl.light_energy = 2.1
+		cl.omni_range = 10.5
+		cl.position = Vector3(ch_x, 4.10, -1.2)
+		root.add_child(cl)
+
+	# Back wall, paneled walnut wainscoting, brass chair rail, and enclosed left/right study walls (z <= -1.4)
+	_box(root, Vector3(25.6, 5.6, 0.45), Vector3(0.0, 2.75, -3.55), m_brick)
+	_box(root, Vector3(25.6, 1.48, 0.16), Vector3(0.0, 0.74, -3.26), m_wood)
+	_box(root, Vector3(25.6, 0.14, 0.24), Vector3(0.0, 1.48, -3.20), m_walnut)
+	_box(root, Vector3(25.6, 0.06, 0.26), Vector3(0.0, 1.56, -3.18), m_brass)
+	for wp in [-10.5, -8.5, -6.5, -4.5, -2.5, -0.5, 1.5, 3.5, 5.5, 7.5, 9.5, 11.2]:
+		_box(root, Vector3(1.55, 0.94, 0.06), Vector3(wp, 0.76, -3.16), m_walnut)
+	# Enclosed study end-walls (kept behind z <= -0.35 so walking lane stays clear)
+	_box(root, Vector3(0.45, 5.6, 3.4), Vector3(-12.1, 2.75, -2.05), m_walnut)
+	_box(root, Vector3(0.45, 5.6, 3.4), Vector3(12.1, 2.75, -2.05), m_walnut)
+
+	# Walnut pilasters framing the room's functional nooks
+	for px in [-11.5, -6.2, -1.0, 4.8, 11.4]:
+		_box(root, Vector3(0.48, 5.4, 0.48), Vector3(px, 2.70, -3.10), m_walnut)
+		_box(root, Vector3(0.64, 0.22, 0.58), Vector3(px, 4.95, -3.04), m_trim)
+		_box(root, Vector3(0.56, 0.08, 0.54), Vector3(px, 1.50, -3.06), m_brass)
+
+	# 1. LEFT HEARTH NOOK (local x ~ -8.65, world x = 3.6): Framed Arkham/Antarctic map above hearth + armchair
+	_box(root, Vector3(1.85, 1.15, 0.08), Vector3(-8.65, 3.35, -3.14), m_brass)
+	_box(root, Vector3(1.66, 0.96, 0.09), Vector3(-8.65, 3.35, -3.12), m_parchment)
+	# Tufted oxblood leather wingback armchair angled beside the fireplace (world x ~ 5.4, local -6.85)
+	_box(root, Vector3(0.92, 0.44, 0.78), Vector3(-6.85, 0.26, -2.55), m_oxblood, Vector3(0.0, 18.0, 0.0))
+	_box(root, Vector3(0.92, 0.96, 0.22), Vector3(-6.96, 0.76, -2.84), m_oxblood, Vector3(0.0, 18.0, 0.0))
+	_box(root, Vector3(0.18, 0.60, 0.72), Vector3(-7.22, 0.44, -2.44), m_oxblood, Vector3(0.0, 18.0, 0.0))
+	_box(root, Vector3(0.18, 0.60, 0.72), Vector3(-6.48, 0.44, -2.66), m_oxblood, Vector3(0.0, 18.0, 0.0))
+
+	# 2. FLOOR-TO-CEILING MAHOGANY LIBRARY WALL & ROLLING LADDER (local x = -3.8 .. -1.4, world x = 8.4 .. 10.8)
+	var book_mats: Array[StandardMaterial3D] = [
+		_make_mat(Color(0.46, 0.11, 0.10), 0.82, 0.05),
+		_make_mat(Color(0.12, 0.26, 0.16), 0.84, 0.05),
+		_make_mat(Color(0.13, 0.18, 0.30), 0.84, 0.05),
+		_make_mat(Color(0.58, 0.42, 0.18), 0.76, 0.14),
+		_make_mat(Color(0.32, 0.20, 0.12), 0.85, 0.04),
+	]
+	for bi in range(2):
+		var bx: float = [-3.2, -1.55][bi]
+		_box(root, Vector3(1.58, 4.35, 0.56), Vector3(bx, 2.18, -2.86), m_wood)
+		_box(root, Vector3(1.68, 0.14, 0.62), Vector3(bx, 4.38, -2.84), m_walnut)
+		for si in range(5):
+			var sy: float = [0.75, 1.55, 2.35, 3.15, 3.85][si]
+			_box(root, Vector3(1.44, 0.07, 0.58), Vector3(bx, sy, -2.82), m_walnut)
+			for k in range(5):
+				var bmat: StandardMaterial3D = book_mats[(bi * 3 + si * 2 + k) % book_mats.size()]
+				var bh := 0.34 + float((k + si) % 3) * 0.06
+				_box(root, Vector3(0.22, bh, 0.36), Vector3(bx - 0.52 + float(k) * 0.26, sy + 0.04 + bh * 0.5, -2.72), bmat)
+	# Brass library ladder rail & angled wooden rolling ladder
+	_box(root, Vector3(3.6, 0.05, 0.05), Vector3(-2.35, 4.05, -2.50), m_brass)
+	_box(root, Vector3(0.06, 4.05, 0.06), Vector3(-2.75, 2.02, -2.42), m_wood, Vector3(8.0, 0.0, 0.0))
+	_box(root, Vector3(0.06, 4.05, 0.06), Vector3(-2.15, 2.02, -2.42), m_wood, Vector3(8.0, 0.0, 0.0))
+	for ry in [0.55, 1.15, 1.75, 2.35, 2.95, 3.55]:
+		_box(root, Vector3(0.62, 0.05, 0.06), Vector3(-2.45, ry, -2.38 - ry * 0.03), m_wood)
+
+	# 3. BRASS TERRESTRIAL GLOBE ON TURNED WALNUT STAND (local x = -0.35, world x ~ 11.9)
+	_box(root, Vector3(0.42, 0.08, 0.42), Vector3(-0.35, 0.04, -2.45), m_walnut)
+	_box(root, Vector3(0.10, 0.78, 0.10), Vector3(-0.35, 0.44, -2.45), m_walnut)
+	_box(root, Vector3(0.42, 0.42, 0.42), Vector3(-0.35, 1.06, -2.45), m_globe, Vector3(18.0, 32.0, 12.0))
+	_box(root, Vector3(0.50, 0.05, 0.50), Vector3(-0.35, 1.06, -2.45), m_brass, Vector3(18.0, 0.0, 0.0))
+
+	# 4. GRAND ARCHED GOTHIC BAY WINDOW BEHIND OAK DESK (local x = 1.9, world x ~ 14.15)
+	_box(root, Vector3(3.45, 2.95, 0.10), Vector3(1.9, 3.18, -3.30), m_glass)
+	_box(root, Vector3(3.75, 0.20, 0.24), Vector3(1.9, 1.70, -3.22), m_trim)
+	_box(root, Vector3(3.80, 0.22, 0.26), Vector3(1.9, 4.66, -3.20), m_wood)
+	for mx in [0.85, 1.9, 2.95]:
+		_box(root, Vector3(0.07, 2.95, 0.14), Vector3(mx, 3.18, -3.22), m_iron)
+	for my in [2.65, 3.65]:
+		_box(root, Vector3(3.45, 0.07, 0.14), Vector3(1.9, my, -3.22), m_iron)
+	# Deep burgundy velvet bay-window drapes & brass rod
+	_box(root, Vector3(0.36, 3.12, 0.24), Vector3(0.12, 3.16, -3.12), m_velvet)
+	_box(root, Vector3(0.36, 3.12, 0.24), Vector3(3.68, 3.16, -3.12), m_velvet)
+	_box(root, Vector3(4.05, 0.07, 0.07), Vector3(1.9, 4.72, -3.02), m_brass)
+
+	# 5. ANTIQUE GRANDFATHER CLOCK & FRAMED GILT PORTRAIT (local x = 4.65 & -5.6)
+	_box(root, Vector3(0.92, 1.18, 0.08), Vector3(-5.55, 2.95, -3.14), m_brass)
+	_box(root, Vector3(0.76, 1.02, 0.09), Vector3(-5.55, 2.95, -3.12), _make_mat(Color(0.18, 0.14, 0.10), 0.80, 0.05))
+	# Grandfather clock near right bay
+	_box(root, Vector3(0.62, 2.45, 0.42), Vector3(4.65, 1.22, -2.86), m_walnut)
+	_box(root, Vector3(0.42, 0.42, 0.08), Vector3(4.65, 2.08, -2.64), m_parchment)
+	_box(root, Vector3(0.48, 0.48, 0.06), Vector3(4.65, 2.08, -2.66), m_brass)
+	_box(root, Vector3(0.12, 0.55, 0.06), Vector3(4.65, 1.18, -2.64), m_brass)
+
+	# 6. TALL PANELED MAHOGANY STUDY DOOR WITH FANLIGHT TRANSOM (local x = 10.35, world x = 22.6)
+	_box(root, Vector3(1.92, 3.45, 0.22), Vector3(10.35, 1.72, -3.16), m_walnut)
+	_box(root, Vector3(1.56, 2.75, 0.14), Vector3(10.35, 1.38, -3.06), m_wood)
+	_box(root, Vector3(1.26, 0.92, 0.08), Vector3(10.35, 2.02, -2.98), m_walnut)
+	_box(root, Vector3(1.26, 0.82, 0.08), Vector3(10.35, 0.85, -2.98), m_walnut)
+	_box(root, Vector3(0.10, 0.10, 0.14), Vector3(9.78, 1.24, -2.94), m_brass)
+	# Warm fanlight transom window above the study door
+	_box(root, Vector3(1.56, 0.46, 0.10), Vector3(10.35, 3.06, -3.08), m_glass)
+	_box(root, Vector3(1.76, 0.12, 0.20), Vector3(10.35, 3.42, -3.10), m_brass)
+
+	# Warm brass wall sconces framing the hearth, bay window, and study door
+	for sx in [-10.2, -4.6, 4.1, 9.0]:
+		_box(root, Vector3(0.14, 0.38, 0.20), Vector3(sx, 3.45, -3.02), m_iron)
+		_box(root, Vector3(0.22, 0.26, 0.22), Vector3(sx, 3.70, -2.92), m_lamp)
+		var sc := OmniLight3D.new()
+		sc.light_color = Color(1.0, 0.74, 0.36)
+		sc.light_energy = 1.65
+		sc.omni_range = 8.5
+		sc.position = Vector3(sx, 3.55, -2.1)
+		root.add_child(sc)
+
+	return root
+
+
 static func build_miskatonic_bay(cx: float, ztype: String, zone_idx: int) -> Node3D:
+	if ztype == "miskatonic_study":
+		return build_professor_study(cx)
 	var root := Node3D.new()
 	root.name = "MiskatonicBay_%s_%d" % [ztype, zone_idx]
 	root.position = Vector3(cx, 0.0, 0.0)
@@ -322,7 +479,7 @@ static func build_campus_props(parent: Node3D, fungal_nodes_out: Array[Node3D]) 
 			_box(lect, Vector3(0.76, 1.02, 0.54), Vector3(0.0, 0.51, 0.0), m_wood)
 			_box(lect, Vector3(0.56, 0.08, 0.38), Vector3(0.0, 1.06, 0.02), m_page, Vector3(18.0, 0.0, 0.0))
 			parent.add_child(lect)
-		elif hk == "campus_gate":
+		elif hk == "campus_gate" and GameState.chapter != 0:
 			var gate := Node3D.new()
 			gate.name = "Prop_CampusGate"
 			gate.position = Vector3(hx, hy, -1.80)

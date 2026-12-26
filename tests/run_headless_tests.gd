@@ -1788,13 +1788,13 @@ func _run_regressions(main: MainGame) -> void:
 	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), true, false)
 	main.predators._update_shoggoth(0.5, true)
 	main.hazards._update_weather_and_hazards(0.5, GameState.get_current_zone(), true, false)
-	GameState.player_x = 22.0
+	GameState.player_x = 18.0
 	for _ct in range(24):
 		main.hazards._update_tendrils_and_icicles(0.5, GameState.get_current_zone(), true, false)
-	GameState.player_x = 3.2
+	GameState.player_x = 12.6
 	main._process(0.05)
-	_assert(GameState.chapter == 0 and GameState.zones.size() == 6 and campus_date.contains("OCTOBER 1931") and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and not main.actors.shoggoth_root.visible, "Begin Autumn Term launches Chapter 0 calm 6-zone Miskatonic Campus Hub with 0 drain and hidden Shoggoth")
-	_assert(main.actors.penguin_nodes.is_empty() and main.actors.elder_node.is_empty() and main.actors.tendrils.is_empty() and main.actors.icicles.is_empty() and main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible and not main.actors.dyer_lamp_cone.visible, "Chapter 0 Campus Hub spawns zero enemies, tendrils, or icicles, wears 1931 Professor attire, and hides the polar headlamp cone")
+	_assert(GameState.chapter == 0 and GameState.zones.size() == 1 and String(GameState.zones[0]["type"]) == "miskatonic_study" and campus_date.contains("OCTOBER 1931") and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and not main.actors.shoggoth_root.visible, "Begin Autumn Term launches Chapter 0 handcrafted History Professor's Study with 0 drain and hidden Shoggoth")
+	_assert(main.actors.penguin_nodes.is_empty() and main.actors.elder_node.is_empty() and main.actors.tendrils.is_empty() and main.actors.icicles.is_empty() and main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible and not main.actors.dyer_lamp_cone.visible, "Chapter 0 Study spawns zero enemies, tendrils, or icicles, wears 1931 Professor attire, and hides the polar headlamp cone")
 
 	# Journal and Ending screens display atmospheric in-world dates and never expose seed codes
 	main.modals.journal.toggle_journal(true)
@@ -1802,24 +1802,18 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.journal.toggle_journal(false)
 	_assert(j_head.contains("OCTOBER 1931") and (not j_head.contains(GameState.seed_code)) and (not j_head.to_lower().contains("seed")), "Field Journal header displays atmospheric in-world date with no seed code")
 
-	# Exploring Campus Hub hotspots across all 6 rooms gathers Campus Preparations & logs Gazette leads
+	# Exploring the Study gathers all 5 Preparations from Fireplace, Lectern, and Pinboard
 	var campus_map: Dictionary = {}
 	for ch_h in GameState.hotspots:
 		campus_map[String(ch_h.get("kind", ""))] = ch_h
 	main.interactions.interact(campus_map["campus_lore_orne"])
 	main.modals.dialog.close_log()
-	main.interactions.interact(campus_map["campus_lore_wilmarth"])
-	main.modals.dialog.close_log()
 	main.interactions.interact(campus_map["campus_faculty_hearth"])
 	main.modals.dialog.close_log()
 	main.interactions.interact(campus_map["campus_noticeboard"])
 	main.modals.dialog.close_log()
-	main.interactions.interact(campus_map["campus_lead_gilman"])
-	main.modals.dialog.close_log()
-	main.interactions.interact(campus_map["campus_darkroom"])
-	main.modals.dialog.close_log()
 	var prep_summary := GameState.get_campus_prep_summary()
-	_assert(GameState.campus_preps.size() == 5 and prep_summary.contains("PREPARATIONS READY (5)") and prep_summary.contains("Faculty Hearth Kit"), "Exploring Orne Library, Faculty Club, and Science Annex gathers all 5 Campus Preparations")
+	_assert(GameState.campus_preps.size() == 5 and prep_summary.contains("PREPARATIONS READY (5)") and prep_summary.contains("Faculty Hearth Kit"), "Exploring Study Fireplace, Lectern, and Pinboard gathers all 5 Preparations")
 
 	main.interactions.interact(campus_map["casebook_desk"])
 	var desk_choices := main.modals.dialog.has_choices()
@@ -1828,13 +1822,13 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.title.show_title()
 	var resume_txt := main.modals.title._btn_resume.text
 	var campus_resumed := main.resume_saved_expedition()
-	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0 and GameState.campus_preps.size() == 5, "Campus Casebook saves/resumes Chapter 0 with all Campus Preparations and no seed on Resume button")
+	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0 and GameState.campus_preps.size() == 5, "Study Casebook saves/resumes Chapter 0 with all Preparations and no seed on Resume button")
 
-	# Embarking from Pier 4 (S.S. Arkham Gangplank) launches Chapter I Antarctica with Campus Preps applied
-	main.interactions.interact(campus_map["campus_wharf_arkham"])
+	# Departing via Study Door launches Chapter I Antarctica in polar parka with Preparations applied
+	main.interactions.interact(campus_map["campus_gate"])
 	main.modals.dialog.select_log_choice(0)
 	main._process(0.05)
-	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND") and GameState.insight >= 12.0 and GameState.upper_caches_marked and GameState.flasks >= 1 and GameState.flashbulbs >= 4 and main.actors.dyer_parka_rig.visible and not main.actors.dyer_professor_rig.visible, "Embarking at Pier 4 launches Chapter I Antarctica in polar parka with gathered Campus Preparations applied")
+	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND") and GameState.insight >= 12.0 and GameState.upper_caches_marked and GameState.flasks >= 1 and GameState.flashbulbs >= 4 and main.actors.dyer_parka_rig.visible and not main.actors.dyer_professor_rig.visible, "Departing via Study Door launches Chapter I Antarctica in polar parka with gathered Preparations applied")
 
 	# Return to Campus from EndingScreen and trigger Arkham Blackout (Chapter IV) via Humming Crate
 	GameState.ended = false
