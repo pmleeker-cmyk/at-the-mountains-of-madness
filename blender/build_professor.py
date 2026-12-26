@@ -9,7 +9,7 @@ Faces game +x. Joint nodes for Godot's procedural animation:
 
 import math
 
-from northwing_kit import Kit, ellipse, limb_rings, mat, tex_cloth, tex_leather, tex_tweed
+from northwing_kit import Kit, ellipse, limb_rings, mat, tex_cloth, tex_hair, tex_leather, tex_tweed
 
 # Jacket silhouette: height -> (front depth, back depth, half width, centre x)
 _JACKET = [
@@ -54,6 +54,53 @@ def _gap(y):
     return 7.0 + (17.0 - 7.0) * min(1.0, (1.04 - y) / 0.28)
 
 
+# Head and neck as one skin, from inside the collar to the crown.
+# height -> (front depth, back depth, half width, centre x, how far the front narrows toward the chin)
+_HEAD = [
+    (1.440, 0.052, 0.056, 0.057, -0.014, 0.00),
+    (1.500, 0.051, 0.056, 0.056, -0.012, 0.00),
+    (1.505, 0.054, 0.057, 0.057, -0.008, 0.00),
+    (1.521, 0.074, 0.056, 0.057, -0.004, 0.42),
+    (1.533, 0.092, 0.060, 0.063, 0.000, 0.46),
+    (1.551, 0.103, 0.068, 0.071, 0.000, 0.36),
+    (1.575, 0.101, 0.080, 0.076, 0.000, 0.30),
+    (1.605, 0.099, 0.092, 0.079, 0.000, 0.22),
+    (1.635, 0.098, 0.098, 0.083, 0.000, 0.12),
+    (1.665, 0.098, 0.101, 0.080, 0.000, 0.10),
+    (1.695, 0.100, 0.102, 0.079, 0.000, 0.08),
+    (1.721, 0.094, 0.099, 0.075, 0.000, 0.06),
+    (1.741, 0.076, 0.086, 0.064, -0.002, 0.04),
+    (1.755, 0.046, 0.058, 0.042, -0.004, 0.00),
+    (1.761, 0.016, 0.024, 0.016, -0.006, 0.00),
+]
+
+
+def _head_row(y):
+    rows = _HEAD
+    if y <= rows[0][0]:
+        return rows[0][1:]
+    for i in range(len(rows) - 1):
+        y0, y1 = rows[i][0], rows[i + 1][0]
+        if y <= y1:
+            t = (y - y0) / (y1 - y0)
+            return tuple(rows[i][k] + (rows[i + 1][k] - rows[i][k]) * t for k in range(1, 6))
+    return rows[-1][1:]
+
+
+def _head_pt(angle_deg, y, scale=1.0):
+    """Point on the head. angle 0 = face (+x), 90 = the ear on the camera side (+z)."""
+    front, back, half_w, cx, taper = _head_row(y)
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    x = (ca * front if ca > 0 else ca * back) * scale
+    z = sa * half_w * (1.0 - taper * max(0.0, ca) ** 1.5) * scale
+    return (cx + x, y, z)
+
+
+def _head_ring(y, front, back, half_w, cx, taper, sides=20):
+    return [_head_pt(360.0 * i / sides, y) for i in range(sides)]
+
+
 def build(out_path):
     k = Kit()
 
@@ -67,10 +114,14 @@ def build(out_path):
     leather = mat("ProfSatchel", rough=0.55, tex=tex_leather("prof_satchel", (0.20, 0.115, 0.065), (0.36, 0.22, 0.125)))
     skin = mat("ProfSkin", (0.74, 0.55, 0.44), rough=0.62)
     lip = mat("ProfLip", (0.62, 0.40, 0.36), rough=0.6)
-    hair = mat("ProfHair", (0.17, 0.11, 0.075), rough=0.48)
+    hair = mat("ProfHair", rough=0.46, tex=tex_hair("prof_hair", (0.095, 0.062, 0.042), (0.19, 0.13, 0.088)), normal_strength=0.45)
     brass = mat("ProfBrass", (0.84, 0.67, 0.32), rough=0.26, metal=0.9)
-    lens = mat("ProfLens", (0.72, 0.80, 0.84), rough=0.08, metal=0.3)
-    eye = mat("ProfEye", (0.10, 0.075, 0.06), rough=0.25)
+    lens = mat("ProfLens", (0.80, 0.88, 0.90), rough=0.06, alpha=0.10)
+    eye = mat("ProfEye", (0.03, 0.025, 0.02), rough=0.2)
+    sclera = mat("ProfEyeWhite", (0.86, 0.84, 0.80), rough=0.35)
+    iris = mat("ProfIris", (0.20, 0.13, 0.075), rough=0.3)
+    ear_in = mat("ProfEarHollow", (0.56, 0.38, 0.30), rough=0.7)
+    mouth_line = mat("ProfMouthLine", (0.26, 0.13, 0.12), rough=0.7)
     horn = mat("ProfButton", (0.16, 0.11, 0.07), rough=0.4)
     steel = mat("ProfSteel", (0.76, 0.80, 0.84), rough=0.3, metal=0.85)
 
@@ -181,28 +232,52 @@ def build(out_path):
     k.box((0.030, 0.040, 0.012), (-0.015, 0.865, -0.244), brass, bevel=0.004, name="SatchelBuckle")
 
     # ---------------------------------------------------------------- arms
-    for side, z in (("Front", 0.200), ("Back", -0.200)):
+    for side, z in (("Front", 0.190), ("Back", -0.190)):
+        sgn = 1.0 if z > 0 else -1.0
         arm = k.group("Rig_Arm" + side, (-0.004, 1.365, z * 0.93), parent=torso)
         k.uv_scale = 5.0
-        k.sphere(0.060, (-0.004, 1.352, z * 0.97), tweed, scale=(1.0, 0.95, 0.92), segs=12, rings=8, name="Shoulder")
+        # sloping shoulder: a flattened cap that runs into the jacket instead of a ball on its side
+        k.sphere(0.060, (-0.004, 1.352, z * 0.92), tweed, scale=(1.02, 0.70, 1.10), segs=14, rings=9, name="Shoulder")
         k.loft(limb_rings([
-            (-0.004, 1.37, z, 0.058, 0.054),
-            (-0.006, 1.26, z, 0.056, 0.052),
-            (-0.008, 1.12, z, 0.053, 0.050),
-        ], 10), tweed, "UpperArm")
-        k.sphere(0.052, (-0.008, 1.115, z), tweed, segs=10, rings=7, name="Elbow")
+            (-0.004, 1.375, z * 0.96, 0.048, 0.044),
+            (-0.005, 1.33, z, 0.059, 0.054),
+            (-0.006, 1.24, z, 0.057, 0.052),
+            (-0.008, 1.12, z, 0.052, 0.049),
+        ], 12), tweed, "UpperArm")
+        k.sphere(0.051, (-0.008, 1.115, z), tweed, segs=10, rings=7, name="Elbow")
         k.group("Rig_Elbow" + side, (-0.008, 1.115, z), parent=arm)
         k.loft(limb_rings([
-            (-0.008, 1.13, z, 0.052, 0.049),
-            (-0.002, 1.00, z, 0.049, 0.046),
-            (0.006, 0.865, z, 0.044, 0.041),
-        ], 10), tweed, "Forearm")
+            (-0.008, 1.13, z, 0.051, 0.048),
+            (-0.003, 1.03, z, 0.050, 0.046),
+            (0.002, 0.94, z, 0.046, 0.042),
+            (0.006, 0.865, z, 0.042, 0.039),
+        ], 12), tweed, "Forearm")
         k.sphere(0.034, (-0.050, 1.10, z), leather, scale=(0.35, 1.5, 1.05), segs=10, rings=6, name="ElbowPatch")
-        k.lathe([(0.036, 0.838), (0.042, 0.842), (0.042, 0.868), (0.036, 0.872)], (0.006, 0.0, z), shirt, segs=12, name="ShirtCuff")
+        k.lathe([(0.035, 0.838), (0.041, 0.842), (0.041, 0.868), (0.035, 0.872)], (0.006, 0.0, z), shirt, segs=12, name="ShirtCuff")
         for bi in range(2):
             k.sphere(0.008, (-0.036, 0.895 + bi * 0.028, z), horn, segs=6, rings=4, name="SleeveButton")
-        k.sphere(0.036, (0.010, 0.798, z), skin, scale=(0.86, 1.18, 0.50), segs=12, rings=8, name="Hand")
-        k.sphere(0.014, (0.034, 0.812, z), skin, scale=(0.85, 1.6, 0.85), segs=8, rings=5, rot=(0, 0, -24), name="Thumb")
+        # hand at rest: wrist, palm turned to the thigh, four loosely curled fingers and a thumb
+        k.loft(limb_rings([
+            (0.006, 0.850, z, 0.026, 0.019),
+            (0.008, 0.822, z, 0.030, 0.017),
+            (0.012, 0.790, z, 0.039, 0.016),
+            (0.014, 0.752, z, 0.038, 0.014),
+            (0.014, 0.738, z, 0.030, 0.011),
+        ], 10), skin, "Palm", smooth=80.0)
+        for fi, (fx, flen) in enumerate([(0.040, 0.060), (0.022, 0.070), (0.003, 0.066), (-0.014, 0.052)]):
+            curl = 0.010 + 0.004 * fi
+            k.tube([
+                (fx, 0.748, z),
+                (fx + 0.001, 0.748 - flen * 0.42, z - sgn * curl * 0.35),
+                (fx + 0.001, 0.748 - flen * 0.78, z - sgn * curl),
+                (fx, 0.748 - flen, z - sgn * curl * 1.9),
+            ], 0.0085, skin, segs=6, radii=[0.0092, 0.0086, 0.0076, 0.0062], name="Finger")
+        k.tube([
+            (0.040, 0.806, z - sgn * 0.004),
+            (0.054, 0.782, z - sgn * 0.012),
+            (0.058, 0.756, z - sgn * 0.018),
+            (0.055, 0.738, z - sgn * 0.022),
+        ], 0.011, skin, segs=6, radii=[0.0125, 0.0115, 0.0098, 0.0078], name="Thumb")
         if side == "Front":
             k.group("Rig_IcePick", (0.014, 0.775, z), parent="Rig_ElbowFront")
             k.cyl(0.014, 0.012, 0.56, (0.16, 0.775, z), leather, segs=8, rot=(0, 0, -82), name="PickShaft")
@@ -211,42 +286,52 @@ def build(out_path):
     # ---------------------------------------------------------------- head
     k.group("Rig_Head", (-0.004, 1.49, 0.0), parent=torso)
     k.uv_scale = 5.0
-    k.cyl(0.046, 0.043, 0.13, (-0.004, 1.52, 0.0), skin, segs=12, name="Neck")
+    # neck, jaw and skull are one skin: a short neck seated in the collar that widens under the jaw
+    k.loft([_head_ring(*row) for row in _HEAD], skin, "Head", smooth=80.0)
 
-    def _skull(v):
-        # v is in Blender space: x forward, y = -game z, z up
-        if v.z < 0.0:
-            t = min(1.0, -v.z / 0.12)
-            v.y *= 1.0 - 0.30 * t          # jaw narrows toward the chin
-            v.x = v.x * (1.0 - 0.22 * t) + 0.014 * t   # chin sits slightly forward
-        if v.x < 0.0 and v.z > 0.0:
-            v.x *= 1.08                    # fuller back of the skull
-        return v
+    # nose: bridge from the brow down to a rounded tip, widening into the nostril wings
+    nose = []
+    for y, base_x, tip_x, w in [(1.667, 0.094, 0.105, 0.010), (1.645, 0.095, 0.112, 0.011), (1.621, 0.096, 0.123, 0.014), (1.606, 0.096, 0.130, 0.018), (1.597, 0.096, 0.124, 0.019), (1.592, 0.096, 0.108, 0.015)]:
+        nose.append([(base_x + (tip_x - base_x) * f, y, w * t) for t, f in ((-1.0, 0.0), (-0.62, 0.74), (0.0, 1.0), (0.62, 0.74), (1.0, 0.0))])
+    k.loft(nose, skin, "Nose", smooth=80.0, closed=False, cap_start=False, cap_end=False)
+    # brow ridge over the eyes, cheekbones and chin give the face planes for light to catch
+    k.sphere(0.03, (0.078, 1.677, 0.0), skin, scale=(0.62, 0.30, 2.1), segs=12, rings=6, name="Brow")
+    # eyes: white, dark iris and pupil, with a lid over the top
+    for sz in (1.0, -1.0):
+        ez = 0.033 * sz
+        k.sphere(0.0125, (0.088, 1.655, ez), sclera, scale=(0.72, 0.74, 1.12), segs=12, rings=8, name="EyeWhite")
+        k.sphere(0.0066, (0.0955, 1.655, ez), iris, scale=(0.5, 1.0, 1.0), segs=10, rings=6, name="Iris")
+        k.sphere(0.0034, (0.0978, 1.655, ez), eye, scale=(0.5, 1.0, 1.0), segs=8, rings=5, name="Pupil")
+        k.sphere(0.0138, (0.0865, 1.6595, ez), skin, scale=(0.74, 0.52, 1.10), segs=12, rings=6, name="EyeLid")
+        k.sphere(0.012, (0.086, 1.646, ez), skin, scale=(0.66, 0.30, 1.06), segs=10, rings=5, name="LowerLid")
+        k.tube([(0.100, 1.6755, 0.016 * sz), (0.104, 1.6805, 0.032 * sz), (0.097, 1.6775, 0.051 * sz)], 0.0036, hair, segs=5, radii=[0.0032, 0.0030, 0.0016], name="Eyebrow")
+        # ear: rim, hollow and lobe
+        k.sphere(0.030, (-0.006, 1.633, 0.082 * sz), skin, scale=(0.60, 1.0, 0.26), segs=12, rings=7, rot=(0, -14 * sz, -8), name="Ear")
+        k.sphere(0.017, (-0.001, 1.635, 0.0868 * sz), ear_in, scale=(0.60, 1.0, 0.16), segs=8, rings=5, rot=(0, -14 * sz, -8), name="EarHollow")
+        k.sphere(0.011, (-0.002, 1.605, 0.081 * sz), skin, scale=(0.8, 1.0, 0.5), segs=8, rings=5, name="EarLobe")
+    # mouth: upper and lower lip with a dark line between
+    k.sphere(0.02, (0.094, 1.5745, 0.0), lip, scale=(0.46, 0.20, 1.22), segs=12, rings=5, name="UpperLip")
+    k.sphere(0.02, (0.092, 1.5665, 0.0), lip, scale=(0.46, 0.26, 1.05), segs=12, rings=5, name="LowerLip")
+    k.box((0.008, 0.0024, 0.044), (0.0985, 1.5708, 0.0), mouth_line, bevel=0.001, name="MouthLine")
 
-    k.sphere(0.108, (0.010, 1.665, 0.0), skin, scale=(1.0, 1.20, 0.84), segs=20, rings=14, name="Skull", deform=_skull)
-    # nose, brow ridge, ears, mouth and eyes
-    k.loft([
-        [(0.100, 1.690, -0.010), (0.100, 1.690, 0.010), (0.092, 1.690, 0.0)],
-        [(0.132, 1.640, -0.017), (0.132, 1.640, 0.017), (0.100, 1.640, 0.0)],
-        [(0.110, 1.628, -0.014), (0.110, 1.628, 0.014), (0.098, 1.628, 0.0)],
-    ], skin, "Nose", smooth=80.0)
-    k.sphere(0.03, (0.094, 1.705, 0.0), skin, scale=(0.5, 0.42, 2.1), segs=10, rings=6, name="Brow")
+    # neat side-parted 1930s hair in layers: short back and sides, a fuller top, and a swept fringe
+    k.uv_scale = 14.0
+    for piece, ys, start, lift in (("HairSides", [1.598, 1.618, 1.642, 1.668, 1.690], 106.0, 1.040), ("HairTemples", [1.682, 1.700, 1.716, 1.727], 54.0, 1.052)):
+        # the hairline runs behind the ear, then forward over it to the temple
+        # the lowest row is cut close to the skin, so the hair tapers into the nape instead of ending in a ledge
+        rows = [[_head_pt(start + (360.0 - 2 * start) * i / 16, y, 1.006 if (n == 0 and piece == "HairSides") else lift) for i in range(17)] for n, y in enumerate(ys)]
+        k.loft(rows, hair, piece, cap_start=False, cap_end=False, closed=False, smooth=80.0)
+    top = []
+    for y, grow, fwd in [(1.707, 1.060, 0.0), (1.729, 1.085, 0.004), (1.749, 1.11, 0.006), (1.765, 1.10, 0.004), (1.777, 0.80, 0.0), (1.783, 0.40, -0.004)]:
+        top.append([(px + fwd, y, pz) for (px, _py, pz) in [_head_pt(a, min(y, 1.735), grow) for a in range(0, 360, 18)]])
+    k.loft(top, hair, "HairTop", cap_start=False, smooth=80.0)
+    k.sphere(0.066, (0.052, 1.741, -0.014), hair, scale=(0.98, 0.46, 1.16), segs=14, rings=8, rot=(0, 0, -16), name="HairFringe")
+    k.sphere(0.040, (0.074, 1.723, 0.030), hair, scale=(0.9, 0.5, 0.9), segs=10, rings=6, rot=(0, 0, -24), name="HairSweep")
+    # thin wire-framed round spectacles with temples hooked over the ears
     for sz in (1.0, -1.0):
-        k.sphere(0.026, (0.000, 1.662, 0.091 * sz), skin, scale=(0.62, 1.0, 0.30), segs=10, rings=6, name="Ear")
-        k.sphere(0.0105, (0.096, 1.682, 0.034 * sz), eye, scale=(0.5, 0.8, 1.0), segs=8, rings=5, name="Eye")
-        k.box((0.010, 0.007, 0.036), (0.103, 1.708, 0.034 * sz), hair, bevel=0.002, rot=(0, -12 * sz, 0), name="Eyebrow")
-    k.box((0.008, 0.007, 0.040), (0.103, 1.600, 0.0), lip, bevel=0.003, name="Mouth")
-    # neat side-parted 1930s hair: cap, swept fringe, and short back and sides
-    k.sphere(0.112, (-0.008, 1.700, 0.0), hair, scale=(1.02, 0.86, 0.86), segs=18, rings=10, name="HairCap")
-    k.sphere(0.07, (0.050, 1.765, -0.012), hair, scale=(0.95, 0.44, 1.10), segs=12, rings=7, rot=(0, 0, -14), name="HairFringe")
-    k.sphere(0.085, (-0.050, 1.650, 0.0), hair, scale=(0.72, 0.95, 0.96), segs=12, rings=8, name="HairBack")
-    for sz in (1.0, -1.0):
-        k.box((0.030, 0.050, 0.008), (0.022, 1.672, 0.089 * sz), hair, bevel=0.003, name="Sideburn")
-    # gold-rimmed round spectacles with temples hooked over the ears
-    for sz in (1.0, -1.0):
-        k.torus(0.021, 0.0028, (0.110, 1.682, 0.034 * sz), brass, rot=(0, 0, 90), segs=16, tube=6, name="SpecRim")
-        k.cyl(0.020, 0.020, 0.0015, (0.110, 1.682, 0.034 * sz), lens, segs=14, rot=(0, 0, 90), name="SpecLens")
-        k.tube([(0.110, 1.686, 0.056 * sz), (0.060, 1.690, 0.088 * sz), (0.004, 1.690, 0.096 * sz), (-0.014, 1.672, 0.094 * sz)], 0.0022, brass, segs=5, name="SpecTemple")
-    k.tube([(0.111, 1.688, -0.013), (0.114, 1.692, 0.0), (0.111, 1.688, 0.013)], 0.0024, brass, segs=5, name="SpecBridge")
+        k.torus(0.0205, 0.0016, (0.1065, 1.655, 0.033 * sz), brass, rot=(0, 0, 90), segs=18, tube=5, name="SpecRim")
+        k.cyl(0.0197, 0.0197, 0.0010, (0.1065, 1.655, 0.033 * sz), lens, segs=16, rot=(0, 0, 90), name="SpecLens")
+        k.tube([(0.1065, 1.659, 0.054 * sz), (0.060, 1.662, 0.082 * sz), (0.000, 1.662, 0.088 * sz), (-0.016, 1.643, 0.086 * sz)], 0.0014, brass, segs=5, name="SpecTemple")
+    k.tube([(0.1075, 1.66, -0.0125), (0.111, 1.664, 0.0), (0.1075, 1.66, 0.0125)], 0.0015, brass, segs=5, name="SpecBridge")
 
     return k.finish(out_path)

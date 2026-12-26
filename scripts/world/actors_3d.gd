@@ -9,6 +9,10 @@ var dyer_root: Node3D
 var dyer_mesh: Node3D
 var dyer_parka_rig: Node3D
 var dyer_professor_rig: Node3D
+## Soft shadow under the Professor's shoes in Chapter 0.
+var campus_contact_shadow: MeshInstance3D
+## Id of the hotspot the Professor's head is turned toward ("" when he is looking at nothing).
+var professor_glance_id: String = ""
 var dyer_lamp: SpotLight3D
 var dyer_lamp_cone: MeshInstance3D
 var dyer_halo: OmniLight3D
@@ -55,6 +59,10 @@ var _professor_joints: Dictionary = {}
 var _shoggoth_joints: Dictionary = {}
 var _foot_step_side: int = 1
 var _last_shog_trail_x: float = -999.0
+const GLANCE_REACH := 3.4 # metres within which the Professor looks at something he could use
+const GLANCE_MAX := 0.70 # radians the head may turn from the chest
+const GLANCE_PROP_Z := -1.3 # campus furniture stands along the back wall
+const CAMPUS_SHADOW_Y := 0.022 # just above the rugs (0.010)
 const INTERACT_ANIM_SEC := 0.62
 var _interact_timer: float = 0.0
 var _breath_phase: float = 0.0
@@ -194,10 +202,33 @@ func sync_player_costume() -> void:
 	_dyer_joints = _professor_joints if use_professor else _parka_joints
 
 
+## How far the Professor's head turns (radians, in the body's own frame) to look at something
+## dx metres along the room and dz metres toward the back wall, given the way the body faces.
+static func glance_yaw(dx: float, dz: float, body_yaw: float) -> float:
+	return clampf(wrapf(atan2(-dz, dx) - body_yaw, -PI, PI), -GLANCE_MAX, GLANCE_MAX)
+
+
 func _build_dyer() -> void:
 	dyer_root = Node3D.new()
 	dyer_root.name = "ProfDyer"
 	add_child(dyer_root)
+
+	# Contact shadow on the campus floor: one flat quad with a soft round texture mapped 1:1
+	campus_contact_shadow = MeshInstance3D.new()
+	campus_contact_shadow.name = "CampusContactShadow"
+	var shadow_mesh := PlaneMesh.new()
+	shadow_mesh.size = Vector2(0.86, 0.50)
+	var shadow_mat := StandardMaterial3D.new()
+	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shadow_mat.albedo_texture = CampusTextures.soft_blob()
+	shadow_mat.albedo_color = Color(0.0, 0.0, 0.0, 0.62)
+	shadow_mat.disable_receive_shadows = true
+	shadow_mesh.material = shadow_mat
+	campus_contact_shadow.mesh = shadow_mesh
+	campus_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	campus_contact_shadow.visible = false
+	add_child(campus_contact_shadow)
 
 	dyer_mesh = Node3D.new()
 	dyer_mesh.name = "DyerVisualRoot"
@@ -882,6 +913,11 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		yaw_rate = 9.0 if GameState.chapter == 0 else 14.0
 	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * yaw_rate, 0.0, 1.0))
 
+	# Soft shadow that plants the Professor's shoes on the campus floor (the expedition chapters have their own)
+	if campus_contact_shadow and is_instance_valid(campus_contact_shadow):
+		campus_contact_shadow.visible = GameState.chapter == 0
+		campus_contact_shadow.position = Vector3(GameState.player_x, CAMPUS_SHADOW_Y, dyer_root.position.z)
+
 	# Expressive squash-and-stretch (jump stretch, landing impact squash, low crawl/slide crouch)
 	var target_sy := 1.0
 	var target_sx := 1.0
@@ -932,6 +968,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	# Articulated limb rig responding to sprint, jump, mantle haul, aimed throw, slide, and overhead pick-chop
 	var dyer_sw := sin(_walk_cycle)
+	# Standing still, the Professor is at ease rather than at attention: weight on the back leg,
+	# the near knee loose, one arm a little more bent than the other.
+	var at_ease := 1.0 if (is_professor and not moving and not airborne and not sliding and not mantling and not GameState.sneaking) else 0.0
 	if mantling:
 		var m_prog := 1.0 - clampf(GameState.mantle_timer / maxf(0.05, GameState.mantle_dur), 0.0, 1.0)
 		_lerp_joint_z(_dyer_joints, "Rig_HipFront", lerpf(0.85, 0.15, m_prog), clampf(delta * 26.0, 0.0, 1.0))
@@ -948,9 +987,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", -0.35 + rise * 0.35, anim_rate)
 	else:
 		var dyer_stride := clampf(speed_abs * 0.10, 0.0, 0.72) if moving else 0.0
-		_lerp_joint_z(_dyer_joints, "Rig_HipFront", dyer_sw * dyer_stride, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -dyer_sw * dyer_stride, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", dyer_sw * dyer_stride * 0.78, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_HipFront", dyer_sw * dyer_stride + 0.07 * at_ease, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -dyer_sw * dyer_stride - 0.03 * at_ease, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", dyer_sw * dyer_stride * 0.78 - 0.05 * at_ease, anim_rate)
 
 	if mantling:
 		var m_prog2 := 1.0 - clampf(GameState.mantle_timer / maxf(0.05, GameState.mantle_dur), 0.0, 1.0)
@@ -971,7 +1010,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	else:
 		var rest_arm := 0.16 if GameState.has_pickaxe else 0.04
 		var stride_a := clampf(speed_abs * 0.09, 0.0, 0.65) if moving else 0.0
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * stride_a * 0.72, anim_rate)
+		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * stride_a * 0.72 + 0.05 * at_ease, anim_rate)
 
 	# Professor rig extras: knee and elbow flex through the stride, breathing chest, shoulder
 	# counter-twist, and a reach-and-inspect gesture while using something.
@@ -992,10 +1031,11 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		elif GameState.sneaking:
 			knee_f -= 0.38
 			knee_b -= 0.38
+		knee_f -= 0.15 * at_ease
 		_lerp_joint_z(_dyer_joints, "Rig_KneeFront", knee_f, anim_rate)
 		_lerp_joint_z(_dyer_joints, "Rig_KneeBack", knee_b, anim_rate)
 		var elbow_f := 0.20 + maxf(0.0, -dyer_sw) * stride_k * 0.95
-		var elbow_b := 0.20 + maxf(0.0, dyer_sw) * stride_k * 0.95
+		var elbow_b := 0.20 + maxf(0.0, dyer_sw) * stride_k * 0.95 + 0.16 * at_ease
 		if GameState.swing_timer > 0.0 or GameState.aim_active or GameState.throw_timer > 0.0 or mantling:
 			elbow_f = 0.10
 		if interacting:
@@ -1009,7 +1049,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			torso_j.scale = Vector3(1.0 + breath * 0.012, 1.0 + breath * 0.008, 1.0 + breath * 0.012)
 			torso_j.rotation.y = lerpf(torso_j.rotation.y, -dyer_sw * stride_k * 0.16, anim_rate)
 			torso_j.rotation.z = lerpf(torso_j.rotation.z, (-0.10 if interacting else 0.0) - stride_k * 0.05, anim_rate)
-		_lerp_joint_y(_dyer_joints, "Rig_Head", (0.30 if interacting else sin(_time * 0.55) * 0.12 * (0.0 if moving else 1.0)), clampf(delta * 6.0, 0.0, 1.0))
+			torso_j.rotation.x = lerpf(torso_j.rotation.x, (0.028 + sin(_time * 0.42) * 0.010) * at_ease, clampf(delta * 3.0, 0.0, 1.0))
+		# The head idles, turns in with the reach, or glances at whatever is near enough to use
+		var head_yaw := 0.30 if interacting else sin(_time * 0.55) * 0.12 * (0.0 if moving else 1.0)
+		professor_glance_id = ""
+		if not interacting and GameState.chapter == 0:
+			var near: Dictionary = GameState.get_nearest_hotspot(GLANCE_REACH)
+			if not near.is_empty():
+				professor_glance_id = String(near.get("id", near.get("kind", "?")))
+				head_yaw = glance_yaw(float(near["x"]) - GameState.player_x, GLANCE_PROP_Z - dyer_root.position.z, dyer_mesh.rotation.y) * (0.55 if moving else 1.0)
+		_lerp_joint_y(_dyer_joints, "Rig_Head", head_yaw, clampf(delta * 6.0, 0.0, 1.0))
 
 	# Physical swinging brass belt storm-lantern & 1931 Folding Bellows Camera rig pivots
 	var lantern_swing := -clampf(GameState.player_vx * float(GameState.player_dir) * 0.052, -0.42, 0.42)
