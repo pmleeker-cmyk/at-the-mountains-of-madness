@@ -257,6 +257,10 @@ func rebuild_world() -> void:
 		fmat.albedo_color = TownBuilder.bedrock_color(GameState.chapter)
 		fmat.roughness = 0.90
 		fmat.metallic_specular = 0.10
+	elif GameState.chapter in [7, 8]:
+		fmat.albedo_color = WeirdTalesScenery.bedrock_color(GameState.chapter)
+		fmat.roughness = 0.90
+		fmat.metallic_specular = 0.10
 	else:
 		fmat.albedo_color = Color(0.11, 0.14, 0.17)
 		fmat.roughness = 0.92
@@ -297,6 +301,11 @@ func rebuild_world() -> void:
 		var is_town_zone := TownBuilder.handles(ztype)
 		if is_town_zone:
 			_zone_root.add_child(TownBuilder.build_bay(cx, ztype, int(z["index"])))
+		# So do glacial Commoriom and the Black Stone's mountain (recognised by archetype, Chapters VII and VIII only)
+		var weird_key := WeirdTalesScenery.key_for(z, GameState.chapter)
+		if weird_key != "":
+			is_town_zone = true
+			_zone_root.add_child(WeirdTalesScenery.build_bay(cx, weird_key, int(z["index"])))
 
 		var key := "glacier"
 		if ztype == "sea":
@@ -1394,9 +1403,16 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	var is_rim: bool = ztype == "rim"
 	var is_miskatonic: bool = GameState.chapter in [0, 4]
 	var is_cozy_campus: bool = GameState.chapter == 0
-	var is_town: bool = TownBuilder.handles(ztype)
-	var town_mood: Dictionary = TownBuilder.mood(ztype) if is_town else {}
-	var town_weather: String = TownBuilder.weather_for(GameState.chapter, in_ruins) if is_town else ""
+	var weird_key: String = WeirdTalesScenery.key_for(cur_zone, GameState.chapter)
+	var is_town: bool = TownBuilder.handles(ztype) or weird_key != ""
+	var town_mood: Dictionary = {}
+	var town_weather: String = ""
+	if weird_key != "":
+		town_mood = WeirdTalesScenery.mood(weird_key)
+		town_weather = WeirdTalesScenery.weather_for(weird_key, in_ruins)
+	elif is_town:
+		town_mood = TownBuilder.mood(ztype)
+		town_weather = TownBuilder.weather_for(GameState.chapter, in_ruins)
 	var is_polar_night: bool = (not in_ruins) and (not is_town) and GameState.is_mutator_active("polar_night")
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
 	var mirage := GameState.mirage_flash if is_rim else 0.0
@@ -1409,6 +1425,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 
 	if _snow_particles:
 		# no snow in New England in October: rain on the coast, falling leaves inland, nothing under a roof
+		# (nor on a Hungarian mountain at midsummer; the glacier over Commoriom keeps its snow)
 		_snow_particles.visible = not is_cozy_campus and (not is_town or town_weather != "")
 		_snow_particles.position.x = GameState.player_x
 		var pmat := _snow_particles.process_material as ParticleProcessMaterial
