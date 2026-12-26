@@ -27,7 +27,7 @@ static func get_advertiser_headline(campus_day: int) -> Dictionary:
 	}
 
 
-static func get_dialogue(colleague_id: String, campus_day: int, letters_received: Dictionary, tri: Dictionary, innsmouth: Dictionary) -> Dictionary:
+static func get_dialogue(colleague_id: String, campus_day: int, letters_received: Dictionary, tri: Dictionary, innsmouth: Dictionary, cleared_endings: Array = []) -> Dictionary:
 	var date_str := "Oct %d, 1931" % (CampusCorrespondence.START_OCT_DAY + maxi(0, campus_day))
 	match colleague_id:
 		"armitage":
@@ -39,6 +39,8 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 				lines.append("\"I see my Ibn-Ghazi reagent memorandum reached your desk. Dust the air whenever the wind whistles without a source; invisible things hate mineral salt.\"")
 			if bool(tri.get("complete", false)):
 				lines.append("\"And those Weird Tales tear-sheets you brought from the Lounge... Providence, Auburn, and Cross Plains all citing Wormius, Eibon, and von Junzt. Either coincidence is dead, or someone has been dreaming too clearly.\"")
+			if cleared_endings.has("dunwich_banished") or cleared_endings.has("dunwich_legacy"):
+				lines.append("\"Word reached Orne Library of what you accomplished on Sentinel Hill. Dunwich sleeps easier tonight because you stood your ground at the altar.\"")
 			return {
 				"name": "DR. HENRY ARMITAGE · ORNE LIBRARY",
 				"tag": "Librarian's Counsel · +5 Insight",
@@ -56,6 +58,8 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 				lines.append("\"So you've been pulling the Innsmouth harbor cards too? Stay off the ground streets when the October spring tide rolls in—and bolt your hotel door if you ever stay at Gilman House.\"")
 			if int(tri.get("count", 0)) >= 1:
 				lines.append("\"Funny thing about those pulp stories on the table—the fellow in Auburn writes of Hyperborea and Eibon as though he'd read Armitage's locked cage.\"")
+			if cleared_endings.has("innsmouth_escape") or cleared_endings.has("innsmouth_bargain"):
+				lines.append("\"You actually made it back from Devil's Reef? I'll never look at Newburyport's harbor charts the same way again.\"")
 			return {
 				"name": "PROF. ALBERT N. WILMARTH · FOLKLORE",
 				"tag": "Colleague's Counsel · +5 Insight",
@@ -71,6 +75,8 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 				lines.append("\"With my bulkhead schematics in your pack, you'll know which seams give under a charge—and remember a blast also pulls stalkers away from your path.\"")
 			if campus_day >= 1:
 				lines.append("\"Douglas says the Arkham's boilers are banked. Take another day if you're waiting on Essex County post, but don't linger past the gale.\"")
+			if cleared_endings.has("black_stone_shattered") or cleared_endings.has("hyperborea_threshold"):
+				lines.append("\"Hyperborean ice-vaults and Hungarian monolith seams—you're testing my engineering tables on geology that predates the continents, William!\"")
 			return {
 				"name": "PROF. FRANK H. PABODIE · ENGINEERING",
 				"tag": "Engineering Counsel · +10% Battery",
