@@ -20,6 +20,9 @@ var survival := Survival.new(self)
 var mythos := MythosCreatures.new(self)
 var innsmouth := InnsmouthMechanics.new()
 var dunwich := DunwichMechanics.new()
+var _last_fx_strain: float = -1.0
+var _last_fx_is_study: bool = false
+var _last_fx_edge: float = -1.0
 
 
 func _ready() -> void:
@@ -57,14 +60,37 @@ func _reset_timers() -> void:
 	dunwich.reset(GameState.ZONE_LEN * 3.0 + 6.0)
 
 
+static func chapter_checkpoint_label(ch: int) -> String:
+	match ch:
+		0:
+			return "Miskatonic Campus"
+		1:
+			return "Chapter I: Lake's Camp & The City"
+		2:
+			return "Chapter II: Subterranean Sea"
+		3:
+			return "Chapter III: The Violet Rim"
+		4:
+			return "Chapter IV: Miskatonic Blackout"
+		5:
+			return "Chapter V: The Shadow Over Innsmouth"
+		6:
+			return "Chapter VI: The Dunwich Horror"
+		7:
+			return "Chapter VII: Glacial Threshold of Commoriom"
+		8:
+			return "Chapter VIII: The Black Stone of Stregoicavar"
+		_:
+			return "Expedition Log"
+
+
 func _on_chapter_entered(ch: int) -> void:
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
 	AudioEngine.play_sfx("page_turn" if ch == 0 else "chapter_chord")
 	modals.chapter_card.show_chapter_card()
 	if GameState.started and not GameState.ended:
-		var cp_lbl := "Miskatonic Campus" if ch == 0 else ("Chapter IV: Miskatonic Blackout" if ch == 4 else ("Chapter III: The Violet Rim" if ch == 3 else "Chapter II: Subterranean Sea"))
-		GameState.save_run(cp_lbl)
+		GameState.save_run(chapter_checkpoint_label(ch))
 
 
 ## Walk through a campus door: the screen dips to black, the next room is built, and it fades back in.
@@ -565,12 +591,19 @@ func _process(delta: float) -> void:
 		if GameState.started and GameState.echo > 70.0:
 			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
 		var is_study := GameState.chapter == 0
-		smat.set_shader_parameter("sanity_strain", 0.0 if is_study else (strain if GameState.started else 0.0))
-		smat.set_shader_parameter("edge_strength", 0.0 if is_study else (0.84 * GameState.outline_scale))
-		smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
-		smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
-		smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)
-		smat.set_shader_parameter("vignette_strength", 0.20 if is_study else 0.34)
+		var eff_strain := 0.0 if is_study else (strain if GameState.started else 0.0)
+		if absf(eff_strain - _last_fx_strain) > 0.002:
+			_last_fx_strain = eff_strain
+			smat.set_shader_parameter("sanity_strain", eff_strain)
+		var eff_edge := 0.0 if is_study else (0.84 * GameState.outline_scale)
+		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002:
+			_last_fx_is_study = is_study
+			_last_fx_edge = eff_edge
+			smat.set_shader_parameter("edge_strength", eff_edge)
+			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
+			smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
+			smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)
+			smat.set_shader_parameter("vignette_strength", 0.20 if is_study else 0.34)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)

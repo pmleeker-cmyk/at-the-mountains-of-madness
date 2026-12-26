@@ -24,6 +24,7 @@ var world_builder: WorldBuilder3D:
 		return game.world_builder
 var _next_tendril: float = 4.5
 var _next_icicle: float = 3.0
+var _anim_clock: float = 0.0
 
 
 func _init(main_game: MainGame) -> void:
@@ -250,7 +251,8 @@ func _update_charges_and_flares(dt: float) -> void:
 		var fnode: Node3D = fl["node"]
 		fnode.position = Vector3(float(fl["x"]), float(fl["y"]), 0.25)
 		var base_e := 8.2 if is_thermite else 5.8
-		(fl["light"] as OmniLight3D).light_energy = base_e + sin(Time.get_ticks_msec() * 0.03) * 1.4
+		_anim_clock += dt
+		(fl["light"] as OmniLight3D).light_energy = base_e + sin(_anim_clock * 30.0) * 1.4
 
 		var fx: float = float(fl["x"])
 		var fy: float = float(fl["y"])
@@ -303,7 +305,8 @@ func _update_charges_and_flares(dt: float) -> void:
 func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
 	if GameState.chapter == 0:
 		return
-	if (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
+	var is_tendril_ch := GameState.chapter in [1, 2, 3, 4]
+	if is_tendril_ch and (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN * 0.85) and not GameState.hidden_full:
 		_next_tendril -= dt
 		if _next_tendril <= 0.0 and actors.tendrils.size() < (4 if GameState.escape_active else 3):
 			_next_tendril = randf_range(2.2, 4.0) if GameState.escape_active else (randf_range(4.8, 8.8) if in_ruins else randf_range(7.5, 12.5))
@@ -327,7 +330,8 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 				actors.tendrils.remove_at(i)
 
 	var is_rim := String(cur_zone.get("type", "")) == "rim"
-	if (in_ruins and not is_sea and not is_rim) or GameState.escape_active:
+	var is_glacial_ch := GameState.chapter in [1, 2, 3, 7]
+	if is_glacial_ch and ((in_ruins and not is_sea and not is_rim) or GameState.escape_active):
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var ic_mul: float = float(arch.get("icicle_mul", 1.0))
 		_next_icicle -= dt
@@ -360,8 +364,21 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 				inode.queue_free()
 				actors.icicles.remove_at(i)
 				continue
-			if float(ic["y"]) <= 0.0:
-				actors.spawn_debris(float(ic["x"]), 0.2, Color(0.68, 0.88, 0.96), 5)
+			var hit_plat_y := -1.0
+			var ix_cur := float(ic["x"])
+			var iy_cur := float(ic["y"])
+			for plat in GameState.platforms:
+				var py := float(plat.get("y", 0.0))
+				if py > 0.2 and ix_cur >= float(plat.get("x0", 0.0)) and ix_cur <= float(plat.get("x1", 0.0)) and iy_cur <= py + 0.12 and iy_cur >= py - 0.85:
+					hit_plat_y = py
+					break
+			if hit_plat_y > 0.0:
+				actors.spawn_debris(ix_cur, hit_plat_y + 0.15, Color(0.68, 0.88, 0.96), 5)
+				inode.queue_free()
+				actors.icicles.remove_at(i)
+				continue
+			if iy_cur <= 0.0:
+				actors.spawn_debris(ix_cur, 0.2, Color(0.68, 0.88, 0.96), 5)
 				inode.queue_free()
 				actors.icicles.remove_at(i)
 

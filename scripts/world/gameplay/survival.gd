@@ -53,8 +53,11 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var heat_mul: float = float(arch.get("heat_mul", 1.0))
 		var outdoor_mul := 1.25 if GameState.is_mutator_active("polar_night") else 1.0
-		var base_drain := (0.28 if ztype == "miskatonic_catacombs" else 0.08) if is_miskatonic else (0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul)))
+		var is_temperate := GameState.chapter in [5, 6, 8]
+		var base_drain := (0.28 if ztype == "miskatonic_catacombs" else 0.08) if is_miskatonic else ((0.10 if in_ruins else 0.22) if is_temperate else (0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul))))
 		var curio_mul := 0.85 if GameState.equipped_curio == "munoz_flask" else 1.0
+		if GameState.equipped_outfit == "innsmouth_oilskin":
+			curio_mul *= 0.90
 		if GameState.has_eibon_frost_ward():
 			curio_mul *= 0.75
 		GameState.heat = maxf(0.0, GameState.heat - base_drain * curio_mul * float(diff["heat_drain"]) * dt)
@@ -119,7 +122,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			_next_groan = randf_range(6.5, 13.0)
 
 	_next_piping -= dt
-	if _next_piping <= 0.0 and (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN):
+	if _next_piping <= 0.0 and GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN):
 		var variant := "swarm" if (GameState.echo > 65.0 or GameState.escape_active) else ("mimic" if in_ruins else "beckon")
 		AudioEngine.play_tekeli_li(variant, 0.95 if (in_ruins or GameState.escape_active) else 0.6, GameState.shoggoth_x - GameState.player_x)
 		_next_piping = randf_range(4.5, 7.5) if GameState.escape_active else (randf_range(11.0, 19.0) if in_ruins else randf_range(18.0, 28.0))

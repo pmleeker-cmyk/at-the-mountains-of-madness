@@ -19,6 +19,7 @@ var world_builder: WorldBuilder3D:
 	get:
 		return game.world_builder
 var _heartbeat_timer: float = 0.0
+var _anim_clock: float = 0.0
 
 
 func _init(main_game: MainGame) -> void:
@@ -266,7 +267,8 @@ func _update_creatures(dt: float) -> void:
 			pg["x"] = float(pg["max_x"])
 			pg["dir"] = -1
 		var pnode: Node3D = pg["node"]
-		var hop := absf(sin(Time.get_ticks_msec() * 0.022)) * 0.28 if float(pg["startled"]) > 0.0 else 0.0
+		_anim_clock += dt
+		var hop := absf(sin(_anim_clock * 22.0)) * 0.28 if float(pg["startled"]) > 0.0 else 0.0
 		pnode.position = Vector3(float(pg["x"]), hop, -0.35)
 		pnode.rotation.y = 0.0 if int(pg["dir"]) >= 0 else PI
 
@@ -299,7 +301,7 @@ func _update_creatures(dt: float) -> void:
 			desired_y = 2.25
 		elif not GameState.hidden_full and not GameState.in_low_tunnel and GameState.player_y >= 1.65 and ed < 10.5:
 			desired_y = 2.10
-		elif sin(Time.get_ticks_msec() * 0.0007) > 0.65:
+		elif sin(_anim_clock * 0.7) > 0.65:
 			desired_y = 1.95
 		var prev_et_y := float(et.get("y", 0.0))
 		if desired_y > 1.0 and prev_et_y < 0.25 and ed < 12.0:
