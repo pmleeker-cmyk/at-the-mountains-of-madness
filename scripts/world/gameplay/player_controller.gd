@@ -15,6 +15,7 @@ var hud: HudUI:
 	get:
 		return game.hud
 var _step_timer: float = 0.0
+var _reach_tip_shown: bool = false # one-time "too high" note, per session
 
 
 func _init(main_game: MainGame) -> void:
@@ -182,6 +183,11 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			# Ice-Pick Ledge Mantling check near upper platform lips
 			if not GameState.player_grounded and GameState.has_pickaxe and GameState.drop_through_timer <= 0.0:
 				try_ledge_mantle(move_dir)
+			elif not GameState.player_grounded and not GameState.has_pickaxe and not _reach_tip_shown \
+					and prev_y < GameState.player_y and _deck_overhead():
+				# Without the pick a deck overhead is out of reach: say so once.
+				_reach_tip_shown = true
+				GameState.toast_requested.emit("TOO HIGH TO JUMP ONTO — climb the low step first, or find the ice-pick to hook the deck.", 6.0)
 
 			# Main ground floor touchdown
 			if not GameState.player_grounded and GameState.mantle_timer <= 0.0 and GameState.player_y <= 0.0:
@@ -282,6 +288,17 @@ func _find_supporting_platform(wx: float, wy: float) -> Dictionary:
 	return {}
 
 
+func _deck_overhead() -> bool:
+	# True when Dyer is under a walkway that a plain jump from here cannot reach.
+	for plat in GameState.platforms:
+		var py: float = float(plat["y"])
+		if GameState.player_x > float(plat["x0"]) and GameState.player_x < float(plat["x1"]) \
+				and GameState.player_y > py - 1.3 and GameState.player_y < py - 0.3 \
+				and GameState.player_y + GameState.player_vy * GameState.player_vy / 49.0 < py:
+			return true
+	return false
+
+
 func _is_inside_low_tunnel(wx: float, wy: float) -> bool:
 	for tun in GameState.low_tunnels:
 		var clr: float = float(tun.get("clearance", 1.15))
@@ -336,11 +353,19 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 		var lx1: float = float(plat["x1"])
 		var hook_left := absf(GameState.player_x - lx0) <= reach_x and (GameState.player_dir >= 0 or move_dir > 0.05)
 		var hook_right := absf(GameState.player_x - lx1) <= reach_x and (GameState.player_dir < 0 or move_dir < -0.05)
-		if not hook_left and not hook_right:
+		# Jumping up underneath the deck hooks it from below, anywhere along its
+		# length, so a walkway Dyer rises into is always one he ends up standing on.
+		var hook_under := not hook_left and not hook_right and GameState.player_vy > 0.0 \
+				and GameState.player_y < py - 0.30 and GameState.player_x > lx0 and GameState.player_x < lx1
+		if not hook_left and not hook_right and not hook_under:
 			continue
 		var ledge_x := lx0 if hook_left else lx1
 		var target_x := minf(lx0 + 0.58, (lx0 + lx1) * 0.5) if hook_left else maxf(lx1 - 0.58, (lx0 + lx1) * 0.5)
-		GameState.player_dir = 1 if hook_left else -1
+		if hook_under:
+			ledge_x = GameState.player_x
+			target_x = clampf(GameState.player_x, minf(lx0 + 0.3, (lx0 + lx1) * 0.5), maxf(lx1 - 0.3, (lx0 + lx1) * 0.5))
+		else:
+			GameState.player_dir = 1 if hook_left else -1
 		GameState.mantle_timer = GameState.mantle_dur
 		GameState.mantle_start_x = GameState.player_x
 		GameState.mantle_start_y = GameState.player_y

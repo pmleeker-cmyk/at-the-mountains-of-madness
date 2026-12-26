@@ -1560,6 +1560,53 @@ func _run_regressions(main: MainGame) -> void:
 				print("    no explanation for: ", m.get_string(1))
 	_assert(tips_ok, "Every source of harm has a first-time explanation")
 
+	# R18. Playtest round 2: a walkway you jump up into is one you end up standing on
+	var decks_ok := true
+	var deck_count := 0
+	var saved_pick := GameState.has_pickaxe
+	GameState.has_pickaxe = true
+	for plat in GameState.platforms:
+		var deck_y := float(plat["y"])
+		if deck_y < 1.8:
+			continue
+		for frac in [0.25, 0.5, 0.75]:
+			deck_count += 1
+			GameState.mantle_timer = 0.0
+			GameState.drop_through_timer = 0.0
+			GameState.player_x = lerpf(float(plat["x0"]), float(plat["x1"]), frac)
+			GameState.player_y = 0.0
+			GameState.player_vx = 0.0
+			GameState.player_vy = 0.0
+			GameState.player_grounded = true
+			GameState.in_low_tunnel = false
+			main.player.trigger_jump()
+			for _i in range(40):
+				main._process(0.035)
+			if not (GameState.player_grounded and absf(GameState.player_y - deck_y) < 0.05):
+				decks_ok = false
+				print("    not on top: ", plat["id"], " at ", frac, " y=", GameState.player_y)
+	_assert(deck_count >= 3 and decks_ok, "With the ice-pick, jumping up under any upper walkway pulls Dyer onto it (%d spots)" % deck_count)
+	var dropped_r18: bool = main.player.trigger_drop_through()
+	for _i in range(40):
+		main._process(0.035)
+	_assert(dropped_r18 and GameState.player_grounded and absf(GameState.player_y) < 0.02, "Dropping down through a walkway still reaches the floor (the pick does not re-hook it)")
+	GameState.has_pickaxe = false
+	var reach_toasts: Array = []
+	var catch_reach := func(msg: String, _d: float) -> void: reach_toasts.append(msg)
+	GameState.toast_requested.connect(catch_reach)
+	main.player._reach_tip_shown = false
+	for _n in range(2):
+		main.player.trigger_jump()
+		for _i in range(40):
+			main._process(0.035)
+	GameState.toast_requested.disconnect(catch_reach)
+	var too_high := 0
+	for msg in reach_toasts:
+		if String(msg).contains("TOO HIGH"):
+			too_high += 1
+	_assert(too_high == 1 and absf(GameState.player_y) < 0.02, "Without the pick, a jump under a walkway explains once that it is out of reach")
+	GameState.has_pickaxe = saved_pick
+
 	# Title screen keeps its options tucked away
 	GameState.started = false
 	main.hud.set_gameplay_visible(false)
