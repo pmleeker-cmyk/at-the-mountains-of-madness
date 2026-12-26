@@ -1,6 +1,7 @@
 class_name MuralRubbingSlate
 extends Control
-## Drawn widget used by the menus (scripts/ui/menus/).
+## The frosted basalt slate of the mural rubbing, drawn by hand: a carved
+## glyph under a grid of rime that the charcoal clears cell by cell.
 
 signal clarity_changed(clarity: float)
 
@@ -91,7 +92,7 @@ func _draw() -> void:
 		return
 
 	# 1. Dark basalt slate backing + subtle carved 5-sided architectural border lines
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.065, 0.075, 1.0), true)
+	ApparatusKit.draw_well_floor(self, size)
 	var margin := 14.0
 	var frame_pts := PackedVector2Array([
 		Vector2(margin + 18.0, margin),
@@ -102,7 +103,7 @@ func _draw() -> void:
 		Vector2(margin, margin + 22.0),
 		Vector2(margin + 18.0, margin),
 	])
-	draw_polyline(frame_pts, Color(0.32, 0.28, 0.21, 0.55), 1.5, true)
+	draw_polyline(frame_pts, Color(MenuStyle.COL_BRASS, 0.28), 1.0, true)
 
 	# 2. Procedural 1931 engraved basalt chisel marks & Elder relief glyph in the center
 	var cx := w * 0.5
@@ -113,10 +114,10 @@ func _draw() -> void:
 	# Subtle flanking Elder dot-work & surveyor scale ticks
 	for s in [-1.0, 1.0]:
 		var sx: float = cx + float(s) * (rad + 76.0)
-		draw_line(Vector2(sx, margin + 24.0), Vector2(sx, h - margin - 24.0), Color(0.28, 0.36, 0.40, 0.35), 1.0)
+		draw_line(Vector2(sx, margin + 24.0), Vector2(sx, h - margin - 24.0), Color(MenuStyle.COL_BRASS, 0.22), 1.0)
 		for k in range(5):
 			var ty := lerpf(margin + 36.0, h - margin - 36.0, float(k) / 4.0)
-			draw_line(Vector2(sx - 8.0, ty), Vector2(sx + 8.0, ty), Color(0.45, 0.62, 0.66, 0.45), 1.5)
+			draw_line(Vector2(sx - 8.0, ty), Vector2(sx + 8.0, ty), Color(MenuStyle.COL_BRASS, 0.5), 1.0)
 
 	# 3. Frost & unrubbed vellum overlay grid — rubbing scrapes away rime and deposits dark charcoal
 	var cw := w / float(COLS)
@@ -142,20 +143,12 @@ func _draw() -> void:
 				var g1 := cell_rect.position + Vector2(cw - 2.0, ch - 2.0 - n * (ch - 4.0))
 				draw_line(g0, g1, Color(0.05, 0.05, 0.06, grain_a), 1.5)
 
-	# 4. Crisp vellum corner brackets
-	var corner_col := Color(0.72, 0.58, 0.34, 0.85)
-	draw_line(Vector2(6, 6), Vector2(22, 6), corner_col, 2.0)
-	draw_line(Vector2(6, 6), Vector2(6, 22), corner_col, 2.0)
-	draw_line(Vector2(w - 6, 6), Vector2(w - 22, 6), corner_col, 2.0)
-	draw_line(Vector2(w - 6, 6), Vector2(w - 6, 22), corner_col, 2.0)
-	draw_line(Vector2(6, h - 6), Vector2(22, h - 6), corner_col, 2.0)
-	draw_line(Vector2(6, h - 6), Vector2(6, h - 22), corner_col, 2.0)
-	draw_line(Vector2(w - 6, h - 6), Vector2(w - 22, h - 6), corner_col, 2.0)
-	draw_line(Vector2(w - 6, h - 6), Vector2(w - 6, h - 22), corner_col, 2.0)
+	# 4. Corner brackets, on top of the frost
+	ApparatusKit.draw_corner_brackets(self, size, MenuStyle.COL_BRASS)
 
 func _draw_carved_glyph(center: Vector2, r: float) -> void:
-	var glow := Color(0.61, 0.90, 0.93, 0.42)
-	var ink := Color(0.93, 0.92, 0.86, 0.96)
+	var glow := Color(ApparatusKit.COL_SIGNAL, 0.38)
+	var ink := MenuStyle.COL_VELLUM
 	var shadow := Color(0.02, 0.02, 0.03, 0.85)
 
 	match _glyph:
@@ -175,7 +168,7 @@ func _draw_carved_glyph(center: Vector2, r: float) -> void:
 			for i in range(6):
 				var ang := -PI * 0.5 + float(i % 5) * TAU / 5.0 + PI / 5.0
 				pent.append(center + Vector2(cos(ang), sin(ang)) * (r * 0.42))
-			draw_polyline(pent, Color(0.72, 0.58, 0.34, 0.85), 2.0, true)
+			draw_polyline(pent, MenuStyle.COL_BRASS, 2.0, true)
 			draw_circle(center, 5.0, ink)
 		"EYE":
 			# Almond Elder Eye with concentric iris, vertical slit pupil, and five radial lashes
@@ -224,7 +217,7 @@ func _draw_carved_glyph(center: Vector2, r: float) -> void:
 			var mid := PackedVector2Array()
 			for t_pt in tips:
 				mid.append(base.lerp(t_pt, 0.58))
-			draw_polyline(mid, Color(0.72, 0.58, 0.34, 0.9), 2.0, true)
+			draw_polyline(mid, MenuStyle.COL_BRASS, 2.0, true)
 			draw_circle(base, 5.5, ink)
 		"SPIRE":
 			# Stepped cyclopean five-sided basalt ziggurat & sharp obelisk crown
@@ -242,7 +235,7 @@ func _draw_carved_glyph(center: Vector2, r: float) -> void:
 			])
 			draw_polyline(spire, glow, 7.0, true)
 			draw_polyline(spire, ink, 3.2, true)
-			draw_line(center + Vector2(0.0, -r * 0.92), center + Vector2(0.0, r * 0.72), Color(0.72, 0.58, 0.34, 0.85), 2.0, true)
+			draw_line(center + Vector2(0.0, -r * 0.92), center + Vector2(0.0, r * 0.72), MenuStyle.COL_BRASS, 2.0, true)
 			draw_line(center + Vector2(-r * 0.56, r * 0.46), center + Vector2(r * 0.56, r * 0.46), ink, 2.2, true)
 			draw_rect(Rect2(center + Vector2(-r * 0.12, r * 0.36), Vector2(r * 0.24, r * 0.40)), shadow, true)
 		_:
