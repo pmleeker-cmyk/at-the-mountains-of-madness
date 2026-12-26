@@ -42,13 +42,9 @@
 
 ---
 
-## Storefront Capsule Assets (`docs/storefront/`)
+## Storefront Capsule Assets
 
-- `steam_main_capsule_616x353.png` — Steam Main Capsule (`616 × 353`)
-- `steam_header_capsule_460x215.png` — Steam Header Capsule (`460 × 215`)
-- `steam_small_capsule_231x87.png` — Steam Small Capsule (`231 × 87`)
-- `steam_library_hero_3840x1240.png` — Steam Library Hero (`3840 × 1240`, text-free)
-- `itch_cover_630x500.png` — itch.io Cover Image (`630 × 500`)
+All public Steam (`616×353`, `460×215`, `231×87`, `3840×1240` Hero) and itch.io (`630×500`) capsules are staged and rendered directly in **Blender** using the game's authentic `.glb` 3D assets and Mignola chiaroscuro ink-outline look (zero AI-generated storefront imagery).
 
 ---
 

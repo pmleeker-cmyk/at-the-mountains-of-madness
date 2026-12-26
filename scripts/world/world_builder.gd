@@ -33,6 +33,7 @@ var _crevasse_nodes: Array[Node3D] = []
 var _steam_vent_nodes: Array[Dictionary] = []
 var _bulkhead_nodes: Array[Dictionary] = []
 var _platform_nodes: Array[Node3D] = []
+var _last_dual_lantern: int = -1
 var _low_tunnel_nodes: Array[Node3D] = []
 var _fungal_nodes: Array[Node3D] = []
 var _parallax_skyline_root: Node3D
@@ -207,6 +208,7 @@ func rebuild_world() -> void:
 	_steam_vent_nodes.clear()
 	_bulkhead_nodes.clear()
 	_platform_nodes.clear()
+	_last_dual_lantern = -1
 	_low_tunnel_nodes.clear()
 	_fungal_nodes.clear()
 	_parallax_skyline_root = null
@@ -966,6 +968,33 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var trim := _make_box(Vector3(w + 0.06, 0.07, 0.10), Color(0.58, 0.44, 0.22), 0.40, 0.78, Color(0.72, 0.54, 0.24), 0.45, false)
 		trim.position = Vector3(0.0, -0.04, -0.03)
 		root.add_child(trim)
+	elif String(plat.get("phase_mode", "always")) in ["lantern_solid", "shadow_solid"]:
+		var lmode := String(plat.get("phase_mode", "always"))
+		var is_lantern := lmode == "lantern_solid"
+		var base_col := Color(0.58, 0.42, 0.18, 0.92) if is_lantern else Color(0.14, 0.09, 0.24, 0.92)
+		var em_col := Color(0.95, 0.72, 0.28) if is_lantern else Color(0.56, 0.30, 0.88)
+		var deck := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(w, 0.22, 1.44)
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = base_col
+		mat.roughness = 0.28 if is_lantern else 0.45
+		mat.metallic = 0.55 if is_lantern else 0.22
+		mat.emission_enabled = true
+		mat.emission = em_col
+		mat.emission_energy_multiplier = 0.95
+		bm.material = mat
+		deck.mesh = bm
+		deck.position = Vector3(0.0, -0.11, 0.0)
+		root.add_child(deck)
+		var trim := _make_box(Vector3(w + 0.06, 0.05, 0.08), em_col, 0.25, 0.65, em_col, 1.15, false)
+		trim.position = Vector3(0.0, -0.04, 0.72)
+		root.add_child(trim)
+		root.set_meta("plat_id", String(plat.get("id", "")))
+		root.set_meta("phase_mode", lmode)
+		root.set_meta("dual_mat", mat)
+		root.set_meta("dual_trim", trim)
 	else:
 		# Elevated five-sided basalt catwalk (Ruins, Subterranean Sea, & Chapter III Violet Rim Sky-Bridge)
 		var is_sea := kind == "sea_catwalk"
@@ -1280,6 +1309,8 @@ func refresh_prop_visuals() -> void:
 		if is_instance_valid(_fungal_nodes[i]):
 			_fungal_nodes[i].visible = i < GameState.fungal_patches.size() and not bool(GameState.fungal_patches[i].get("purged", false))
 
+	sync_dual_state_platforms(true)
+
 	# Sync Chapter II Elder Beacons volumetric cyan illumination
 	for i in range(_beacon_lights.size()):
 		if i < GameState.beacons.size() and is_instance_valid(_beacon_lights[i]):
@@ -1302,6 +1333,30 @@ func refresh_prop_visuals() -> void:
 					var pm := psm.material as StandardMaterial3D
 					pm.emission = Color(0.56, 0.92, 1.0) if att else Color(0.76, 0.44, 1.0)
 					pm.emission_energy_multiplier = 4.8 if att else 0.85
+
+
+func sync_dual_state_platforms(force: bool = false) -> void:
+	var lit_flag := 1 if (GameState.lamp_on and GameState.battery > 0.0) else 0
+	var hi_insight := 1 if GameState.get_insight_tier() >= 2 else 0
+	var state_key := lit_flag * 2 + hi_insight
+	if not force and state_key == _last_dual_lantern:
+		return
+	_last_dual_lantern = state_key
+	var lantern_active := lit_flag == 1
+	for pnode in _platform_nodes:
+		if not is_instance_valid(pnode) or not pnode.has_meta("phase_mode"):
+			continue
+		var lmode := String(pnode.get_meta("phase_mode"))
+		var solid := lantern_active if lmode == "lantern_solid" else ((not lantern_active) or hi_insight == 1)
+		var mat := pnode.get_meta("dual_mat") as StandardMaterial3D
+		if mat:
+			var c := mat.albedo_color
+			c.a = 0.92 if solid else 0.18
+			mat.albedo_color = c
+			mat.emission_energy_multiplier = 1.05 if solid else 0.14
+		var trim := pnode.get_meta("dual_trim") as Node3D
+		if trim:
+			trim.visible = solid
 
 
 ## Moves the expedition mist, shadows and telegraph lane for this frame.
