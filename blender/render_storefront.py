@@ -8,7 +8,7 @@ WHAT THIS MAKES (all five files in docs/storefront/):
     steam_library_hero_3840x1240.png    Steam library hero   (no text)
     itch_cover_630x500.png              itch.io cover        (title at the top)
 
-HOW TO RUN IT (from the project folder, takes a few minutes):
+HOW TO RUN IT (from the project folder; needs Blender 5.x; takes about a minute):
     blender -b -P blender/render_storefront.py
 
     Useful extras, written after a lone "--":
@@ -27,7 +27,7 @@ WHAT IS IN THE PICTURES
     (prop_dunwich_monolith.glb), the mountains from env_camp.glb, and the octagonal Black Stone
     with its crimson watch-fire.
     Scene 2 "Northwing Study" (the itch.io cover): the Study desk (prop_campus_desk.glb) with its
-    green banker's lamp, the globe, radio and bookcase, an open field journal, the folding camera,
+    green banker's lamp, the globe and bookcase, an open field journal, the folding camera,
     the red-string corkboard and a rain-streaked gothic window with the Black Stone in the storm.
 
     Things the game has no model for (the Black Stone, brazier, steeple, folding camera, journal,
@@ -37,7 +37,12 @@ WHAT IS IN THE PICTURES
 THE LOOK
     EEVEE, flat hard-stepped cel shading with crushed ink shadows (no soft bounce light), black
     Freestyle ink outlines about 1.5-2 px wide at the final size, a little 1931 pulp-paper grain,
-    then the lettering. See storefront_kit.py for how, and for which font is used.
+    then the lettering. See storefront_kit.py for how it is done.
+
+THE LETTERING
+    The brief asks for IM Fell English SC or Caslon Antique. Neither was installed when these were
+    made, so the title uses C059 Bold (a Century Schoolbook face). To swap it, put the path of your
+    font file first in FONT_BOLD and FONT_ITALIC near the top of storefront_kit.py and run again.
 """
 
 import math
@@ -64,14 +69,14 @@ OUT_DIR = os.path.join(ROOT, "docs", "storefront")
 
 # name: (scene, file name, final size, how many times bigger the master render is)
 OUTPUTS = {
-    "main":   (1, "steam_main_capsule_616x353.png", (616, 353), 4),
-    "header": (1, "steam_header_capsule_460x215.png", (460, 215), 4),
-    "small":  (1, "steam_small_capsule_231x87.png", (231, 87), 6),
-    "hero":   (1, "steam_library_hero_3840x1240.png", (3840, 1240), 1),
-    "itch":   (2, "itch_cover_630x500.png", (630, 500), 3),
+    "main":   (1, "steam_main_capsule_616x353.png", (616, 353), 6),      # master 3696 x 2118
+    "header": (1, "steam_header_capsule_460x215.png", (460, 215), 6),    # master 2760 x 1290
+    "small":  (1, "steam_small_capsule_231x87.png", (231, 87), 8),       # master 1848 x 696
+    "hero":   (1, "steam_library_hero_3840x1240.png", (3840, 1240), 1.5),  # master 5760 x 1860
+    "itch":   (2, "itch_cover_630x500.png", (630, 500), 4),              # master 2520 x 2000
 }
-INK_PX = 1.7        # outline weight in pixels at the final size (the hero uses HERO_INK_PX)
-HERO_INK_PX = 4.0   # the hero is shown huge, so its line is drawn thicker in its own pixels
+# outline weight in pixels at the final size (the hero is shown huge, so its line is thicker in its own pixels)
+INK_PX = {"main": 1.7, "header": 1.5, "small": 1.1, "hero": 4.0, "itch": 1.7}
 
 
 # ---------------------------------------------------------------------------
@@ -500,7 +505,7 @@ def build_scene_1():
 SCENE_1_CAMS = {
     "main":   (50.0, 0.0, 0.0),
     "header": (62.0, -0.120, 0.0),
-    "small":  (80.0, -0.420, 0.020),
+    "small":  (66.0, -0.200, 0.020),
     "hero":   (50.0, -0.500, 0.0),
 }
 
@@ -666,8 +671,7 @@ def build_journal(k):
     for i in range(9):
         w = rng.uniform(0.10, 0.19)
         z = -0.125 + i * 0.030
-        k.box((w, 0.002, 0.005), (-0.215 + w * 0.5 + 0.012, 0.0365 + (0.215 - w * 0.5 - 0.012 - 0.0) * 0.0, z), ink, bevel=0.0,
-              rot=(0, 0, -5.0), name="JournalLine")
+        k.box((w, 0.002, 0.005), (-0.203 + w * 0.5, 0.0365, z), ink, bevel=0.0, rot=(0, 0, -5.0), name="JournalLine")
     # right page: a sketch of the eight-sided stone, a circled star, and three short notes
     cx, cz = 0.085, -0.045
     pts = [(cx + math.cos(math.tau * i / 8) * 0.036, 0.040, cz + math.sin(math.tau * i / 8) * 0.036) for i in range(8)]
@@ -712,7 +716,7 @@ def build_corkboard(k):
     lean = -7.0
     k.box((bw, bh, 0.03), (0.0, by, 0.0), cork, bevel=0.004, rot=(lean, 0, 0), name="CorkPanel")
     for (w, h, x, y) in ((bw + 0.08, 0.06, 0.0, bh * 0.5), (bw + 0.08, 0.06, 0.0, -bh * 0.5), (0.06, bh + 0.08, -bw * 0.5, 0.0), (0.06, bh + 0.08, bw * 0.5, 0.0)):
-        k.box((w, h, 0.05), (x, by + y, 0.012 + y * math.sin(math.radians(-lean)) * 0.0), oak, bevel=0.008, rot=(lean, 0, 0), name="CorkFrame")
+        k.box((w, h, 0.05), (x, by + y, 0.012), oak, bevel=0.008, rot=(lean, 0, 0), name="CorkFrame")
     # easel
     for sx in (-1, 1):
         k.box((0.05, 2.15, 0.05), (sx * 0.36, 1.05, -0.06), wal, bevel=0.008, rot=(lean, 0, sx * -4.0), name="EaselLeg")
@@ -837,7 +841,8 @@ def build_scene_2():
     if bulb is not None:
         sk.add_light("POINT", "warm", bulb + Vector((0.0, -0.02, -0.035)), 9.0, name="BankerLamp")
         sk.add_light("POINT", "accent", bulb + Vector((0.0, 0.0, 0.22)), 14.0, name="ShadeGlow")
-    sk.add_light("SPOT", "warm", (2.7, -2.3, 1.7), 110.0, target=(1.50, 1.30, 1.48), spot_deg=19.0, name="HearthGlowBoard")
+    # a small glow held close to the corkboard, so it lights the board and not the wall behind it
+    sk.add_light("POINT", "warm", (1.24, 0.65, 1.40), 3.4, name="BoardGlow")
     sk.add_light("SPOT", "warm", (3.2, -1.8, 2.6), 90.0, target=(0.75, 0.05, 0.9), spot_deg=26.0, name="HearthGlowDesk")
 
     set_world_sky(lambda nt: banded_sky(nt, [
@@ -901,14 +906,14 @@ def main():
         cam = builder()
         for name in names:
             _scene, fname, size, ss = OUTPUTS[name]
-            ink = HERO_INK_PX if name == "hero" else INK_PX * ss
+            ink = INK_PX[name] * ss
             if preview:
                 # previews are rendered at about a quarter of the pixels, then shown at final size
-                pv = 0.5 if name != "hero" else 0.3334
+                pv = 0.34 if name != "hero" else 0.2223
                 mw, mh = int(size[0] * ss * pv), int(size[1] * ss * pv)
                 ink *= pv
             else:
-                mw, mh = size[0] * ss, size[1] * ss
+                mw, mh = int(size[0] * ss), int(size[1] * ss)
             lens, shx, shy = (SCENE_1_CAMS if scene_no == 1 else SCENE_2_CAMS)[name]
             cam.data.lens = lens
             cam.data.shift_x = shx

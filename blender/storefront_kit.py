@@ -238,7 +238,7 @@ def toonify_all(look, overrides=None):
 # ---------------------------------------------------------------------------
 # Scene plumbing
 # ---------------------------------------------------------------------------
-def setup_render(samples=16):
+def setup_render(samples=32):
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_EEVEE"
     ee = sc.eevee
