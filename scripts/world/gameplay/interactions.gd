@@ -287,7 +287,7 @@ func interact(h: Dictionary) -> void:
 					"DR. ARMITAGE'S LOCKED LECTERN",
 					"A heavy folio lies clasped and chained to the Librarian's lectern beneath a green-shaded lamp. A card in a brass holder reads:\n\n\"Restricted volumes issued against a completed call slip only. — H. Armitage, Librarian\"\n\nThe card catalogue stands by the door to your study.",
 					"Locked · Call Slip Needed",
-					[]
+					[{"label": "Speak with Dr. Henry Armitage", "action": _on_consult_faculty.bind("armitage")}]
 				)
 			else:
 				AudioEngine.play_sfx("latch")
@@ -307,7 +307,7 @@ func interact(h: Dictionary) -> void:
 					"DR. ARMITAGE'S LOCKED LECTERN",
 					"You lay the call slip on the slope. In the drawer beneath, where the Librarian leaves such things for colleagues he trusts, is an iron key on a faded ribbon and a note in his small upright hand:\n\n\"Dyer — if this is about Lake's wire, you had better see the folio before you sail. Read it standing up, and do not read it aloud. — H.A.\"" + ("\n\n[LEAD: the Restricted Stacks cage is at the far end of the library]" if not bool(GameState.campus_preps.get("armitage_folio", false)) else ""),
 					"Lead Logged · Caseboard",
-					[]
+					[{"label": "Speak with Dr. Henry Armitage", "action": _on_consult_faculty.bind("armitage")}]
 				)
 		"campus_restricted_cage":
 			if not GameState.has_campus_clue("cage_key"):
@@ -381,9 +381,11 @@ func interact(h: Dictionary) -> void:
 			AudioEngine.play_sfx("fire_pop")
 			modals.dialog.open_log(
 				"FACULTY LOUNGE · STONE HEARTH",
-				"You hold your hands to the fire. Above the mantel the university arms catch the light, and along the shelf stand the rowing cup, a carriage clock ten minutes slow, and a photograph of the 1929 Pabodie drill trials on the athletic field.\n\nIt is hard, in this room, to believe in a place where nothing burns.",
+				"You hold your hands to the fire. Above the mantel the university arms catch the light, and along the shelf stand the rowing cup, a carriage clock ten minutes slow, and a photograph of the 1929 Pabodie drill trials on the athletic field.\n\nProf. Wilmarth and Prof. Pabodie linger near the armchairs with coffee.",
 				"A Moment's Warmth · " + GameState.get_campus_date_label(),
 				[
+					{"label": "Converse with Prof. Albert N. Wilmarth (Folklore)", "action": _on_consult_faculty.bind("wilmarth")},
+					{"label": "Converse with Prof. Frank H. Pabodie (Engineering)", "action": _on_consult_faculty.bind("pabodie")},
 					{"label": "Rest by the Hearth (+1 Period)", "action": func(): _pass_campus_time(1)},
 					{"label": "Retire Until Next Morning (Wait for Mail)", "action": func(): _pass_campus_time(3 - GameState.campus_period)},
 					{"label": "Step Back", "subtle": true, "action": modals.dialog.close_log},
@@ -392,17 +394,18 @@ func interact(h: Dictionary) -> void:
 		"campus_chess_nook":
 			AudioEngine.play_sfx("paper")
 			GameState.campus_clues["advertiser_read"] = true
+			var adv := CampusFaculty.get_advertiser_headline(GameState.campus_day)
 			GameState.add_journal_note(
 				"campus_advertiser",
 				"log",
-				"ARKHAM ADVERTISER · OCTOBER 1931",
+				"ARKHAM ADVERTISER · " + String(adv["date"]),
 				"Faculty Lounge",
-				"The Advertiser reports the Miskatonic relief charter of the brig Arkham, 'to sail on the tide for the Ross Sea', beside a small notice that the Geology Hall night watchman has asked for a transfer."
+				String(adv["headline"]) + " " + String(adv["sub"])
 			)
 			modals.dialog.open_log(
-				"CHESS TABLE · THE ARKHAM ADVERTISER",
-				"A game stands abandoned mid-attack; white's king is three moves from trouble and nobody has had the heart to finish it. The Advertiser on its stand is folded to the shipping column:\n\n\"MISKATONIC RELIEF PARTY TO SAIL — Brig ARKHAM chartered for the Ross Sea — No word from Prof. Lake since Tuesday.\"\n\nLower down, in small type: \"The night watchman at Geology Hall has requested a transfer, citing a noise in the specimen room.\"",
-				"Arkham Advertiser",
+				"CHESS TABLE · THE ARKHAM ADVERTISER (%s)" % String(adv["date"]),
+				"A game stands abandoned mid-attack; white's king is three moves from trouble and nobody has had the heart to finish it. The Advertiser on its stand is folded to today's shipping column:\n\n\"%s\"\n\nLower down, in small type: \"%s\"" % [String(adv["headline"]), String(adv["sub"])],
+				"Arkham Advertiser · " + String(adv["date"]),
 				[]
 			)
 		"campus_tea_sideboard":
@@ -452,6 +455,95 @@ func interact(h: Dictionary) -> void:
 			actors.spawn_debris(tx, ty + 0.5, Color(0.74, 0.46, 0.96), 6)
 			GameState.float_text_requested.emit(tx, ty + 1.4, "37° SPACE FOLD!" if ty > 1.0 else "143° SPACE FOLD!", Color(0.74, 0.46, 0.96))
 			hud.refresh()
+		"innsmouth_door":
+			var did := String(h.get("door_id", "gilman_204"))
+			if game.innsmouth.bolt_door(did):
+				AudioEngine.play_sfx("latch")
+				GameState.bulkheads_sealed += 1
+				GameState.float_text_requested.emit(float(h["x"]), 2.2, "DOOR BOLTED! (6s HOLD)", Color(0.95, 0.78, 0.44))
+				GameState.toast_requested.emit("Gilman House door bolted — climb to the upper transom!", 2.8)
+			else:
+				GameState.toast_requested.emit("The timber bolt is already drawn or splintered.", 2.0)
+		"innsmouth_zadok":
+			var z_choices: Array = [
+				{"label": "Listen to Old Zadok's Warning (+6 Insight)", "action": _on_zadok_listen.bind(float(h["x"]))},
+			]
+			if GameState.flasks > 0 and not GameState.crates_looted.has("zadok_flask"):
+				z_choices.push_front({"label": "Share a Kerosene/Warming Flask (+15 Insight & +1 Thermite Flare)", "action": _on_zadok_flask.bind(float(h["x"]))})
+			modals.dialog.open_log(
+				"OLD ZADOK ALLEN · ESOTERIC ORDER WHARF",
+				"Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\"",
+				"Innsmouth Wharf Encounter",
+				z_choices
+			)
+		"innsmouth_extract":
+			AudioEngine.play_sfx("beacon")
+			modals.dialog.open_log(
+				"DEVIL'S REEF SEA-WALL · THE CHOICE AT HIGH WATER",
+				"The Newburyport Coast Guard searchlight sweeps the salt fog offshore, while below the dripping basalt steps a phosphorescent choir rises from the black swell of Y'ha-nthlei.",
+				"Chapter V Climax",
+				[
+					{"label": "Signal the Coast Guard Cutter (Escape from Devil's Reef)", "action": _on_trigger_ch_ending.bind("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Your brass signal lamp cuts through the salt fog over Devil's Reef. The Newburyport Coast Guard launch pulls you aboard as the October spring tide swallows the rotting wharves of Innsmouth — %d%% Insight." % roundi(GameState.insight))},
+					{"label": "Descend the Sea-Steps Toward Y'ha-nthlei (The Esoteric Bargain)", "danger": true, "action": _on_trigger_ch_ending.bind("innsmouth_bargain", "THE ESOTERIC BARGAIN", "You lower the brass lamp and step down into the warm green swell beneath Devil's Reef, trading Arkham's autumn rain for the cyclopean spires of Y'ha-nthlei — %d%% Insight." % roundi(GameState.insight))},
+				]
+			)
+		"dunwich_powder":
+			if not GameState.crates_looted.has(h["id"]):
+				GameState.crates_looted[h["id"]] = true
+				GameState.thermite_flares = mini(4, GameState.thermite_flares + 2)
+				GameState.flashbulbs = mini(8, GameState.flashbulbs + 2)
+				AudioEngine.play_sfx("pickup")
+				GameState.float_text_requested.emit(float(h["x"]), 2.2, "+2 IBN-GHAZI SALT FLARES · +2 FLASHBULBS", Color(0.68, 0.95, 1.0))
+			else:
+				GameState.toast_requested.emit("Armitage's reagent case is empty.", 2.0)
+		"dunwich_dust":
+			var d_res := game.dunwich.dust_with_ibn_ghazi(GameState.player_x)
+			AudioEngine.play_sfx("camera_flash")
+			if bool(d_res.get("dusted", false)):
+				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "IBN-GHAZI DUSTED! HORROR REVEALED!", Color(0.76, 0.95, 1.0))
+				GameState.toast_requested.emit("The Dunwich Horror stands revealed in glowing mineral dust — recite the Counter-Incantation at the Altar!", 3.2)
+			else:
+				GameState.toast_requested.emit("The mineral cloud drifts down the slope, drawing the unseen horror closer...", 2.4)
+		"dunwich_altar":
+			var inc := game.dunwich.advance_incantation(GameState.player_x, float(h["x"]), GameState.insight)
+			if bool(inc.get("ok", false)):
+				AudioEngine.play_sfx("beacon")
+				var stg := int(inc["stage"])
+				GameState.float_text_requested.emit(float(h["x"]), 2.5, "COUNTER-INCANTATION %d / 3!" % stg, Color(0.84, 0.68, 1.0))
+				if bool(inc.get("banished", false)):
+					modals.dialog.open_log(
+						"SENTINEL HILL ALTAR · THE THIRD VERSE",
+						"The dusted silhouette of the Dunwich Horror reels backward in violet lightning as the stone altar cracks open, revealing Wilbur Whateley's scorched grimoire beneath.",
+						"Chapter VI Climax",
+						[
+							{"label": "Complete Armitage's Banishing Verse (Banished from Sentinel Hill)", "action": _on_trigger_ch_ending.bind("dunwich_banished", "BANISHED FROM SENTINEL HILL", "Lightning splits the autumn clouds over Sentinel Hill as Dr. Armitage's third Latin verse unbinds the horror from the hilltop altar. The whippoorwills fall silent across Dunwich Valley — %d%% Insight." % roundi(GameState.insight))},
+							{"label": "Seize the Whateley Grimoire Instead (The Whateley Legacy)", "danger": true, "action": _on_trigger_ch_ending.bind("dunwich_legacy", "THE WHATELEY LEGACY", "You snatch the scorched pages from the splintered altar as the hilltop storm collapses inward—carrying forbidden Dunwich formulas back to your locked desk in Arkham — %d%% Insight." % roundi(GameState.insight))},
+						]
+					)
+			else:
+				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi first (or reach 60+ Insight) to expose the horror!", 2.8)
+		"hyperborea_seal":
+			AudioEngine.play_sfx("beacon")
+			modals.dialog.open_log(
+				"MOUNT VOORMITHADRETH · EIBON'S THRESHOLD",
+				"Beyond the shimmering Saturnian ice-arch, an ancient warmth breathes up from the obsidian gulf below Commoriom.",
+				"Chapter VII Climax · C. A. Smith",
+				[
+					{"label": "Seal Eibon's Polar Threshold (Threshold of Commoriom)", "action": _on_trigger_ch_ending.bind("hyperborea_threshold", "THRESHOLD OF COMMORIOM", "Invoking Clark Ashton Smith's marginal seal from the Book of Eibon, you close the Saturnian ice-threshold beneath Mount Voormithadreth. Elder Hyperborea sleeps undisturbed — %d%% Insight." % roundi(GameState.insight))},
+					{"label": "Commune with the Sleeper Below (Acolyte of Voormithadreth)", "danger": true, "action": _on_trigger_ch_ending.bind("hyperborea_sleeper", "ACOLYTE OF VOORMITHADRETH", "You step across Eibon's threshold into the black warmth of elder Hyperborea, trading 1931 Arkham for the timeless dream beneath Mount Voormithadreth — %d%% Insight." % roundi(GameState.insight))},
+				]
+			)
+		"black_stone_altar":
+			AudioEngine.play_sfx("explosion")
+			modals.dialog.open_log(
+				"THE BLACK STONE OF STREGOICAVAR · MIDNIGHT",
+				"The octagonal monolith hums beneath the midsummer stars (%ds remaining before midnight). Your iron pick rests directly over von Junzt's northern fracture seam." % ceili(GameState.stregoicavar_midnight_timer),
+				"Chapter VIII Climax · R. E. Howard",
+				[
+					{"label": "Shatter the Black Stone Seam (Shatterer of the Black Stone)", "action": _on_trigger_ch_ending.bind("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Guided by Friedrich von Junzt's Unausprechlichen Kulten and Robert E. Howard's Cross Plains notes, you split the octagonal Black Stone of Stregoicavar before midnight falls — %d%% Insight." % roundi(GameState.insight))},
+					{"label": "Gaze Into the Midnight Monolith (Vision of Stregoicavar)", "danger": true, "action": _on_trigger_ch_ending.bind("black_stone_vision", "VISION OF STREGOICAVAR", "As the midnight bell tolls, you lay down the iron pick and witness the flame-lit elder rites carved into Stregoicavar's memory—returning to Miskatonic with impossible drawings — %d%% Insight." % roundi(GameState.insight))},
+				]
+			)
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
@@ -740,6 +832,8 @@ func _open_beacon_decision() -> void:
 
 func _open_autumn_casebook(title: String, body: String) -> void:
 	var full_body := body + "\n\n" + GameState.get_campus_prep_summary()
+	var inns := GameState.get_innsmouth_dossier_status()
+	var inns_lbl := "Board Newburyport–Innsmouth Motor Coach (Ch. V · DOSSIER VERIFIED)" if bool(inns["unlocked"]) else "Board Newburyport–Innsmouth Motor Coach (Ch. V · Coastal Lead)"
 	modals.dialog.open_log(
 		title,
 		full_body,
@@ -747,9 +841,58 @@ func _open_autumn_casebook(title: String, body: String) -> void:
 		[
 			{"label": "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I)", "action": _on_depart_antarctica},
 			{"label": "Investigate the Humming Crate — Arkham Blackout (Ch. IV)", "danger": true, "action": _on_depart_arkham_blackout},
+			{"label": inns_lbl, "action": _on_depart_innsmouth},
+			{"label": "Drive North to Dunwich Valley — Sentinel Hill (Ch. VI)", "action": _on_depart_dunwich},
+			{"label": "Glacial Threshold of Commoriom — Book of Eibon (Ch. VII · C. A. Smith)", "action": _on_depart_hyperborea},
+			{"label": "The Black Stone of Stregoicavar — Nameless Cults (Ch. VIII · R. E. Howard)", "action": _on_depart_stregoicavar},
 			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
 		]
 	)
+
+
+func _on_depart_innsmouth() -> void:
+	modals.dialog.close_log()
+	game.launch_innsmouth_expedition()
+
+
+func _on_depart_dunwich() -> void:
+	modals.dialog.close_log()
+	game.launch_dunwich_expedition()
+
+
+func _on_depart_hyperborea() -> void:
+	modals.dialog.close_log()
+	game.launch_hyperborea_expedition()
+
+
+func _on_depart_stregoicavar() -> void:
+	modals.dialog.close_log()
+	game.launch_stregoicavar_expedition()
+
+
+func _on_zadok_listen(wx: float) -> void:
+	modals.dialog.close_log()
+	if not GameState.crates_looted.has("zadok_heard"):
+		GameState.crates_looted["zadok_heard"] = true
+		GameState.insight = minf(100.0, GameState.insight + 6.0)
+		GameState.add_journal_note("zadok_allen", "log", "OLD ZADOK ALLEN · MARSH WHARF", "Innsmouth", "Zadok whispered of Obed Marsh's pact off Devil's Reef and the sunken city of Y'ha-nthlei beneath the black tide.")
+		GameState.float_text_requested.emit(wx, 2.2, "+6 INSIGHT · ZADOK'S TALE", Color(0.61, 0.90, 0.93))
+
+
+func _on_zadok_flask(wx: float) -> void:
+	modals.dialog.close_log()
+	GameState.crates_looted["zadok_flask"] = true
+	GameState.flasks = maxi(0, GameState.flasks - 1)
+	GameState.thermite_flares = mini(4, GameState.thermite_flares + 1)
+	GameState.insight = minf(100.0, GameState.insight + 15.0)
+	GameState.add_journal_note("zadok_allen_chart", "log", "ZADOK'S RUM-STAINED REEF CHART", "+15 Insight", "Grateful for the warmth, Zadok pressed a waterproof signal flare and a hand-drawn chart of the Devil's Reef sea-wall into your coat.")
+	GameState.float_text_requested.emit(wx, 2.2, "+15 INSIGHT · +1 THERMITE FLARE", Color(0.95, 0.78, 0.44))
+	hud.refresh()
+
+
+func _on_trigger_ch_ending(kind: String, title: String, body: String) -> void:
+	modals.dialog.close_log()
+	GameState.trigger_ending(kind, title, body)
 
 
 func _open_study_desk() -> void:
@@ -763,17 +906,57 @@ func _open_study_desk() -> void:
 		mail_line = "IN TRANSIT (%d): Outgoing inquiries are on the road; pass time by the hearth or desk to await replies." % pending.size()
 	var body := "Your oak desk is stacked with Miskatonic stationery, a wax seal, and your Autumn Term casebook.\n\n%s\n\n%s" % [mail_line, GameState.get_campus_prep_summary()]
 	var corr_lbl := "✉ Write Letters & Check Mail (%d READY)" % ready.size() if not ready.is_empty() else "✉ Write Letters & Request Records (%d in transit)" % pending.size()
+	var outfit_name := String(GameState.OUTFIT_CATALOG.get(GameState.equipped_outfit, {}).get("name", "Season Default"))
+	var desk_choices: Array = [
+		{"label": corr_lbl, "action": _open_correspondence_tray},
+		{"label": "★ Pack Field Kit Specializations (%d / 2 selected)" % spec_n, "action": _open_field_specializations},
+		{"label": "Professor's Wardrobe — Attire: %s" % outfit_name, "action": _open_professor_wardrobe},
+		{"label": "Pass Time — Advance to Next Period", "action": func(): _pass_campus_time(1)},
+		{"label": "Departures & Expedition Casebook", "action": func(): _open_autumn_casebook("HISTORY OFFICE · EXPEDITION DEPARTURES", "Choose a lead to pursue, or keep preparing on Miskatonic Campus.")},
+	]
+	if GameState.is_grand_epilogue_unlocked():
+		desk_choices.append({"label": "✦ Grand Archival Epilogue — The Unspoken Syllabus", "action": _on_trigger_grand_epilogue})
+	desk_choices.append({"label": "Leave Desk", "subtle": true, "action": modals.dialog.close_log})
 	modals.dialog.open_log(
 		"HISTORY OFFICE · STUDY OAK DESK",
 		body,
 		GameState.get_campus_date_label(),
-		[
-			{"label": corr_lbl, "action": _open_correspondence_tray},
-			{"label": "★ Pack Field Kit Specializations (%d / 2 selected)" % spec_n, "action": _open_field_specializations},
-			{"label": "Pass Time — Advance to Next Period", "action": func(): _pass_campus_time(1)},
-			{"label": "Departures & Expedition Casebook", "action": func(): _open_autumn_casebook("HISTORY OFFICE · EXPEDITION DEPARTURES", "Choose a lead to pursue, or keep preparing on Miskatonic Campus.")},
-			{"label": "Leave Desk", "subtle": true, "action": modals.dialog.close_log},
-		]
+		desk_choices
+	)
+
+
+func _open_professor_wardrobe() -> void:
+	var w_choices: Array = []
+	for oid in ["auto", "tweed_professor", "antarctic_parka", "innsmouth_oilskin", "carpathian_cloak"]:
+		var meta: Dictionary = GameState.OUTFIT_CATALOG[oid]
+		var tag := " [WORN]" if GameState.equipped_outfit == oid else ""
+		w_choices.append({
+			"label": "%s%s — %s" % [meta["name"], tag, meta["desc"]],
+			"action": _on_equip_outfit.bind(oid),
+		})
+	w_choices.append({"label": "Back to Study Desk", "subtle": true, "action": _open_study_desk})
+	modals.dialog.open_log(
+		"NORTHWING STUDY · 1931 WARDROBE",
+		"Choose your 1931 academic or expedition attire. Your coat carries across both Miskatonic Campus and field expeditions.",
+		"Professor's Wardrobe",
+		w_choices
+	)
+
+
+func _on_equip_outfit(outfit_id: String) -> void:
+	GameState.equipped_outfit = outfit_id
+	AudioEngine.play_sfx("pickup")
+	actors.sync_player_costume()
+	GameState.toast_requested.emit("WARDROBE: %s" % String(GameState.OUTFIT_CATALOG.get(outfit_id, {}).get("name", outfit_id)), 2.6)
+	_open_professor_wardrobe()
+
+
+func _on_trigger_grand_epilogue() -> void:
+	modals.dialog.close_log()
+	GameState.trigger_ending(
+		"dean_of_northwing",
+		"DEAN OF THE NORTHWING · THE UNSPOKEN SYLLABUS",
+		"Autumn rain taps softly against the Northwing leaded glass as you close the brass clasps on the Miskatonic Expedition Atlas. From Lake's Camp and Devil's Reef to Sentinel Hill, Hyperborean Commoriom, and the Black Stone of Stregoicavar, the Unspoken Syllabus is sealed in the Orne Library vault—ready for the next scholar brave enough to read between the lines."
 	)
 
 
@@ -1023,6 +1206,15 @@ func _on_open_weird_tale_url(url: String) -> void:
 	GameState.toast_requested.emit("Opened public-domain source in your browser.", 2.4)
 
 
+func _on_consult_faculty(colleague_id: String) -> void:
+	var dlg := GameState.consult_faculty(colleague_id)
+	if dlg.is_empty():
+		return
+	if bool(dlg.get("first_time", false)):
+		GameState.float_text_requested.emit(GameState.player_x, 2.1, "COUNSEL: " + colleague_id.to_upper(), Color(0.86, 0.75, 0.54))
+	modals.dialog.open_log(String(dlg["name"]), String(dlg["body"]), String(dlg["tag"]), [])
+
+
 func _on_campus_innsmouth_catalog() -> void:
 	AudioEngine.play_sfx("card_drawer")
 	GameState.campus_clues["innsmouth_catalog_19"] = true
@@ -1175,27 +1367,65 @@ func _open_museum_curio_cabinet() -> void:
 	for ck in MiskatonicCurios.ORDER:
 		if unlocked.has(ck):
 			var meta: Dictionary = MiskatonicCurios.CATALOG[ck]
-			var tag := " [EQUIPPED]" if GameState.equipped_curio == ck else ""
+			var tag := " [PRIMARY]" if GameState.equipped_curio == ck else (" [SECONDARY]" if GameState.secondary_curio == ck else "")
 			choices.append({
 				"label": "%s%s — %s" % [meta["name"], tag, meta["desc"]],
 				"action": _on_equip_museum_curio.bind(ck),
 			})
+	choices.append({"label": "Configure Secondary Curio Slot (Current: %s)" % String(MiskatonicCurios.CATALOG.get(GameState.secondary_curio, {}).get("short", "None")), "action": _open_secondary_curio_slot})
 	choices.append({"label": "Close Cabinet", "subtle": true, "action": modals.dialog.close_log})
+	var syn := MiskatonicCurios.get_synergy(GameState.equipped_curio, GameState.secondary_curio)
+	var syn_line := ("\n\nACTIVE SYNERGY: %s (%s)" % [String(syn["name"]), String(syn["desc"])]) if not syn.is_empty() else "\n\nPair two unlocked Curios across Primary & Secondary slots to activate named Synergies."
 	modals.dialog.open_log(
 		"MISKATONIC MUSEUM · SPECIAL COLLECTIONS CABINET",
-		"Mahogany-and-brass exhibition case curating recovered artifacts (%d / %d unlocked). Select an unlocked Curio to equip its field kit immediately:" % [unlocked.size(), MiskatonicCurios.ORDER.size()],
-		"Persistent Archive",
+		"Mahogany-and-brass exhibition case curating recovered artifacts (%d / %d unlocked). Select a Primary Curio or configure your Secondary Slot:%s" % [unlocked.size(), MiskatonicCurios.ORDER.size(), syn_line],
+		"Persistent Archive · Dual-Slot Vitrine",
+		choices
+	)
+
+
+func _open_secondary_curio_slot() -> void:
+	var arch := GameState.load_archive()
+	var unlocked: Array = arch.get("curios", ["none"])
+	var choices: Array = []
+	for ck in MiskatonicCurios.ORDER:
+		if unlocked.has(ck) and (ck == "none" or ck != GameState.equipped_curio):
+			var meta: Dictionary = MiskatonicCurios.CATALOG[ck]
+			var tag := " [SECONDARY]" if GameState.secondary_curio == ck else ""
+			choices.append({
+				"label": "%s%s — %s" % [meta["name"], tag, meta["desc"]],
+				"action": _on_equip_secondary_curio.bind(ck),
+			})
+	choices.append({"label": "Back to Primary Slot", "subtle": true, "action": _open_museum_curio_cabinet})
+	modals.dialog.open_log(
+		"CURIO VITRINE · SECONDARY SLOT",
+		"Choose a second unlocked artifact to pair with %s:" % String(MiskatonicCurios.CATALOG.get(GameState.equipped_curio, {}).get("name", "Standard Kit")),
+		"Dual-Curio Synergy",
 		choices
 	)
 
 
 func _on_equip_museum_curio(curio_key: String) -> void:
 	GameState.equipped_curio = curio_key
+	if GameState.secondary_curio == curio_key and curio_key != "none":
+		GameState.secondary_curio = "none"
 	GameState.save_settings()
 	GameState.apply_equipped_curio()
 	modals.dialog.close_log()
 	var short_name := String(MiskatonicCurios.CATALOG.get(curio_key, {}).get("short", curio_key)).to_upper()
 	AudioEngine.play_sfx("brass")
 	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "EQUIPPED: %s" % short_name, Color(0.61, 0.90, 0.93))
+	hud.refresh()
+
+
+func _on_equip_secondary_curio(curio_key: String) -> void:
+	GameState.secondary_curio = curio_key
+	GameState.apply_equipped_curio()
+	modals.dialog.close_log()
+	var short_name := String(MiskatonicCurios.CATALOG.get(curio_key, {}).get("short", curio_key)).to_upper()
+	AudioEngine.play_sfx("brass")
+	var syn := MiskatonicCurios.get_synergy(GameState.equipped_curio, GameState.secondary_curio)
+	var msg := "SYNERGY: " + String(syn["name"]) if not syn.is_empty() else "SECONDARY: %s" % short_name
+	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, msg, Color(0.95, 0.78, 0.44))
 	hud.refresh()
 

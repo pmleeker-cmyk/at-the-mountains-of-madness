@@ -402,6 +402,14 @@ func refresh() -> void:
 		var ready_n := GameState.get_ready_letters().size()
 		var mail_suffix := ("  ·  ✉ %d MAIL READY" % ready_n) if ready_n > 0 else ""
 		obj = "%s  ·  MISKATONIC UNIVERSITY%s" % [GameState.get_campus_date_label(), mail_suffix]
+	elif GameState.chapter == 8:
+		obj = "THE BLACK STONE · STREGOICAVAR · MIDNIGHT %ds" % ceili(GameState.stregoicavar_midnight_timer)
+	elif GameState.chapter == 7:
+		obj = "EIBON THRESHOLD · COMMORIOM"
+	elif GameState.chapter == 6:
+		obj = GameState.dunwich_hud_status
+	elif GameState.chapter == 5:
+		obj = GameState.innsmouth_hud_status
 	elif GameState.chapter == 4:
 		obj = "WARDS %d/3" % lit_b
 	elif GameState.chapter == 3:

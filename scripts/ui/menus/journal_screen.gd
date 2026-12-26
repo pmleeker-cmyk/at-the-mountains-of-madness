@@ -448,6 +448,16 @@ func get_caseboard_text() -> String:
 	return "\n".join(parts)
 
 
+const CaseboardMapCanvasScript := preload("res://scripts/ui/menus/caseboard_map_canvas.gd")
+
+
+func get_caseboard_map_summary() -> Dictionary:
+	for c in _case_vbox.get_children():
+		if c.has_method("get_map_summary"):
+			return c.call("get_map_summary")
+	return {}
+
+
 func _refresh_caseboard() -> void:
 	for c in _case_vbox.get_children():
 		_case_vbox.remove_child(c)
@@ -462,6 +472,9 @@ func _refresh_caseboard() -> void:
 	head.add_theme_font_size_override("font_size", 13)
 	head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	_case_vbox.add_child(head)
+	var map_canvas: Control = CaseboardMapCanvasScript.new()
+	map_canvas.call("refresh_from_state")
+	_case_vbox.add_child(map_canvas)
 	if GameState.chapter == 0:
 		var next := GameState.next_campus_lead()
 		var nl := Label.new()
@@ -520,6 +533,30 @@ func _refresh_caseboard() -> void:
 	packed.add_theme_font_size_override("font_size", 11)
 	packed.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	_case_vbox.add_child(packed)
+
+	var has_bib := (not GameState.weird_tales_read.is_empty()) or bool(GameState.letters_received.get("circle_providence", false)) or bool(GameState.letters_received.get("circle_auburn", false)) or bool(GameState.letters_received.get("circle_cross_plains", false))
+	if has_bib:
+		var bib_panel := PanelContainer.new()
+		bib_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bib_panel.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BRASS, Color(0.055, 0.05, 0.045, 0.92)))
+		var bib_lbl := Label.new()
+		bib_lbl.text = WeirdTalesArchive.format_bibliography(GameState.weird_tales_read, GameState.letters_received)
+		bib_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bib_lbl.add_theme_font_size_override("font_size", 11)
+		bib_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		bib_panel.add_child(bib_lbl)
+		_case_vbox.add_child(bib_panel)
+
+	var atlas_panel := PanelContainer.new()
+	atlas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	atlas_panel.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_CYAN, Color(0.05, 0.055, 0.06, 0.92)))
+	var atlas_lbl := Label.new()
+	atlas_lbl.text = MiskatonicCurios.format_expedition_atlas(GameState.load_archive())
+	atlas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	atlas_lbl.add_theme_font_size_override("font_size", 11)
+	atlas_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	atlas_panel.add_child(atlas_lbl)
+	_case_vbox.add_child(atlas_panel)
 
 
 func _refresh_journal_content() -> void:

@@ -194,7 +194,7 @@ const RUN_SAVE_FIELDS := {
 	# Where Dyer is
 	"player_x": {},
 	"player_y": {"min": 0.0},
-	"player_z": {"min": CAMPUS_Z_MIN, "max": CAMPUS_Z_MAX},
+	"player_z": {"min": EXPEDITION_Z_MIN, "max": CAMPUS_Z_MAX},
 	"player_dir": {},
 	# Survival meters
 	"heat": {"min": 1.0, "max": 100.0},
@@ -238,6 +238,9 @@ const RUN_SAVE_FIELDS := {
 	"letters_received": {},
 	"campus_specs": {},
 	"weird_tales_read": {},
+	"faculty_spoken": {},
+	"secondary_curio": {},
+	"equipped_outfit": {},
 	"elder_pacified": {},
 	"assay_shield": {},
 	"seams_revealed": {},
@@ -273,7 +276,7 @@ const SAVE_EXEMPT_FIELDS := {
 	],
 	"Session flags, set by starting, resuming or ending a run": [
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
-		"wind_push_vx",
+		"wind_push_vx", "depth_cover_active",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -290,6 +293,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Weather and ambience of the moment": [
 		"gust_state", "gust_timer", "gust_intensity", "sheltered_wind", "mirage_flash",
 		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x", "haunter_manifest",
+		"innsmouth_hud_status", "dunwich_hud_status", "stregoicavar_midnight_timer",
 	],
 	"Movement of the moment; Dyer resumes standing still": [
 		"player_vx", "player_vy", "player_vz", "player_grounded", "active_platform_id", "current_surface",
@@ -382,6 +386,9 @@ var upper_caches_marked: bool = false # Brattleboro band: upper-tier caches show
 # Solo Professor Dyer kinetic movement, multi-tier platforming, mantling & aimed tools
 const CAMPUS_Z_MIN := -1.05
 const CAMPUS_Z_MAX := 2.35
+const EXPEDITION_Z_MIN := -1.35
+const EXPEDITION_Z_MAX := 1.35
+var depth_cover_active: bool = false
 var player_x: float = 6.2
 var player_y: float = 0.0
 var player_z: float = 0.0
@@ -470,6 +477,28 @@ var letters_sent: Dictionary = {} # letter_id -> arrival campus_day (int)
 var letters_received: Dictionary = {} # letter_id -> true once opened/claimed
 var campus_specs: Dictionary = {} # up to 2 Field Kit Specializations selected before departure
 var weird_tales_read: Dictionary = {} # WeirdTalesArchive entry_id -> true (Lovecraft, Smith, Howard)
+var faculty_spoken: Dictionary = {} # colleague_id -> true once consulted this term
+var secondary_curio: String = "none" # second Museum Curio equipped for Dual-Curio Synergy
+const OUTFIT_CATALOG := {
+	"auto": {"name": "Season & Field Default", "desc": "Tweed jacket on Campus, Polar Parka on Expeditions."},
+	"tweed_professor": {"name": "1931 Miskatonic Tweed", "desc": "Classic Northwing history professor attire on Campus and in the field."},
+	"antarctic_parka": {"name": "Polar Expedition Parka", "desc": "Heavy fur-lined expedition coat from the 1931 Ross Ice Barrier."},
+	"innsmouth_oilskin": {"name": "Newburyport Oilskin Slicker", "desc": "Weatherproof coastal slicker (-10% cold/wet drain)."},
+	"carpathian_cloak": {"name": "Carpathian Mountaineer Cloak", "desc": "Heavy dark wool cloak (-10% movement echo on expeditions)."},
+}
+var equipped_outfit: String = "auto"
+
+
+func is_grand_epilogue_unlocked() -> bool:
+	var arch := load_archive()
+	var ends: Array = arch.get("endings", [])
+	var has_lovecraft := ends.has("escape") or ends.has("sea_true") or ends.has("insight") or ends.has("innsmouth_escape") or ends.has("innsmouth_bargain") or ends.has("dunwich_banished") or ends.has("dunwich_legacy")
+	var has_smith := ends.has("hyperborea_threshold") or ends.has("hyperborea_sleeper")
+	var has_howard := ends.has("black_stone_shattered") or ends.has("black_stone_vision")
+	return (has_lovecraft and has_smith and has_howard) or ends.size() >= 4
+var innsmouth_hud_status: String = "SPRING TIDE: LOW (0.0m)"
+var dunwich_hud_status: String = "IBN-GHAZI: UNSEEN · ALTAR 0/3"
+var stregoicavar_midnight_timer: float = 90.0
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -1668,6 +1697,13 @@ func advance_campus_time(periods: int = 1) -> Array[String]:
 	for lid in now_ready:
 		if not prev_ready.has(lid):
 			newly_arrived.append(lid)
+	var ev := CampusFaculty.get_calendar_event(campus_day, campus_period)
+	if not ev.is_empty():
+		var eid := String(ev["id"])
+		if not has_campus_clue(eid):
+			campus_clues[eid] = true
+			add_journal_note("campus_" + eid, "log", String(ev["title"]), String(ev["tag"]), String(ev["body"]))
+			toast_requested.emit(String(ev["toast"]), 3.4)
 	state_changed.emit()
 	return newly_arrived
 
@@ -1776,6 +1812,12 @@ func apply_campus_preps() -> void:
 	if bool(letters_received.get("dunwich_parish", false)):
 		flashbulbs = mini(8, flashbulbs + 2)
 		insight = minf(100.0, insight + 6.0)
+	if bool(letters_received.get("circle_providence", false)):
+		insight = minf(100.0, insight + 8.0)
+	if bool(letters_received.get("circle_auburn", false)):
+		flasks = mini(4, flasks + 1)
+	if bool(letters_received.get("circle_cross_plains", false)):
+		charges += 1
 	# Apply selected Field Kit Specializations (up to 2)
 	if bool(campus_specs.get("cartographer", false)):
 		upper_caches_marked = true
@@ -1814,6 +1856,63 @@ func apply_campus_preps() -> void:
 		thermite_flares = mini(4, thermite_flares + 1)
 		flasks = mini(4, flasks + 1)
 		charges += 1
+	# Apply Faculty consultation boons (Phase 5)
+	if bool(faculty_spoken.get("armitage", false)):
+		insight = minf(100.0, insight + 5.0)
+	if bool(faculty_spoken.get("wilmarth", false)):
+		insight = minf(100.0, insight + 5.0)
+	if bool(faculty_spoken.get("pabodie", false)):
+		battery = minf(100.0, battery + 10.0)
+	# Apply Multi-Room Campus Deductions (Depth Track 3)
+	for ded in get_campus_deductions():
+		if ded.has("insight"):
+			insight = minf(100.0, insight + float(ded["insight"]))
+		if ded.has("flasks"):
+			flasks = mini(4, flasks + int(ded["flasks"]))
+		if ded.has("flashbulbs"):
+			flashbulbs = mini(8, flashbulbs + int(ded["flashbulbs"]))
+	# Apply Earned Scholarly Traits (Depth Track 4)
+	for tr in get_earned_traits():
+		if String(tr["id"]) == "triumvirate_scholar":
+			insight = minf(100.0, insight + 8.0)
+
+
+func get_campus_deductions() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if has_campus_clue("telegram_read") and bool(campus_preps.get("armitage_folio", false)):
+		out.append({"id": "five_pointed_check", "name": "Five-Pointed Cross-Check", "desc": "Study Telegram + Orne Folio (+10 Insight)", "insight": 10.0})
+	if has_campus_clue("innsmouth_catalog_19") and has_campus_clue("innsmouth_reef_clipping"):
+		out.append({"id": "coastal_convergence", "name": "Coastal Convergence", "desc": "Orne Drawer #19 + Lounge Clipping (+1 Flask)", "flasks": 1})
+	if bool(get_triumvirate_status()["complete"]) and has_campus_clue("advertiser_read"):
+		out.append({"id": "triumvirate_synthesis", "name": "Triumvirate Synthesis", "desc": "Weird Tales Triumvirate + Arkham Advertiser (+2 Flashbulbs)", "flashbulbs": 2})
+	return out
+
+
+func get_earned_traits() -> Array[Dictionary]:
+	var traits: Array[Dictionary] = []
+	var arch := load_archive()
+	var total_kills := int(arch.get("kills", 0)) + kills
+	var cleared_n := (arch.get("endings", []) as Array).size()
+	if total_kills >= 3:
+		traits.append({"id": "steady_hand", "name": "Steady Hand", "desc": "Proven in field encounters (3+ threats repelled)."})
+	if stealth_evades >= 3:
+		traits.append({"id": "quiet_step", "name": "Quiet Step", "desc": "10% quieter acoustic Echo from practiced evasion."})
+	if cleared_n >= 3:
+		traits.append({"id": "triumvirate_scholar", "name": "Triumvirate Scholar", "desc": "+8 Starting Insight from 3+ archived expedition endings."})
+	return traits
+
+
+func consult_faculty(colleague_id: String) -> Dictionary:
+	var cleared: Array = load_archive().get("endings", [])
+	var dlg := CampusFaculty.get_dialogue(colleague_id, campus_day, letters_received, get_triumvirate_status(), get_innsmouth_dossier_status(), cleared)
+	if dlg.is_empty():
+		return {}
+	var first_time := not bool(faculty_spoken.get(colleague_id, false))
+	faculty_spoken[colleague_id] = true
+	add_journal_note("faculty_" + colleague_id, "log", String(dlg["note_title"]), String(dlg["tag"]), String(dlg["body"]))
+	state_changed.emit()
+	dlg["first_time"] = first_time
+	return dlg
 
 
 func read_weird_tale(tid: String) -> bool:
@@ -1851,6 +1950,14 @@ func get_triumvirate_status() -> Dictionary:
 		"count": count,
 		"complete": complete,
 	}
+
+
+func has_eibon_frost_ward() -> bool:
+	return bool(letters_received.get("circle_auburn", false)) or equipped_curio == "eibon_seal" or secondary_curio == "eibon_seal"
+
+
+func has_black_stone_resonance() -> bool:
+	return bool(letters_received.get("circle_cross_plains", false)) or equipped_curio == "black_stone_shard" or secondary_curio == "black_stone_shard"
 
 
 ## What the Professor is walking on at (x, z) in the current campus room: the wool runner ("rug"),
@@ -2390,6 +2497,479 @@ func enter_miskatonic_university() -> void:
 	state_changed.emit()
 
 
+func enter_innsmouth_expedition() -> void:
+	chapter = 5
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "innsmouth_square",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "INNSMOUTH TOWN SQUARE",
+			"archetype": {"key": "innsmouth_square", "name": "TOWN SQUARE", "tint": Color(0.14, 0.22, 0.24), "icicle_mul": 0.0, "heat_mul": 0.35, "note": "Salt mist clings to sagging gambrel roofs. The October spring tide is rising fast—climb to upper porches when the surge rolls in."},
+		},
+		{
+			"index": 1,
+			"type": "innsmouth_gilman",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "GILMAN HOUSE · UPPER FLOORS",
+			"archetype": {"key": "gilman_house", "name": "GILMAN HOUSE", "tint": Color(0.18, 0.16, 0.14), "icicle_mul": 0.0, "heat_mul": 0.20, "note": "Footsteps creak in the lower corridor. Bolt Room 204's timber door and cross the upper transoms."},
+		},
+		{
+			"index": 2,
+			"type": "innsmouth_wharf",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": false,
+			"label": "ESOTERIC ORDER WHARF",
+			"archetype": {"key": "order_wharf", "name": "MARSH WHARF", "tint": Color(0.12, 0.24, 0.26), "icicle_mul": 0.0, "heat_mul": 0.45, "note": "Barnacle-crusted pilings groan under the swell. Time your crossings with the Devil's Reef fog-horn."},
+		},
+		{
+			"index": 3,
+			"type": "innsmouth_reef",
+			"x0": ZONE_LEN * 3.0,
+			"x1": ZONE_LEN * 4.0,
+			"indoor": false,
+			"label": "DEVIL'S REEF SEA-WALL",
+			"archetype": {"key": "devils_reef", "name": "DEVIL'S REEF", "tint": Color(0.10, 0.20, 0.28), "icicle_mul": 0.0, "heat_mul": 0.50, "note": "The Newburyport Coast Guard cutter waits offshore—reach the brass signal lamp at the end of the sea-wall."},
+		},
+	]
+	world_len = ZONE_LEN * 4.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.6
+
+	alcoves = [
+		{"x": 10.6, "w": 2.6},
+		{"x": ZONE_LEN + 11.4, "w": 2.6},
+		{"x": ZONE_LEN * 2.0 + 9.2, "w": 2.6},
+	]
+	ice_walls.clear()
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads = [
+		{"id": "bulkhead_inns_0", "x": ZONE_LEN * 2.0 + 13.0, "lever_x": ZONE_LEN * 2.0 + 12.1, "closed": false, "timer": 0.0, "hp": 3.5, "broken": false, "drop_y": 0.0},
+	]
+	beacons = [
+		{"x": ZONE_LEN * 2.0 + 5.8, "lit": false},
+	]
+	platforms = [
+		{"id": "plat_inns_step_0", "x0": 5.0, "x1": 7.0, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_inns_porch_0", "x0": 6.8, "x1": 14.0, "y": 2.25, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_inns_step_1", "x0": ZONE_LEN + 2.2, "x1": ZONE_LEN + 4.4, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_inns_gilman_1", "x0": ZONE_LEN + 4.2, "x1": ZONE_LEN + 13.6, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_inns_wharf_2", "x0": ZONE_LEN * 2.0 + 3.0, "x1": ZONE_LEN * 2.0 + 12.6, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+		{"id": "plat_inns_reef_3", "x0": ZONE_LEN * 3.0 + 2.6, "x1": ZONE_LEN * 3.0 + 11.4, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels = [
+		{"id": "tunnel_inns_cellar", "x0": ZONE_LEN + 7.2, "x1": ZONE_LEN + 10.2, "clearance": 1.15, "top_y": 2.35, "kind": "miskatonic_shaft"},
+	]
+	hotspots = [
+		{"id": "stove_inns", "kind": "stove", "label": "Bus Depot Brazier & Save", "x": stove_x, "y": 0.0},
+		{"id": "inns_bolt_204", "kind": "innsmouth_door", "door_id": "gilman_204", "label": "Bolt Gilman House Room 204 Door (6s Hold)", "x": ZONE_LEN + 3.6, "y": 0.0},
+		{"id": "inns_bus_ticket", "kind": "elder_tablet", "label": "Newburyport Motor-Coach Stub", "title": "JOE SARGENT'S COACH · OCT 1931", "text": "A crumpled bus stub pinned under the upper porch rail: 'Last coach departs Town Square before the spring tide crests the seawall. Do not linger past high water.'", "x": 10.4, "y": 2.25},
+		{"id": "inns_assay_bench", "kind": "geology_assay", "label": "Marsh Refining Co. Gold-Alloy Assay", "x": ZONE_LEN + 8.8, "y": 2.35},
+		{"id": "inns_wharf_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Ignite Harbor Channel Lamp", "x": ZONE_LEN * 2.0 + 5.8, "y": 0.0},
+		{"id": "inns_marsh_manifest", "kind": "elder_tablet", "label": "Marsh Refining Co. Bullion Ledger", "title": "MARSH REFINING CO. · ASSAY LEDGER", "text": "Water-stained entries list impossible gold-alloy ingots dredged from Devil's Reef—too dense for terrestrial metallurgy, matching Miskatonic's Geology assay.", "x": ZONE_LEN * 2.0 + 7.8, "y": 2.30},
+		{"id": "inns_zadok", "kind": "innsmouth_zadok", "label": "Speak with Old Zadok Allen (Wharf Pilings)", "x": ZONE_LEN * 2.0 + 9.6, "y": 0.0},
+		{"id": "inns_lever_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Wharf Sea-Gate", "x": ZONE_LEN * 2.0 + 12.1, "y": 0.0},
+		{"id": "inns_reef_cache", "kind": "upper_flare", "label": "Coast Guard Storm Flare Cache", "x": ZONE_LEN * 3.0 + 6.8, "y": 2.30},
+		{"id": "inns_reef_extract", "kind": "innsmouth_extract", "label": "Signal Coast Guard Cutter (Escape Innsmouth)", "x": gate_x, "y": 0.0},
+	]
+
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 5.0
+	shoggoth_state = "STALK"
+	shoggoth_stun = 3.0
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	heat = maxf(heat, 92.0)
+	sanity = maxf(sanity, 75.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	flashbulbs = maxi(flashbulbs, 3)
+	has_pickaxe = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note(
+		"chapter_5_innsmouth",
+		"mural",
+		"CHAPTER V · THE SHADOW OVER INNSMOUTH (OCTOBER 1931)",
+		"Expedition #5",
+		"You step off the Newburyport motor coach into salt-drenched Innsmouth as the October spring tide begins to swell. Bolt Gilman House Room 204 if pursued, climb to upper porches during surges, and reach the Devil's Reef sea-wall signal lamp."
+	)
+	chapter_entered.emit(5)
+	state_changed.emit()
+
+
+func enter_dunwich_expedition() -> void:
+	chapter = 6
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "dunwich_store",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "OSBORN'S GENERAL STORE",
+			"archetype": {"key": "dunwich_store", "name": "DUNWICH VILLAGE", "tint": Color(0.24, 0.18, 0.12), "icicle_mul": 0.0, "heat_mul": 0.25, "note": "Whippoorwills clamor along the covered bridge. Gather Dr. Armitage's Powder of Ibn-Ghazi before heading up the valley."},
+		},
+		{
+			"index": 1,
+			"type": "dunwich_farm",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "WHATELEY FARMHOUSE",
+			"archetype": {"key": "whateley_farm", "name": "WHATELEY BARN", "tint": Color(0.20, 0.15, 0.12), "icicle_mul": 0.0, "heat_mul": 0.20, "note": "The barn's upper loft is torn open from within. Wilbur's ciphered diary lies on the workbench."},
+		},
+		{
+			"index": 2,
+			"type": "dunwich_glen",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": false,
+			"label": "COLD SPRING GLEN",
+			"archetype": {"key": "cold_spring_glen", "name": "COLD SPRING GLEN", "tint": Color(0.14, 0.22, 0.16), "icicle_mul": 0.0, "heat_mul": 0.40, "note": "Tall ferns flatten beneath unseen footsteps. Dust the air with Powder of Ibn-Ghazi to expose the horror."},
+		},
+		{
+			"index": 3,
+			"type": "dunwich_altar",
+			"x0": ZONE_LEN * 3.0,
+			"x1": ZONE_LEN * 4.0,
+			"indoor": false,
+			"label": "SENTINEL HILL STONE ALTAR",
+			"archetype": {"key": "sentinel_hill", "name": "SENTINEL HILL", "tint": Color(0.22, 0.14, 0.26), "icicle_mul": 0.0, "heat_mul": 0.35, "note": "Ancient standing stones crown the ridge. Dust the unseen horror and recite Dr. Armitage's three-stage counter-incantation at the altar."},
+		},
+	]
+	world_len = ZONE_LEN * 4.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.8
+
+	alcoves = [
+		{"x": 11.2, "w": 2.6},
+		{"x": ZONE_LEN + 10.6, "w": 2.6},
+		{"x": ZONE_LEN * 2.0 + 8.8, "w": 2.6},
+	]
+	ice_walls.clear()
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads.clear()
+	beacons = [
+		{"x": ZONE_LEN * 2.0 + 6.0, "lit": false},
+	]
+	platforms = [
+		{"id": "plat_dun_porch_0", "x0": 6.4, "x1": 13.0, "y": 2.25, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_dun_loft_1", "x0": ZONE_LEN + 3.6, "x1": ZONE_LEN + 12.6, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_dun_ridge_2", "x0": ZONE_LEN * 2.0 + 4.0, "x1": ZONE_LEN * 2.0 + 12.0, "y": 2.28, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels.clear()
+	hotspots = [
+		{"id": "stove_dun", "kind": "stove", "label": "Osborn's Store Stove & Save", "x": stove_x, "y": 0.0},
+		{"id": "dun_powder_crate", "kind": "dunwich_powder", "label": "Armitage's Powder of Ibn-Ghazi Case", "x": 9.2, "y": 0.0},
+		{"id": "dun_store_ledger", "kind": "elder_tablet", "label": "Osborn's General Store Account Book", "title": "OSBORN'S STORE · WHATELEY ACCOUNT", "text": "Month after month, old Wizard Whateley bought timber and cattle enough for twenty men—yet no livestock ever stayed long in the upper barn.", "x": 9.8, "y": 2.25},
+		{"id": "dun_whateley_diary", "kind": "elder_tablet", "label": "Wilbur Whateley's Ciphered Diary", "title": "WHATELEY FARMHOUSE · CIPHERED ENTRY", "text": "The twin on Sentinel Hill cannot bear the mineral salt of Ibn-Ghazi—once dusted in the autumn wind, Armitage's Latin formula unbinds it from the hilltop.", "x": ZONE_LEN + 7.2, "y": 0.0},
+		{"id": "dun_loft_sketch", "kind": "elder_tablet", "label": "Armitage's Sentinel Hill Field Sketch", "title": "DR. ARMITAGE · SENTINEL HILL NOTES", "text": "Three measured verses at the standing-stone altar break the summons. Dust the air first—or rely on 60+ Insight to read the distortion in the ferns.", "x": ZONE_LEN + 8.6, "y": 2.35},
+		{"id": "dun_glen_cache", "kind": "upper_flare", "label": "Sheriff's Magnesium Flare Pouch", "x": ZONE_LEN * 2.0 + 8.0, "y": 2.28},
+		{"id": "dun_dust_trigger", "kind": "dunwich_dust", "label": "Scatter Powder of Ibn-Ghazi (Reveal Horror)", "x": ZONE_LEN * 3.0 + 4.4, "y": 0.0},
+		{"id": "dun_sentinel_altar", "kind": "dunwich_altar", "label": "Sentinel Hill Stone Altar (Armitage's Counter-Incantation)", "x": gate_x, "y": 0.0},
+	]
+
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 4.5
+	shoggoth_state = "STALK"
+	shoggoth_stun = 4.0
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	heat = maxf(heat, 94.0)
+	sanity = maxf(sanity, 78.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	thermite_flares = maxi(thermite_flares, 2)
+	flashbulbs = maxi(flashbulbs, 3)
+	has_pickaxe = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note(
+		"chapter_6_dunwich",
+		"mural",
+		"CHAPTER VI · THE DUNWICH HORROR (OCTOBER 1931)",
+		"Expedition #6",
+		"Autumn storms gather over Sentinel Hill. Collect Armitage's Powder of Ibn-Ghazi, dust the invisible horror in the valley wind, and recite the three-stage counter-incantation at the stone altar."
+	)
+	chapter_entered.emit(6)
+	state_changed.emit()
+
+
+func enter_hyperborea_expedition() -> void:
+	chapter = 7
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "hyperborea_rim",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "GLACIAL RIM OF COMMORIOM",
+			"archetype": {"key": "commoriom_rim", "name": "COMMORIOM RIM", "tint": Color(0.14, 0.22, 0.30), "icicle_mul": 1.0, "heat_mul": 0.85, "note": "Elder Hyperborea sleeps beneath blue glacier ice—just as Clark Ashton Smith's Book of Eibon foretold."},
+		},
+		{
+			"index": 1,
+			"type": "hyperborea_vault",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "VAULT OF THE BOOK OF EIBON",
+			"archetype": {"key": "eibon_vault", "name": "EIBON VAULT", "tint": Color(0.18, 0.14, 0.28), "icicle_mul": 0.6, "heat_mul": 0.65, "note": "Folded Saturnian thresholds bridge the frozen galleries above the black obsidian floor."},
+		},
+		{
+			"index": 2,
+			"type": "hyperborea_threshold",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": true,
+			"label": "THRESHOLD OF MOUNT VOORMITHADRETH",
+			"archetype": {"key": "voormithadreth", "name": "VOORMITHADRETH", "tint": Color(0.12, 0.18, 0.26), "icicle_mul": 0.5, "heat_mul": 0.75, "note": "Seal Eibon's polar threshold before the sleeper beneath the mountain stirs."},
+		},
+	]
+	world_len = ZONE_LEN * 3.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.8
+	alcoves = [{"x": 10.8, "w": 2.6}, {"x": ZONE_LEN + 9.4, "w": 2.6}]
+	ice_walls = [{"x": ZONE_LEN + 6.2, "hp": 2.4, "max_hp": 2.4}]
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals = [{"id": "witch_eibon_0", "x": ZONE_LEN + 2.6, "y_low": 0.0, "y_high": 2.35, "active": true}]
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads.clear()
+	beacons = [{"x": ZONE_LEN + 11.4, "lit": false}]
+	platforms = [
+		{"id": "plat_hyp_0", "x0": ZONE_LEN + 3.0, "x1": ZONE_LEN + 12.6, "y": 2.35, "kind": "basalt_catwalk", "one_way": true},
+		{"id": "plat_hyp_1", "x0": ZONE_LEN * 2.0 + 3.2, "x1": ZONE_LEN * 2.0 + 11.2, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels.clear()
+	hotspots = [
+		{"id": "stove_hyp", "kind": "stove", "label": "Hyperborean Brazier & Save", "x": stove_x, "y": 0.0},
+		{"id": "witch_hyp_up", "kind": "witch_fold", "target_y": 2.35, "target_x": ZONE_LEN + 3.6, "label": "Step Through Saturnian Threshold (Up)", "x": ZONE_LEN + 2.6, "y": 0.0},
+		{"id": "hyp_eibon_leaf", "kind": "elder_tablet", "label": "Book of Eibon · Hyperborean Marginalia", "title": "BOOK OF EIBON · COMMORIOM LEAF", "text": "Clark Ashton Smith's Auburn marginalia: 'Before the white glacier buried Commoriom, Eibon sealed the Saturnian arch against the black gulf beneath Voormithadreth.'", "x": ZONE_LEN + 7.2, "y": 2.35},
+		{"id": "hyp_cache", "kind": "upper_charge", "label": "Frozen Explorer's Thermal Charge", "x": ZONE_LEN + 10.6, "y": 2.35},
+		{"id": "eibon_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Kindle Hyperborean Ward-Brazier", "x": ZONE_LEN + 11.4, "y": 0.0},
+		{"id": "hyp_obsidian_rubbing", "kind": "elder_tablet", "label": "Obsidian Cavern Rubbing", "title": "VOORMITHADRETH · OBSIDIAN RUBBING", "text": "A charcoal rubbing of a toad-like silhouette carved in elder basalt—warm to the touch despite the sub-zero gale.", "x": ZONE_LEN * 2.0 + 7.2, "y": 2.30},
+		{"id": "hyp_seal_gate", "kind": "hyperborea_seal", "label": "Seal Eibon's Polar Threshold", "x": gate_x, "y": 0.0},
+	]
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 4.5
+	shoggoth_state = "STALK"
+	shoggoth_stun = 4.0
+	heat = maxf(heat, 94.0)
+	sanity = maxf(sanity, 78.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	flasks = maxi(flasks, 1)
+	has_pickaxe = true
+	started = true
+	ended = false
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note("chapter_7_hyperborea", "mural", "CHAPTER VII · THE GLACIAL THRESHOLD OF COMMORIOM", "Clark Ashton Smith", "Guided by the Auburn correspondence and the Book of Eibon, you descend into the pre-glacial vaults of Commoriom to seal the threshold beneath Mount Voormithadreth.")
+	chapter_entered.emit(7)
+	state_changed.emit()
+
+
+func enter_stregoicavar_expedition() -> void:
+	chapter = 8
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.6
+
+	zones = [
+		{
+			"index": 0,
+			"type": "stregoicavar_path",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": false,
+			"label": "STREGOICAVAR FOOTPATH",
+			"archetype": {"key": "stregoicavar_path", "name": "MOUNTAIN PATH", "tint": Color(0.22, 0.16, 0.14), "icicle_mul": 0.0, "heat_mul": 0.30, "note": "Midsummer twilight settles over the ruined valley named in von Junzt's Unausprechlichen Kulten."},
+		},
+		{
+			"index": 1,
+			"type": "stregoicavar_shelf",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": false,
+			"label": "MONOLITH FRACTURE SHELF",
+			"archetype": {"key": "monolith_shelf", "name": "FRACTURE SHELF", "tint": Color(0.18, 0.14, 0.16), "icicle_mul": 0.0, "heat_mul": 0.35, "note": "Ancient black basalt seams block the ascent—strike them with Robert E. Howard's Black Stone Resonance or a Blasting Charge."},
+		},
+		{
+			"index": 2,
+			"type": "stregoicavar_summit",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": false,
+			"label": "THE BLACK STONE SUMMIT",
+			"archetype": {"key": "black_stone_summit", "name": "BLACK STONE", "tint": Color(0.24, 0.12, 0.18), "icicle_mul": 0.0, "heat_mul": 0.40, "note": "The octagonal Black Stone hums beneath the stars. Fracture its resonance before midnight falls."},
+		},
+	]
+	world_len = ZONE_LEN * 3.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.8
+	alcoves = [{"x": 10.4, "w": 2.6}, {"x": ZONE_LEN + 10.0, "w": 2.6}]
+	ice_walls = [{"x": ZONE_LEN + 5.8, "hp": 2.2, "max_hp": 2.2}]
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents.clear()
+	trapezohedrons.clear()
+	witch_portals.clear()
+	fungal_patches.clear()
+	haunter_manifest = 0.0
+	bulkheads.clear()
+	beacons = [{"x": ZONE_LEN + 11.8, "lit": false}]
+	platforms = [
+		{"id": "plat_bs_0", "x0": ZONE_LEN + 3.0, "x1": ZONE_LEN + 12.2, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+		{"id": "plat_bs_1", "x0": ZONE_LEN * 2.0 + 3.0, "x1": ZONE_LEN * 2.0 + 11.0, "y": 2.30, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels.clear()
+	hotspots = [
+		{"id": "stove_bs", "kind": "stove", "label": "Campfire & Save", "x": stove_x, "y": 0.0},
+		{"id": "bs_folio", "kind": "elder_tablet", "label": "Von Junzt's Unausprechlichen Kulten Leaf", "title": "UNAUSPRECHLICHEN KULTEN · LEAF 42", "text": "The Black Stone of Stregoicavar answers only to iron struck along its northern seam—or dynamite packed into the basal cleft.", "x": 10.0, "y": 0.0},
+		{"id": "bs_shepherd_note", "kind": "elder_tablet", "label": "Hungarian Shepherd's Warning", "title": "STREGOICAVAR · SHEPHERD'S NOTE", "text": "No villager climbs past the fracture shelf on Midsummer Eve. Those who sleep beside the octagonal stone wake speaking tongues older than the Magyar hills.", "x": ZONE_LEN + 6.4, "y": 2.30},
+		{"id": "bs_cache", "kind": "upper_charge", "label": "Smuggler's Blasting Powder Tin", "x": ZONE_LEN + 9.6, "y": 2.30},
+		{"id": "bs_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Light Watch-Fire Beacon", "x": ZONE_LEN + 11.8, "y": 0.0},
+		{"id": "bs_von_junzt_plate", "kind": "elder_tablet", "label": "Unausprechlichen Kulten · Torn Plate IV", "title": "VON JUNZT · TORN PLATE IV", "text": "Kindle the mountain watch-fire to halve the speed of the midnight summoning—giving you time to strike the northern fault seam.", "x": ZONE_LEN * 2.0 + 7.0, "y": 2.30},
+		{"id": "bs_altar", "kind": "black_stone_altar", "label": "Shatter the Black Stone Monolith", "x": gate_x, "y": 0.0},
+	]
+	player_x = 4.6
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	shoggoth_x = world_len - 4.5
+	shoggoth_state = "STALK"
+	shoggoth_stun = 4.0
+	heat = maxf(heat, 94.0)
+	sanity = maxf(sanity, 78.0)
+	echo = 0.0
+	battery = maxf(battery, 85.0)
+	flares = maxi(flares, 3)
+	charges = maxi(charges, 1)
+	has_pickaxe = true
+	started = true
+	ended = false
+	stregoicavar_midnight_timer = 90.0
+	apply_equipped_curio()
+	apply_campus_preps()
+	add_journal_note("chapter_8_stregoicavar", "mural", "CHAPTER VIII · THE BLACK STONE OF STREGOICAVAR", "Robert E. Howard", "Following the Cross Plains correspondence and Friedrich von Junzt's Unausprechlichen Kulten, you ascend the twilight ridge of Stregoicavar to shatter the Black Stone before midnight.")
+	chapter_entered.emit(8)
+	state_changed.emit()
+
+
 func _place_ghost_bands() -> void:
 	# Drops each ghost band into a free spot on the dial. This uses its own
 	# random stream, so the three core bands and the rest of the world come out
@@ -2482,6 +3062,14 @@ func has_insight_puzzle_clarity() -> bool:
 
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	var eff_amount: float = amount * (1.45 if is_mutator_active("blood_echo") else 1.0)
+	if equipped_curio == "innsmouth_tiara" or secondary_curio == "innsmouth_tiara":
+		eff_amount *= 0.80
+	if stealth_evades >= 3:
+		eff_amount *= 0.90
+	if depth_cover_active:
+		eff_amount *= 0.65
+	if equipped_outfit == "carpathian_cloak":
+		eff_amount *= 0.90
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
@@ -2840,6 +3428,14 @@ func load_saved_run() -> bool:
 		enter_violet_rim()
 	elif saved_chap == 4:
 		enter_miskatonic_university()
+	elif saved_chap == 5:
+		enter_innsmouth_expedition()
+	elif saved_chap == 6:
+		enter_dunwich_expedition()
+	elif saved_chap == 7:
+		enter_hyperborea_expedition()
+	elif saved_chap == 8:
+		enter_stregoicavar_expedition()
 	chapter_transition_timer = 0.0
 
 	# 2. Lay the saved values over the fresh world
@@ -2939,8 +3535,8 @@ func unlock_curio(curio_key: String) -> bool:
 	return true
 
 
-func apply_equipped_curio() -> void:
-	match equipped_curio:
+func _apply_single_curio(ck: String) -> void:
+	match ck:
 		"pickman_camera":
 			flashbulbs = maxi(flashbulbs, 5)
 		"armitage_seal":
@@ -2952,6 +3548,38 @@ func apply_equipped_curio() -> void:
 				pick_tempered = true
 		"munoz_flask":
 			flasks = maxi(flasks, 1)
+		"innsmouth_tiara":
+			insight = maxf(insight, 12.0)
+		"ibn_ghazi_phial":
+			thermite_flares = maxi(thermite_flares, 2)
+			flashbulbs = maxi(flashbulbs, 4)
+		"eibon_seal":
+			flasks = maxi(flasks, 1)
+			insight = maxf(insight, 10.0)
+		"black_stone_shard":
+			charges = maxi(charges, 1)
+			if has_pickaxe:
+				pick_tempered = true
+
+
+func apply_equipped_curio() -> void:
+	_apply_single_curio(equipped_curio)
+	if secondary_curio != "none" and secondary_curio != equipped_curio:
+		_apply_single_curio(secondary_curio)
+		var syn := MiskatonicCurios.get_synergy(equipped_curio, secondary_curio)
+		if not syn.is_empty():
+			if syn.has("insight"):
+				insight = minf(100.0, insight + float(syn["insight"]))
+			if syn.has("thermite_flares"):
+				thermite_flares = mini(4, thermite_flares + int(syn["thermite_flares"]))
+			if syn.has("flasks"):
+				flasks = mini(4, flasks + int(syn["flasks"]))
+			if syn.has("flashbulbs"):
+				flashbulbs = mini(8, flashbulbs + int(syn["flashbulbs"]))
+			if syn.has("charges"):
+				charges += int(syn["charges"])
+			if syn.has("battery"):
+				battery = minf(100.0, battery + float(syn["battery"]))
 
 
 func record_photo_plate(plate_id: String, title: String, motif: String, caption: String) -> bool:
@@ -3000,7 +3628,7 @@ func record_ending(kind: String) -> void:
 		endings.append(kind)
 	var curios: Array = arch["curios"]
 	arch["kills"] = int(arch["kills"]) + kills
-	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian"]:
+	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "innsmouth_bargain", "dunwich_banished", "dunwich_legacy", "hyperborea_threshold", "hyperborea_sleeper", "black_stone_shattered", "black_stone_vision"]:
 		arch["cleared"] = int(arch["cleared"]) + 1
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
@@ -3011,6 +3639,14 @@ func record_ending(kind: String) -> void:
 		curios.append("armitage_seal")
 	if (kind == "miskatonic_guardian" or (heat > 0.0 and heat <= 25.0)) and not curios.has("munoz_flask"):
 		curios.append("munoz_flask")
+	if kind in ["innsmouth_escape", "innsmouth_bargain"] and not curios.has("innsmouth_tiara"):
+		curios.append("innsmouth_tiara")
+	if kind in ["dunwich_banished", "dunwich_legacy"] and not curios.has("ibn_ghazi_phial"):
+		curios.append("ibn_ghazi_phial")
+	if kind in ["hyperborea_threshold", "hyperborea_sleeper"] and not curios.has("eibon_seal"):
+		curios.append("eibon_seal")
+	if kind in ["black_stone_shattered", "black_stone_vision"] and not curios.has("black_stone_shard"):
+		curios.append("black_stone_shard")
 	arch["curios"] = curios
 	var f := FileAccess.open(archive_path, FileAccess.WRITE)
 	if f:

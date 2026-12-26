@@ -38,6 +38,8 @@ func _swing_pick() -> void:
 		var w: Dictionary = GameState.ice_walls[i]
 		if absf(float(w["x"]) - hit_x) < 2.2:
 			var wall_dmg := (2.2 if GameState.pick_tempered else 1.0) if GameState.has_pickaxe else 0.35
+			if GameState.has_black_stone_resonance():
+				wall_dmg *= 1.25
 			var thermal_soft := false
 			for fl in actors.flares:
 				if absf(float(fl["x"]) - float(w["x"])) < 3.6:
@@ -174,6 +176,12 @@ func trigger_camera_flash() -> Dictionary:
 		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.2, 2.5, GameState.world_len - 2.5)
 		AudioEngine.play_tekeli_li("swarm", 0.9, dx_shog)
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "FLASH-BLINDED!", Color(0.94, 0.97, 1.0))
+		# Chapter V (Innsmouth) Counter-Play: photophobic Deep Ones recoil violently from magnesium flash
+		if GameState.chapter == 5:
+			GameState.shoggoth_stun += 4.0
+			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.0, 2.5, GameState.world_len - 2.5)
+			GameState.insight = minf(100.0, GameState.insight + 4.0)
+			GameState.float_text_requested.emit(GameState.shoggoth_x, 3.3, "MAGNESIUM FLASH · DEEP ONES RECOIL!", Color(0.68, 0.95, 0.96))
 		# Tool synergy: a flashbulb fired beside a burning flare dazzles for far longer
 		for fl in actors.flares:
 			if absf(float(fl["x"]) - GameState.shoggoth_x) < FLARE_FLASH_REACH:

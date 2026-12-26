@@ -18,6 +18,8 @@ var predators := Predators.new(self)
 var interactions := Interactions.new(self)
 var survival := Survival.new(self)
 var mythos := MythosCreatures.new(self)
+var innsmouth := InnsmouthMechanics.new()
+var dunwich := DunwichMechanics.new()
 
 
 func _ready() -> void:
@@ -49,6 +51,10 @@ func _reset_timers() -> void:
 	predators.reset()
 	survival.reset()
 	mythos.reset()
+	innsmouth.reset()
+	if GameState.chapter == 5:
+		innsmouth.add_door("gilman_204", GameState.ZONE_LEN + 3.6)
+	dunwich.reset(GameState.ZONE_LEN * 3.0 + 6.0)
 
 
 func _on_chapter_entered(ch: int) -> void:
@@ -145,6 +151,8 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 		GameState.letters_sent.clear()
 		GameState.letters_received.clear()
 		GameState.campus_specs.clear()
+		GameState.weird_tales_read.clear()
+		GameState.faculty_spoken.clear()
 		GameState.campus_gramophone_on = false
 		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	modals.title.hide_title()
@@ -165,6 +173,58 @@ func launch_antarctic_expedition() -> void:
 	GameState.apply_campus_preps()
 	rebuild_all()
 	start_expedition()
+
+
+func launch_innsmouth_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_innsmouth_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
+
+
+func launch_dunwich_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_dunwich_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
+
+
+func launch_hyperborea_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_hyperborea_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
+
+
+func launch_stregoicavar_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_stregoicavar_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
 
 
 func start_miskatonic_university() -> void:
@@ -390,7 +450,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 			hud.refresh()
 	elif event.is_action_pressed("jump"):
-		if not GameState.in_low_tunnel:
+		if not GameState.in_low_tunnel and not Input.is_key_pressed(KEY_SHIFT):
 			player.trigger_jump()
 	elif event.is_action_released("jump"):
 		if GameState.player_vy > 3.2:
@@ -537,6 +597,54 @@ func _process(delta: float) -> void:
 	GameState.shoggoth_flash = maxf(0.0, GameState.shoggoth_flash - dt * 0.6)
 	GameState.shoggoth_stun = maxf(0.0, GameState.shoggoth_stun - dt)
 	GameState.piping_pulse = maxf(0.0, GameState.piping_pulse - dt * 0.9)
+	if GameState.chapter == 5:
+		var tide := innsmouth.step(dt, GameState.player_y)
+		if String(tide["warning"]) != "":
+			GameState.toast_requested.emit(String(tide["warning"]), 3.2)
+		if bool(tide["submerged"]):
+			GameState.heat = maxf(0.0, GameState.heat - float(tide["heat_drain"]))
+		if bool(tide["fog_horn_masking"]):
+			GameState.echo = maxf(0.0, GameState.echo - 6.0 * dt)
+		var mask_s := " · FOG-HORN MASK" if bool(tide["fog_horn_masking"]) else ""
+		if innsmouth.is_door_holding("gilman_204"):
+			var p_res := innsmouth.advance_pursuer("gilman_204", dt)
+			if bool(p_res["breached"]):
+				AudioEngine.play_sfx("explosion", -4.0)
+				GameState.shake = maxf(GameState.shake, 0.55)
+				GameState.toast_requested.emit("GILMAN HOUSE DOOR SPLINTERED — KEEP TO THE UPPER TRANSOMS!", 3.2)
+			else:
+				mask_s += " · DOOR %.1fs" % float(p_res["remaining"])
+		GameState.innsmouth_hud_status = "SPRING TIDE: %s (%.1fm)%s" % [String(tide["tide_state"]), float(tide["tide_level"]), mask_s]
+	elif GameState.chapter == 6:
+		var d_res := dunwich.step(dt, GameState.player_x)
+		if float(d_res["tremor"]) > 0.65 and not bool(d_res["banished"]):
+			GameState.shake = maxf(GameState.shake, float(d_res["tremor"]) * 0.18)
+		if bool(d_res.get("footstep_ripple", false)):
+			actors.spawn_debris(dunwich.entity_x, 0.2, Color(0.55, 0.48, 0.36), 7)
+			AudioEngine.play_sfx_at("impact_thwack", dunwich.entity_x - GameState.player_x, -10.0, 0.65)
+		var vis_s := "REVEALED (%.1fs)" % dunwich.entity_visible_timer if dunwich.is_entity_visible() else "UNSEEN"
+		GameState.dunwich_hud_status = "IBN-GHAZI: %s · ALTAR %d/3" % [vis_s, dunwich.incantation_stage]
+	elif GameState.chapter == 7:
+		# Chapter VII (Hyperborea) Counter-Play: burning flares project a Saturnian thermal ward against glacial cold
+		for fl in actors.flares:
+			if absf(float(fl["x"]) - GameState.player_x) < 4.5:
+				GameState.heat = minf(100.0, GameState.heat + 5.5 * dt)
+				break
+	elif GameState.chapter == 8:
+		var fire_lit := GameState.beacons.size() > 0 and bool(GameState.beacons[0].get("lit", false))
+		var rate := 0.5 if fire_lit else 1.0
+		GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - dt * rate)
+		# Chapter VIII (Stregoicavar) Counter-Play: lit Watch-Fire Beacon repels approaching mountain threats
+		if fire_lit and GameState.shoggoth_stun <= 0.0:
+			var bx := float(GameState.beacons[0].get("x", 22.0))
+			if absf(GameState.shoggoth_x - bx) < 8.5:
+				var rep_dir := 1.0 if GameState.shoggoth_x >= bx else -1.0
+				GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 2.4)
+				GameState.shoggoth_x = clampf(GameState.shoggoth_x + rep_dir * 3.2, 2.5, GameState.world_len - 2.5)
+				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.6, "WATCH-FIRE REPULSION!", Color(1.0, 0.72, 0.34))
+	if GameState.chapter != 0:
+		var dw_dist := absf(dunwich.entity_x - GameState.player_x) if GameState.chapter == 6 else 99.0
+		AudioEngine.tick_expedition_ambience(dt, GameState.chapter, GameState.sanity, innsmouth.tide_level if GameState.chapter == 5 else 0.0, dw_dist, GameState.stregoicavar_midnight_timer)
 	GameState.unseen_cd = maxf(0.0, GameState.unseen_cd - dt)
 	GameState.callout_cd = maxf(0.0, GameState.callout_cd - dt)
 	GameState.land_squash = maxf(0.0, GameState.land_squash - dt)

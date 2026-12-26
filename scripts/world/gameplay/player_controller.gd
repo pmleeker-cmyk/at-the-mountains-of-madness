@@ -45,7 +45,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 
 	var prev_x := GameState.player_x
 	var move_dir := Input.get_axis("move_left", "move_right")
-	var move_z := get_campus_depth_input() if GameState.chapter == 0 else 0.0
+	var move_z := get_campus_depth_input() if GameState.chapter == 0 else get_expedition_depth_input()
 	var was_in_tunnel := _is_inside_low_tunnel(prev_x, GameState.player_y)
 	if GameState.chapter == 0:
 		# In Chapter 0, S / Down walks forward in 3D depth; Shift / Left-Stick click toggles slow browse stroll.
@@ -125,11 +125,12 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 				max_spd = CAMPUS_STROLL_SPEED if GameState.sneaking else CAMPUS_WALK_SPEED
 			if GameState.current_surface == "tar":
 				max_spd *= 0.74
-			var inp_vec := Vector2(move_dir if absf(move_dir) > 0.12 else 0.0, move_z if (campus and absf(move_z) > 0.12) else 0.0)
+			var can_depth := campus or (GameState.player_grounded and GameState.player_y < 0.25 and not was_in_tunnel)
+			var inp_vec := Vector2(move_dir if absf(move_dir) > 0.12 else 0.0, move_z if (can_depth and absf(move_z) > 0.12) else 0.0)
 			if inp_vec.length() > 1.0:
 				inp_vec = inp_vec.normalized()
 			var target_vx := inp_vec.x * max_spd if campus else (signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0)
-			var target_vz := inp_vec.y * max_spd if campus else 0.0
+			var target_vz := inp_vec.y * (max_spd if campus else (max_spd * 0.72)) if can_depth else 0.0
 			var reversing := false
 			if absf(move_dir) > 0.12:
 				var desired_dir := 1 if move_dir > 0.0 else -1
@@ -148,8 +149,8 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 				accel = TURN_ACCEL_GROUND if GameState.player_grounded else TURN_ACCEL_AIR
 			var rate := accel if absf(target_vx) > 0.05 else decel
 			GameState.player_vx = move_toward(GameState.player_vx, target_vx, rate * dt)
-			if campus:
-				var rate_z := accel if absf(target_vz) > 0.05 else decel
+			if can_depth:
+				var rate_z := (accel if campus else 24.0) if absf(target_vz) > 0.05 else (decel if campus else 26.0)
 				GameState.player_vz = move_toward(GameState.player_vz, target_vz, rate_z * dt)
 			else:
 				GameState.player_vz = 0.0
@@ -158,8 +159,10 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		GameState.player_x = clampf(GameState.player_x + (GameState.player_vx + GameState.wind_push_vx) * dt, 1.5, GameState.world_len - 1.5)
 		if GameState.chapter == 0:
 			GameState.player_z = clampf(GameState.player_z + GameState.player_vz * dt, GameState.CAMPUS_Z_MIN, GameState.CAMPUS_Z_MAX)
+		elif GameState.player_grounded and GameState.player_y < 0.25 and not was_in_tunnel:
+			GameState.player_z = clampf(GameState.player_z + GameState.player_vz * dt, GameState.EXPEDITION_Z_MIN, GameState.EXPEDITION_Z_MAX)
 		else:
-			GameState.player_z = 0.0
+			GameState.player_z = move_toward(GameState.player_z, 0.0, 5.5 * dt)
 			GameState.player_vz = 0.0
 
 		# Low crawl/slide arch lintel collision (blocks upright walking; allows crouch/slide underneath)
@@ -307,7 +310,10 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			if absf(GameState.player_x - float(a["x"])) < 1.65:
 				near_alcove = a
 				break
-	GameState.hidden = (not near_alcove.is_empty()) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
+	# 2.5D Depth Cover: stepping into deep background shadow (z <= -0.72) or foreground cover (z >= 0.72)
+	GameState.depth_cover_active = (GameState.chapter != 0 and GameState.player_grounded and GameState.player_y < 0.25 and absf(GameState.player_z) >= 0.72)
+	var deep_lane_stealth := GameState.depth_cover_active and absf(GameState.player_z) >= 0.85
+	GameState.hidden = ((not near_alcove.is_empty()) or deep_lane_stealth) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
 	GameState.hidden_full = GameState.hidden and ((not GameState.lamp_on) or GameState.battery <= 0.0)
 	if GameState.hidden_full or GameState.in_low_tunnel:
 		GameState.echo = maxf(0.0, GameState.echo - 8.5 * dt)
@@ -322,6 +328,20 @@ func get_campus_depth_input() -> float:
 		z_in += 1.0
 	var joy_y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
 	if absf(joy_y) > 0.18:
+		z_in = clampf(z_in + joy_y, -1.0, 1.0)
+	return z_in
+
+
+func get_expedition_depth_input() -> float:
+	# 2.5D expedition depth steering: I / K keys, Shift + W / S (crouch into cover), or Gamepad Left Stick Y
+	var z_in := 0.0
+	var shift_held := Input.is_key_pressed(KEY_SHIFT)
+	if Input.is_key_pressed(KEY_I) or (shift_held and (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))):
+		z_in -= 1.0
+	if Input.is_key_pressed(KEY_K) or (shift_held and (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))):
+		z_in += 1.0
+	var joy_y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
+	if absf(joy_y) > 0.22:
 		z_in = clampf(z_in + joy_y, -1.0, 1.0)
 	return z_in
 

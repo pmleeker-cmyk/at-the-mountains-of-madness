@@ -675,6 +675,14 @@ func _run_all() -> void:
 	_run_phase4_innsmouth_tests(main)
 	_run_phase4b_weird_tales_tests(main)
 	_run_campus_3d_floor_movement_tests(main)
+	_run_phase5_living_campus_tests(main)
+	_run_phase6_innsmouth_expedition_tests(main)
+	_run_phase7_dunwich_expedition_tests(main)
+	_run_phase8_triumvirate_deepening_tests(main)
+	_run_phase9_hud_and_curios_tests(main)
+	_run_phase10_smith_howard_expeditions_tests(main)
+	_run_phase11_12_events_atlas_synergy_tests(main)
+	_run_depth1_setpieces_and_alt_endings_tests(main)
 
 	await _run_expedition_atmosphere_tests(main)
 
@@ -2873,13 +2881,461 @@ func _run_campus_3d_floor_movement_tests(main: MainGame) -> void:
 	GameState.enter_campus_room("library", "study")
 	_assert(is_zero_approx(GameState.player_z) and is_zero_approx(GameState.player_vz), "Entering another campus room resets player_z to the center lane")
 
-	# 4. Expedition chapters lock player_z to 0.0 so 2.5D side-scrolling is unaffected
+	# 4. Expedition chapters clamp player_z cleanly within the 2.5D depth band [EXPEDITION_Z_MIN, EXPEDITION_Z_MAX]
 	main.launch_antarctic_expedition()
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
-	GameState.player_z = 1.2
+	GameState.player_z = 3.2
 	main.player.update_movement(0.05, false, false)
-	_assert(is_zero_approx(GameState.player_z) and is_zero_approx(GameState.player_vz), "Expedition chapters lock player_z and player_vz to 0.0")
+	_assert(is_equal_approx(GameState.player_z, GameState.EXPEDITION_Z_MAX), "Expedition chapters clamp player_z cleanly within 2.5D depth bounds")
+
+
+func _run_phase5_living_campus_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Arkham Advertiser headlines evolve across Oct 12 -> Oct 13 -> Oct 14
+	var h0 := CampusFaculty.get_advertiser_headline(0)
+	var h1 := CampusFaculty.get_advertiser_headline(1)
+	var h2 := CampusFaculty.get_advertiser_headline(2)
+	_assert(String(h0["date"]) == "OCT 12, 1931" and String(h1["headline"]).contains("Devil's Reef") and String(h2["headline"]).contains("Sentinel Hill"), "Arkham Advertiser headlines evolve across October 1931 campus days")
+
+	# 2. Faculty conversations react to Weird Tales Triumvirate & Innsmouth leads
+	GameState.read_weird_tale("lovecraft_dunwich")
+	GameState.read_weird_tale("smith_satampra")
+	GameState.read_weird_tale("howard_black_stone")
+	GameState.campus_clues["innsmouth_catalog_19"] = true
+	var d_arm := GameState.consult_faculty("armitage")
+	var d_wil := GameState.consult_faculty("wilmarth")
+	var d_pab := GameState.consult_faculty("pabodie")
+	_assert(String(d_arm["body"]).contains("Weird Tales") and String(d_wil["body"]).contains("Innsmouth") and String(d_pab["body"]).contains("flare"), "Faculty dialogue with Armitage, Wilmarth, and Pabodie reacts to campus discoveries")
+
+	# 3. Save/resume persists faculty_spoken and departure applies counsel boons
+	var saved_f := GameState.save_run("Faculty Counsel Check")
+	GameState.faculty_spoken.clear()
+	var resumed := main.resume_saved_expedition()
+	_assert(saved_f and resumed and GameState.faculty_spoken.size() == 3, "Save and resume persists consulted faculty colleagues (saved=%s resumed=%s keys=%s)" % [str(saved_f), str(resumed), str(GameState.faculty_spoken.keys())])
+	main.launch_antarctic_expedition()
+	_assert(GameState.chapter == 1 and GameState.insight >= 34.0, "Departing Miskatonic applies faculty consultation boons alongside Triumvirate rewards")
+
+
+func _run_phase6_innsmouth_expedition_tests(main: MainGame) -> void:
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Chapter V builds 4 coastal zones and registers Gilman House Room 204 door
+	_assert(GameState.chapter == 5 and GameState.zones.size() == 4 and String(GameState.zones[0]["label"]).contains("INNSMOUTH") and main.innsmouth.doors.has("gilman_204"), "Chapter V Innsmouth Expedition launches with 4 coastal zones and Gilman House door")
+
+	# 2. Bolting Gilman House Room 204 via hotspot holds pursuers
+	var bolt_h: Dictionary = {}
+	var ext_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("id", "")) == "inns_bolt_204":
+			bolt_h = h
+		elif String(h.get("id", "")) == "inns_reef_extract":
+			ext_h = h
+	main.interactions.interact(bolt_h)
+	_assert(main.innsmouth.is_door_holding("gilman_204"), "Interacting with Gilman House Room 204 hotspot bolts the timber door")
+
+	# 3. Save and resume preserves Chapter V
+	GameState.player_x = GameState.ZONE_LEN + 5.0
+	var saved_c5 := GameState.save_run("Gilman House Check")
+	GameState.chapter = 1
+	var res_c5 := main.resume_saved_expedition()
+	_assert(saved_c5 and res_c5 and GameState.chapter == 5 and GameState.zones.size() == 4, "Save and resume restores Chapter V Innsmouth Expedition cleanly")
+
+	# 4. Reaching Devil's Reef signal lamp triggers ESCAPE FROM DEVIL'S REEF ending
+	main.interactions.interact(ext_h)
+	main.modals.dialog.select_log_choice(0)
+	var arch_endings: Array = GameState.load_archive().get("endings", [])
+	_assert(GameState.ended and arch_endings.has("innsmouth_escape"), "Devil's Reef coastal signal lamp triggers ESCAPE FROM DEVIL'S REEF ending")
+
+
+func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Chapter VI launches with 4 autumn Dunwich zones
+	_assert(GameState.chapter == 6 and GameState.zones.size() == 4 and String(GameState.zones[3]["label"]).contains("SENTINEL HILL"), "Chapter VI Dunwich Expedition launches with 4 autumn Massachusetts zones")
+
+	# 2. Save and resume preserves Chapter VI
+	GameState.player_x = GameState.ZONE_LEN * 3.0 + 4.4
+	var saved_c6 := GameState.save_run("Sentinel Hill Check")
+	GameState.chapter = 1
+	var res_c6 := main.resume_saved_expedition()
+	_assert(saved_c6 and res_c6 and GameState.chapter == 6 and GameState.zones.size() == 4, "Save and resume restores Chapter VI Dunwich Expedition cleanly")
+
+	# 3. Powder of Ibn-Ghazi reveals the invisible horror, enabling 3-stage Sentinel Hill Counter-Incantation
+	var dust_h: Dictionary = {}
+	var altar_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("id", "")) == "dun_dust_trigger":
+			dust_h = h
+		elif String(h.get("id", "")) == "dun_sentinel_altar":
+			altar_h = h
+	GameState.player_x = float(dust_h["x"])
+	main.dunwich.entity_x = GameState.player_x + 2.0
+	main.interactions.interact(dust_h)
+	_assert(main.dunwich.is_entity_visible(), "Powder of Ibn-Ghazi reveals the invisible Dunwich Horror")
+
+	GameState.player_x = float(altar_h["x"])
+	main.interactions.interact(altar_h)
+	main.interactions.interact(altar_h)
+	main.interactions.interact(altar_h)
+	main.modals.dialog.select_log_choice(0)
+	var arch_endings2: Array = GameState.load_archive().get("endings", [])
+	_assert(main.dunwich.banished and GameState.ended and arch_endings2.has("dunwich_banished"), "Three-stage Sentinel Hill Counter-Incantation banishes the horror and records dunwich_banished")
+
+
+func _run_phase8_triumvirate_deepening_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Post and receive Epistolary Circle letters for Lovecraft (Providence), Smith (Auburn), and Howard (Cross Plains)
+	var s_prov := GameState.send_campus_letter("circle_providence")
+	var s_aub := GameState.send_campus_letter("circle_auburn")
+	var s_cp := GameState.send_campus_letter("circle_cross_plains")
+	GameState.advance_campus_time(6) # advance 2 full days so 1-day and 2-day replies arrive
+	var c_prov := GameState.claim_campus_letter("circle_providence")
+	var c_aub := GameState.claim_campus_letter("circle_auburn")
+	var c_cp := GameState.claim_campus_letter("circle_cross_plains")
+	_assert(s_prov and s_aub and s_cp and c_prov and c_aub and c_cp and GameState.has_eibon_frost_ward() and GameState.has_black_stone_resonance(), "Epistolary Circle letters to Providence, Auburn, and Cross Plains unlock Book of Eibon Frost-Ward and Black Stone Resonance")
+
+	# 2. Bibliography formats strictly Lovecraft, Clark Ashton Smith, and Robert E. Howard entries and renders in Journal
+	GameState.read_weird_tale("lovecraft_cthulhu")
+	var bib := WeirdTalesArchive.format_bibliography(GameState.weird_tales_read, GameState.letters_received)
+	main.modals.journal.toggle_journal(true)
+	var case_txt := main.modals.journal.get_caseboard_text()
+	main.modals.journal.toggle_journal(false)
+	_assert(bib.contains("H. P. Lovecraft") and bib.contains("Clark Ashton Smith") and bib.contains("Robert E. Howard") and bib.contains("The Call of Cthulhu") and case_txt.contains("WEIRD TALES BIBLIOGRAPHY"), "Weird Tales Bibliography organizes Lovecraft, Smith, and Howard primary sources inside the Journal")
+
+	# 3. Black Stone Resonance boosts Ice-Pick ice-wall breach damage by +25% (1.0 -> 1.25)
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 18.0
+	GameState.player_y = 0.0
+	GameState.player_dir = 1
+	GameState.has_pickaxe = true
+	GameState.pick_tempered = false
+	var test_wall := {"x": 19.4, "hp": 1.2, "max_hp": 1.2}
+	var w_before := GameState.ice_walls.size()
+	GameState.ice_walls.append(test_wall)
+	GameState.swing_cd = 0.0
+	main.tools._swing_pick()
+	_assert(GameState.ice_walls.size() == w_before, "Robert E. Howard's Black Stone Resonance (+25% breach) shatters a 1.2-HP ice wall in a single untempered pick swing")
+
+	# 4. Book of Eibon Frost-Ward reduces Antarctic cold heat drain by 25%
+	GameState.player_x = 20.0
+	GameState.heat = 100.0
+	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), false, false)
+	var heat_with_ward := GameState.heat
+	GameState.letters_received.erase("circle_auburn")
+	GameState.heat = 100.0
+	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), false, false)
+	var heat_without_ward := GameState.heat
+	_assert(heat_with_ward > heat_without_ward, "Clark Ashton Smith's Book of Eibon Frost-Ward measurably reduces cold heat drain (-25%)")
+
+
+func _run_phase9_hud_and_curios_tests(main: MainGame) -> void:
+	# 1. Chapter V live Spring Tide HUD updates & innsmouth_tiara Curio unlocks on escape
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main._process(0.05)
+	main.hud.refresh()
+	_assert(main.hud._pack_label.text.contains("SPRING TIDE:"), "Chapter V HUD renders live Spring Tide waterline indicator")
+	GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Test")
+	var curios_after_c5: Array = GameState.load_archive().get("curios", [])
+	_assert(curios_after_c5.has("innsmouth_tiara"), "Completing Chapter V unlocks Marsh Gold Tiara Fragment Curio")
+
+	# 2. Chapter VI live Ibn-Ghazi HUD updates & ibn_ghazi_phial Curio unlocks on banishment
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main._process(0.05)
+	main.hud.refresh()
+	_assert(main.hud._pack_label.text.contains("IBN-GHAZI:") and main.hud._pack_label.text.contains("ALTAR 0/3"), "Chapter VI HUD renders live Ibn-Ghazi visibility and Sentinel Hill altar counter")
+	GameState.trigger_ending("dunwich_banished", "BANISHED FROM SENTINEL HILL", "Test")
+	var curios_after_c6: Array = GameState.load_archive().get("curios", [])
+	_assert(curios_after_c6.has("ibn_ghazi_phial"), "Completing Chapter VI unlocks Armitage's Ibn-Ghazi Phial Curio")
+
+	# 3. Equipping innsmouth_tiara dampens echo by 20%; equipping ibn_ghazi_phial grants flares & flashbulbs
+	GameState.equipped_curio = "innsmouth_tiara"
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	var tiara_echo := GameState.echo
+	GameState.equipped_curio = "ibn_ghazi_phial"
+	GameState.thermite_flares = 0
+	GameState.flashbulbs = 1
+	GameState.apply_equipped_curio()
+	_assert(is_equal_approx(tiara_echo, 8.0) and GameState.thermite_flares >= 2 and GameState.flashbulbs >= 4, "Marsh Gold Tiara (-20% echo) and Ibn-Ghazi Phial (+2 Thermite, +4 Flashbulbs) apply cleanly")
+	GameState.equipped_curio = "none"
+
+
+func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
+	# 1. Chapter VII (Clark Ashton Smith: Glacial Threshold of Commoriom) launches, saves/resumes, ends, and unlocks eibon_seal
+	main.launch_hyperborea_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.hud.refresh()
+	_assert(GameState.chapter == 7 and GameState.zones.size() == 3 and main.hud._pack_label.text.contains("COMMORIOM"), "Chapter VII (Clark Ashton Smith) launches with 3 Hyperborean zones and HUD label")
+	var saved_c7 := GameState.save_run("Commoriom Check")
+	GameState.chapter = 1
+	var res_c7 := main.resume_saved_expedition()
+	_assert(saved_c7 and res_c7 and GameState.chapter == 7, "Save and resume restores Chapter VII Hyperborea Expedition")
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "hyperborea_seal":
+			main.interactions.interact(h)
+			main.modals.dialog.select_log_choice(0)
+			break
+	var arch7 := GameState.load_archive()
+	_assert(GameState.ended and (arch7["endings"] as Array).has("hyperborea_threshold") and (arch7["curios"] as Array).has("eibon_seal"), "Sealing Commoriom triggers hyperborea_threshold ending and unlocks Eibon's Hyperborean Seal")
+
+	# 2. Chapter VIII (Robert E. Howard: The Black Stone of Stregoicavar) launches, saves/resumes, ends, and unlocks black_stone_shard
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.hud.refresh()
+	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and main.hud._pack_label.text.contains("STREGOICAVAR"), "Chapter VIII (Robert E. Howard) launches with 3 Stregoicavar zones and HUD label")
+	var saved_c8 := GameState.save_run("Stregoicavar Check")
+	GameState.chapter = 1
+	var res_c8 := main.resume_saved_expedition()
+	_assert(saved_c8 and res_c8 and GameState.chapter == 8, "Save and resume restores Chapter VIII Stregoicavar Expedition")
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "black_stone_altar":
+			main.interactions.interact(h)
+			main.modals.dialog.select_log_choice(0)
+			break
+	var arch8 := GameState.load_archive()
+	_assert(GameState.ended and (arch8["endings"] as Array).has("black_stone_shattered") and (arch8["curios"] as Array).has("black_stone_shard"), "Shattering the Black Stone triggers black_stone_shattered ending and unlocks Shard of the Black Stone")
+
+
+func _run_phase11_12_events_atlas_synergy_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Phase 11: Advancing time triggers Oct 13 Dean's Cable and Oct 14 Orne Lamp Flicker events
+	GameState.advance_campus_time(4) # Oct 13 Afternoon
+	var has_ev1 := GameState.has_campus_clue("event_dean_cable")
+	GameState.advance_campus_time(4) # Oct 14 Evening
+	var has_ev2 := GameState.has_campus_clue("event_orne_flicker")
+	_assert(has_ev1 and has_ev2, "Advancing October 1931 campus days triggers Dean's Cable (Oct 13) and Orne Lamp Flicker (Oct 14)")
+
+	# 2. Phase 12: Dual-Curio Synergy applies named Weird Tales Triumvirate Synergy (Eibon Seal + Black Stone Shard)
+	var syn := MiskatonicCurios.get_synergy("eibon_seal", "black_stone_shard")
+	GameState.equipped_curio = "eibon_seal"
+	GameState.secondary_curio = "black_stone_shard"
+	GameState.insight = 0.0
+	GameState.thermite_flares = 0
+	GameState.charges = 0
+	GameState.apply_equipped_curio()
+	_assert(String(syn.get("id", "")) == "triumvirate_relics" and GameState.insight >= 20.0 and GameState.thermite_flares >= 1 and GameState.charges >= 1 and GameState.has_eibon_frost_ward() and GameState.has_black_stone_resonance(), "Dual-Curio Synergy (Eibon Seal + Black Stone Shard) applies both relics plus Triumvirate Synergy bonus")
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "none"
+
+	# 3. Phase 12: Miskatonic Expedition Atlas tracks all 8 campaigns inside the Journal Caseboard
+	var atlas_txt := MiskatonicCurios.format_expedition_atlas(GameState.load_archive())
+	main.modals.journal.toggle_journal(true)
+	var case_txt := main.modals.journal.get_caseboard_text()
+	main.modals.journal.toggle_journal(false)
+	_assert(atlas_txt.contains("MISKATONIC EXPEDITION ATLAS") and atlas_txt.contains("Ch. VII") and atlas_txt.contains("Ch. VIII") and case_txt.contains("MISKATONIC EXPEDITION ATLAS"), "Miskatonic Expedition Atlas tracks all 8 campaigns and renders inside the Journal Caseboard")
+
+
+func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
+	# 1. Innsmouth: Old Zadok Allen flask trade + live Gilman House door battering + Esoteric Bargain alternate ending
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.flasks = 2
+	GameState.thermite_flares = 0
+	var zadok_h: Dictionary = {}
+	var ext_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "innsmouth_zadok":
+			zadok_h = h
+		elif String(h.get("kind", "")) == "innsmouth_extract":
+			ext_h = h
+	main.interactions.interact(zadok_h)
+	main.modals.dialog.select_log_choice(0) # share flask
+	_assert(GameState.flasks == 1 and GameState.thermite_flares >= 1 and GameState.crates_looted.has("zadok_flask"), "Sharing a flask with Old Zadok Allen on Marsh Wharf grants Insight and a Thermite Flare")
+	main.innsmouth.bolt_door("gilman_204")
+	main._process(0.1)
+	_assert(GameState.innsmouth_hud_status.contains("DOOR "), "Bolted Gilman House door ticks live pursuer countdown on the Innsmouth HUD")
+	main.interactions.interact(ext_h)
+	main.modals.dialog.select_log_choice(1) # Esoteric Bargain
+	_assert(GameState.ended and (GameState.load_archive()["endings"] as Array).has("innsmouth_bargain"), "Choosing choice 1 at Devil's Reef triggers THE ESOTERIC BARGAIN alternate ending")
+
+	# 2. Stregoicavar: Midnight timer slows to 0.5x when Watch-Fire Beacon is lit + Vision of Stregoicavar alternate ending
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.stregoicavar_midnight_timer = 80.0
+	main._process(0.5)
+	var drop_unlit := 80.0 - GameState.stregoicavar_midnight_timer
+	GameState.beacons[0]["lit"] = true
+	var t_before := GameState.stregoicavar_midnight_timer
+	main._process(0.5)
+	var drop_lit := t_before - GameState.stregoicavar_midnight_timer
+	_assert(drop_lit < drop_unlit * 0.75, "Lighting the Stregoicavar Watch-Fire Beacon halves the Midnight Bell countdown rate")
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "black_stone_altar":
+			main.interactions.interact(h)
+			main.modals.dialog.select_log_choice(1)
+			break
+	_assert(GameState.ended and (GameState.load_archive()["endings"] as Array).has("black_stone_vision"), "Choosing choice 1 at the Black Stone triggers VISION OF STREGOICAVAR alternate ending")
+
+	# 3. Depth Track 2: Environmental storytelling & elevated catwalk lore across Chapters V-VIII
+	var upper_counts := []
+	for launch_fn in [main.launch_innsmouth_expedition, main.launch_dunwich_expedition, main.launch_hyperborea_expedition, main.launch_stregoicavar_expedition]:
+		launch_fn.call()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		var cnt := 0
+		for h in GameState.hotspots:
+			if float(h.get("y", 0.0)) >= 2.0 and String(h.get("kind", "")) in ["elder_tablet", "upper_flare", "upper_charge"]:
+				cnt += 1
+		upper_counts.append(cnt)
+	_assert(upper_counts == [3, 3, 3, 3], "Chapters V-VIII each feature 3 elevated catwalk lore artifacts & supply caches (got %s)" % str(upper_counts))
+
+	# 4. Depth Track 3: Dual-Slot Curio Vitrine UI & Multi-Room Campus Deductions
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.unlock_curio("eibon_seal")
+	GameState.unlock_curio("black_stone_shard")
+	main.interactions._on_equip_museum_curio("eibon_seal")
+	main.interactions._on_equip_secondary_curio("black_stone_shard")
+	_assert(GameState.equipped_curio == "eibon_seal" and GameState.secondary_curio == "black_stone_shard", "Study Curio Vitrine equips Primary + Secondary Curios cleanly")
+	GameState.campus_clues["telegram_read"] = true
+	GameState.campus_preps["armitage_folio"] = true
+	GameState.campus_clues["innsmouth_catalog_19"] = true
+	GameState.campus_clues["innsmouth_reef_clipping"] = true
+	var deds := GameState.get_campus_deductions()
+	_assert(deds.size() >= 2, "Cross-room campus clues synthesize into Multi-Room Campus Deductions")
+
+	# 5. Depth Track 4: Post-Expedition Faculty Debriefs & Earned Scholarly Traits
+	var arm_debrief := GameState.consult_faculty("armitage")
+	var wil_debrief := GameState.consult_faculty("wilmarth")
+	var pab_debrief := GameState.consult_faculty("pabodie")
+	_assert(String(arm_debrief["body"]).contains("Sentinel Hill") and String(wil_debrief["body"]).contains("Devil's Reef") and String(pab_debrief["body"]).contains("monolith"), "Armitage, Wilmarth, and Pabodie deliver post-expedition debriefs referencing archived clears")
+	GameState.stealth_evades = 4
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "none"
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	var traits := GameState.get_earned_traits()
+	_assert(is_equal_approx(GameState.echo, 9.0) and traits.size() >= 2, "Earned Scholarly Traits (Quiet Step -10% echo, Triumvirate Scholar) activate cleanly")
+
+	# 6. Option A: 2.5D Expedition Depth Movement & Foreground/Background Stealth Cover
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_y = 0.0
+	GameState.player_grounded = true
+	GameState.player_z = -1.1
+	GameState.lamp_on = false
+	Input.action_press("sneak")
+	main.player.update_movement(0.05, false, false)
+	Input.action_release("sneak")
+	var hid_depth := GameState.depth_cover_active and GameState.hidden and GameState.hidden_full
+	GameState.stealth_evades = 0
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	var dampened_echo := GameState.echo
+	var saved_z := GameState.save_run("Depth Cover Check")
+	GameState.player_z = 0.0
+	var resumed_z := main.resume_saved_expedition()
+	_assert(hid_depth and is_equal_approx(dampened_echo, 6.5) and saved_z and resumed_z and GameState.player_z < -0.9, "2.5D expedition depth lane enables foreground/background stealth cover (-35% echo) and persists Z across save/resume")
+	GameState.player_y = 2.35
+	GameState.player_grounded = true
+	main.player.update_movement(0.25, false, false)
+	_assert(absf(GameState.player_z) < 0.1, "Elevated catwalks automatically recenter Dyer to Z=0.0 for crisp platforming")
+
+	# 7. Item 2: Visual Red-String Investigation Corkboard inside Journal Caseboard
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.campus_clues["innsmouth_lead"] = true
+	GameState.campus_clues["dunwich_lead"] = true
+	main.modals.journal.toggle_journal(true)
+	var cmap: Dictionary = main.modals.journal.get_caseboard_map_summary()
+	main.modals.journal.toggle_journal(false)
+	_assert(int(cmap.get("node_count", 0)) == 6 and int(cmap.get("string_count", 0)) >= 3, "Visual Red-String Investigation Corkboard renders 6 expedition pins with dynamic red-string links (got %s)" % str(cmap))
+
+	# 8. Item 3: Dynamic Expedition Ambient Audio (Heartbeat, Innsmouth Surf, Dunwich Whippoorwill Silence, Stregoicavar Bell)
+	var prev_muted := GameState.muted
+	GameState.muted = false
+	var hb_cue := AudioEngine.tick_expedition_ambience(2.0, 5, 22.0, 1.8, 99.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var surf_cue := AudioEngine.tick_expedition_ambience(0.2, 5, 80.0, 1.9, 99.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var whip_far := AudioEngine.tick_expedition_ambience(0.2, 6, 80.0, 0.0, 30.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var whip_near := AudioEngine.tick_expedition_ambience(0.2, 6, 80.0, 0.0, 6.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var bell_cue := AudioEngine.tick_expedition_ambience(0.2, 8, 80.0, 0.0, 99.0, 20.0)
+	GameState.muted = prev_muted
+	_assert(hb_cue == "heartbeat_pulse" and surf_cue == "surf_swell" and whip_far == "whippoorwill" and whip_near == "" and bell_cue == "stregoicavar_bell", "Dynamic expedition ambience fires heartbeat, Innsmouth surf, Dunwich whippoorwill silence, and Stregoicavar bell")
+
+	# 9. Item 4: Chapter-Specific Enemy Tells & Counter-Play
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.flashbulbs = 2
+	GameState.camera_cd = 0.0
+	GameState.player_x = 20.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = 25.0
+	GameState.shoggoth_stun = 0.0
+	main.tools.trigger_camera_flash()
+	_assert(GameState.shoggoth_stun >= 7.0, "Innsmouth [Ch. V]: Magnesium flash blinds photophobic Deep Ones with +4.0s bonus recoil stun (got %.1fs)" % GameState.shoggoth_stun)
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.dunwich.entity_x = 18.0
+	main.dunwich._footstep_timer = 0.05
+	var dw_step := main.dunwich.step(0.1, 10.0)
+	_assert(bool(dw_step.get("footstep_ripple", false)), "Dunwich [Ch. VI]: Unseen Horror emits visible footstep mud/dust ripple tells when stalking within 18m")
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.beacons[0]["lit"] = true
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_x = float(GameState.beacons[0]["x"]) + 2.0
+	main._process(0.1)
+	_assert(GameState.shoggoth_stun >= 2.0, "Stregoicavar [Ch. VIII]: Lit Watch-Fire Beacon repels approaching mountain threats")
+
+	# 10. Item 5: 1931 Professor Wardrobe & Grand Archival Epilogue
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.interactions._on_equip_outfit("carpathian_cloak")
+	GameState.depth_cover_active = false
+	GameState.stealth_evades = 0
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "none"
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	_assert(GameState.equipped_outfit == "carpathian_cloak" and is_equal_approx(GameState.echo, 9.0), "1931 Wardrobe equips Carpathian Mountaineer Cloak (-10% movement echo)")
+	var ep_unlocked := GameState.is_grand_epilogue_unlocked()
+	main.interactions._on_trigger_grand_epilogue()
+	var arch_ep := GameState.load_archive()
+	_assert(ep_unlocked and GameState.ended and (arch_ep["endings"] as Array).has("dean_of_northwing"), "Grand Archival Epilogue unlocks after clearing the Weird Tales Triumvirate and archives dean_of_northwing")
+	GameState.equipped_outfit = "auto"
+
+
+
+
+
+
+
+
 
 
 
