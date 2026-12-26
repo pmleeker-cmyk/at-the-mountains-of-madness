@@ -1837,6 +1837,7 @@ func _run_regressions(main: MainGame) -> void:
 	# R23. Three-room campus hub: Study <-> Orne Library <-> Faculty Lounge
 	_assert(GameState.campus_room == "study" and GameState.CAMPUS_ROOMS.size() == 3 and GameState.CAMPUS_ROOM_ORDER == ["lounge", "library", "study"], "Chapter 0 begins in the Study, one of three joined campus rooms")
 	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase"])
+	_check_wall_art(main, "study", {"MapAntarctica": 1, "PlateStrata": 2, "PinnedAdvertiser": 1, "PinnedTelegram": 1, "PinnedPhoto": 1, "PinnedArkhamMap": 1, "WaxSeal": 1})
 	var obj_first := GameState.current_objective()
 	_assert(String(obj_first["text"]).contains("telegram") and absf(float(obj_first["x"]) - 16.0) < 0.01, "First campus goal points at Lake's telegram in the Study")
 	main.interactions.interact(_campus_hotspot("lead_antarctica"))
@@ -1882,6 +1883,7 @@ func _run_regressions(main: MainGame) -> void:
 	main._process(0.05)
 	_assert(GameState.campus_room == "lounge" and String(GameState.zones[0]["type"]) == "miskatonic_lounge" and is_equal_approx(GameState.player_x, 22.1), "Library door leads into the Faculty Lounge")
 	_check_campus_room(main, "lounge", ["chesterfield", "chess_table", "hearth", "sideboard", "gramophone", "portrait_frame", "coffee_table", "door"])
+	_check_wall_art(main, "lounge", {"MapAntarctica": 1, "PortraitCanvas": 3})
 	main.interactions.interact(_campus_hotspot("campus_dispatches"))
 	var dispatch_choices := main.modals.dialog.has_choices()
 	for _dc in range(3):
@@ -2415,6 +2417,52 @@ func _tagged(node: Node, part: String) -> Array:
 		if String(n.get_meta("campus_part", "")).begins_with(part):
 			out.append(n)
 	return out
+
+
+## How many clearly different tones a picture holds, sampled on a coarse grid. A blank or
+## single-wash sheet scores 1 or 2; a drawn map, page or portrait scores many.
+func _picture_tones(tex: Texture2D) -> int:
+	var img: Image = tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var seen: Dictionary = {}
+	for gy in range(24):
+		for gx in range(24):
+			var c: Color = img.get_pixel(int((float(gx) + 0.5) / 24.0 * float(img.get_width())), int((float(gy) + 0.5) / 24.0 * float(img.get_height())))
+			seen[Vector4i(int(c.r * 10.0), int(c.g * 10.0), int(c.b * 10.0), int(c.a * 10.0))] = true
+	return seen.size()
+
+
+## The pictures on a campus room's walls: each named piece is there the stated number of times,
+## is a quad whose picture was drawn to its own shape (1:1, never stretched or cropped), really
+## has something drawn on it, and hangs on the back wall clear of the walking lane.
+func _check_wall_art(main: MainGame, room: String, expected: Dictionary) -> void:
+	var node := _campus_room_node(main, room)
+	for part: String in expected:
+		var found: Array = _tagged(node, part)
+		var count: int = expected[part]
+		_assert(found.size() == count, "%s wall art: %d x %s (found %d)" % [room, count, part, found.size()])
+		for n: Node in found:
+			var mi := n as MeshInstance3D
+			var quad: QuadMesh = mi.mesh as QuadMesh if mi else null
+			var mat: StandardMaterial3D = null
+			if mi:
+				mat = (mi.material_override if mi.material_override else mi.get_active_material(0)) as StandardMaterial3D
+			var tex: Texture2D = mat.albedo_texture if mat else null
+			_assert(quad != null and tex != null, "%s %s is a textured QuadMesh" % [room, part])
+			if quad == null or tex == null:
+				continue
+			var quad_aspect: float = quad.size.x / quad.size.y
+			var tex_aspect: float = float(tex.get_width()) / float(tex.get_height())
+			_assert(absf(quad_aspect - tex_aspect) / quad_aspect < 0.03 and mat.uv1_scale.is_equal_approx(Vector3.ONE) and mat.uv1_offset.is_equal_approx(Vector3.ZERO), "%s %s maps 1:1 onto its quad (quad %.3f, picture %.3f)" % [room, part, quad_aspect, tex_aspect])
+			_assert(_picture_tones(tex) >= 5, "%s %s has a real drawing on it (%d tones)" % [room, part, _picture_tones(tex)])
+			_assert(mi.global_position.z <= -1.2 and mi.global_position.y - quad.size.y * 0.5 > 1.5, "%s %s hangs on the back wall, above the furniture and clear of the walking lane" % [room, part])
+	if room == "lounge":
+		var canvases: Array = _tagged(node, "PortraitCanvas")
+		if canvases.size() == 3:
+			var first: Texture2D = ((canvases[0] as MeshInstance3D).get_active_material(0) as StandardMaterial3D).albedo_texture
+			var second: Texture2D = ((canvases[1] as MeshInstance3D).get_active_material(0) as StandardMaterial3D).albedo_texture
+			_assert(first != second and first.get_image().get_data() != second.get_image().get_data(), "lounge portraits show different sitters")
 
 
 func _merged_aabb(node: Node3D) -> AABB:
