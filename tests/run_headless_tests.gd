@@ -3670,6 +3670,17 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.player._trigger_dash()
 	_assert(GameState.dash_timer == 0.0 and MainGame.chapter_checkpoint_label(5).contains("Innsmouth") and MainGame.chapter_checkpoint_label(8).contains("Stregoicavar"), "Chapter 0 blocks combat dashing and checkpoint labels accurately name Chapters 0-8")
 
+	# 16. Audit Batch 2: Regional Scoping (no Antarctic Shoggoth, icicles, or polar frostbite in Innsmouth/Dunwich)
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.heat = 100.0
+	GameState.equipped_curio = "none"
+	GameState.equipped_outfit = "auto"
+	main._process(0.5)
+	main._process(0.5)
+	_assert(not main.actors.shoggoth_root.visible and GameState.heat > 99.5, "Dunwich [Ch. VI] hides Antarctic Shoggoth and uses temperate autumn chill instead of polar frostbite (heat=%.2f)" % GameState.heat)
+
 
 
 
