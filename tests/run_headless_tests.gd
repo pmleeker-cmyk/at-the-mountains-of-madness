@@ -676,6 +676,8 @@ func _run_all() -> void:
 	_run_phase4b_weird_tales_tests(main)
 	_run_campus_3d_floor_movement_tests(main)
 
+	await _run_expedition_atmosphere_tests(main)
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
 	main.queue_free()
@@ -2884,3 +2886,136 @@ func _run_campus_3d_floor_movement_tests(main: MainGame) -> void:
 
 
 
+
+
+func _shadow_alpha(mi: MeshInstance3D) -> float:
+	return ((mi.mesh as PlaneMesh).material as StandardMaterial3D).albedo_color.a
+
+
+func _run_expedition_atmosphere_tests(main: MainGame) -> void:
+	var wb: WorldBuilder3D = main.world_builder
+
+	# 1. The campus stays calm: none of the expedition mist, snow or danger lane in Chapter 0
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	await get_tree().process_frame
+	_assert(GameState.chapter == 0 and wb.expedition_air == null, "Chapter 0 builds no expedition mist, snow, shafts or lunge lane")
+
+	# 2. Chapter I, out on the ice
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.shoggoth_stun = 99.0
+	GameState.player_x = 8.0
+	GameState.player_y = 0.0
+	for _i in range(4):
+		await get_tree().process_frame
+	var air: ExpeditionAtmosphere = wb.expedition_air
+	_assert(air != null and is_instance_valid(air) and air.is_inside_tree(), "Chapter I builds the expedition atmosphere")
+	if air == null:
+		return
+	_assert(air._time > 0.0, "The game's own frame loop advances the expedition atmosphere")
+	wb.advance_expedition_air(0.016, false, main.actors, main.mythos)
+	_assert(air.mist_layers.size() == 3 and air.palette_key == "glacier", "Three depths of mist drift over the glacier")
+	var behind := (air.mist_layers[0]["node"] as MeshInstance3D).position.z
+	var front := (air.mist_layers[2]["node"] as MeshInstance3D).position.z
+	_assert(behind < -1.2 and front > 0.5, "Mist sits behind the scenery and in front of the Professor, never in the walking lane")
+	_assert(air.near_flakes.emitting and not air.motes.emitting, "Snow blows across the open ice; dust motes are kept for indoors")
+	var outdoor_shafts := 0
+	var indoor_shafts := 0
+	for sh in air.shafts:
+		var sx: float = (sh["node"] as MeshInstance3D).position.x
+		var is_in := false
+		for z in GameState.zones:
+			if sx >= float(z["x0"]) - 2.0 and sx < float(z["x1"]) + 2.0 and bool(z.get("indoor", false)):
+				is_in = true
+		if is_in:
+			indoor_shafts += 1
+		else:
+			outdoor_shafts += 1
+	_assert(indoor_shafts > 0 and outdoor_shafts == 0, "Light shafts fall only inside the ruins, not out of the open sky (%d in, %d out)" % [indoor_shafts, outdoor_shafts])
+
+	# 3. The ink-outline pass blots anything small and bright: flakes and motes must stay large and faint
+	var flake_q := air.near_flakes.mesh as QuadMesh
+	var mote_q := air.motes.mesh as QuadMesh
+	_assert(flake_q.size.x >= 0.25 and (flake_q.material as StandardMaterial3D).albedo_color.a <= 0.3, "Near snowflakes are soft and faint enough not to be inked into blots")
+	_assert(mote_q.size.x >= 0.2 and (mote_q.material as StandardMaterial3D).albedo_color.a <= 0.1, "Dust motes are soft and faint enough not to be inked into blots")
+
+	# 4. Contact shadow under the Professor: on the ground, fading and spreading as he jumps
+	var shadow: MeshInstance3D = air.contact_shadows.get("player")
+	_assert(shadow != null and shadow.visible and absf(shadow.position.x - GameState.player_x) < 0.01 and shadow.position.y < 0.1, "A contact shadow lies on the ground under the Professor")
+	if shadow != null:
+		var grounded_alpha := _shadow_alpha(shadow)
+		var grounded_scale := shadow.scale.x
+		GameState.player_y = 2.0
+		wb.advance_expedition_air(0.016, false, main.actors, main.mythos)
+		_assert(shadow.position.y < 0.1 and _shadow_alpha(shadow) < grounded_alpha * 0.6 and shadow.scale.x > grounded_scale, "The shadow stays on the ground, fainter and wider, while he is in the air")
+		var saved_platforms: Array = GameState.platforms.duplicate()
+		GameState.platforms.append({"x0": GameState.player_x - 2.0, "x1": GameState.player_x + 2.0, "y": 1.6})
+		GameState.player_y = 1.6
+		wb.advance_expedition_air(0.016, false, main.actors, main.mythos)
+		_assert(absf(shadow.position.y - 1.635) < 0.01 and absf(_shadow_alpha(shadow) - grounded_alpha) < 0.01, "Standing on a catwalk puts the shadow on the catwalk, at full strength")
+		GameState.player_y = 0.0
+		wb.advance_expedition_air(0.016, false, main.actors, main.mythos)
+		_assert(shadow.position.y < 0.1, "Walking under a catwalk keeps the shadow on the floor, not on the deck overhead")
+		GameState.platforms = saved_platforms
+
+	# 5. Creatures get shadows too, and lose them when they are gone
+	var creature_shadows := 0
+	for k in air.contact_shadows.keys():
+		if String(k).begins_with("mythos") and (air.contact_shadows[k] as MeshInstance3D).visible:
+			creature_shadows += 1
+	_assert(creature_shadows == main.mythos.creatures.size() and creature_shadows > 0, "Every Mythos creature in the chapter casts a contact shadow (%d)" % creature_shadows)
+	air.advance(0.016, false, GameState.player_x, [])
+	var stale := 0
+	for k in air.contact_shadows.keys():
+		if String(k) != "player" and (air.contact_shadows[k] as MeshInstance3D).visible:
+			stale += 1
+	_assert(stale == 0, "A shadow is hidden once its creature is no longer there")
+
+	# 6. The lunge lane: only while the Shoggoth coils, and only between it and the Professor
+	GameState.shoggoth_windup = 0.0
+	wb.advance_expedition_air(0.016, true, main.actors, main.mythos)
+	_assert(not air.lunge_lane.visible, "No lunge lane while the Shoggoth is not coiling")
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_x = GameState.player_x + 5.0
+	GameState.shoggoth_windup = 0.5
+	wb.advance_expedition_air(0.016, true, main.actors, main.mythos)
+	var lane_left := air.lunge_lane.position.x - air.lunge_lane.scale.x * 0.5
+	var lane_right := air.lunge_lane.position.x + air.lunge_lane.scale.x * 0.5
+	_assert(air.lunge_lane.visible and absf(lane_right - GameState.shoggoth_x) < 0.01 and lane_left < GameState.player_x and _shadow_alpha(air.lunge_lane) >= 0.3, "The lunge lane runs from the coiling Shoggoth through the Professor")
+	GameState.shoggoth_x = GameState.player_x - 30.0
+	wb.advance_expedition_air(0.016, true, main.actors, main.mythos)
+	_assert(air.lunge_lane.visible and absf(air.lunge_lane.scale.x - ExpeditionAtmosphere.LUNGE_LANE_REACH) < 0.01 and air.lunge_lane.position.x > GameState.shoggoth_x, "From far off the lane points toward the Professor and stops at the lunge's reach")
+	GameState.shoggoth_stun = 2.0
+	wb.advance_expedition_air(0.016, true, main.actors, main.mythos)
+	_assert(not air.lunge_lane.visible, "A stunned Shoggoth shows no lunge lane")
+	GameState.shoggoth_windup = 0.0
+	GameState.shoggoth_stun = 99.0
+
+	# 7. Each later chapter rebuilds the air in its own colours
+	GameState.enter_subterranean_sea()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(4):
+		await get_tree().process_frame
+	var sea_air: ExpeditionAtmosphere = wb.expedition_air
+	_assert(sea_air != null and sea_air != air and sea_air.palette_key == "sea" and sea_air.shafts.size() > 0 and sea_air.motes.emitting and not sea_air.near_flakes.emitting, "Chapter II rebuilds the air: sea-green mist, light shafts, rising spores and no snow")
+	GameState.enter_violet_rim()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	for _i in range(4):
+		await get_tree().process_frame
+	var rim_air: ExpeditionAtmosphere = wb.expedition_air
+	_assert(rim_air != null and rim_air != sea_air and rim_air.palette_key == "rim" and rim_air.near_flakes.emitting, "Chapter III rebuilds the air: violet mist and snow on the open rim")
+	_assert(ExpeditionAtmosphere.palette_for(0, false) == "" and ExpeditionAtmosphere.palette_for(4, true) == "arkham", "Chapter 0 has no expedition palette; Chapter IV uses the Arkham one")
+
+	# 8. Going home clears it again
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	await get_tree().process_frame
+	_assert(wb.expedition_air == null, "Returning to the campus removes the expedition atmosphere")

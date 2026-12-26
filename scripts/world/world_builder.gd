@@ -42,6 +42,8 @@ var _pylon_lights: Array[OmniLight3D] = []
 var _pylon_orbs: Array[MeshInstance3D] = []
 var _gate_light: OmniLight3D
 var _fx_time: float = 0.0
+## Mist, light shafts, near snow and contact shadows of the expedition chapters (null in Chapter 0).
+var expedition_air: ExpeditionAtmosphere
 
 
 func _ready() -> void:
@@ -213,6 +215,12 @@ func rebuild_world() -> void:
 	_pylon_lights.clear()
 	_pylon_orbs.clear()
 	_gate_light = null
+
+	expedition_air = null
+	if GameState.chapter != 0:
+		expedition_air = ExpeditionAtmosphere.new()
+		_zone_root.add_child(expedition_air)
+		expedition_air.build()
 
 	# Distant 2.5D parallax skylines (Chapter I Elder City towers; Chapter III Range Beyond the Mountains; Chapter IV Arkham gables)
 	if GameState.chapter == 1:
@@ -1289,6 +1297,24 @@ func refresh_prop_visuals() -> void:
 					var pm := psm.material as StandardMaterial3D
 					pm.emission = Color(0.56, 0.92, 1.0) if att else Color(0.76, 0.44, 1.0)
 					pm.emission_energy_multiplier = 4.8 if att else 0.85
+
+
+## Moves the expedition mist, shadows and telegraph lane for this frame.
+func advance_expedition_air(delta: float, indoor: bool, actors: Actors3D, mythos: MythosCreatures) -> void:
+	if expedition_air == null or not is_instance_valid(expedition_air) or GameState.chapter == 0:
+		return
+	var seen: Array = []
+	if actors.shoggoth_root != null and actors.shoggoth_root.visible:
+		seen.append(["shoggoth", GameState.shoggoth_x, 0.0, -0.2, 3.4])
+	for i in range(actors.penguin_nodes.size()):
+		seen.append(["penguin%d" % i, float(actors.penguin_nodes[i]["x"]), 0.0, -0.35, 0.8])
+	if not actors.elder_node.is_empty():
+		seen.append(["elder", float(actors.elder_node["x"]), float(actors.elder_node.get("y", 0.0)), -0.3, 1.5])
+	for i in range(mythos.creatures.size()):
+		var c: Dictionary = mythos.creatures[i]
+		var w: float = {"migo": 1.5, "polyp": 1.3, "nightgaunt": 2.2, "jenkin": 0.7}[String(c["kind"])]
+		seen.append(["mythos%d" % i, float(c["x"]), float(c["y"]), -0.25, w])
+	expedition_air.advance(delta, indoor, actors.camera.position.x, seen)
 
 
 func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:

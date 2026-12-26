@@ -87,6 +87,7 @@ func _run() -> void:
 		["ch2_sea", "exp", 2, 24.0],
 		["ch3_rim", "exp", 3, 22.0],
 		["ch4_blackout", "exp", 4, 22.0],
+		["ch1_lunge", "lunge", 1, 78.0],
 		["ch1_migo", "creature", 1, "migo"],
 		["ch1_polyp", "creature", 1, "polyp"],
 		["ch2_nightgaunt", "creature", 2, "nightgaunt"],
@@ -118,6 +119,17 @@ func _run() -> void:
 				GameState.invuln = 99.0
 				cr["timer"] = 0.0
 				await _settle(40 if String(s[3]) != "jenkin" else 24)
+				await _snap(sname)
+				continue
+			"lunge":
+				# the Shoggoth coiled a few metres off, held in its wind-up so the lane shows
+				_expedition(int(s[2]), float(s[3]))
+				for _i in range(60):
+					GameState.shoggoth_stun = 0.0
+					GameState.shoggoth_x = GameState.player_x + 5.0
+					GameState.shoggoth_windup = 0.5
+					GameState.invuln = 99.0
+					await get_tree().process_frame
 				await _snap(sname)
 				continue
 			"caseboard":
