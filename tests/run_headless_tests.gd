@@ -676,6 +676,8 @@ func _run_all() -> void:
 	_run_phase4b_weird_tales_tests(main)
 	_run_campus_3d_floor_movement_tests(main)
 
+	_run_professor_realism_tests(main)
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
 	main.queue_free()
@@ -2883,4 +2885,156 @@ func _run_campus_3d_floor_movement_tests(main: MainGame) -> void:
 
 
 
+## Lowest and highest point (in the rig's own space) of every surface of a mesh node that uses the named material.
+## forward_of keeps only the points further forward (+x) than that, which separates the jaw from the neck.
+func _material_span(rig: Node3D, joint: String, material_name: String, forward_of: float = -INF) -> Vector2:
+	var lo := INF
+	var hi := -INF
+	var holder := rig.find_child(joint, true, false) as Node3D
+	if holder == null:
+		return Vector2(lo, hi)
+	for child in holder.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var to_rig: Transform3D = rig.global_transform.affine_inverse() * mi.global_transform
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(si)
+			if mat == null or mat.resource_name != material_name:
+				continue
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var at: Vector3 = to_rig * v
+				if at.x <= forward_of:
+					continue
+				var y: float = at.y
+				lo = minf(lo, y)
+				hi = maxf(hi, y)
+	return Vector2(lo, hi)
+
+
+func _run_professor_realism_tests(main: MainGame) -> void:
+	var actors: Actors3D = main.actors
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_vx = 0.0
+	# reset every joint to its rest pose so the measurements below are of the model, not a pose
+	for j in actors._professor_joints.values():
+		(j as Node3D).rotation = Vector3.ZERO
+	var rig: Node3D = actors.dyer_professor_rig
+
+	# 1. Proportions: a man of about 1.78 m whose head is about an eighth of his height, on a short neck
+	var hair := _material_span(rig, "Rig_Head", "ProfHair")
+	var shirt := _material_span(rig, "Rig_Torso", "ProfShirt")
+	var height := hair.y
+	_assert(height > 1.74 and height < 1.84, "The Professor stands about 1.78 m tall (%.2f m)" % height)
+	var lip := _material_span(rig, "Rig_Head", "ProfLip")
+	var eyes := _material_span(rig, "Rig_Head", "ProfEyeWhite")
+	var eye_y := (eyes.x + eyes.y) * 0.5
+	# the chin is the lowest skin that stands forward of the throat
+	var chin_y := _material_span(rig, "Rig_Head", "ProfSkin", 0.075).x
+	var head_len := height - chin_y
+	_assert(height / head_len > 6.8 and height / head_len < 8.6, "His head is in proportion: he is %.1f heads tall" % (height / head_len))
+	_assert(chin_y - shirt.y < 0.06 and chin_y - shirt.y > 0.015 and lip.x - chin_y > 0.025 and lip.x - chin_y < 0.06, "The neck is short: %.0f mm of it shows between collar and chin" % ((chin_y - shirt.y) * 1000.0))
+	_assert(eye_y > chin_y + head_len * 0.42 and eye_y < chin_y + head_len * 0.58, "The eyes sit at the middle of the head")
+
+	# 2. A face: whites, iris and pupil, lips, and spectacles thin and clear enough to see the eyes through
+	var head_mats: Dictionary = {}
+	var lens_mat: BaseMaterial3D = null
+	for child in (rig.find_child("Rig_Head", true, false) as Node3D).get_children():
+		var mi := child as MeshInstance3D
+		if mi == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var m: Material = mi.mesh.surface_get_material(si)
+			head_mats[m.resource_name] = m
+			if m.resource_name == "ProfLens":
+				lens_mat = m as BaseMaterial3D
+	var has_face := true
+	for need in ["ProfSkin", "ProfEyeWhite", "ProfIris", "ProfEye", "ProfLip", "ProfHair", "ProfBrass", "ProfLens"]:
+		if not head_mats.has(need):
+			has_face = false
+	_assert(has_face, "The head has skin, eye whites, irises, pupils, lips, hair and wire spectacles")
+	_assert(lens_mat != null and lens_mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and lens_mat.albedo_color.a < 0.3, "The spectacle lenses are clear glass, so his eyes show through them")
+	var hair_mat := head_mats.get("ProfHair") as BaseMaterial3D
+	_assert(hair_mat != null and hair_mat.albedo_texture != null and hair_mat.normal_enabled and hair_mat.roughness < 0.6, "The hair has a combed strand texture and a soft sheen")
+
+	# 3. Hands with fingers: skin reaches a finger's length below the cuff, and the hand is a real mesh
+	var hand := _material_span(rig, "Rig_ElbowFront", "ProfSkin")
+	_assert(hand.y - hand.x > 0.15 and hand.y - hand.x < 0.21, "Each hand is wrist, palm and fingers, %.0f mm long" % ((hand.y - hand.x) * 1000.0))
+
+	# 4. The shoulders are no wider than a man's
+	var box := AABB()
+	var first := true
+	for mi_node in rig.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi_node as MeshInstance3D
+		var b: AABB = (rig.global_transform.affine_inverse() * m3.global_transform) * m3.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	_assert(box.size.z > 0.42 and box.size.z < 0.52, "Shoulder to shoulder he measures %.0f mm" % (box.size.z * 1000.0))
+
+	# 5. Contact shadow on the campus floor
+	GameState.player_x = 12.4
+	for _i in range(10):
+		actors.sync_visuals(0.05, false)
+	var cs: MeshInstance3D = actors.campus_contact_shadow
+	_assert(cs != null and cs.visible and cs.mesh is PlaneMesh and absf(cs.position.x - GameState.player_x) < 0.01 and cs.position.y > 0.010 and cs.position.y < 0.05 and absf(cs.position.z - actors.dyer_root.position.z) < 0.01, "A soft contact shadow lies under the Professor's shoes, just above the rug")
+	var cs_mat := (cs.mesh as PlaneMesh).material as StandardMaterial3D
+	_assert(cs_mat.albedo_texture != null and cs_mat.uv1_scale == Vector3.ONE and cs_mat.uv1_offset == Vector3.ZERO, "The shadow is one flat quad with its texture mapped 1:1")
+
+	# 6. At ease when standing: near knee loose, weight back, arms not a mirrored pair
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+	var pj: Dictionary = actors._professor_joints
+	var knee_f: float = (pj["Rig_KneeFront"] as Node3D).rotation.z
+	var knee_b: float = (pj["Rig_KneeBack"] as Node3D).rotation.z
+	var elbow_f: float = (pj["Rig_ElbowFront"] as Node3D).rotation.z
+	var elbow_b: float = (pj["Rig_ElbowBack"] as Node3D).rotation.z
+	_assert(knee_f < -0.10 and knee_b > -0.03 and (pj["Rig_HipFront"] as Node3D).rotation.z > 0.04 and elbow_b > elbow_f + 0.1, "Standing still, the Professor is at ease: one knee loose and the arms held differently")
+	var chest_a: float = (pj["Rig_Torso"] as Node3D).scale.x
+	var chest_moves := false
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+		if absf((pj["Rig_Torso"] as Node3D).scale.x - chest_a) > 0.004:
+			chest_moves = true
+	_assert(chest_moves, "He breathes while he stands")
+	GameState.player_vx = 3.0
+	for _i in range(12):
+		GameState.player_vx = 3.0
+		actors.sync_visuals(0.05, true)
+	_assert(absf((pj["Rig_Torso"] as Node3D).rotation.x) < 0.03, "The at-ease lean goes when he walks")
+	GameState.player_vx = 0.0
+
+	# 7. He glances at whatever is near enough to use, and at nothing when nothing is
+	_assert(absf(Actors3D.glance_yaw(3.0, 0.0, 0.0)) < 0.001 and Actors3D.glance_yaw(0.0, -1.4, 0.0) == Actors3D.GLANCE_MAX and Actors3D.glance_yaw(0.0, 1.4, 0.0) == -Actors3D.GLANCE_MAX and absf(Actors3D.glance_yaw(-2.0, 0.0, PI)) < 0.001, "The glance turns toward the thing and stops at what a neck allows")
+	var target: Dictionary = {}
+	for h in GameState.hotspots:
+		if target.is_empty() or absf(float(h["x"]) - 12.4) < absf(float(target["x"]) - 12.4):
+			target = h
+	GameState.player_dir = 1
+	GameState.player_x = float(target["x"]) - 1.6
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+	var head_yaw: float = (pj["Rig_Head"] as Node3D).rotation.y
+	var want := Actors3D.glance_yaw(1.6, Actors3D.GLANCE_PROP_Z - actors.dyer_root.position.z, actors.dyer_mesh.rotation.y)
+	_assert(actors.professor_glance_id == String(target["id"]) and absf(head_yaw - want) < 0.05 and absf(want) > 0.3, "Near the %s his head turns to it (%.2f rad)" % [String(target["id"]), head_yaw])
+	var saved_hotspots: Array = GameState.hotspots.duplicate()
+	GameState.hotspots.clear()
+	for _i in range(60):
+		actors.sync_visuals(0.05, false)
+	_assert(actors.professor_glance_id == "" and absf((pj["Rig_Head"] as Node3D).rotation.y) < 0.14, "With nothing in reach he looks ahead")
+	GameState.hotspots.assign(saved_hotspots)
+
+	# 8. The campus shadow is for the campus only
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	actors.sync_visuals(0.05, false)
+	_assert(not actors.campus_contact_shadow.visible and actors.professor_glance_id == "", "On the expedition the campus shadow and the glance are switched off")
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
 

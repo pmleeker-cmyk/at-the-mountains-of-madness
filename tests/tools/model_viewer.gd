@@ -2,6 +2,7 @@ extends Node3D
 ## Renders turnaround screenshots of one or more .glb models on a neutral stage.
 ##   godot --path . res://tests/tools/model_viewer.tscn -- <out_dir> <model.glb> [more.glb ...]
 ## Options after the models: size=<metres shown vertically, default 2.2>
+## focus=<height in metres the camera centres on, for close-ups: "size=0.5 focus=1.66" is the head>
 
 var sheet_yaw := -28.0
 
@@ -17,11 +18,14 @@ func _run() -> void:
 	var view_h := 2.2
 	var models: Array[String] = []
 	var sheet := false
+	var focus_y := -1.0
 	for a in args.slice(1):
 		if String(a) == "sheet":
 			sheet = true
 		elif String(a).begins_with("yaw="):
 			sheet_yaw = float(String(a).substr(4))
+		elif String(a).begins_with("focus="):
+			focus_y = float(String(a).substr(6))
 		elif String(a).begins_with("size="):
 			view_h = float(String(a).substr(5))
 		else:
@@ -86,7 +90,7 @@ func _run() -> void:
 				(pick as Node3D).visible = false
 			inst.position.x = (float(i) - 1.5) * spacing
 			holder.add_child(inst)
-		cam.position = Vector3(0.0, view_h * 0.46 + 12.0 * tan(deg_to_rad(4.0)), 12.0)
+		cam.position = Vector3(0.0, (focus_y if focus_y >= 0.0 else view_h * 0.46) + 12.0 * tan(deg_to_rad(4.0)), 12.0)
 		cam.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
 		for _i in range(12):
 			await get_tree().process_frame

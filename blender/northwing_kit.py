@@ -152,6 +152,15 @@ def tex_leather(name, dark, light, size=256, seed=31):
     return _save_image(name, _tint(h, dark, light)), _save_image(name + "_n", _normal_from_height(h, 2.2), True)
 
 
+def tex_hair(name, dark, light, size=128, seed=61):
+    """Combed hair: fine strands running one way, with a soft sheen band across them."""
+    strands = np.tile(_fbm(size, seed, 4, 32)[0:1, :], (size, 1))
+    fine = np.tile(np.random.default_rng(seed).random((1, size)), (size, 1))
+    soft = _fbm(size, seed + 5, 2, 4)
+    h = np.clip(strands * 0.55 + fine * 0.25 + soft * 0.20, 0, 1)
+    return _save_image(name, _tint(h, dark, light)), _save_image(name + "_n", _normal_from_height(strands * 0.6 + fine * 0.4, 1.4), True)
+
+
 def tex_stone(name, dark, light, size=256, seed=41):
     """Dressed limestone / granite with soft mottling and pits."""
     mott = _fbm(size, seed, 5, 4)
