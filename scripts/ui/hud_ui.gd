@@ -471,6 +471,9 @@ func refresh() -> void:
 	elif GameState.hidden:
 		_banner_label.text = "KILL HEADLAMP [L] TO HIDE"
 		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+	elif GameState.depth_cover_active:
+		_banner_label.text = "DEPTH COVER (-35% ECHO)"
+		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.84, 0.88))
 	elif GameState.chapter == 0 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "MISKATONIC CAMPUS · ARKHAM, OCTOBER 1931"
 		_banner_label.add_theme_color_override("font_color", COL_BRASS_HI)

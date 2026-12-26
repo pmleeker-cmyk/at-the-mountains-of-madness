@@ -14,7 +14,7 @@ signal blast_detonated(world_x: float)
 
 const VERSION := "4.0.0"
 const ZONE_LEN := 16.0
-const ENDINGS_TOTAL := 6
+const ENDINGS_TOTAL := 15
 const PLATES_TOTAL := 10
 
 const DIFFICULTIES := {
@@ -3173,6 +3173,14 @@ func current_objective() -> Dictionary:
 		if ward_n < beacons.size():
 			return {"text": "Engage the Campus Wards (%d of %d)" % [ward_n, beacons.size()], "x": _objective_x("beacon")}
 		return {"text": "Return to a Campus Ward and seal the Well", "x": _objective_x("beacon")}
+	if chapter == 5:
+		return {"text": "Escape Innsmouth & Signal Devil's Reef", "x": _objective_x("innsmouth_extract")}
+	if chapter == 6:
+		return {"text": "Dust the Horror & Recite 3 Verses on Sentinel Hill", "x": _objective_x("dunwich_altar")}
+	if chapter == 7:
+		return {"text": "Cross Commoriom & Seal Eibon's Threshold", "x": _objective_x("hyperborea_seal")}
+	if chapter == 8:
+		return {"text": "Reach Stregoicavar Summit & Shatter the Black Stone (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
 	var att_n := 0
 	for p in survey_pylons:
 		if bool(p["attuned"]):
