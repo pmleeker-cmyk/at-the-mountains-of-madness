@@ -755,6 +755,7 @@ func _run_all() -> void:
 	_run_professor_realism_tests(main)
 
 	await _run_dyer_parka_tests(main)
+	_run_live_dual_state_and_caption_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -3630,7 +3631,7 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 			if float(h.get("y", 0.0)) >= 2.0 and String(h.get("kind", "")) in ["elder_tablet", "upper_flare", "upper_charge"]:
 				cnt += 1
 		upper_counts.append(cnt)
-	_assert(upper_counts == [3, 3, 3, 3], "Chapters V-VIII each feature 3 elevated catwalk lore artifacts & supply caches (got %s)" % str(upper_counts))
+	_assert(upper_counts == [4, 4, 4, 4], "Chapters V-VIII each feature 4 elevated catwalk & dual-state bridge caches (got %s)" % str(upper_counts))
 
 	# 4. Depth Track 3: Dual-Slot Curio Vitrine UI & Multi-Room Campus Deductions
 	main.start_miskatonic_campus(true)
@@ -4467,3 +4468,52 @@ func _run_expedition_atmosphere_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 	await get_tree().process_frame
 	_assert(wb.expedition_air == null, "Returning to the campus removes the expedition atmosphere")
+
+
+func _run_live_dual_state_and_caption_tests(main: Node) -> void:
+	# 1. Verify all 15 Pickman's Lens ARCHIVAL_PLATE_CAPTIONS are <= 180 chars & 100% diegetic
+	var caps: Dictionary = FieldTools.ARCHIVAL_PLATE_CAPTIONS
+	_assert(caps.size() == 15, "FieldTools.ARCHIVAL_PLATE_CAPTIONS defines all 15 plates (got %d)" % caps.size())
+	var max_len := 0
+	var diegetic_ok := true
+	for k in caps.keys():
+		var s := String(caps[k])
+		max_len = maxi(max_len, s.length())
+		if s.find("Lovecraft") != -1 or s.find("Clark Ashton Smith") != -1 or s.find("Robert E. Howard") != -1:
+			diegetic_ok = false
+	_assert(max_len <= 180 and diegetic_ok, "All 15 archival plate captions are <= 180 chars (max %d) and 100%% diegetic" % max_len)
+
+	# 2. Verify live Dual-State platforms in Chapters V-VIII (collision gating + 3D alpha sync)
+	var specs := [
+		{"enter": "enter_innsmouth_expedition", "id": "plat_inns_shadow_bridge", "mode": "shadow_solid"},
+		{"enter": "enter_dunwich_expedition", "id": "plat_dun_lantern_bridge", "mode": "lantern_solid"},
+		{"enter": "enter_hyperborea_expedition", "id": "plat_hyp_lantern_span", "mode": "lantern_solid"},
+		{"enter": "enter_stregoicavar_expedition", "id": "plat_bs_shadow_span", "mode": "shadow_solid"},
+	]
+	for sp in specs:
+		GameState.call(String(sp["enter"]))
+		GameState.insight = 0.0
+		main.rebuild_all()
+		var target_plat: Dictionary = {}
+		for p in GameState.platforms:
+			if String(p.get("id", "")) == String(sp["id"]):
+				target_plat = p
+				break
+		_assert(not target_plat.is_empty() and String(target_plat.get("phase_mode", "")) == String(sp["mode"]), "Live dual-state platform '%s' (%s) exists" % [sp["id"], sp["mode"]])
+		GameState.battery = 80.0
+		GameState.lamp_on = true
+		main.world_builder.sync_dual_state_platforms(true)
+		var expect_lit := String(sp["mode"]) == "lantern_solid"
+		_assert(main.player.is_platform_solid(target_plat) == expect_lit, "'%s' solidity matches lamp_on=true" % sp["id"])
+		GameState.lamp_on = false
+		main.world_builder.sync_dual_state_platforms(true)
+		_assert(main.player.is_platform_solid(target_plat) == (not expect_lit), "'%s' solidity flips cleanly on lamp_on=false" % sp["id"])
+		# Verify 3D visual alpha updated
+		var alpha_ok := false
+		for pnode in main.world_builder._platform_nodes:
+			if is_instance_valid(pnode) and String(pnode.get_meta("plat_id", "")) == String(sp["id"]) and pnode.has_meta("dual_mat"):
+				var mat := pnode.get_meta("dual_mat") as StandardMaterial3D
+				var want_a := 0.92 if (not expect_lit) else 0.18
+				alpha_ok = mat != null and absf(mat.albedo_color.a - want_a) < 0.05
+		_assert(alpha_ok, "'%s' 3D translucent material alpha syncs with lamp state" % sp["id"])
+
