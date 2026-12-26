@@ -82,48 +82,89 @@ static func get_damask_wall_albedo() -> ImageTexture:
 
 static func get_persian_rug_albedo() -> ImageTexture:
 	return _cached("persian_rug", func() -> Image:
-		var w := 256
+		# Aspect-matched 1024x128 (8:1) antique Persian hallway runner for the 19.4m x 1.86m Study floor
+		var w := 1024
 		var h := 128
 		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-		var c_crimson := Color(0.46, 0.10, 0.11)
-		var c_deep := Color(0.30, 0.06, 0.08)
-		var c_navy := Color(0.09, 0.13, 0.22)
-		var c_gold := Color(0.76, 0.58, 0.25)
-		var c_cream := Color(0.84, 0.76, 0.58)
+		var c_field := Color(0.35, 0.085, 0.095)
+		var c_field_dark := Color(0.26, 0.06, 0.072)
+		var c_navy := Color(0.085, 0.12, 0.20)
+		var c_gold := Color(0.68, 0.52, 0.25)
+		var c_ivory := Color(0.76, 0.69, 0.53)
+		var c_sage := Color(0.16, 0.24, 0.18)
+
+		# 5 evenly spaced runner medallions along the length
+		var med_centers: Array[float] = [148.0, 330.0, 512.0, 694.0, 876.0]
+
 		for y in range(h):
+			var by := mini(y, h - 1 - y)
 			for x in range(w):
 				var bx := mini(x, w - 1 - x)
-				var by := mini(y, h - 1 - y)
-				var edge := mini(bx, by)
-				var col := c_crimson
-				if edge < 4:
-					col = c_cream if (x + y) % 3 == 0 else c_deep
-				elif edge < 12:
+				# Scale X border distance slightly so left/right borders match top/bottom thickness in world space
+				var edge := mini(int(float(bx) * 1.15), by)
+				var col := c_field
+
+				if edge < 3:
 					col = c_navy
-					if (x + y) % 8 < 2 or (x - y + 512) % 8 < 2:
+				elif edge < 6:
+					col = c_ivory if ((x + y) / 2) % 2 == 0 else c_gold
+				elif edge < 15:
+					# Main antique navy border with delicate gold/crimson rosette repeat
+					col = c_navy
+					var rx := (x % 16) - 8
+					var ry := (y % 12) - 6
+					var rd := absf(float(rx)) + absf(float(ry))
+					if rd < 3.0:
 						col = c_gold
-				elif edge < 16:
+					elif absf(rd - 4.5) < 1.1:
+						col = c_field
+					elif absf(float(rx)) == 0 or absf(float(ry)) == 0:
+						col = c_sage
+				elif edge < 18:
 					col = c_gold
 				elif edge < 21:
-					col = c_deep
-					if (x / 4 + y / 4) % 2 == 0:
-						col = c_crimson
+					col = c_field_dark
+				elif edge < 23:
+					col = c_ivory if (x / 3 + y / 3) % 2 == 0 else c_gold
 				else:
-					# Inner field with repeated diamond medallions
-					var cx := absf(float((x % 64) - 32)) / 32.0
-					var cy := absf(float(y - 64)) / 42.0
-					var d := cx + cy
-					if d < 0.26:
+					# Inner crimson field with subtle lattice & 5 stepped-diamond medallions
+					var lat := absf(float((x % 24) - 12)) + absf(float((y % 24) - 12))
+					if absf(lat - 12.0) < 0.8:
+						col = c_field_dark
+					elif lat < 2.2:
+						col = c_gold.lerp(c_field, 0.45)
+
+					# Check distance to nearest medallion center (aspect-corrected in pixels)
+					var best_d := 999.0
+					for mc in med_centers:
+						var dx := absf(float(x) - mc) * 0.72
+						var dy := absf(float(y) - 64.0) * 1.12
+						var d := dx + dy
+						if d < best_d:
+							best_d = d
+					if best_d < 10.0:
+						col = c_ivory
+					elif best_d < 17.0:
 						col = c_gold
-					elif d < 0.42:
+					elif best_d < 27.0:
 						col = c_navy
-					elif d < 0.52:
-						col = c_cream if (x + y) % 2 == 0 else c_gold
-					elif (x % 16 == 0 and y % 16 == 0) or (x % 16 == 8 and y % 16 == 8):
-						col = c_gold
-				# Subtle wool weave
-				var weave := 0.03 if (x + y) % 2 == 0 else -0.02
-				img.set_pixel(x, y, Color(clampf(col.r + weave, 0.0, 1.0), clampf(col.g + weave, 0.0, 1.0), clampf(col.b + weave, 0.0, 1.0), 1.0))
+						if int(best_d) % 4 == 0 and (x + y) % 3 == 0:
+							col = c_gold
+					elif best_d < 31.0:
+						col = c_ivory if (x + y) % 2 == 0 else c_gold
+					elif best_d < 36.0:
+						col = c_field_dark
+
+				# Soft hand-knotted wool pile & subtle vintage wear along center walking lane
+				var pile := (sin(float(x * 17 + y * 31) * 0.7) * 0.5 + 0.5) * 0.035 - 0.017
+				var center_wear := clampf(1.0 - absf(float(y - 64)) / 48.0, 0.0, 1.0) * 0.03
+				col = Color(
+					clampf(col.r + pile + center_wear, 0.0, 1.0),
+					clampf(col.g + pile + center_wear * 0.8, 0.0, 1.0),
+					clampf(col.b + pile + center_wear * 0.6, 0.0, 1.0),
+					1.0
+				)
+				img.set_pixel(x, y, col)
 		return img
 	)
 
