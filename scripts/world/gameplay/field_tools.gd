@@ -315,7 +315,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "EIBON'S SATURNIAN THRESHOLD",
 					"motif": "rim",
 					"insight": 18.0,
-					"caption": "Silver-gelatin exposure of Clark Ashton Smith's ancient ice-arch gleaming beneath Mount Voormithadreth.",
+					"caption": "Silver-gelatin exposure of Eibon's ancient Saturnian ice-arch gleaming beneath Mount Voormithadreth, matching Gaspard du Nord's Norman-French folio.",
 				}
 			"black_stone_altar":
 				return {
@@ -323,7 +323,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "THE BLACK STONE OF STREGOICAVAR",
 					"motif": "mural",
 					"insight": 18.0,
-					"caption": "Octagonal pre-human monolith photographed moments before midnight in the Hungarian mountains (R. E. Howard dossier).",
+					"caption": "Octagonal pre-human monolith photographed moments before midnight in the Hungarian mountains, corroborating Friedrich von Junzt's suppressed dossier.",
 				}
 			"specimen":
 				return {
