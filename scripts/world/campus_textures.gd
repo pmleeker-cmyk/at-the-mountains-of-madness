@@ -390,55 +390,7 @@ static func flame() -> ImageTexture:
 
 ## Painted bust portrait. variant picks the sitter's colouring and background.
 static func portrait(variant: int) -> ImageTexture:
-	return _cached("portrait_%d" % variant, func() -> Image:
-		var w := 96
-		var h := 128
-		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-		var bgs: Array[Color] = [Color(0.16, 0.12, 0.08), Color(0.10, 0.13, 0.12), Color(0.15, 0.09, 0.08), Color(0.11, 0.10, 0.13)]
-		var coats: Array[Color] = [Color(0.06, 0.06, 0.07), Color(0.14, 0.10, 0.07), Color(0.08, 0.09, 0.12), Color(0.10, 0.07, 0.06)]
-		var hairs: Array[Color] = [Color(0.62, 0.60, 0.56), Color(0.20, 0.14, 0.09), Color(0.36, 0.33, 0.30), Color(0.12, 0.10, 0.08)]
-		var bg: Color = bgs[variant % bgs.size()]
-		var coat: Color = coats[variant % coats.size()]
-		var hair: Color = hairs[variant % hairs.size()]
-		var skin := Color(0.66, 0.50, 0.38)
-		var lean := (float(variant % 3) - 1.0) * 0.05
-		for y in range(h):
-			var v := float(y) / float(h)
-			for x in range(w):
-				var u := float(x) / float(w)
-				var glow := clampf(1.0 - Vector2((u - 0.40) * 1.2, (v - 0.36) * 1.0).length() * 1.5, 0.0, 1.0)
-				var c := bg.lerp(bg.lightened(0.22), glow)
-				# shoulders and coat
-				var sh := Vector2((u - 0.5 - lean) / 0.46, (v - 1.02) / 0.42).length()
-				if sh < 1.0:
-					c = coat.lerp(coat.lightened(0.16), clampf((0.5 - u) * 1.4, 0.0, 1.0))
-					# shirt front and tie
-					if absf(u - 0.5 - lean) < (v - 0.66) * 0.34 and v > 0.66:
-						c = Color(0.78, 0.74, 0.66)
-						if absf(u - 0.5 - lean) < 0.022:
-							c = Color(0.28, 0.08, 0.08) if variant % 2 == 0 else Color(0.10, 0.14, 0.22)
-				# neck, head and hair
-				if absf(u - 0.5 - lean) < 0.075 and v > 0.50 and v < 0.70:
-					c = skin.darkened(0.18)
-				var hd := Vector2((u - 0.5 - lean) / 0.155, (v - 0.40) / 0.20).length()
-				if hd < 1.0:
-					c = skin.lerp(skin.darkened(0.42), clampf((u - 0.44 - lean) * 3.2, 0.0, 1.0))
-					if v < 0.30 - absf(u - 0.5 - lean) * 0.25 + (0.04 if variant == 1 else 0.0):
-						c = hair
-					# brow shadow, and a moustache or beard on some sitters
-					if absf(v - 0.385) < 0.012 and absf(u - 0.5 - lean) < 0.10:
-						c = c.darkened(0.4)
-					if variant % 2 == 0 and v > 0.455 and v < 0.48 and absf(u - 0.5 - lean) < 0.06:
-						c = hair.darkened(0.2)
-					if variant == 2 and v > 0.47:
-						c = hair
-				# brush texture and old varnish
-				var brush := (_hash(float(x / 2), float(y / 3)) - 0.5) * 0.05
-				c = Color(c.r + brush + 0.015, c.g + brush + 0.008, c.b + brush - 0.01)
-				var vig := clampf(Vector2(u - 0.5, v - 0.5).length() * 1.25, 0.0, 1.0)
-				img.set_pixel(x, y, c.darkened(vig * vig * 0.55))
-		return img
-	)
+	return WallArt.portrait(variant)
 
 
 ## Sepia terrestrial map for the floor globe (equirectangular).

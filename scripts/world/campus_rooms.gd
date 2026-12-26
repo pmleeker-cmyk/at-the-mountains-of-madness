@@ -353,6 +353,21 @@ static func _portrait(parent: Node3D, x: float, y: float, variant: int) -> void:
 	_quad(parent, Vector2(0.80, 1.10), Vector3(x, y, WALL_Z + 0.092), CampusMaterials.picture("portrait_%d" % variant, CampusTextures.portrait(variant), 0.62)).set_meta("campus_part", "PortraitCanvas")
 
 
+## A framed picture from WallArt, drawn for exactly this size and mapped 1:1 onto its quad.
+static func _hang(parent: Node3D, pos: Vector3, size: Vector2, key: String, tex: Texture2D, frame: Material, part: String) -> void:
+	_box(parent, Vector3(size.x + 0.16, size.y + 0.16, 0.05), Vector3(pos.x, pos.y, pos.z), frame)
+	_quad(parent, size, Vector3(pos.x, pos.y, pos.z + 0.03), CampusMaterials.picture("art_" + key, tex, 0.88, 0.0, Color(0.60, 0.55, 0.46))).set_meta("campus_part", part)
+
+
+## A paper pinned to the cork, a little crooked, with a brass pin through its top edge.
+static func _pinned(parent: Node3D, size: Vector2, pos: Vector3, key: String, tex: Texture2D, tilt_deg: float, part: String) -> void:
+	_quad(parent, size, pos, CampusMaterials.picture("art_" + key, tex, 0.93, 0.0, Color(0.70, 0.66, 0.57)), Vector3(0.0, 0.0, tilt_deg)).set_meta("campus_part", part)
+	var pin := SphereMesh.new()
+	pin.radius = 0.011
+	pin.height = 0.022
+	_add(parent, pin, _mat("Brass"), pos + Vector3(-sin(deg_to_rad(tilt_deg)) * size.y * 0.44, cos(deg_to_rad(tilt_deg)) * size.y * 0.44, 0.008))
+
+
 ## A framed flat picture (map, chart, cork board).
 static func _framed(parent: Node3D, pos: Vector3, size: Vector2, picture: Material, frame: Material) -> void:
 	_box(parent, Vector3(size.x + 0.16, size.y + 0.16, 0.05), Vector3(pos.x, pos.y, pos.z), frame)
@@ -515,6 +530,9 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 
 	# Curio vitrine, longcase clock (swinging pendulum) and the door to the Library
 	prop(root, "vitrine", Vector3(x_vitrine, 0.0, WALL_Z + 0.30), 0.0, Vector2(1.8, 0.8))
+	# Lake's two lithograph plates above it: the strata, and what was found in them
+	_hang(root, Vector3(x_vitrine - 0.40, 3.28, WALL_Z + 0.05), Vector2(0.55, 0.75), "strata_0", WallArt.strata_plate(0, 0.55 / 0.75), _wood("Walnut"), "PlateStrata")
+	_hang(root, Vector3(x_vitrine + 0.40, 3.28, WALL_Z + 0.05), Vector2(0.55, 0.75), "strata_1", WallArt.strata_plate(1, 0.55 / 0.75), _wood("Walnut"), "PlateStrata")
 	var clock := prop(root, "grandfather_clock", Vector3(8.62, 0.0, WALL_Z + 0.22), 0.0, Vector2(0.8, 0.6))
 	var pend := clock.find_child("Rig_Pendulum", true, false) as Node3D
 	if pend:
@@ -530,7 +548,7 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	dl.name = "BankerLampLight"
 	amb.lamp_lights.append({"light": dl, "base": 1.15, "seed": 4.0})
 	_halo(root, amb, lamp_pos + Vector3(0.0, 0.0, 0.22), 0.95, Color(0.40, 0.95, 0.55, 0.22))
-	_framed(root, Vector3(x_desk + 0.55, 3.05, WALL_Z + 0.05), Vector2(1.55, 1.10), CampusMaterials.picture("arkham_map", StudyTextures.get_arkham_map_albedo(), 0.86, 0.0, Color(0.70, 0.64, 0.52)), _wood("Walnut"))
+	_hang(root, Vector3(x_desk + 0.63, 3.05, WALL_Z + 0.05), Vector2(1.00, 0.71), "antarctica", WallArt.antarctica_map(1.55 / 1.10), _wood("Walnut"), "MapAntarctica")
 	_sconce(root, amb, x_desk - 0.42, 3.35)
 	prop(root, "globe", Vector3(x_desk + 1.52, 0.0, -2.45), 20.0, Vector2(0.9, 0.9))
 
@@ -546,10 +564,12 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	# Pinboard with the Gazette, photographs and the camera kit on a low table
 	_framed(root, Vector3(x_pin, 2.45, WALL_Z + 0.05), Vector2(1.60, 1.15), CampusMaterials.picture("cork", StudyTextures.get_cork_albedo(), 0.95), _wood("Walnut"))
 	var pz := WALL_Z + 0.095
-	_quad(root, Vector2(0.44, 0.58), Vector3(x_pin - 0.48, 2.52, pz), CampusMaterials.picture("gazette", CampusTextures.printed_page("gazette", true), 0.92), Vector3(0.0, 0.0, 3.0))
-	_quad(root, Vector2(0.34, 0.44), Vector3(x_pin + 0.06, 2.62, pz), CampusMaterials.picture("letter", CampusTextures.printed_page("letter", false), 0.92), Vector3(0.0, 0.0, -4.0))
-	_quad(root, Vector2(0.30, 0.40), Vector3(x_pin + 0.50, 2.50, pz), CampusMaterials.picture("portrait_3", CampusTextures.portrait(3), 0.7), Vector3(0.0, 0.0, 5.0))
-	_quad(root, Vector2(0.36, 0.26), Vector3(x_pin + 0.10, 2.14, pz), CampusMaterials.picture("arkham_map", StudyTextures.get_arkham_map_albedo(), 0.86, 0.0, Color(0.70, 0.64, 0.52)), Vector3(0.0, 0.0, -2.0))
+	_pinned(root, Vector2(0.44, 0.58), Vector3(x_pin - 0.48, 2.52, pz), "advertiser", WallArt.newspaper(0.44 / 0.58), 3.0, "PinnedAdvertiser")
+	_pinned(root, Vector2(0.44, 0.34), Vector3(x_pin + 0.10, 2.70, pz), "telegram", WallArt.telegram(0.44 / 0.34), -4.0, "PinnedTelegram")
+	_pinned(root, Vector2(0.40, 0.30), Vector3(x_pin + 0.52, 2.30, pz), "photo", WallArt.expedition_photo(0.40 / 0.30), 5.0, "PinnedPhoto")
+	_pinned(root, Vector2(0.46, 0.33), Vector3(x_pin + 0.02, 2.20, pz), "arkham_valley", WallArt.arkham_valley_map(0.46 / 0.33), -2.0, "PinnedArkhamMap")
+	# the telegram came under seal
+	_quad(root, Vector2(0.075, 0.075), Vector3(x_pin + 0.27, 2.585, pz + 0.004), CampusMaterials.overlay("wax_seal", WallArt.wax_seal(), Color.WHITE)).set_meta("campus_part", "WaxSeal")
 	prop(root, "coffee_table", Vector3(x_pin, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.3, 0.7), 1.25)
 	_box(root, Vector3(0.26, 0.20, 0.18), Vector3(x_pin + 0.36, 0.67, WALL_Z + 0.34), _mat("LeatherBrown"), Vector3(0.0, -16.0, 0.0), true)
 	_cyl(root, 0.055, 0.07, Vector3(x_pin + 0.37, 0.67, WALL_Z + 0.46), _mat("Brass"), Vector3(90.0, -16.0, 0.0))
@@ -736,7 +756,7 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 
 	# Mahogany sideboard: the tea and coffee bar, under a framed chart
 	prop(root, "sideboard", Vector3(x_side, 0.0, WALL_Z + 0.34), 0.0, Vector2(2.3, 0.8))
-	_framed(root, Vector3(x_side, 3.05, WALL_Z + 0.05), Vector2(1.75, 1.20), CampusMaterials.picture("arkham_map", StudyTextures.get_arkham_map_albedo(), 0.86, 0.0, Color(0.70, 0.64, 0.52)), _mat("Gilt"))
+	_hang(root, Vector3(x_side, 3.05, WALL_Z + 0.05), Vector2(1.69, 1.20), "antarctica", WallArt.antarctica_map(1.55 / 1.10), _mat("Gilt"), "MapAntarctica")
 	_sconce(root, amb, x_side - 1.35, 3.0)
 	_sconce(root, amb, x_side + 1.35, 3.0)
 
