@@ -23,6 +23,10 @@ func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
 	hud.actors = actors
+	GameState.enter_miskatonic_campus()
+	GameState.chapter_transition_timer = 0.0
+	GameState.player_x = 12.6
+	modals.chapter_card.hide_chapter_card()
 	rebuild_all()
 
 
