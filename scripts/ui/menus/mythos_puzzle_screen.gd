@@ -269,6 +269,19 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 			assay_reagent_tested = false
 			_status_lbl.text = "Run the reagent drop test %s or inspect the specific-gravity balance to identify the non-terrestrial alloy." % ui.focus.hint("[Space]", "[X]")
 
+	if GameState.has_insight_puzzle_clarity():
+		match kind:
+			"zann_pipe":
+				_status_lbl.text += " · [INSIGHT 85+] Reed 1 resonates at notch %d." % (int(zann_target[0]) + 1)
+			"gilman_sextant":
+				_status_lbl.text += " · [INSIGHT 85+] Mirror vernier locks at %+d." % sextant_target_m
+			"yith_scroll":
+				_status_lbl.text += " · [INSIGHT 85+] Strip 1 phase-locks at %d." % (int(yith_target[0]) + 1)
+			"u29_hydrophone":
+				_status_lbl.text += " · [INSIGHT 85+] Carrier echoes near %03d°." % (hydro_target * 30)
+			"geology_assay":
+				_status_lbl.text += " · [INSIGHT 85+] Sample #%d shows non-terrestrial density." % (assay_target + 1)
+
 	_sub_lbl.text = _instructions(kind)
 	_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
 	_rebuild_controls()
