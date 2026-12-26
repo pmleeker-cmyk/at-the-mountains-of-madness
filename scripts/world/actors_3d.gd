@@ -859,7 +859,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	# Prof. Dyer 3D transform: vertical jump/catwalk height, velocity lean, squash-and-stretch, & articulated joints
 	var target_yaw := 0.0 if GameState.player_dir >= 0 else PI
-	var target_z := GameState.player_z if GameState.chapter == 0 else (-1.15 if GameState.hidden else 0.15)
+	var target_z := GameState.player_z if (GameState.chapter == 0 or not GameState.hidden) else (GameState.player_z if absf(GameState.player_z) >= 0.72 else -1.15)
 	dyer_root.position.x = GameState.player_x
 	dyer_root.position.y = GameState.player_y
 	dyer_root.position.z = lerpf(dyer_root.position.z, target_z, clampf(delta * 14.0, 0.0, 1.0))
@@ -867,15 +867,14 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var interacting := _interact_timer > 0.0
 	_interact_timer = maxf(0.0, _interact_timer - delta)
 	var yaw_rate := 18.0
-	if is_professor:
-		# When walking in 3D depth on campus, face the actual 2D walk vector; when idle stand 3/4 toward camera;
-		# when using something, turn in toward the furniture along the back wall.
-		if GameState.chapter == 0 and not interacting and absf(GameState.player_vz) > 0.25:
-			target_yaw = atan2(-GameState.player_vz, GameState.player_vx)
-		else:
-			var facing := 1.0 if GameState.player_dir >= 0 else -1.0
-			var quarter := 0.95 if interacting else (-0.40 if GameState.chapter == 0 else -0.22)
-			target_yaw += quarter * facing
+	if absf(GameState.player_vz) > 0.25 and not interacting:
+		# When stepping across 2.5D depth lanes (Campus or Expedition), face the actual 2D walk vector
+		target_yaw = atan2(-GameState.player_vz, GameState.player_vx if absf(GameState.player_vx) > 0.1 else float(GameState.player_dir) * 0.4)
+		yaw_rate = 10.0 if GameState.chapter == 0 else 15.0
+	elif is_professor:
+		var facing := 1.0 if GameState.player_dir >= 0 else -1.0
+		var quarter := 0.95 if interacting else (-0.40 if GameState.chapter == 0 else -0.22)
+		target_yaw += quarter * facing
 		yaw_rate = 9.0 if GameState.chapter == 0 else 14.0
 	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * yaw_rate, 0.0, 1.0))
 
@@ -1141,6 +1140,8 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	# Articulated tracking crimson eye-clusters & reaching pseudopods orienting toward Dyer
 	var tracking_dyer := (not GameState.hidden_full) and (GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"] or GameState.escape_active or lashing)
+	var shog_target_z := clampf(GameState.player_z * 0.55, -0.9, 0.9) if tracking_dyer else -0.25
+	shoggoth_root.position.z = lerpf(shoggoth_root.position.z, shog_target_z, clampf(delta * (4.5 if tracking_dyer else 1.8), 0.0, 1.0))
 	var dx_dyer := GameState.player_x - GameState.shoggoth_x
 	var dy_dyer := (GameState.player_y + 1.15) - 1.45
 	var target_eye_yaw := 0.0
@@ -1325,8 +1326,8 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			target_cam_z = 11.75
 			target_fov = 41.5
 		else:
-			var campus_depth := GameState.player_z * 0.42 if GameState.chapter == 0 else 0.0
-			target_cam_z = 11.4 + campus_depth + clampf(speed_abs * 0.04, 0.0, 0.32)
+			var depth_cam := GameState.player_z * (0.42 if GameState.chapter == 0 else 0.34)
+			target_cam_z = 11.4 + depth_cam + clampf(speed_abs * 0.04, 0.0, 0.32)
 			target_fov = 38.0 + clampf(speed_abs * 0.22, 0.0, 1.8)
 		target_roll = 0.0 if GameState.chapter == 0 else clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
 
