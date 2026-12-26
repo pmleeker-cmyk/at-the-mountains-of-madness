@@ -84,13 +84,22 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 	if in_ruins:
 		_next_drip -= dt
 		if _next_drip <= 0.0:
-			AudioEngine.play_sfx("drip", -12.0, randf_range(0.85, 1.25))
+			AudioEngine.play_sfx_at("drip", randf_range(-8.0, 8.0), -12.0, randf_range(0.85, 1.25), 60.0)
 			_next_drip = randf_range(2.8, 6.5)
 	else:
 		_next_groan -= dt
 		if _next_groan <= 0.0:
-			AudioEngine.play_sfx("glacier", -12.0)
-			_next_groan = randf_range(8.5, 16.0)
+			# Open ground: the glacier groans or cracks somewhere off to one side, and gusts cross the camp
+			var roll := randf()
+			if GameState.chapter == 4:
+				AudioEngine.play_sfx_at("thunder_far", randf_range(-8.0, 8.0), -12.0, randf_range(0.85, 1.1), 60.0)
+			elif roll < 0.4:
+				AudioEngine.play_sfx_at("glacier", randf_range(-8.0, 8.0), -12.0, 1.0, 60.0)
+			elif roll < 0.7:
+				AudioEngine.play_sfx_at("ice_creak", randf_range(-8.0, 8.0), -13.0, randf_range(0.8, 1.15), 60.0)
+			else:
+				AudioEngine.play_sfx_at("gust_whoosh", randf_range(-6.0, 6.0), -9.0, randf_range(0.85, 1.15), 60.0)
+			_next_groan = randf_range(6.5, 13.0)
 
 	_next_piping -= dt
 	if _next_piping <= 0.0 and (GameState.chapter >= 2 or GameState.player_x > GameState.ZONE_LEN):

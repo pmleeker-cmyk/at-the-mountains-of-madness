@@ -176,6 +176,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 					GameState.shoggoth_windup = 0.65
 					GameState.shoggoth_state = "WINDUP"
 					GameState.shoggoth_flash = 2.5
+					AudioEngine.play_sfx_at("telegraph", GameState.shoggoth_x - GameState.player_x, -5.0)
 					AudioEngine.play_tekeli_li("mimic", 1.0, GameState.shoggoth_x - GameState.player_x)
 					GameState.toast_requested.emit("SHOGGOTH COILING! Dash [SPACE], Flare [F], or Vault to Catwalk!", 2.2)
 			elif GameState.shoggoth_investigate_timer > 0.0 and absf(GameState.shoggoth_x - GameState.shoggoth_investigate_x) > 1.2:
@@ -278,7 +279,7 @@ func _update_creatures(dt: float) -> void:
 				pg["startled"] = 2.6
 				pg["shriek_cd"] = 6.5
 				pg["dir"] = 1 if float(pg["x"]) >= GameState.player_x else -1
-				AudioEngine.play_sfx("penguin")
+				AudioEngine.play_sfx_at("penguin", float(pg["x"]) - GameState.player_x)
 				GameState.emit_echo(float(pg["x"]), 30.0, 9.5)
 				GameState.shoggoth_flash = maxf(GameState.shoggoth_flash, 2.2)
 				GameState.float_text_requested.emit(float(pg["x"]), 2.2, "SHRIEK! +ECHO", Color(0.85, 0.90, 0.94))
@@ -302,7 +303,7 @@ func _update_creatures(dt: float) -> void:
 			desired_y = 1.95
 		var prev_et_y := float(et.get("y", 0.0))
 		if desired_y > 1.0 and prev_et_y < 0.25 and ed < 12.0:
-			AudioEngine.play_sfx("elder_wing", -7.0)
+			AudioEngine.play_sfx_at("elder_wing", float(et["x"]) - GameState.player_x, -7.0)
 		et["target_y"] = desired_y
 		et["y"] = move_toward(prev_et_y, desired_y, 2.35 * dt)
 
@@ -330,7 +331,7 @@ func _update_creatures(dt: float) -> void:
 				et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
 				if float(et["drone_cd"]) <= 0.0:
 					et["drone_cd"] = 3.2
-					AudioEngine.play_sfx("elder")
+					AudioEngine.play_sfx_at("elder", float(et["x"]) - GameState.player_x)
 					GameState.emit_echo(float(et["x"]), 12.0, 7.0)
 					GameState.take_damage(4.0, 12.0, "ELDER DRONE")
 					if GameState.callout_cd <= 0.0:
