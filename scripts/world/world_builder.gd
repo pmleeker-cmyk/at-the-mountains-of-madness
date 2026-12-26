@@ -109,8 +109,8 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 				var mlow := mat.resource_name.to_lower()
 				if "snow" in mlow or "water" in mlow or "floor" in mlow or "ground" in mlow:
 					is_flat_floor = true
-				# Keep emissive reef mist/glow smooth and un-bumped
-				if not mat.emission_enabled:
+				# Keep emissive surfaces and custom albedo_texture materials (Study rug, art, clock, parchment) un-overwritten
+				if not mat.emission_enabled and mat.albedo_texture == null:
 					mat.normal_enabled = true
 					mat.normal_texture = normal_tex
 					mat.normal_scale = 0.14 if is_flat_floor else 0.74

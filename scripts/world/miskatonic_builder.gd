@@ -98,6 +98,29 @@ static func _torus(parent: Node3D, inner_r: float, outer_r: float, pos: Vector3,
 	return mi
 
 
+static func _plane(parent: Node3D, sz: Vector2, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = sz
+	pm.material = mat
+	mi.mesh = pm
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+static func _quad(parent: Node3D, sz: Vector2, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = sz
+	qm.material = mat
+	mi.mesh = qm
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
 static func build_professor_study(_cx: float) -> Node3D:
 	# Handcrafted single-room 1931 Miskatonic History Professor's Study (24.5m wide).
 	# Centered at world_len * 0.5 (12.25) so every nook aligns 1:1 with its interactive prop.
@@ -105,13 +128,15 @@ static func build_professor_study(_cx: float) -> Node3D:
 	root.name = "MiskatonicProfessorStudy"
 	root.position = Vector3(GameState.world_len * 0.5, 0.0, 0.0)
 
-	var m_floor := _make_tex_mat(StudyTextures.get_plank_floor_albedo(), 0.48, 0.05, Vector3(0.45, 0.45, 0.45), true)
+	var m_floor := _make_tex_mat(StudyTextures.get_plank_floor_albedo(), 0.72, 0.04, Vector3(0.45, 0.45, 0.45), true)
+	m_floor.metallic_specular = 0.14
 	m_floor.normal_enabled = true
 	m_floor.normal_texture = _get_wood_normal()
 	m_floor.normal_scale = 0.28
 	var m_wall := _make_tex_mat(StudyTextures.get_damask_wall_albedo(), 0.86, 0.02, Vector3(0.55, 0.55, 0.55), true)
-	var m_rug := _make_tex_mat(StudyTextures.get_persian_rug_albedo(), 0.94, 0.0, Vector3(1.0, 1.0, 1.0), false)
-	var m_fringe := _make_mat(Color(0.80, 0.72, 0.54), 0.95, 0.0)
+	var m_rug := _make_tex_mat(StudyTextures.get_persian_rug_albedo(), 0.96, 0.0, Vector3(1.0, 1.0, 1.0), false)
+	m_rug.metallic_specular = 0.04
+	var m_fringe := _make_mat(Color(0.72, 0.65, 0.48), 0.96, 0.0)
 	var m_wood := _make_mat(Color(0.22, 0.13, 0.075), 0.58, 0.06, Color.BLACK, 0.0, true)
 	var m_walnut := _make_mat(Color(0.145, 0.085, 0.050), 0.52, 0.08, Color.BLACK, 0.0, true)
 	var m_trim := _make_mat(Color(0.38, 0.32, 0.25), 0.78, 0.06)
@@ -132,8 +157,8 @@ static func build_professor_study(_cx: float) -> Node3D:
 	_box(root, Vector3(25.6, 0.30, 5.6), Vector3(0.0, -0.15, -1.3), m_floor)
 	_box(root, Vector3(25.6, 0.42, 5.6), Vector3(0.0, 5.45, -1.6), m_walnut)
 
-	# Ornate woven Persian area rug with tasseled fringes (flat y <= 0.014)
-	_box(root, Vector3(19.4, 0.014, 1.86), Vector3(0.0, 0.007, -0.25), m_rug)
+	# Ornate woven Persian hallway runner with tasseled fringes (PlaneMesh for exact 1:1 UVs, flat y <= 0.014)
+	_plane(root, Vector2(19.4, 1.86), Vector3(0.0, 0.012, -0.25), m_rug)
 	_box(root, Vector3(0.14, 0.010, 1.82), Vector3(-9.77, 0.005, -0.25), m_fringe)
 	_box(root, Vector3(0.14, 0.010, 1.82), Vector3(9.77, 0.005, -0.25), m_fringe)
 
@@ -176,7 +201,7 @@ static func build_professor_study(_cx: float) -> Node3D:
 	# 1. LEFT HEARTH NOOK (local x ~ -8.65, world x = 3.6): Framed antique Arkham/Antarctica map + tufted leather armchair + teacup table
 	_box(root, Vector3(1.94, 1.24, 0.08), Vector3(-8.65, 3.38, -3.15), m_walnut)
 	_box(root, Vector3(1.82, 1.12, 0.09), Vector3(-8.65, 3.38, -3.13), m_brass)
-	_box(root, Vector3(1.66, 0.96, 0.10), Vector3(-8.65, 3.38, -3.11), m_map)
+	_quad(root, Vector2(1.66, 0.96), Vector3(-8.65, 3.38, -3.075), m_map)
 	# Tufted oxblood leather wingback armchair with turned walnut legs & rolled arms
 	_box(root, Vector3(0.92, 0.28, 0.76), Vector3(-6.85, 0.34, -2.55), m_oxblood, Vector3(0.0, 18.0, 0.0))
 	_box(root, Vector3(0.88, 0.92, 0.22), Vector3(-6.96, 0.84, -2.84), m_oxblood, Vector3(0.0, 18.0, 0.0))
@@ -235,7 +260,7 @@ static func build_professor_study(_cx: float) -> Node3D:
 	_torus(root, 0.28, 0.31, Vector3(-0.35, 1.06, -2.45), m_brass, Vector3(0.0, 0.0, 0.0))
 
 	# 4. GRAND GOTHIC BAY WINDOW WITH RAINY ARKHAM TWILIGHT, PLEATED VELVET DRAPES & BRASS TELESCOPE (local x = 1.9)
-	_box(root, Vector3(3.45, 2.95, 0.10), Vector3(1.9, 3.18, -3.30), m_window)
+	_quad(root, Vector2(3.45, 2.95), Vector3(1.9, 3.18, -3.26), m_window)
 	_box(root, Vector3(3.85, 0.20, 0.32), Vector3(1.9, 1.70, -3.18), m_trim)
 	_box(root, Vector3(3.86, 0.22, 0.28), Vector3(1.9, 4.66, -3.20), m_wood)
 	for mx in [0.85, 1.9, 2.95]:
@@ -258,7 +283,7 @@ static func build_professor_study(_cx: float) -> Node3D:
 	# 5. FRAMED GILT OIL PORTRAIT & ANTIQUE GRANDFATHER CLOCK (ROMAN DIAL + PENDULUM + FINIALS)
 	_box(root, Vector3(0.96, 1.22, 0.08), Vector3(-5.55, 2.95, -3.15), m_walnut)
 	_box(root, Vector3(0.88, 1.14, 0.09), Vector3(-5.55, 2.95, -3.13), m_brass)
-	_box(root, Vector3(0.74, 1.00, 0.10), Vector3(-5.55, 2.95, -3.11), m_portrait)
+	_quad(root, Vector2(0.74, 1.00), Vector3(-5.55, 2.95, -3.075), m_portrait)
 	# Grandfather clock body, plinth, crown, textured Roman dial & swinging pendulum
 	_box(root, Vector3(0.70, 0.34, 0.48), Vector3(4.65, 0.17, -2.86), m_walnut)
 	_box(root, Vector3(0.56, 1.62, 0.40), Vector3(4.65, 1.15, -2.86), m_wood)
@@ -266,7 +291,7 @@ static func build_professor_study(_cx: float) -> Node3D:
 	_box(root, Vector3(0.74, 0.12, 0.50), Vector3(4.65, 2.50, -2.86), m_walnut)
 	_sphere(root, 0.055, Vector3(4.65, 2.64, -2.84), m_brass, 10)
 	_cyl(root, 0.24, 0.24, 0.04, Vector3(4.65, 2.16, -2.63), m_brass, Vector3(90.0, 0.0, 0.0), 20)
-	_box(root, Vector3(0.36, 0.36, 0.01), Vector3(4.65, 2.16, -2.595), m_clock_face)
+	_quad(root, Vector2(0.38, 0.38), Vector3(4.65, 2.16, -2.602), m_clock_face)
 	_box(root, Vector3(0.32, 0.86, 0.04), Vector3(4.65, 1.24, -2.66), m_iron)
 	_cyl(root, 0.014, 0.014, 0.64, Vector3(4.65, 1.32, -2.63), m_brass, Vector3.ZERO, 8)
 	_cyl(root, 0.09, 0.09, 0.04, Vector3(4.65, 0.98, -2.62), m_brass, Vector3(90.0, 0.0, 0.0), 14)
