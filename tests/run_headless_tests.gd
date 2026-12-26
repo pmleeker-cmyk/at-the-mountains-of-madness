@@ -2113,6 +2113,254 @@ func _run_regressions(main: MainGame) -> void:
 	main.actors.flares.clear()
 	GameState.shoggoth_stun = 0.0
 
+	# R26. Mythos creatures: Mi-Go Scout, Flying Polyp, Night-Gaunt, Brown Jenkin
+	var rig_ok := true
+	var rig_missing := []
+	var rig_needs := {
+		"migo": ["Rig_Head", "Rig_WingNear", "Rig_WingFar", "Rig_ClawNear", "Rig_ClawFar", "Rig_Legs", "Rig_Abdomen"],
+		"polyp": ["Rig_Core", "Rig_VortexA", "Rig_VortexB", "Rig_VortexC", "Rig_Stalks"],
+		"jenkin": ["Rig_Head", "Rig_Jaw", "Rig_Tail", "Rig_ArmNear", "Rig_ArmFar", "Rig_LegNear", "Rig_LegFar"],
+		"nightgaunt": ["Rig_Head", "Rig_WingNear", "Rig_WingFar", "Rig_ArmNear", "Rig_ArmFar", "Rig_Legs", "Rig_Tail"],
+	}
+	for kind in MythosCreatures.KINDS:
+		var path := String(MythosCreatures.MODELS[kind])
+		if not ResourceLoader.exists(path):
+			rig_ok = false
+			rig_missing.append(path)
+			continue
+		var inst: Node = (load(path) as PackedScene).instantiate()
+		for joint in rig_needs[kind]:
+			if inst.find_child(joint, true, false) == null:
+				rig_ok = false
+				rig_missing.append("%s:%s" % [kind, joint])
+		var tri_meshes := inst.find_children("*", "MeshInstance3D", true, false)
+		if tri_meshes.is_empty():
+			rig_ok = false
+		inst.free()
+	_assert(rig_ok, "All four creature rigs load from Blender .glb with their animation joints (missing: %s)" % str(rig_missing))
+	_assert(ExpeditionLogs.FEATURES_IN_GAME.has("mi_go") and ExpeditionLogs.FEATURES_IN_GAME.has("flying_polyps"), "Gedney's notes about the Mi-Go and the Flying Polyp can now be dealt")
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(main.mythos.creatures.is_empty() and MythosCreatures.layout(0).is_empty(), "No Mythos creature exists anywhere in Chapter 0")
+	var campus_cr_nodes := 0
+	for n in main.actors.dynamic_root.get_children():
+		if n.has_meta("mythos_kind") and not n.is_queued_for_deletion():
+			campus_cr_nodes += 1
+	for _ci in range(20):
+		main._process(0.05)
+	_assert(campus_cr_nodes == 0 and GameState.wind_push_vx == 0.0 and GameState.heat == 100.0 and GameState.sanity == 100.0, "Chapter 0 stays free of creature models, wind and harm")
+
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.chapter_transition_timer = 0.0
+	_assert(main.mythos.count("migo") == 1 and main.mythos.count("polyp") == 1 and main.mythos.count("nightgaunt") == 0 and main.mythos.count("jenkin") == 0, "Chapter I ruins hold one Mi-Go Scout and one Flying Polyp")
+	var migo: Dictionary = main.mythos.first("migo")
+	var polyp: Dictionary = main.mythos.first("polyp")
+	_assert(float(migo["min_x"]) > GameState.ruins_start_x and float(polyp["max_x"]) < GameState.gate_x and float(migo["max_x"]) < float(polyp["min_x"]), "Both keep to the ruins, each in its own stretch, clear of the camp and the gate")
+	_assert((migo["joints"] as Dictionary).size() >= 7 and (polyp["joints"] as Dictionary).size() >= 5 and is_instance_valid(migo["node"]), "Spawned creatures carry their rig joints")
+	# quiet the other threats so each encounter is measured alone
+	GameState.shoggoth_stun = 999.0
+	main.actors.tendrils.clear()
+	main.actors.icicles.clear()
+
+	# Mi-Go: warns, marks the spot, dives; crouching ducks it
+	GameState.player_x = float(migo["x"]) - 3.0
+	GameState.player_y = 0.0
+	GameState.player_grounded = true
+	GameState.invuln = 0.0
+	GameState.heat = 100.0
+	GameState.sanity = 100.0
+	GameState.battery = 100.0
+	migo["cd"] = 0.0
+	main.mythos.update(0.05)
+	main.mythos.update(0.05)
+	_assert(main.mythos.is_telegraphing(migo) and (migo["mark"] as MeshInstance3D).visible and absf(float(migo["target_x"]) - GameState.player_x) < 0.01, "Mi-Go Scout warns before it dives and marks the spot on the floor")
+	_assert(GameState.journal_notes.any(func(n): return n["id"] == "mythos_migo"), "First meeting a creature writes a field note in the Journal")
+	var warn_frames := 0
+	while main.mythos.is_telegraphing(migo) and warn_frames < 100:
+		main.mythos.update(0.05)
+		warn_frames += 1
+	_assert(float(warn_frames) * 0.05 >= MythosCreatures.WINDUP["migo"] - 0.1 and String(migo["state"]) == "STRIKE" and GameState.heat == 100.0, "The warning lasts a full second before any harm (%.2fs)" % (float(warn_frames) * 0.05))
+	for _ci in range(20):
+		main.mythos.update(0.05)
+	_assert(GameState.heat < 100.0 and GameState.battery <= 100.0 - MythosCreatures.MIGO_BATTERY_SNIP + 0.01, "Standing in the mark: the Mi-Go's claws land and snip a battery cell")
+	GameState.heat = 100.0
+	GameState.sanity = 100.0
+	GameState.battery = 100.0
+	GameState.invuln = 0.0
+	migo["state"] = "PATROL"
+	migo["cd"] = 0.0
+	migo["x"] = GameState.player_x + 3.0
+	GameState.sneaking = true
+	for _ci in range(45):
+		GameState.sneaking = true
+		main.mythos.update(0.05)
+	_assert(GameState.heat == 100.0 and GameState.battery == 100.0, "Crouching ducks under the Mi-Go's dive")
+	GameState.sneaking = false
+	migo["state"] = "PATROL"
+	migo["cd"] = 0.0
+	migo["x"] = GameState.player_x + 3.0
+	main.actors.spawn_flare(float(migo["x"]), 1, 0.0, 0.0, 0.2)
+	main.mythos.update(0.05)
+	_assert(String(migo["state"]) == "RETREAT", "A burning flare drives the Mi-Go off")
+	for fl in main.actors.flares:
+		(fl["node"] as Node3D).queue_free()
+	main.actors.flares.clear()
+	migo["state"] = "RETREAT"
+	migo["timer"] = 999.0
+
+	# Flying Polyp: whistles, drags, ignores fire, scatters to a flashbulb
+	GameState.player_x = float(polyp["x"]) - 5.0
+	GameState.player_vx = 0.0
+	GameState.invuln = 0.0
+	polyp["cd"] = 0.0
+	_assert(float(polyp["vis"]) < 0.5, "A Polyp is only half-seen until it gathers itself")
+	main.actors.spawn_flare(float(polyp["x"]), 1, 0.0, 0.0, 0.2)
+	main.mythos.update(0.05)
+	_assert(main.mythos.is_telegraphing(polyp), "Fire does not stop a Flying Polyp: it still gathers its whirlwind beside a flare")
+	for fl in main.actors.flares:
+		(fl["node"] as Node3D).queue_free()
+	main.actors.flares.clear()
+	while main.mythos.is_telegraphing(polyp):
+		main.mythos.update(0.05)
+	main.mythos.update(0.05)
+	_assert(String(polyp["state"]) == "STRIKE" and GameState.wind_push_vx > 1.0 and float(polyp["vis"]) >= 0.99, "The whirlwind drags the Professor toward the Polyp, now fully visible")
+	var x_before_pull := GameState.player_x
+	main.player.update_movement(0.05, true, false)
+	_assert(GameState.player_x > x_before_pull + 0.1, "The drag moves him through the normal movement code (so walls still stop him)")
+	GameState.sneaking = true
+	main.mythos.update(0.05)
+	_assert(absf(GameState.wind_push_vx - MythosCreatures.POLYP_PULL * 0.5) < 0.01, "Keeping low halves the pull")
+	GameState.sneaking = false
+	GameState.player_dir = 1
+	GameState.flashbulbs = 3
+	GameState.camera_cd = 0.0
+	main.tools.trigger_camera_flash()
+	main.mythos.update(0.05)
+	_assert(String(polyp["state"]) == "RETREAT" and GameState.wind_push_vx == 0.0, "A flashbulb disperses the Polyp and the pull stops")
+	_assert(not main.mythos.on_swing(float(polyp["x"])), "The ice-pick finds nothing solid in a Polyp")
+	GameState.bulkheads.append({"x": GameState.player_x + 2.0, "closed": true, "broken": false, "hp": 5.0})
+	polyp["state"] = "PATROL"
+	polyp["cd"] = 0.0
+	polyp["x"] = GameState.player_x + 4.0
+	polyp["dir"] = 1
+	main.mythos.update(0.05)
+	_assert(not main.mythos.is_telegraphing(polyp), "A closed bulkhead between them keeps the Polyp from taking hold")
+	GameState.bulkheads.pop_back()
+	polyp["state"] = "RETREAT"
+	polyp["timer"] = 999.0
+	GameState.wind_push_vx = 0.0
+
+	# Climax: the lesser creatures leave the stage to the Shoggoth
+	migo["state"] = "PATROL"
+	GameState.escape_active = true
+	main.mythos.update(0.05)
+	_assert(String(migo["state"]) == "RETREAT" and float(migo["timer"]) > 100.0, "During the escape the lesser creatures withdraw")
+	GameState.escape_active = false
+
+	# Night-Gaunt (Chapter II)
+	GameState.enter_subterranean_sea()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.shoggoth_stun = 999.0
+	_assert(main.mythos.count("nightgaunt") == 1 and main.mythos.count("migo") == 0, "Chapter II: one Night-Gaunt glides over the black sea")
+	var gaunt: Dictionary = main.mythos.first("nightgaunt")
+	GameState.player_x = float(gaunt["x"]) + 0.5
+	GameState.player_y = 0.0
+	GameState.player_dir = 1
+	GameState.invuln = 0.0
+	GameState.heat = 100.0
+	GameState.sanity = 100.0
+	gaunt["cd"] = 0.0
+	main.mythos.update(0.05)
+	main.mythos.update(0.05)
+	_assert(main.mythos.is_telegraphing(gaunt) and (gaunt["mark"] as MeshInstance3D).visible and float(gaunt["y"]) > 3.0, "Night-Gaunt hangs overhead and marks where it will stoop")
+	var snatch_x := GameState.player_x
+	for _ci in range(40):
+		main.mythos.update(0.05)
+	_assert(GameState.sanity < 100.0 and GameState.player_x < snatch_x - 2.0, "Caught in the mark: he is snatched, carried back and dropped")
+	GameState.invuln = 0.0
+	GameState.sanity = 100.0
+	GameState.heat = 100.0
+	gaunt["state"] = "PATROL"
+	gaunt["cd"] = 0.0
+	gaunt["x"] = GameState.player_x + 0.4
+	main.actors.spawn_flare(GameState.player_x + 1.0, 1, 0.0, 0.0, 0.2)
+	main.mythos.update(0.05)
+	_assert(String(gaunt["state"]) == "RETREAT" and GameState.sanity == 100.0, "A Night-Gaunt will not stoop into flare light")
+	for fl in main.actors.flares:
+		(fl["node"] as Node3D).queue_free()
+	main.actors.flares.clear()
+	var unshaded_ok := true
+	for entry in gaunt["mats"]:
+		if (entry["mat"] as StandardMaterial3D).shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+			unshaded_ok = false
+	_assert(unshaded_ok and (gaunt["halo"] as StandardMaterial3D).albedo_color.a > 0.0, "Night-Gaunt is drawn as a black shape against a faint glow, so it reads in the dark")
+
+	# Flying Polyp alone on the Violet Rim (Chapter III)
+	GameState.enter_violet_rim()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(main.mythos.count("polyp") == 1 and main.mythos.creatures.size() == 1, "Chapter III: a Flying Polyp rides the wind on the rim")
+
+	# Brown Jenkin (Chapter IV)
+	main.start_miskatonic_university()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.shoggoth_stun = 999.0
+	_assert(GameState.chapter == 4 and main.mythos.count("jenkin") == 1 and main.mythos.creatures.size() == 1, "Chapter IV: Brown Jenkin runs the halls of the blacked-out university")
+	var jenkin: Dictionary = main.mythos.first("jenkin")
+	GameState.player_x = float(jenkin["x"]) - 4.0
+	GameState.player_y = 0.0
+	GameState.player_dir = -1 # facing away: the lamp is not on it
+	GameState.lamp_on = true
+	GameState.battery = 100.0
+	GameState.invuln = 0.0
+	GameState.heat = 100.0
+	GameState.sanity = 100.0
+	jenkin["cd"] = 0.0
+	jenkin["pause"] = 0.0
+	main.mythos.update(0.05)
+	main.mythos.update(0.05)
+	_assert(main.mythos.is_telegraphing(jenkin) and (jenkin["mark"] as MeshInstance3D).visible, "Brown Jenkin titters and marks its run before it darts")
+	for _ci in range(40):
+		main.mythos.update(0.05)
+	_assert(GameState.sanity < 100.0, "On the floor in its path: Jenkin bites")
+	GameState.invuln = 0.0
+	GameState.sanity = 100.0
+	GameState.heat = 100.0
+	jenkin["state"] = "PATROL"
+	jenkin["cd"] = 0.0
+	jenkin["pause"] = 0.0
+	jenkin["x"] = GameState.player_x + 4.0
+	main.mythos.update(0.05)
+	GameState.player_y = 1.2 # in the air over its run
+	for _ci in range(40):
+		main.mythos.update(0.05)
+	_assert(GameState.sanity == 100.0, "Jumping clears Brown Jenkin's dart")
+	GameState.player_y = 0.0
+	jenkin["state"] = "PATROL"
+	jenkin["cd"] = 0.0
+	jenkin["pause"] = 0.0
+	jenkin["x"] = GameState.player_x + 4.0
+	GameState.player_dir = 1 # lamp turned on it
+	var jx := float(jenkin["x"])
+	for _ci in range(20):
+		main.mythos.update(0.05)
+	_assert(String(jenkin["state"]) == "PATROL" and float(jenkin["x"]) > jx + 1.0 and GameState.sanity == 100.0, "With the lamp held on it Brown Jenkin flees and does not attack")
+	GameState.player_dir = -1
+	jenkin["x"] = GameState.player_x - 1.2
+	_assert(main.mythos.on_swing(GameState.player_x - 1.65) and String(jenkin["state"]) == "RETREAT", "The ice-pick drives Brown Jenkin off")
+	var creature_tips_ok := true
+	for msg in ["MI-GO CLAWS!", "WIND-RENT!", "SNATCHED!", "JENKIN'S BITE!"]:
+		if not GameState.HAZARD_TIPS.has(msg):
+			creature_tips_ok = false
+	_assert(creature_tips_ok, "Each creature's first hit explains how to answer it")
+	GameState.shoggoth_stun = 0.0
+
 	# R21. Launching the game must never overwrite the player's saved expedition
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()

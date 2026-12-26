@@ -87,6 +87,11 @@ func _run() -> void:
 		["ch2_sea", "exp", 2, 24.0],
 		["ch3_rim", "exp", 3, 22.0],
 		["ch4_blackout", "exp", 4, 22.0],
+		["ch1_migo", "creature", 1, "migo"],
+		["ch1_polyp", "creature", 1, "polyp"],
+		["ch2_nightgaunt", "creature", 2, "nightgaunt"],
+		["ch3_polyp", "creature", 3, "polyp"],
+		["ch4_jenkin", "creature", 4, "jenkin"],
 	]
 	for s in shots:
 		var sname := String(s[0])
@@ -97,6 +102,24 @@ func _run() -> void:
 				_campus(String(s[2]), float(s[3]))
 			"exp":
 				_expedition(int(s[2]), float(s[3]))
+			"creature":
+				# stand a few metres from the creature while it gives its warning
+				_expedition(int(s[2]), -1.0)
+				var cr: Dictionary = _main.mythos.first(String(s[3]))
+				GameState.player_x = float(cr["x"]) - 3.2
+				GameState.player_dir = 1
+				GameState.heat = 100.0
+				GameState.sanity = 100.0
+				cr["cd"] = 0.0
+				await _settle(40)
+				cr["x"] = GameState.player_x + (0.6 if String(s[3]) == "nightgaunt" else 3.2)
+				cr["cd"] = 0.0
+				cr["state"] = "PATROL"
+				GameState.invuln = 99.0
+				cr["timer"] = 0.0
+				await _settle(40 if String(s[3]) != "jenkin" else 24)
+				await _snap(sname)
+				continue
 			"caseboard":
 				_campus("study", float(s[3]))
 				GameState.campus_clues["telegram_read"] = true

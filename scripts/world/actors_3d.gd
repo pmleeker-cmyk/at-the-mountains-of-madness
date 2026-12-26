@@ -1,6 +1,9 @@
 extends Node3D
 class_name Actors3D
 
+## Emitted after rebuild_creatures() has emptied and refilled the dynamic root.
+signal creatures_rebuilt
+
 var camera: Camera3D
 var dyer_root: Node3D
 var dyer_mesh: Node3D
@@ -373,7 +376,11 @@ func rebuild_creatures() -> void:
 	shoggoth_trails.clear()
 	_last_shog_trail_x = -999.0
 	sync_player_costume()
+	_spawn_chapter_creatures()
+	creatures_rebuilt.emit()
 
+
+func _spawn_chapter_creatures() -> void:
 	if GameState.chapter == 0:
 		if shoggoth_root and is_instance_valid(shoggoth_root):
 			shoggoth_root.visible = false

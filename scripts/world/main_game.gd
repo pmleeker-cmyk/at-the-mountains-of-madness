@@ -17,12 +17,14 @@ var hazards := Hazards.new(self)
 var predators := Predators.new(self)
 var interactions := Interactions.new(self)
 var survival := Survival.new(self)
+var mythos := MythosCreatures.new(self)
 
 
 func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
 	GameState.campus_room_entered.connect(_on_campus_room_entered)
+	actors.creatures_rebuilt.connect(mythos.rebuild)
 	hud.actors = actors
 	# The Study is only the backdrop of the title screen here: no run has begun,
 	# so nothing may be saved over the player's checkpoint and no play input runs.
@@ -46,6 +48,7 @@ func _reset_timers() -> void:
 	hazards.reset()
 	predators.reset()
 	survival.reset()
+	mythos.reset()
 
 
 func _on_chapter_entered(ch: int) -> void:
@@ -544,6 +547,7 @@ func _process(delta: float) -> void:
 	hazards._update_tendrils_and_icicles(dt, cur_zone, in_ruins, is_sea)
 	predators._update_shoggoth(dt, in_ruins)
 	predators._update_creatures(dt)
+	mythos.update(dt)
 	survival._update_survival_and_ambience(dt, cur_zone, in_ruins, is_sea)
 
 	actors.sync_visuals(dt, moving)

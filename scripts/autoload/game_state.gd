@@ -110,6 +110,10 @@ const HAZARD_TIPS := {
 	"SHOGGOTH!": "THE SHOGGOTH HUNTS BY NOISE AND LIGHT. Dash [SPACE] clear, then hide in a dark alcove with the lamp off [L].",
 	"CATWALK GRASP!": "THE SHOGGOTH CAN REACH THE CATWALKS. Dash [SPACE] clear when it coils.",
 	"ELDER DRONE": "THE ELDER THING'S PIPING WEARS AT YOUR MIND. Put out the lamp [L] or keep your distance.",
+	"MI-GO CLAWS!": "THE MI-GO DIVES WHERE ITS MARK FALLS. Crouch [S/SHIFT] or Dash [SPACE] under it; a Flare [F] drives it up.",
+	"WIND-RENT!": "THE FLYING POLYP DRAGS YOU IN. Fire passes through it: Flash [V] to scatter it, or shelter behind a closed bulkhead.",
+	"SNATCHED!": "THE NIGHT-GAUNT STOOPS ON ITS SHADOW. Dash [SPACE] or slide out of the mark; it will not come down into flare light.",
+	"JENKIN'S BITE!": "BROWN JENKIN DARTS ALONG THE FLOOR. Jump [W] over it, or keep the lamp [L] turned on it.",
 	"CELLAR MOLD!": "PHOSPHORESCENT CELLAR MOLD DRAINS WARMTH AND SANITY. Jump [W] clear, or burn it away with a Flare [F] or Charge [C].",
 	"DARKNESS STIRS!": "THE SHINING TRAPEZOHEDRON HUNTS IN TOTAL DARKNESS. Keep your Headlamp [L] lit, or banish it with a Flare [F] or Flash [V].",
 }
@@ -262,6 +266,7 @@ const SAVE_EXEMPT_FIELDS := {
 	],
 	"Session flags, set by starting, resuming or ending a run": [
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
+		"wind_push_vx",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -412,6 +417,7 @@ var swing_cd: float = 0.0
 var throw_timer: float = 0.0
 var hurt_timer: float = 0.0
 var invuln: float = 0.0
+var wind_push_vx: float = 0.0 # metres a second a whirlwind is dragging the Professor this frame
 var flare_flash_combos: int = 0 # times a flashbulb was fired beside a burning flare
 var hit_stop: float = 0.0
 var shake: float = 0.0
