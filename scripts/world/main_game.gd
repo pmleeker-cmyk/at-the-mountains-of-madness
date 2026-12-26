@@ -591,7 +591,8 @@ func _process(delta: float) -> void:
 		if GameState.started and GameState.echo > 70.0:
 			strain = maxf(strain, (GameState.echo - 70.0) / 45.0)
 		var is_study := GameState.chapter == 0
-		var eff_strain := 0.0 if is_study else (strain if GameState.started else 0.0)
+		var eff_strain := 0.0 if (is_study or not GameState.fx_chromatic_aberration) else (strain if GameState.started else 0.0)
+		GameState.sync_insight_tier()
 		if absf(eff_strain - _last_fx_strain) > 0.002:
 			_last_fx_strain = eff_strain
 			smat.set_shader_parameter("sanity_strain", eff_strain)

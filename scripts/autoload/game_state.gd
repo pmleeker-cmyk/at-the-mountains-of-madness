@@ -11,6 +11,7 @@ signal chapter_entered(chapter_num: int)
 signal campus_room_entered(room: String)
 signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
+signal insight_tier_changed(new_tier: int, old_tier: int)
 
 const VERSION := "4.0.0"
 const ZONE_LEN := 16.0
@@ -272,11 +273,12 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
+		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration",
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
-		"wind_push_vx", "depth_cover_active",
+		"wind_push_vx", "depth_cover_active", "_last_insight_tier",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -3255,6 +3257,22 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 	state_changed.emit()
 
 
+var fx_screen_shake: bool = true
+var fx_camera_roll_lock: bool = false
+var fx_chromatic_aberration: bool = true
+var _last_insight_tier: int = 0
+const INSIGHT_TIER_NAMES := ["Grounded", "Liminal", "Fractured", "Awakened"]
+
+
+func sync_insight_tier() -> int:
+	var cur := get_insight_tier()
+	if cur != _last_insight_tier:
+		var prev := _last_insight_tier
+		_last_insight_tier = cur
+		insight_tier_changed.emit(cur, prev)
+	return cur
+
+
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) == OK:
@@ -3264,6 +3282,9 @@ func load_settings() -> void:
 		if DIFFICULTIES.has(d):
 			difficulty = d
 		outline_scale = clampf(float(cfg.get_value("video", "outline_scale", 1.0)), 0.0, 1.5)
+		fx_screen_shake = bool(cfg.get_value("video", "fx_screen_shake", true))
+		fx_camera_roll_lock = bool(cfg.get_value("video", "fx_camera_roll_lock", false))
+		fx_chromatic_aberration = bool(cfg.get_value("video", "fx_chromatic_aberration", true))
 		var ec := String(cfg.get_value("game", "equipped_curio", "none"))
 		if MiskatonicCurios.CATALOG.has(ec):
 			equipped_curio = ec
@@ -3286,6 +3307,9 @@ func save_settings() -> void:
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "equipped_curio", equipped_curio)
 	cfg.set_value("video", "outline_scale", outline_scale)
+	cfg.set_value("video", "fx_screen_shake", fx_screen_shake)
+	cfg.set_value("video", "fx_camera_roll_lock", fx_camera_roll_lock)
+	cfg.set_value("video", "fx_chromatic_aberration", fx_chromatic_aberration)
 	for act in custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(custom_keybinds[act]))
 	for act in custom_joybinds.keys():

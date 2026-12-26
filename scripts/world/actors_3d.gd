@@ -1382,15 +1382,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			var depth_cam := GameState.player_z * (0.42 if GameState.chapter == 0 else 0.34)
 			target_cam_z = 11.4 + depth_cam + clampf(speed_abs * 0.04, 0.0, 0.32)
 			target_fov = 38.0 + clampf(speed_abs * 0.22, 0.0, 1.8)
-		target_roll = 0.0 if GameState.chapter == 0 else clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
+		target_roll = 0.0 if (GameState.chapter == 0 or GameState.fx_camera_roll_lock) else clampf(-GameState.player_vx * 0.14, -1.25, 1.25)
 
 	_cam_x = lerpf(_cam_x, target_cam_x, clampf(delta * 6.5, 0.0, 1.0))
 	_cam_y = lerpf(_cam_y, target_cam_y, clampf(delta * 7.5, 0.0, 1.0))
 	_cam_z = lerpf(_cam_z, target_cam_z, clampf(delta * 5.0, 0.0, 1.0))
 	_cam_fov = lerpf(_cam_fov, target_fov, clampf(delta * 7.0, 0.0, 1.0))
 	_cam_roll = lerpf(_cam_roll, target_roll, clampf(delta * 8.0, 0.0, 1.0))
-	var sx := (randf() - 0.5) * GameState.shake * 0.45 if GameState.shake > 0.01 else 0.0
-	var sy := (randf() - 0.5) * GameState.shake * 0.32 if GameState.shake > 0.01 else 0.0
+	var do_shake := GameState.fx_screen_shake and GameState.shake > 0.01
+	var sx := (randf() - 0.5) * GameState.shake * 0.45 if do_shake else 0.0
+	var sy := (randf() - 0.5) * GameState.shake * 0.32 if do_shake else 0.0
 	camera.position = Vector3(_cam_x + sx, _cam_y + sy, _cam_z)
 	camera.fov = _cam_fov
 	camera.rotation_degrees = Vector3(-6.0, 0.0, _cam_roll)

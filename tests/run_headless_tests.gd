@@ -3761,6 +3761,36 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	GameState.muted = prev_m
 	_assert(sfx_bus >= 0 and AudioServer.get_bus_effect_count(sfx_bus) == 0 and amb_bus >= 0 and AudioServer.get_bus_effect_count(amb_bus) >= 2 and shep_high > -30.0 and shep_campus <= -79.0, "Unfiltered GameplaySFX bus isolates survival cues from filtered Ambience bus and Shepard Tone fades in at high Insight")
 
+	# 19. Part 2 Batch 6: 4-Tier Insight Signal, Dual-State Lantern/Shadow Platforms & Accessibility Settings
+	GameState.insight = 10.0
+	GameState.sync_insight_tier()
+	GameState.insight = 60.0
+	var t_frac := GameState.sync_insight_tier()
+	var lantern_plat := {"x0": 10.0, "x1": 16.0, "y": 2.35, "phase_mode": "lantern_solid"}
+	var shadow_plat := {"x0": 10.0, "x1": 16.0, "y": 2.35, "phase_mode": "shadow_solid"}
+	GameState.lamp_on = true
+	GameState.battery = 50.0
+	GameState.insight = 10.0
+	var l_lit := main.player.is_platform_solid(lantern_plat)
+	var s_lit := main.player.is_platform_solid(shadow_plat)
+	GameState.lamp_on = false
+	var l_dark := main.player.is_platform_solid(lantern_plat)
+	var s_dark := main.player.is_platform_solid(shadow_plat)
+	GameState.fx_screen_shake = false
+	GameState.fx_camera_roll_lock = true
+	GameState.fx_chromatic_aberration = false
+	GameState.save_settings()
+	GameState.fx_screen_shake = true
+	GameState.fx_camera_roll_lock = false
+	GameState.fx_chromatic_aberration = true
+	GameState.load_settings()
+	var a11y_ok := (not GameState.fx_screen_shake) and GameState.fx_camera_roll_lock and (not GameState.fx_chromatic_aberration)
+	GameState.fx_screen_shake = true
+	GameState.fx_camera_roll_lock = false
+	GameState.fx_chromatic_aberration = true
+	GameState.save_settings()
+	_assert(t_frac == 2 and l_lit and (not s_lit) and (not l_dark) and s_dark and a11y_ok, "4-tier Insight, Dual-State Lantern/Shadow platforms, and accessibility flags persist cleanly")
+
 
 
 
