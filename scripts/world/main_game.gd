@@ -57,14 +57,37 @@ func _reset_timers() -> void:
 	dunwich.reset(GameState.ZONE_LEN * 3.0 + 6.0)
 
 
+static func chapter_checkpoint_label(ch: int) -> String:
+	match ch:
+		0:
+			return "Miskatonic Campus"
+		1:
+			return "Chapter I: Lake's Camp & The City"
+		2:
+			return "Chapter II: Subterranean Sea"
+		3:
+			return "Chapter III: The Violet Rim"
+		4:
+			return "Chapter IV: Miskatonic Blackout"
+		5:
+			return "Chapter V: The Shadow Over Innsmouth"
+		6:
+			return "Chapter VI: The Dunwich Horror"
+		7:
+			return "Chapter VII: Glacial Threshold of Commoriom"
+		8:
+			return "Chapter VIII: The Black Stone of Stregoicavar"
+		_:
+			return "Expedition Log"
+
+
 func _on_chapter_entered(ch: int) -> void:
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
 	AudioEngine.play_sfx("page_turn" if ch == 0 else "chapter_chord")
 	modals.chapter_card.show_chapter_card()
 	if GameState.started and not GameState.ended:
-		var cp_lbl := "Miskatonic Campus" if ch == 0 else ("Chapter IV: Miskatonic Blackout" if ch == 4 else ("Chapter III: The Violet Rim" if ch == 3 else "Chapter II: Subterranean Sea"))
-		GameState.save_run(cp_lbl)
+		GameState.save_run(chapter_checkpoint_label(ch))
 
 
 ## Walk through a campus door: the screen dips to black, the next room is built, and it fades back in.

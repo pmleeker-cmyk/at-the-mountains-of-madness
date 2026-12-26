@@ -3633,6 +3633,43 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	var atlas_m := MiskatonicCurios.format_expedition_atlas(m_arch)
 	_assert(ch5_medals.has("scholar") and ch5_medals.has("ghost") and ch5_medals.has("unscathed") and ch5_medals.has("swift") and atlas_m.contains("MEDALS"), "Mastery Medals (Scholar, Ghost, Unscathed, Swift) award, persist, and display in Expedition Atlas")
 
+	# 15. Audit Batch 1: Ice wall coordinate save/load, corrupt archive safety, Ch. 0 dash guard, Ch. 0-8 checkpoint labels
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	if GameState.ice_walls.size() >= 2:
+		var removed_x := float(GameState.ice_walls[0]["x"])
+		var kept_x := float(GameState.ice_walls[1]["x"])
+		GameState.ice_walls.remove_at(0)
+		GameState.save_run("Ice Wall Check")
+		main.resume_saved_expedition()
+		var has_removed := false
+		var has_kept := false
+		for iw in GameState.ice_walls:
+			if absf(float(iw["x"]) - removed_x) < 0.15:
+				has_removed = true
+			if absf(float(iw["x"]) - kept_x) < 0.15:
+				has_kept = true
+		_assert(not has_removed and has_kept, "Ice wall save/reload restores exact surviving walls instead of popping from back")
+	var orig_arch := FileAccess.get_file_as_string(GameState.archive_path)
+	var cf := FileAccess.open(GameState.archive_path, FileAccess.WRITE)
+	if cf:
+		cf.store_string("{\"curios\": \"corrupted\", \"endings\": 42, \"plates\": null, \"medals\": []}")
+		cf.close()
+	var safe_arch := GameState.load_archive()
+	var rf := FileAccess.open(GameState.archive_path, FileAccess.WRITE)
+	if rf:
+		rf.store_string(orig_arch)
+		rf.close()
+	_assert(safe_arch["curios"] is Array and (safe_arch["curios"] as Array).has("none") and safe_arch["endings"] is Array and safe_arch["medals"] is Dictionary, "load_archive() safely recovers from corrupted non-array JSON fields without crashing")
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.dash_timer = 0.0
+	GameState.dash_cd = 0.0
+	main.player._trigger_dash()
+	_assert(GameState.dash_timer == 0.0 and MainGame.chapter_checkpoint_label(5).contains("Innsmouth") and MainGame.chapter_checkpoint_label(8).contains("Stregoicavar"), "Chapter 0 blocks combat dashing and checkpoint labels accurately name Chapters 0-8")
+
 
 
 

@@ -3332,11 +3332,15 @@ func get_saved_run_summary() -> Dictionary:
 func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 	if ended or not started:
 		return false
+	var iw_xs: Array = []
+	for iw in ice_walls:
+		iw_xs.append(float(iw.get("x", 0.0)))
 	var snap := {
 		"version": VERSION,
 		"checkpoint": checkpoint_label,
 		"elapsed_msec": maxi(0, Time.get_ticks_msec() - run_start_msec),
 		"ice_wall_count": ice_walls.size(),
+		"ice_wall_xs": iw_xs,
 	}
 	for field in RUN_SAVE_HEADER:
 		snap[field] = get(field)
@@ -3456,9 +3460,20 @@ func load_saved_run() -> bool:
 		if typeof(saved_flags) == TYPE_ARRAY:
 			for i in range(mini(objs.size(), (saved_flags as Array).size())):
 				objs[i][flag["key"]] = bool(saved_flags[i])
-	var iw_target := int(d.get("ice_wall_count", ice_walls.size()))
-	while ice_walls.size() > iw_target:
-		ice_walls.pop_back()
+	var saved_iw_xs = d.get("ice_wall_xs", null)
+	if typeof(saved_iw_xs) == TYPE_ARRAY:
+		var kept_walls: Array = []
+		for iw in ice_walls:
+			var wx := float(iw.get("x", -999.0))
+			for sx in (saved_iw_xs as Array):
+				if absf(wx - float(sx)) < 0.15:
+					kept_walls.append(iw)
+					break
+		ice_walls = kept_walls
+	else:
+		var iw_target := int(d.get("ice_wall_count", ice_walls.size()))
+		while ice_walls.size() > iw_target:
+			ice_walls.pop_back()
 
 	# 3. Keep loaded values consistent with the rebuilt world and with each other
 	if chapter == 0:
@@ -3511,18 +3526,22 @@ func load_archive() -> Dictionary:
 	var txt := FileAccess.get_file_as_string(archive_path)
 	var parsed = JSON.parse_string(txt)
 	if typeof(parsed) == TYPE_DICTIONARY:
-		var cur_list: Array = parsed.get("curios", ["none"])
-		if typeof(cur_list) != TYPE_ARRAY:
-			cur_list = ["none"]
+		var raw_curios = parsed.get("curios", ["none"])
+		var cur_list: Array = raw_curios if typeof(raw_curios) == TYPE_ARRAY else ["none"]
 		if not cur_list.has("none"):
 			cur_list.push_front("none")
-		var med_dict: Dictionary = parsed.get("medals", {}) if parsed.get("medals") is Dictionary else {}
+		var raw_endings = parsed.get("endings", [])
+		var end_list: Array = raw_endings if typeof(raw_endings) == TYPE_ARRAY else []
+		var raw_plates = parsed.get("plates", [])
+		var plate_list: Array = raw_plates if typeof(raw_plates) == TYPE_ARRAY else []
+		var raw_medals = parsed.get("medals", {})
+		var med_dict: Dictionary = raw_medals if typeof(raw_medals) == TYPE_DICTIONARY else {}
 		return {
-			"endings": parsed.get("endings", []),
+			"endings": end_list,
 			"cleared": int(parsed.get("cleared", 0)),
 			"kills": int(parsed.get("kills", 0)),
 			"best_sec": int(parsed.get("best_sec", -1)),
-			"plates": parsed.get("plates", []),
+			"plates": plate_list,
 			"curios": cur_list,
 			"medals": med_dict,
 		}
