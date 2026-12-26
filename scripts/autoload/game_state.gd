@@ -1599,7 +1599,9 @@ func apply_campus_preps() -> void:
 		flashbulbs = mini(8, flashbulbs + 2)
 
 
-func enter_miskatonic_campus() -> void:
+## as_backdrop: build the Study behind the title screen without starting a run
+## (so nothing is saved and no play input is taken until a term begins).
+func enter_miskatonic_campus(as_backdrop: bool = false) -> void:
 	chapter = 0
 	escape_active = false
 	escape_mode = ""
@@ -1691,7 +1693,7 @@ func enter_miskatonic_campus() -> void:
 	battery = 100.0
 	echo = 0.0
 	lamp_on = true
-	started = true
+	started = not as_backdrop
 	ended = false
 	apply_equipped_curio()
 

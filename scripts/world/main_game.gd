@@ -23,7 +23,9 @@ func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
 	hud.actors = actors
-	GameState.enter_miskatonic_campus()
+	# The Study is only the backdrop of the title screen here: no run has begun,
+	# so nothing may be saved over the player's checkpoint and no play input runs.
+	GameState.enter_miskatonic_campus(true)
 	GameState.chapter_transition_timer = 0.0
 	GameState.player_x = 12.6
 	modals.chapter_card.hide_chapter_card()
