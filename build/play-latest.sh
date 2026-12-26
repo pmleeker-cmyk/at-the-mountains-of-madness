@@ -21,16 +21,57 @@ fi
 
 cd "${REPO_DIR}"
 
+# Optional CLI flags:
+#   --rollback [tag]  Check out a known-good tag (default: baseline-study-v1) before launching
+#   --latest          Return to main and pull the newest updates before launching
+ROLLBACK_TAG=""
+RETURN_LATEST=0
+if [[ "${1:-}" == "--rollback" ]]; then
+  ROLLBACK_TAG="${2:-baseline-study-v1}"
+elif [[ "${1:-}" == "--latest" ]]; then
+  RETURN_LATEST=1
+fi
+
+# Migrate saves/settings/archive from legacy "At the Mountains of Madness" userdata folder on first launch
+migrate_legacy_saves() {
+  local base_dir=""
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    base_dir="${HOME}/Library/Application Support/Godot/app_userdata"
+  else
+    base_dir="${XDG_DATA_HOME:-${HOME}/.local/share}/godot/app_userdata"
+  fi
+  local old_dir="${base_dir}/At the Mountains of Madness"
+  local new_dir="${base_dir}/Notes from the Northwing"
+  if [[ -d "${old_dir}" ]]; then
+    mkdir -p "${new_dir}"
+    for fname in save_run.json archive.json settings.json; do
+      if [[ -f "${old_dir}/${fname}" && ! -f "${new_dir}/${fname}" ]]; then
+        cp "${old_dir}/${fname}" "${new_dir}/${fname}" || true
+      fi
+    done
+  fi
+}
+migrate_legacy_saves
+
 # Pull latest updates from GitHub (fast-forward only; safe if offline or dirty)
 PULLED_NEW=0
 if command -v git >/dev/null 2>&1 && [[ -d "${REPO_DIR}/.git" ]]; then
-  CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
-  if [[ "${CURRENT_BRANCH}" == "main" ]] && git diff --quiet && git diff --cached --quiet; then
-    BEFORE_REV="$(git rev-parse HEAD 2>/dev/null || echo "")"
-    git pull --ff-only origin main >/dev/null 2>&1 || true
-    AFTER_REV="$(git rev-parse HEAD 2>/dev/null || echo "")"
-    if [[ -n "${BEFORE_REV}" && "${BEFORE_REV}" != "${AFTER_REV}" ]]; then
-      PULLED_NEW=1
+  if [[ -n "${ROLLBACK_TAG}" ]]; then
+    git fetch --tags origin >/dev/null 2>&1 || true
+    git checkout "${ROLLBACK_TAG}" >/dev/null 2>&1 || true
+    PULLED_NEW=1
+  else
+    if [[ "${RETURN_LATEST}" == "1" ]]; then
+      git checkout main >/dev/null 2>&1 || true
+    fi
+    CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+    if [[ "${CURRENT_BRANCH}" == "main" ]] && git diff --quiet && git diff --cached --quiet; then
+      BEFORE_REV="$(git rev-parse HEAD 2>/dev/null || echo "")"
+      git pull --ff-only origin main >/dev/null 2>&1 || true
+      AFTER_REV="$(git rev-parse HEAD 2>/dev/null || echo "")"
+      if [[ -n "${BEFORE_REV}" && "${BEFORE_REV}" != "${AFTER_REV}" ]]; then
+        PULLED_NEW=1
+      fi
     fi
   fi
 fi
