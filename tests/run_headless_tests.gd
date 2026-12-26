@@ -1790,6 +1790,7 @@ func _run_regressions(main: MainGame) -> void:
 	main.hazards._update_weather_and_hazards(0.5, GameState.get_current_zone(), true, false)
 	main._process(0.05)
 	_assert(GameState.chapter == 0 and GameState.zones.size() == 6 and campus_date.contains("OCTOBER 1931") and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and not main.actors.shoggoth_root.visible, "Begin Autumn Term launches Chapter 0 calm 6-zone Miskatonic Campus Hub with 0 drain and hidden Shoggoth")
+	_assert(main.actors.penguin_nodes.is_empty() and main.actors.elder_node.is_empty() and main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible and not main.actors.dyer_lamp_cone.visible, "Chapter 0 Campus Hub spawns zero enemies, wears 1931 Professor attire, and hides the polar headlamp cone")
 
 	# Journal and Ending screens display atmospheric in-world dates and never expose seed codes
 	main.modals.journal.toggle_journal(true)
@@ -1828,7 +1829,8 @@ func _run_regressions(main: MainGame) -> void:
 	# Embarking from Pier 4 (S.S. Arkham Gangplank) launches Chapter I Antarctica with Campus Preps applied
 	main.interactions.interact(campus_map["campus_wharf_arkham"])
 	main.modals.dialog.select_log_choice(0)
-	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND") and GameState.insight >= 12.0 and GameState.upper_caches_marked and GameState.flasks >= 1 and GameState.flashbulbs >= 4, "Embarking at Pier 4 launches Chapter I Antarctica with gathered Campus Preparations applied")
+	main._process(0.05)
+	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND") and GameState.insight >= 12.0 and GameState.upper_caches_marked and GameState.flasks >= 1 and GameState.flashbulbs >= 4 and main.actors.dyer_parka_rig.visible and not main.actors.dyer_professor_rig.visible, "Embarking at Pier 4 launches Chapter I Antarctica in polar parka with gathered Campus Preparations applied")
 
 	# Return to Campus from EndingScreen and trigger Arkham Blackout (Chapter IV) via Humming Crate
 	GameState.ended = false
