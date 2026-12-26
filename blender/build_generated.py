@@ -5,7 +5,7 @@ Build the script-generated Blender assets (no .blend source needed) into assets/
     blender -b --python blender/build_generated.py                 # everything
     blender -b --python blender/build_generated.py -- professor    # only names containing "professor"
 
-The twelve hand-modelled .blend exports are handled by export_glb.py and are left untouched here.
+The ten hand-modelled .blend exports are handled by export_glb.py and are left untouched here.
 """
 
 import importlib
@@ -20,11 +20,15 @@ OUT_DIR = os.path.join(os.path.dirname(HERE), "assets", "models")
 # output file -> (module, function)
 GENERATED = {
     "char_professor.glb": ("build_professor", "build"),
+    "char_dyer.glb": ("build_dyer", "build"),
     # Mythos creatures of the expedition chapters
     "creature_migo.glb": ("build_creatures", "build_migo"),
     "creature_polyp.glb": ("build_creatures", "build_polyp"),
     "creature_jenkin.glb": ("build_creatures", "build_jenkin"),
     "creature_nightgaunt.glb": ("build_creatures", "build_nightgaunt"),
+    # The two hero creatures: the Shoggoth and the Awakened Elder Thing
+    "creature_shoggoth.glb": ("build_hero_creatures", "build_shoggoth"),
+    "creature_elder_thing.glb": ("build_hero_creatures", "build_elder_thing"),
     # Professor's Study and fittings shared by all three campus rooms
     "prop_campus_wingback.glb": ("build_campus_study", "build_wingback"),
     "prop_campus_fireplace.glb": ("build_campus_study", "build_fireplace"),

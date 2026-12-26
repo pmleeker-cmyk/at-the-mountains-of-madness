@@ -44,6 +44,7 @@ var _creak_timer: float = 6.0
 var _page_timer: float = 9.0
 var _exp_ambient_timer: float = 3.5
 var _heartbeat_timer: float = 1.2
+var _strego_drum_timer: float = 0.83
 var _shepard_player: AudioStreamPlayer
 var _target_shepard_db: float = -80.0
 const CRITICAL_SFX_KEYS := ["jump", "land", "dash", "telegraph", "hit", "impact_thwack", "swing", "explosion", "camera_flash"]
@@ -132,6 +133,13 @@ func _process(delta: float) -> void:
 
 
 func _setup_bus_effects() -> void:
+	# Master bus peak limiter (-1.0 dB FS ceiling) prevents clipping during simultaneous flare, flash & screech cues
+	var master_idx := 0
+	var limiter := AudioEffectLimiter.new()
+	limiter.ceiling_db = -1.0
+	limiter.threshold_db = -2.0
+	AudioServer.add_bus_effect(master_idx, limiter)
+
 	# Unfiltered GameplaySFX bus: survival/platforming cues stay crisp even under heavy dread filtering
 	var sfx_idx := AudioServer.get_bus_index("GameplaySFX")
 	if sfx_idx < 0:
@@ -1092,6 +1100,25 @@ func _synthesize_expedition_extras() -> void:
 		shep[i] = acc
 	_sfx_streams["shepard_loop"] = _make_wav(shep, true)
 
+	# Stregoicavar ritual frame-drum thump (ramps dynamically from 72 BPM to 144 BPM before midnight)
+	var drum := _blank(0.28)
+	_mix_into(drum, _gen_tone(0.24, 92.0, 48.0, "sine", 0.36), 0.0)
+	_mix_into(drum, _gen_burst(0.04, 0.25, 0.16, 0.002, 2.5), 0.0)
+	_sfx_streams["stregoicavar_drum"] = _make_wav(drum)
+
+	# Dunwich Ibn-Ghazi mineral powder crystalline shimmer
+	var shim := _blank(0.95)
+	_mix_into(shim, _gen_tone(0.85, 2240.0, 2680.0, "sine", 0.14), 0.0)
+	_mix_into(shim, _gen_tone(0.75, 3360.0, 3120.0, "tri", 0.10), 0.08)
+	_mix_into(shim, _gen_burst(0.45, 0.65, 0.12, 0.04, 1.6), 0.02)
+	_sfx_streams["ibn_ghazi_shimmer"] = _make_wav(shim)
+
+	# Commoriom (Ch. VII) glacial sub-arctic harmonic resonance
+	var glac := _blank(1.6)
+	_mix_into(glac, _gen_tone(1.5, 110.0, 108.5, "sine", 0.18), 0.0)
+	_mix_into(glac, _gen_tone(1.3, 440.0, 446.0, "tri", 0.09), 0.12)
+	_sfx_streams["commoriom_resonance"] = _make_wav(glac)
+
 
 func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level: float = 0.0, dunwich_dist: float = 99.0, midnight_timer: float = 120.0) -> String:
 	if chapter == 0 or GameState.muted:
@@ -1101,6 +1128,16 @@ func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level
 	var dread := maxf(clampf((GameState.insight - 50.0) / 50.0, 0.0, 1.0), clampf((35.0 - sanity) / 35.0, 0.0, 1.0))
 	_target_shepard_db = lerpf(-34.0, -14.0, dread) if dread > 0.02 else -80.0
 	var played := ""
+	# Stregoicavar (Ch. VIII) 72-to-144 BPM drum ramp as midnight approaches
+	if chapter == 8 and midnight_timer > 0.0:
+		var ramp := clampf(1.0 - (midnight_timer / 90.0), 0.0, 1.0)
+		var bpm := lerpf(72.0, 144.0, ramp)
+		_strego_drum_timer -= dt
+		if _strego_drum_timer <= 0.0:
+			_strego_drum_timer = 60.0 / bpm
+			play_sfx("stregoicavar_drum", lerpf(-18.0, -9.0, ramp), lerpf(0.95, 1.08, ramp))
+			campus_cue_counts["stregoicavar_drum"] = int(campus_cue_counts.get("stregoicavar_drum", 0)) + 1
+			played = "stregoicavar_drum"
 	# Dynamic low-Sanity heartbeat (pulses faster as Sanity falls below 38)
 	if sanity < 38.0:
 		_heartbeat_timer -= dt
@@ -1131,6 +1168,12 @@ func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level
 					campus_cue_counts["whippoorwill"] = int(campus_cue_counts.get("whippoorwill", 0)) + 1
 					played = "whippoorwill"
 				_exp_ambient_timer = 5.2
+			7:
+				# Commoriom glacial sub-arctic harmonic resonance
+				play_sfx("commoriom_resonance", -13.0, randf_range(0.96, 1.04))
+				campus_cue_counts["commoriom_resonance"] = int(campus_cue_counts.get("commoriom_resonance", 0)) + 1
+				_exp_ambient_timer = 6.2
+				played = "commoriom_resonance"
 			8:
 				# Stregoicavar distant iron bell tolls as midnight approaches (< 45s)
 				if midnight_timer < 45.0:

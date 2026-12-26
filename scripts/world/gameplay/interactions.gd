@@ -498,7 +498,7 @@ func interact(h: Dictionary) -> void:
 				GameState.toast_requested.emit("Armitage's reagent case is empty.", 2.0)
 		"dunwich_dust":
 			var d_res := game.dunwich.dust_with_ibn_ghazi(GameState.player_x)
-			AudioEngine.play_sfx("camera_flash")
+			AudioEngine.play_sfx("ibn_ghazi_shimmer")
 			if bool(d_res.get("dusted", false)):
 				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "IBN-GHAZI DUSTED! HORROR REVEALED!", Color(0.76, 0.95, 1.0))
 				GameState.toast_requested.emit("The Dunwich Horror stands revealed in glowing mineral dust — recite the Counter-Incantation at the Altar!", 3.2)
@@ -604,6 +604,12 @@ func interact(h: Dictionary) -> void:
 		"elder_tablet":
 			var t_title: String = String(h.get("title", "STAR-ETCHED BASALT TABLET"))
 			var t_text: String = String(h.get("text", "Incised star-diagrams record elevated five-sided galleries above the shoggoth hauling-pits."))
+			if GameState.chapter in [5, 6, 7, 8]:
+				var note_idx := clampi(int(float(h.get("x", 0.0)) / maxf(1.0, GameState.world_len) * 3.0), 0, 2)
+				var cw_note := GameState.get_catwalk_field_note(GameState.chapter, note_idx)
+				if not cw_note.is_empty():
+					t_title = String(cw_note["title"]).to_upper()
+					t_text = String(cw_note["body"])
 			if GameState.crates_looted.has(hid):
 				modals.dialog.open_log(t_title, t_text, "Transcribed", [])
 				return
