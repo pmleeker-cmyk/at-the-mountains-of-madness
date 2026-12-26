@@ -51,6 +51,10 @@ func _expedition(ch: int, px: float) -> void:
 		GameState.enter_violet_rim()
 	elif ch == 4:
 		_main.start_miskatonic_university()
+	elif ch == 5:
+		_main.launch_innsmouth_expedition()
+	elif ch == 6:
+		_main.launch_dunwich_expedition()
 	GameState.chapter_transition_timer = 0.0
 	_main.modals.chapter_card.hide_chapter_card()
 	if px >= 0.0:
@@ -89,6 +93,14 @@ func _run() -> void:
 		["ch2_sea", "exp", 2, 24.0],
 		["ch3_rim", "exp", 3, 22.0],
 		["ch4_blackout", "exp", 4, 22.0],
+		["ch5_square", "exp", 5, 9.0],
+		["ch5_gilman", "exp", 5, 23.0],
+		["ch5_wharf", "exp", 5, 40.0],
+		["ch5_reef", "exp", 5, 56.0],
+		["ch6_store", "exp", 6, 9.0],
+		["ch6_farm", "exp", 6, 24.0],
+		["ch6_glen", "exp", 6, 40.0],
+		["ch6_altar", "exp", 6, 56.0],
 		["ch1_lunge", "lunge", 1, 78.0],
 		["ch1_shoggoth", "shoggoth", 1, 78.0],
 		["ch1_elder", "elder", 1, 0.0],

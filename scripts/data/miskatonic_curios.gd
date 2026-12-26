@@ -114,7 +114,12 @@ static func format_expedition_atlas(arch: Dictionary) -> String:
 		if done:
 			cleared_n += 1
 		lines.append(("✓  [CLEARED]     " if done else "·  [UNEXPLORED]  ") + String(camp["name"]))
-	var header := "MISKATONIC EXPEDITION ATLAS · %d / %d CAMPAIGNS CLEARED · %d / %d CURIOS" % [cleared_n, ATLAS_CAMPAIGNS.size(), curios.size(), ORDER.size() - 1]
+	var medals_dict: Dictionary = arch.get("medals", {}) if arch.get("medals") is Dictionary else {}
+	var medal_n := 0
+	for mk in medals_dict.keys():
+		if medals_dict[mk] is Array:
+			medal_n += (medals_dict[mk] as Array).size()
+	var header := "MISKATONIC EXPEDITION ATLAS · %d / %d CAMPAIGNS CLEARED · %d / %d CURIOS · %d MEDALS" % [cleared_n, ATLAS_CAMPAIGNS.size(), curios.size(), ORDER.size() - 1, medal_n]
 	lines.push_front(header)
 	return "\n".join(lines)
 

@@ -367,8 +367,28 @@ func detect_surface_material(in_ruins: bool, is_sea: bool) -> String:
 	return "basalt"
 
 
+func is_platform_solid(plat: Dictionary) -> bool:
+	var mode := String(plat.get("phase_mode", ""))
+	if mode == "" or mode == "solid":
+		return true
+	var lit := GameState.lamp_on and GameState.battery > 0.0
+	if not lit and actors != null:
+		var px := (float(plat.get("x0", 0.0)) + float(plat.get("x1", 0.0))) * 0.5
+		for fl in actors.flares:
+			if absf(float(fl["x"]) - px) <= 4.5:
+				lit = true
+				break
+	if mode == "lantern_solid":
+		return lit
+	if mode == "shadow_solid":
+		return (not lit) or GameState.get_insight_tier() >= 2
+	return true
+
+
 func _find_supporting_platform(wx: float, wy: float) -> Dictionary:
 	for plat in GameState.platforms:
+		if not is_platform_solid(plat):
+			continue
 		var py: float = float(plat["y"])
 		if absf(py - wy) <= 0.14 and wx >= float(plat["x0"]) - 0.24 and wx <= float(plat["x1"]) + 0.24:
 			return plat
@@ -610,6 +630,8 @@ func trigger_slide() -> bool:
 
 
 func _trigger_dash() -> void:
+	if GameState.chapter == 0:
+		return
 	if GameState.dash_cd > 0.0:
 		return
 	if not GameState.player_grounded:

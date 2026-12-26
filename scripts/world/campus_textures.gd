@@ -39,6 +39,100 @@ static func grain() -> ImageTexture:
 	)
 
 
+## Roughness to go with grain(): the dense late wood of each ring takes the polish, the open early
+## wood between stays duller, so a lamp's sheen breaks along the grain instead of lying flat.
+static func grain_rough() -> ImageTexture:
+	return _cached("grain_rough", func() -> Image:
+		var s := 128
+		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
+		for y in range(s):
+			var v := float(y) / float(s)
+			for x in range(s):
+				var u := float(x) / float(s)
+				var ring := sin(TAU * (v * 11.0 + 0.30 * sin(TAU * u * 2.0) + 0.16 * sin(TAU * (u * 5.0 + v * 3.0))))
+				var r := clampf(0.84 - ring * 0.14 + (_hash(float(x), float(y)) - 0.5) * 0.04, 0.0, 1.0)
+				img.set_pixel(x, y, Color(r, r, r))
+		return img
+	)
+
+
+static func _patina_noise() -> Image:
+	var n := FastNoiseLite.new()
+	n.seed = 1931
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	n.fractal_octaves = 3
+	n.frequency = 0.030
+	return n.get_seamless_image(128, 128)
+
+
+## Tarnish for brass and gilt (multiplied by the metal's colour): mostly clean, with soft
+## brown-green blooms where hands and polish never reach.
+static func patina() -> ImageTexture:
+	return _cached("patina", func() -> Image:
+		var src := _patina_noise()
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in range(128):
+			for x in range(128):
+				var t := smoothstep(0.24, 0.46, src.get_pixel(x, y).r)
+				img.set_pixel(x, y, Color(0.62, 0.66, 0.50).lerp(Color.WHITE, t))
+		return img
+	)
+
+
+## Roughness to go with patina(): the tarnished blooms are dull, the clean metal keeps its shine.
+static func patina_rough() -> ImageTexture:
+	return _cached("patina_rough", func() -> Image:
+		var src := _patina_noise()
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in range(128):
+			for x in range(128):
+				var r := lerpf(1.0, 0.66, smoothstep(0.24, 0.46, src.get_pixel(x, y).r))
+				img.set_pixel(x, y, Color(r, r, r))
+		return img
+	)
+
+
+## Knotted wool for a rug whose picture is w x h pixels: one raised knot every few pixels, in rows
+## that are offset like a real weave. Made at the rug's own size so it maps 1:1 with the pattern.
+static func weave_normal(w: int, h: int) -> ImageTexture:
+	return _cached("weave_%dx%d" % [w, h], func() -> Image:
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			var row := y / 4
+			for x in range(w):
+				var kx := float((x + (row % 2) * 2) % 4) / 4.0
+				var ky := float(y % 4) / 4.0
+				var knot := sin(PI * kx) * sin(PI * ky)
+				var g := clampf(0.25 + 0.65 * knot + (_hash(float(x), float(y)) - 0.5) * 0.10, 0.0, 1.0)
+				img.set_pixel(x, y, Color(g, g, g))
+		img.bump_map_to_normal_map(2.4)
+		img.generate_mipmaps()
+		return img
+	)
+
+
+## Normal map laid out exactly like flagstone(): each flag is a slightly dished slab and the
+## mortar joints between them are cut in, so the joints catch the light.
+static func flagstone_normal() -> ImageTexture:
+	return _cached("flagstone_normal", func() -> Image:
+		var s := 256
+		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
+		var rh := s / 4
+		for y in range(s):
+			var row := y / rh
+			var ly := y % rh
+			for x in range(s):
+				var fx := (x + (row % 2) * 64) % s
+				var lx := fx % 128
+				# distance in pixels to the nearest joint, on either axis
+				var edge := float(mini(mini(ly, rh - 1 - ly), mini(lx, 127 - lx)))
+				var g := smoothstep(0.0, 5.0, edge) * 0.80 + (_hash(float(x), float(y)) - 0.5) * 0.06 + 0.10
+				img.set_pixel(x, y, Color(g, g, g))
+		img.bump_map_to_normal_map(5.0)
+		return img
+	)
+
+
 ## Fine pebbled normal map for leather and cloth.
 static func fine_normal() -> ImageTexture:
 	return _cached("fine_normal", func() -> Image:
@@ -364,6 +458,36 @@ static func soft_blob() -> ImageTexture:
 				var d := Vector2(float(x) - 31.5, float(y) - 31.5).length() / 31.5
 				var a := clampf(1.0 - d, 0.0, 1.0)
 				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a * a * (3.0 - 2.0 * a)))
+		return img
+	)
+
+
+## Shade that is full along its top edge and gone by its bottom edge: laid where a wall meets
+## the floor, the ceiling or another wall, it gives the seam the depth a real corner has.
+static func edge_fade() -> ImageTexture:
+	return _cached("edge_fade", func() -> Image:
+		var img := Image.create(4, 64, false, Image.FORMAT_RGBA8)
+		for y in range(64):
+			var a := 1.0 - float(y) / 63.0
+			for x in range(4):
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a * a))
+		return img
+	)
+
+
+## A shaft of light: brightest where it comes in at the top, fading down its length and out to both sides.
+static func light_shaft() -> ImageTexture:
+	return _cached("light_shaft", func() -> Image:
+		var w := 48
+		var h := 96
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			var v := float(y) / float(h - 1)
+			for x in range(w):
+				var u := absf(float(x) / float(w - 1) - 0.5) * 2.0
+				var side := clampf(1.0 - u, 0.0, 1.0)
+				var streak := 0.82 + 0.18 * sin(float(x) * 1.7)
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, side * side * (3.0 - 2.0 * side) * pow(1.0 - v, 1.4) * streak))
 		return img
 	)
 

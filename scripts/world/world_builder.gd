@@ -334,6 +334,10 @@ func rebuild_world() -> void:
 			sl.position = Vector3(cx, 1.5, -3.2)
 			_zone_root.add_child(sl)
 
+	if GameState.chapter != 0:
+		var cover_script := preload("res://scripts/world/depth_cover_props.gd")
+		cover_script.build(_prop_root, GameState.chapter, GameState.world_len)
+
 	# Shadowed basalt hiding alcoves (real prop_alcove.glb)
 	for a in GameState.alcoves:
 		if _loaded_scenes.has("alcove"):
