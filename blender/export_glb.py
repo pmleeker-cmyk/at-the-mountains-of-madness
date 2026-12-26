@@ -35,7 +35,8 @@ EXPORT_MAP = [
     ("gate.blend", "env_gate.glb", True),
     ("sea_biome.blend", "env_sea.glb", True),
     ("prop_alcove.blend", "prop_alcove.glb", False),
-    ("dyer.blend", "char_dyer.glb", False),
+    # char_dyer.glb is no longer exported from dyer.blend: it is built from script by
+    # build_dyer.py (blender -b --python blender/build_generated.py -- char_dyer).
     ("danforth.blend", "char_danforth.glb", False),
     # creature_shoggoth.glb and creature_elder_thing.glb now come from build_hero_creatures.py;
     # exporting the old .blend scenes here would overwrite the new rigs.

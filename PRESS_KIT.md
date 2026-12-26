@@ -1,0 +1,73 @@
+# Notes from the Northwing — Press Kit (v4.0.0)
+
+## Fact Sheet
+
+- **Title:** Notes from the Northwing
+- **Version:** v4.0.0
+- **Genre:** 2.5D Atmospheric Stealth-Survival Horror / Dark Academia Mystery
+- **Engine:** Godot 4.8 (Native 3D/2.5D `Node3D`, 46+ custom Blender `.glb` assets, 100% procedural WAV audio)
+- **Platforms:** Windows, Linux, macOS (Keyboard/Mouse & Full Gamepad Support)
+- **Release Window:** 2026 (itch.io / Steam)
+- **Developer:** Paul Leeker (Independent Developer & Author)
+- **Canon:** Strictly adapted from the 1931 *Weird Tales* Triumvirate — H. P. Lovecraft, Clark Ashton Smith, and Robert E. Howard.
+
+---
+
+## Elevator Pitch
+
+*Autumn Term, 1931. Some footnotes should never be followed into the field.*
+
+*Notes from the Northwing* is a Mignola-inspired chiaroscuro 2.5D stealth-survival game set across Miskatonic University and eight global expeditions. Slip between ink-drenched depth lanes, balance body heat, sanity, carbide headlamp battery, and magnesium flares, photograph fifteen impossible anomalies with Pickman's Lens, and steer your investigation toward one of fifteen *Arkham Advertiser* front-page endings.
+
+---
+
+## Key Features
+
+- **9 Playable Chapters Across the 1931 Triumvirate Canon:** Explore the 3D Miskatonic Campus Hub (Northwing Study, Orne Memorial Library, Faculty Lounge) before launching into Antarctica (Ch. I–III), the Miskatonic Blackout (Ch. IV), Innsmouth (Ch. V), Dunwich (Ch. VI), Smith's frozen Commoriom (Ch. VII), and Howard's Black Stone of Stregoicavar (Ch. VIII).
+- **2.5D Depth-Lane Stealth & Period Fieldcraft:** Shift between foreground occluders and background shadow lanes while managing a Carbide Headlamp, Ice Pick, Crimson & Thermite Flares, Blasting Charges, Kerosene Flask, Shortwave Radio, and the Powder of Ibn-Ghazi.
+- **Pickman's Lens & Red-String Investigation Corkboard:** Expose 15 archival photographic plates, debrief with Dr. Armitage, Prof. Wilmarth, and Prof. Pabodie, pair Dual-Curio Synergies in the Northwing Vitrine, and track branching leads toward 15 distinct endings.
+- **100% Procedural Synthesized Audio:** Zero stock sound libraries—every blizzard squall, Shepard-tone dread loop, Innsmouth tide swell, and dynamic 72-to-144 BPM Stregoicavar midnight drum ramp is generated procedurally in real time.
+- **Built-In Accessibility & Input Parity:** Full Keyboard/Mouse and Gamepad support plus persisted toggles for screen shake, camera roll lock, and chromatic aberration.
+
+---
+
+## Recommended Screenshot Captions (for Press & Storefront)
+
+1. **Northwing Study (Ch. 0):** *Prepare between expeditions in Miskatonic University's Northwing Study—cross-reference leads on the Red-String Corkboard and pair Dual-Curio Synergies.*
+2. **Lake's Camp & Violet Rim (Ch. I–III):** *Arc magnesium flares across the ink-drenched Antarctic plateau while managing body heat and dwindling carbide headlamp battery.*
+3. **Gilman House & Marsh Wharf (Ch. V):** *Slip into 2.5D shadow lanes along rotting Innsmouth catwalks as the spring tide rises beneath Devil's Reef.*
+4. **Sentinel Hill (Ch. VI):** *Scatter the Powder of Ibn-Ghazi into the October gale to reveal what stalks the standing stones above Dunwich.*
+5. **Eibon's Saturnian Threshold (Ch. VII):** *Cross translucent glacial bridges beneath Mount Voormithadreth where Hyperborean ruins still radiate unnatural warmth.*
+6. **Watch-Fire Ridge (Ch. VIII):** *Outlast the dynamic 72-to-144 BPM midnight countdown beside the octagonal Black Stone of Stregoicavar.*
+
+---
+
+## Storefront Capsule Assets
+
+All public Steam (`616×353`, `460×215`, `231×87`, `3840×1240` Hero) and itch.io (`630×500`) capsules are staged and rendered directly in **Blender** using the game's authentic `.glb` 3D assets and Mignola chiaroscuro ink-outline look (zero AI-generated storefront imagery).
+
+---
+
+## Developer Bio
+
+Developed in Godot 4.8 by Paul Leeker, *Notes from the Northwing* blends period 1931 academic research, graphic-novel chiaroscuro lighting, and classic *Weird Tales* cosmic dread into a self-contained indie survival experience built with custom Blender assets and 100% procedural audio.
+
+---
+
+## v4.0.0 Release Announcement Copy (itch.io Devlog / Reddit / Godot Communities)
+
+### Notes from the Northwing (v4.0.0) — Autumn Term, 1931 Is Live
+
+After months of building in **Godot 4.8**, *Notes from the Northwing* v4.0.0 is feature-complete: 9 playable chapters, 46+ custom Blender `.glb` models rendered in Mignola-style chiaroscuro ink-outlines, 100% procedural synthesized audio (zero external WAV/MP3 files), and 15 distinct *Arkham Advertiser* front-page endings.
+
+Start in the 3D Miskatonic University Campus Hub—consulting Dr. Armitage, Prof. Wilmarth, and Prof. Pabodie—before heading into 2.5D depth-lane stealth expeditions strictly drawn from the 1931 *Weird Tales* Triumvirate: **Lovecraft** (Antarctica, Orne Library, Innsmouth, Dunwich), **Clark Ashton Smith** (glacial Commoriom beneath Mount Voormithadreth), and **Robert E. Howard** (the Black Stone of Stregoicavar).
+
+**What's New in v4.0.0:**
+
+- All 15 *Arkham Advertiser* front-page dispatches, 12 Chapter V–VIII catwalk field notes, and 6 post-expedition faculty debriefs wired directly into the ending and campus progression loops.
+- All 15 Pickman's Lens silver-gelatin plates upgraded with diegetic Orne Library archival catalog captions.
+- Full procedural audio mastering (`-1.0 dB FS` limiter, separated `GameplaySFX` and filtered `Ambience` buses, plus a dynamic 72-to-144 BPM Stregoicavar midnight drum ramp).
+- Verified Keyboard/Mouse & Gamepad parity plus persisted accessibility toggles (screen shake, camera roll lock, chromatic aberration).
+- Automated headless unit & full-campaign playthrough test suites passing on `main`.
+
+*Report to the Northwing. Keep your carbide lamp shuttered when the floorboards creak.*

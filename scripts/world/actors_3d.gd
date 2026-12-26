@@ -161,6 +161,21 @@ func _apply_actor_grit(node: Node, normal_tex: Texture2D, uv_scale: float, min_r
 		_apply_actor_grit(child, normal_tex, uv_scale, min_roughness, spec)
 
 
+## Keeps a sculpted rig's own textures but makes its cloth, fur and leather matte, so the headlamp
+## does not sparkle on them. Metal, glass and anything that glows are left as they are.
+func _soften_actor_sheen(node: Node, min_roughness: float, spec: float) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+				if mat and not mat.emission_enabled and mat.metallic < 0.45 and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					mat.roughness = maxf(mat.roughness, min_roughness)
+					mat.metallic_specular = spec
+	for child in node.get_children():
+		_soften_actor_sheen(child, min_roughness, spec)
+
+
 func _load_glb(path: String) -> Node3D:
 	if ResourceLoader.exists(path):
 		var sc: PackedScene = load(path)
@@ -240,8 +255,10 @@ func _build_dyer() -> void:
 	dyer_mesh.name = "DyerVisualRoot"
 	dyer_root.add_child(dyer_mesh)
 
+	# Sculpted Blender rig (blender/build_dyer.py). It carries its own canvas, fur and leather textures,
+	# so it is not given the generic cloth grit that would paint over them: only the shine is taken off.
 	dyer_parka_rig = _load_glb("res://assets/models/char_dyer.glb")
-	_apply_actor_grit(dyer_parka_rig, _cloth_normal_tex, 2.0, 0.88, 0.14)
+	_soften_actor_sheen(dyer_parka_rig, 0.88, 0.14)
 	_parka_joints.clear()
 	_collect_joints(dyer_parka_rig, _parka_joints)
 	dyer_mesh.add_child(dyer_parka_rig)
@@ -1103,12 +1120,13 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		else:
 			lamp_mul = 0.86 + sin(_time * 19.0) * 0.14 * stress
 	var lamp_active := GameState.chapter != 0 and GameState.lamp_on and GameState.battery > 0.0
-	dyer_lamp.visible = lamp_active
-	dyer_lamp.light_energy = 14.0 * lamp_mul
+	var emergency_filament := GameState.chapter != 0 and GameState.lamp_on and GameState.battery <= 0.0
+	dyer_lamp.visible = lamp_active or emergency_filament
+	dyer_lamp.light_energy = (14.0 * lamp_mul) if lamp_active else (14.0 * 0.15)
 	if dyer_lamp_cone:
-		dyer_lamp_cone.visible = lamp_active
+		dyer_lamp_cone.visible = lamp_active or emergency_filament
 		if _lamp_cone_mat:
-			_lamp_cone_mat.set_shader_parameter("beam_energy", 0.265 * lamp_mul)
+			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.265 * lamp_mul) if lamp_active else (0.265 * 0.15))
 	var lamp_y := 1.02 if (sliding or GameState.in_low_tunnel) else (1.30 if GameState.sneaking else 1.56 + bob * 0.6)
 	var lamp_pitch := -6.0 + clampf(GameState.player_vy * 1.6, -12.0, 12.0) + (sin(_walk_cycle * 2.0) * 1.4 if (moving and not airborne) else 0.0)
 	dyer_lamp.position = Vector3(0.28 * float(GameState.player_dir), lamp_y, 0.18)

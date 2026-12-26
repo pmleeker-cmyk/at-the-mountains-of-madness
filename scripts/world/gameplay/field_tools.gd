@@ -229,6 +229,25 @@ func trigger_camera_flash() -> Dictionary:
 	}
 
 
+const ARCHIVAL_PLATE_CAPTIONS: Dictionary = {
+	"plate_clash": "Plate 01: Barrel-bodied crinoid entity locked in combat with a shifting black protoplasmic mass. Exposed by magnesium flash; emulsion warped along the margins.",
+	"plate_shoggoth": "Plate 02: Fifteen-foot iridescent column of eyes and pseudopods surging through the lower tunnel. Captured on high-speed silver plate before the shutter jammed.",
+	"plate_elder": "Plate 03: Five-winged radial specimen standing upright beside a basalt vault portal. Star-shaped head clearly resolved under carbide headlamp and flash.",
+	"plate_violet_rim": "Plate 04: Astral Survey Pylon silhouetted against the violet-black peaks beyond the southern plateau. Magnetic compass needles spun freely during this exposure.",
+	"plate_zadok": "Plate 05: Nonagenarian witness photographed beside the rotting pilings of Marsh Wharf at dusk. Subject vanished before federal agents cordoned the harbor.",
+	"plate_devils_reef": "Plate 06: Cyclopean masonry rising above the spring-tide breakers along Devil's Reef. Searchlight beam catches wet green-black ledges unrecorded on coastal charts.",
+	"plate_sentinel_hill": "Plate 07: Megalithic table-stone scorched by localized lightning above Cold Spring Glen. Airborne Ibn-Ghazi ash briefly outlines a towering mass above the slab.",
+	"plate_commoriom_arch": "Plate 08: Hexagonal arch of translucent glacial ice beneath Mount Voormithadreth. Incised glyphs match Gaspard du Nord's Norman-French Hyperborean fragments.",
+	"plate_black_stone": "Plate 09: Sixteen-foot octagonal monolith photographed seconds before midsummer midnight. Eroded toad-serpent friezes corroborate Friedrich von Junzt's dossier.",
+	"plate_specimen": "Plate 10: Canvas field tarp pulled back at Lake's Camp, revealing a six-foot crinoid barrel torso. Dissection notes recovered beside the frozen table are sealed.",
+	"plate_mural": "Plate 11: Five-pointed bas-reliefs chiseled into sub-glacial limestone walls. Carving technique predates all known terrestrial strata by tens of millions of years.",
+	"plate_gate": "Plate 12: Concentric pentagonal stone lock sealing the lower corridor beneath Lake's Camp. Deep score marks around the rim indicate forced entry from within.",
+	"plate_beacon": "Plate 13: Phosphorescent crystalline obelisk rising from the warm abyssal waters below the Ross Ice Shelf. Its pale radiance exposed the plate without flash.",
+	"plate_tablet": "Plate 14: Elevated gallery tablet mapping unknown constellations in incised brass and slate. Orne Library astronomers refuse to verify the depicted epochs.",
+	"plate_ski_plane": "Plate 15: Ice-sheared fuselage of a Miskatonic Dornier ski-plane half-buried at Lake's Camp. Fuselage ribs show torsional damage inconsistent with gale winds.",
+}
+
+
 func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 	var dir_f := float(GameState.player_dir)
 	var shog_in_frame := shog_vis and absf(GameState.shoggoth_x - GameState.player_x) <= 9.5 and ((GameState.shoggoth_x - GameState.player_x) * dir_f >= -1.8)
@@ -243,7 +262,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 			"title": "THE ANCIENT REBELLION",
 			"motif": "clash",
 			"insight": 20.0,
-			"caption": "Silver-gelatin flash plate capturing a winged Old One clashing mid-vault with a surging mass of crimson-eyed Shoggoth protoplasm.",
+			"caption": ARCHIVAL_PLATE_CAPTIONS["plate_clash"],
 		}
 	if shog_in_frame:
 		return {
@@ -251,7 +270,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 			"title": "PROTOPLASMIC HORROR",
 			"motif": "shoggoth",
 			"insight": 16.0,
-			"caption": "High-contrast magnesium exposure freezing a fifteen-foot wall of iridescent black slime studded with tracking eyes.",
+			"caption": ARCHIVAL_PLATE_CAPTIONS["plate_shoggoth"],
 		}
 	if et_in_frame:
 		return {
@@ -259,7 +278,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 			"title": "AWAKENED OLD ONE",
 			"motif": "elder",
 			"insight": 16.0,
-			"caption": "Five membranous wings spread across the cyclopean vault—living proof that Lake's forty-million-year specimens were only dormant.",
+			"caption": ARCHIVAL_PLATE_CAPTIONS["plate_elder"],
 		}
 	if GameState.chapter == 3:
 		for p in GameState.survey_pylons:
@@ -270,7 +289,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "THE VIOLET MIRAGE",
 					"motif": "rim",
 					"insight": 18.0,
-					"caption": "Beyond the shattered Astral Survey Pylon rise monolithic black pinnacles split by forks of non-Euclidean violet lightning.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_violet_rim"],
 				}
 
 	var best_h: Dictionary = {}
@@ -291,7 +310,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "OLD ZADOK ALLEN · MARSH WHARF",
 					"motif": "specimen",
 					"insight": 14.0,
-					"caption": "Salt-flecked magnesium exposure of Innsmouth's last witness pointing toward the black swell of Devil's Reef.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_zadok"],
 				}
 			"innsmouth_extract":
 				return {
@@ -299,7 +318,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "DEVIL'S REEF SEA-WALL",
 					"motif": "beacon",
 					"insight": 16.0,
-					"caption": "High-water flash plate revealing cyclopean green masonry rising beneath the Newburyport searchlight beam.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_devils_reef"],
 				}
 			"dunwich_altar":
 				return {
@@ -307,7 +326,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "SENTINEL HILL STONE ALTAR",
 					"motif": "gate",
 					"insight": 16.0,
-					"caption": "Lightning-scorched standing stones on Sentinel Hill with Ibn-Ghazi mineral dust suspended in the autumn gale.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_sentinel_hill"],
 				}
 			"hyperborea_seal":
 				return {
@@ -315,7 +334,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "EIBON'S SATURNIAN THRESHOLD",
 					"motif": "rim",
 					"insight": 18.0,
-					"caption": "Silver-gelatin exposure of Eibon's ancient Saturnian ice-arch gleaming beneath Mount Voormithadreth, matching Gaspard du Nord's Norman-French folio.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_commoriom_arch"],
 				}
 			"black_stone_altar":
 				return {
@@ -323,7 +342,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "THE BLACK STONE OF STREGOICAVAR",
 					"motif": "mural",
 					"insight": 18.0,
-					"caption": "Octagonal pre-human monolith photographed moments before midnight in the Hungarian mountains, corroborating Friedrich von Junzt's suppressed dossier.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_black_stone"],
 				}
 			"specimen":
 				return {
@@ -331,7 +350,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "SPECIMEN NO. 4 TARP",
 					"motif": "specimen",
 					"insight": 14.0,
-					"caption": "Radiate crinoid barrel torso resting on glacial ice at Lake's forward excavation site.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_specimen"],
 				}
 			"mural":
 				return {
@@ -339,7 +358,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "CYCLOPEAN STAR-RELIEF",
 					"motif": "mural",
 					"insight": 14.0,
-					"caption": "Raking magnesium flash reveals deep five-pointed bas-reliefs chronicling the rise and fall of the polar metropolis.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_mural"],
 				}
 			"gate":
 				return {
@@ -347,7 +366,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "FIVE-POINTED BASALT VALVE",
 					"motif": "gate",
 					"insight": 14.0,
-					"caption": "Concentric stone star-rings sealing the abyssal descent beneath the fifty-million-year citadel.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_gate"],
 				}
 			"beacon":
 				return {
@@ -355,7 +374,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "SUBTERRANEAN SEA BEACON",
 					"motif": "beacon",
 					"insight": 15.0,
-					"caption": "Bipyramidal phosphorescent crystal obelisk standing watch along the warm sunless ocean.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_beacon"],
 				}
 			"elder_tablet":
 				return {
@@ -363,7 +382,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 					"title": "UPPER VAULT STAR-CHART",
 					"motif": "mural",
 					"insight": 15.0,
-					"caption": "Inverted celestial cartography recovered from an elevated five-sided gallery.",
+					"caption": ARCHIVAL_PLATE_CAPTIONS["plate_tablet"],
 				}
 
 	if GameState.chapter == 1 and GameState.player_x < 15.5:
@@ -372,7 +391,7 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 			"title": "WRECKED 1931 SKI-PLANE",
 			"motif": "plane",
 			"insight": 12.0,
-			"caption": "Ice-sheared fuselage at Lake's Camp silhouetted against the distant cyclopean Elder skyline.",
+			"caption": ARCHIVAL_PLATE_CAPTIONS["plate_ski_plane"],
 		}
 	return {}
 
