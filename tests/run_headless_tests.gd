@@ -759,6 +759,7 @@ func _run_all() -> void:
 	await _run_dyer_parka_tests(main)
 	_run_live_dual_state_and_caption_tests(main)
 	_run_v4_balance_and_qa_audit(main)
+	_run_v5_scholar_rpg_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -4958,4 +4959,117 @@ func _run_v4_balance_and_qa_audit(main: Node) -> void:
 	var x_before := GameState.player_x
 	main.step_simulation(1.0 / 60.0)
 	_assert(absf(GameState.player_x - x_before) < 1.0, "QA Audit: MainGame.step_simulation(1/60) executes deterministically")
+
+
+func _run_v5_scholar_rpg_tests(main: Node) -> void:
+	var rpg = GameState.ScholarRPGScript
+	GameState.scholar_skills = rpg.default_skills()
+	GameState.research_xp = 0
+	GameState.research_xp_total = 0
+	GameState.skill_checks_passed = 0
+
+	# 1. Defaults & bounded caps
+	_assert(GameState.get_skill_rank("occultism") == 1 and GameState.get_skill_rank("stealth") == 1, "ScholarRPG: All 5 skills start at Rank 1")
+	_assert(rpg.fieldcraft_drain_mul(5) >= 0.72 and rpg.stealth_echo_mul(5) >= 0.68 and rpg.composure_sanity_mul(5) >= 0.68, "ScholarRPG: Max-rank survival multipliers stay bounded to preserve tension")
+
+	# 2. Research XP & upgrade economy
+	_assert(not GameState.upgrade_scholar_skill("occultism"), "ScholarRPG: Cannot upgrade skill with 0 XP")
+	GameState.award_research_xp(100, "Test Grant")
+	_assert(GameState.research_xp == 100 and GameState.upgrade_scholar_skill("occultism") and GameState.get_skill_rank("occultism") == 2 and GameState.research_xp == 70, "ScholarRPG: Rank 1->2 upgrade deducts 30 XP cleanly")
+	_assert(GameState.upgrade_scholar_skill("occultism") and GameState.get_skill_rank("occultism") == 3 and GameState.research_xp == 15, "ScholarRPG: Rank 2->3 upgrade deducts 55 XP cleanly")
+	_assert(GameState.passes_skill_check("occultism", 3) and not GameState.passes_skill_check("mechanics", 3), "ScholarRPG: passes_skill_check enforces rank thresholds")
+
+	# 3. Live Stealth echo reduction
+	GameState.build_expedition("RPG1", "standard")
+	GameState.echo = 0.0
+	GameState.scholar_skills["stealth"] = 1
+	GameState.emit_echo(10.0, 20.0, 5.0)
+	var echo_r1 := GameState.echo
+	GameState.echo = 0.0
+	GameState.scholar_skills["stealth"] = 5
+	GameState.emit_echo(10.0, 20.0, 5.0)
+	var echo_r5 := GameState.echo
+	_assert(echo_r5 < echo_r1 - 4.0, "ScholarRPG: Stealth Rank 5 emits less Echo than Rank 1 (%.1f vs %.1f)" % [echo_r5, echo_r1])
+
+	# 4. Live Composure sanity resistance & grace bonus
+	GameState.invuln = 0.0
+	GameState.ended = false
+	GameState.chapter_transition_timer = 0.0
+	GameState.sanity = 100.0
+	GameState.heat = 100.0
+	GameState.scholar_skills["composure"] = 1
+	GameState.take_damage(0.0, 20.0, "TEST")
+	var san_r1 := GameState.sanity
+	var inv_r1 := GameState.invuln
+	GameState.invuln = 0.0
+	GameState.sanity = 100.0
+	GameState.scholar_skills["composure"] = 5
+	GameState.take_damage(0.0, 20.0, "TEST")
+	var san_r5 := GameState.sanity
+	var inv_r5 := GameState.invuln
+	_assert(san_r5 > san_r1 + 4.0 and inv_r5 > inv_r1 + 0.35, "ScholarRPG: Composure Rank 5 reduces Sanity loss (%.1f vs %.1f) and extends invuln (%.2f vs %.2f)" % [san_r5, san_r1, inv_r5, inv_r1])
+
+	# 5. Live [OCCULTISM 3] zero-shock mural decode check + XP
+	GameState.scholar_skills["occultism"] = 3
+	GameState.sanity = 90.0
+	GameState.murals_decoded.clear()
+	var xp_before := GameState.research_xp
+	var checks_before := GameState.skill_checks_passed
+	var fake_mural := {"id": "mural_rpg_test", "mural_idx": 0, "label": "Test Relief", "glyph": "SOL", "x": 14.0, "lore": {"text": "Ancient star-carving."}}
+	main.interactions._complete_mural_decode(fake_mural)
+	_assert(absf(GameState.sanity - 90.0) < 0.01 and GameState.skill_checks_passed == checks_before + 1 and GameState.research_xp > xp_before, "ScholarRPG: [OCCULTISM 3] decodes mural with zero Sanity shock and awards Research XP")
+
+	# 6. Phase 3: 6 Faculty Commissions, 10 Skill-Gated Dialogue Checks & 3-Tier Gear Upgrades
+	_assert(rpg.FACULTY_COMMISSIONS.size() == 6 and rpg.SKILL_DIALOGUE_CHECKS.size() == 10, "ScholarRPG Phase 3: Defines 6 Faculty Commissions and 10 Skill Dialogue Checks")
+	var p3_diegetic := true
+	for cid in rpg.FACULTY_COMMISSIONS.keys():
+		var c: Dictionary = rpg.FACULTY_COMMISSIONS[cid]
+		var blob := String(c.get("letter_brief", "")) + String(c.get("completion_reply", ""))
+		if blob.find("Lovecraft") != -1 or blob.find("Clark Ashton Smith") != -1 or blob.find("Robert E. Howard") != -1:
+			p3_diegetic = false
+	for did in rpg.SKILL_DIALOGUE_CHECKS.keys():
+		var d: Dictionary = rpg.SKILL_DIALOGUE_CHECKS[did]
+		var dblob := String(d.get("choice_label", "")) + String(d.get("response", ""))
+		if dblob.find("Lovecraft") != -1 or dblob.find("Clark Ashton Smith") != -1 or dblob.find("Robert E. Howard") != -1:
+			p3_diegetic = false
+	_assert(p3_diegetic, "ScholarRPG Phase 3: All 6 commissions & 10 skill dialogue branches are 100%% diegetic")
+	GameState.commissions_completed.clear()
+	GameState.dialogue_checks_done.clear()
+	GameState.gear_tiers = rpg.default_gear_tiers()
+	GameState.research_xp = 120
+	_assert(GameState.upgrade_gear_tier("condenser_lens") and GameState.get_gear_tier("condenser_lens") == 2 and GameState.research_xp == 80, "ScholarRPG Phase 3: Gear Tier 1->2 upgrade deducts 40 XP cleanly")
+	var arm_checks := GameState.get_npc_skill_checks("armitage")
+	_assert(arm_checks.size() >= 3, "ScholarRPG Phase 3: Dr. Armitage exposes skill-gated dialogue checks (got %d)" % arm_checks.size())
+	GameState.scholar_skills["occultism"] = 2
+	var d_res := GameState.trigger_skill_dialogue_check("check_occultism_eibon_gloss")
+	_assert(bool(d_res.get("ok", false)) and bool(d_res.get("first_time", false)) and int(d_res.get("xp_bonus", 0)) == 15, "ScholarRPG Phase 3: Triggering eligible dialogue check awards bonus XP once")
+	var c_res := GameState.complete_commission("armitage_hyperborean_rubbing")
+	_assert(not c_res.is_empty() and GameState.commissions_completed.has("armitage_hyperborean_rubbing"), "ScholarRPG Phase 3: Completing a faculty commission awards XP and records completion")
+
+	# 7. Save/Load round-trip of Scholar RPG state
+	GameState.scholar_skills["mechanics"] = 4
+	GameState.research_xp = 42
+	GameState.save_run("RPG Save Test")
+	GameState.scholar_skills = rpg.default_skills()
+	GameState.gear_tiers = rpg.default_gear_tiers()
+	GameState.commissions_completed.clear()
+	GameState.research_xp = 0
+	GameState.load_saved_run()
+	_assert(GameState.get_skill_rank("mechanics") == 4 and GameState.get_gear_tier("condenser_lens") == 2 and GameState.commissions_completed.has("armitage_hyperborean_rubbing") and GameState.research_xp == 42, "ScholarRPG: Save/load round-trip preserves skills, gear tiers, commissions, and Research XP")
+	# 8. Phase 4: Scholar Sheet UI tab & skill-gated faculty dialogue
+	main.modals.journal._refresh_journal_content()
+	var j_tabs: TabContainer = main.modals.journal._tab_container
+	var s_box: VBoxContainer = main.modals.journal._scholar_vbox
+	_assert(j_tabs != null and j_tabs.get_tab_count() == 6 and j_tabs.get_tab_title(5) == "Scholar", "ScholarRPG Phase 4: Journal exposes 6th 'Scholar' tab cleanly")
+	_assert(s_box != null and s_box.get_child_count() >= 15, "ScholarRPG Phase 4: Scholar tab populates skills, gear tiers, and commissions (got %d rows)" % (s_box.get_child_count() if s_box else 0))
+
+	# Reset clean defaults
+	GameState.scholar_skills = rpg.default_skills()
+	GameState.gear_tiers = rpg.default_gear_tiers()
+	GameState.commissions_completed.clear()
+	GameState.dialogue_checks_done.clear()
+	GameState.research_xp = 0
+	GameState.research_xp_total = 0
+	GameState.skill_checks_passed = 0
+
 

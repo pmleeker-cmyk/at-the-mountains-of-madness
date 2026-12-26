@@ -47,6 +47,8 @@ var _status_lbl: Label
 var _ctrl_box: HBoxContainer
 var _whisper_lbl: Label
 var _back_btn: Button
+var _aux_btn: Button # the extra action some puzzles have (Morse ping, acid drop)
+var _confirm_btn: Button # the one main action: sound / lock / decode / confirm
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -54,79 +56,31 @@ func _init(modals_ui: ModalsUI) -> void:
 
 
 func _build_puzzle() -> void:
-	_overlay = ColorRect.new()
-	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_overlay.color = Color(0.02, 0.024, 0.032, 0.86)
-	_overlay.visible = false
-	ui.add_child(_overlay)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_overlay.add_child(center)
-
-	_card = PanelContainer.new()
-	_card.custom_minimum_size = Vector2(664, 488)
-	_card_sb = MenuStyle.card_style()
-	_card.add_theme_stylebox_override("panel", _card_sb)
-	center.add_child(_card)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 9)
-	_card.add_child(vb)
-
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	_head_lbl = Label.new()
-	_head_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_head_lbl.add_theme_font_size_override("font_size", 15)
-	_head_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
-	top.add_child(_head_lbl)
-
-	_back_btn = Button.new()
-	_back_btn.focus_mode = Control.FOCUS_NONE
-	MenuStyle.style_button(_back_btn)
+	var case := ApparatusKit.build_case(ui, "", "")
+	_overlay = case["overlay"]
+	_card = case["card"]
+	_card_sb = case["style"]
+	_head_lbl = case["head"]
+	_sub_lbl = case["sub"]
+	_status_lbl = case["status"]
+	_ctrl_box = case["hints"]
+	_whisper_lbl = case["whisper"]
+	_back_btn = case["back"]
 	_back_btn.pressed.connect(close_puzzle)
-	top.add_child(_back_btn)
 
-	_sub_lbl = Label.new()
-	_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sub_lbl.custom_minimum_size = Vector2(0, 36)
-	_sub_lbl.add_theme_font_size_override("font_size", 12)
-	_sub_lbl.add_theme_color_override("font_color", Color(0.86, 0.83, 0.76, 0.92))
-	vb.add_child(_sub_lbl)
-
-	var frame := PanelContainer.new()
-	var fsb := StyleBoxFlat.new()
-	fsb.bg_color = Color(0.045, 0.05, 0.058, 1.0)
-	fsb.border_color = Color(0.56, 0.46, 0.28, 0.92)
-	fsb.set_border_width_all(2)
-	fsb.set_content_margin_all(4)
-	frame.add_theme_stylebox_override("panel", fsb)
-	vb.add_child(frame)
-
+	var frame := ApparatusKit.well()
+	(case["body"] as VBoxContainer).add_child(frame)
 	_canvas = MythosPuzzleCanvas.new()
 	_canvas.screen = self
 	_canvas.custom_minimum_size = Vector2(612, 262)
 	frame.add_child(_canvas)
 
-	_status_lbl = Label.new()
-	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status_lbl.add_theme_font_size_override("font_size", 12)
-	_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
-	vb.add_child(_status_lbl)
-
-	_ctrl_box = HBoxContainer.new()
-	_ctrl_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ctrl_box.add_theme_constant_override("separation", 8)
-	vb.add_child(_ctrl_box)
-
-	_whisper_lbl = Label.new()
-	_whisper_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_whisper_lbl.add_theme_font_size_override("font_size", 11)
-	_whisper_lbl.add_theme_color_override("font_color", Color(0.86, 0.36, 0.32, 0.85))
-	_whisper_lbl.visible = false
-	vb.add_child(_whisper_lbl)
+	_aux_btn = ApparatusKit.action_button()
+	_aux_btn.pressed.connect(trigger_aux_action)
+	(case["actions"] as HBoxContainer).add_child(_aux_btn)
+	_confirm_btn = ApparatusKit.action_button("primary")
+	_confirm_btn.pressed.connect(func(): submit_attempt())
+	(case["actions"] as HBoxContainer).add_child(_confirm_btn)
 	refresh_hints()
 
 
@@ -167,43 +121,56 @@ func update(delta: float, strain: float, tier: int, tilt_rad: float, whisper: St
 	_canvas.queue_redraw()
 
 
-## The how-to line under the title, worded for the device in use.
+## The one-sentence objective under the instrument's name.
 func _instructions(kind: String) -> String:
 	match kind:
 		"zann_pipe":
-			return ui.focus.hint("Select reed [1–5 or A/D], tune pitch [W/S or Click], and sound the counter-chord [E / Enter / Space] to flatten the void dissonance.", "Select reed [Left/Right], tune pitch [Up/Down], and sound the counter-chord [A] to flatten the void dissonance.")
+			return "Slide each reed collar onto its marked notch, then sound the chord."
 		"gilman_sextant":
-			return ui.focus.hint("Adjust Horizon Mirror [A/D] and Elder Prism Curvature [W/S] until the sighted star-triangle angles sum to 225° (5 × 45°), then lock [E].", "Adjust Horizon Mirror [Left/Right] and Elder Prism Curvature [Up/Down] until the sighted star-triangle angles sum to 225° (5 × 45°), then lock [A].")
+			return "Warp mirror and prism until the sighted triangle sums to 225°."
 		"yith_scroll":
-			return ui.focus.hint("Select metal strip [1–3 or W/S] and shift wave-script [A/D or Click] until all 3 curvilinear crests align at the center hairline, then decode [E].", "Select metal strip [Up/Down] and shift wave-script [Left/Right] until all 3 curvilinear crests align at the center hairline, then decode [A].")
+			return "Shift the three strips until every crest meets the centre hairline."
 		"u29_hydrophone":
-			return ui.focus.hint("Rotate hydrophone bearing [A/D or Click] until Left/Right ear-tube needles peak, tap Morse Ping [Space / W], and lock [E].", "Rotate hydrophone bearing [Left/Right] until Left/Right ear-tube needles peak, tap Morse Ping [X], and lock [A].")
+			return "Turn the bearing until both ear-tubes peak, ping, then lock."
 		"geology_assay":
-			return ui.focus.hint("Drop acid reagent [Space / W] to observe Specific Gravity & Streak reaction, then classify specimen [1–3 or A/D] and confirm [E].", "Drop acid reagent [X] to observe Specific Gravity & Streak reaction, then classify specimen [Left/Right] and confirm [A].")
+			return "Drop the acid, read the reaction, then classify the specimen."
 	return ""
 
 
+## Fills the footer for the open puzzle: key hints on the left (their badges
+## also work as mouse buttons) and the action buttons on the right, worded for
+## the device in use.
 func _rebuild_controls() -> void:
-	for c in _ctrl_box.get_children():
-		c.queue_free()
-	var specs: Array = [
-		[ui.focus.hint("◀ [A]", "◀ [LEFT]"), func(): adjust_x(-1), false],
-		[ui.focus.hint("▲ [W]", "▲ [UP]"), func(): adjust_y(1), false],
-		[ui.focus.hint("▼ [S]", "▼ [DOWN]"), func(): adjust_y(-1), false],
-		[ui.focus.hint("[D] ▶", "[RIGHT] ▶"), func(): adjust_x(1), false],
-	]
-	if active_kind == "u29_hydrophone":
-		specs.append([ui.focus.hint("MORSE PING [SPACE]", "MORSE PING [X]"), trigger_aux_action, true])
-	elif active_kind == "geology_assay":
-		specs.append([ui.focus.hint("ACID DROP [SPACE]", "ACID DROP [X]"), trigger_aux_action, true])
-	specs.append([ui.focus.hint("ENGAGE / CONFIRM [E]", "ENGAGE / CONFIRM [A]"), func(): submit_attempt(), true])
-	for spec in specs:
-		var b := Button.new()
-		b.text = String(spec[0])
-		b.focus_mode = Control.FOCUS_NONE
-		MenuStyle.style_button(b, false, bool(spec[2]))
-		b.pressed.connect(spec[1])
-		_ctrl_box.add_child(b)
+	var lr: String = ui.focus.hint("A · D", "◀  ▶")
+	var ud: String = ui.focus.hint("W · S", "▲  ▼")
+	var left := func(): adjust_x(-1)
+	var right := func(): adjust_x(1)
+	var up := func(): adjust_y(1)
+	var down := func(): adjust_y(-1)
+	var hints: Array = []
+	var confirm := "CONFIRM"
+	var aux := ""
+	match active_kind:
+		"zann_pipe":
+			hints = [[lr, "Pick reed", left, right], [ud, "Tune pitch", up, down]]
+			confirm = "SOUND CHORD"
+		"gilman_sextant":
+			hints = [[lr, "Mirror", left, right], [ud, "Prism", up, down]]
+			confirm = "LOCK SIGHT"
+		"yith_scroll":
+			hints = [[ud, "Pick strip", up, down], [lr, "Shift script", left, right]]
+			confirm = "DECODE"
+		"u29_hydrophone":
+			hints = [[lr, "Turn bearing", left, right]]
+			aux = "MORSE PING"
+			confirm = "LOCK BEARING"
+		"geology_assay":
+			hints = [[lr, "Pick specimen", left, right]]
+			aux = "ACID DROP"
+	ApparatusKit.set_hints(_ctrl_box, hints)
+	_aux_btn.visible = aux != ""
+	_aux_btn.text = "%s %s" % [aux, ui.focus.hint("[SPACE]", "[X]")]
+	_confirm_btn.text = "%s %s" % [confirm, ui.focus.hint("[E]", "[A]")]
 
 
 func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
@@ -222,7 +189,7 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 	var rng := GameState.make_rng(GameState.seed_code + "-PUZ-" + pid)
 	match kind:
 		"zann_pipe":
-			_head_lbl.text = "FIVE-REED HARMONIC PITCH-PIPE · COUNTER-PIPING"
+			_head_lbl.text = "ZANN'S FIVE-REED PITCH-PIPE"
 			zann_selected = 0
 			zann_target = [
 				rng.randi_range(0, 4),
@@ -238,9 +205,9 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 				zann_target[3],
 				(zann_target[4] + 4) % 5,
 			]
-			_status_lbl.text = "Align all 5 brass reed collars to the cyan harmonic notches, then sound the chord."
+			_status_lbl.text = "A wrong chord carries down the gallery (+14 Echo)."
 		"gilman_sextant":
-			_head_lbl.text = "GILMAN'S NON-EUCLIDEAN BRASS SEXTANT · 4D FOLD"
+			_head_lbl.text = "GILMAN'S NON-EUCLIDEAN SEXTANT"
 			sextant_target_m = rng.randi_range(-3, 3)
 			if sextant_target_m == 0:
 				sextant_target_m = 2
@@ -249,25 +216,25 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 				sextant_target_p = -2
 			sextant_mirror = clampi(-sextant_target_m, -4, 4)
 			sextant_prism = 0
-			_status_lbl.text = "Warp both vernier axes until the hyperbolic angle sum locks onto 225°."
+			_status_lbl.text = "A false sight costs +12 Echo."
 		"yith_scroll":
-			_head_lbl.text = "YITHIAN RUSTLESS SCROLL-CASE · TEMPORAL INDEX"
+			_head_lbl.text = "YITHIAN SCROLL-CASE"
 			yith_selected = 0
 			yith_target = [rng.randi_range(0, 4), rng.randi_range(0, 4), rng.randi_range(0, 4)]
 			yith_offsets = [(yith_target[0] + 2) % 5, (yith_target[1] + 4) % 5, (yith_target[2] + 1) % 5]
-			_status_lbl.text = "Phase-lock the three pre-Cambrian wave strips to expose the bottom cursive plate."
+			_status_lbl.text = "A false decode costs +10 Echo."
 		"u29_hydrophone":
-			_head_lbl.text = "KAISERLICHE MARINE U-29 · BRASS HYDROPHONE & MORSE KEY"
+			_head_lbl.text = "U-29 HYDROPHONE & MORSE KEY"
 			hydro_target = rng.randi_range(0, 11)
 			hydro_bearing = (hydro_target + 5) % 12
 			hydro_pinged = false
-			_status_lbl.text = "Sweep 360° bearings to locate the resonant submarine carrier reflection."
+			_status_lbl.text = "A false bearing costs +12 Echo."
 		"geology_assay":
-			_head_lbl.text = "MISKATONIC DEPT. OF GEOLOGY · 1931 MINERALOGY ASSAY"
+			_head_lbl.text = "MISKATONIC MINERALOGY ASSAY"
 			assay_target = rng.randi_range(0, 2)
 			assay_selected = (assay_target + 1) % 3
 			assay_reagent_tested = false
-			_status_lbl.text = "Run the reagent drop test %s or inspect the specific-gravity balance to identify the non-terrestrial alloy." % ui.focus.hint("[Space]", "[X]")
+			_status_lbl.text = "A wrong classification costs +8 Echo."
 
 	if GameState.has_insight_puzzle_clarity():
 		match kind:
@@ -283,7 +250,7 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 				_status_lbl.text += " · [INSIGHT 85+] Sample #%d shows non-terrestrial density." % (assay_target + 1)
 
 	_sub_lbl.text = _instructions(kind)
-	_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
 	_rebuild_controls()
 	GameState.mythos_puzzle_open = true
 	_overlay.visible = true
@@ -360,18 +327,18 @@ func trigger_aux_action() -> void:
 	if active_kind == "u29_hydrophone":
 		hydro_pinged = true
 		AudioEngine.play_sfx("morse_ping")
-		_status_lbl.text = "MORSE PING TRANSMITTED (%d°) — Lock bearing %s when dual phase needles peak!" % [hydro_bearing * 30, ui.focus.hint("[E]", "[A]")]
-		_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
+		_status_lbl.text = "MORSE PING SENT · %03d° — lock when both ear-tubes peak." % (hydro_bearing * 30)
+		_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
 	elif active_kind == "geology_assay":
 		assay_reagent_tested = true
 		AudioEngine.play_sfx("ammonia_hiss", -6.0)
 		var hints := [
-			"REAGENT BUBBLES GREEN-GOLD (SG 21.4) — Matches Deep One Abyssal Gold [1]!",
-			"REAGENT SPARKS VIOLET-BLACK (SG 14.8) — Matches Yuggoth Tok'l Alloy [2]!",
-			"REAGENT INERT · FIVE-FOLD CLEAVAGE (SG 4.9) — Matches Elder Star-Soapstone [3]!",
+			"REAGENT BUBBLES GREEN-GOLD · SG 21.4 — Deep One Abyssal Gold.",
+			"REAGENT SPARKS VIOLET-BLACK · SG 14.8 — Yuggoth Tok'l alloy.",
+			"REAGENT INERT · FIVE-FOLD CLEAVAGE · SG 4.9 — Elder soapstone.",
 		]
 		_status_lbl.text = hints[assay_target]
-		_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
+		_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
 	elif active_kind == "zann_pipe":
 		submit_attempt()
 	_canvas.queue_redraw()
@@ -410,7 +377,7 @@ func submit_attempt() -> bool:
 
 	var ok := false
 	var echo_cost := 12.0
-	var fail_msg := "MISALIGNED — resonant vibration echoes into the dark!"
+	var fail_msg := "MISALIGNED — the vibration carries into the dark"
 
 	match active_kind:
 		"zann_pipe":
@@ -421,30 +388,30 @@ func submit_attempt() -> bool:
 					break
 			AudioEngine.play_zann_chord(zann_reeds, ok)
 			echo_cost = 14.0
-			fail_msg = "DISSONANT CHORD — screeching overtones ring down the gallery (+14 Echo)!"
+			fail_msg = "DISSONANT CHORD — overtones ring down the gallery (+14 Echo)"
 		"gilman_sextant":
 			ok = (sextant_mirror == sextant_target_m and sextant_prism == sextant_target_p)
 			echo_cost = 12.0
-			fail_msg = "ANGLE SUM %d° (NEEDS 225°) — prism slips against stone (+12 Echo)!" % get_sextant_angle_sum()
+			fail_msg = "ANGLE SUM %d° · NEEDS 225° — the prism slips (+12 Echo)" % get_sextant_angle_sum()
 		"yith_scroll":
 			ok = (yith_offsets[0] == yith_target[0] and yith_offsets[1] == yith_target[1] and yith_offsets[2] == yith_target[2])
 			echo_cost = 10.0
-			fail_msg = "WAVE-SCRIPT OUT OF PHASE — metal cylinders clatter (+10 Echo)!"
+			fail_msg = "OUT OF PHASE — the metal strips clatter (+10 Echo)"
 		"u29_hydrophone":
 			ok = (hydro_bearing == hydro_target)
 			echo_cost = 12.0
-			fail_msg = "BEARING %d° OFF-CARRIER — hydrophone feedback echoes (+12 Echo)!" % (hydro_bearing * 30)
+			fail_msg = "BEARING %03d° OFF-CARRIER — feedback howls (+12 Echo)" % (hydro_bearing * 30)
 		"geology_assay":
 			ok = (assay_selected == assay_target)
 			echo_cost = 8.0
-			fail_msg = "ASSAY MISMATCH — wrong reagent classification (+8 Echo)! Test with %s first." % ui.focus.hint("[Space]", "[X]")
+			fail_msg = "ASSAY MISMATCH — wrong classification (+8 Echo)"
 
 	if not ok:
 		_shock_t = 0.45
 		AudioEngine.play_sfx("damage")
 		GameState.emit_echo(GameState.player_x, echo_cost, 7.5)
 		_status_lbl.text = fail_msg
-		_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
+		_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_STRAIN)
 		_canvas.queue_redraw()
 		return false
 

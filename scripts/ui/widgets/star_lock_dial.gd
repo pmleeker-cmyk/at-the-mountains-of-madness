@@ -1,6 +1,9 @@
 class_name StarLockDial
 extends Control
-## Drawn widget used by the menus (scripts/ui/menus/).
+## The three-ring star lock, drawn by hand: basalt rings with brass rims, the
+## keystone window at twelve o'clock, a ring list on the left and what sits
+## under the keystone on the right. Brass marks the ring in hand, verdigris a
+## seal that matches its decoded clue, crimson a wrong attempt.
 
 signal dial_changed
 
@@ -10,6 +13,8 @@ const RING_RADII := [
 	[88.0, 57.0],
 	[54.0, 24.0],
 ]
+
+const LEGEND_W := 138.0
 
 var selected_ring: int = 0
 var ring_indices: Array[int] = [0, 1, 2]
@@ -86,7 +91,14 @@ func tick_anim(delta: float, strain: float) -> void:
 		queue_redraw()
 
 func _dial_center() -> Vector2:
-	return Vector2(size.x * 0.50, size.y * 0.53)
+	return Vector2(size.x * 0.50, size.y * 0.52)
+
+
+## The box for ring `r` in the left-hand ring list (or the right-hand keystone
+## readout). Used for drawing and for mouse clicks.
+func _legend_rect(r: int, right_side: bool) -> Rect2:
+	var top := size.y * 0.52 - 92.0 + float(r) * 62.0
+	return Rect2(Vector2(size.x - 16.0 - LEGEND_W if right_side else 16.0, top), Vector2(LEGEND_W, 50.0))
 
 func _gui_input(event: InputEvent) -> void:
 	var center := _dial_center()
@@ -106,6 +118,13 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				# Clicking a ring's name in the left-hand list takes that ring in hand.
+				for r in range(3):
+					if _legend_rect(r, false).has_point(mb.position):
+						select_ring(r)
+						AudioEngine.play_sfx("brass", -6.0)
+						accept_event()
+						return
 				for r in range(3):
 					var ro: float = RING_RADII[r][0]
 					var ri: float = RING_RADII[r][1]
@@ -158,57 +177,42 @@ func _draw() -> void:
 	if w <= 4.0 or h <= 4.0:
 		return
 	var center := _dial_center()
-	var font := ThemeDB.fallback_font
+	var brass := MenuStyle.COL_BRASS
+	var brass_hi := MenuStyle.COL_BRASS_HI
+	var signal_col := ApparatusKit.COL_SIGNAL
+	var shock := _shock_timer / 0.45
 
-	# 1. Dark chiseled basalt slate backing + 1931 vellum corner brackets
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.052, 0.058, 0.068, 1.0), true)
-	var margin := 10.0
-	var frame_col := Color(0.36, 0.30, 0.21, 0.55).lerp(Color(0.62, 0.22, 0.19, 0.65), _psy_strain * 0.5)
-	draw_rect(Rect2(Vector2(margin, margin), size - Vector2(margin * 2.0, margin * 2.0)), frame_col, false, 1.2)
+	# 1. Dark well floor and corner brackets (the brackets redden under strain)
+	ApparatusKit.draw_well_floor(self, size)
+	ApparatusKit.draw_corner_brackets(self, size, MenuStyle.COL_BRASS_DIM.lerp(Color(ApparatusKit.COL_STRAIN, 0.6), _psy_strain * 0.5))
 
-	var corner_col := Color(0.76, 0.62, 0.36, 0.88)
-	for cx_s in [0.0, 1.0]:
-		for cy_s in [0.0, 1.0]:
-			var px := 6.0 if cx_s < 0.5 else w - 6.0
-			var py := 6.0 if cy_s < 0.5 else h - 6.0
-			var dx := 16.0 if cx_s < 0.5 else -16.0
-			var dy := 16.0 if cy_s < 0.5 else -16.0
-			draw_line(Vector2(px, py), Vector2(px + dx, py), corner_col, 2.0)
-			draw_line(Vector2(px, py), Vector2(px, py + dy), corner_col, 2.0)
-
-	# Subtle five-pointed architectural background mandala behind the concentric stone wheels
+	# Faint five-pointed setting behind the wheels, and the fixed degree ring
 	var bg_pent := PackedVector2Array()
 	for i in range(6):
 		var a := -PI * 0.5 + float(i % 5) * TAU / 5.0
-		bg_pent.append(center + Vector2(cos(a), sin(a)) * 134.0)
-	draw_polyline(bg_pent, Color(0.34, 0.44, 0.48, 0.28), 1.4, true)
+		bg_pent.append(center + Vector2(cos(a), sin(a)) * 138.0)
+	draw_polyline(bg_pent, Color(brass, 0.16), 1.0, true)
 	for k in range(25):
 		var ta := float(k) * TAU / 25.0
 		var major := (k % 5) == 0
-		var r0 := 126.0
 		var r1 := 134.0 if major else 130.0
-		draw_line(center + Vector2(cos(ta), sin(ta)) * r0, center + Vector2(cos(ta), sin(ta)) * r1, Color(0.72, 0.58, 0.34, 0.75 if major else 0.34), 1.8 if major else 1.0)
+		draw_line(center + Vector2(cos(ta), sin(ta)) * 126.5, center + Vector2(cos(ta), sin(ta)) * r1, Color(brass, 0.85 if major else 0.4), 1.5 if major else 1.0)
 
-	# 2. Three Concentric Rotating Basalt-and-Brass Rings
+	# 2. Three concentric basalt rings with brass rims
 	var ring_fills: Array[Color] = [
-		Color(0.095, 0.108, 0.126, 1.0),
-		Color(0.078, 0.090, 0.106, 1.0),
-		Color(0.064, 0.075, 0.090, 1.0),
+		Color(0.115, 0.108, 0.10, 1.0),
+		Color(0.092, 0.087, 0.081, 1.0),
+		Color(0.072, 0.068, 0.064, 1.0),
 	]
 	for r in range(3):
 		var ro: float = RING_RADII[r][0]
 		var ri: float = RING_RADII[r][1]
 		var rmid := (ro + ri) * 0.5
 		var is_sel := (r == selected_ring)
-		var fill_col: Color = ring_fills[r].lightened(0.05 if is_sel else 0.0)
+		var fill_col: Color = ring_fills[r].lightened(0.06 if is_sel else 0.0)
 		if _shock_timer > 0.0:
-			fill_col = fill_col.lerp(Color(0.36, 0.08, 0.07, 1.0), _shock_timer / 0.45)
+			fill_col = fill_col.lerp(Color(0.36, 0.08, 0.07, 1.0), shock)
 		_draw_annulus(center, ri, ro, fill_col, 45)
-
-		var rim_col := Color(0.61, 0.90, 0.93, 0.95) if is_sel else Color(0.72, 0.58, 0.34, 0.72)
-		var rim_w := 2.4 if is_sel else 1.4
-		draw_arc(center, ro, 0.0, TAU, 48, rim_col, rim_w, true)
-		draw_arc(center, ri, 0.0, TAU, 48, rim_col.darkened(0.15), 1.3, true)
 
 		var base_rot := _vis_angles[r]
 		for g_i in range(GLYPHS.size()):
@@ -217,8 +221,8 @@ func _draw() -> void:
 			draw_line(
 				center + Vector2(cos(div_a), sin(div_a)) * (ri + 2.0),
 				center + Vector2(cos(div_a), sin(div_a)) * (ro - 2.0),
-				Color(0.62, 0.50, 0.30, 0.42),
-				1.1
+				Color(brass, 0.35),
+				1.0
 			)
 			# Carved Elder Glyph slot
 			var slot_a := -PI * 0.5 + base_rot + float(g_i) * (TAU / 5.0)
@@ -228,65 +232,72 @@ func _draw() -> void:
 			var matches_clue: bool = at_top and known_g != "" and GLYPHS[g_i] == known_g
 			var glyph_rad := (ro - ri) * 0.32
 			_draw_mini_glyph(g_pos, glyph_rad, GLYPHS[g_i], at_top, is_sel, matches_clue)
+	# Rims go on after every ring face, so the ring in hand keeps a clean bright edge
+	for r in range(3):
+		var is_sel_rim := (r == selected_ring)
+		draw_arc(center, RING_RADII[r][1], 0.0, TAU, 64, Color(brass, 0.55), 1.0, true)
+		if not is_sel_rim:
+			draw_arc(center, RING_RADII[r][0], 0.0, TAU, 64, Color(brass, 0.7), 1.2, true)
+	draw_arc(center, RING_RADII[selected_ring][0], 0.0, TAU, 64, brass_hi, 2.6, true)
+	draw_arc(center, RING_RADII[selected_ring][1], 0.0, TAU, 64, brass_hi, 1.6, true)
 
-	# 3. 12-O'Clock Antique Brass Keystone Alignment Window & Pointer
-	var kw := 24.0
+	# 3. Brass keystone window and pointer at twelve o'clock
+	var kw := 26.0
 	var ky_top := center.y - 129.0
 	var ky_bot := center.y - 21.0
-	draw_rect(Rect2(Vector2(center.x - kw * 0.5, ky_top), Vector2(kw, ky_bot - ky_top)), Color(0.61, 0.90, 0.93, 0.08), true)
-	draw_rect(Rect2(Vector2(center.x - kw * 0.5, ky_top), Vector2(kw, ky_bot - ky_top)), Color(0.86, 0.75, 0.54, 0.88), false, 1.8)
+	draw_rect(Rect2(Vector2(center.x - kw * 0.5, ky_top), Vector2(kw, ky_bot - ky_top)), Color(MenuStyle.COL_VELLUM, 0.06), true)
+	draw_rect(Rect2(Vector2(center.x - kw * 0.5, ky_top), Vector2(kw, ky_bot - ky_top)), brass_hi, false, 1.5)
 	var ptr := PackedVector2Array([
 		Vector2(center.x, ky_top + 2.0),
-		Vector2(center.x - 9.0, ky_top - 10.0),
-		Vector2(center.x + 9.0, ky_top - 10.0),
+		Vector2(center.x - 8.0, ky_top - 9.0),
+		Vector2(center.x + 8.0, ky_top - 9.0),
 	])
-	draw_colored_polygon(ptr, Color(0.88, 0.76, 0.52, 1.0))
+	draw_colored_polygon(ptr, brass_hi)
 
-	# 4. Center Five-Pointed Obsidian & Brass Hub
-	draw_circle(center, 22.0, Color(0.04, 0.045, 0.055, 1.0))
-	draw_arc(center, 22.0, 0.0, TAU, 32, Color(0.76, 0.62, 0.36, 0.90), 1.8, true)
-	var hub_col := Color(0.95, 0.36, 0.28, 0.95) if _shock_timer > 0.0 else Color(0.61, 0.90, 0.93, 0.88)
-	_draw_mini_glyph(center, 11.5, "STAR", true, true, _shock_timer <= 0.0, hub_col)
+	# 4. Obsidian hub with the gate's own star
+	draw_circle(center, 22.0, ApparatusKit.WELL_BG)
+	draw_arc(center, 22.0, 0.0, TAU, 32, brass, 1.5, true)
+	var hub_col := ApparatusKit.COL_STRAIN if _shock_timer > 0.0 else brass_hi
+	_draw_mini_glyph(center, 11.5, "STAR", true, true, false, hub_col)
 
-	# 5. Left & Right Graphic-Novel Surveyor Margin Legends (always 100% readable!)
-	if font:
-		var ring_titles: Array[String] = ["[1] OUTER · SEAL I", "[2] MIDDLE · SEAL II", "[3] INNER · SEAL III"]
-		var romans: Array[String] = ["I", "II", "III"]
-		draw_string(font, Vector2(18.0, 34.0), "SELECT RING", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.86, 0.75, 0.54, 0.88))
-		draw_string(font, Vector2(w - 156.0, 34.0), "12-O'CLOCK LOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.86, 0.75, 0.54, 0.88))
-		for r in range(3):
-			var ry := 74.0 + float(r) * 66.0
-			var is_sel_r := (r == selected_ring)
-			var box_r := Rect2(Vector2(16.0, ry - 18.0), Vector2(142.0, 46.0))
-			draw_rect(box_r, Color(0.08, 0.13, 0.15, 0.85) if is_sel_r else Color(0.07, 0.07, 0.08, 0.65), true)
-			draw_rect(box_r, Color(0.61, 0.90, 0.93, 0.92) if is_sel_r else Color(0.45, 0.38, 0.25, 0.55), false, 1.4 if is_sel_r else 1.0)
-			draw_string(font, Vector2(24.0, ry - 1.0), ring_titles[r], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.61, 0.90, 0.93) if is_sel_r else Color(0.88, 0.85, 0.78))
-			var clue := String(GameState.known_glyphs[r]) if r < GameState.known_glyphs.size() else ""
-			var clue_txt := "Clue: %s" % (clue if clue != "" else "???")
-			draw_string(font, Vector2(24.0, ry + 18.0), clue_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.76, 0.68, 0.50, 0.90))
+	# 5. Left: the three rings and their decoded clues. Right: what sits under the keystone.
+	var names: Array[String] = ["I · OUTER", "II · MIDDLE", "III · INNER"]
+	var romans: Array[String] = ["I", "II", "III"]
+	var head_y := _legend_rect(0, false).position.y - 10.0
+	ApparatusKit.draw_text(self, Vector2(16.0, head_y), "RINGS", MenuStyle.FS_MICRO, brass)
+	ApparatusKit.draw_text(self, Vector2(w - 16.0 - LEGEND_W, head_y), "AT THE KEYSTONE", MenuStyle.FS_MICRO, brass)
+	for r in range(3):
+		var is_sel_r := (r == selected_ring)
+		var clue := String(GameState.known_glyphs[r]) if r < GameState.known_glyphs.size() else ""
+		var cur_g: String = GLYPHS[ring_indices[r]]
+		var matched := clue != "" and cur_g == clue
+		var text_w := LEGEND_W - 20.0
 
-			# Right-hand live keystone alignment readout
-			var cur_g: String = GLYPHS[ring_indices[r]]
-			var matched := clue != "" and cur_g == clue
-			var rbox := Rect2(Vector2(w - 158.0, ry - 18.0), Vector2(142.0, 46.0))
-			draw_rect(rbox, Color(0.07, 0.14, 0.16, 0.88) if matched else Color(0.07, 0.07, 0.08, 0.70), true)
-			draw_rect(rbox, Color(0.61, 0.90, 0.93, 0.95) if matched else (Color(0.86, 0.75, 0.54, 0.85) if is_sel_r else Color(0.45, 0.38, 0.25, 0.55)), false, 1.4)
-			var rom: String = romans[r]
-			draw_string(font, Vector2(w - 148.0, ry - 1.0), "SEAL %s  %s" % [rom, "✓" if matched else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.61, 0.90, 0.93) if matched else Color(0.78, 0.72, 0.60))
-			draw_string(font, Vector2(w - 148.0, ry + 19.0), cur_g, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.95, 0.94, 0.88))
+		var box_l := _legend_rect(r, false)
+		draw_rect(box_l, Color(brass, 0.12) if is_sel_r else Color(ApparatusKit.PLATE_BG, 0.7), true)
+		draw_rect(box_l, brass_hi if is_sel_r else MenuStyle.COL_BRASS_DIM, false, 1.5 if is_sel_r else 1.0)
+		ApparatusKit.draw_text(self, box_l.position + Vector2(10.0, 20.0), "RING %s" % names[r], MenuStyle.FS_CAPTION, brass_hi if is_sel_r else MenuStyle.COL_VELLUM, text_w)
+		ApparatusKit.draw_text(self, box_l.position + Vector2(10.0, 39.0), "Clue · %s" % (clue if clue != "" else "unknown"), MenuStyle.FS_CAPTION, signal_col if clue != "" else MenuStyle.COL_VELLUM_DIM, text_w)
+
+		var box_r := _legend_rect(r, true)
+		draw_rect(box_r, Color(signal_col, 0.12) if matched else Color(ApparatusKit.PLATE_BG, 0.7), true)
+		draw_rect(box_r, signal_col if matched else (brass_hi if is_sel_r else MenuStyle.COL_BRASS_DIM), false, 1.5 if (matched or is_sel_r) else 1.0)
+		ApparatusKit.draw_text(self, box_r.position + Vector2(10.0, 19.0), "SEAL %s%s" % [romans[r], "  ·  MATCH" if matched else ""], MenuStyle.FS_MICRO, signal_col if matched else brass, text_w)
+		ApparatusKit.draw_text(self, box_r.position + Vector2(10.0, 40.0), cur_g, MenuStyle.FS_BODY, signal_col if matched else MenuStyle.COL_VELLUM, text_w - 28.0)
+		_draw_mini_glyph(box_r.position + Vector2(LEGEND_W - 22.0, 27.0), 10.0, cur_g, true, true, matched)
 
 func _draw_mini_glyph(c: Vector2, r: float, glyph: String, at_top: bool, ring_sel: bool, matched: bool, override_col = null) -> void:
 	var ink: Color
 	if override_col is Color:
 		ink = override_col
 	elif matched:
-		ink = Color(0.61, 0.95, 0.98, 1.0)
+		ink = ApparatusKit.COL_SIGNAL.lightened(0.15)
 	elif at_top:
-		ink = Color(0.97, 0.94, 0.84, 1.0)
+		ink = MenuStyle.COL_VELLUM
 	elif ring_sel:
-		ink = Color(0.86, 0.78, 0.62, 0.88)
+		ink = Color(MenuStyle.COL_VELLUM, 0.72)
 	else:
-		ink = Color(0.64, 0.60, 0.52, 0.72)
+		ink = Color(MenuStyle.COL_VELLUM, 0.42)
 	var w := 2.1 if at_top else 1.5
 
 	match glyph:

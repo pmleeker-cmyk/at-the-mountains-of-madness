@@ -1,6 +1,7 @@
 class_name MignolaTriptychPanel
 extends Control
-## Drawn widget used by the menus (scripts/ui/menus/).
+## Three small woodcut panels (I, II, III) that tell a chapter's or an
+## ending's story in pictures. Used by the chapter card and the ending page.
 
 # ── MIGNOLA WOODCUT / INK-PANEL TRIPTYCH STORY CARDS (CHAPTERS & ENDINGS) ─────
 var story_key: String = "chapter_2"
@@ -47,12 +48,12 @@ func _draw() -> void:
 	if w <= 16.0 or h <= 16.0:
 		return
 	var gutter := 10.0
-	var pw := (w - gutter * 2.0) / 3.0
+	var pw := floorf((w - gutter * 2.0) / 3.0) # whole pixels keep the hairline frames crisp
 	var spot := _spot_color()
 	var sky := _sky_color()
 	var ink := Color(0.03, 0.03, 0.04, 1.0)
-	var vellum := Color(0.91, 0.88, 0.80, 0.92)
-	var brass := Color(0.76, 0.62, 0.36, 0.90)
+	var vellum := Color(MenuStyle.COL_VELLUM, 0.92)
+	var brass := MenuStyle.COL_BRASS
 	var font := ThemeDB.fallback_font
 	var romans: Array[String] = ["I", "II", "III"]
 
@@ -73,7 +74,7 @@ func _draw() -> void:
 		_draw_panel_art(i, inner, spot, ink, vellum)
 
 		# Heavy graphic-novel double panel border & Roman numeral corner plaque
-		draw_rect(prect, brass, false, 2.0)
+		draw_rect(prect, brass, false, 1.0)
 		draw_rect(inner, Color(0.02, 0.02, 0.03, 0.95), false, 1.4)
 		var plaque := Rect2(Vector2(px + 6.0, 6.0), Vector2(20.0, 16.0))
 		draw_rect(plaque, ink, true)

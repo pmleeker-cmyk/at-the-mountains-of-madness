@@ -1,20 +1,30 @@
 class_name EndingScreen
 extends RefCounted
-## The dispatch shown when a run ends, with replay and new-seed buttons.
+## The dispatch shown when a run ends, laid out as a 1931 newspaper front
+## page: masthead, dateline, headline, a woodcut with the story beneath it,
+## and a side column holding the run ledger and the what-next buttons.
 ##
 ## One of the menu parts owned by ModalsUI (scripts/ui/modals_ui.gd).
 
+const PAGE_WIDTH := 880.0
+const SIDE_WIDTH := 280.0
+const FADE_IN := 0.5
+
 var ui: ModalsUI
 var _ending_overlay: ColorRect
-var _end_eyebrow: Label
+var _end_eyebrow: Label # one-line run summary; kept (hidden) for the save/test tools
+var _end_dateline: Label
 var _end_stamp: Label
 var _end_title: Label
 var _end_triptych: MignolaTriptychPanel
 var _end_body: Label
+var _end_ledger: VBoxContainer
 
 
 var _replay_btn: Button
+var _new_btn: Button
 var _miskatonic_btn: Button
+var _anim: Tween
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -28,7 +38,7 @@ func get_ending_triptych_story() -> String:
 func _build_ending() -> void:
 	_ending_overlay = ColorRect.new()
 	_ending_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ending_overlay.color = Color(0.02, 0.025, 0.03, 0.90)
+	_ending_overlay.color = Color(0.02, 0.02, 0.02, 0.92)
 	_ending_overlay.visible = false
 	ui.add_child(_ending_overlay)
 
@@ -37,77 +47,178 @@ func _build_ending() -> void:
 	_ending_overlay.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(620, 440)
-	card.add_theme_stylebox_override("panel", MenuStyle.card_style())
+	card.custom_minimum_size = Vector2(PAGE_WIDTH, 0)
+	card.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BRASS, Color(MenuStyle.COL_INK, 0.97)))
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
 	card.add_child(vb)
 
+	# --- Masthead ---
+	var masthead := Label.new()
+	masthead.text = "The Arkham Advertiser"
+	masthead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	MenuStyle.style_label(masthead, "display", MenuStyle.COL_VELLUM)
+	masthead.add_theme_font_size_override("font_size", 34)
+	masthead.add_theme_font_override("font", EditorialType.serif())
+	vb.add_child(masthead)
+
+	var imprint := Label.new()
+	imprint.text = "MISKATONIC ARCHIVE DISPATCH"
+	imprint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	EditorialType.small_caps(imprint, "micro", MenuStyle.COL_BRASS, 4)
+	vb.add_child(imprint)
+
+	# --- Dateline between two rules ---
+	vb.add_child(MenuStyle.divider(MenuStyle.COL_BRASS))
+	var dateline := HBoxContainer.new()
+	vb.add_child(dateline)
+	_end_dateline = Label.new()
+	_end_dateline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	EditorialType.small_caps(_end_dateline, "micro", MenuStyle.COL_VELLUM_DIM, 2)
+	dateline.add_child(_end_dateline)
+	var edition := Label.new()
+	edition.text = "LATE EDITION · THREE CENTS"
+	edition.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	EditorialType.small_caps(edition, "micro", MenuStyle.COL_VELLUM_DIM, 2)
+	dateline.add_child(edition)
+	vb.add_child(MenuStyle.divider(MenuStyle.COL_BRASS))
+
 	_end_eyebrow = Label.new()
-	_end_eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_eyebrow.add_theme_font_size_override("font_size", 11)
-	_end_eyebrow.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	_end_eyebrow.visible = false
 	vb.add_child(_end_eyebrow)
 
+	# --- Verdict line and headline ---
+	vb.add_child(_gap(4))
 	_end_stamp = Label.new()
 	_end_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_stamp.add_theme_font_size_override("font_size", 12)
+	EditorialType.small_caps(_end_stamp, "caption", MenuStyle.COL_BRASS_HI, 3)
 	vb.add_child(_end_stamp)
 
 	_end_title = Label.new()
 	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_title.add_theme_font_size_override("font_size", 30)
-	_end_title.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+	_end_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	MenuStyle.style_label(_end_title, "display", MenuStyle.COL_VELLUM)
+	_end_title.add_theme_font_override("font", EditorialType.serif())
 	vb.add_child(_end_title)
+	vb.add_child(_gap(4))
+	vb.add_child(MenuStyle.divider())
+	vb.add_child(_gap(4))
+
+	# --- Two columns: the story on the left, the ledger and buttons on the right ---
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", MenuStyle.PAD)
+	vb.add_child(cols)
+
+	var story := VBoxContainer.new()
+	story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	story.add_theme_constant_override("separation", MenuStyle.GAP)
+	cols.add_child(story)
 
 	_end_triptych = MignolaTriptychPanel.new()
-	_end_triptych.custom_minimum_size = Vector2(572, 140)
+	_end_triptych.custom_minimum_size = Vector2(0, 140)
 	_end_triptych.set_story("escape")
-	vb.add_child(_end_triptych)
+	story.add_child(_end_triptych)
 
 	_end_body = Label.new()
-	_end_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_end_body.add_theme_font_size_override("font_size", 13)
-	_end_body.add_theme_color_override("font_color", Color(0.90, 0.87, 0.80))
-	vb.add_child(_end_body)
+	_end_body.add_theme_constant_override("line_spacing", 4)
+	MenuStyle.style_label(_end_body, "body", Color(MenuStyle.COL_VELLUM, 0.9))
+	story.add_child(_end_body)
 
-	var btns := HBoxContainer.new()
-	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	btns.add_theme_constant_override("separation", 14)
-	vb.add_child(btns)
+	var col_rule := ColorRect.new()
+	col_rule.color = MenuStyle.COL_BRASS_DIM
+	col_rule.custom_minimum_size = Vector2(1, 0)
+	col_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cols.add_child(col_rule)
 
-	var replay_btn := Button.new()
-	replay_btn.text = "RETURN TO MISKATONIC CAMPUS"
-	MenuStyle.style_button(replay_btn)
-	replay_btn.pressed.connect(func():
-		if ui._main_game():
-			ui._main_game().start_miskatonic_campus(true)
-	)
-	btns.add_child(replay_btn)
-	_replay_btn = replay_btn
+	var side := VBoxContainer.new()
+	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
+	side.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	cols.add_child(side)
 
-	var new_btn := Button.new()
-	new_btn.text = "NEW ANTARCTIC EXPEDITION"
-	MenuStyle.style_button(new_btn)
-	new_btn.pressed.connect(func():
-		if ui._main_game():
-			ui._main_game().restart_expedition(true)
-	)
-	btns.add_child(new_btn)
+	var ledger_head := Label.new()
+	ledger_head.text = "RUN LEDGER"
+	EditorialType.small_caps(ledger_head, "micro", MenuStyle.COL_BRASS, 4)
+	side.add_child(ledger_head)
+	_end_ledger = VBoxContainer.new()
+	_end_ledger.add_theme_constant_override("separation", 3)
+	side.add_child(_end_ledger)
+
+	var push := Control.new()
+	push.custom_minimum_size = Vector2(0, MenuStyle.GAP)
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(push)
 
 	_miskatonic_btn = Button.new()
 	_miskatonic_btn.text = "CONTINUE TO ARKHAM BLACKOUT (CH. IV)"
-	MenuStyle.style_button(_miskatonic_btn, false, true)
 	_miskatonic_btn.visible = false
 	_miskatonic_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		if ui._main_game():
 			ui._main_game().start_miskatonic_university()
 	)
-	vb.add_child(_miskatonic_btn)
+	side.add_child(_miskatonic_btn)
+
+	_replay_btn = Button.new()
+	_replay_btn.text = "RETURN TO MISKATONIC CAMPUS"
+	_replay_btn.pressed.connect(func():
+		if ui._main_game():
+			ui._main_game().start_miskatonic_campus(true)
+	)
+	side.add_child(_replay_btn)
+
+	_new_btn = Button.new()
+	_new_btn.text = "NEW ANTARCTIC EXPEDITION"
+	_new_btn.pressed.connect(func():
+		if ui._main_game():
+			ui._main_game().restart_expedition(true)
+	)
+	side.add_child(_new_btn)
+	_style_actions(false)
+
+
+func _gap(height: float) -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, height)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return gap
+
+
+## Exactly one button is the solid-brass main action: "Continue" when the run
+## leads on to Chapter IV, otherwise "Return to Miskatonic Campus".
+func _style_actions(can_continue: bool) -> void:
+	for btn in [_miskatonic_btn, _replay_btn, _new_btn]:
+		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			btn.remove_theme_color_override(key)
+		btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_primary(_miskatonic_btn)
+	if can_continue:
+		MenuStyle.style_button(_replay_btn)
+	else:
+		MenuStyle.style_button_primary(_replay_btn)
+	MenuStyle.style_button_subtle(_new_btn)
+
+
+## One ledger line: a dim name on the left, its value on the right.
+func _add_ledger_row(caption: String, value: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", MenuStyle.GAP)
+	_end_ledger.add_child(row)
+	var name_lbl := Label.new()
+	name_lbl.text = caption
+	name_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	MenuStyle.style_label(name_lbl, "caption", MenuStyle.COL_VELLUM_DIM)
+	row.add_child(name_lbl)
+	var value_lbl := Label.new()
+	value_lbl.text = value
+	value_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	value_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuStyle.style_label(value_lbl, "caption", MenuStyle.COL_VELLUM)
+	row.add_child(value_lbl)
+	_end_ledger.add_child(MenuStyle.divider(Color(MenuStyle.COL_BRASS, 0.18)))
 
 
 func _on_ending_triggered(kind: String, title: String, body: String) -> void:
@@ -119,24 +230,24 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	ui.dialog.close_log()
 	ui.chapter_card.hide_chapter_card()
 	var stamps := {
-		"escape": ["SURVIVED", MenuStyle.COL_CYAN],
-		"sea_true": ["WORLD UNSEALED", MenuStyle.COL_CYAN],
+		"escape": ["SURVIVED", MenuStyle.COL_VERDIGRIS],
+		"sea_true": ["WORLD UNSEALED", MenuStyle.COL_VERDIGRIS],
 		"insight": ["BEYOND THE MIRAGE", MenuStyle.COL_VIOLET],
-		"miskatonic_guardian": ["ARKHAM SECURED", MenuStyle.COL_CYAN],
-		"innsmouth_escape": ["COAST GUARD RESCUE", MenuStyle.COL_CYAN],
+		"miskatonic_guardian": ["ARKHAM SECURED", MenuStyle.COL_VERDIGRIS],
+		"innsmouth_escape": ["COAST GUARD RESCUE", MenuStyle.COL_VERDIGRIS],
 		"innsmouth_bargain": ["Y'HA-NTHLEI PACT", MenuStyle.COL_VIOLET],
-		"dunwich_banished": ["SENTINEL HILL PURGED", MenuStyle.COL_CYAN],
+		"dunwich_banished": ["SENTINEL HILL PURGED", MenuStyle.COL_VERDIGRIS],
 		"dunwich_legacy": ["WHATELEY GRIMOIRE", MenuStyle.COL_VIOLET],
-		"hyperborea_threshold": ["EIBON'S SEAL HELD", MenuStyle.COL_CYAN],
+		"hyperborea_threshold": ["EIBON'S SEAL HELD", MenuStyle.COL_VERDIGRIS],
 		"hyperborea_sleeper": ["COMMORIOM DREAM", MenuStyle.COL_VIOLET],
-		"black_stone_shattered": ["MONOLITH SHATTERED", MenuStyle.COL_CYAN],
+		"black_stone_shattered": ["MONOLITH SHATTERED", MenuStyle.COL_VERDIGRIS],
 		"black_stone_vision": ["MIDNIGHT VISION", MenuStyle.COL_VIOLET],
 		"dean_of_northwing": ["UNSPOKEN SYLLABUS", MenuStyle.COL_BRASS_HI],
 		"cold": ["LOST · EXPOSURE", MenuStyle.COL_FLARE_HI],
 		"madness": ["LOST · PSYCHOSIS", MenuStyle.COL_FLARE_HI],
 	}
 	var st: Array = stamps.get(kind, ["FILED", MenuStyle.COL_BRASS_HI])
-	_end_stamp.text = "[ %s ]" % st[0]
+	_end_stamp.text = String(st[0])
 	_end_stamp.add_theme_color_override("font_color", st[1])
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	var mut_lbls := GameState.get_active_mutator_labels()
@@ -146,13 +257,37 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	_end_eyebrow.text = "THE ARKHAM ADVERTISER · %s · %s%s · PLATES %d · INSIGHT %d%%%s" % [
 		GameState.get_world_date_label(), d_lbl, mut_txt, GameState.photos_taken.size(), roundi(GameState.insight), trait_txt
 	]
+	_end_dateline.text = GameState.get_world_date_label()
+
+	# The same facts as the summary line above, set out as a ledger.
+	for row in _end_ledger.get_children():
+		_end_ledger.remove_child(row)
+		row.queue_free()
+	_add_ledger_row("Difficulty", d_lbl)
+	_add_ledger_row("Photographic plates", "%d of %d" % [GameState.photos_taken.size(), GameState.PLATES_TOTAL])
+	_add_ledger_row("Insight", "%d%%" % roundi(GameState.insight))
+	if not mut_lbls.is_empty():
+		_add_ledger_row("Mutators", " · ".join(mut_lbls))
+	if trait_n > 0:
+		_add_ledger_row("Traits earned", str(trait_n))
+
 	_end_title.text = title
 	_end_body.text = body
 	if _end_triptych:
 		_end_triptych.set_story(kind)
+	var can_continue: bool = kind in ["escape", "sea_true", "insight"]
 	if _miskatonic_btn:
-		_miskatonic_btn.visible = kind in ["escape", "sea_true", "insight"]
+		_miskatonic_btn.visible = can_continue
+	_style_actions(can_continue)
+	var was_hidden := not _ending_overlay.visible
 	_ending_overlay.visible = true
+	if was_hidden:
+		# Counts as showing straight away; only the look fades in.
+		if _anim and _anim.is_valid():
+			_anim.kill()
+		_ending_overlay.modulate.a = 0.0
+		_anim = ui.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_anim.tween_property(_ending_overlay, "modulate:a", 1.0, FADE_IN)
 
 
 func is_showing() -> bool:
@@ -168,5 +303,8 @@ func default_focus() -> Control:
 
 
 func hide_ending() -> void:
+	if _anim and _anim.is_valid():
+		_anim.kill()
 	if _ending_overlay:
 		_ending_overlay.visible = false
+		_ending_overlay.modulate.a = 1.0

@@ -60,13 +60,17 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			curio_mul *= 0.90
 		if GameState.has_eibon_frost_ward():
 			curio_mul *= 0.75
-		GameState.heat = maxf(0.0, GameState.heat - base_drain * curio_mul * float(diff["heat_drain"]) * dt)
+		var fc_mul := GameState.ScholarRPGScript.fieldcraft_drain_mul(GameState.get_skill_rank("fieldcraft"))
+		var lining_mul := 1.0 - float(GameState.get_gear_tier("expedition_lining") - 1) * 0.10
+		GameState.heat = maxf(0.0, GameState.heat - base_drain * curio_mul * fc_mul * lining_mul * float(diff["heat_drain"]) * dt)
 	# Heat or Sanity at zero ends the run whatever drained it (murals, the specimen, a dash, a gale).
 	if GameState.check_vitals():
 		return
 
 	if GameState.lamp_on and GameState.battery > 0.0:
-		GameState.battery = maxf(0.0, GameState.battery - 0.52 * float(diff["battery_drain"]) * dt)
+		var fc_bat_mul := GameState.ScholarRPGScript.fieldcraft_drain_mul(GameState.get_skill_rank("fieldcraft"))
+		var lens_mul := 1.0 - float(GameState.get_gear_tier("condenser_lens") - 1) * 0.10
+		GameState.battery = maxf(0.0, GameState.battery - 0.52 * fc_bat_mul * lens_mul * float(diff["battery_drain"]) * dt)
 		if GameState.battery <= 0.0:
 			GameState.lamp_on = false
 	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)
