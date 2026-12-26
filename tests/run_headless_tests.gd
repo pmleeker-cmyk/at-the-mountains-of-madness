@@ -2424,11 +2424,138 @@ func _merged_aabb(node: Node3D) -> AABB:
 
 ## Checks one built campus room: sculpted Blender furniture at every hotspot, a clear walking
 ## lane, low foreground, a closed shell, living atmosphere, signage, and the calm Chapter 0 rules.
+## Share of a texture's pixels that pass `test` (a Callable taking a Color).
+func _pixel_share(tex: Texture2D, test: Callable) -> float:
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var hit := 0
+	var total := 0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			total += 1
+			if test.call(img.get_pixel(x, y)):
+				hit += 1
+	return float(hit) / float(maxi(1, total))
+
+
+## The view outside the campus windows: layered rainy Arkham, drawn 1:1 for each window.
+func _check_room_windows(room: String, node: Node3D) -> void:
+	var glass := _tagged(node, "WindowGlass")
+	var boughs := _tagged(node, "WindowBranches")
+	var mists := _tagged(node, "WindowMist")
+	var leads := _tagged(node, "WindowLeading")
+	var rains := _tagged(node, "WindowRain")
+	_assert(glass.size() >= 1 and boughs.size() == glass.size() and mists.size() == glass.size() and leads.size() == glass.size() and rains.size() == glass.size(), "%s: each of its %d window lights has a night view, an oak bough, mist, lead cames and rain" % [room, glass.size()])
+	var fit_ok := true
+	var order_ok := true
+	var lane_ok := true
+	var worst := ""
+	for i in range(glass.size()):
+		var g := glass[i] as MeshInstance3D
+		var gq := g.mesh as QuadMesh
+		if gq == null:
+			fit_ok = false
+			continue
+		var want := gq.size.x / gq.size.y
+		for layer in [g, boughs[i], leads[i]]:
+			var mi := layer as MeshInstance3D
+			var mat := mi.material_override as StandardMaterial3D
+			var tex := mat.albedo_texture
+			var got := float(tex.get_width()) / float(tex.get_height())
+			if not (mi.mesh is QuadMesh) or (mi.mesh as QuadMesh).size != gq.size or absf(got / want - 1.0) > 0.03 or mat.uv1_scale != Vector3.ONE or mat.uv1_offset != Vector3.ZERO:
+				fit_ok = false
+				worst = "%s %.3f vs %.3f" % [String(mi.get_meta("campus_part", "")), got, want]
+		var zs: Array[float] = [g.position.z, (boughs[i] as Node3D).position.z, (mists[i] as Node3D).position.z, (leads[i] as Node3D).position.z, (rains[i] as Node3D).position.z]
+		for k in range(zs.size() - 1):
+			if zs[k + 1] <= zs[k]:
+				order_ok = false
+		if g.global_position.z > -1.2 or (rains[i] as Node3D).global_position.z > -1.2:
+			lane_ok = false
+	_assert(fit_ok, "%s: every window layer is one quad with a texture drawn for its shape and mapped 1:1 %s" % [room, worst])
+	_assert(order_ok and lane_ok, "%s: the window layers stack view, bough, mist, cames, rain, all behind the walking floor" % room)
+
+	var amb := node.get_node("Ambience") as CampusAmbience
+	_assert(amb.branches.size() == glass.size() and amb.mist_materials.size() == glass.size() and amb.window_views.size() >= 1, "%s: the ambience knows every bough, mist sheet and night view" % room)
+	var mist0: float = amb.mist_materials[0].uv1_offset.x
+	var sway_seen := 0.0
+	var sway_max := 0.0
+	var first_rot: float = (amb.branches[0]["node"] as Node3D).rotation.z
+	for _i in range(60):
+		amb.advance(0.05)
+		var rz: float = (amb.branches[0]["node"] as Node3D).rotation.z
+		sway_seen = maxf(sway_seen, absf(rz - first_rot))
+		sway_max = maxf(sway_max, absf(rz))
+	_assert(sway_seen > 0.004 and sway_max < 0.03 and absf(amb.mist_materials[0].uv1_offset.x - mist0) > 0.01, "%s: the oak sways gently and the mist drifts" % room)
+
+	if room != "study":
+		return
+	# Lightning is far off: rare, brief, modest, and only the view outside brightens
+	var storm := CampusAmbience.new()
+	var view_mat := StandardMaterial3D.new()
+	view_mat.emission_enabled = true
+	storm.add_window_view(view_mat, 0.85)
+	storm.add_window_view(view_mat, 0.85)
+	var peak := 0.0
+	var lit_time := 0.0
+	var gaps: Array[float] = []
+	var last_at := -1.0
+	var clock := 0.0
+	var seen := 0
+	for _i in range(6000):
+		storm.advance(0.02)
+		clock += 0.02
+		peak = maxf(peak, view_mat.emission_energy_multiplier)
+		if storm.lightning_level > 0.0:
+			lit_time += 0.02
+		if storm.lightning_flashes > seen:
+			seen = storm.lightning_flashes
+			if last_at >= 0.0:
+				gaps.append(clock - last_at)
+			last_at = clock
+	var min_gap := 999.0
+	for gp in gaps:
+		min_gap = minf(min_gap, gp)
+	_assert(storm.window_views.size() == 1 and seen >= 4 and seen <= 12 and min_gap >= CampusAmbience.LIGHTNING_GAP_MIN - 0.1, "Distant lightning comes a few times in two minutes (%d), never closer together than %.0f s" % [seen, CampusAmbience.LIGHTNING_GAP_MIN])
+	_assert(peak > 0.85 * 1.3 and peak <= 0.85 * (1.0 + CampusAmbience.LIGHTNING_GAIN) + 0.001 and CampusAmbience.LIGHTNING_GAIN <= 0.6 and lit_time < 120.0 * 0.06, "A flash lifts the night outside by at most %.0f%% and the sky is dark %.0f%% of the time" % [CampusAmbience.LIGHTNING_GAIN * 100.0, 100.0 - lit_time / 1.2])
+	_assert(CampusAmbience.lightning_shape(-1.0) == 0.0 and CampusAmbience.lightning_shape(0.24) == 1.0 and CampusAmbience.lightning_shape(CampusAmbience.LIGHTNING_SEC) == 0.0, "A flash is a flicker, a brighter stroke, then dark again")
+	storm.free()
+
+	# What is drawn: a lit college under cloud, a mostly clear bough layer, thin cames
+	var view := WindowViews.arkham_night(0, 0.62)
+	var other := WindowViews.arkham_night(1, 0.62)
+	var warm := _pixel_share(view, func(c: Color) -> bool: return c.r > 0.75 and c.g > 0.45 and c.b < 0.5)
+	var dark := _pixel_share(view, func(c: Color) -> bool: return c.get_luminance() < 0.06)
+	var cloud := _pixel_share(view, func(c: Color) -> bool: return c.b > 0.16 and c.b > c.r and c.get_luminance() < 0.45)
+	_assert(warm > 0.002 and warm < 0.06 and dark > 0.10 and cloud > 0.20, "The view shows lit windows (%.1f%%), dark roofs and towers (%.0f%%) and moonlit cloud (%.0f%%)" % [warm * 100.0, dark * 100.0, cloud * 100.0])
+	var same := 0
+	var vi := view.get_image()
+	var oi := other.get_image()
+	for y in range(0, vi.get_height(), 4):
+		for x in range(0, vi.get_width(), 4):
+			if vi.get_pixel(x, y).is_equal_approx(oi.get_pixel(x, y)):
+				same += 1
+	_assert(float(same) / float((vi.get_height() / 4) * (vi.get_width() / 4)) < 0.6, "Different windows look out on different parts of the college")
+	var sky := WindowViews.arkham_night(1, 1.0, true)
+	_assert(_pixel_share(sky, func(c: Color) -> bool: return c.r > 0.75 and c.b < 0.5) == 0.0, "The tracery lights see only sky")
+	var oak := WindowViews.oak_branches(0, 0.62)
+	var wood := _pixel_share(oak, func(c: Color) -> bool: return c.a > 0.5)
+	_assert(wood > 0.02 and wood < 0.30, "The oak bough is bare: it covers %.0f%% of the glass" % (wood * 100.0))
+	for diamond in [false, true]:
+		var lead := WindowViews.leading(Vector2(1.7, 2.75), diamond)
+		var cames := _pixel_share(lead, func(c: Color) -> bool: return c.a > 0.9 and c.get_luminance() < 0.1)
+		var fog := _pixel_share(lead, func(c: Color) -> bool: return c.a > 0.02 and c.a < 0.2 and c.get_luminance() > 0.5)
+		var clear := _pixel_share(lead, func(c: Color) -> bool: return c.a < 0.02)
+		_assert(cames > 0.03 and cames < 0.30 and fog > 0.05 and clear > 0.25, "%s cames are thin (%.0f%%), with condensation at the pane edges and clear glass between" % ["Diamond" if diamond else "Square", cames * 100.0])
+	_assert(WindowViews.size_for(0.62) == Vector2i(238, 384) and WindowViews.size_for(0.05).x == 48, "Window textures are sized to the window's own shape")
+
+
 func _check_campus_room(main: MainGame, room: String, expected_models: Array) -> void:
 	var node := _campus_room_node(main, room)
 	_assert(node != null, "%s: room is built by CampusRooms" % room)
 	if node == null:
 		return
+	_check_room_windows(room, node)
 	var models: Dictionary = {}
 	var lane_ok := true
 	var fg_ok := true

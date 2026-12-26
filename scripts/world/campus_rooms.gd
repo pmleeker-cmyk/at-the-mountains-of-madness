@@ -173,17 +173,61 @@ static func _door(parent: Node3D, x: float, sign_text: String, sign_dx: float = 
 	return d
 
 
+## Brightness of the night outside when no lightning is playing.
+const VIEW_GLOW := 0.85
+
+
+## One light of a window, back to front: the night view of Arkham, a swaying oak bough, drifting
+## mist, the lead cames with their condensation, and rain running down the outside of the glass.
+## Each is one QuadMesh the size of the light, with a texture drawn for that shape and mapped 1:1.
+static func _window_layers(parent: Node3D, amb: CampusAmbience, size: Vector2, pos: Vector3, diamond: bool) -> void:
+	var aspect := size.x / size.y
+	var variant := int(absf(roundf(pos.x * 2.0))) % 4
+	var vkey := "%d_%d" % [variant, int(round(aspect * 100.0))]
+	var glass := CampusMaterials.picture("arkham_" + vkey, WindowViews.arkham_night(variant, aspect), 0.25, VIEW_GLOW)
+	_quad(parent, size, pos, glass).set_meta("campus_part", "WindowGlass")
+	amb.add_window_view(glass, VIEW_GLOW)
+
+	var oak := CampusMaterials.overlay("oak_" + vkey, WindowViews.oak_branches(variant, aspect), Color.WHITE)
+	oak.render_priority = 1
+	var bough := _quad(parent, size, pos + Vector3(0.0, 0.0, 0.003), oak)
+	bough.set_meta("campus_part", "WindowBranches")
+	amb.branches.append({"node": bough, "seed": pos.x * 1.7})
+
+	var mist := CampusMaterials.overlay("window_mist", WindowViews.mist(), Color(1.0, 1.0, 1.0, 0.42)).duplicate() as StandardMaterial3D
+	mist.render_priority = 2
+	mist.uv1_offset = Vector3(fposmod(pos.x * 0.23, 1.0), 0.0, 0.0)
+	_quad(parent, size, pos + Vector3(0.0, 0.0, 0.006), mist).set_meta("campus_part", "WindowMist")
+	amb.mist_materials.append(mist)
+
+	var lead := CampusMaterials.overlay("lead_%d_%d_%s" % [int(round(size.x * 100.0)), int(round(size.y * 100.0)), "d" if diamond else "s"], WindowViews.leading(size, diamond), Color.WHITE)
+	lead.render_priority = 3
+	_quad(parent, size, pos + Vector3(0.0, 0.0, 0.009), lead).set_meta("campus_part", "WindowLeading")
+
+	var rain := CampusMaterials.overlay("rain_src", CampusTextures.rain_streaks(), Color(0.86, 0.92, 1.0, 0.55)).duplicate() as StandardMaterial3D
+	rain.render_priority = 4
+	rain.uv1_scale = Vector3(maxf(1.0, roundf(size.x / 0.9)), maxf(1.0, roundf(size.y / 1.8)), 1.0)
+	rain.uv1_offset = Vector3(0.0, fposmod(pos.x * 0.37, 1.0), 0.0)
+	_quad(parent, size, pos + Vector3(0.0, 0.0, 0.012), rain).set_meta("campus_part", "WindowRain")
+	amb.rain_materials.append(rain)
+
+
+## A small tracery light: cloud only, behind diamond cames.
+static func _sky_light(parent: Node3D, amb: CampusAmbience, size: Vector2, pos: Vector3) -> void:
+	var aspect := size.x / size.y
+	var glass := CampusMaterials.picture("arkham_sky_%d" % int(round(aspect * 100.0)), WindowViews.arkham_night(1, aspect, true), 0.25, VIEW_GLOW)
+	_quad(parent, size, pos, glass).set_meta("campus_part", "WindowSky")
+	amb.add_window_view(glass, VIEW_GLOW)
+	var lead := CampusMaterials.overlay("lead_%d_%d_d" % [int(round(size.x * 100.0)), int(round(size.y * 100.0))], WindowViews.leading(size, true), Color.WHITE)
+	lead.render_priority = 3
+	_quad(parent, size, pos + Vector3(0.0, 0.0, 0.009), lead)
+
+
 ## Leaded window on the back wall with rain running down the outside of the glass.
 static func _window(parent: Node3D, amb: CampusAmbience, x: float, sill_y: float, w: float, h: float, frame: Material, curtains: bool, drape: String = "Velvet", diamond: bool = false) -> void:
 	var cy := sill_y + h * 0.5
 	var z := WALL_Z + 0.03
-	var glass := CampusMaterials.picture("night_d" if diamond else "night_s", CampusTextures.leaded_night("d" if diamond else "s", diamond), 0.25, 0.85)
-	_quad(parent, Vector2(w, h), Vector3(x, cy, z), glass).set_meta("campus_part", "WindowGlass")
-	var rain := CampusMaterials.overlay("rain_src", CampusTextures.rain_streaks(), Color(0.86, 0.92, 1.0, 0.55)).duplicate() as StandardMaterial3D
-	rain.uv1_scale = Vector3(maxf(1.0, roundf(w / 0.9)), maxf(1.0, roundf(h / 1.8)), 1.0)
-	rain.uv1_offset = Vector3(0.0, fposmod(x * 0.37, 1.0), 0.0)
-	_quad(parent, Vector2(w, h), Vector3(x, cy, z + 0.012), rain).set_meta("campus_part", "WindowRain")
-	amb.rain_materials.append(rain)
+	_window_layers(parent, amb, Vector2(w, h), Vector3(x, cy, z), diamond)
 	# frame: jambs, head, deep sill and one mullion
 	for sx in [-1.0, 1.0]:
 		_box(parent, Vector3(0.14, h + 0.20, 0.16), Vector3(x + sx * (w * 0.5 + 0.07), cy, z + 0.05), frame)
@@ -612,16 +656,12 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 		var az := WALL_Z + 0.36
 		prop(root, "alcove", Vector3(ax, 0.0, az))
 		var gz := az - 0.19
-		var glass := CampusMaterials.picture("night_d", CampusTextures.leaded_night("d", true), 0.25, 0.85)
 		for sx in [-0.46, 0.46]:
-			_quad(root, Vector2(0.70, 1.62), Vector3(ax + sx, 1.83, gz), glass).set_meta("campus_part", "WindowGlass")
-			_quad(root, Vector2(0.48, 0.44), Vector3(ax + sx, 2.84, gz), glass)
-			_quad(root, Vector2(0.24, 0.26), Vector3(ax + sx, 3.17, gz), glass)
-			var rain := CampusMaterials.overlay("rain_src", CampusTextures.rain_streaks(), Color(0.86, 0.92, 1.0, 0.55)).duplicate() as StandardMaterial3D
-			rain.uv1_offset = Vector3(0.0, fposmod((ax + sx) * 0.37, 1.0), 0.0)
-			_quad(root, Vector2(0.70, 1.62), Vector3(ax + sx, 1.83, gz + 0.012), rain).set_meta("campus_part", "WindowRain")
-			amb.rain_materials.append(rain)
-		_quad(root, Vector2(0.32, 0.32), Vector3(ax, 3.62, gz), glass)
+			_window_layers(root, amb, Vector2(0.70, 1.62), Vector3(ax + sx, 1.83, gz), true)
+			# the tracery lights above each lancet see only cloud
+			_sky_light(root, amb, Vector2(0.48, 0.44), Vector3(ax + sx, 2.84, gz))
+			_sky_light(root, amb, Vector2(0.24, 0.26), Vector3(ax + sx, 3.17, gz))
+		_sky_light(root, amb, Vector2(0.32, 0.32), Vector3(ax, 3.62, gz))
 	prop(root, "reading_table", Vector3(x_table, 0.0, -1.76), 0.0, Vector2(3.0, 1.5))
 	var tl := _light(root, Vector3(x_table, 1.45, -1.45), Color(0.84, 0.95, 0.70), 1.25, 4.2)
 	tl.name = "ReadingLampLight"
