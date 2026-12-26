@@ -239,30 +239,64 @@ func _stun(c: Dictionary, seconds: float, label: String) -> void:
 ## A magnesium flashbulb went off. Returns how many creatures it affected.
 func on_camera_flash() -> int:
 	var hit := 0
+	var lamp_lit := GameState.lamp_on and GameState.battery > 0.0
 	for c in creatures:
 		var dx := float(c["x"]) - GameState.player_x
 		if absf(dx) > FLASH_REACH or dx * float(GameState.player_dir) < -1.8:
 			continue
 		hit += 1
+		var st := String(c.get("state", "PATROL"))
+		var overload := lamp_lit and (st == "WINDUP" or st == "STRIKE")
 		if String(c["kind"]) == "polyp":
-			_retreat(c, 7.0, "DISPERSED")
+			_retreat(c, 10.0 if overload else 7.0, "PHOTOCHEMICAL OVERLOAD! +5 INS" if overload else "DISPERSED")
 			c["vis"] = 1.0 # the flash shows the whole of it for an instant
 		else:
-			_stun(c, 3.4, "FLASH-BLINDED")
+			_stun(c, 6.4 if overload else 3.4, "PHOTOCHEMICAL OVERLOAD! +5 INS" if overload else "FLASH-BLINDED")
+		if overload:
+			GameState.insight = minf(100.0, GameState.insight + 5.0)
+			GameState.flare_flash_combos += 1
 	return hit
 
 
 ## The ice-pick was swung at hit_x. Returns true if it struck one of these creatures.
+## Timing the swing during WINDUP or STRIKE triggers a Perfect Deflect (+5 Sanity & brief invuln).
 func on_swing(hit_x: float) -> bool:
 	var struck := false
 	for c in creatures:
 		var kind := String(c["kind"])
 		if kind == "polyp":
 			continue # there is nothing solid to strike
-		if absf(float(c["x"]) - hit_x) < 2.1 and absf(float(c["y"]) - GameState.player_y) < 1.9:
-			_retreat(c, 5.0, "DRIVEN OFF")
+		if absf(float(c["x"]) - hit_x) < 2.2 and absf(float(c["y"]) - GameState.player_y) < 1.95:
+			var st := String(c.get("state", "PATROL"))
+			if st == "WINDUP" or st == "STRIKE":
+				_retreat(c, 7.5, "DEFLECTED! +5 SAN")
+				GameState.invuln = maxf(GameState.invuln, 0.55)
+				GameState.sanity = minf(100.0, GameState.sanity + 5.0)
+				GameState.kills += 1
+				GameState.hit_stop = maxf(GameState.hit_stop, 0.055)
+				actors.spawn_debris(float(c["x"]), float(c["y"]) + 0.9, Color(0.98, 0.88, 0.62), 10)
+			else:
+				_retreat(c, 5.0, "DRIVEN OFF")
 			struck = true
 	return struck
+
+
+## True when the player is standing inside an active predator telegraph/attack zone
+## (used to reward last-second Perfect Dash Evades).
+func is_player_in_telegraph() -> bool:
+	if GameState.chapter == 0:
+		return false
+	for c in creatures:
+		var st := String(c.get("state", "PATROL"))
+		if st == "WINDUP" or st == "STRIKE":
+			var tx := float(c.get("target_x", c.get("x", 0.0)))
+			if absf(GameState.player_x - tx) <= 2.4 or absf(GameState.player_x - float(c["x"])) <= 2.4:
+				return true
+	if GameState.shoggoth_windup > 0.0 and absf(GameState.shoggoth_x - GameState.player_x) <= 4.2:
+		return true
+	if GameState.shoggoth_lash_windup > 0.0 and absf(GameState.shoggoth_lash_x - GameState.player_x) <= 2.8:
+		return true
+	return false
 
 
 func _flare_near(x: float, reach: float) -> bool:

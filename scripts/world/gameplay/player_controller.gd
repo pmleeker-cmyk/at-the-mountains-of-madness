@@ -565,18 +565,24 @@ func _trigger_dash() -> void:
 			return
 		GameState.air_dash_used = true
 		GameState.player_vy = maxf(GameState.player_vy, 1.8)
+	var perfect_evade: bool = GameState.chapter != 0 and game != null and game.mythos != null and game.mythos.is_player_in_telegraph()
 	GameState.slide_timer = 0.0
 	GameState.dash_dir = GameState.player_dir
 	GameState.dash_timer = 0.20
-	GameState.dash_cd = 0.85
-	GameState.player_vx = float(GameState.dash_dir) * 15.2
-	GameState.invuln = maxf(GameState.invuln, 0.26)
-	GameState.heat = maxf(0.0, GameState.heat - 1.6)
+	GameState.dash_cd = 0.35 if perfect_evade else 0.85
+	GameState.player_vx = float(GameState.dash_dir) * (16.4 if perfect_evade else 15.2)
+	GameState.invuln = maxf(GameState.invuln, 0.42 if perfect_evade else 0.26)
+	if not perfect_evade:
+		GameState.heat = maxf(0.0, GameState.heat - 1.6)
+	else:
+		GameState.stealth_evades += 1
+		GameState.hit_stop = maxf(GameState.hit_stop, 0.035)
+		GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "PERFECT EVADE!", Color(0.61, 0.90, 0.93))
 	AudioEngine.play_sfx("dash")
 	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
-	var puff_col := Color(0.68, 0.80, 0.88) if not in_ruins else Color(0.26, 0.29, 0.32)
-	_spawn_move_debris(GameState.player_x - float(GameState.dash_dir) * 0.3, GameState.player_y + 0.15, puff_col, 5)
-	GameState.emit_echo(GameState.player_x, 5.0, 3.8)
+	var puff_col := Color(0.61, 0.90, 0.93) if perfect_evade else (Color(0.68, 0.80, 0.88) if not in_ruins else Color(0.26, 0.29, 0.32))
+	_spawn_move_debris(GameState.player_x - float(GameState.dash_dir) * 0.3, GameState.player_y + 0.15, puff_col, 8 if perfect_evade else 5)
+	GameState.emit_echo(GameState.player_x, 3.0 if perfect_evade else 5.0, 2.2 if perfect_evade else 3.8)
 
 
 func _spawn_move_debris(wx: float, wy: float, col: Color, count: int) -> void:
