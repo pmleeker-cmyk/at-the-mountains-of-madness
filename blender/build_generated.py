@@ -61,6 +61,19 @@ GENERATED = {
     "prop_campus_portrait_frame.glb": ("build_campus_lounge", "build_portrait_frame"),
     "prop_campus_coffee_table.glb": ("build_campus_lounge", "build_coffee_table"),
     "prop_campus_ottoman.glb": ("build_campus_lounge", "build_ottoman"),
+    # Chapter V: coastal Innsmouth
+    "prop_innsmouth_gambrel_facade.glb": ("build_innsmouth", "build_gambrel_facade"),
+    "prop_innsmouth_wharf_pilings.glb": ("build_innsmouth", "build_wharf_pilings"),
+    "prop_innsmouth_gilman_door.glb": ("build_innsmouth", "build_gilman_door"),
+    "prop_innsmouth_reef_beacon.glb": ("build_innsmouth", "build_reef_beacon"),
+    "prop_innsmouth_tide_surge.glb": ("build_innsmouth", "build_tide_surge"),
+    # Chapter VI: autumn Dunwich
+    "prop_dunwich_stone_wall.glb": ("build_dunwich", "build_stone_wall"),
+    "prop_dunwich_stone_wall_gap.glb": ("build_dunwich", "build_stone_wall_gap"),
+    "prop_dunwich_monolith.glb": ("build_dunwich", "build_monolith"),
+    "prop_dunwich_altar_ring.glb": ("build_dunwich", "build_altar_ring"),
+    "prop_dunwich_elm.glb": ("build_dunwich", "build_elm"),
+    "prop_dunwich_whateley_porch.glb": ("build_dunwich", "build_whateley_porch"),
 }
 
 

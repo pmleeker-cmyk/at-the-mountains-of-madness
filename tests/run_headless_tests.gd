@@ -76,6 +76,72 @@ func _run_all() -> void:
 			printerr("Missing model: %s" % path)
 	_assert(all_models_ok, "All 12 Blender .glb 3D models imported cleanly into Godot")
 
+	# 1b. Innsmouth (Chapter V) and Dunwich (Chapter VI) prop kits: every model is there, has meshes,
+	# stands on the ground and is the size its builder in blender/ says. [width x, height y, depth z] in metres.
+	var kit_props := {
+		"prop_innsmouth_gambrel_facade": Vector3(5.6, 6.5, 1.25),
+		"prop_innsmouth_wharf_pilings": Vector3(3.9, 3.4, 1.25),
+		"prop_innsmouth_gilman_door": Vector3(1.62, 2.84, 0.34),
+		"prop_innsmouth_reef_beacon": Vector3(1.3, 2.6, 0.92),
+		"prop_innsmouth_tide_surge": Vector3(8.0, 0.32, 4.0),
+		"prop_dunwich_stone_wall": Vector3(3.3, 1.17, 0.77),
+		"prop_dunwich_stone_wall_gap": Vector3(3.3, 1.58, 0.93),
+		"prop_dunwich_monolith": Vector3(2.14, 3.6, 1.0),
+		"prop_dunwich_altar_ring": Vector3(7.75, 3.0, 3.33),
+		"prop_dunwich_elm": Vector3(7.25, 7.6, 3.1),
+		"prop_dunwich_whateley_porch": Vector3(5.36, 3.82, 2.38),
+	}
+	var kit_bad: Array[String] = []
+	for kit_name: String in kit_props.keys():
+		var kit_path := "res://assets/models/%s.glb" % kit_name
+		if not ResourceLoader.exists(kit_path):
+			kit_bad.append("%s: file missing" % kit_name)
+			continue
+		var kit_scene := load(kit_path) as PackedScene
+		if kit_scene == null:
+			kit_bad.append("%s: does not load as a scene" % kit_name)
+			continue
+		var kit_inst := kit_scene.instantiate() as Node3D
+		if kit_inst == null:
+			kit_bad.append("%s: root is not a 3D node" % kit_name)
+			continue
+		add_child(kit_inst)
+		var kit_tris := 0
+		var kit_untextured := 0
+		var kit_meshes := kit_inst.find_children("*", "MeshInstance3D", true, false)
+		for kit_mi in kit_meshes:
+			var kit_mesh := (kit_mi as MeshInstance3D).mesh
+			for si in range(kit_mesh.get_surface_count()):
+				var arrays := kit_mesh.surface_get_arrays(si)
+				var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				kit_tris += (idx.size() if not idx.is_empty() else verts.size()) / 3
+				if kit_mesh.surface_get_material(si) == null:
+					kit_untextured += 1
+		var kit_box := _merged_aabb(kit_inst)
+		var want: Vector3 = kit_props[kit_name]
+		if kit_meshes.is_empty():
+			kit_bad.append("%s: no mesh" % kit_name)
+		elif kit_tris < 200 or kit_tris > 9000:
+			kit_bad.append("%s: %d triangles (wanted 200 to 9000)" % [kit_name, kit_tris])
+		elif kit_untextured > 0:
+			kit_bad.append("%s: %d surfaces without a material" % [kit_name, kit_untextured])
+		elif absf(kit_box.position.y) > 0.06:
+			kit_bad.append("%s: base at y=%.3f, not on the ground" % [kit_name, kit_box.position.y])
+		elif absf(kit_box.size.x - want.x) > maxf(0.1, want.x * 0.04) or absf(kit_box.size.y - want.y) > maxf(0.1, want.y * 0.04) or absf(kit_box.size.z - want.z) > maxf(0.1, want.z * 0.04):
+			kit_bad.append("%s: size %s, wanted about %s" % [kit_name, str(kit_box.size), str(want)])
+		elif absf(kit_box.get_center().x) > want.x * 0.25:
+			kit_bad.append("%s: centre at x=%.2f, not centred on its origin" % [kit_name, kit_box.get_center().x])
+		kit_inst.free()
+	_assert(kit_bad.is_empty(), "All 11 Innsmouth and Dunwich kit props load, have meshes and materials, stand on the ground and are the expected size (problems: %s)" % str(kit_bad))
+	var kit_glow_ok := true
+	for kit_glow: Array in [["prop_innsmouth_reef_beacon", "BeaconLens"], ["prop_innsmouth_gilman_door", "WindowGlow"], ["prop_dunwich_whateley_porch", "LanternGlow"], ["prop_innsmouth_tide_surge", "TideSurge"]]:
+		var glow_path := "res://assets/models/%s.glb" % String(kit_glow[0])
+		if not ResourceLoader.exists(glow_path) or not _scene_has_material(load(glow_path) as PackedScene, String(kit_glow[1])):
+			kit_glow_ok = false
+			printerr("Kit prop %s has no material named %s" % [String(kit_glow[0]), String(kit_glow[1])])
+	_assert(kit_glow_ok, "Kit props keep the named materials Godot can animate: BeaconLens, WindowGlow, LanternGlow and TideSurge")
+
 	# 2. Deterministic seeding & difficulty scaling
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()
@@ -2505,6 +2571,22 @@ func _check_wall_art(main: MainGame, room: String, expected: Dictionary) -> void
 			var first: Texture2D = ((canvases[0] as MeshInstance3D).get_active_material(0) as StandardMaterial3D).albedo_texture
 			var second: Texture2D = ((canvases[1] as MeshInstance3D).get_active_material(0) as StandardMaterial3D).albedo_texture
 			_assert(first != second and first.get_image().get_data() != second.get_image().get_data(), "lounge portraits show different sitters")
+
+
+## True if any mesh surface in the scene uses a material with this name.
+func _scene_has_material(scene: PackedScene, material_name: String) -> bool:
+	if scene == null:
+		return false
+	var inst := scene.instantiate()
+	var found := false
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for si in range(mesh.get_surface_count()):
+			var m := mesh.surface_get_material(si)
+			if m != null and m.resource_name == material_name:
+				found = true
+	inst.free()
+	return found
 
 
 ## Lighting depth in a campus room: shade along every seam (floor to wall, wall to ceiling, and
