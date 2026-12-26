@@ -343,7 +343,7 @@ class Kit:
         obj = self._new_obj(name, bm)
         return self._register(obj, material, smooth, True)
 
-    def sphere(self, radius, pos, material, scale=(1, 1, 1), segs=20, rings=12, rot=(0, 0, 0), name="Sphere", deform=None):
+    def sphere(self, radius, pos, material, scale=(1, 1, 1), segs=20, rings=12, rot=(0, 0, 0), name="Sphere", deform=None, polar_uv=False):
         """UV sphere. scale is (x, y, z) in game space. deform(v) may move each local vertex (Blender space)."""
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=radius)
@@ -351,9 +351,22 @@ class Kit:
         if deform:
             for v in bm.verts:
                 v.co = deform(v.co.copy())
+        uv_layer = None
+        if polar_uv:
+            # equirectangular UVs (u around the axis, v pole to pole) for map / dial textures
+            uv_layer = bm.loops.layers.uv.new("UVMap")
+            for f in bm.faces:
+                us = []
+                for lp in f.loops:
+                    c = lp.vert.co
+                    r = max(1e-6, math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z))
+                    us.append((math.atan2(c.y, c.x) / math.tau + 0.5, math.acos(max(-1.0, min(1.0, c.z / r))) / math.pi))
+                wrap = max(u for u, _ in us) - min(u for u, _ in us) > 0.5
+                for lp, (u, v) in zip(f.loops, us):
+                    lp[uv_layer].uv = (u + 1.0 if (wrap and u < 0.5) else u, 1.0 - v)
         self._place(bm, pos, rot)
         obj = self._new_obj(name, bm)
-        return self._register(obj, material, 80.0, True)
+        return self._register(obj, material, 80.0, not polar_uv)
 
     def torus(self, major, minor, pos, material, rot=(0, 0, 0), segs=28, tube=10, name="Torus", arc=360.0):
         """Ring lying flat in the game x-z plane (axis = game y) before rot."""
@@ -550,3 +563,43 @@ def ellipse(cx, cy, cz, rx, rz, sides=12, front=0.0, back=0.0, squash=1.0):
 def limb_rings(points, sides=10):
     """Rings along a limb. points: [(x, y, z, radius_x, radius_z), ...] from top to bottom."""
     return [ellipse(x, y, z, rx, rz, sides) for (x, y, z, rx, rz) in points]
+
+
+# ---------------------------------------------------------------------------
+# Outline helpers for extruded architecture
+# ---------------------------------------------------------------------------
+def gothic_arch(half_w, spring_y, steps=10, base_y=0.0, sharp=1.0):
+    """Outline of a two-centred pointed (lancet) opening, from bottom-left round to bottom-right.
+    half_w: half the opening width; spring_y: height where the curve starts;
+    sharp: 1.0 = equilateral arch, larger = taller and more pointed."""
+    r = 2.0 * half_w * sharp
+    pts = [(-half_w, base_y), (-half_w, spring_y)]
+    # left arc is centred to the right of the opening, and the other way round
+    cx_l = -half_w + r
+    left = []
+    apex_a = math.acos((r - half_w) / r)
+    for i in range(1, steps + 1):
+        a = apex_a * i / steps
+        left.append((cx_l - math.cos(a) * r, spring_y + math.sin(a) * r))
+    pts += left
+    for (x, y) in reversed(left[:-1]):
+        pts.append((-x, y))
+    pts += [(half_w, spring_y), (half_w, base_y)]
+    return pts
+
+
+def arch_band(half_w, spring_y, thickness, steps=10, base_y=0.0, sharp=1.0):
+    """Closed outline of an arch-shaped frame (legs and pointed head) of given thickness."""
+    inner = gothic_arch(half_w, spring_y, steps, base_y, sharp)
+    outer = gothic_arch(half_w + thickness, spring_y, steps, base_y, sharp)
+    return outer + list(reversed(inner))
+
+
+def round_arch(half_w, spring_y, steps=10, base_y=0.0):
+    """Outline of a round-headed opening."""
+    pts = [(-half_w, base_y)]
+    for i in range(steps + 1):
+        a = math.pi - math.pi * i / steps
+        pts.append((math.cos(a) * half_w, spring_y + math.sin(a) * half_w))
+    pts.append((half_w, base_y))
+    return pts
