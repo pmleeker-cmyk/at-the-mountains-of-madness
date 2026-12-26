@@ -117,3 +117,212 @@ static func composure_sanity_mul(rank: int) -> float:
 ## Composure: bonus invulnerability seconds after taking a hit.
 static func composure_grace_bonus(rank: int) -> float:
 	return float(clamp_rank(rank) - 1) * 0.12
+
+
+## Phase 3: 3-tier expedition gear upgrades (crafted with Research XP at Study Desk / Workbench).
+const GEAR_TIER_MAX := 3
+const GEAR_UPGRADE_COSTS: Dictionary = {
+	1: 40,
+	2: 75,
+}
+
+const GEAR_UPGRADES: Dictionary = {
+	"condenser_lens": {
+		"name": "CARBIDE CONDENSER LENS",
+		"desc": "Precision ground optical glass reducing Carbide Headlamp battery burn (-10% per tier).",
+	},
+	"ice_pick_temper": {
+		"name": "TEMPERED ICE PICK",
+		"desc": "Pabodie foundry alloy head increasing structural & ice-wall damage (+15% per tier).",
+	},
+	"silver_plate_stock": {
+		"name": "HIGH-SPEED SILVER PLATES",
+		"desc": "Fine-grain emulsion expanding flashbulb capacity and Insight yield on Pickman's Lens.",
+	},
+	"expedition_lining": {
+		"name": "OILSKIN COAT LINING",
+		"desc": "Layered wool and oiled canvas reducing polar & coastal Heat drain (-10% per tier).",
+	},
+}
+
+
+static func default_gear_tiers() -> Dictionary:
+	return {
+		"condenser_lens": 1,
+		"ice_pick_temper": 1,
+		"silver_plate_stock": 1,
+		"expedition_lining": 1,
+	}
+
+
+static func gear_upgrade_cost(current_tier: int) -> int:
+	if current_tier < 1 or current_tier >= GEAR_TIER_MAX:
+		return -1
+	return int(GEAR_UPGRADE_COSTS.get(current_tier, -1))
+
+
+## Phase 3: 6 Faculty Side Commissions (1931 Weird Tales Triumvirate canon, 100% diegetic).
+const FACULTY_COMMISSIONS: Dictionary = {
+	"armitage_hyperborean_rubbing": {
+		"id": "armitage_hyperborean_rubbing",
+		"patron": "armitage",
+		"title": "The Hyperborean Frieze Verification",
+		"chapter": 2,
+		"req_plate": "plate_mural",
+		"letter_brief": "My dear colleague, Gaspard du Nord's translation of the Book of Eibon hints at pre-glacial reliefs beneath the ice. Should you locate any intact star-headed murals, secure a clear exposure for the Orne vault.",
+		"objective_hint": "Expose a Pickman's Lens plate (plate_mural) of the subterranean star-headed murals.",
+		"xp_reward": 40,
+		"completion_reply": "Your plate confirms my darkest suspicions regarding the elder cartography. I have locked the negative in the restricted case and logged your research credit.",
+	},
+	"armitage_ibn_ghazi_census": {
+		"id": "armitage_ibn_ghazi_census",
+		"patron": "armitage",
+		"title": "Spectral Residue in the Deep Gallery",
+		"chapter": 6,
+		"req_plate": "plate_sentinel_hill",
+		"letter_brief": "Friedrich von Junzt's Unausprechlichen Kulten warns of unseen sentinels haunting cyclopean corridors. I have dispatched a phial of Powder of Ibn-Ghazi; dust the gallery threshold and record what manifests.",
+		"objective_hint": "Apply Ibn-Ghazi dust on Sentinel Hill and capture the revealed altar on plate_sentinel_hill.",
+		"xp_reward": 55,
+		"completion_reply": "Good Lord—the emulsion captured an outline no human anatomy could cast. Your composure under such conditions does Miskatonic University immense honor.",
+	},
+	"pabodie_alloy_assay": {
+		"id": "pabodie_alloy_assay",
+		"patron": "pabodie",
+		"title": "Non-Terrestrial Alloy Assay",
+		"chapter": 3,
+		"req_flag": "assay_shield",
+		"letter_brief": "The drill-head fractures we observed near Lake's camp suggest a metallic stratum harder than chrome-vanadium steel. Run a field alloy assay on any worked metal fragments you uncover in the ice tunnels.",
+		"objective_hint": "Complete an alloy assay on the worked metallic fragments embedded in the ice-tunnel wall.",
+		"xp_reward": 45,
+		"completion_reply": "Extraordinary metallurgy—zero carbon trace and a crystalline lattice unknown to our foundry. I am forwarding your assay notes to the Engineering Wing immediately.",
+	},
+	"pabodie_beacon_triangulation": {
+		"id": "pabodie_beacon_triangulation",
+		"patron": "pabodie",
+		"title": "High-Plateau Beacon Triangulation",
+		"chapter": 7,
+		"req_plate": "plate_commoriom_arch",
+		"letter_brief": "Magnetic anomalies above the foothills are scrambling our shortwave bearings from the brig Arkham. If you can ignite and calibrate the ridge beacons, we can fix your elevation against the plateau.",
+		"objective_hint": "Activate the Hyperborean ward-brazier and expose plate_commoriom_arch for triangulation.",
+		"xp_reward": 60,
+		"completion_reply": "Your carrier wave came through sharp as a tuning fork across the static. With those beacons locked, our rescue bearings are finally reliable.",
+	},
+	"wilmarth_watchfire_vigil": {
+		"id": "wilmarth_watchfire_vigil",
+		"patron": "wilmarth",
+		"title": "The Watch-Fire & the Whispering Wind",
+		"chapter": 1,
+		"req_plate": "plate_ski_plane",
+		"letter_brief": "Old Vermont hill-folk swear that certain sub-zero winds carry voices that mimic the living. Maintain a steady watch-fire during your first night's bivouac and note whether the piping ceases near flame.",
+		"objective_hint": "Keep the camp watch-fire burning at Lake's Camp and expose plate_ski_plane.",
+		"xp_reward": 35,
+		"completion_reply": "Fascinating—the exact same acoustic retreat appears in the Black Book folklore of the northern hills. Thank you for keeping your nerve and your notebook steady.",
+	},
+	"wilmarth_abyssal_mural_sequence": {
+		"id": "wilmarth_abyssal_mural_sequence",
+		"patron": "wilmarth",
+		"title": "The Final Decline Mural Sequence",
+		"chapter": 8,
+		"req_plate": "plate_black_stone",
+		"letter_brief": "Every myth-cycle from the Commoriom fragments to the Necronomicon ends with a degenerate age of servitude. If the deepest monoliths depict the city's twilight, photograph the final panel before you ascend.",
+		"objective_hint": "Photograph the octagonal Black Stone summit using Pickman's Lens (plate_black_stone).",
+		"xp_reward": 55,
+		"completion_reply": "This plate bridges five millennia of forbidden folklore in a single frame. Please burn your spare prints if the dreams return—I shall keep this one under lock.",
+	},
+}
+
+
+## Phase 3: 10 Skill-Gated Campus Faculty Dialogue Branches (2 per skill, 100% diegetic).
+const SKILL_DIALOGUE_CHECKS: Dictionary = {
+	"check_occultism_eibon_gloss": {
+		"id": "check_occultism_eibon_gloss",
+		"npc": "armitage",
+		"skill": "occultism",
+		"min_rank": 2,
+		"choice_label": "[OCCULTISM 2] Cite Gaspard du Nord's Hyperborean gloss",
+		"response": "Armitage lowers his spectacles. 'Precisely—Gaspard du Nord warned that the Voormis were not the first to carve those ice-buried spires. Keep that passage in mind if you find five-pointed masonry.'",
+		"xp_bonus": 15,
+	},
+	"check_occultism_von_junzt_cults": {
+		"id": "check_occultism_von_junzt_cults",
+		"npc": "wilmarth",
+		"skill": "occultism",
+		"min_rank": 4,
+		"choice_label": "[OCCULTISM 4] Cross-reference Unausprechlichen Kulten",
+		"response": "Wilmarth pales slightly. 'You actually read the 1839 Düsseldorf quarto? Then you know Friedrich von Junzt's black-stone monoliths predate every human dynasty. Carry the Powder of Ibn-Ghazi at all times.'",
+		"xp_bonus": 25,
+	},
+	"check_fieldcraft_kerosene_prime": {
+		"id": "check_fieldcraft_kerosene_prime",
+		"npc": "pabodie",
+		"skill": "fieldcraft",
+		"min_rank": 2,
+		"choice_label": "[FIELDCRAFT 2] Check kerosene viscosity at forty below",
+		"response": "Pabodie nods approvingly. 'Good eye—paraffin waxes up fast on the Barrier. Pre-warm your Kerosene Flask inside your parka before priming a watch-fire or you will freeze waiting for a spark.'",
+		"xp_bonus": 15,
+	},
+	"check_fieldcraft_ice_pick_soundings": {
+		"id": "check_fieldcraft_ice_pick_soundings",
+		"npc": "wilmarth",
+		"skill": "fieldcraft",
+		"min_rank": 3,
+		"choice_label": "[FIELDCRAFT 3] Discuss ice-pick acoustic soundings",
+		"response": "Wilmarth taps his briar pipe against the desk. 'Smart practice. Hollow blue ice rings flat under an Ice Pick, and the old whalers' yarns say the things beneath the shelf hate the percussion.'",
+		"xp_bonus": 20,
+	},
+	"check_stealth_carbide_shutter": {
+		"id": "check_stealth_carbide_shutter",
+		"npc": "wilmarth",
+		"skill": "stealth",
+		"min_rank": 2,
+		"choice_label": "[STEALTH 2] Ask about baffling the Carbide Headlamp",
+		"response": "Wilmarth leans closer. 'A brass hood over the Carbide Headlamp cuts your silhouette in half. Whatever stalks those galleries tracks sudden glare faster than footsteps on packed snow.'",
+		"xp_bonus": 15,
+	},
+	"check_stealth_silent_exposure": {
+		"id": "check_stealth_silent_exposure",
+		"npc": "armitage",
+		"skill": "stealth",
+		"min_rank": 3,
+		"choice_label": "[STEALTH 3] Time Pickman's Lens flash with wind gusts",
+		"response": "Armitage gives a grim smile. 'Clever—the shutter click and flash-pan hiss are unmistakable in a dead vault. Wait for the katabatic draft to howl through the shafts before you expose a plate.'",
+		"xp_bonus": 20,
+	},
+	"check_mechanics_shortwave_coil": {
+		"id": "check_mechanics_shortwave_coil",
+		"npc": "pabodie",
+		"skill": "mechanics",
+		"min_rank": 2,
+		"choice_label": "[MECHANICS 2] Recalibrate the Shortwave Radio coil",
+		"response": "Pabodie grins, wiping grease from his thumb. 'You actually know your heterodyne windings. Trim the Shortwave Radio capacitor half a turn clockwise once you clear the ridge, and you will punch right through the aurora.'",
+		"xp_bonus": 15,
+	},
+	"check_mechanics_blasting_tamp": {
+		"id": "check_mechanics_blasting_tamp",
+		"npc": "pabodie",
+		"skill": "mechanics",
+		"min_rank": 4,
+		"choice_label": "[MECHANICS 4] Calculate Blasting Charge shear angles",
+		"response": "Pabodie whistles softly. 'That is textbook quarry engineering—tamp the Blasting Charges along the five-sided mortar seams, not the basalt core. You will clear the blockage without bringing the vault down on your head.'",
+		"xp_bonus": 25,
+	},
+	"check_composure_steady_breath": {
+		"id": "check_composure_steady_breath",
+		"npc": "armitage",
+		"skill": "composure",
+		"min_rank": 2,
+		"choice_label": "[COMPOSURE 2] Hold steady while viewing the Danforth sketch",
+		"response": "Armitage studies your eyes, then closes the folio. 'Not even a flinch. Most juniors drop the page when they see the geometries Danforth sketched; that steadiness will keep you sane beyond the mountains.'",
+		"xp_bonus": 15,
+	},
+	"check_composure_flare_discipline": {
+		"id": "check_composure_flare_discipline",
+		"npc": "wilmarth",
+		"skill": "composure",
+		"min_rank": 3,
+		"choice_label": "[COMPOSURE 3] Keep Crimson & Thermite Flares in reserve",
+		"response": "Wilmarth exhales slowly. 'Panic burns through a pack of Crimson Flares in ten minutes flat. Save your Thermite Flares for the moments when the dark starts moving against the wind.'",
+		"xp_bonus": 20,
+	},
+}
+
