@@ -1644,4 +1644,87 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
 
+	# R19. Miskatonic Museum Curios, Gilman 37° Fold, Trapezohedron & Shunned Cellar Mold
+	var has_cab := false
+	var has_fold := false
+	var has_mu_yith := false
+	var has_mu_sextant := false
+	var cab_h: Dictionary = {}
+	var fold_lo_h: Dictionary = {}
+	var fold_hi_h: Dictionary = {}
+	for h in GameState.hotspots:
+		var hk := String(h.get("kind", ""))
+		if hk == "museum_cabinet":
+			has_cab = true
+			cab_h = h
+		elif hk == "witch_fold":
+			has_fold = true
+			if float(h.get("y", 0.0)) < 0.5:
+				fold_lo_h = h
+			else:
+				fold_hi_h = h
+		elif String(h.get("id", "")) == "puz_mu_yith":
+			has_mu_yith = true
+		elif String(h.get("id", "")) == "puz_mu_sextant":
+			has_mu_sextant = true
+	_assert(has_cab and has_fold and has_mu_yith and has_mu_sextant, "Chapter IV populates Special Collections Curio Cabinet, 37°/143° fold, and Library/Physics puzzles")
+
+	# Unlock & equip Pickman's Bellows Case via the Geology Hall Curio Cabinet
+	GameState.unlock_curio("pickman_camera")
+	GameState.flashbulbs = 2
+	main.interactions.interact(cab_h)
+	_assert(GameState.dialogue_open, "Interacting with Special Collections Curio Cabinet opens persistent Curio loadout modal")
+	main.interactions._on_equip_museum_curio("pickman_camera")
+	_assert(GameState.equipped_curio == "pickman_camera" and GameState.flashbulbs >= 5, "Equipping Pickman's Bellows Case grants >=5 Flashbulbs and saves to settings")
+	GameState.equipped_curio = "none"
+	GameState.save_settings()
+
+	# Gilman 37°/143° Non-Euclidean Corner Fold warps cleanly between ground floor and Physics Wing rafters
+	GameState.player_x = float(fold_lo_h["x"])
+	GameState.player_y = 0.0
+	main.interactions.interact(fold_lo_h)
+	var folded_up_y: float = GameState.player_y
+	main.interactions.interact(fold_hi_h)
+	_assert(folded_up_y >= 2.3 and absf(GameState.player_y) < 0.05, "Gilman 37°/143° Corner Fold warps Dyer cleanly between ground floor and Physics Wing rafters")
+
+	# Shining Trapezohedron darkness manifests Three-Lobed threat & raises red danger tag; lamp banishes it
+	var trap_x: float = float(GameState.trapezohedrons[0]["x"])
+	GameState.player_x = trap_x
+	GameState.player_y = 0.0
+	GameState.lamp_on = false
+	GameState.camera_flash_timer = 0.0
+	GameState.haunter_manifest = 0.0
+	for _i in range(30):
+		main.hazards._update_weather_and_hazards(0.05, GameState.get_current_zone(), true, false)
+	var dark_tag := String(main.hud.nearest_danger().get("text", ""))
+	var hm_peak: float = GameState.haunter_manifest
+	GameState.lamp_on = true
+	GameState.battery = 85.0
+	for _i in range(12):
+		main.hazards._update_weather_and_hazards(0.05, GameState.get_current_zone(), true, false)
+	_assert(hm_peak > 0.50 and dark_tag.contains("DARKNESS STIRS") and GameState.haunter_manifest < 0.05, "Shining Trapezohedron darkness raises danger tag and manifests until banished by Headlamp [L]")
+
+	# Shunned House Cellar Mold raises danger tag, hurts on contact, purges via Flare, and persists purged state on save/resume
+	var mold0: Dictionary = GameState.fungal_patches[0]
+	mold0["purged"] = false
+	GameState.player_x = float(mold0["x"])
+	GameState.player_y = 0.0
+	GameState.invuln = 0.0
+	var mold_tag := String(main.hud.nearest_danger().get("text", ""))
+	var heat_pre_mold: float = GameState.heat
+	main.hazards._update_weather_and_hazards(0.05, GameState.get_current_zone(), true, false)
+	var mold_hurt: bool = GameState.heat < heat_pre_mold
+	main.actors.spawn_flare(float(mold0["x"]), 1, 0.0, 0.0, 0.14, false)
+	main.hazards._update_charges_and_flares(0.05)
+	var mold_purged: bool = bool(mold0["purged"])
+	for fl_c in main.actors.flares:
+		(fl_c["node"] as Node3D).queue_free()
+	main.actors.flares.clear()
+	GameState.save_run("Arkham Catacombs")
+	GameState.build_expedition("00N-000", "standard")
+	main.rebuild_all()
+	var mold_resumed: bool = main.resume_saved_expedition()
+	_assert(mold_tag.contains("CELLAR MOLD") and mold_hurt and mold_purged and mold_resumed and bool(GameState.fungal_patches[0]["purged"]), "Shunned cellar mold warns, harms on contact, purges via Flare [F], and persists purged flag across save/resume")
+
+
 

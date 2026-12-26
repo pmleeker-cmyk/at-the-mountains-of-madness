@@ -34,6 +34,7 @@ var _steam_vent_nodes: Array[Dictionary] = []
 var _bulkhead_nodes: Array[Dictionary] = []
 var _platform_nodes: Array[Node3D] = []
 var _low_tunnel_nodes: Array[Node3D] = []
+var _fungal_nodes: Array[Node3D] = []
 var _parallax_skyline_root: Node3D
 var _beacon_lights: Array[OmniLight3D] = []
 var _beacon_orbs: Array[MeshInstance3D] = []
@@ -205,6 +206,7 @@ func rebuild_world() -> void:
 	_bulkhead_nodes.clear()
 	_platform_nodes.clear()
 	_low_tunnel_nodes.clear()
+	_fungal_nodes.clear()
 	_parallax_skyline_root = null
 	_beacon_lights.clear()
 	_beacon_orbs.clear()
@@ -384,6 +386,7 @@ func rebuild_world() -> void:
 		_prop_root.add_child(bh_dict["root"])
 		_bulkhead_nodes.append(bh_dict)
 
+	MiskatonicBuilder.build_campus_props(_prop_root, _fungal_nodes)
 	refresh_prop_visuals()
 
 
@@ -1259,6 +1262,9 @@ func refresh_prop_visuals() -> void:
 		if is_instance_valid(_secret_wall_nodes[i]):
 			var show_sw := i < GameState.secret_walls.size() and bool(GameState.secret_walls[i]["cracked"])
 			_secret_wall_nodes[i].visible = show_sw
+	for i in range(_fungal_nodes.size()):
+		if is_instance_valid(_fungal_nodes[i]):
+			_fungal_nodes[i].visible = i < GameState.fungal_patches.size() and not bool(GameState.fungal_patches[i].get("purged", false))
 
 	# Sync Chapter II Elder Beacons volumetric cyan illumination
 	for i in range(_beacon_lights.size()):

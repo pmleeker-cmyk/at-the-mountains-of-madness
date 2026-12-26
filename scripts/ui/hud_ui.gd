@@ -674,6 +674,20 @@ func nearest_danger() -> Dictionary:
 				elif bool(sv["telegraph"]):
 					vent_text = "! STEAM ABOUT TO BURST · KEEP BACK"
 				best = {"x": float(sv["x"]), "y": 2.0, "text": vent_text, "calm": not vent_text.begins_with("!")}
+	if GameState.player_y < 0.8:
+		for fp in GameState.fungal_patches:
+			if bool(fp.get("purged", false)):
+				continue
+			var d := absf(float(fp["x"]) - px)
+			if d < 5.0 and d < best_d:
+				best_d = d
+				best = {"x": float(fp["x"]), "y": 1.65, "text": "! CELLAR MOLD · JUMP [W] OR FLARE [F]"}
+	if GameState.haunter_manifest > 0.12:
+		for tr in GameState.trapezohedrons:
+			var d := absf(float(tr["x"]) - px)
+			if d < 6.0 and d < best_d:
+				best_d = d
+				best = {"x": px, "y": GameState.player_y + 2.5, "text": "! DARKNESS STIRS · LAMP [L] OR FLASH [V]"}
 	if actors:
 		if GameState.player_y < 0.65:
 			for t in actors.tendrils:

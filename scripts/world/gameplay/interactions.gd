@@ -93,6 +93,22 @@ func interact(h: Dictionary) -> void:
 	var kind: String = h.get("kind", "")
 
 	match kind:
+		"museum_cabinet":
+			_open_museum_curio_cabinet()
+		"witch_fold":
+			var tx: float = float(h.get("target_x", GameState.player_x))
+			var ty: float = float(h.get("target_y", 0.0))
+			GameState.player_x = clampf(tx, 1.5, GameState.world_len - 1.5)
+			GameState.player_y = ty
+			GameState.player_vx = 0.0
+			GameState.player_vy = 0.0
+			GameState.player_grounded = true
+			GameState.active_platform_id = ""
+			GameState.sanity = maxf(1.0, GameState.sanity - 2.0)
+			AudioEngine.play_sfx("dial_lock")
+			actors.spawn_debris(tx, ty + 0.5, Color(0.74, 0.46, 0.96), 6)
+			GameState.float_text_requested.emit(tx, ty + 1.4, "37° SPACE FOLD!" if ty > 1.0 else "143° SPACE FOLD!", Color(0.74, 0.46, 0.96))
+			hud.refresh()
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
@@ -489,5 +505,37 @@ func _on_puzzle_solved(kind: String, h: Dictionary) -> void:
 			GameState.float_text_requested.emit(hx, hy + 2.0, "ASSAY COMPLETE! -20% DAMAGE", Color(0.86, 0.75, 0.54))
 			modals.dialog.open_log("DEPT. OF GEOLOGY · MINERALOGY ASSAY VERIFIED", "Your specific-gravity balance and acid-streak test isolate a non-terrestrial alloy.\n\n(+16 Insight · +30% Battery · -20% Damage Taken)", "Assay Verified", [])
 	world_builder.refresh_prop_visuals()
+	hud.refresh()
+
+
+func _open_museum_curio_cabinet() -> void:
+	var arch := GameState.load_archive()
+	var unlocked: Array = arch.get("curios", ["none"])
+	var choices: Array = []
+	for ck in MiskatonicCurios.ORDER:
+		if unlocked.has(ck):
+			var meta: Dictionary = MiskatonicCurios.CATALOG[ck]
+			var tag := " [EQUIPPED]" if GameState.equipped_curio == ck else ""
+			choices.append({
+				"label": "%s%s — %s" % [meta["name"], tag, meta["desc"]],
+				"action": _on_equip_museum_curio.bind(ck),
+			})
+	choices.append({"label": "Close Cabinet", "subtle": true, "action": modals.dialog.close_log})
+	modals.dialog.open_log(
+		"MISKATONIC MUSEUM · SPECIAL COLLECTIONS CABINET",
+		"Mahogany-and-brass exhibition case curating recovered artifacts (%d / %d unlocked). Select an unlocked Curio to equip its field kit immediately:" % [unlocked.size(), MiskatonicCurios.ORDER.size()],
+		"Persistent Archive",
+		choices
+	)
+
+
+func _on_equip_museum_curio(curio_key: String) -> void:
+	GameState.equipped_curio = curio_key
+	GameState.save_settings()
+	GameState.apply_equipped_curio()
+	modals.dialog.close_log()
+	var short_name := String(MiskatonicCurios.CATALOG.get(curio_key, {}).get("short", curio_key)).to_upper()
+	AudioEngine.play_sfx("brass")
+	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "EQUIPPED: %s" % short_name, Color(0.61, 0.90, 0.93))
 	hud.refresh()
 
