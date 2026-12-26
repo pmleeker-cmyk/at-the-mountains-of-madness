@@ -3238,6 +3238,13 @@ func start_climax(mode: String) -> void:
 	state_changed.emit()
 
 
+const ArkhamAdvertiserScript := preload("res://scripts/data/arkham_advertiser.gd")
+
+
+func get_catwalk_field_note(ch: int, idx: int) -> Dictionary:
+	return ArkhamAdvertiserScript.get_catwalk_note(ch, idx)
+
+
 func trigger_ending(kind: String, title: String, body: String) -> void:
 	if ended:
 		return
@@ -3253,7 +3260,8 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 	mythos_puzzle_open = false
 	clear_saved_run()
 	record_ending(kind)
-	ending_triggered.emit(kind, title, body)
+	var dispatch_body: String = ArkhamAdvertiserScript.format_ending_dispatch(kind, body)
+	ending_triggered.emit(kind, title, dispatch_body)
 	state_changed.emit()
 
 

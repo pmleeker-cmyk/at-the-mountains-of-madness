@@ -3912,6 +3912,24 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	GameState.save_settings()
 	_assert(t_frac == 2 and l_lit and (not s_lit) and (not l_dark) and s_dark and a11y_ok, "4-tier Insight, Dual-State Lantern/Shadow platforms, and accessibility flags persist cleanly")
 
+	# 20. 1931 Narrative Pack: 15 Arkham Advertiser Dispatches, 12 Catwalk Notes & 6 Faculty Debriefs
+	var disp_ok := true
+	for ek in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "innsmouth_bargain", "dunwich_banished", "dunwich_legacy", "hyperborea_threshold", "hyperborea_sleeper", "black_stone_shattered", "black_stone_vision", "dean_of_northwing", "cold", "madness"]:
+		var txt: String = GameState.ArkhamAdvertiserScript.format_ending_dispatch(ek, "")
+		if not txt.contains("THE ARKHAM ADVERTISER"):
+			disp_ok = false
+	var cw_ok := true
+	for ch_i in [5, 6, 7, 8]:
+		for ni in range(3):
+			var n: Dictionary = GameState.get_catwalk_field_note(ch_i, ni)
+			if String(n.get("title", "")) == "" or String(n.get("body", "")) == "":
+				cw_ok = false
+	var d_arm := CampusFaculty.get_dialogue("armitage", 1, {}, {}, {}, ["dunwich_banished", "hyperborea_threshold"])
+	var d_wil := CampusFaculty.get_dialogue("wilmarth", 1, {}, {}, {}, ["innsmouth_escape", "black_stone_shattered"])
+	var d_pab := CampusFaculty.get_dialogue("pabodie", 1, {}, {}, {}, ["hyperborea_threshold", "black_stone_shattered"])
+	var deb_ok := String(d_arm["body"]).contains("fourteenth quire") and String(d_wil["body"]).contains("Friedrich von Junzt") and String(d_pab["body"]).contains("mercurial barometer")
+	_assert(disp_ok and cw_ok and deb_ok, "1931 Narrative Pack wires all 15 Arkham Advertiser dispatches, 12 Ch. V-VIII catwalk notes, and 6 faculty debriefs")
+
 
 
 
