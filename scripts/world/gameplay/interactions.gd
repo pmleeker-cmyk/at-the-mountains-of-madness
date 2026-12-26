@@ -464,9 +464,29 @@ func interact(h: Dictionary) -> void:
 				GameState.toast_requested.emit("Gilman House door bolted — climb to the upper transom!", 2.8)
 			else:
 				GameState.toast_requested.emit("The timber bolt is already drawn or splintered.", 2.0)
+		"innsmouth_zadok":
+			var z_choices: Array = [
+				{"label": "Listen to Old Zadok's Warning (+6 Insight)", "action": _on_zadok_listen.bind(float(h["x"]))},
+			]
+			if GameState.flasks > 0 and not GameState.crates_looted.has("zadok_flask"):
+				z_choices.push_front({"label": "Share a Kerosene/Warming Flask (+15 Insight & +1 Thermite Flare)", "action": _on_zadok_flask.bind(float(h["x"]))})
+			modals.dialog.open_log(
+				"OLD ZADOK ALLEN · ESOTERIC ORDER WHARF",
+				"Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\"",
+				"Innsmouth Wharf Encounter",
+				z_choices
+			)
 		"innsmouth_extract":
 			AudioEngine.play_sfx("beacon")
-			GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Your brass signal lamp cuts through the salt fog over Devil's Reef. The Newburyport Coast Guard launch pulls you aboard as the October spring tide swallows the rotting wharves of Innsmouth — %d%% Insight." % roundi(GameState.insight))
+			modals.dialog.open_log(
+				"DEVIL'S REEF SEA-WALL · THE CHOICE AT HIGH WATER",
+				"The Newburyport Coast Guard searchlight sweeps the salt fog offshore, while below the dripping basalt steps a phosphorescent choir rises from the black swell of Y'ha-nthlei.",
+				"Chapter V Climax",
+				[
+					{"label": "Signal the Coast Guard Cutter (Escape from Devil's Reef)", "action": _on_trigger_ch_ending.bind("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Your brass signal lamp cuts through the salt fog over Devil's Reef. The Newburyport Coast Guard launch pulls you aboard as the October spring tide swallows the rotting wharves of Innsmouth — %d%% Insight." % roundi(GameState.insight))},
+					{"label": "Descend the Sea-Steps Toward Y'ha-nthlei (The Esoteric Bargain)", "danger": true, "action": _on_trigger_ch_ending.bind("innsmouth_bargain", "THE ESOTERIC BARGAIN", "You lower the brass lamp and step down into the warm green swell beneath Devil's Reef, trading Arkham's autumn rain for the cyclopean spires of Y'ha-nthlei — %d%% Insight." % roundi(GameState.insight))},
+				]
+			)
 		"dunwich_powder":
 			if not GameState.crates_looted.has(h["id"]):
 				GameState.crates_looted[h["id"]] = true
@@ -491,15 +511,39 @@ func interact(h: Dictionary) -> void:
 				var stg := int(inc["stage"])
 				GameState.float_text_requested.emit(float(h["x"]), 2.5, "COUNTER-INCANTATION %d / 3!" % stg, Color(0.84, 0.68, 1.0))
 				if bool(inc.get("banished", false)):
-					GameState.trigger_ending("dunwich_banished", "BANISHED FROM SENTINEL HILL", "Lightning splits the autumn clouds over Sentinel Hill as Dr. Armitage's third Latin verse unbinds the horror from the hilltop altar. The whippoorwills fall silent across Dunwich Valley — %d%% Insight." % roundi(GameState.insight))
+					modals.dialog.open_log(
+						"SENTINEL HILL ALTAR · THE THIRD VERSE",
+						"The dusted silhouette of the Dunwich Horror reels backward in violet lightning as the stone altar cracks open, revealing Wilbur Whateley's scorched grimoire beneath.",
+						"Chapter VI Climax",
+						[
+							{"label": "Complete Armitage's Banishing Verse (Banished from Sentinel Hill)", "action": _on_trigger_ch_ending.bind("dunwich_banished", "BANISHED FROM SENTINEL HILL", "Lightning splits the autumn clouds over Sentinel Hill as Dr. Armitage's third Latin verse unbinds the horror from the hilltop altar. The whippoorwills fall silent across Dunwich Valley — %d%% Insight." % roundi(GameState.insight))},
+							{"label": "Seize the Whateley Grimoire Instead (The Whateley Legacy)", "danger": true, "action": _on_trigger_ch_ending.bind("dunwich_legacy", "THE WHATELEY LEGACY", "You snatch the scorched pages from the splintered altar as the hilltop storm collapses inward—carrying forbidden Dunwich formulas back to your locked desk in Arkham — %d%% Insight." % roundi(GameState.insight))},
+						]
+					)
 			else:
 				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi first (or reach 60+ Insight) to expose the horror!", 2.8)
 		"hyperborea_seal":
 			AudioEngine.play_sfx("beacon")
-			GameState.trigger_ending("hyperborea_threshold", "THRESHOLD OF COMMORIOM", "Invoking Clark Ashton Smith's marginal seal from the Book of Eibon, you close the Saturnian ice-threshold beneath Mount Voormithadreth. Elder Hyperborea sleeps undisturbed — %d%% Insight." % roundi(GameState.insight))
+			modals.dialog.open_log(
+				"MOUNT VOORMITHADRETH · EIBON'S THRESHOLD",
+				"Beyond the shimmering Saturnian ice-arch, an ancient warmth breathes up from the obsidian gulf below Commoriom.",
+				"Chapter VII Climax · C. A. Smith",
+				[
+					{"label": "Seal Eibon's Polar Threshold (Threshold of Commoriom)", "action": _on_trigger_ch_ending.bind("hyperborea_threshold", "THRESHOLD OF COMMORIOM", "Invoking Clark Ashton Smith's marginal seal from the Book of Eibon, you close the Saturnian ice-threshold beneath Mount Voormithadreth. Elder Hyperborea sleeps undisturbed — %d%% Insight." % roundi(GameState.insight))},
+					{"label": "Commune with the Sleeper Below (Acolyte of Voormithadreth)", "danger": true, "action": _on_trigger_ch_ending.bind("hyperborea_sleeper", "ACOLYTE OF VOORMITHADRETH", "You step across Eibon's threshold into the black warmth of elder Hyperborea, trading 1931 Arkham for the timeless dream beneath Mount Voormithadreth — %d%% Insight." % roundi(GameState.insight))},
+				]
+			)
 		"black_stone_altar":
 			AudioEngine.play_sfx("explosion")
-			GameState.trigger_ending("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Guided by Friedrich von Junzt's Unausprechlichen Kulten and Robert E. Howard's Cross Plains notes, you split the octagonal Black Stone of Stregoicavar before midnight falls — %d%% Insight." % roundi(GameState.insight))
+			modals.dialog.open_log(
+				"THE BLACK STONE OF STREGOICAVAR · MIDNIGHT",
+				"The octagonal monolith hums beneath the midsummer stars (%ds remaining before midnight). Your iron pick rests directly over von Junzt's northern fracture seam." % ceili(GameState.stregoicavar_midnight_timer),
+				"Chapter VIII Climax · R. E. Howard",
+				[
+					{"label": "Shatter the Black Stone Seam (Shatterer of the Black Stone)", "action": _on_trigger_ch_ending.bind("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Guided by Friedrich von Junzt's Unausprechlichen Kulten and Robert E. Howard's Cross Plains notes, you split the octagonal Black Stone of Stregoicavar before midnight falls — %d%% Insight." % roundi(GameState.insight))},
+					{"label": "Gaze Into the Midnight Monolith (Vision of Stregoicavar)", "danger": true, "action": _on_trigger_ch_ending.bind("black_stone_vision", "VISION OF STREGOICAVAR", "As the midnight bell tolls, you lay down the iron pick and witness the flame-lit elder rites carved into Stregoicavar's memory—returning to Miskatonic with impossible drawings — %d%% Insight." % roundi(GameState.insight))},
+				]
+			)
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
@@ -824,6 +868,31 @@ func _on_depart_hyperborea() -> void:
 func _on_depart_stregoicavar() -> void:
 	modals.dialog.close_log()
 	game.launch_stregoicavar_expedition()
+
+
+func _on_zadok_listen(wx: float) -> void:
+	modals.dialog.close_log()
+	if not GameState.crates_looted.has("zadok_heard"):
+		GameState.crates_looted["zadok_heard"] = true
+		GameState.insight = minf(100.0, GameState.insight + 6.0)
+		GameState.add_journal_note("zadok_allen", "log", "OLD ZADOK ALLEN · MARSH WHARF", "Innsmouth", "Zadok whispered of Obed Marsh's pact off Devil's Reef and the sunken city of Y'ha-nthlei beneath the black tide.")
+		GameState.float_text_requested.emit(wx, 2.2, "+6 INSIGHT · ZADOK'S TALE", Color(0.61, 0.90, 0.93))
+
+
+func _on_zadok_flask(wx: float) -> void:
+	modals.dialog.close_log()
+	GameState.crates_looted["zadok_flask"] = true
+	GameState.flasks = maxi(0, GameState.flasks - 1)
+	GameState.thermite_flares = mini(4, GameState.thermite_flares + 1)
+	GameState.insight = minf(100.0, GameState.insight + 15.0)
+	GameState.add_journal_note("zadok_allen_chart", "log", "ZADOK'S RUM-STAINED REEF CHART", "+15 Insight", "Grateful for the warmth, Zadok pressed a waterproof signal flare and a hand-drawn chart of the Devil's Reef sea-wall into your coat.")
+	GameState.float_text_requested.emit(wx, 2.2, "+15 INSIGHT · +1 THERMITE FLARE", Color(0.95, 0.78, 0.44))
+	hud.refresh()
+
+
+func _on_trigger_ch_ending(kind: String, title: String, body: String) -> void:
+	modals.dialog.close_log()
+	GameState.trigger_ending(kind, title, body)
 
 
 func _open_study_desk() -> void:

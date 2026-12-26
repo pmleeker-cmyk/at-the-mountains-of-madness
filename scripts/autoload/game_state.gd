@@ -292,7 +292,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Weather and ambience of the moment": [
 		"gust_state", "gust_timer", "gust_intensity", "sheltered_wind", "mirage_flash",
 		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x", "haunter_manifest",
-		"innsmouth_hud_status", "dunwich_hud_status",
+		"innsmouth_hud_status", "dunwich_hud_status", "stregoicavar_midnight_timer",
 	],
 	"Movement of the moment; Dyer resumes standing still": [
 		"player_vx", "player_vy", "player_vz", "player_grounded", "active_platform_id", "current_surface",
@@ -477,6 +477,7 @@ var faculty_spoken: Dictionary = {} # colleague_id -> true once consulted this t
 var secondary_curio: String = "none" # second Museum Curio equipped for Dual-Curio Synergy
 var innsmouth_hud_status: String = "SPRING TIDE: LOW (0.0m)"
 var dunwich_hud_status: String = "IBN-GHAZI: UNSEEN · ALTAR 0/3"
+var stregoicavar_midnight_timer: float = 90.0
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -2529,6 +2530,7 @@ func enter_innsmouth_expedition() -> void:
 		{"id": "inns_bolt_204", "kind": "innsmouth_door", "door_id": "gilman_204", "label": "Bolt Gilman House Room 204 Door (6s Hold)", "x": ZONE_LEN + 3.6, "y": 0.0},
 		{"id": "inns_assay_bench", "kind": "geology_assay", "label": "Marsh Refining Co. Gold-Alloy Assay", "x": ZONE_LEN + 8.8, "y": 2.35},
 		{"id": "inns_wharf_beacon", "kind": "beacon", "beacon_idx": 0, "label": "Ignite Harbor Channel Lamp", "x": ZONE_LEN * 2.0 + 5.8, "y": 0.0},
+		{"id": "inns_zadok", "kind": "innsmouth_zadok", "label": "Speak with Old Zadok Allen (Wharf Pilings)", "x": ZONE_LEN * 2.0 + 9.6, "y": 0.0},
 		{"id": "inns_lever_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Wharf Sea-Gate", "x": ZONE_LEN * 2.0 + 12.1, "y": 0.0},
 		{"id": "inns_reef_extract", "kind": "innsmouth_extract", "label": "Signal Coast Guard Cutter (Escape Innsmouth)", "x": gate_x, "y": 0.0},
 	]
@@ -2889,6 +2891,7 @@ func enter_stregoicavar_expedition() -> void:
 	has_pickaxe = true
 	started = true
 	ended = false
+	stregoicavar_midnight_timer = 90.0
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note("chapter_8_stregoicavar", "mural", "CHAPTER VIII · THE BLACK STONE OF STREGOICAVAR", "Robert E. Howard", "Following the Cross Plains correspondence and Friedrich von Junzt's Unausprechlichen Kulten, you ascend the twilight ridge of Stregoicavar to shatter the Black Stone before midnight.")
@@ -3548,7 +3551,7 @@ func record_ending(kind: String) -> void:
 		endings.append(kind)
 	var curios: Array = arch["curios"]
 	arch["kills"] = int(arch["kills"]) + kills
-	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "dunwich_banished", "hyperborea_threshold", "black_stone_shattered"]:
+	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "innsmouth_bargain", "dunwich_banished", "dunwich_legacy", "hyperborea_threshold", "hyperborea_sleeper", "black_stone_shattered", "black_stone_vision"]:
 		arch["cleared"] = int(arch["cleared"]) + 1
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
@@ -3559,13 +3562,13 @@ func record_ending(kind: String) -> void:
 		curios.append("armitage_seal")
 	if (kind == "miskatonic_guardian" or (heat > 0.0 and heat <= 25.0)) and not curios.has("munoz_flask"):
 		curios.append("munoz_flask")
-	if kind == "innsmouth_escape" and not curios.has("innsmouth_tiara"):
+	if kind in ["innsmouth_escape", "innsmouth_bargain"] and not curios.has("innsmouth_tiara"):
 		curios.append("innsmouth_tiara")
-	if kind == "dunwich_banished" and not curios.has("ibn_ghazi_phial"):
+	if kind in ["dunwich_banished", "dunwich_legacy"] and not curios.has("ibn_ghazi_phial"):
 		curios.append("ibn_ghazi_phial")
-	if kind == "hyperborea_threshold" and not curios.has("eibon_seal"):
+	if kind in ["hyperborea_threshold", "hyperborea_sleeper"] and not curios.has("eibon_seal"):
 		curios.append("eibon_seal")
-	if kind == "black_stone_shattered" and not curios.has("black_stone_shard"):
+	if kind in ["black_stone_shattered", "black_stone_vision"] and not curios.has("black_stone_shard"):
 		curios.append("black_stone_shard")
 	arch["curios"] = curios
 	var f := FileAccess.open(archive_path, FileAccess.WRITE)
