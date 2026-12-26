@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 
-REM Auto-updating launcher for At the Mountains of Madness (Windows).
+REM Auto-updating launcher for Notes from the Northwing (Windows).
 REM Pulls the latest main branch from GitHub, then launches the game in Godot 4.8.
 
 set "SCRIPT_DIR=%~dp0"
