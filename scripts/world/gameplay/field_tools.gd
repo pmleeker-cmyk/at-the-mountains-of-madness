@@ -279,12 +279,52 @@ func _identify_photo_subject(shog_vis: bool) -> Dictionary:
 		var hdx := float(h["x"]) - GameState.player_x
 		if absf(hdx) < best_d and (hdx * dir_f >= -1.5):
 			var k: String = String(h.get("kind", ""))
-			if k in ["specimen", "mural", "gate", "beacon", "elder_tablet"]:
+			if k in ["specimen", "mural", "gate", "beacon", "elder_tablet", "innsmouth_zadok", "innsmouth_extract", "dunwich_altar", "hyperborea_seal", "black_stone_altar"]:
 				best_d = absf(hdx)
 				best_h = h
 	if not best_h.is_empty():
 		var hk: String = String(best_h["kind"])
 		match hk:
+			"innsmouth_zadok":
+				return {
+					"id": "plate_zadok",
+					"title": "OLD ZADOK ALLEN · MARSH WHARF",
+					"motif": "specimen",
+					"insight": 14.0,
+					"caption": "Salt-flecked magnesium exposure of Innsmouth's last witness pointing toward the black swell of Devil's Reef.",
+				}
+			"innsmouth_extract":
+				return {
+					"id": "plate_devils_reef",
+					"title": "DEVIL'S REEF SEA-WALL",
+					"motif": "beacon",
+					"insight": 16.0,
+					"caption": "High-water flash plate revealing cyclopean green masonry rising beneath the Newburyport searchlight beam.",
+				}
+			"dunwich_altar":
+				return {
+					"id": "plate_sentinel_hill",
+					"title": "SENTINEL HILL STONE ALTAR",
+					"motif": "gate",
+					"insight": 16.0,
+					"caption": "Lightning-scorched standing stones on Sentinel Hill with Ibn-Ghazi mineral dust suspended in the autumn gale.",
+				}
+			"hyperborea_seal":
+				return {
+					"id": "plate_commoriom_arch",
+					"title": "EIBON'S SATURNIAN THRESHOLD",
+					"motif": "rim",
+					"insight": 18.0,
+					"caption": "Silver-gelatin exposure of Clark Ashton Smith's ancient ice-arch gleaming beneath Mount Voormithadreth.",
+				}
+			"black_stone_altar":
+				return {
+					"id": "plate_black_stone",
+					"title": "THE BLACK STONE OF STREGOICAVAR",
+					"motif": "mural",
+					"insight": 18.0,
+					"caption": "Octagonal pre-human monolith photographed moments before midnight in the Hungarian mountains (R. E. Howard dossier).",
+				}
 			"specimen":
 				return {
 					"id": "plate_specimen",

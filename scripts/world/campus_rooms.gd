@@ -13,6 +13,8 @@ const WALL_Z := -3.3
 const FRONT_Z := 6.6
 const ROOM_H := 5.7
 const SEG := 6.0
+const MOON_SHAFT_TILT := 26.0 # degrees a moonlight shaft leans out from the wall
+const FLOOR_SPECULAR_MAX := 0.15 # polished floors above this threw white glare under the chandeliers
 const LANE_CLEAR_Z := -1.2
 const FOREGROUND_MAX_H := 0.46
 
@@ -108,6 +110,19 @@ static func _contact_shadow(parent: Node3D, pos: Vector3, size: Vector2, yaw_deg
 	var mat := CampusMaterials.overlay("shadow_%d" % int(strength * 100.0), CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, strength))
 	var sh := _flat(parent, size * 1.5, Vector3(pos.x, 0.022, pos.z), mat, yaw_deg)
 	sh.name = "ContactShadow"
+
+
+## Shade laid over a seam: black, full along the quad's top edge and gone by its bottom edge.
+static func _shade(strength: float) -> StandardMaterial3D:
+	return CampusMaterials.overlay("shade_%d" % int(strength * 100.0), CampusTextures.edge_fade(), Color(0.0, 0.0, 0.0, strength))
+
+
+## Cool moonlight slanting in through a window and down to the floor in front of it.
+static func _moon_shaft(parent: Node3D, pos: Vector3, size: Vector2) -> void:
+	var mat := CampusMaterials.overlay("moon_shaft", CampusTextures.light_shaft(), Color(0.52, 0.66, 1.0, 0.19), true)
+	var shaft := _quad(parent, size, pos, mat, Vector3(-MOON_SHAFT_TILT, 0.0, 0.0))
+	shaft.name = "MoonShaft"
+	shaft.set_meta("campus_part", "MoonShaft")
 
 
 static func _halo(parent: Node3D, amb: CampusAmbience, pos: Vector3, size: float, tint: Color, fire: bool = false) -> void:
@@ -404,6 +419,7 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 	var mid_z := (FRONT_Z + WALL_Z) * 0.5
 	var floor_tile: float = style["floor_tile"]
 	var floor_mat := CampusMaterials.tiled("floor_" + String(style["key"]), style["floor"], Vector2(SEG / floor_tile, depth / floor_tile), float(style["floor_rough"]), StudyTextures.get_wood_normal() if bool(style.get("floor_wood", true)) else CampusTextures.stone_normal(), 0.22)
+	floor_mat.metallic_specular = minf(floor_mat.metallic_specular, FLOOR_SPECULAR_MAX)
 	var wall_mat: Material
 	if style.get("wall") != null:
 		var wt: float = style["wall_tile"]
@@ -424,6 +440,9 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 		_add(root, cp, ceil_mat, Vector3(cx, ROOM_H, mid_z), Vector3(180.0, 0.0, 0.0)).set_meta("campus_part", "Ceiling")
 		# back wall
 		_quad(root, Vector2(SEG, ROOM_H), Vector3(cx, ROOM_H * 0.5, WALL_Z), wall_mat).set_meta("campus_part", "BackWall")
+		# depth at the seams: shade on the floor along the skirting, and on the wall under the crown moulding
+		_flat(root, Vector2(SEG, 1.50), Vector3(cx, 0.016, WALL_Z + 0.10 + 0.75), _shade(0.55)).set_meta("campus_part", "SeamShadowFloor")
+		_quad(root, Vector2(SEG, 1.30), Vector3(cx, ROOM_H - 0.32 - 0.65, WALL_Z + 0.012), _shade(0.42)).set_meta("campus_part", "SeamShadowCrown")
 		# wainscot: skirting, panelled dado, moulded cap
 		_box(root, Vector3(SEG, 0.20, 0.10), Vector3(cx, 0.10, WALL_Z + 0.05), trim)
 		_box(root, Vector3(SEG, wh - 0.20, 0.05), Vector3(cx, 0.20 + (wh - 0.20) * 0.5, WALL_Z + 0.025), wood)
@@ -452,6 +471,9 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 		_box(root, Vector3(0.12, 0.20, depth), Vector3(inx - side * 0.03, 0.10, mid_z), trim)
 		_box(root, Vector3(0.14, 0.09, depth), Vector3(inx - side * 0.04, wh, mid_z), trim)
 		_box(root, Vector3(0.22, 0.22, depth), Vector3(inx - side * 0.08, ROOM_H - 0.11, mid_z), trim)
+		# the corner itself falls into shade, on the back wall and across the floor
+		_quad(root, Vector2(ROOM_H, 1.70), Vector3(ex - side * 0.85, ROOM_H * 0.5, WALL_Z + 0.014), _shade(0.50), Vector3(0.0, 0.0, 90.0 * -side)).set_meta("campus_part", "SeamShadowCorner")
+		_flat(root, Vector2(depth, 1.70), Vector3(ex - side * 0.85, 0.017, mid_z), _shade(0.40), 90.0 * -side).set_meta("campus_part", "SeamShadowCorner")
 		# corner post where the end wall meets the back wall
 		_box(root, Vector3(0.26, ROOM_H, 0.26), Vector3(ex - side * 0.13, ROOM_H * 0.5, WALL_Z + 0.13), trim)
 
@@ -682,6 +704,8 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 			_sky_light(root, amb, Vector2(0.48, 0.44), Vector3(ax + sx, 2.84, gz))
 			_sky_light(root, amb, Vector2(0.24, 0.26), Vector3(ax + sx, 3.17, gz))
 		_sky_light(root, amb, Vector2(0.32, 0.32), Vector3(ax, 3.62, gz))
+		# moonlight through the pair of lancets, slanting down to the flags
+		_moon_shaft(root, Vector3(ax, 1.72, gz + 0.86), Vector2(1.75, 3.50))
 	prop(root, "reading_table", Vector3(x_table, 0.0, -1.76), 0.0, Vector2(3.0, 1.5))
 	var tl := _light(root, Vector3(x_table, 1.45, -1.45), Color(0.84, 0.95, 0.70), 1.25, 4.2)
 	tl.name = "ReadingLampLight"

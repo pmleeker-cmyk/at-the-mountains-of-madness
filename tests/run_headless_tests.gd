@@ -1909,6 +1909,7 @@ func _run_regressions(main: MainGame) -> void:
 	# R23. Three-room campus hub: Study <-> Orne Library <-> Faculty Lounge
 	_assert(GameState.campus_room == "study" and GameState.CAMPUS_ROOMS.size() == 3 and GameState.CAMPUS_ROOM_ORDER == ["lounge", "library", "study"], "Chapter 0 begins in the Study, one of three joined campus rooms")
 	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase"])
+	_check_room_depth(main, "study", 0)
 	_check_wall_art(main, "study", {"MapAntarctica": 1, "PlateStrata": 2, "PinnedAdvertiser": 1, "PinnedTelegram": 1, "PinnedPhoto": 1, "PinnedArkhamMap": 1, "WaxSeal": 1})
 	var obj_first := GameState.current_objective()
 	_assert(String(obj_first["text"]).contains("telegram") and absf(float(obj_first["x"]) - 16.0) < 0.01, "First campus goal points at Lake's telegram in the Study")
@@ -1938,6 +1939,7 @@ func _run_regressions(main: MainGame) -> void:
 	main._process(0.05)
 	_assert(GameState.campus_room == "library" and String(GameState.zones[0]["type"]) == "miskatonic_orne" and is_equal_approx(GameState.world_len, 27.0) and is_equal_approx(GameState.player_x, 24.6) and main.is_room_fading() and GameState.chapter == 0, "Study door leads into the Orne Library, arriving beside the door back, behind a fade")
 	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door"])
+	_check_room_depth(main, "library", 2)
 	main.interactions.interact(_campus_hotspot("campus_restricted_cage"))
 	main.modals.dialog.close_log()
 	main.interactions.interact(_campus_hotspot("campus_armitage_lectern"))
@@ -1971,6 +1973,7 @@ func _run_regressions(main: MainGame) -> void:
 	main._process(0.05)
 	_assert(GameState.campus_room == "lounge" and String(GameState.zones[0]["type"]) == "miskatonic_lounge" and is_equal_approx(GameState.player_x, 22.1), "Library door leads into the Faculty Lounge")
 	_check_campus_room(main, "lounge", ["chesterfield", "chess_table", "hearth", "sideboard", "gramophone", "portrait_frame", "coffee_table", "door"])
+	_check_room_depth(main, "lounge", 0)
 	_check_wall_art(main, "lounge", {"MapAntarctica": 1, "PortraitCanvas": 3})
 	main.interactions.interact(_campus_hotspot("campus_dispatches"))
 	var dispatch_choices := main.modals.dialog.has_choices()
@@ -2578,6 +2581,44 @@ func _scene_has_material(scene: PackedScene, material_name: String) -> bool:
 				found = true
 	inst.free()
 	return found
+
+
+## Lighting depth in a campus room: shade along every seam (floor to wall, wall to ceiling, and
+## both corners), a floor that is not glossy enough to glare, and moonlight shafts only where
+## there are lancet windows. Every piece is a see-through overlay, never a solid thing in the way.
+func _check_room_depth(main: MainGame, room: String, moon_shafts: int) -> void:
+	var node := _campus_room_node(main, room)
+	var floors: Array = _tagged(node, "Floor")
+	var floor_seams: Array = _tagged(node, "SeamShadowFloor")
+	var crown_seams: Array = _tagged(node, "SeamShadowCrown")
+	var corners: Array = _tagged(node, "SeamShadowCorner")
+	_assert(floors.size() >= 4 and floor_seams.size() == floors.size() and crown_seams.size() == floors.size() and corners.size() == 4, "%s has shade along the skirting and under the crown in every bay, and in both corners (%d bays, %d/%d/%d)" % [room, floors.size(), floor_seams.size(), crown_seams.size(), corners.size()])
+	var shades_ok := true
+	for n: Node in floor_seams + crown_seams + corners:
+		var mi := n as MeshInstance3D
+		var mat := mi.material_override as StandardMaterial3D
+		if mat == null or mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED or mat.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or mat.blend_mode != BaseMaterial3D.BLEND_MODE_MIX or mat.albedo_color.r > 0.01 or mat.albedo_color.a < 0.25 or mat.albedo_color.a > 0.60 or mat.albedo_texture == null or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			shades_ok = false
+	_assert(shades_ok, "%s seam shade is soft black overlay: see-through, unlit, never more than 60%% dark" % room)
+	var seam_place_ok := true
+	for n: Node in floor_seams:
+		var mi := n as MeshInstance3D
+		var plane := mi.mesh as PlaneMesh
+		# above the floor and the rugs, below the furniture's own contact shadows, and wholly behind the walking lane
+		if plane == null or mi.global_position.y <= 0.010 or mi.global_position.y >= 0.022 or mi.global_position.z + plane.size.y * 0.5 > -1.2:
+			seam_place_ok = false
+	_assert(seam_place_ok, "%s skirting shade lies on the floor behind the walking lane" % room)
+	var floor_mat := (floors[0] as MeshInstance3D).material_override as StandardMaterial3D if not floors.is_empty() else null
+	_assert(floor_mat != null and floor_mat.metallic_specular <= CampusRooms.FLOOR_SPECULAR_MAX + 0.001 and CampusRooms.FLOOR_SPECULAR_MAX <= 0.15, "%s floor is not glossy enough to throw white glare under the chandeliers" % room)
+	var shafts: Array = _tagged(node, "MoonShaft")
+	var shafts_ok := shafts.size() == moon_shafts
+	for n: Node in shafts:
+		var mi := n as MeshInstance3D
+		var mat := mi.material_override as StandardMaterial3D
+		var quad := mi.mesh as QuadMesh
+		if mat == null or quad == null or mat.blend_mode != BaseMaterial3D.BLEND_MODE_ADD or mat.albedo_color.a > 0.20 or mat.albedo_color.b < mat.albedo_color.r or mi.rotation_degrees.x >= 0.0 or mi.global_position.z + quad.size.y * 0.5 * sin(deg_to_rad(-mi.rotation_degrees.x)) > -1.2:
+			shafts_ok = false
+	_assert(shafts_ok, "%s has %d faint, cool moonlight shafts slanting in behind the walking lane (found %d)" % [room, moon_shafts, shafts.size()])
 
 
 func _merged_aabb(node: Node3D) -> AABB:
@@ -3630,6 +3671,49 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	GameState.hidden_full = false
 	main.hud.refresh()
 	_assert(goals_ok and GameState.ENDINGS_TOTAL == 15 and main.hud._banner_label.text.contains("DEPTH COVER"), "Chapters V-VIII show bespoke HUD goals, DEPTH COVER badge activates, and ENDINGS_TOTAL is 15")
+
+	# 12. Polish Track 2: Interactive Red-String Corkboard Direct Departure
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.modals.journal.toggle_journal(true)
+	var departed := main.modals.journal.depart_from_caseboard_pin("dunwich")
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(departed and GameState.chapter == 6 and not GameState.journal_open, "Clicking a Red-String Corkboard pin departs directly to the chosen expedition (Dunwich Ch. VI)")
+
+	# 13. Polish Track 3: Chapter V-VIII Photographic Plates & Arkham Advertiser Ending Front Page
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.flashbulbs = 3
+	GameState.camera_cd = 0.0
+	GameState.shoggoth_x = 2.0
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "black_stone_altar":
+			GameState.player_x = float(h["x"]) - 2.0
+			GameState.player_dir = 1
+			break
+	var snap_res := main.tools.trigger_camera_flash()
+	GameState.trigger_ending("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Monolith split.")
+	_assert(String(snap_res.get("plate_id", "")) == "plate_black_stone" and GameState.PLATES_TOTAL == 15 and main.modals.ending._end_eyebrow.text.contains("THE ARKHAM ADVERTISER") and main.modals.ending._end_stamp.text.contains("MONOLITH SHATTERED"), "Pickman's Lens exposes Ch. V-VIII plates (plate_black_stone) and renders Arkham Advertiser front-page ending dispatch")
+
+	# 14. Polish Track 4 & 5: 2.5D Foreground Cover Props & Expedition Mastery Medals
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var fg_cover := main.world_builder._prop_root.get_node_or_null("DepthCoverProps")
+	_assert(fg_cover != null and fg_cover.get_child_count() >= 3, "Expedition chapters spawn 2.5D foreground cover silhouettes at z=+1.42 (got %d)" % (fg_cover.get_child_count() if fg_cover else 0))
+	GameState.insight = 88.0
+	GameState.heat = 95.0
+	GameState.sanity = 92.0
+	GameState.echo = 12.0
+	GameState.run_start_msec = Time.get_ticks_msec() - 45000
+	GameState.record_ending("innsmouth_escape")
+	var m_arch := GameState.load_archive()
+	var ch5_medals: Array = (m_arch.get("medals", {}) as Dictionary).get("ch5", [])
+	var atlas_m := MiskatonicCurios.format_expedition_atlas(m_arch)
+	_assert(ch5_medals.has("scholar") and ch5_medals.has("ghost") and ch5_medals.has("unscathed") and ch5_medals.has("swift") and atlas_m.contains("MEDALS"), "Mastery Medals (Scholar, Ghost, Unscathed, Swift) award, persist, and display in Expedition Atlas")
 
 
 

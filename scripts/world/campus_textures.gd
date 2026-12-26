@@ -368,6 +368,36 @@ static func soft_blob() -> ImageTexture:
 	)
 
 
+## Shade that is full along its top edge and gone by its bottom edge: laid where a wall meets
+## the floor, the ceiling or another wall, it gives the seam the depth a real corner has.
+static func edge_fade() -> ImageTexture:
+	return _cached("edge_fade", func() -> Image:
+		var img := Image.create(4, 64, false, Image.FORMAT_RGBA8)
+		for y in range(64):
+			var a := 1.0 - float(y) / 63.0
+			for x in range(4):
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a * a))
+		return img
+	)
+
+
+## A shaft of light: brightest where it comes in at the top, fading down its length and out to both sides.
+static func light_shaft() -> ImageTexture:
+	return _cached("light_shaft", func() -> Image:
+		var w := 48
+		var h := 96
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			var v := float(y) / float(h - 1)
+			for x in range(w):
+				var u := absf(float(x) / float(w - 1) - 0.5) * 2.0
+				var side := clampf(1.0 - u, 0.0, 1.0)
+				var streak := 0.82 + 0.18 * sin(float(x) * 1.7)
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, side * side * (3.0 - 2.0 * side) * pow(1.0 - v, 1.4) * streak))
+		return img
+	)
+
+
 ## A single tongue of flame.
 static func flame() -> ImageTexture:
 	return _cached("flame", func() -> Image:
