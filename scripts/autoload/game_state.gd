@@ -194,7 +194,7 @@ const RUN_SAVE_FIELDS := {
 	# Where Dyer is
 	"player_x": {},
 	"player_y": {"min": 0.0},
-	"player_z": {"min": CAMPUS_Z_MIN, "max": CAMPUS_Z_MAX},
+	"player_z": {"min": EXPEDITION_Z_MIN, "max": CAMPUS_Z_MAX},
 	"player_dir": {},
 	# Survival meters
 	"heat": {"min": 1.0, "max": 100.0},
@@ -275,7 +275,7 @@ const SAVE_EXEMPT_FIELDS := {
 	],
 	"Session flags, set by starting, resuming or ending a run": [
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
-		"wind_push_vx",
+		"wind_push_vx", "depth_cover_active",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -385,6 +385,9 @@ var upper_caches_marked: bool = false # Brattleboro band: upper-tier caches show
 # Solo Professor Dyer kinetic movement, multi-tier platforming, mantling & aimed tools
 const CAMPUS_Z_MIN := -1.05
 const CAMPUS_Z_MAX := 2.35
+const EXPEDITION_Z_MIN := -1.35
+const EXPEDITION_Z_MAX := 1.35
+var depth_cover_active: bool = false
 var player_x: float = 6.2
 var player_y: float = 0.0
 var player_z: float = 0.0
@@ -3045,6 +3048,8 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 		eff_amount *= 0.80
 	if stealth_evades >= 3:
 		eff_amount *= 0.90
+	if depth_cover_active:
+		eff_amount *= 0.65
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):

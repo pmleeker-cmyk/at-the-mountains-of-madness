@@ -450,7 +450,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 			hud.refresh()
 	elif event.is_action_pressed("jump"):
-		if not GameState.in_low_tunnel:
+		if not GameState.in_low_tunnel and not Input.is_key_pressed(KEY_SHIFT):
 			player.trigger_jump()
 	elif event.is_action_released("jump"):
 		if GameState.player_vy > 3.2:

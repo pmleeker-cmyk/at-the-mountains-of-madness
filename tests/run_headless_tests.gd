@@ -2879,13 +2879,13 @@ func _run_campus_3d_floor_movement_tests(main: MainGame) -> void:
 	GameState.enter_campus_room("library", "study")
 	_assert(is_zero_approx(GameState.player_z) and is_zero_approx(GameState.player_vz), "Entering another campus room resets player_z to the center lane")
 
-	# 4. Expedition chapters lock player_z to 0.0 so 2.5D side-scrolling is unaffected
+	# 4. Expedition chapters clamp player_z cleanly within the 2.5D depth band [EXPEDITION_Z_MIN, EXPEDITION_Z_MAX]
 	main.launch_antarctic_expedition()
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
-	GameState.player_z = 1.2
+	GameState.player_z = 3.2
 	main.player.update_movement(0.05, false, false)
-	_assert(is_zero_approx(GameState.player_z) and is_zero_approx(GameState.player_vz), "Expedition chapters lock player_z and player_vz to 0.0")
+	_assert(is_equal_approx(GameState.player_z, GameState.EXPEDITION_Z_MAX), "Expedition chapters clamp player_z cleanly within 2.5D depth bounds")
 
 
 func _run_phase5_living_campus_tests(main: MainGame) -> void:
@@ -3229,6 +3229,31 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	GameState.emit_echo(10.0, 10.0, 5.0)
 	var traits := GameState.get_earned_traits()
 	_assert(is_equal_approx(GameState.echo, 9.0) and traits.size() >= 2, "Earned Scholarly Traits (Quiet Step -10% echo, Triumvirate Scholar) activate cleanly")
+
+	# 6. Option A: 2.5D Expedition Depth Movement & Foreground/Background Stealth Cover
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_y = 0.0
+	GameState.player_grounded = true
+	GameState.player_z = -1.1
+	GameState.lamp_on = false
+	Input.action_press("sneak")
+	main.player.update_movement(0.05, false, false)
+	Input.action_release("sneak")
+	var hid_depth := GameState.depth_cover_active and GameState.hidden and GameState.hidden_full
+	GameState.stealth_evades = 0
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	var dampened_echo := GameState.echo
+	var saved_z := GameState.save_run("Depth Cover Check")
+	GameState.player_z = 0.0
+	var resumed_z := main.resume_saved_expedition()
+	_assert(hid_depth and is_equal_approx(dampened_echo, 6.5) and saved_z and resumed_z and GameState.player_z < -0.9, "2.5D expedition depth lane enables foreground/background stealth cover (-35% echo) and persists Z across save/resume")
+	GameState.player_y = 2.35
+	GameState.player_grounded = true
+	main.player.update_movement(0.25, false, false)
+	_assert(absf(GameState.player_z) < 0.1, "Elevated catwalks automatically recenter Dyer to Z=0.0 for crisp platforming")
 
 
 
