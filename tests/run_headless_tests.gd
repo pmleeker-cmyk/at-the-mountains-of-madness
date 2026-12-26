@@ -669,6 +669,7 @@ func _run_all() -> void:
 	_assert(absf(applied_edge - (0.84 * 1.35)) < 0.02, "Ink Outline Weight accessibility slider scales Sobel noir shader edge_strength cleanly")
 
 	await _run_regressions(main)
+	_run_campus_calendar_and_correspondence_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -1910,7 +1911,7 @@ func _run_regressions(main: MainGame) -> void:
 	for lead in board:
 		if String(lead["status"]) == "CLOSED":
 			closed_n += 1
-	_assert(case_tab == main.modals.journal.CASEBOARD_TAB and case_txt.contains("INVESTIGATION NOTES") and case_txt.contains("THE RESTRICTED STACKS") and case_txt.contains("[CLOSED]") and board.size() == 6 and closed_n == 5 and not case_txt.to_lower().contains("seed"), "Journal opens on the Caseboard on campus and lists six leads with their steps")
+	_assert(case_tab == main.modals.journal.CASEBOARD_TAB and case_txt.contains("INVESTIGATION NOTES") and case_txt.contains("THE RESTRICTED STACKS") and case_txt.contains("CORRESPONDENCE & RECORDS") and case_txt.contains("[CLOSED]") and board.size() == 7 and closed_n == 5 and not case_txt.to_lower().contains("seed"), "Journal opens on the Caseboard on campus and lists all seven leads including Correspondence & Records")
 	_assert((not status_txt.contains("Heat")) and (not status_txt.contains("Sanity")) and status_txt.contains("Professor's Study"), "Campus journal status shows the term's work, never Heat or Sanity readings")
 	campus_map.clear()
 	for ch_h3 in GameState.hotspots:
@@ -2535,3 +2536,62 @@ func _check_campus_room(main: MainGame, room: String, expected_models: Array) ->
 	var sky_hidden: bool = main.world_builder._parallax_skyline_root == null or not is_instance_valid(main.world_builder._parallax_skyline_root) or not main.world_builder._parallax_skyline_root.visible
 	_assert(is_zero_approx(main.actors.camera.rotation_degrees.z) and is_zero_approx(float(smat.get_shader_parameter("edge_strength"))) and is_zero_approx(float(smat.get_shader_parameter("dither_strength"))) and snow_hidden and sky_hidden, "%s: zero camera tilt, no ink outlines or dithering, no snow and nothing outdoors drawn" % room)
 	_assert(main.actors.penguin_nodes.is_empty() and main.actors.elder_node.is_empty() and main.actors.tendrils.is_empty() and main.actors.icicles.is_empty() and not main.actors.shoggoth_root.visible and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and main.actors.dyer_professor_rig.visible, "%s: no enemies, tendrils or icicles; Heat, Sanity and Echo untouched" % room)
+
+
+func _run_campus_calendar_and_correspondence_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.hud.refresh()
+
+	# 1. Starting calendar date & HUD display
+	_assert(GameState.campus_day == 0 and GameState.campus_period == 0 and GameState.get_campus_date_label() == "OCT 12, 1931 · MORNING", "Campus calendar starts on OCT 12, 1931 · MORNING")
+	_assert(main.hud._pack_label.text.contains("OCT 12, 1931 · MORNING"), "Chapter 0 HUD displays the live October 1931 campus date")
+
+	# 2. Posting 1-day and 2-day letters advances time and tracks transit
+	var sent1 := GameState.send_campus_letter("armitage_reagent")
+	var sent2 := GameState.send_campus_letter("essex_innsmouth")
+	var dup_sent := GameState.send_campus_letter("armitage_reagent")
+	_assert(sent1 and sent2 and not dup_sent and GameState.campus_day == 0 and GameState.campus_period == 2 and GameState.get_pending_letters().size() == 2 and GameState.get_ready_letters().is_empty(), "Posting 2 letters advances Morning -> Evening on Oct 12 with 2 letters in transit")
+
+	# 3. Advancing to next day delivers the 1-day letter, keeps 2-day letter in transit
+	var arrived_day1 := GameState.advance_campus_time(1)
+	main.hud.refresh()
+	_assert(GameState.campus_day == 1 and GameState.campus_period == 0 and arrived_day1 == ["armitage_reagent"] and GameState.get_ready_letters() == ["armitage_reagent"] and GameState.get_pending_letters() == ["essex_innsmouth"] and main.hud._pack_label.text.contains("1 MAIL READY"), "Advancing to Oct 13 delivers 1-day Armitage reply and shows mail indicator on HUD")
+
+	# 4. Claiming reply logs it to Journal & Caseboard; advancing to Oct 14 delivers 2-day Essex Registry reply
+	var claimed1 := GameState.claim_campus_letter("armitage_reagent")
+	var arrived_day2 := GameState.advance_campus_time(3)
+	var claimed2 := GameState.claim_campus_letter("essex_innsmouth")
+	var caseboard := GameState.get_campus_caseboard()
+	var has_corr_card := false
+	for card in caseboard:
+		if String(card.get("title", "")) == "CORRESPONDENCE & RECORDS":
+			has_corr_card = true
+	_assert(claimed1 and arrived_day2 == ["essex_innsmouth"] and claimed2 and has_corr_card and GameState.letters_received.size() == 2, "Claiming replies files records to Journal and Caseboard Correspondence card")
+
+	# 5. Field Kit Specializations enforce max 2 active
+	var sp1 := GameState.toggle_campus_spec("chemist")
+	var sp2 := GameState.toggle_campus_spec("mountaineer")
+	var sp3_blocked := GameState.toggle_campus_spec("photographer")
+	_assert(sp1 and sp2 and not sp3_blocked and GameState.campus_specs.size() == 2, "Field Kit Specializations allow packing up to 2 specializations")
+
+	# 6. Study Cathedral Shortwave evolves with campus day
+	var b_day0 := CampusCorrespondence.get_study_broadcasts(0)
+	var b_day2 := CampusCorrespondence.get_study_broadcasts(2)
+	_assert(b_day0.size() == 3 and String(b_day0[2]["body"]) != String(b_day2[2]["body"]) and String(b_day2[2]["body"]).contains("silent"), "Study shortwave Ross Island broadcast grows more urgent as days pass")
+
+	# 7. Save/Resume persists calendar, correspondence, and specializations
+	GameState.save_run("History Office Desk")
+	var saved_day := GameState.campus_day
+	var saved_period := GameState.campus_period
+	GameState.campus_day = 0
+	GameState.letters_received.clear()
+	GameState.campus_specs.clear()
+	var resumed := main.resume_saved_expedition()
+	_assert(resumed and GameState.campus_day == saved_day and GameState.campus_period == saved_period and GameState.letters_received.size() == 2 and GameState.campus_specs.size() == 2, "Save and resume persists campus calendar, received letters, and specializations")
+
+	# 8. Departing via Study Door applies received letter boons & specializations
+	main.launch_antarctic_expedition()
+	_assert(GameState.chapter == 1 and GameState.thermite_flares >= 2 and GameState.charges >= 1 and GameState.flasks >= 1 and GameState.insight >= 16.0, "Departing Miskatonic applies received correspondence boons and Field Kit Specializations")
+

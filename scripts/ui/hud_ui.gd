@@ -399,7 +399,9 @@ func refresh() -> void:
 			att_p += 1
 	var obj := "MURALS %d/3" % GameState.murals_decoded.size()
 	if in_study:
-		obj = "AUTUMN TERM · MISKATONIC UNIVERSITY"
+		var ready_n := GameState.get_ready_letters().size()
+		var mail_suffix := ("  ·  ✉ %d MAIL READY" % ready_n) if ready_n > 0 else ""
+		obj = "%s  ·  MISKATONIC UNIVERSITY%s" % [GameState.get_campus_date_label(), mail_suffix]
 	elif GameState.chapter == 4:
 		obj = "WARDS %d/3" % lit_b
 	elif GameState.chapter == 3:
