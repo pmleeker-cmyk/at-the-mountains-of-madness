@@ -3459,6 +3459,21 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	_assert(ep_unlocked and GameState.ended and (arch_ep["endings"] as Array).has("dean_of_northwing"), "Grand Archival Epilogue unlocks after clearing the Weird Tales Triumvirate and archives dean_of_northwing")
 	GameState.equipped_outfit = "auto"
 
+	# 11. Polish Track 1: Chapter V-VIII Goal Banners, Depth Cover HUD Badge & Archive Endings Total
+	var goals_ok := true
+	for pair in [[main.launch_innsmouth_expedition, "Devil's Reef"], [main.launch_dunwich_expedition, "Sentinel Hill"], [main.launch_hyperborea_expedition, "Eibon's Threshold"], [main.launch_stregoicavar_expedition, "Black Stone"]]:
+		(pair[0] as Callable).call()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		var obj_txt := String(GameState.current_objective().get("text", ""))
+		if not obj_txt.contains(String(pair[1])):
+			goals_ok = false
+	GameState.depth_cover_active = true
+	GameState.hidden = false
+	GameState.hidden_full = false
+	main.hud.refresh()
+	_assert(goals_ok and GameState.ENDINGS_TOTAL == 15 and main.hud._banner_label.text.contains("DEPTH COVER"), "Chapters V-VIII show bespoke HUD goals, DEPTH COVER badge activates, and ENDINGS_TOTAL is 15")
+
 
 
 
