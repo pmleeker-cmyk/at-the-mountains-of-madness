@@ -76,6 +76,72 @@ func _run_all() -> void:
 			printerr("Missing model: %s" % path)
 	_assert(all_models_ok, "All 12 Blender .glb 3D models imported cleanly into Godot")
 
+	# 1b. Innsmouth (Chapter V) and Dunwich (Chapter VI) prop kits: every model is there, has meshes,
+	# stands on the ground and is the size its builder in blender/ says. [width x, height y, depth z] in metres.
+	var kit_props := {
+		"prop_innsmouth_gambrel_facade": Vector3(5.6, 6.5, 1.25),
+		"prop_innsmouth_wharf_pilings": Vector3(3.9, 3.4, 1.25),
+		"prop_innsmouth_gilman_door": Vector3(1.62, 2.84, 0.34),
+		"prop_innsmouth_reef_beacon": Vector3(1.3, 2.6, 0.92),
+		"prop_innsmouth_tide_surge": Vector3(8.0, 0.32, 4.0),
+		"prop_dunwich_stone_wall": Vector3(3.3, 1.17, 0.77),
+		"prop_dunwich_stone_wall_gap": Vector3(3.3, 1.58, 0.93),
+		"prop_dunwich_monolith": Vector3(2.14, 3.6, 1.0),
+		"prop_dunwich_altar_ring": Vector3(7.75, 3.0, 3.33),
+		"prop_dunwich_elm": Vector3(7.25, 7.6, 3.1),
+		"prop_dunwich_whateley_porch": Vector3(5.36, 3.82, 2.38),
+	}
+	var kit_bad: Array[String] = []
+	for kit_name: String in kit_props.keys():
+		var kit_path := "res://assets/models/%s.glb" % kit_name
+		if not ResourceLoader.exists(kit_path):
+			kit_bad.append("%s: file missing" % kit_name)
+			continue
+		var kit_scene := load(kit_path) as PackedScene
+		if kit_scene == null:
+			kit_bad.append("%s: does not load as a scene" % kit_name)
+			continue
+		var kit_inst := kit_scene.instantiate() as Node3D
+		if kit_inst == null:
+			kit_bad.append("%s: root is not a 3D node" % kit_name)
+			continue
+		add_child(kit_inst)
+		var kit_tris := 0
+		var kit_untextured := 0
+		var kit_meshes := kit_inst.find_children("*", "MeshInstance3D", true, false)
+		for kit_mi in kit_meshes:
+			var kit_mesh := (kit_mi as MeshInstance3D).mesh
+			for si in range(kit_mesh.get_surface_count()):
+				var arrays := kit_mesh.surface_get_arrays(si)
+				var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				kit_tris += (idx.size() if not idx.is_empty() else verts.size()) / 3
+				if kit_mesh.surface_get_material(si) == null:
+					kit_untextured += 1
+		var kit_box := _merged_aabb(kit_inst)
+		var want: Vector3 = kit_props[kit_name]
+		if kit_meshes.is_empty():
+			kit_bad.append("%s: no mesh" % kit_name)
+		elif kit_tris < 200 or kit_tris > 9000:
+			kit_bad.append("%s: %d triangles (wanted 200 to 9000)" % [kit_name, kit_tris])
+		elif kit_untextured > 0:
+			kit_bad.append("%s: %d surfaces without a material" % [kit_name, kit_untextured])
+		elif absf(kit_box.position.y) > 0.06:
+			kit_bad.append("%s: base at y=%.3f, not on the ground" % [kit_name, kit_box.position.y])
+		elif absf(kit_box.size.x - want.x) > maxf(0.1, want.x * 0.04) or absf(kit_box.size.y - want.y) > maxf(0.1, want.y * 0.04) or absf(kit_box.size.z - want.z) > maxf(0.1, want.z * 0.04):
+			kit_bad.append("%s: size %s, wanted about %s" % [kit_name, str(kit_box.size), str(want)])
+		elif absf(kit_box.get_center().x) > want.x * 0.25:
+			kit_bad.append("%s: centre at x=%.2f, not centred on its origin" % [kit_name, kit_box.get_center().x])
+		kit_inst.free()
+	_assert(kit_bad.is_empty(), "All 11 Innsmouth and Dunwich kit props load, have meshes and materials, stand on the ground and are the expected size (problems: %s)" % str(kit_bad))
+	var kit_glow_ok := true
+	for kit_glow: Array in [["prop_innsmouth_reef_beacon", "BeaconLens"], ["prop_innsmouth_gilman_door", "WindowGlow"], ["prop_dunwich_whateley_porch", "LanternGlow"], ["prop_innsmouth_tide_surge", "TideSurge"]]:
+		var glow_path := "res://assets/models/%s.glb" % String(kit_glow[0])
+		if not ResourceLoader.exists(glow_path) or not _scene_has_material(load(glow_path) as PackedScene, String(kit_glow[1])):
+			kit_glow_ok = false
+			printerr("Kit prop %s has no material named %s" % [String(kit_glow[0]), String(kit_glow[1])])
+	_assert(kit_glow_ok, "Kit props keep the named materials Godot can animate: BeaconLens, WindowGlow, LanternGlow and TideSurge")
+
 	# 2. Deterministic seeding & difficulty scaling
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()
@@ -1844,8 +1910,10 @@ func _run_regressions(main: MainGame) -> void:
 
 	# R23. Three-room campus hub: Study <-> Orne Library <-> Faculty Lounge
 	_assert(GameState.campus_room == "study" and GameState.CAMPUS_ROOMS.size() == 3 and GameState.CAMPUS_ROOM_ORDER == ["lounge", "library", "study"], "Chapter 0 begins in the Study, one of three joined campus rooms")
-	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase"])
+	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase", "mail_tray", "armillary"])
 	_check_room_depth(main, "study", 0)
+	_check_prop_rests_on(main, "study", "mail_tray", "desk", 0.11, 0.36)
+	_check_prop_rests_on(main, "study", "armillary", "coffee_table", 0.58, 0.46)
 	_check_wall_art(main, "study", {"MapAntarctica": 1, "PlateStrata": 2, "PinnedAdvertiser": 1, "PinnedTelegram": 1, "PinnedPhoto": 1, "PinnedArkhamMap": 1, "WaxSeal": 1})
 	var obj_first := GameState.current_objective()
 	_assert(String(obj_first["text"]).contains("telegram") and absf(float(obj_first["x"]) - 16.0) < 0.01, "First campus goal points at Lake's telegram in the Study")
@@ -1874,8 +1942,11 @@ func _run_regressions(main: MainGame) -> void:
 	main.interactions.interact(_campus_hotspot("campus_door", "library"))
 	main._process(0.05)
 	_assert(GameState.campus_room == "library" and String(GameState.zones[0]["type"]) == "miskatonic_orne" and is_equal_approx(GameState.world_len, 27.0) and is_equal_approx(GameState.player_x, 24.6) and main.is_room_fading() and GameState.chapter == 0, "Study door leads into the Orne Library, arriving beside the door back, behind a fade")
-	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door"])
+	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door", "library_ladder"])
 	_check_room_depth(main, "library", 2)
+	var ladder_node := _campus_model_node(main, "library", "library_ladder")
+	var ladder_box := _merged_aabb(ladder_node) if ladder_node else AABB()
+	_assert(ladder_node != null and absf(ladder_box.position.y) < 0.03 and ladder_box.size.y > 2.4 and ladder_box.end.y < 2.90 and ladder_box.size.x < 1.0 and ladder_box.position.z > CampusRooms.WALL_Z, "library ladder stands on the floor, reaches up under the mezzanine deck and stays out of the wall (%.2f tall)" % ladder_box.size.y)
 	main.interactions.interact(_campus_hotspot("campus_restricted_cage"))
 	main.modals.dialog.close_log()
 	main.interactions.interact(_campus_hotspot("campus_armitage_lectern"))
@@ -2504,6 +2575,22 @@ func _check_wall_art(main: MainGame, room: String, expected: Dictionary) -> void
 			_assert(first != second and first.get_image().get_data() != second.get_image().get_data(), "lounge portraits show different sitters")
 
 
+## True if any mesh surface in the scene uses a material with this name.
+func _scene_has_material(scene: PackedScene, material_name: String) -> bool:
+	if scene == null:
+		return false
+	var inst := scene.instantiate()
+	var found := false
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for si in range(mesh.get_surface_count()):
+			var m := mesh.surface_get_material(si)
+			if m != null and m.resource_name == material_name:
+				found = true
+	inst.free()
+	return found
+
+
 ## Lighting depth in a campus room: shade along every seam (floor to wall, wall to ceiling, and
 ## both corners), a floor that is not glossy enough to glare, and moonlight shafts only where
 ## there are lancet windows. Every piece is a see-through overlay, never a solid thing in the way.
@@ -2599,6 +2686,40 @@ func _check_campus_materials(main: MainGame) -> void:
 	var joint_tilt := maxf(_normal_tilt(flags, 2, 30), _normal_tilt(flags, 40, 2))
 	var slab_tilt := _normal_tilt(flags, 64, 32)
 	_assert(joint_tilt > 0.12 and slab_tilt < joint_tilt * 0.5, "Flagstone joints are cut in while the middle of a flag is near flat (joint %.2f, slab %.2f)" % [joint_tilt, slab_tilt])
+
+
+## The first placed model of this kind in a campus room, or null.
+func _campus_model_node(main: MainGame, room: String, model: String) -> Node3D:
+	var node := _campus_room_node(main, room)
+	if node == null:
+		return null
+	for p in node.get_children():
+		if String(p.get_meta("campus_model", "")) == model:
+			return p as Node3D
+	return null
+
+
+## A small prop sits on top of a piece of furniture: its base is on (not in, not above) the
+## furniture's top surface, it is wholly within the furniture's footprint, and it is the stated size.
+func _check_prop_rests_on(main: MainGame, room: String, model: String, furniture: String, height: float, width: float) -> void:
+	var prop_node := _campus_model_node(main, room, model)
+	var base: Node3D = null
+	var best := INF
+	var room_node := _campus_room_node(main, room)
+	if prop_node and room_node:
+		for p in room_node.get_children():
+			# the nearest one across the floor: a room can hold two of the same piece, one of them in the foreground
+			var across: float = Vector2((p as Node3D).position.x - prop_node.position.x, (p as Node3D).position.z - prop_node.position.z).length()
+			if String(p.get_meta("campus_model", "")) == furniture and across < best:
+				best = across
+				base = p as Node3D
+	_assert(prop_node != null and base != null, "%s has a %s on the %s" % [room, model, furniture])
+	if prop_node == null or base == null:
+		return
+	var pb := _merged_aabb(prop_node)
+	var fb := _merged_aabb(base)
+	_assert(absf(pb.size.y - height) < 0.06 and absf(maxf(pb.size.x, pb.size.z) - width) < 0.10, "%s is the right size (%.2f tall, %.2f across)" % [model, pb.size.y, maxf(pb.size.x, pb.size.z)])
+	_assert(pb.position.x > fb.position.x and pb.end.x < fb.end.x and pb.position.z > fb.position.z and pb.end.z < fb.end.z and pb.position.y > fb.position.y + 0.3 and pb.position.y < fb.end.y, "%s rests within the %s's top, not hanging over its edge or floating above it (base y %.3f)" % [model, furniture, pb.position.y])
 
 
 func _merged_aabb(node: Node3D) -> AABB:
@@ -3762,6 +3883,54 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	var shep_campus := AudioEngine._target_shepard_db
 	GameState.muted = prev_m
 	_assert(sfx_bus >= 0 and AudioServer.get_bus_effect_count(sfx_bus) == 0 and amb_bus >= 0 and AudioServer.get_bus_effect_count(amb_bus) >= 2 and shep_high > -30.0 and shep_campus <= -79.0, "Unfiltered GameplaySFX bus isolates survival cues from filtered Ambience bus and Shepard Tone fades in at high Insight")
+
+	# 19. Part 2 Batch 6: 4-Tier Insight Signal, Dual-State Lantern/Shadow Platforms & Accessibility Settings
+	GameState.insight = 10.0
+	GameState.sync_insight_tier()
+	GameState.insight = 60.0
+	var t_frac := GameState.sync_insight_tier()
+	var lantern_plat := {"x0": 10.0, "x1": 16.0, "y": 2.35, "phase_mode": "lantern_solid"}
+	var shadow_plat := {"x0": 10.0, "x1": 16.0, "y": 2.35, "phase_mode": "shadow_solid"}
+	GameState.lamp_on = true
+	GameState.battery = 50.0
+	GameState.insight = 10.0
+	var l_lit := main.player.is_platform_solid(lantern_plat)
+	var s_lit := main.player.is_platform_solid(shadow_plat)
+	GameState.lamp_on = false
+	var l_dark := main.player.is_platform_solid(lantern_plat)
+	var s_dark := main.player.is_platform_solid(shadow_plat)
+	GameState.fx_screen_shake = false
+	GameState.fx_camera_roll_lock = true
+	GameState.fx_chromatic_aberration = false
+	GameState.save_settings()
+	GameState.fx_screen_shake = true
+	GameState.fx_camera_roll_lock = false
+	GameState.fx_chromatic_aberration = true
+	GameState.load_settings()
+	var a11y_ok := (not GameState.fx_screen_shake) and GameState.fx_camera_roll_lock and (not GameState.fx_chromatic_aberration)
+	GameState.fx_screen_shake = true
+	GameState.fx_camera_roll_lock = false
+	GameState.fx_chromatic_aberration = true
+	GameState.save_settings()
+	_assert(t_frac == 2 and l_lit and (not s_lit) and (not l_dark) and s_dark and a11y_ok, "4-tier Insight, Dual-State Lantern/Shadow platforms, and accessibility flags persist cleanly")
+
+	# 20. 1931 Narrative Pack: 15 Arkham Advertiser Dispatches, 12 Catwalk Notes & 6 Faculty Debriefs
+	var disp_ok := true
+	for ek in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "innsmouth_bargain", "dunwich_banished", "dunwich_legacy", "hyperborea_threshold", "hyperborea_sleeper", "black_stone_shattered", "black_stone_vision", "dean_of_northwing", "cold", "madness"]:
+		var txt: String = GameState.ArkhamAdvertiserScript.format_ending_dispatch(ek, "")
+		if not txt.contains("THE ARKHAM ADVERTISER"):
+			disp_ok = false
+	var cw_ok := true
+	for ch_i in [5, 6, 7, 8]:
+		for ni in range(3):
+			var n: Dictionary = GameState.get_catwalk_field_note(ch_i, ni)
+			if String(n.get("title", "")) == "" or String(n.get("body", "")) == "":
+				cw_ok = false
+	var d_arm := CampusFaculty.get_dialogue("armitage", 1, {}, {}, {}, ["dunwich_banished", "hyperborea_threshold"])
+	var d_wil := CampusFaculty.get_dialogue("wilmarth", 1, {}, {}, {}, ["innsmouth_escape", "black_stone_shattered"])
+	var d_pab := CampusFaculty.get_dialogue("pabodie", 1, {}, {}, {}, ["hyperborea_threshold", "black_stone_shattered"])
+	var deb_ok := String(d_arm["body"]).contains("fourteenth quire") and String(d_wil["body"]).contains("Friedrich von Junzt") and String(d_pab["body"]).contains("mercurial barometer")
+	_assert(disp_ok and cw_ok and deb_ok, "1931 Narrative Pack wires all 15 Arkham Advertiser dispatches, 12 Ch. V-VIII catwalk notes, and 6 faculty debriefs")
 
 
 
