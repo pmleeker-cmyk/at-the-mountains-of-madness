@@ -688,6 +688,8 @@ func _run_all() -> void:
 
 	_run_professor_realism_tests(main)
 
+	await _run_dyer_parka_tests(main)
+
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
 	main.queue_free()
@@ -3579,6 +3581,229 @@ func _material_span(rig: Node3D, joint: String, material_name: String, forward_o
 				lo = minf(lo, y)
 				hi = maxf(hi, y)
 	return Vector2(lo, hi)
+
+
+## Widest point (distance from the body's centre line, toward or away from the camera) of a material between two heights.
+func _material_half_width(rig: Node3D, joint: String, material_name: String, y0: float, y1: float) -> float:
+	var widest := 0.0
+	var holder := rig.find_child(joint, true, false) as Node3D
+	if holder == null:
+		return widest
+	for child in holder.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var to_rig: Transform3D = rig.global_transform.affine_inverse() * mi.global_transform
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(si)
+			if mat == null or mat.resource_name != material_name:
+				continue
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var at: Vector3 = to_rig * v
+				if at.y >= y0 and at.y <= y1:
+					widest = maxf(widest, absf(at.z))
+	return widest
+
+
+## How many times the cloth turns in and out on the way round the body between two heights: a plain
+## barrel gives a handful, a pleated skirt many.
+func _material_ripples(rig: Node3D, joint: String, material_name: String, y0: float, y1: float) -> int:
+	var by_angle: Dictionary = {}
+	var holder := rig.find_child(joint, true, false) as Node3D
+	if holder == null:
+		return 0
+	for child in holder.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var to_rig: Transform3D = rig.global_transform.affine_inverse() * mi.global_transform
+		for si in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(si)
+			if mat == null or mat.resource_name != material_name:
+				continue
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var at: Vector3 = to_rig * v
+				if at.y >= y0 and at.y <= y1:
+					by_angle[int(round(rad_to_deg(atan2(at.z, at.x))))] = Vector2(at.x, at.z).length()
+	var keys: Array = by_angle.keys()
+	keys.sort()
+	var turns := 0
+	var going := 0
+	var last_extreme := -1.0
+	for key in keys:
+		var r: float = by_angle[key]
+		if last_extreme < 0.0:
+			last_extreme = r
+			continue
+		if going >= 0 and r < last_extreme - 0.006:
+			if going > 0:
+				turns += 1
+			going = -1
+			last_extreme = r
+		elif going <= 0 and r > last_extreme + 0.006:
+			if going < 0:
+				turns += 1
+			going = 1
+			last_extreme = r
+		elif (going > 0 and r > last_extreme) or (going < 0 and r < last_extreme):
+			last_extreme = r
+	return turns
+
+
+func _run_dyer_parka_tests(main: MainGame) -> void:
+	var actors: Actors3D = main.actors
+	var wb: WorldBuilder3D = main.world_builder
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.shoggoth_stun = 99.0
+	GameState.player_vx = 0.0
+	actors.sync_visuals(0.05, false)
+	var rig: Node3D = actors.dyer_parka_rig
+	_assert(GameState.chapter == 1 and rig.visible and not actors.dyer_professor_rig.visible, "Chapter I puts Prof. Dyer in the polar parka")
+
+	# 1. Every joint the game animates is there, with the knees and elbows the Professor has
+	var missing: Array = []
+	for key in ["Rig_Torso", "Rig_Head", "Rig_HipFront", "Rig_HipBack", "Rig_KneeFront", "Rig_KneeBack", "Rig_ArmFront", "Rig_ArmBack", "Rig_ElbowFront", "Rig_ElbowBack", "Rig_IcePick", "Rig_BeltLantern", "Rig_FieldCamera"]:
+		if not actors._parka_joints.has(key):
+			missing.append(key)
+	_assert(missing.is_empty(), "The parka rig has every joint the game animates (missing: %s)" % str(missing))
+	for j in actors._parka_joints.values():
+		(j as Node3D).rotation = Vector3.ZERO
+
+	# 2. The same man under the hood: a real face, in proportion
+	var head_mats: Dictionary = {}
+	for child in (rig.find_child("Rig_Head", true, false) as Node3D).get_children():
+		var mi := child as MeshInstance3D
+		if mi == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var m: Material = mi.mesh.surface_get_material(si)
+			head_mats[m.resource_name] = m
+	var has_face := true
+	for need in ["DyerSkin", "DyerEyeWhite", "DyerIris", "DyerPupil", "DyerLip", "DyerBrow", "DyerBrass", "DyerLens", "DyerWoolCap", "DyerParka", "DyerHoodLining", "DyerFur"]:
+		if not head_mats.has(need):
+			has_face = false
+	_assert(has_face, "Under the hood there is a face: skin, eye whites, irises, pupils, lips, brows and his spectacles")
+	var hood := _material_span(rig, "Rig_Head", "DyerParka")
+	var height := hood.y
+	_assert(height > 1.78 and height < 1.86, "Hood up, Dyer stands about 1.82 m (%.2f m)" % height)
+	var chin_y := _material_span(rig, "Rig_Head", "DyerSkin", 0.075).x
+	var eyes := _material_span(rig, "Rig_Head", "DyerEyeWhite")
+	var eye_y := (eyes.x + eyes.y) * 0.5
+	var lip := _material_span(rig, "Rig_Head", "DyerLip")
+	_assert(eye_y - chin_y > 0.10 and eye_y - chin_y < 0.16 and lip.x - chin_y > 0.025 and lip.x - chin_y < 0.06, "Eyes, mouth and chin are spaced as on the campus Professor")
+	var ruff := _material_span(rig, "Rig_Head", "DyerFur")
+	_assert(ruff.x < chin_y - 0.02 and ruff.y > eyes.y + 0.06 and ruff.y < height, "A fur ruff frames the face from below the chin to over the brow")
+	var scarf := _material_span(rig, "Rig_Torso", "DyerScarf")
+	_assert(scarf.y > chin_y - 0.03 and scarf.y < chin_y + 0.03 and scarf.x < 1.30, "The scarf fills the collar up to the chin, so no long bare neck shows, and its end hangs down the chest")
+	var fur_mat := head_mats.get("DyerFur") as BaseMaterial3D
+	_assert(fur_mat != null and fur_mat.albedo_texture != null and fur_mat.normal_enabled, "The fur has its own texture and relief")
+
+	# 3. Mittens with a thumb and a fur-topped gauntlet, on both hands
+	var mitts_ok := true
+	for elbow in ["Rig_ElbowFront", "Rig_ElbowBack"]:
+		var mitt := _material_span(rig, elbow, "DyerMitten")
+		var cuff := _material_span(rig, elbow, "DyerFur")
+		if mitt.y - mitt.x < 0.20 or mitt.y - mitt.x > 0.32 or cuff.y < mitt.y - 0.03 or cuff.x > mitt.y:
+			mitts_ok = false
+	_assert(mitts_ok, "Each hand wears a gauntlet mitten with a fur cuff")
+
+	# 4. Tall boots with soles and fur tops, on both feet
+	var boots_ok := true
+	for knee in ["Rig_KneeFront", "Rig_KneeBack"]:
+		var boot := _material_span(rig, knee, "DyerBoot")
+		var sole := _material_span(rig, knee, "DyerSole")
+		var top := _material_span(rig, knee, "DyerFur")
+		if boot.y < 0.30 or boot.y > 0.40 or sole.x > 0.01 or sole.x < -0.01 or top.y < boot.y:
+			boots_ok = false
+	_assert(boots_ok, "Each foot wears a tall boot with a sole on the ground and a fur top")
+
+	# 5. The coat hangs like cloth: drawn in at the belt, bloused above, pleated skirt below
+	var hem_w := _material_half_width(rig, "Rig_Torso", "DyerParka", 0.69, 0.74)
+	var belt_w := _material_half_width(rig, "Rig_Torso", "DyerParka", 0.975, 1.0)
+	var chest_w := _material_half_width(rig, "Rig_Torso", "DyerParka", 1.14, 1.20)
+	_assert(hem_w > belt_w + 0.015 and chest_w > belt_w + 0.008, "The belt draws the parka in (hem %.0f, belt %.0f, chest %.0f mm half-width)" % [hem_w * 1000.0, belt_w * 1000.0, chest_w * 1000.0])
+	var pleats := _material_ripples(rig, "Rig_Torso", "DyerParka", 0.70, 0.712)
+	_assert(pleats >= 10, "The skirt of the parka falls in pleats (%d folds round the hem)" % pleats)
+	var belt := _material_span(rig, "Rig_Torso", "DyerLeather")
+	var hem_fur := _material_span(rig, "Rig_Torso", "DyerFur")
+	_assert(belt.x < 0.97 and hem_fur.x < 0.70 and hem_fur.y < 0.75, "A leather belt and a fur-trimmed hem finish the coat")
+
+	# 6. Bulky, but still a man: shoulder to shoulder with sleeves, mittens and the lantern at his hip
+	var box := AABB()
+	var first := true
+	for mi_node in rig.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi_node as MeshInstance3D
+		var b: AABB = (rig.global_transform.affine_inverse() * m3.global_transform) * m3.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	_assert(box.size.z > 0.54 and box.size.z < 0.68 and box.position.y > -0.01 and box.position.y < 0.01, "In the parka he measures %.0f mm across and stands on the ground" % (box.size.z * 1000.0))
+
+	# 7. The game shows the model's own cloth, fur and leather rather than painting grit over them
+	var own_textures := true
+	var textured := 0
+	for mi_node in rig.find_children("*", "MeshInstance3D", true, false):
+		var m4 := mi_node as MeshInstance3D
+		for si in range(m4.mesh.get_surface_count()):
+			if m4.get_surface_override_material(si) != null:
+				own_textures = false
+			var sm := m4.mesh.surface_get_material(si) as BaseMaterial3D
+			if sm != null and sm.albedo_texture != null:
+				textured += 1
+	_assert(own_textures and textured >= 12, "The parka rig keeps its own textured materials (%d textured surfaces)" % textured)
+	var matte := true
+	var brass_bright := false
+	for mi_node in rig.find_children("*", "MeshInstance3D", true, false):
+		var m5 := mi_node as MeshInstance3D
+		for si in range(m5.mesh.get_surface_count()):
+			var cm := m5.mesh.surface_get_material(si) as BaseMaterial3D
+			if cm.resource_name in ["DyerParka", "DyerFur", "DyerTrousers", "DyerBoot", "DyerMitten", "DyerScarf", "DyerSkin"] and (cm.roughness < 0.85 or cm.metallic_specular > 0.2):
+				matte = false
+			if cm.resource_name == "DyerBrass" and cm.metallic > 0.8 and cm.roughness < 0.4:
+				brass_bright = true
+	_assert(matte and brass_bright, "Cloth, fur, leather and skin are matte under the headlamp, while the brass still gleams")
+
+	# 8. Ice axe, lantern and camera still answer to the game
+	GameState.has_pickaxe = false
+	actors.sync_visuals(0.05, false)
+	var pick_hidden := not actors.is_ice_pick_visible()
+	GameState.has_pickaxe = true
+	actors.sync_visuals(0.05, false)
+	_assert(pick_hidden and actors.is_ice_pick_visible() and actors.is_field_camera_rigged(), "The ice axe appears in his hand only once he has it, and the field camera is rigged")
+	var pick := _material_span(rig, "Rig_IcePick", "DyerSteel")
+	_assert(pick.y - pick.x > 0.3, "The ice axe has a steel head and spike")
+	GameState.has_pickaxe = false
+
+	# 9. A contact shadow lies under him in each of Chapters I, II and III
+	var shadow_chapters: Array = []
+	for ch in [1, 2, 3]:
+		if ch == 2:
+			GameState.enter_subterranean_sea()
+		elif ch == 3:
+			GameState.enter_violet_rim()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		GameState.shoggoth_stun = 99.0
+		GameState.player_y = 0.0
+		for _i in range(4):
+			await get_tree().process_frame
+		var air: ExpeditionAtmosphere = wb.expedition_air
+		if air == null or not is_instance_valid(air):
+			continue
+		wb.advance_expedition_air(0.016, false, actors, main.mythos)
+		var shadow: MeshInstance3D = air.contact_shadows.get("player")
+		if GameState.chapter == ch and shadow != null and shadow.visible and absf(shadow.position.x - GameState.player_x) < 0.01 and shadow.position.y > 0.0 and shadow.position.y < 0.1 and _shadow_alpha(shadow) > 0.5 and ((shadow.mesh as PlaneMesh).material as StandardMaterial3D).albedo_texture != null and rig.visible:
+			shadow_chapters.append(ch)
+	_assert(shadow_chapters == [1, 2, 3], "A contact shadow lies under Dyer's boots in Chapters I, II and III (found in %s)" % str(shadow_chapters))
+
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
 
 
 func _run_professor_realism_tests(main: MainGame) -> void:
