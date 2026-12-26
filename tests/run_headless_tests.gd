@@ -682,6 +682,7 @@ func _run_all() -> void:
 	_run_phase9_hud_and_curios_tests(main)
 	_run_phase10_smith_howard_expeditions_tests(main)
 	_run_phase11_12_events_atlas_synergy_tests(main)
+	_run_depth1_setpieces_and_alt_endings_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2945,6 +2946,7 @@ func _run_phase6_innsmouth_expedition_tests(main: MainGame) -> void:
 
 	# 4. Reaching Devil's Reef signal lamp triggers ESCAPE FROM DEVIL'S REEF ending
 	main.interactions.interact(ext_h)
+	main.modals.dialog.select_log_choice(0)
 	var arch_endings: Array = GameState.load_archive().get("endings", [])
 	_assert(GameState.ended and arch_endings.has("innsmouth_escape"), "Devil's Reef coastal signal lamp triggers ESCAPE FROM DEVIL'S REEF ending")
 
@@ -2981,6 +2983,7 @@ func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
 	main.interactions.interact(altar_h)
 	main.interactions.interact(altar_h)
 	main.interactions.interact(altar_h)
+	main.modals.dialog.select_log_choice(0)
 	var arch_endings2: Array = GameState.load_archive().get("endings", [])
 	_assert(main.dunwich.banished and GameState.ended and arch_endings2.has("dunwich_banished"), "Three-stage Sentinel Hill Counter-Incantation banishes the horror and records dunwich_banished")
 
@@ -3086,6 +3089,7 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "hyperborea_seal":
 			main.interactions.interact(h)
+			main.modals.dialog.select_log_choice(0)
 			break
 	var arch7 := GameState.load_archive()
 	_assert(GameState.ended and (arch7["endings"] as Array).has("hyperborea_threshold") and (arch7["curios"] as Array).has("eibon_seal"), "Sealing Commoriom triggers hyperborea_threshold ending and unlocks Eibon's Hyperborean Seal")
@@ -3103,6 +3107,7 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "black_stone_altar":
 			main.interactions.interact(h)
+			main.modals.dialog.select_log_choice(0)
 			break
 	var arch8 := GameState.load_archive()
 	_assert(GameState.ended and (arch8["endings"] as Array).has("black_stone_shattered") and (arch8["curios"] as Array).has("black_stone_shard"), "Shattering the Black Stone triggers black_stone_shattered ending and unlocks Shard of the Black Stone")
@@ -3138,6 +3143,51 @@ func _run_phase11_12_events_atlas_synergy_tests(main: MainGame) -> void:
 	var case_txt := main.modals.journal.get_caseboard_text()
 	main.modals.journal.toggle_journal(false)
 	_assert(atlas_txt.contains("MISKATONIC EXPEDITION ATLAS") and atlas_txt.contains("Ch. VII") and atlas_txt.contains("Ch. VIII") and case_txt.contains("MISKATONIC EXPEDITION ATLAS"), "Miskatonic Expedition Atlas tracks all 8 campaigns and renders inside the Journal Caseboard")
+
+
+func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
+	# 1. Innsmouth: Old Zadok Allen flask trade + live Gilman House door battering + Esoteric Bargain alternate ending
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.flasks = 2
+	GameState.thermite_flares = 0
+	var zadok_h: Dictionary = {}
+	var ext_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "innsmouth_zadok":
+			zadok_h = h
+		elif String(h.get("kind", "")) == "innsmouth_extract":
+			ext_h = h
+	main.interactions.interact(zadok_h)
+	main.modals.dialog.select_log_choice(0) # share flask
+	_assert(GameState.flasks == 1 and GameState.thermite_flares >= 1 and GameState.crates_looted.has("zadok_flask"), "Sharing a flask with Old Zadok Allen on Marsh Wharf grants Insight and a Thermite Flare")
+	main.innsmouth.bolt_door("gilman_204")
+	main._process(0.1)
+	_assert(GameState.innsmouth_hud_status.contains("DOOR "), "Bolted Gilman House door ticks live pursuer countdown on the Innsmouth HUD")
+	main.interactions.interact(ext_h)
+	main.modals.dialog.select_log_choice(1) # Esoteric Bargain
+	_assert(GameState.ended and (GameState.load_archive()["endings"] as Array).has("innsmouth_bargain"), "Choosing choice 1 at Devil's Reef triggers THE ESOTERIC BARGAIN alternate ending")
+
+	# 2. Stregoicavar: Midnight timer slows to 0.5x when Watch-Fire Beacon is lit + Vision of Stregoicavar alternate ending
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.stregoicavar_midnight_timer = 80.0
+	main._process(0.5)
+	var drop_unlit := 80.0 - GameState.stregoicavar_midnight_timer
+	GameState.beacons[0]["lit"] = true
+	var t_before := GameState.stregoicavar_midnight_timer
+	main._process(0.5)
+	var drop_lit := t_before - GameState.stregoicavar_midnight_timer
+	_assert(drop_lit < drop_unlit * 0.75, "Lighting the Stregoicavar Watch-Fire Beacon halves the Midnight Bell countdown rate")
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "black_stone_altar":
+			main.interactions.interact(h)
+			main.modals.dialog.select_log_choice(1)
+			break
+	_assert(GameState.ended and (GameState.load_archive()["endings"] as Array).has("black_stone_vision"), "Choosing choice 1 at the Black Stone triggers VISION OF STREGOICAVAR alternate ending")
+
 
 
 

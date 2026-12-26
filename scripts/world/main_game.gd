@@ -605,6 +605,14 @@ func _process(delta: float) -> void:
 		if bool(tide["fog_horn_masking"]):
 			GameState.echo = maxf(0.0, GameState.echo - 6.0 * dt)
 		var mask_s := " · FOG-HORN MASK" if bool(tide["fog_horn_masking"]) else ""
+		if innsmouth.is_door_holding("gilman_204"):
+			var p_res := innsmouth.advance_pursuer("gilman_204", dt)
+			if bool(p_res["breached"]):
+				AudioEngine.play_sfx("explosion", -4.0)
+				GameState.shake = maxf(GameState.shake, 0.55)
+				GameState.toast_requested.emit("GILMAN HOUSE DOOR SPLINTERED — KEEP TO THE UPPER TRANSOMS!", 3.2)
+			else:
+				mask_s += " · DOOR %.1fs" % float(p_res["remaining"])
 		GameState.innsmouth_hud_status = "SPRING TIDE: %s (%.1fm)%s" % [String(tide["tide_state"]), float(tide["tide_level"]), mask_s]
 	elif GameState.chapter == 6:
 		var d_res := dunwich.step(dt, GameState.player_x)
@@ -612,6 +620,10 @@ func _process(delta: float) -> void:
 			GameState.shake = maxf(GameState.shake, float(d_res["tremor"]) * 0.18)
 		var vis_s := "REVEALED (%.1fs)" % dunwich.entity_visible_timer if dunwich.is_entity_visible() else "UNSEEN"
 		GameState.dunwich_hud_status = "IBN-GHAZI: %s · ALTAR %d/3" % [vis_s, dunwich.incantation_stage]
+	elif GameState.chapter == 8:
+		var fire_lit := GameState.beacons.size() > 0 and bool(GameState.beacons[0].get("lit", false))
+		var rate := 0.5 if fire_lit else 1.0
+		GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - dt * rate)
 	GameState.unseen_cd = maxf(0.0, GameState.unseen_cd - dt)
 	GameState.callout_cd = maxf(0.0, GameState.callout_cd - dt)
 	GameState.land_squash = maxf(0.0, GameState.land_squash - dt)
