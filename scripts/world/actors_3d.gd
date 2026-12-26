@@ -1114,12 +1114,13 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		else:
 			lamp_mul = 0.86 + sin(_time * 19.0) * 0.14 * stress
 	var lamp_active := GameState.chapter != 0 and GameState.lamp_on and GameState.battery > 0.0
-	dyer_lamp.visible = lamp_active
-	dyer_lamp.light_energy = 14.0 * lamp_mul
+	var emergency_filament := GameState.chapter != 0 and GameState.lamp_on and GameState.battery <= 0.0
+	dyer_lamp.visible = lamp_active or emergency_filament
+	dyer_lamp.light_energy = (14.0 * lamp_mul) if lamp_active else (14.0 * 0.15)
 	if dyer_lamp_cone:
-		dyer_lamp_cone.visible = lamp_active
+		dyer_lamp_cone.visible = lamp_active or emergency_filament
 		if _lamp_cone_mat:
-			_lamp_cone_mat.set_shader_parameter("beam_energy", 0.265 * lamp_mul)
+			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.265 * lamp_mul) if lamp_active else (0.265 * 0.15))
 	var lamp_y := 1.02 if (sliding or GameState.in_low_tunnel) else (1.30 if GameState.sneaking else 1.56 + bob * 0.6)
 	var lamp_pitch := -6.0 + clampf(GameState.player_vy * 1.6, -12.0, 12.0) + (sin(_walk_cycle * 2.0) * 1.4 if (moving and not airborne) else 0.0)
 	dyer_lamp.position = Vector3(0.28 * float(GameState.player_dir), lamp_y, 0.18)
