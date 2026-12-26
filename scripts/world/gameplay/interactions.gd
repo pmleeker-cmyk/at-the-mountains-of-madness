@@ -1327,27 +1327,65 @@ func _open_museum_curio_cabinet() -> void:
 	for ck in MiskatonicCurios.ORDER:
 		if unlocked.has(ck):
 			var meta: Dictionary = MiskatonicCurios.CATALOG[ck]
-			var tag := " [EQUIPPED]" if GameState.equipped_curio == ck else ""
+			var tag := " [PRIMARY]" if GameState.equipped_curio == ck else (" [SECONDARY]" if GameState.secondary_curio == ck else "")
 			choices.append({
 				"label": "%s%s — %s" % [meta["name"], tag, meta["desc"]],
 				"action": _on_equip_museum_curio.bind(ck),
 			})
+	choices.append({"label": "Configure Secondary Curio Slot (Current: %s)" % String(MiskatonicCurios.CATALOG.get(GameState.secondary_curio, {}).get("short", "None")), "action": _open_secondary_curio_slot})
 	choices.append({"label": "Close Cabinet", "subtle": true, "action": modals.dialog.close_log})
+	var syn := MiskatonicCurios.get_synergy(GameState.equipped_curio, GameState.secondary_curio)
+	var syn_line := ("\n\nACTIVE SYNERGY: %s (%s)" % [String(syn["name"]), String(syn["desc"])]) if not syn.is_empty() else "\n\nPair two unlocked Curios across Primary & Secondary slots to activate named Synergies."
 	modals.dialog.open_log(
 		"MISKATONIC MUSEUM · SPECIAL COLLECTIONS CABINET",
-		"Mahogany-and-brass exhibition case curating recovered artifacts (%d / %d unlocked). Select an unlocked Curio to equip its field kit immediately:" % [unlocked.size(), MiskatonicCurios.ORDER.size()],
-		"Persistent Archive",
+		"Mahogany-and-brass exhibition case curating recovered artifacts (%d / %d unlocked). Select a Primary Curio or configure your Secondary Slot:%s" % [unlocked.size(), MiskatonicCurios.ORDER.size(), syn_line],
+		"Persistent Archive · Dual-Slot Vitrine",
+		choices
+	)
+
+
+func _open_secondary_curio_slot() -> void:
+	var arch := GameState.load_archive()
+	var unlocked: Array = arch.get("curios", ["none"])
+	var choices: Array = []
+	for ck in MiskatonicCurios.ORDER:
+		if unlocked.has(ck) and (ck == "none" or ck != GameState.equipped_curio):
+			var meta: Dictionary = MiskatonicCurios.CATALOG[ck]
+			var tag := " [SECONDARY]" if GameState.secondary_curio == ck else ""
+			choices.append({
+				"label": "%s%s — %s" % [meta["name"], tag, meta["desc"]],
+				"action": _on_equip_secondary_curio.bind(ck),
+			})
+	choices.append({"label": "Back to Primary Slot", "subtle": true, "action": _open_museum_curio_cabinet})
+	modals.dialog.open_log(
+		"CURIO VITRINE · SECONDARY SLOT",
+		"Choose a second unlocked artifact to pair with %s:" % String(MiskatonicCurios.CATALOG.get(GameState.equipped_curio, {}).get("name", "Standard Kit")),
+		"Dual-Curio Synergy",
 		choices
 	)
 
 
 func _on_equip_museum_curio(curio_key: String) -> void:
 	GameState.equipped_curio = curio_key
+	if GameState.secondary_curio == curio_key and curio_key != "none":
+		GameState.secondary_curio = "none"
 	GameState.save_settings()
 	GameState.apply_equipped_curio()
 	modals.dialog.close_log()
 	var short_name := String(MiskatonicCurios.CATALOG.get(curio_key, {}).get("short", curio_key)).to_upper()
 	AudioEngine.play_sfx("brass")
 	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "EQUIPPED: %s" % short_name, Color(0.61, 0.90, 0.93))
+	hud.refresh()
+
+
+func _on_equip_secondary_curio(curio_key: String) -> void:
+	GameState.secondary_curio = curio_key
+	GameState.apply_equipped_curio()
+	modals.dialog.close_log()
+	var short_name := String(MiskatonicCurios.CATALOG.get(curio_key, {}).get("short", curio_key)).to_upper()
+	AudioEngine.play_sfx("brass")
+	var syn := MiskatonicCurios.get_synergy(GameState.equipped_curio, GameState.secondary_curio)
+	var msg := "SYNERGY: " + String(syn["name"]) if not syn.is_empty() else "SECONDARY: %s" % short_name
+	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, msg, Color(0.95, 0.78, 0.44))
 	hud.refresh()
 

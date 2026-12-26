@@ -1842,10 +1842,48 @@ func apply_campus_preps() -> void:
 		insight = minf(100.0, insight + 5.0)
 	if bool(faculty_spoken.get("pabodie", false)):
 		battery = minf(100.0, battery + 10.0)
+	# Apply Multi-Room Campus Deductions (Depth Track 3)
+	for ded in get_campus_deductions():
+		if ded.has("insight"):
+			insight = minf(100.0, insight + float(ded["insight"]))
+		if ded.has("flasks"):
+			flasks = mini(4, flasks + int(ded["flasks"]))
+		if ded.has("flashbulbs"):
+			flashbulbs = mini(8, flashbulbs + int(ded["flashbulbs"]))
+	# Apply Earned Scholarly Traits (Depth Track 4)
+	for tr in get_earned_traits():
+		if String(tr["id"]) == "triumvirate_scholar":
+			insight = minf(100.0, insight + 8.0)
+
+
+func get_campus_deductions() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if has_campus_clue("telegram_read") and bool(campus_preps.get("armitage_folio", false)):
+		out.append({"id": "five_pointed_check", "name": "Five-Pointed Cross-Check", "desc": "Study Telegram + Orne Folio (+10 Insight)", "insight": 10.0})
+	if has_campus_clue("innsmouth_catalog_19") and has_campus_clue("innsmouth_reef_clipping"):
+		out.append({"id": "coastal_convergence", "name": "Coastal Convergence", "desc": "Orne Drawer #19 + Lounge Clipping (+1 Flask)", "flasks": 1})
+	if bool(get_triumvirate_status()["complete"]) and has_campus_clue("advertiser_read"):
+		out.append({"id": "triumvirate_synthesis", "name": "Triumvirate Synthesis", "desc": "Weird Tales Triumvirate + Arkham Advertiser (+2 Flashbulbs)", "flashbulbs": 2})
+	return out
+
+
+func get_earned_traits() -> Array[Dictionary]:
+	var traits: Array[Dictionary] = []
+	var arch := load_archive()
+	var total_kills := int(arch.get("kills", 0)) + kills
+	var cleared_n := (arch.get("endings", []) as Array).size()
+	if total_kills >= 3:
+		traits.append({"id": "steady_hand", "name": "Steady Hand", "desc": "Proven in field encounters (3+ threats repelled)."})
+	if stealth_evades >= 3:
+		traits.append({"id": "quiet_step", "name": "Quiet Step", "desc": "10% quieter acoustic Echo from practiced evasion."})
+	if cleared_n >= 3:
+		traits.append({"id": "triumvirate_scholar", "name": "Triumvirate Scholar", "desc": "+8 Starting Insight from 3+ archived expedition endings."})
+	return traits
 
 
 func consult_faculty(colleague_id: String) -> Dictionary:
-	var dlg := CampusFaculty.get_dialogue(colleague_id, campus_day, letters_received, get_triumvirate_status(), get_innsmouth_dossier_status())
+	var cleared: Array = load_archive().get("endings", [])
+	var dlg := CampusFaculty.get_dialogue(colleague_id, campus_day, letters_received, get_triumvirate_status(), get_innsmouth_dossier_status(), cleared)
 	if dlg.is_empty():
 		return {}
 	var first_time := not bool(faculty_spoken.get(colleague_id, false))
@@ -3003,8 +3041,10 @@ func has_insight_puzzle_clarity() -> bool:
 
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	var eff_amount: float = amount * (1.45 if is_mutator_active("blood_echo") else 1.0)
-	if equipped_curio == "innsmouth_tiara":
+	if equipped_curio == "innsmouth_tiara" or secondary_curio == "innsmouth_tiara":
 		eff_amount *= 0.80
+	if stealth_evades >= 3:
+		eff_amount *= 0.90
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):

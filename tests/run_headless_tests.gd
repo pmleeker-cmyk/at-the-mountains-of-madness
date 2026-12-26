@@ -3201,6 +3201,35 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 		upper_counts.append(cnt)
 	_assert(upper_counts == [3, 3, 3, 3], "Chapters V-VIII each feature 3 elevated catwalk lore artifacts & supply caches (got %s)" % str(upper_counts))
 
+	# 4. Depth Track 3: Dual-Slot Curio Vitrine UI & Multi-Room Campus Deductions
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.unlock_curio("eibon_seal")
+	GameState.unlock_curio("black_stone_shard")
+	main.interactions._on_equip_museum_curio("eibon_seal")
+	main.interactions._on_equip_secondary_curio("black_stone_shard")
+	_assert(GameState.equipped_curio == "eibon_seal" and GameState.secondary_curio == "black_stone_shard", "Study Curio Vitrine equips Primary + Secondary Curios cleanly")
+	GameState.campus_clues["telegram_read"] = true
+	GameState.campus_preps["armitage_folio"] = true
+	GameState.campus_clues["innsmouth_catalog_19"] = true
+	GameState.campus_clues["innsmouth_reef_clipping"] = true
+	var deds := GameState.get_campus_deductions()
+	_assert(deds.size() >= 2, "Cross-room campus clues synthesize into Multi-Room Campus Deductions")
+
+	# 5. Depth Track 4: Post-Expedition Faculty Debriefs & Earned Scholarly Traits
+	var arm_debrief := GameState.consult_faculty("armitage")
+	var wil_debrief := GameState.consult_faculty("wilmarth")
+	var pab_debrief := GameState.consult_faculty("pabodie")
+	_assert(String(arm_debrief["body"]).contains("Sentinel Hill") and String(wil_debrief["body"]).contains("Devil's Reef") and String(pab_debrief["body"]).contains("monolith"), "Armitage, Wilmarth, and Pabodie deliver post-expedition debriefs referencing archived clears")
+	GameState.stealth_evades = 4
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "none"
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	var traits := GameState.get_earned_traits()
+	_assert(is_equal_approx(GameState.echo, 9.0) and traits.size() >= 2, "Earned Scholarly Traits (Quiet Step -10% echo, Triumvirate Scholar) activate cleanly")
+
 
 
 
