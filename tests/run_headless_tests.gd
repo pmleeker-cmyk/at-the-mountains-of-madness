@@ -1788,9 +1788,13 @@ func _run_regressions(main: MainGame) -> void:
 	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), true, false)
 	main.predators._update_shoggoth(0.5, true)
 	main.hazards._update_weather_and_hazards(0.5, GameState.get_current_zone(), true, false)
+	GameState.player_x = 22.0
+	for _ct in range(24):
+		main.hazards._update_tendrils_and_icicles(0.5, GameState.get_current_zone(), true, false)
+	GameState.player_x = 3.2
 	main._process(0.05)
 	_assert(GameState.chapter == 0 and GameState.zones.size() == 6 and campus_date.contains("OCTOBER 1931") and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and not main.actors.shoggoth_root.visible, "Begin Autumn Term launches Chapter 0 calm 6-zone Miskatonic Campus Hub with 0 drain and hidden Shoggoth")
-	_assert(main.actors.penguin_nodes.is_empty() and main.actors.elder_node.is_empty() and main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible and not main.actors.dyer_lamp_cone.visible, "Chapter 0 Campus Hub spawns zero enemies, wears 1931 Professor attire, and hides the polar headlamp cone")
+	_assert(main.actors.penguin_nodes.is_empty() and main.actors.elder_node.is_empty() and main.actors.tendrils.is_empty() and main.actors.icicles.is_empty() and main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible and not main.actors.dyer_lamp_cone.visible, "Chapter 0 Campus Hub spawns zero enemies, tendrils, or icicles, wears 1931 Professor attire, and hides the polar headlamp cone")
 
 	# Journal and Ending screens display atmospheric in-world dates and never expose seed codes
 	main.modals.journal.toggle_journal(true)
