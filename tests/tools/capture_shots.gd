@@ -88,6 +88,20 @@ func _run() -> void:
 		["ch3_rim", "exp", 3, 22.0],
 		["ch4_blackout", "exp", 4, 22.0],
 		["ch1_lunge", "lunge", 1, 78.0],
+		["study_dialog", "ui", "dialog", 12.4],
+		["journal_status", "ui", "journal0", 12.4],
+		["journal_notes", "ui", "journal1", 12.4],
+		["journal_plates", "ui", "journal2", 12.4],
+		["journal_controls", "ui", "journal3", 12.4],
+		["chapter_card", "ui", "card", 8.0],
+		["ending", "ui", "ending", 40.0],
+		["radio", "ui", "radio", 8.0],
+		["star_lock", "ui", "star_lock", 78.0],
+		["puzzle_pipe", "ui", "puzzle_zann_pipe", 40.0],
+		["puzzle_assay", "ui", "puzzle_geology_assay", 40.0],
+		["puzzle_hydrophone", "ui", "puzzle_u29_hydrophone", 40.0],
+		["rubbing", "ui", "rubbing", 78.0],
+		["hud_workbench", "ui", "workbench", 8.0],
 		["ch1_migo", "creature", 1, "migo"],
 		["ch1_polyp", "creature", 1, "polyp"],
 		["ch2_nightgaunt", "creature", 2, "nightgaunt"],
@@ -132,6 +146,9 @@ func _run() -> void:
 					await get_tree().process_frame
 				await _snap(sname)
 				continue
+			"ui":
+				await _ui_shot(sname, String(s[2]), float(s[3]))
+				continue
 			"caseboard":
 				_campus("study", float(s[3]))
 				GameState.campus_clues["telegram_read"] = true
@@ -145,3 +162,60 @@ func _run() -> void:
 		if GameState.journal_open:
 			_main.modals.journal.toggle_journal(false)
 	get_tree().quit(0)
+
+
+## One menu or modal on top of the game, then closed again.
+func _ui_shot(sname: String, what: String, px: float) -> void:
+	var m := _main.modals
+	if what == "dialog" or what.begins_with("journal"):
+		_campus("study", px)
+	else:
+		_expedition(1, px)
+	await _settle(30)
+	if what == "dialog":
+		m.dialog.open_log(
+			"TELEGRAM FROM THE BARQUE ARKHAM",
+			"DYER STOP LAKE PARTY SILENT SINCE THE GALE STOP TEN TENTS FLATTENED STOP SPECIMENS MISSING STOP COME AT ONCE STOP\n\nThe paper is still cold from the wireless room. Someone has underlined SPECIMENS twice in red pencil.",
+			"Wireless Office · 24 January 1931",
+			[
+				{"label": "Pin the telegram to the caseboard", "action": m.dialog.close_log},
+				{"label": "Ask Pabodie about the drill blueprints", "action": m.dialog.close_log},
+				{"label": "Burn it in the grate", "danger": true, "action": m.dialog.close_log},
+				{"label": "Put it back", "subtle": true, "action": m.dialog.close_log},
+			])
+	elif what.begins_with("journal"):
+		GameState.add_journal_note("shot_a", "mural", "ELDER MURAL I", "+20 Insight", "Five-pointed heads bowed over a city of cones and cubes; the carvers never repeat a line.")
+		GameState.add_journal_note("shot_b", "note", "LAKE'S FIELD BOOK", "Camp", "Eight perfect specimens, fourteen in all. The dogs will not go near them.")
+		m.journal.toggle_journal()
+		m.journal.select_journal_tab(int(what.substr(7)))
+	elif what == "card":
+		m.chapter_card.show_chapter_card()
+		await _settle(60)
+		await _snap(sname)
+		m.chapter_card.hide_chapter_card()
+		return
+	elif what == "ending":
+		GameState.trigger_ending("cold", "THE COLD TOOK HIM", GameState.cold_ending_body())
+	elif what == "radio":
+		m.radio.toggle_radio(true)
+	elif what == "star_lock":
+		m.star_lock.open_star_lock(func() -> void: pass, func() -> void: pass)
+	elif what.begins_with("puzzle_"):
+		m.puzzle.open_puzzle(what.substr(7), "shot_" + what, func() -> void: pass)
+	elif what == "rubbing":
+		m.rubbing.open_mural_rubbing({"id": "shot_mural", "label": "Elder Mural", "glyph": "STAR", "mural_idx": 0}, func() -> void: pass)
+		for _i in range(6):
+			m.rubbing.sweep_mural_charcoal()
+	elif what == "workbench":
+		_main.interactions._open_workbench_modal("CAMP STOVE & WORKBENCH", true)
+	await _settle(70)
+	await _snap(sname)
+	m.dialog.close_log()
+	m.journal.toggle_journal(false)
+	m.radio.toggle_radio(false)
+	m.star_lock.close_star_lock()
+	m.puzzle.close_puzzle()
+	m.rubbing.close_mural_rubbing()
+	if GameState.ended:
+		m.ending.hide_ending()
+		GameState.ended = false
