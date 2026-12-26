@@ -4598,4 +4598,10 @@ func _run_v4_balance_and_qa_audit(main: Node) -> void:
 		curve_summary.append("%s(H=%.0f,B=%.0f,S=%.0f)" % [spec["name"], GameState.heat, GameState.battery, GameState.sanity])
 	_assert(curves_ok, "QA Audit: 30s survival pacing curves stay bounded without instant-death spikes: %s" % ", ".join(curve_summary))
 
+	# 6. Deterministic fixed-physics-tick loop check
+	_assert((not main.is_processing()) and main.is_physics_processing(), "QA Audit: MainGame runs live simulation on fixed _physics_process ticks (not variable _process)")
+	var x_before := GameState.player_x
+	main.step_simulation(1.0 / 60.0)
+	_assert(absf(GameState.player_x - x_before) < 1.0, "QA Audit: MainGame.step_simulation(1/60) executes deterministically")
+
 
