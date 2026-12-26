@@ -418,7 +418,7 @@ static func _shell(root: Node3D, room_len: float, style: Dictionary) -> void:
 	var depth := FRONT_Z - WALL_Z
 	var mid_z := (FRONT_Z + WALL_Z) * 0.5
 	var floor_tile: float = style["floor_tile"]
-	var floor_mat := CampusMaterials.tiled("floor_" + String(style["key"]), style["floor"], Vector2(SEG / floor_tile, depth / floor_tile), float(style["floor_rough"]), StudyTextures.get_wood_normal() if bool(style.get("floor_wood", true)) else CampusTextures.stone_normal(), 0.22)
+	var floor_mat := CampusMaterials.tiled("floor_" + String(style["key"]), style["floor"], Vector2(SEG / floor_tile, depth / floor_tile), float(style["floor_rough"]), StudyTextures.get_wood_normal() if bool(style.get("floor_wood", true)) else CampusTextures.flagstone_normal(), 0.22 if bool(style.get("floor_wood", true)) else 0.70)
 	floor_mat.metallic_specular = minf(floor_mat.metallic_specular, FLOOR_SPECULAR_MAX)
 	var wall_mat: Material
 	if style.get("wall") != null:
@@ -533,9 +533,9 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	var x_gate := _hot_x("campus_gate", 22.6)
 
 	# Carpets: a long runner under the walking lane and two room carpets toward the camera
-	var runner := CampusMaterials.picture("rug_study_runner", CampusTextures.rug("study", Color(0.215, 0.062, 0.058), Color(0.062, 0.078, 0.135), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39)), 0.97)
+	var runner := CampusMaterials.rug("rug_study_runner", CampusTextures.rug("study", Color(0.215, 0.062, 0.058), Color(0.062, 0.078, 0.135), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39)))
 	_runner(root, "study", runner)
-	var carpet := CampusMaterials.picture("rug_study_carpet", CampusTextures.rug("study_sq", Color(0.062, 0.078, 0.135), Color(0.215, 0.062, 0.058), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39), false), 0.97)
+	var carpet := CampusMaterials.rug("rug_study_carpet", CampusTextures.rug("study_sq", Color(0.062, 0.078, 0.135), Color(0.215, 0.062, 0.058), Color(0.40, 0.29, 0.14), Color(0.56, 0.50, 0.39), false))
 	_flat(root, Vector2(5.4, 3.8), Vector3(6.2, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 	_flat(root, Vector2(5.4, 3.8), Vector3(18.6, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 
@@ -643,9 +643,9 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 		_box(root, Vector3(0.58, 0.26, 0.40), Vector3(px, 0.13, WALL_Z + 0.18), stone_dark)
 
 	# Long green-and-gold runner down the lane, and a carpet under the reading side
-	var runner := CampusMaterials.picture("rug_library_runner", CampusTextures.rug("library", Color(0.055, 0.125, 0.090), Color(0.20, 0.062, 0.056), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40)), 0.97)
+	var runner := CampusMaterials.rug("rug_library_runner", CampusTextures.rug("library", Color(0.055, 0.125, 0.090), Color(0.20, 0.062, 0.056), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40)))
 	_runner(root, "library", runner)
-	var carpet := CampusMaterials.picture("rug_library_carpet", CampusTextures.rug("library_sq", Color(0.20, 0.062, 0.056), Color(0.055, 0.125, 0.090), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40), false), 0.97)
+	var carpet := CampusMaterials.rug("rug_library_carpet", CampusTextures.rug("library_sq", Color(0.20, 0.062, 0.056), Color(0.055, 0.125, 0.090), Color(0.42, 0.31, 0.15), Color(0.56, 0.51, 0.40), false))
 	_flat(root, Vector2(5.4, 3.8), Vector3(19.0, 0.010, 3.75), carpet).set_meta("campus_part", "RugCarpet")
 
 	# Door to the Faculty Lounge
@@ -746,9 +746,9 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 	var x_door := _hot_x("campus_door", 22.1, "library")
 
 	# Carpets
-	var runner := CampusMaterials.picture("rug_lounge_runner", CampusTextures.rug("lounge", Color(0.062, 0.082, 0.145), Color(0.235, 0.090, 0.055), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41)), 0.97)
+	var runner := CampusMaterials.rug("rug_lounge_runner", CampusTextures.rug("lounge", Color(0.062, 0.082, 0.145), Color(0.235, 0.090, 0.055), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41)))
 	_runner(root, "lounge", runner)
-	var carpet := CampusMaterials.picture("rug_lounge_carpet", CampusTextures.rug("lounge_sq", Color(0.235, 0.090, 0.055), Color(0.062, 0.082, 0.145), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41), false), 0.97)
+	var carpet := CampusMaterials.rug("rug_lounge_carpet", CampusTextures.rug("lounge_sq", Color(0.235, 0.090, 0.055), Color(0.062, 0.082, 0.145), Color(0.42, 0.31, 0.15), Color(0.57, 0.52, 0.41), false))
 	_flat(root, Vector2(6.0, 4.2), Vector3(x_hearth, 0.010, 3.85), carpet).set_meta("campus_part", "RugCarpet")
 
 	# Framed faculty portraits

@@ -1908,6 +1908,7 @@ func _run_regressions(main: MainGame) -> void:
 	_assert(GameState.campus_room == "lounge" and String(GameState.zones[0]["type"]) == "miskatonic_lounge" and is_equal_approx(GameState.player_x, 22.1), "Library door leads into the Faculty Lounge")
 	_check_campus_room(main, "lounge", ["chesterfield", "chess_table", "hearth", "sideboard", "gramophone", "portrait_frame", "coffee_table", "door"])
 	_check_room_depth(main, "lounge", 0)
+	_check_campus_materials(main)
 	_check_wall_art(main, "lounge", {"MapAntarctica": 1, "PortraitCanvas": 3})
 	main.interactions.interact(_campus_hotspot("campus_dispatches"))
 	var dispatch_choices := main.modals.dialog.has_choices()
@@ -2528,6 +2529,8 @@ func _check_room_depth(main: MainGame, room: String, moon_shafts: int) -> void:
 	_assert(seam_place_ok, "%s skirting shade lies on the floor behind the walking lane" % room)
 	var floor_mat := (floors[0] as MeshInstance3D).material_override as StandardMaterial3D if not floors.is_empty() else null
 	_assert(floor_mat != null and floor_mat.metallic_specular <= CampusRooms.FLOOR_SPECULAR_MAX + 0.001 and CampusRooms.FLOOR_SPECULAR_MAX <= 0.15, "%s floor is not glossy enough to throw white glare under the chandeliers" % room)
+	if room == "library":
+		_assert(floor_mat != null and floor_mat.normal_enabled and floor_mat.normal_texture == CampusTextures.flagstone_normal(), "library floor uses the flagstone relief with cut mortar joints")
 	var shafts: Array = _tagged(node, "MoonShaft")
 	var shafts_ok := shafts.size() == moon_shafts
 	for n: Node in shafts:
@@ -2537,6 +2540,63 @@ func _check_room_depth(main: MainGame, room: String, moon_shafts: int) -> void:
 		if mat == null or quad == null or mat.blend_mode != BaseMaterial3D.BLEND_MODE_ADD or mat.albedo_color.a > 0.20 or mat.albedo_color.b < mat.albedo_color.r or mi.rotation_degrees.x >= 0.0 or mi.global_position.z + quad.size.y * 0.5 * sin(deg_to_rad(-mi.rotation_degrees.x)) > -1.2:
 			shafts_ok = false
 	_assert(shafts_ok, "%s has %d faint, cool moonlight shafts slanting in behind the walking lane (found %d)" % [room, moon_shafts, shafts.size()])
+
+
+## How far a normal map's pixel leans away from flat (0 = dead flat).
+func _normal_tilt(img: Image, x: int, y: int) -> float:
+	var c: Color = img.get_pixel(x, y)
+	return Vector2(c.r - 0.5, c.g - 0.5).length()
+
+
+## Surface detail on the campus materials: polish that follows the wood grain, tarnish on old
+## brass and gilt (but not on silver or iron), a knotted weave on every rug at the rug's own
+## size, and flagstones whose mortar joints are cut into the surface.
+func _check_campus_materials(main: MainGame) -> void:
+	var oak := CampusMaterials.get_named("Walnut")
+	var rough_img: Image = oak.roughness_texture.get_image() if oak and oak.roughness_texture else null
+	var rough_lo := 1.0
+	var rough_hi := 0.0
+	if rough_img:
+		for i in range(128):
+			var r: float = rough_img.get_pixel(40, i).r
+			rough_lo = minf(rough_lo, r)
+			rough_hi = maxf(rough_hi, r)
+	_assert(rough_img != null and oak.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_RED and rough_hi - rough_lo > 0.15 and rough_lo > 0.5 and oak.roughness <= 1.0, "Wood polish follows the grain: roughness varies ring to ring, and never goes mirror-bright (%.2f to %.2f)" % [rough_lo, rough_hi])
+	var brass := CampusMaterials.get_named("Brass")
+	var gilt := CampusMaterials.get_named("Gilt")
+	var silver := CampusMaterials.get_named("Silver")
+	var iron := CampusMaterials.get_named("Iron")
+	var tarnish: Image = brass.albedo_texture.get_image() if brass and brass.albedo_texture else null
+	var clean_px := 0
+	var bloom_px := 0
+	if tarnish:
+		for i in range(0, 128, 2):
+			for j in range(0, 128, 2):
+				var c: Color = tarnish.get_pixel(i, j)
+				if c.r > 0.95:
+					clean_px += 1
+				elif c.r < 0.75 and c.g > c.r and c.g > c.b:
+					bloom_px += 1
+	_assert(tarnish != null and brass.roughness_texture != null and brass.uv1_triplanar and gilt.albedo_texture == brass.albedo_texture and clean_px > bloom_px and bloom_px > 40, "Brass and gilt carry tarnish: mostly clean metal with brown-green blooms (%d clean, %d bloom samples)" % [clean_px, bloom_px])
+	_assert(silver.albedo_texture == null and iron.albedo_texture == null and silver.metallic > 0.5, "Silver and iron stay untarnished")
+	var rugs_ok := true
+	var rug_count := 0
+	for room: String in ["study", "library", "lounge"]:
+		var node := _campus_room_node(main, room)
+		if node == null:
+			continue
+		for n: Node in _tagged(node, "Rug"):
+			var mat := (n as MeshInstance3D).material_override as StandardMaterial3D
+			rug_count += 1
+			if mat == null or not mat.normal_enabled or mat.normal_texture == null or mat.albedo_texture == null or mat.normal_texture.get_width() != mat.albedo_texture.get_width() or mat.normal_texture.get_height() != mat.albedo_texture.get_height() or not mat.uv1_scale.is_equal_approx(Vector3.ONE) or mat.roughness < 0.9:
+				rugs_ok = false
+	_assert(rugs_ok and rug_count >= 2, "Every rug in the room has a knotted weave the same size as its pattern, mapped 1:1, and stays matt (%d rugs)" % rug_count)
+	var weave: Image = CampusTextures.weave_normal(64, 32).get_image()
+	_assert(_normal_tilt(weave, 9, 9) > 0.02 or _normal_tilt(weave, 10, 10) > 0.02 or _normal_tilt(weave, 11, 9) > 0.02, "The rug weave has real relief")
+	var flags: Image = CampusTextures.flagstone_normal().get_image()
+	var joint_tilt := maxf(_normal_tilt(flags, 2, 30), _normal_tilt(flags, 40, 2))
+	var slab_tilt := _normal_tilt(flags, 64, 32)
+	_assert(joint_tilt > 0.12 and slab_tilt < joint_tilt * 0.5, "Flagstone joints are cut in while the middle of a flag is near flat (joint %.2f, slab %.2f)" % [joint_tilt, slab_tilt])
 
 
 func _merged_aabb(node: Node3D) -> AABB:
