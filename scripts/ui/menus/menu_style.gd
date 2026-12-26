@@ -35,6 +35,15 @@ const GAP_SM := 6
 const PANEL_ALPHA := 0.92
 
 
+# --- Internal tones (derived from the palette; screens should not need these) ---
+const _WALNUT := Color(0.125, 0.102, 0.078, 0.95) # resting button fill, one step above the panel ink
+const _FOCUS_RING := Color("f6e7b8") # brass warmed toward vellum: the controller highlight
+const _DISABLED_INK := Color("efe6d2", 0.34)
+
+
+## A card: charcoal-walnut fill, 1px brass hairline, soft shadow falling
+## slightly downward so the card sits above the scene. For the small brass
+## corner marks, also call add_corner_ticks() on the panel that wears this.
 static func card_style(border_col: Color = COL_BRASS, bg_col: Color = Color(COL_INK, PANEL_ALPHA)) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_col
@@ -44,19 +53,18 @@ static func card_style(border_col: Color = COL_BRASS, bg_col: Color = Color(COL_
 	sb.content_margin_right = PAD + 2
 	sb.content_margin_top = PAD
 	sb.content_margin_bottom = PAD
-	sb.shadow_color = Color(0, 0, 0, 0.45)
-	sb.shadow_size = 10
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 4)
 	return sb
 
 
+## The basic button box: flat fill, 1px border, comfortable padding.
 static func btn_style(bg_col: Color, border_col: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_col
 	sb.border_color = border_col
-	sb.border_width_left = 1
-	sb.border_width_right = 1
-	sb.border_width_top = 1
-	sb.border_width_bottom = 1
+	sb.set_border_width_all(1)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 8
@@ -64,53 +72,141 @@ static func btn_style(bg_col: Color, border_col: Color) -> StyleBoxFlat:
 	return sb
 
 
-## Bright frame drawn around whichever control the controller has highlighted.
+## The frame drawn around whichever control the controller or keyboard has
+## highlighted: a thin warm-brass ring standing just off the control, with a
+## faint glow and a slight lift of the fill. Obvious, but not a white box.
 static func focus_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1.0, 0.93, 0.74, 0.10)
-	sb.border_color = COL_SNOW
-	sb.set_border_width_all(3)
+	sb.draw_center = false
+	sb.border_color = _FOCUS_RING
+	sb.set_border_width_all(2)
 	sb.set_expand_margin_all(3.0)
+	# The glow also washes faintly across the control itself, which is what
+	# gives the highlighted button its slight lift.
+	sb.shadow_color = Color(COL_BRASS_HI, 0.16)
+	sb.shadow_size = 6
 	return sb
 
 
-static func style_button(btn: Button, danger: bool = false, accent_cyan: bool = false) -> void:
-	var bc := COL_FLARE_HI if danger else (COL_CYAN if accent_cyan else COL_BRASS)
-	var bg := Color(0.08, 0.14, 0.16, 0.96) if accent_cyan else Color(0.14, 0.12, 0.09, 0.95)
-	btn.add_theme_stylebox_override("normal", btn_style(bg, bc))
-	btn.add_theme_stylebox_override("hover", btn_style(bc, COL_BRASS_HI))
-	btn.add_theme_stylebox_override("pressed", btn_style(bc.darkened(0.2), COL_BRASS_HI))
+## Gives any focusable control (tab bar, slider, list...) the same highlight
+## ring the buttons use, so the controller highlight looks alike everywhere.
+static func style_focus(ctrl: Control) -> void:
+	ctrl.add_theme_stylebox_override("focus", focus_style())
+
+
+## Shared by the three button looks: sets every state of the box and the text
+## so no state is left to Godot's grey defaults.
+static func _apply_button(btn: Button, boxes: Dictionary, inks: Dictionary) -> void:
+	btn.add_theme_stylebox_override("normal", boxes["normal"])
+	btn.add_theme_stylebox_override("hover", boxes["hover"])
+	btn.add_theme_stylebox_override("pressed", boxes["pressed"])
+	btn.add_theme_stylebox_override("hover_pressed", boxes["pressed"])
+	btn.add_theme_stylebox_override("disabled", boxes["disabled"])
 	btn.add_theme_stylebox_override("focus", focus_style())
-	btn.add_theme_color_override("font_color", COL_FLARE_HI if danger else (COL_CYAN if accent_cyan else COL_SNOW))
-	btn.add_theme_color_override("font_hover_color", Color(0.06, 0.05, 0.04))
+	btn.add_theme_color_override("font_color", inks["normal"])
+	btn.add_theme_color_override("font_focus_color", inks["focus"])
+	btn.add_theme_color_override("font_hover_color", inks["hover"])
+	btn.add_theme_color_override("font_pressed_color", inks["pressed"])
+	btn.add_theme_color_override("font_hover_pressed_color", inks["pressed"])
+	btn.add_theme_color_override("font_disabled_color", _DISABLED_INK)
+
+
+## The standard button. Resting: dark walnut with a brass hairline. Hover: the
+## fill warms and the frame brightens. Pressed: solid accent with dark ink
+## text. Disabled: faded. `danger` gives the crimson variant, `accent_cyan`
+## the verdigris "instrument" variant.
+static func style_button(btn: Button, danger: bool = false, accent_cyan: bool = false) -> void:
+	var accent := COL_BRASS
+	var accent_hi := COL_BRASS_HI
+	var ink := COL_VELLUM
+	var bg := _WALNUT
+	if danger:
+		accent = COL_CRIMSON
+		accent_hi = COL_FLARE_HI
+		ink = Color("e8847a") # crimson lifted enough to read on the dark fill
+		bg = Color(0.15, 0.078, 0.066, 0.95)
+	elif accent_cyan:
+		accent = COL_VERDIGRIS
+		accent_hi = Color("b4dccf")
+		ink = Color("a9d6c8")
+		bg = Color(0.075, 0.115, 0.105, 0.95)
+	var hover_bg := Color(bg.lerp(accent, 0.24), 0.97)
+	_apply_button(btn, {
+		"normal": btn_style(bg, Color(accent, 0.85)),
+		"hover": btn_style(hover_bg, accent_hi),
+		"pressed": btn_style(accent, accent_hi),
+		"disabled": btn_style(Color(bg, 0.55), Color(accent, 0.22)),
+	}, {
+		"normal": ink,
+		"focus": ink.lerp(Color.WHITE, 0.35),
+		"hover": ink.lerp(Color.WHITE, 0.35),
+		"pressed": COL_INK,
+	})
 
 
 ## A quiet "Leave / Back" button: no fill, dim text, brass only on hover.
 static func style_button_subtle(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", btn_style(Color(0, 0, 0, 0), Color(COL_BRASS, 0.25)))
-	btn.add_theme_stylebox_override("hover", btn_style(Color(COL_BRASS, 0.14), COL_BRASS))
-	btn.add_theme_stylebox_override("pressed", btn_style(Color(COL_BRASS, 0.24), COL_BRASS_HI))
-	btn.add_theme_stylebox_override("focus", focus_style())
-	btn.add_theme_color_override("font_color", COL_VELLUM_DIM)
-	btn.add_theme_color_override("font_hover_color", COL_VELLUM)
+	_apply_button(btn, {
+		"normal": btn_style(Color(0, 0, 0, 0), Color(COL_BRASS, 0.25)),
+		"hover": btn_style(Color(COL_BRASS, 0.14), COL_BRASS),
+		"pressed": btn_style(Color(COL_BRASS, 0.30), COL_BRASS_HI),
+		"disabled": btn_style(Color(0, 0, 0, 0), Color(COL_BRASS, 0.12)),
+	}, {
+		"normal": COL_VELLUM_DIM,
+		"focus": COL_VELLUM,
+		"hover": COL_VELLUM,
+		"pressed": COL_BRASS_HI,
+	})
 
 
 ## The one main action on a screen: solid brass, dark ink text.
 static func style_button_primary(btn: Button) -> void:
-	btn.add_theme_stylebox_override("normal", btn_style(COL_BRASS, COL_BRASS_HI))
-	btn.add_theme_stylebox_override("hover", btn_style(COL_BRASS_HI, COL_VELLUM))
-	btn.add_theme_stylebox_override("pressed", btn_style(COL_BRASS.darkened(0.2), COL_BRASS_HI))
-	btn.add_theme_stylebox_override("focus", focus_style())
-	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		btn.add_theme_color_override(key, COL_INK)
+	_apply_button(btn, {
+		"normal": btn_style(COL_BRASS, COL_BRASS_HI),
+		"hover": btn_style(COL_BRASS_HI, COL_VELLUM),
+		"pressed": btn_style(COL_BRASS.darkened(0.22), COL_BRASS),
+		"disabled": btn_style(Color(COL_BRASS, 0.16), Color(COL_BRASS, 0.25)),
+	}, {
+		"normal": COL_INK,
+		"focus": COL_INK,
+		"hover": COL_INK,
+		"pressed": COL_INK,
+	})
 
 
 ## Sets a label to one step of the type scale: "display", "header", "body",
 ## "caption" or "micro".
 static func style_label(lbl: Label, role: String = "body", col: Color = COL_VELLUM) -> void:
-	var sizes := {"display": FS_DISPLAY, "header": FS_HEADER, "body": FS_BODY, "caption": FS_CAPTION, "micro": FS_MICRO}
-	lbl.add_theme_font_size_override("font_size", int(sizes.get(role, FS_BODY)))
+	lbl.add_theme_font_size_override("font_size", font_size(role))
 	lbl.add_theme_color_override("font_color", col)
+
+
+## The pixel size of one step of the type scale ("display", "header",
+## "body", "caption", "micro"). Unknown names give the body size.
+static func font_size(role: String) -> int:
+	match role:
+		"display": return FS_DISPLAY
+		"header": return FS_HEADER
+		"caption": return FS_CAPTION
+		"micro": return FS_MICRO
+	return FS_BODY
+
+
+## Same as style_label, for a RichTextLabel: sets the size of its normal,
+## bold and italic text together, and its default colour.
+static func style_rich_text(rtl: RichTextLabel, role: String = "body", col: Color = COL_VELLUM) -> void:
+	var px := font_size(role)
+	for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]:
+		rtl.add_theme_font_size_override(key, px)
+	rtl.add_theme_color_override("default_color", col)
+
+
+## The game's normal font with extra space between letters, for small
+## capitalised labels (section headers, tags). `spacing` is in pixels.
+static func tracked_font(spacing: int = 2) -> Font:
+	var fv := FontVariation.new() # no base font set = the default theme font
+	fv.set_spacing(TextServer.SPACING_GLYPH, spacing)
+	return fv
 
 
 ## A translucent dark strip for HUD text that must read over snow and shadow.
@@ -137,24 +233,32 @@ static func divider(col: Color = COL_BRASS_DIM) -> Control:
 
 
 ## A small key badge such as E, TAB or 1. Pass the bare key name, no brackets.
-static func keycap(key_text: String, col: Color = COL_BRASS_HI) -> PanelContainer:
+## Single letters come out square; wide keys (TAB, SPACE) grow to fit. Pass
+## `round_pad` = true for controller buttons (A, B, LB) to get a rounded badge.
+static func keycap(key_text: String, col: Color = COL_BRASS_HI, round_pad: bool = false) -> PanelContainer:
 	var cap := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(COL_INK, 0.9)
-	sb.border_color = col
+	sb.bg_color = Color(COL_INK, 0.92)
+	sb.border_color = Color(col, 0.9)
 	sb.set_border_width_all(1)
-	sb.border_width_bottom = 2
 	sb.content_margin_left = 6
 	sb.content_margin_right = 6
 	sb.content_margin_top = 1
 	sb.content_margin_bottom = 1
+	if round_pad:
+		sb.set_corner_radius_all(11)
+	else:
+		sb.border_width_bottom = 2 # the thicker lower edge reads as a raised key
+		sb.set_corner_radius_all(2)
 	cap.add_theme_stylebox_override("panel", sb)
+	cap.custom_minimum_size = Vector2(22, 0)
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var lbl := Label.new()
 	lbl.name = "Key"
 	lbl.text = key_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	style_label(lbl, "caption", col)
 	cap.add_child(lbl)
 	return cap
@@ -177,7 +281,8 @@ static func pill(tag_text: String, col: Color = COL_BRASS) -> PanelContainer:
 	var lbl := Label.new()
 	lbl.name = "Tag"
 	lbl.text = tag_text
-	style_label(lbl, "micro", col)
+	style_label(lbl, "micro", col.lightened(0.2)) # text a touch brighter than the frame, for legibility
+	lbl.add_theme_font_override("font", tracked_font(1))
 	tag.add_child(lbl)
 	return tag
 
@@ -201,3 +306,52 @@ static func hint_row(pairs: Array) -> HBoxContainer:
 			gap.custom_minimum_size = Vector2(GAP, 0)
 			row.add_child(gap)
 	return row
+
+
+
+## A section heading: small, letter-spaced brass capitals over a hairline
+## rule. Returns a VBoxContainer holding a Label named "Title" and the rule
+## (named "Rule"). The text is shown as given, so pass it in capitals.
+static func section_header(title_text: String, col: Color = COL_BRASS) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lbl := Label.new()
+	lbl.name = "Title"
+	lbl.text = title_text
+	style_label(lbl, "caption", col)
+	lbl.add_theme_font_override("font", tracked_font(2))
+	box.add_child(lbl)
+	var rule := divider(Color(col, 0.45))
+	rule.name = "Rule"
+	box.add_child(rule)
+	return box
+
+
+## Adds four small brass corner marks just inside the frame of a card (any
+## panel wearing card_style). Purely decorative: ignores the mouse and takes
+## no space. Returns the overlay (named "CornerTicks") in case it must be
+## hidden or removed later. Safe to call once per panel.
+static func add_corner_ticks(host: Control, col: Color = COL_BRASS, length: float = 10.0, inset: float = 5.0) -> Control:
+	var ticks := Control.new()
+	ticks.name = "CornerTicks"
+	ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.add_child(ticks)
+	# A container host squeezes its children inside the padding, so the marks
+	# are measured from the host's own outer edge, not from this overlay's.
+	ticks.draw.connect(func() -> void:
+		var r := Rect2(-ticks.position, host.size).grow(-inset)
+		if r.size.x < length * 3.0 or r.size.y < length * 3.0:
+			return
+		for corner in [[r.position, Vector2(1, 1)], [Vector2(r.end.x, r.position.y), Vector2(-1, 1)],
+				[Vector2(r.position.x, r.end.y), Vector2(1, -1)], [r.end, Vector2(-1, -1)]]:
+			var at: Vector2 = corner[0]
+			var dir: Vector2 = corner[1]
+			# Each arm is a 1px-thick filled bar so it stays crisp at any scale.
+			ticks.draw_rect(Rect2(at, Vector2(length * dir.x, dir.y)).abs(), col)
+			ticks.draw_rect(Rect2(at, Vector2(dir.x, length * dir.y)).abs(), col)
+	)
+	host.resized.connect(ticks.queue_redraw)
+	return ticks
