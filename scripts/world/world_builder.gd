@@ -253,6 +253,10 @@ func rebuild_world() -> void:
 		fmat.albedo_color = Color(0.11, 0.09, 0.08)
 		fmat.roughness = 0.84
 		fmat.metallic_specular = 0.14
+	elif GameState.chapter in [5, 6]:
+		fmat.albedo_color = TownBuilder.bedrock_color(GameState.chapter)
+		fmat.roughness = 0.90
+		fmat.metallic_specular = 0.10
 	else:
 		fmat.albedo_color = Color(0.11, 0.14, 0.17)
 		fmat.roughness = 0.92
@@ -289,6 +293,11 @@ func rebuild_world() -> void:
 			_zone_root.add_child(mu_bay)
 			continue
 
+		# Innsmouth and Dunwich have their own ground, backdrop and props, not the Antarctic scenes
+		var is_town_zone := TownBuilder.handles(ztype)
+		if is_town_zone:
+			_zone_root.add_child(TownBuilder.build_bay(cx, ztype, int(z["index"])))
+
 		var key := "glacier"
 		if ztype == "sea":
 			key = "sea"
@@ -299,7 +308,7 @@ func rebuild_world() -> void:
 		elif bool(z["indoor"]):
 			key = "ruins" if int(z["index"]) % 2 == 0 else "ruins_b"
 
-		if _loaded_scenes.has(key):
+		if not is_town_zone and _loaded_scenes.has(key):
 			var inst: Node3D = _loaded_scenes[key].instantiate()
 			inst.position = Vector3(cx, 0.0, -2.2)
 			# Gently scale X so adjacent bays overlap cleanly with zero seam gaps
@@ -1385,7 +1394,10 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	var is_rim: bool = ztype == "rim"
 	var is_miskatonic: bool = GameState.chapter in [0, 4]
 	var is_cozy_campus: bool = GameState.chapter == 0
-	var is_polar_night: bool = (not in_ruins) and GameState.is_mutator_active("polar_night")
+	var is_town: bool = TownBuilder.handles(ztype)
+	var town_mood: Dictionary = TownBuilder.mood(ztype) if is_town else {}
+	var town_weather: String = TownBuilder.weather_for(GameState.chapter, in_ruins) if is_town else ""
+	var is_polar_night: bool = (not in_ruins) and (not is_town) and GameState.is_mutator_active("polar_night")
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
 	var mirage := GameState.mirage_flash if is_rim else 0.0
 
@@ -1396,7 +1408,8 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			_parallax_skyline_root.position.x = GameState.player_x * (0.52 if GameState.chapter == 3 else (0.48 if is_miskatonic else 0.56))
 
 	if _snow_particles:
-		_snow_particles.visible = not is_cozy_campus
+		# no snow in New England in October: rain on the coast, falling leaves inland, nothing under a roof
+		_snow_particles.visible = not is_cozy_campus and (not is_town or town_weather != "")
 		_snow_particles.position.x = GameState.player_x
 		var pmat := _snow_particles.process_material as ParticleProcessMaterial
 		if pmat:
@@ -1405,10 +1418,14 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 				pmat.gravity = Vector3(-0.25, -0.18, 0.0)
 				pmat.initial_velocity_min = 0.25
 				pmat.initial_velocity_max = 0.65
-			elif is_miskatonic:
+			elif is_miskatonic or town_weather == "rain":
 				pmat.gravity = Vector3(-3.8, -11.5, 0.0)
 				pmat.initial_velocity_min = 6.5
 				pmat.initial_velocity_max = 10.5
+			elif town_weather == "leaves":
+				pmat.gravity = Vector3(-0.9 - gust * 3.0, -0.8, 0.0)
+				pmat.initial_velocity_min = 0.5
+				pmat.initial_velocity_max = 1.4
 			else:
 				pmat.gravity = Vector3(-2.4 - gust * 11.5, -1.8, 0.0)
 				pmat.initial_velocity_min = 4.5 + gust * 7.5
@@ -1418,7 +1435,9 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			var sm := qm.material as StandardMaterial3D
 			if is_cozy_campus:
 				sm.albedo_color = Color(0.98, 0.84, 0.54, 0.38)
-			elif is_miskatonic:
+			elif town_weather == "leaves":
+				sm.albedo_color = Color(0.78, 0.40, 0.13, 0.80)
+			elif is_miskatonic or town_weather == "rain":
 				sm.albedo_color = Color(0.64, 0.72, 0.80, 0.34)
 			elif is_rim:
 				sm.albedo_color = Color(0.76, 0.56, 1.0, 0.52 + mirage * 0.25)
@@ -1512,6 +1531,10 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			target_bg = Color(0.065, 0.105, 0.155).lerp(Color(0.18, 0.24, 0.30), gust * 0.65)
 			target_amb = 0.38
 			target_fog = 0.013 + gust * 0.032
+		if is_town:
+			target_bg = town_mood["bg"]
+			target_amb = town_mood["ambient"]
+			target_fog = town_mood["fog"]
 		var t := clampf(delta * (8.0 if mirage > 0.1 else 3.0), 0.0, 1.0)
 		env.background_color = env.background_color.lerp(target_bg, t)
 		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10 + gust * 0.15 + mirage * 0.18), t)
@@ -1523,12 +1546,18 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		var target_sun_col := Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.84, 0.90, 0.98))))
 		if is_rim:
 			target_sun = 0.32 + mirage * 1.85
+		if is_town:
+			target_sun = town_mood["sun"]
+			target_sun_col = town_mood["sun_color"]
 		_sun_light.light_color = _sun_light.light_color.lerp(target_sun_col, clampf(delta * 6.0, 0.0, 1.0))
 		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
 	if _rim_light:
 		var target_rim := 0.62 if is_cozy_campus else (0.42 if is_miskatonic else ((0.82 + mirage * 1.65) if is_rim else (0.56 if is_sea else (0.36 if in_ruins else 0.74))))
 		var target_rim_col := Color(0.98, 0.74, 0.40) if is_cozy_campus else (Color(0.86, 0.64, 0.38) if is_miskatonic else (Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94)))
+		if is_town:
+			target_rim = town_mood["rim"]
+			target_rim_col = town_mood["rim_color"]
 		_rim_light.light_color = _rim_light.light_color.lerp(target_rim_col, clampf(delta * 6.0, 0.0, 1.0))
 		_rim_light.light_energy = lerpf(_rim_light.light_energy, target_rim, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
