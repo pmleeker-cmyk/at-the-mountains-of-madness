@@ -1822,7 +1822,7 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.title.show_title()
 	var resume_txt := main.modals.title._btn_resume.text
 	var campus_resumed := main.resume_saved_expedition()
-	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0 and GameState.campus_preps.size() == 5, "Study Casebook saves/resumes Chapter 0 with all Preparations and no seed on Resume button")
+	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0 and GameState.campus_preps.size() == 5 and (not main.modals.chapter_card.is_visible()), "Study Casebook saves/resumes Chapter 0 cleanly without leaving the chapter card frozen")
 
 	# Departing via Study Door launches Chapter I Antarctica in polar parka with Preparations applied
 	main.interactions.interact(campus_map["campus_gate"])

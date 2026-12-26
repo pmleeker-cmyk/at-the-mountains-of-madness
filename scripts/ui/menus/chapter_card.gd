@@ -118,5 +118,9 @@ func hide_chapter_card() -> void:
 		_chapter_card.visible = false
 
 
+func is_visible() -> bool:
+	return _chapter_card != null and _chapter_card.visible
+
+
 func get_chapter_triptych_story() -> String:
 	return _chap_triptych.story_key if _chap_triptych else ""
