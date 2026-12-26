@@ -7,7 +7,7 @@ extends RefCounted
 ## only dealt once that feature is in the game: add the feature's name to
 ## FEATURES_IN_GAME in the same change that adds the feature.
 
-const FEATURES_IN_GAME: Array[String] = []
+const FEATURES_IN_GAME: Array[String] = ["mi_go", "flying_polyps"]
 
 const DECK_ORDER: Array[String] = ["lake", "gedney", "pabodie", "armitage"]
 
@@ -30,8 +30,8 @@ const DECKS := {
 	],
 	"gedney": [
 		{"text": "GEDNEY'S MISSING NOTEBOOK (1/4): \"Followed the lead husky past the ice-ridge. Found tiny five-pointed soapstone stars buried in pre-Cambrian slate—just like Gilman's Arkham folklore notes.\""},
-		{"needs": "flying_polyps", "text": "GEDNEY'S MISSING NOTEBOOK (2/4): \"Something invisible whistled out of a floor grate and stamped five-toed circular prints across the frost. Fire didn't slow it—only dropping the stone bulkhead saved me.\""},
-		{"needs": "mi_go", "text": "GEDNEY'S MISSING NOTEBOOK (3/4): \"Do not trust voices on the upper galleries! A winged pinkish-gray crustacean thing perched on the catwalk and called my name in Prof. Lake's voice.\""},
+		{"needs": "flying_polyps", "text": "GEDNEY'S MISSING NOTEBOOK (2/4): \"Something half-seen whistled out of a floor grate and dragged me toward it across the frost. Fire didn't slow it—only dropping the stone bulkhead between us saved me.\""},
+		{"needs": "mi_go", "text": "GEDNEY'S MISSING NOTEBOOK (3/4): \"Do not trust voices from the upper galleries! A winged pinkish-gray crustacean thing hung over the catwalk and called my name in Prof. Lake's voice before it dived. I kept low and it missed.\""},
 		{"needs": "trapezohedron", "text": "GEDNEY'S MISSING NOTEBOOK (4/4): \"Locked myself near an asymmetric crinkly iron box. When my carbide lamp flickered out, three burning lobes opened in the ceiling dark. Keep a light burning there!\""},
 	],
 	"pabodie": [

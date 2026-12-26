@@ -20,6 +20,11 @@ OUT_DIR = os.path.join(os.path.dirname(HERE), "assets", "models")
 # output file -> (module, function)
 GENERATED = {
     "char_professor.glb": ("build_professor", "build"),
+    # Mythos creatures of the expedition chapters
+    "creature_migo.glb": ("build_creatures", "build_migo"),
+    "creature_polyp.glb": ("build_creatures", "build_polyp"),
+    "creature_jenkin.glb": ("build_creatures", "build_jenkin"),
+    "creature_nightgaunt.glb": ("build_creatures", "build_nightgaunt"),
     # Professor's Study and fittings shared by all three campus rooms
     "prop_campus_wingback.glb": ("build_campus_study", "build_wingback"),
     "prop_campus_fireplace.glb": ("build_campus_study", "build_fireplace"),

@@ -107,6 +107,9 @@ func _swing_pick() -> void:
 		GameState.float_text_requested.emit(float(actors.elder_node["x"]), GameState.player_y + 2.4, "DRIVEN BACK", Color(0.61, 0.90, 0.93))
 		hit = true
 
+	if game.mythos.on_swing(hit_x):
+		hit = true
+
 	if hit:
 		AudioEngine.play_sfx("impact_thwack", -4.0, randf_range(0.95, 1.1))
 		GameState.hit_stop = 0.038
@@ -158,6 +161,8 @@ func trigger_camera_flash() -> Dictionary:
 				GameState.flare_flash_combos += 1
 				GameState.float_text_requested.emit(GameState.shoggoth_x, 3.0, "FLARE + FLASH: DAZZLED", Color(1.0, 0.82, 0.55))
 				break
+
+	game.mythos.on_camera_flash()
 
 	if not actors.elder_node.is_empty():
 		var et := actors.elder_node
