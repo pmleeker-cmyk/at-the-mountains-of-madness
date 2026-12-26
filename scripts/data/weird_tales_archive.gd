@@ -120,3 +120,30 @@ const ENTRIES := {
 		"boon": {"flashbulbs": 2, "insight": 5.0},
 	},
 }
+
+
+static func format_bibliography(read_map: Dictionary, letters_received: Dictionary) -> String:
+	var lines: Array[String] = ["WEIRD TALES BIBLIOGRAPHY · LOVECRAFT, SMITH & HOWARD"]
+	var circle_keys := {
+		"lovecraft": "circle_providence",
+		"smith": "circle_auburn",
+		"howard": "circle_cross_plains",
+	}
+	for auth in AUTHORS:
+		lines.append("\n" + String(AUTHOR_LABELS[auth]))
+		var any_for_auth := false
+		for tid in ENTRY_ORDER:
+			var e: Dictionary = ENTRIES[tid]
+			if String(e["author"]) != auth:
+				continue
+			if bool(read_map.get(tid, false)):
+				any_for_auth = true
+				lines.append("  • \"%s\" (%s) — %s [%s]" % [String(e["title"]), String(e["publication"]), String(e["tome"]), String(e["url"])])
+		var ck := String(circle_keys[auth])
+		if bool(letters_received.get(ck, false)):
+			any_for_auth = true
+			lines.append("  • Epistolary Reply Filed: %s" % String(CampusCorrespondence.LETTERS[ck]["boon_label"]))
+		if not any_for_auth:
+			lines.append("  • (Browse the Faculty Lounge Weird Tales stack or post an inquiry from your Study Desk)")
+	return "\n".join(lines)
+
