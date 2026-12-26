@@ -1391,11 +1391,13 @@ func _run_regressions(main: MainGame) -> void:
 
 	# Nothing solid-looking stands in the walking lane except real barriers and hazards
 	var lane_note := ""
-	for chapter_try in [1, 2, 3]:
+	for chapter_try in [1, 2, 3, 4]:
 		if chapter_try == 2:
 			GameState.enter_subterranean_sea()
 		elif chapter_try == 3:
 			GameState.enter_violet_rim()
+		elif chapter_try == 4:
+			GameState.enter_miskatonic_university()
 		main.rebuild_all()
 		GameState.chapter_transition_timer = 0.0
 		main.modals.chapter_card.hide_chapter_card()
@@ -1575,4 +1577,71 @@ func _run_regressions(main: MainGame) -> void:
 	ts._btn_std.pressed.emit()
 	ts._options_btn.pressed.emit()
 	_assert(not ts._options_box.visible and GameState.difficulty == "standard", "Pressing it again tucks them away")
+
+	# R18. Chapter IV: Miskatonic University (Arkham, Autumn 1931)
+	# Victory ending exposes Continue to Miskatonic University; failure endings hide it
+	GameState.ended = false
+	GameState.trigger_ending("cold", "TEST COLD", "Exposure test.")
+	_assert(not main.modals.ending._miskatonic_btn.visible, "Failure ending hides Continue to Miskatonic University button")
+	GameState.ended = false
+	GameState.trigger_ending("sea_true", "TEST SEA", "Antarctica survived.")
+	_assert(main.modals.ending._miskatonic_btn.visible, "Antarctic victory ending shows Continue to Miskatonic University button")
+
+	# Launch directly from Ending Screen into Chapter IV
+	main.modals.ending._miskatonic_btn.pressed.emit()
+	var expected_mu_zones := ["miskatonic_geology", "miskatonic_library", "miskatonic_physics", "miskatonic_folklore", "miskatonic_catacombs"]
+	var mu_zones_ok := GameState.zones.size() == 5
+	if mu_zones_ok:
+		for zi in range(5):
+			if String(GameState.zones[zi]["type"]) != expected_mu_zones[zi]:
+				mu_zones_ok = false
+	_assert(GameState.chapter == 4 and mu_zones_ok and GameState.beacons.size() == 3 and GameState.platforms.size() >= 6 and GameState.low_tunnels.size() >= 2 and GameState.bulkheads.size() == 2, "Chapter IV builds all 5 Miskatonic University zones, balconies, crawl-shafts, fire doors, and 3 Campus Wards")
+	_assert(main.modals.chapter_card.get_chapter_triptych_story() == "chapter_4", "Chapter IV shows Miskatonic University woodcut triptych card")
+
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var mu_goal := GameState.current_objective()
+	_assert(String(mu_goal.get("text", "")).contains("Campus Wards (0 of 3)") and float(mu_goal.get("x", -1.0)) > 0.0, "Chapter IV goal line directs Dyer to engage Campus Wards (0 of 3)")
+
+	# Engage Ward 1, save on elevated balcony, and verify Quick-Resume round-trip in Chapter IV
+	var mu_wards := []
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "beacon":
+			mu_wards.append(h)
+	_assert(mu_wards.size() == 3, "Chapter IV exposes all 3 Campus Ward hotspots")
+	main.interactions.interact(mu_wards[0])
+	_assert(bool(GameState.beacons[0]["lit"]) and String(GameState.current_objective().get("text", "")).contains("Campus Wards (1 of 3)"), "Engaging Ward 1 updates beacon state and goal line to (1 of 3)")
+
+	GameState.player_x = 24.0
+	GameState.player_y = 2.35
+	GameState.save_run("Orne Memorial Library")
+	GameState.build_expedition("00N-000", "standard")
+	main.rebuild_all()
+	var mu_resumed: bool = main.resume_saved_expedition()
+	_assert(mu_resumed and GameState.chapter == 4 and absf(GameState.player_x - 24.0) < 0.02 and absf(GameState.player_y - 2.35) < 0.02 and bool(GameState.beacons[0]["lit"]), "Save & Quick-Resume restores Chapter IV Miskatonic University, balcony elevation, and lit Campus Wards")
+
+	# Engage remaining Campus Wards and seal the Six-Thousand-Step Well -> Guardians of Miskatonic
+	mu_wards.clear()
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "beacon":
+			mu_wards.append(h)
+	main.interactions.interact(mu_wards[1])
+	main.interactions.interact(mu_wards[2])
+	_assert(GameState.dialogue_open, "Engaging all 3 Campus Wards opens Chapter IV Arkham finale decision")
+	main.modals.dialog.select_log_choice(0)
+	var mu_arch := GameState.load_archive()
+	_assert(GameState.ended and (mu_arch.get("endings", []) as Array).has("miskatonic_guardian") and main.modals.ending.get_ending_triptych_story() == "miskatonic_guardian", "Sealing the Six-Thousand-Step Well triggers Guardians of Miskatonic ending and records archive")
+
+	# Direct launch from Title Screen Options box
+	GameState.started = false
+	GameState.ended = false
+	main.modals.ending.hide_ending()
+	ts.show_title()
+	ts._options_btn.pressed.emit()
+	_assert(ts._btn_miskatonic.is_visible_in_tree(), "Title Screen Options reveals direct Miskatonic University launch button")
+	ts._btn_miskatonic.pressed.emit()
+	_assert(GameState.started and GameState.chapter == 4 and not ts.is_showing(), "Title Screen Miskatonic button launches Chapter IV cleanly")
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
 

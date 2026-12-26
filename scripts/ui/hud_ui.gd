@@ -392,7 +392,9 @@ func refresh() -> void:
 		if bool(p["attuned"]):
 			att_p += 1
 	var obj := "MURALS %d/3" % GameState.murals_decoded.size()
-	if GameState.chapter == 3:
+	if GameState.chapter == 4:
+		obj = "WARDS %d/3" % lit_b
+	elif GameState.chapter == 3:
 		obj = "PYLONS %d/3" % att_p
 	elif GameState.chapter == 2:
 		obj = "BEACONS %d/3" % lit_b
@@ -448,6 +450,9 @@ func refresh() -> void:
 	elif GameState.hidden:
 		_banner_label.text = "KILL HEADLAMP [L] TO HIDE"
 		_banner_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.85))
+	elif GameState.chapter == 4 and GameState.chapter_transition_timer <= 0.0:
+		_banner_label.text = "CHAPTER IV · MISKATONIC CAMPUS WARDS (%d / 3)" % lit_b
+		_banner_label.add_theme_color_override("font_color", COL_BRASS_HI)
 	elif GameState.chapter == 3 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "CHAPTER III · ATTUNE ASTRAL PYLONS (%d / 3)" % att_p
 		_banner_label.add_theme_color_override("font_color", COL_VIOLET)

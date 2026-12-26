@@ -69,7 +69,15 @@ func close_top() -> bool:
 
 
 func _main_game() -> MainGame:
-	return get_tree().current_scene as MainGame
+	var cs := get_tree().current_scene as MainGame
+	if cs != null:
+		return cs
+	var p := get_parent()
+	while p != null:
+		if p is MainGame:
+			return p as MainGame
+		p = p.get_parent()
+	return null
 
 
 func _input(event: InputEvent) -> void:

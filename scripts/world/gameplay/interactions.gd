@@ -363,8 +363,13 @@ func _on_catalog_specimen(wx: float) -> void:
 
 
 func _open_beacon_decision() -> void:
-	# All three beacons lit. If this choice is dismissed with Esc, using any
-	# beacon again brings it back.
+	# All three beacons/wards lit. If this choice is dismissed with Esc, using any
+	# beacon or ward again brings it back.
+	if GameState.chapter == 4:
+		modals.dialog.open_log("MISKATONIC UNIVERSITY · ALL CAMPUS WARDS ENGAGED", "Orne Memorial Library, the Physics Wing, and the Six-Thousand-Step Catacomb Conduit lock in blazing cyan harmony, driving the surging protoplasm back down the abyssal well beneath Arkham.", "Chapter IV Finale", [
+			{"label": "Seal the Six-Thousand-Step Well (Guardians of Miskatonic)", "action": _on_miskatonic_guardian_ending},
+		])
+		return
 	if GameState.insight >= 95.0:
 		modals.dialog.open_log("ABYSSAL PIER · ALL BEACONS LIT", "Cyan fire drives the Shoggoth beneath the black tide. With full expedition insight, an ancient western stair rises above the cavern toward the Violet Rim.", "Chapter III Unlocked", [
 			{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
@@ -372,6 +377,11 @@ func _open_beacon_decision() -> void:
 		])
 	else:
 		_on_beacon_ending_watch()
+
+
+func _on_miskatonic_guardian_ending() -> void:
+	modals.dialog.close_log()
+	GameState.trigger_ending("miskatonic_guardian", "GUARDIANS OF MISKATONIC", "Across Orne Memorial Library, the Physics Wing, and the ancient Six-Thousand-Step Catacombs, three Elder-Miskatonic wards hold back the polar breach. With Armitage and Wilmarth at your side in rain-lashed Arkham, Miskatonic University stands unbroken. Seed %s — %d severed, %d%% Insight." % [GameState.seed_code, GameState.kills, roundi(GameState.insight)])
 
 
 func _on_beacon_ending_watch() -> void:

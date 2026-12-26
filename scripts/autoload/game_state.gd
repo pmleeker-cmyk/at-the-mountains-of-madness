@@ -13,7 +13,7 @@ signal blast_detonated(world_x: float)
 
 const VERSION := "4.0.0"
 const ZONE_LEN := 16.0
-const ENDINGS_TOTAL := 5
+const ENDINGS_TOTAL := 6
 const PLATES_TOTAL := 10
 
 const DIFFICULTIES := {
@@ -1507,6 +1507,186 @@ func enter_violet_rim() -> void:
 	state_changed.emit()
 
 
+func enter_miskatonic_university() -> void:
+	chapter = 4
+	escape_active = false
+	escape_mode = ""
+	gate_opened = false
+	mural_rubbing_open = false
+	star_lock_open = false
+	mythos_puzzle_open = false
+	aim_active = false
+	aim_kind = ""
+	chapter_transition_timer = 2.8
+
+	zones = [
+		{
+			"index": 0,
+			"type": "miskatonic_geology",
+			"x0": 0.0,
+			"x1": ZONE_LEN,
+			"indoor": true,
+			"label": "GEOLOGY HALL & MUSEUM",
+			"archetype": {"key": "geology", "name": "GEOLOGY HALL", "tint": Color(0.22, 0.17, 0.12), "icicle_mul": 1.4, "heat_mul": 0.25, "note": "Storm blackout across campus—the Antarctic crates in Special Collections are humming."},
+		},
+		{
+			"index": 1,
+			"type": "miskatonic_library",
+			"x0": ZONE_LEN,
+			"x1": ZONE_LEN * 2.0,
+			"indoor": true,
+			"label": "ORNE MEMORIAL LIBRARY",
+			"archetype": {"key": "library", "name": "ORNE STACKS", "tint": Color(0.20, 0.16, 0.11), "icicle_mul": 1.4, "heat_mul": 0.25, "note": "Cast-iron bookstack catwalks—Dr. Armitage's Restricted Ward lies ahead."},
+		},
+		{
+			"index": 2,
+			"type": "miskatonic_physics",
+			"x0": ZONE_LEN * 2.0,
+			"x1": ZONE_LEN * 3.0,
+			"indoor": true,
+			"label": "PHYSICS WING & GILMAN RAFTERS",
+			"archetype": {"key": "physics", "name": "PHYSICS WING", "tint": Color(0.18, 0.14, 0.26), "icicle_mul": 1.4, "heat_mul": 0.30, "note": "Tillinghast's resonators flicker in the rafters above a burst steam main."},
+		},
+		{
+			"index": 3,
+			"type": "miskatonic_folklore",
+			"x0": ZONE_LEN * 3.0,
+			"x1": ZONE_LEN * 4.0,
+			"indoor": true,
+			"label": "WILMARTH FOLKLORE ARCHIVE",
+			"archetype": {"key": "folklore", "name": "FOLKLORE ARCHIVE", "tint": Color(0.14, 0.24, 0.26), "icicle_mul": 1.4, "heat_mul": 0.25, "note": "Wax-cylinder phonographs spin in the dark beneath the leaded skylight."},
+		},
+		{
+			"index": 4,
+			"type": "miskatonic_catacombs",
+			"x0": ZONE_LEN * 4.0,
+			"x1": ZONE_LEN * 5.0,
+			"indoor": true,
+			"label": "ARKHAM CATACOMBS · 6,000-STEP WELL",
+			"archetype": {"key": "catacombs", "name": "ARKHAM CATACOMBS", "tint": Color(0.12, 0.20, 0.18), "icicle_mul": 1.2, "heat_mul": 0.75, "note": "Seventeenth-century foundations opening onto a bottomless Antarctic conduit."},
+		},
+	]
+	world_len = ZONE_LEN * 5.0
+	ruins_start_x = 0.0
+	stove_x = 3.8
+	gate_x = world_len - 2.6
+
+	alcoves = [
+		{"x": 11.4, "w": 2.6},
+		{"x": ZONE_LEN + 3.6, "w": 2.6},
+		{"x": ZONE_LEN * 2.0 + 12.2, "w": 2.6},
+		{"x": ZONE_LEN * 3.0 + 3.8, "w": 2.6},
+		{"x": ZONE_LEN * 4.0 + 4.0, "w": 2.6},
+	]
+	ice_walls.clear()
+	secret_walls.clear()
+	survey_pylons.clear()
+	crevasses.clear()
+	windbreaks.clear()
+	steam_vents = [
+		{"x": ZONE_LEN * 2.0 + 7.6, "phase": 0.6, "cycle": 6.4, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
+		{"x": ZONE_LEN * 4.0 + 7.2, "phase": 3.4, "cycle": 6.2, "telegraph": false, "erupting": false, "shog_seared_cd": 0.0},
+	]
+	bulkheads = [
+		{"id": "bulkhead_mu_0", "x": ZONE_LEN + 14.4, "lever_x": ZONE_LEN + 13.5, "closed": false, "timer": 0.0, "hp": 3.5, "broken": false, "drop_y": 0.0},
+		{"id": "bulkhead_mu_1", "x": ZONE_LEN * 3.0 + 14.4, "lever_x": ZONE_LEN * 3.0 + 13.5, "closed": false, "timer": 0.0, "hp": 3.5, "broken": false, "drop_y": 0.0},
+	]
+	# Three Campus Wards across Orne Memorial Library, Physics Wing, and the Arkham Catacombs
+	beacons = [
+		{"x": ZONE_LEN + 11.2, "lit": false},
+		{"x": ZONE_LEN * 2.0 + 10.6, "lit": false},
+		{"x": ZONE_LEN * 4.0 + 11.8, "lit": false},
+	]
+	platforms = [
+		{"id": "plat_mu_stair_0", "x0": 4.8, "x1": 6.8, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_mu_museum_0", "x0": 6.6, "x1": 13.8, "y": 2.30, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_mu_stair_1", "x0": ZONE_LEN + 1.4, "x1": ZONE_LEN + 3.8, "y": 1.22, "kind": "stair_step", "one_way": true},
+		{"id": "plat_mu_stacks_1", "x0": ZONE_LEN + 3.5, "x1": ZONE_LEN + 13.2, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_mu_rafters_2", "x0": ZONE_LEN * 2.0 + 2.8, "x1": ZONE_LEN * 2.0 + 12.4, "y": 2.35, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_mu_skylight_3", "x0": ZONE_LEN * 3.0 + 3.2, "x1": ZONE_LEN * 3.0 + 12.6, "y": 2.32, "kind": "miskatonic_balcony", "one_way": true},
+		{"id": "plat_mu_well_4", "x0": ZONE_LEN * 4.0 + 2.8, "x1": ZONE_LEN * 4.0 + 10.6, "y": 2.28, "kind": "basalt_catwalk", "one_way": true},
+	]
+	low_tunnels = [
+		{"id": "tunnel_mu_dumbwaiter", "x0": ZONE_LEN + 6.4, "x1": ZONE_LEN + 9.2, "clearance": 1.15, "top_y": 2.35, "kind": "miskatonic_shaft"},
+		{"id": "tunnel_mu_attic", "x0": ZONE_LEN * 2.0 + 5.6, "x1": ZONE_LEN * 2.0 + 8.8, "clearance": 1.15, "top_y": 2.35, "kind": "miskatonic_shaft"},
+	]
+	hotspots = [
+		{"id": "stove_mu", "kind": "stove", "label": "Geology Lab Burner & Save", "x": stove_x, "y": 0.0},
+		{"id": "workbench_mu", "kind": "workbench", "label": "Geology Hall Workbench", "x": 8.2, "y": 0.0},
+		{"id": "crate_mu_0", "kind": "crate", "label": "Special Collections Crate", "x": 13.2, "y": 0.0},
+		{"id": "lever_mu_0", "kind": "bulkhead_lever", "bulkhead_idx": 0, "label": "Drop Library Fire Door", "x": ZONE_LEN + 13.5, "y": 0.0},
+		{"id": "pickup_mu_flask", "kind": "flask", "label": "Lab Kerosene Flask", "x": ZONE_LEN * 2.0 + 3.4, "y": 0.0},
+		{"id": "lever_mu_1", "kind": "bulkhead_lever", "bulkhead_idx": 1, "label": "Drop Archive Fire Door", "x": ZONE_LEN * 3.0 + 13.5, "y": 0.0},
+		{"id": "upper_mu_museum", "kind": "elder_tablet", "label": "Antarctic Specimen Ledger", "title": "MISKATONIC MUSEUM · ACCESSION 1931-B", "text": "Crated basalt fragments from Ross Island began resonating at 38 Hz the moment the autumn storm knocked out Arkham's power grid.", "x": 10.2, "y": 2.30},
+		{"id": "upper_mu_orne", "kind": "upper_charge", "label": "Orne Restricted Stack Kit", "x": ZONE_LEN + 7.8, "y": 2.35},
+		{"id": "upper_mu_wilmarth", "kind": "elder_tablet", "label": "Wilmarth's Phonograph Transcript", "title": "PROF. ALBERT WILMARTH · FOLKLORE ARCHIVE", "text": "The buzzing wax cylinders from Vermont match the five-voiced acoustic pattern recorded by your party beneath the Antarctic ice.", "x": ZONE_LEN * 3.0 + 7.6, "y": 2.32},
+		{"id": "upper_mu_well", "kind": "upper_flare", "label": "Catacomb Survey Flares", "x": ZONE_LEN * 4.0 + 6.4, "y": 2.28},
+	]
+	var ward_labels := [
+		"Engage Orne Library Ward (1/3)",
+		"Engage Physics Wing Ward (2/3)",
+		"Engage Six-Thousand-Step Ward (3/3)",
+	]
+	for i in range(beacons.size()):
+		hotspots.append({
+			"id": "beacon_mu_%d" % i,
+			"kind": "beacon",
+			"beacon_idx": i,
+			"label": ward_labels[i],
+			"x": float(beacons[i]["x"]),
+			"y": 0.0,
+		})
+
+	player_x = 4.6
+	player_y = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_dir = 1
+	player_grounded = true
+	active_platform_id = ""
+	current_surface = "basalt"
+	drop_through_timer = 0.0
+	drop_through_from_y = 0.0
+	mantle_timer = 0.0
+	in_low_tunnel = false
+	slide_timer = 0.0
+	air_dash_used = false
+	gust_state = "calm"
+	gust_intensity = 0.0
+	mirage_flash = 0.0
+	shoggoth_x = world_len - 8.5
+	shoggoth_state = "STALK"
+	shoggoth_investigate_x = -1.0
+	shoggoth_investigate_timer = 0.0
+	shoggoth_windup = 0.0
+	shoggoth_stun = 3.2
+	shoggoth_lunge_cd = 6.2
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_lash_cd = 3.5
+	catwalk_linger_timer = 0.0
+	echo = minf(echo, 35.0)
+	heat = maxf(heat, 88.0)
+	sanity = maxf(sanity, 68.0)
+	battery = maxf(battery, 72.0)
+	flares = maxi(flares, 3)
+	flashbulbs = maxi(flashbulbs, 2)
+	has_pickaxe = true
+	started = true
+	ended = false
+
+	add_journal_note(
+		"chapter_4_miskatonic",
+		"mural",
+		"CHAPTER IV · MISKATONIC UNIVERSITY (ARKHAM, 1931)",
+		"Act IV",
+		"Months after returning from Antarctica, an autumn blackout strikes Arkham. Something followed your crates into Special Collections and opened a conduit beneath campus. Engage all three Campus Wards across Orne Library, the Physics Wing, and the Arkham Catacombs to seal the Six-Thousand-Step Well."
+	)
+	chapter_entered.emit(4)
+	state_changed.emit()
+
+
 func _place_ghost_bands() -> void:
 	# Drops each ghost band into a free spot on the dial. This uses its own
 	# random stream, so the three core bands and the rest of the world come out
@@ -1661,6 +1841,14 @@ func current_objective() -> Dictionary:
 		if lit_n < beacons.size():
 			return {"text": "Light the Elder Beacons (%d of %d)" % [lit_n, beacons.size()], "x": _objective_x("beacon")}
 		return {"text": "Return to a beacon and decide", "x": _objective_x("beacon")}
+	if chapter == 4:
+		var ward_n := 0
+		for b in beacons:
+			if bool(b["lit"]):
+				ward_n += 1
+		if ward_n < beacons.size():
+			return {"text": "Engage the Campus Wards (%d of %d)" % [ward_n, beacons.size()], "x": _objective_x("beacon")}
+		return {"text": "Return to a Campus Ward and seal the Well", "x": _objective_x("beacon")}
 	var att_n := 0
 	for p in survey_pylons:
 		if bool(p["attuned"]):
@@ -1908,6 +2096,8 @@ func load_saved_run() -> bool:
 		enter_subterranean_sea()
 	elif saved_chap == 3:
 		enter_violet_rim()
+	elif saved_chap == 4:
+		enter_miskatonic_university()
 	chapter_transition_timer = 0.0
 
 	# 2. Lay the saved values over the fresh world
@@ -2023,7 +2213,7 @@ func record_ending(kind: String) -> void:
 	if not endings.has(kind):
 		endings.append(kind)
 	arch["kills"] = int(arch["kills"]) + kills
-	if kind in ["escape", "sea_true", "insight"]:
+	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian"]:
 		arch["cleared"] = int(arch["cleared"]) + 1
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):

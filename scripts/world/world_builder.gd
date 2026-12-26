@@ -212,12 +212,15 @@ func rebuild_world() -> void:
 	_pylon_orbs.clear()
 	_gate_light = null
 
-	# Distant 2.5D parallax skylines (Chapter I Elder City towers; Chapter III Range Beyond the Mountains)
+	# Distant 2.5D parallax skylines (Chapter I Elder City towers; Chapter III Range Beyond the Mountains; Chapter IV Arkham gables)
 	if GameState.chapter == 1:
 		_parallax_skyline_root = _build_parallax_elder_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
 	elif GameState.chapter == 3:
 		_parallax_skyline_root = _build_parallax_violet_rim_skyline()
+		_zone_root.add_child(_parallax_skyline_root)
+	elif GameState.chapter == 4:
+		_parallax_skyline_root = MiskatonicBuilder.build_arkham_skyline()
 		_zone_root.add_child(_parallax_skyline_root)
 
 	# Deep dark bedrock under-plane dropped well below y=0.0 to eliminate all Z-fighting
@@ -233,6 +236,10 @@ func rebuild_world() -> void:
 		fmat.albedo_color = Color(0.032, 0.026, 0.055)
 		fmat.roughness = 0.78
 		fmat.metallic_specular = 0.18
+	elif GameState.chapter == 4:
+		fmat.albedo_color = Color(0.11, 0.09, 0.08)
+		fmat.roughness = 0.84
+		fmat.metallic_specular = 0.14
 	else:
 		fmat.albedo_color = Color(0.11, 0.14, 0.17)
 		fmat.roughness = 0.92
@@ -248,7 +255,7 @@ func rebuild_world() -> void:
 	floor_mesh.position = Vector3(GameState.world_len * 0.5, -0.52, 0.0)
 	_zone_root.add_child(floor_mesh)
 
-	# Instantiate real 3D Blender .glb or bespoke Violet Rim sky-causeway architecture for every seeded zone
+	# Instantiate real 3D Blender .glb, Violet Rim, or Miskatonic University architecture for every zone
 	for z in GameState.zones:
 		var ztype: String = z["type"]
 		var cx: float = float(z["x0"]) + GameState.ZONE_LEN * 0.5
@@ -261,6 +268,11 @@ func rebuild_world() -> void:
 			rl.omni_range = 13.5
 			rl.position = Vector3(cx, 2.7, -2.6)
 			_zone_root.add_child(rl)
+			continue
+		if ztype.begins_with("miskatonic_"):
+			var mu_bay := MiskatonicBuilder.build_miskatonic_bay(cx, ztype, int(z["index"]))
+			_apply_surface_grit(mu_bay, _stone_normal_tex, 0.40, 0.86)
+			_zone_root.add_child(mu_bay)
 			continue
 
 		var key := "glacier"
@@ -1278,26 +1290,34 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 	var in_ruins: bool = bool(cur_zone.get("indoor", false))
 	var is_sea: bool = ztype == "sea"
 	var is_rim: bool = ztype == "rim"
+	var is_miskatonic: bool = GameState.chapter == 4
 	var is_polar_night: bool = (not in_ruins) and GameState.is_mutator_active("polar_night")
 	var gust := GameState.gust_intensity if (not in_ruins) else 0.0
 	var mirage := GameState.mirage_flash if is_rim else 0.0
 
 	if _parallax_skyline_root and is_instance_valid(_parallax_skyline_root):
-		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins) or GameState.chapter == 3
+		_parallax_skyline_root.visible = (GameState.chapter == 1 and not in_ruins) or GameState.chapter == 3 or is_miskatonic
 		if _parallax_skyline_root.visible:
-			_parallax_skyline_root.position.x = GameState.player_x * (0.52 if GameState.chapter == 3 else 0.56)
+			_parallax_skyline_root.position.x = GameState.player_x * (0.52 if GameState.chapter == 3 else (0.48 if is_miskatonic else 0.56))
 
 	if _snow_particles:
 		_snow_particles.position.x = GameState.player_x
 		var pmat := _snow_particles.process_material as ParticleProcessMaterial
 		if pmat:
-			pmat.gravity = Vector3(-2.4 - gust * 11.5, -1.8, 0.0)
-			pmat.initial_velocity_min = 4.5 + gust * 7.5
-			pmat.initial_velocity_max = 7.5 + gust * 10.5
+			if is_miskatonic:
+				pmat.gravity = Vector3(-3.8, -11.5, 0.0)
+				pmat.initial_velocity_min = 6.5
+				pmat.initial_velocity_max = 10.5
+			else:
+				pmat.gravity = Vector3(-2.4 - gust * 11.5, -1.8, 0.0)
+				pmat.initial_velocity_min = 4.5 + gust * 7.5
+				pmat.initial_velocity_max = 7.5 + gust * 10.5
 		var qm := _snow_particles.draw_pass_1 as QuadMesh
 		if qm and qm.material is StandardMaterial3D:
 			var sm := qm.material as StandardMaterial3D
-			if is_rim:
+			if is_miskatonic:
+				sm.albedo_color = Color(0.64, 0.72, 0.80, 0.34)
+			elif is_rim:
 				sm.albedo_color = Color(0.76, 0.56, 1.0, 0.52 + mirage * 0.25)
 			elif is_sea:
 				sm.albedo_color = Color(0.46, 0.92, 0.95, 0.44)

@@ -395,6 +395,20 @@ func _run_all() -> void:
 	_assert(_last_ending == "madness", "Madness: Sanity running out on a Shattered Mind run reaches THE FINAL WHISPER (got '%s', %s)" % [_last_ending, _where()])
 	GameState.set_mutator("shattered_mind", false)
 
+	# 6. Miskatonic University (Chapter IV): bot walks all 5 Arkham zones, engages all 3 Campus Wards, saves/resumes, and seals the Well
+	await _new_run("81S-777", true, true)
+	_beacon_choice = 0
+	main.start_miskatonic_university()
+	_wait_until(func(): return GameState.chapter == 4 and GameState.chapter_transition_timer <= 0.0, 300, "Miskatonic: enter chapter 4")
+	_assert(GameState.chapter == 4 and GameState.zones.size() == 5 and not GameState.ended, "Miskatonic University [81S-777]: enters 5-zone Chapter IV (%s)" % _where())
+	_walk_to(float(GameState.beacons[0]["x"]), "Miskatonic: Orne Library ward")
+	_wait_until(func(): return bool(GameState.beacons[0]["lit"]), 60, "Miskatonic: engage ward 1")
+	main.save_and_return_to_title()
+	var mu_res := main.resume_saved_expedition()
+	_assert(mu_res and GameState.chapter == 4 and bool(GameState.beacons[0]["lit"]), "Miskatonic University [81S-777]: save & quit after Orne Library ward resumes in Chapter IV with it engaged")
+	_walk_to(GameState.world_len - 2.0, "Miskatonic: Physics Wing to Arkham Catacombs")
+	_assert(_last_ending == "miskatonic_guardian", "Miskatonic University [81S-777]: reaches the GUARDIANS OF MISKATONIC ending (got '%s', %s)" % [_last_ending, _where()])
+
 	_release_all()
 	for kind in GameState.PUZZLE_KINDS:
 		_assert(_puzzles_solved.has(kind), "Apparatus puzzle '%s' was found on the way and solved with the keyboard" % kind)

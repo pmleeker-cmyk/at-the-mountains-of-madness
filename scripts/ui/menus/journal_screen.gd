@@ -441,7 +441,9 @@ func _refresh_journal_content() -> void:
 		if bool(p["attuned"]):
 			att_p += 1
 	var obj := "Murals: %d / 3" % GameState.murals_decoded.size()
-	if GameState.chapter == 3:
+	if GameState.chapter == 4:
+		obj = "Campus Wards: %d / 3" % lit_b
+	elif GameState.chapter == 3:
 		obj = "Astral Pylons: %d / 3" % att_p
 	elif GameState.chapter == 2:
 		obj = "Beacons: %d / 3" % lit_b
