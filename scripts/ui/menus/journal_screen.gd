@@ -14,6 +14,8 @@ var _journal_whisper: Label
 var _tab_container: TabContainer
 var _case_vbox: VBoxContainer
 const CASEBOARD_TAB := 4
+var _scholar_vbox: VBoxContainer
+const SCHOLAR_TAB := 5
 var _status_label: Label
 var _seals_label: Label
 var _notes_vbox: VBoxContainer
@@ -187,7 +189,7 @@ func _refresh_rebind_buttons() -> void:
 const CARD_SIZE := Vector2(940, 584)
 ## The short names shown on the tabs, in tab order. The pages themselves keep
 ## their full names.
-const TAB_TITLES: Array[String] = ["Status", "Field Notes", "Plates", "Controls", "Caseboard"]
+const TAB_TITLES: Array[String] = ["Status", "Field Notes", "Plates", "Controls", "Caseboard", "Scholar"]
 
 
 func _build_journal() -> void:
@@ -501,7 +503,18 @@ func _build_journal() -> void:
 	_case_vbox.add_theme_constant_override("separation", MenuStyle.GAP)
 	case_scroll.add_child(_case_vbox)
 
-	# The pages keep their full names; the tabs show the short ones so all five fit.
+	# Tab 6: Scholar (v5.0 Miskatonic Scholar Skills, Research XP, Gear Tiers & Faculty Commissions)
+	var scholar_scroll := ScrollContainer.new()
+	scholar_scroll.name = "Scholar"
+	scholar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scholar_scroll.follow_focus = true
+	_tab_container.add_child(scholar_scroll)
+	_scholar_vbox = VBoxContainer.new()
+	_scholar_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scholar_vbox.add_theme_constant_override("separation", MenuStyle.GAP)
+	scholar_scroll.add_child(_scholar_vbox)
+
+	# The pages keep their full names; the tabs show the short ones so all six fit.
 	for i in range(mini(TAB_TITLES.size(), _tab_container.get_tab_count())):
 		_tab_container.set_tab_title(i, TAB_TITLES[i])
 
@@ -900,6 +913,7 @@ func _refresh_journal_content() -> void:
 	_refresh_rebind_buttons()
 
 	_refresh_caseboard()
+	_refresh_scholar()
 
 	for c in _notes_vbox.get_children():
 		c.queue_free()
@@ -1017,3 +1031,153 @@ func _refresh_journal_content() -> void:
 	_archive_label.text = "ARCHIVE      Endings %d / %d   ·   Plates %d / %d   ·   Cleared %d   ·   Severed %d   ·   Best %s" % [
 		(arch["endings"] as Array).size(), GameState.ENDINGS_TOTAL, plates.size(), GameState.PLATES_TOTAL, int(arch["cleared"]), int(arch["kills"]), best_txt
 	]
+
+
+func _refresh_scholar() -> void:
+	if _scholar_vbox == null:
+		return
+	for c in _scholar_vbox.get_children():
+		c.queue_free()
+
+	var rpg = GameState.ScholarRPGScript
+	var hdr := Label.new()
+	hdr.text = "MISKATONIC SCHOLAR SHEET   ·   RESEARCH XP: %d (TOTAL %d)   ·   CHECKS PASSED: %d" % [
+		GameState.research_xp, GameState.research_xp_total, GameState.skill_checks_passed
+	]
+	MenuStyle.style_label(hdr, "caption", MenuStyle.COL_BRASS_HI)
+	_scholar_vbox.add_child(hdr)
+	_scholar_vbox.add_child(MenuStyle.divider())
+
+	# 1. Five Miskatonic Scholar Skills
+	for sk in rpg.SKILL_ORDER:
+		var info: Dictionary = rpg.SKILLS[sk]
+		var rank := GameState.get_skill_rank(sk)
+		var cost: int = rpg.upgrade_cost(rank)
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", MenuStyle.GAP)
+
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title_l := Label.new()
+		title_l.text = "%s   [RANK %d / %d]   ·   %s" % [String(info["name"]), rank, rpg.RANK_MAX, String(info["dept"])]
+		MenuStyle.style_label(title_l, "body", MenuStyle.COL_BRASS_HI)
+		col.add_child(title_l)
+		var desc_l := Label.new()
+		desc_l.text = String(info["summary"])
+		desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MenuStyle.style_label(desc_l, "caption", MenuStyle.COL_VELLUM_DIM)
+		col.add_child(desc_l)
+		row.add_child(col)
+
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(148, 30)
+		btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+		if cost < 0:
+			btn.text = "MAX RANK"
+			btn.disabled = true
+			MenuStyle.style_button_subtle(btn)
+		else:
+			btn.text = "RAISE (%d XP)" % cost
+			btn.disabled = GameState.research_xp < cost
+			MenuStyle.style_button(btn, false, not btn.disabled)
+			var captured_sk: String = sk
+			btn.pressed.connect(func():
+				if GameState.upgrade_scholar_skill(captured_sk):
+					AudioEngine.play_sfx("brass")
+					_refresh_journal_content()
+			)
+		row.add_child(btn)
+		_scholar_vbox.add_child(row)
+
+	_scholar_vbox.add_child(MenuStyle.divider())
+
+	# 2. Four 3-Tier Expedition Gear Upgrades
+	var ghdr := Label.new()
+	ghdr.text = "EXPEDITION FIELD GEAR UPGRADES (3 TIERS)"
+	MenuStyle.style_label(ghdr, "caption", MenuStyle.COL_BRASS_HI)
+	_scholar_vbox.add_child(ghdr)
+
+	for gk in rpg.GEAR_UPGRADES.keys():
+		var ginfo: Dictionary = rpg.GEAR_UPGRADES[gk]
+		var tier := GameState.get_gear_tier(gk)
+		var gcost: int = rpg.gear_upgrade_cost(tier)
+		var grow := HBoxContainer.new()
+		grow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grow.add_theme_constant_override("separation", MenuStyle.GAP)
+		var gcol := VBoxContainer.new()
+		gcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var gl := Label.new()
+		gl.text = "%s   [TIER %d / %d]" % [String(ginfo["name"]), tier, rpg.GEAR_TIER_MAX]
+		MenuStyle.style_label(gl, "body", MenuStyle.COL_VELLUM)
+		gcol.add_child(gl)
+		var gd := Label.new()
+		gd.text = String(ginfo["desc"])
+		gd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MenuStyle.style_label(gd, "caption", MenuStyle.COL_VELLUM_DIM)
+		gcol.add_child(gd)
+		grow.add_child(gcol)
+
+		var gbtn := Button.new()
+		gbtn.custom_minimum_size = Vector2(148, 30)
+		gbtn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+		if gcost < 0:
+			gbtn.text = "TIER III MAX"
+			gbtn.disabled = true
+			MenuStyle.style_button_subtle(gbtn)
+		else:
+			gbtn.text = "UPGRADE (%d XP)" % gcost
+			gbtn.disabled = GameState.research_xp < gcost
+			MenuStyle.style_button(gbtn, false, not gbtn.disabled)
+			var captured_gk: String = String(gk)
+			gbtn.pressed.connect(func():
+				if GameState.upgrade_gear_tier(captured_gk):
+					AudioEngine.play_sfx("workbench_craft")
+					_refresh_journal_content()
+			)
+		grow.add_child(gbtn)
+		_scholar_vbox.add_child(grow)
+
+	_scholar_vbox.add_child(MenuStyle.divider())
+
+	# 3. Six Faculty Side Commissions
+	var chdr := Label.new()
+	chdr.text = "FACULTY SIDE COMMISSIONS (%d / %d COMPLETED)" % [GameState.commissions_completed.size(), rpg.FACULTY_COMMISSIONS.size()]
+	MenuStyle.style_label(chdr, "caption", MenuStyle.COL_BRASS_HI)
+	_scholar_vbox.add_child(chdr)
+
+	for cid in rpg.FACULTY_COMMISSIONS.keys():
+		var comm: Dictionary = rpg.FACULTY_COMMISSIONS[cid]
+		var done := GameState.commissions_completed.has(cid)
+		var ready := GameState.is_commission_ready(cid)
+		var crow := HBoxContainer.new()
+		crow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		crow.add_theme_constant_override("separation", MenuStyle.GAP)
+		var ccol := VBoxContainer.new()
+		ccol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cl := Label.new()
+		var status_s := "COMPLETED" if done else ("READY TO TURN IN" if ready else "ACTIVE · CH. %d" % int(comm["chapter"]))
+		cl.text = "%s   (%s · +%d XP)   [%s]" % [String(comm["title"]), String(comm["patron"]).capitalize(), int(comm["xp_reward"]), status_s]
+		MenuStyle.style_label(cl, "body", MenuStyle.COL_VERDIGRIS if done else (MenuStyle.COL_BRASS_HI if ready else MenuStyle.COL_VELLUM))
+		ccol.add_child(cl)
+		var cd := Label.new()
+		cd.text = String(comm["completion_reply"]) if done else String(comm["objective_hint"])
+		cd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MenuStyle.style_label(cd, "caption", MenuStyle.COL_VELLUM_DIM)
+		ccol.add_child(cd)
+		crow.add_child(ccol)
+		if ready and not done:
+			var cbtn := Button.new()
+			cbtn.custom_minimum_size = Vector2(148, 30)
+			cbtn.text = "CLAIM +%d XP" % int(comm["xp_reward"])
+			cbtn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+			MenuStyle.style_button(cbtn, false, true)
+			var captured_cid: String = String(cid)
+			cbtn.pressed.connect(func():
+				GameState.complete_commission(captured_cid)
+				AudioEngine.play_sfx("brass")
+				_refresh_journal_content()
+			)
+			crow.add_child(cbtn)
+		_scholar_vbox.add_child(crow)
+

@@ -5056,6 +5056,13 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	GameState.research_xp = 0
 	GameState.load_saved_run()
 	_assert(GameState.get_skill_rank("mechanics") == 4 and GameState.get_gear_tier("condenser_lens") == 2 and GameState.commissions_completed.has("armitage_hyperborean_rubbing") and GameState.research_xp == 42, "ScholarRPG: Save/load round-trip preserves skills, gear tiers, commissions, and Research XP")
+	# 8. Phase 4: Scholar Sheet UI tab & skill-gated faculty dialogue
+	main.modals.journal._refresh_journal_content()
+	var j_tabs: TabContainer = main.modals.journal._tab_container
+	var s_box: VBoxContainer = main.modals.journal._scholar_vbox
+	_assert(j_tabs != null and j_tabs.get_tab_count() == 6 and j_tabs.get_tab_title(5) == "Scholar", "ScholarRPG Phase 4: Journal exposes 6th 'Scholar' tab cleanly")
+	_assert(s_box != null and s_box.get_child_count() >= 15, "ScholarRPG Phase 4: Scholar tab populates skills, gear tiers, and commissions (got %d rows)" % (s_box.get_child_count() if s_box else 0))
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.gear_tiers = rpg.default_gear_tiers()
