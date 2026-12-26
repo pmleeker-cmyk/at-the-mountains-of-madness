@@ -11,12 +11,51 @@ var pendulums: Array[Node3D] = []
 var rain_materials: Array[StandardMaterial3D] = []
 var records: Array[Node3D] = []
 var halos: Array[Dictionary] = [] # {"node": MeshInstance3D, "scale": Vector3, "seed": float, "fire": bool}
+var window_views: Array[Dictionary] = [] # {"mat": StandardMaterial3D, "base": float}: the night outside each window
+var branches: Array[Dictionary] = [] # {"node": MeshInstance3D, "seed": float}: oak boughs that sway in the wind
+var mist_materials: Array[StandardMaterial3D] = []
+
+## Far-off lightning: how long between flashes, how long one lasts, and how much brighter the
+## night outside gets at its peak. It is silent and never lights the room itself.
+const LIGHTNING_GAP_MIN := 11.0
+const LIGHTNING_GAP_MAX := 26.0
+const LIGHTNING_SEC := 0.55
+const LIGHTNING_GAIN := 0.55
 
 var _t: float = 0.0
 var _record_speed: float = 0.0
 ## Counts whole pendulum swings, so tests and the audio can follow the clock.
 var pendulum_swings: int = 0
 var _last_swing_sign: float = 1.0
+## Counts flashes of distant lightning, so tests can follow the storm.
+var lightning_flashes: int = 0
+## 0 when the sky is dark, up to 1 at the height of a flash.
+var lightning_level: float = 0.0
+var _flash_age: float = -1.0
+var _next_flash: float = 7.0
+var _storm := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	_storm.seed = 1931
+
+
+## Registers the night view behind one window so lightning can brighten it.
+func add_window_view(mat: StandardMaterial3D, base: float) -> void:
+	for wv in window_views:
+		if wv["mat"] == mat:
+			return
+	window_views.append({"mat": mat, "base": base})
+
+
+## Brightness of a flash `age` seconds after it starts: a first flicker, then a brighter second.
+static func lightning_shape(age: float) -> float:
+	if age < 0.0 or age >= LIGHTNING_SEC:
+		return 0.0
+	var first := maxf(0.0, 1.0 - absf(age - 0.06) / 0.06) * 0.6
+	var second := maxf(0.0, 1.0 - absf(age - 0.24) / 0.10)
+	var tail := maxf(0.0, 1.0 - (age - 0.30) / 0.25) * 0.25 if age > 0.30 else 0.0
+	return clampf(maxf(maxf(first, second), tail), 0.0, 1.0)
 
 
 func _process(delta: float) -> void:
@@ -82,6 +121,29 @@ func advance(delta: float) -> void:
 
 	for rm in rain_materials:
 		rm.uv1_offset.y = fposmod(rm.uv1_offset.y - delta * 0.16, 1.0)
+
+	# Outside the glass: the oak sways (a slow lean with a quicker tremor in the gusts) and mist drifts
+	var gust := 0.5 + 0.5 * sin(_t * 0.31)
+	for br in branches:
+		var bn := br["node"] as MeshInstance3D
+		if is_instance_valid(bn):
+			var bs: float = br["seed"]
+			bn.rotation.z = 0.010 * sin(_t * 0.85 + bs) + 0.006 * gust * sin(_t * 2.6 + bs * 1.9)
+	for mm in mist_materials:
+		mm.uv1_offset.x = fposmod(mm.uv1_offset.x + delta * 0.011, 1.0)
+
+	# Distant lightning behind the cloud: only the view outside brightens, briefly
+	if _flash_age >= 0.0:
+		_flash_age += delta
+		if _flash_age >= LIGHTNING_SEC:
+			_flash_age = -1.0
+	elif _t >= _next_flash:
+		_flash_age = 0.0
+		lightning_flashes += 1
+		_next_flash = _t + _storm.randf_range(LIGHTNING_GAP_MIN, LIGHTNING_GAP_MAX)
+	lightning_level = lightning_shape(_flash_age)
+	for wv in window_views:
+		(wv["mat"] as StandardMaterial3D).emission_energy_multiplier = float(wv["base"]) * (1.0 + LIGHTNING_GAIN * lightning_level)
 
 	var target_speed := 8.2 if GameState.campus_gramophone_on else 0.0
 	_record_speed = lerpf(_record_speed, target_speed, clampf(delta * 1.6, 0.0, 1.0))
