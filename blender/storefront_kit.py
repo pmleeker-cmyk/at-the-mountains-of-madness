@@ -80,6 +80,7 @@ class Look:
         self.t_acc = 0.10
         self.t_acc_hot = 0.70
         self.fog = (0.10, 0.17, 0.21)         # distance haze colour (objects opt in with nw_fog)
+        self.accent_under = False             # True: the lamp colour is painted over the accent, not under it
         for k, v in kw.items():
             setattr(self, k, v)
 
@@ -139,10 +140,15 @@ def _toon_group(look):
 
     c = over(srgb(*look.ink), step(0, look.t_mid), tinted(look.key_mid))
     c = over(c, step(0, look.t_lit), tinted(look.key_lit))
-    c = over(c, step(1, look.t_warm), tinted(look.warm, 0.12))
-    c = over(c, step(1, look.t_warm_hot), tinted(look.warm_hot, 0.35))
-    c = over(c, step(2, look.t_acc), tinted(look.accent, 0.55))
-    c = over(c, step(2, look.t_acc_hot), tinted(look.accent_hot, 0.75))
+    def warm_layers(c):
+        c = over(c, step(1, look.t_warm), tinted(look.warm, 0.12))
+        return over(c, step(1, look.t_warm_hot), tinted(look.warm_hot, 0.35))
+
+    def accent_layers(c):
+        c = over(c, step(2, look.t_acc), tinted(look.accent, 0.55))
+        return over(c, step(2, look.t_acc_hot), tinted(look.accent_hot, 0.75))
+
+    c = warm_layers(accent_layers(c)) if look.accent_under else accent_layers(warm_layers(c))
     # per-object distance haze: obj["nw_fog"] = 0..1
     att = N.new("ShaderNodeAttribute")
     att.attribute_type = "OBJECT"

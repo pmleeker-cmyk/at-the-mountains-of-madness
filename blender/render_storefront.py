@@ -591,6 +591,291 @@ TITLES = {"main": title_main, "header": title_header, "small": title_small, "itc
 
 
 # ---------------------------------------------------------------------------
+# Scene 2 - the Northwing Study
+# ---------------------------------------------------------------------------
+WIN_X = -0.42          # window centre (Blender x)
+WALL_Y = 2.0           # inner face of the back wall (Blender y)
+WIN_HALF, WIN_SILL, WIN_SPRING = 0.72, 0.52, 1.25
+
+
+def build_study_wall(k):
+    """Back wall with a pointed window opening, stone frame, Y-tracery and diamond leading.
+    Drawn around the window centre line; the room side of the wall is game z = 0."""
+    stone = M("StoneDark")
+    trim = M("Stone")
+    lead = sk.flat_material("WindowLead", sk.INK, emit=True)
+    arch = gothic_arch(WIN_HALF, WIN_SPRING, steps=10, base_y=WIN_SILL)
+    outline = [(-4.2, 0.0), (-4.2, 5.0), (4.6, 5.0), (4.6, 0.0), (WIN_HALF, 0.0)] + list(reversed(arch)) + [(-WIN_HALF, 0.0)]
+    k.extrude(outline, 0.45, (0.0, 0.0, -0.225), stone, bevel=0.0, name="BackWall")
+    k.box((WIN_HALF * 2 + 0.02, WIN_SILL, 0.45), (0.0, WIN_SILL * 0.5, -0.225), stone, bevel=0.0, name="WallUnderSill")
+    # dressed-stone frame, sill and tracery
+    k.extrude(arch_band(WIN_HALF, WIN_SPRING, 0.13, steps=10, base_y=WIN_SILL), 0.30, (0.0, 0.0, -0.10), trim, bevel=0.012, name="WindowFrame")
+    k.box((WIN_HALF * 2 + 0.46, 0.09, 0.24), (0.0, WIN_SILL - 0.045, 0.02), trim, bevel=0.015, name="WindowSill")
+    k.box((0.07, WIN_SPRING + 0.62 - WIN_SILL, 0.14), (0.0, (WIN_SPRING + 0.62 + WIN_SILL) * 0.5, -0.16), trim, bevel=0.01, name="Mullion")
+    for sx in (-1, 1):
+        k.extrude(arch_band(WIN_HALF * 0.5 - 0.035, WIN_SPRING - 0.05, 0.05, steps=7, base_y=WIN_SILL), 0.14,
+                  (sx * WIN_HALF * 0.5, 0.0, -0.16), trim, bevel=0.006, name="Lancet")
+    # diamond leading: thin black bars criss-crossing behind the tracery
+    span = WIN_HALF * 2 + 2.6
+    i = -span
+    while i < span:
+        for ang in (58.0, -58.0):
+            k.box((0.011, 4.2, 0.010), (i, 1.5, -0.23), lead, bevel=0.0, rot=(0, 0, ang), name="Leading")
+        i += 0.33
+    # a few proud blocks so the lamp picks masonry out of the dark
+    rng = random.Random(19)
+    for row in range(14):
+        y = 0.18 + row * 0.33
+        for col in range(-12, 13):
+            x = col * 0.62 + (0.31 if row % 2 else 0.0)
+            if rng.random() > 0.40:
+                continue
+            if abs(x) < WIN_HALF + 0.50 and y < WIN_SPRING + 1.75:
+                continue
+            k.box((0.58, 0.29, 0.03), (x, y, 0.008), stone, bevel=0.008, segs=1, name="Block")
+    # corbels and the springing of the vault ribs
+    for sx in (-1, 1):
+        cx = sx * 1.62 + (0.0 if sx < 0 else 0.25)
+        k.cyl(0.05, 0.17, 0.26, (cx, 1.86, 0.12), trim, segs=8, smooth=None, name="Corbel")
+        k.box((0.36, 0.07, 0.30), (cx, 2.02, 0.12), trim, bevel=0.012, name="CorbelCap")
+        rib = []
+        for j in range(9):
+            t = j / 8.0
+            a = math.radians(90.0 * t * 0.92)
+            rib.append((cx - sx * (1.0 - math.cos(a)) * 2.3, 2.05 + math.sin(a) * 2.6, 0.12 + t * 0.9))
+        k.tube(rib, 0.07, trim, segs=6, name="VaultRib")
+        rib2 = []
+        for j in range(9):
+            t = j / 8.0
+            a = math.radians(90.0 * t * 0.80)
+            rib2.append((cx + sx * (1.0 - math.cos(a)) * 2.2, 2.05 + math.sin(a) * 2.6, 0.12 + t * 0.6))
+        k.tube(rib2, 0.07, trim, segs=6, name="VaultRibOuter")
+
+
+def build_journal(k):
+    """Open field journal: leather cover, two page blocks lifting from the gutter, ink notes and sketches."""
+    cover = M("LeatherBrown")
+    paper = M("Paper")
+    ink = sk.flat_material("JournalInk", (0.10, 0.08, 0.07), emit=True)
+    red = sk.flat_material("JournalRed", (0.62, 0.10, 0.08), emit=True)
+    k.box((0.50, 0.012, 0.34), (0.0, 0.006, 0.0), cover, bevel=0.004, name="JournalCover")
+    for sx in (-1, 1):
+        k.box((0.235, 0.020, 0.32), (sx * 0.120, 0.024, 0.0), paper, bevel=0.006, rot=(0, 0, sx * 5.0), name="JournalPage")
+    rng = random.Random(31)
+    # left page: lines of handwriting
+    for i in range(9):
+        w = rng.uniform(0.10, 0.19)
+        z = -0.125 + i * 0.030
+        k.box((w, 0.002, 0.005), (-0.215 + w * 0.5 + 0.012, 0.0365 + (0.215 - w * 0.5 - 0.012 - 0.0) * 0.0, z), ink, bevel=0.0,
+              rot=(0, 0, -5.0), name="JournalLine")
+    # right page: a sketch of the eight-sided stone, a circled star, and three short notes
+    cx, cz = 0.085, -0.045
+    pts = [(cx + math.cos(math.tau * i / 8) * 0.036, 0.040, cz + math.sin(math.tau * i / 8) * 0.036) for i in range(8)]
+    k.tube(pts, 0.0022, ink, segs=4, closed=True, name="SketchOctagon")
+    k.tube([(cx - 0.02, 0.040, cz + 0.02), (cx, 0.040, cz - 0.026), (cx + 0.02, 0.040, cz + 0.02)], 0.0020, ink, segs=4, closed=True, name="SketchTriangle")
+    sx2, sz2 = 0.165, 0.060
+    star = [(sx2 + math.cos(math.tau * (i * 2 % 5) / 5 - 1.57) * 0.034, 0.044, sz2 + math.sin(math.tau * (i * 2 % 5) / 5 - 1.57) * 0.034) for i in range(5)]
+    k.tube(star, 0.0020, red, segs=4, closed=True, name="SketchStar")
+    k.torus(0.040, 0.0020, (sx2, 0.044, sz2), red, segs=18, tube=4, name="SketchRing")
+    for i in range(3):
+        w = rng.uniform(0.05, 0.09)
+        k.box((w, 0.002, 0.005), (0.030 + w * 0.5, 0.036 + 0.004, 0.045 + i * 0.028), ink, bevel=0.0, rot=(0, 0, 5.0), name="JournalNote")
+    # ribbon marker
+    k.box((0.012, 0.002, 0.10), (0.01, 0.036, 0.20), red, bevel=0.0, rot=(0, 12, 0), name="Ribbon")
+
+
+def build_desk_clutter(k):
+    """Loose photographs, a note sheet and a brass magnifying glass. Lies on y = 0."""
+    paper = M("Paper")
+    photo = sk.flat_material("PhotoSepia", (0.36, 0.29, 0.21))
+    brass = M("Brass")
+    glass = sk.flat_material("LensGlass", (0.55, 0.66, 0.68))
+    k.box((0.20, 0.003, 0.15), (0.0, 0.002, 0.0), paper, bevel=0.0, rot=(0, 14, 0), name="NoteSheet")
+    k.box((0.16, 0.003, 0.12), (0.07, 0.005, 0.05), paper, bevel=0.0, rot=(0, -9, 0), name="NoteSheet2")
+    k.box((0.10, 0.003, 0.075), (0.065, 0.008, 0.05), photo, bevel=0.0, rot=(0, -9, 0), name="Photo")
+    k.torus(0.045, 0.006, (-0.02, 0.014, 0.0), brass, segs=18, tube=6, name="MagnifierRim")
+    k.cyl(0.043, 0.043, 0.004, (-0.02, 0.012, 0.0), glass, segs=18, name="MagnifierLens")
+    k.cyl(0.009, 0.007, 0.11, (-0.105, 0.014, 0.055), M("Walnut"), segs=8, rot=(90, 58, 0), name="MagnifierHandle")
+
+
+def build_corkboard(k):
+    """Red-string corkboard on a studio easel. Faces +z (the viewer); stands on y = 0."""
+    oak = M("Oak")
+    wal = M("Walnut")
+    cork = sk.flat_material("Cork", (0.52, 0.37, 0.22))
+    paper = M("Paper")
+    sepia = sk.flat_material("PhotoSepia2", (0.34, 0.28, 0.21))
+    chart = sk.flat_material("ChartGreen", (0.46, 0.50, 0.38))
+    string = sk.flat_material("RedString", (0.78, 0.10, 0.08), emit=True)
+    pin = sk.flat_material("PinBrass", (0.86, 0.70, 0.32))
+    bw, bh, by = 1.16, 0.90, 1.50                 # board width, height, centre height
+    lean = -7.0
+    k.box((bw, bh, 0.03), (0.0, by, 0.0), cork, bevel=0.004, rot=(lean, 0, 0), name="CorkPanel")
+    for (w, h, x, y) in ((bw + 0.08, 0.06, 0.0, bh * 0.5), (bw + 0.08, 0.06, 0.0, -bh * 0.5), (0.06, bh + 0.08, -bw * 0.5, 0.0), (0.06, bh + 0.08, bw * 0.5, 0.0)):
+        k.box((w, h, 0.05), (x, by + y, 0.012 + y * math.sin(math.radians(-lean)) * 0.0), oak, bevel=0.008, rot=(lean, 0, 0), name="CorkFrame")
+    # easel
+    for sx in (-1, 1):
+        k.box((0.05, 2.15, 0.05), (sx * 0.36, 1.05, -0.06), wal, bevel=0.008, rot=(lean, 0, sx * -4.0), name="EaselLeg")
+    k.box((0.05, 2.15, 0.05), (0.0, 1.02, -0.46), wal, bevel=0.008, rot=(14.0, 0, 0), name="EaselBackLeg")
+    k.box((0.92, 0.05, 0.10), (0.0, by - bh * 0.5 - 0.06, 0.05), wal, bevel=0.008, name="EaselLedge")
+    k.box((0.10, 0.20, 0.05), (0.0, by + bh * 0.5 + 0.12, -0.02), wal, bevel=0.008, name="EaselClamp")
+    # pinned evidence: (x, y, w, h, material, tilt)
+    items = [
+        (-0.30, 0.16, 0.36, 0.30, chart, -3.0), (0.30, 0.24, 0.20, 0.25, sepia, 5.0), (0.42, -0.14, 0.22, 0.17, paper, -6.0),
+        (-0.42, -0.24, 0.20, 0.15, sepia, 7.0), (0.04, -0.22, 0.24, 0.18, paper, 2.0), (0.06, 0.28, 0.16, 0.12, paper, -8.0),
+        (-0.10, -0.02, 0.15, 0.19, sepia, -4.0),
+    ]
+    zf = 0.022
+    pins = []
+    for (x, y, w, h, m, tilt) in items:
+        k.box((w, h, 0.004), (x, by + y, zf - y * 0.123), m, bevel=0.0, rot=(lean, 0, tilt), name="Pinned")
+        if m is sepia:
+            k.box((w * 0.78, h * 0.70, 0.004), (x, by + y + h * 0.04, zf + 0.004 - y * 0.123), paper, bevel=0.0, rot=(lean, 0, tilt), name="PhotoFace")
+        pins.append((x, y + h * 0.40))
+    # the red string: a five-point figure through the pins plus two long leads
+    order = [0, 2, 3, 1, 4, 0, 5, 2, 6, 3]
+    path = [pins[i] for i in order]
+    for (p0, p1) in zip(path[:-1], path[1:]):
+        k.tube([(p0[0], by + p0[1], zf + 0.014 - p0[1] * 0.123), (p1[0], by + p1[1], zf + 0.014 - p1[1] * 0.123)], 0.0045, string, segs=4, name="String")
+    for (x, y) in pins:
+        k.sphere(0.013, (x, by + y, zf + 0.016 - y * 0.123), pin, segs=8, rings=5, name="Pin")
+
+
+def _material_centroid(root, mat_prefix):
+    """World-space centre of every face that uses a material (e.g. the lamp bulb inside the desk model)."""
+    tot, n = Vector((0, 0, 0)), 0
+    bpy.context.view_layer.update()
+    for o in sk.descendants(root):
+        if o.type != "MESH":
+            continue
+        idx = [i for i, m in enumerate(o.data.materials) if m and m.name.split(".")[0] == mat_prefix]
+        for p in o.data.polygons:
+            if p.material_index in idx:
+                tot += o.matrix_world @ p.center
+                n += 1
+    return tot / n if n else None
+
+
+def build_scene_2():
+    k = Kit()
+    sc = sk.setup_render()
+    look = sk.Look(
+        key_mid=(0.25, 0.23, 0.40), key_lit=(0.76, 0.76, 1.00), t_mid=0.05, t_lit=0.42,
+        warm=(1.00, 0.72, 0.36), warm_hot=(1.00, 0.93, 0.66), t_warm=0.05, t_warm_hot=0.70,
+        # the "accent" here is the dim green-grey glow that comes through the lamp's glass shade
+        accent=(0.13, 0.19, 0.15), accent_hot=(0.20, 0.36, 0.25), t_acc=0.05, t_acc_hot=0.45, accent_under=True,
+        fog=(0.36, 0.31, 0.55),
+    )
+    # --- the room -------------------------------------------------------------------------
+    floor = sk.flat_material("StudyFloor", (0.17, 0.10, 0.06))
+    quad_plane("Floor", [(-6, -5, 0), (6, -5, 0), (6, WALL_Y, 0), (-6, WALL_Y, 0)], floor)
+    kit_part(k, "StudyWall", build_study_wall, loc=(WIN_X, WALL_Y, 0.0))
+    # --- the game's own Study furniture ----------------------------------------------------
+    desk, _dn = sk.load_glb(MODELS, "prop_campus_desk")
+    desk.scale = (-1.0, 1.0, 1.0)             # mirrored so the banker's lamp sits on the left
+    sk.load_glb(MODELS, "prop_campus_bookcase", loc=(-2.35, 1.72, 0.0))
+    sk.load_glb(MODELS, "prop_campus_globe", loc=(-1.72, 0.55, 0.0), rot_z=20.0)
+    # --- things modelled for this picture ------------------------------------------------------
+    top = 0.80
+    kit_part(k, "FieldJournal", build_journal, loc=(0.02, -0.10, top + 0.045), rot=(0, 0, -6.0), scale=1.0)
+    kit_part(k, "FoldingCameraDesk", build_folding_camera, loc=(0.62, -0.08, top + 0.012), rot=(0, 0, -128.0), scale=1.25)
+    kit_part(k, "DeskClutter", build_desk_clutter, loc=(-0.34, -0.30, top + 0.012), rot=(0, 0, 8.0), scale=1.0)
+    kit_part(k, "Corkboard", build_corkboard, loc=(1.62, 1.30, 0.0), rot=(0, 0, -22.0), scale=1.0)
+
+    # --- the storm outside ---------------------------------------------------------------------
+    crag = sk.flat_material("StormCrag", (0.20, 0.19, 0.30))
+    snow = sk.flat_material("StormSnow", (0.78, 0.78, 0.92))
+    ox, oy = -1.9, 120.0                        # where the Black Stone stands, seen through the right-hand light
+    kit_part(k, "BlackStoneFar", build_black_stone, loc=(ox, oy, -6.0), rot=(0, 0, 8.0), scale=0.70)
+    outside = [
+        peak("StormPeakA", (ox + 1.0, oy + 4.0, -40.0), 30.0, 35.0, 3, [crag, snow], snow_from=0.3),
+        peak("StormPeakB", (ox - 30.0, oy + 40.0, -40.0), 34.0, 52.0, 6, [crag, snow], snow_from=0.5),
+        peak("StormPeakC", (ox + 28.0, oy + 50.0, -40.0), 36.0, 46.0, 8, [crag, snow], snow_from=0.5),
+        peak("StormPeakD", (ox - 16.0, oy - 30.0, -40.0), 20.0, 24.0, 12, [crag, snow], snow_from=0.6),
+    ]
+    for o, f in zip(outside, (0.30, 0.62, 0.62, 0.12)):
+        o["nw_fog"] = f
+    sk.move_to(outside[1:3], "NoInk")
+    # lightning: two forked bolts, far behind the peaks
+    bolt = sk.flat_material("Lightning", (0.90, 0.86, 1.0), emit=True)
+    bolts = []
+    rng = random.Random(77)
+    for (bx, top_z, width) in ((-30.0, 46.0, 0.60), (6.0, 44.0, 0.42)):
+        x, z = bx, top_z
+        pts = [(x, z)]
+        while z > -12.0:
+            z -= rng.uniform(5.0, 9.0)
+            x += rng.uniform(-5.0, 5.0)
+            pts.append((x, z))
+        bm = bmesh.new()
+        for (p0, p1) in zip(pts[:-1], pts[1:]):
+            bm.faces.new([bm.verts.new((p0[0] - width, oy + 60.0, p0[1])), bm.verts.new((p0[0] + width, oy + 60.0, p0[1])),
+                          bm.verts.new((p1[0] + width * 0.8, oy + 60.0, p1[1])), bm.verts.new((p1[0] - width * 0.8, oy + 60.0, p1[1]))])
+        mid = pts[len(pts) // 2]
+        bm.faces.new([bm.verts.new((mid[0] - width * 0.5, oy + 60.0, mid[1])), bm.verts.new((mid[0] + width * 0.5, oy + 60.0, mid[1])),
+                      bm.verts.new((mid[0] + 7.0, oy + 60.0, mid[1] - 11.0))])
+        bolts.append(_mesh_obj("Bolt", bm, [bolt]))
+    # rain streaking down just outside the glass
+    rain_m = sk.flat_material("Rain", (0.74, 0.72, 0.92), emit=True)
+    bm = bmesh.new()
+    for _ in range(46):
+        x = WIN_X + rng.uniform(-WIN_HALF, WIN_HALF + 0.2)
+        z = rng.uniform(WIN_SILL, 2.7)
+        ln = rng.uniform(0.10, 0.26)
+        y = WALL_Y + 0.6
+        bm.faces.new([bm.verts.new((x, y, z)), bm.verts.new((x + 0.007, y, z)), bm.verts.new((x + 0.007 - ln * 0.28, y, z - ln)), bm.verts.new((x - ln * 0.28, y, z - ln))])
+    bolts.append(_mesh_obj("RainStreaks", bm, [rain_m]))
+    sk.move_to(bolts, "NoInk")
+    lead = [o for o in bpy.data.objects if o.name.startswith("Leading")]
+    sk.move_to(lead, "NoInk")
+    for o in lead + bolts:
+        o.visible_shadow = False
+
+    # --- light: storm through the window, the banker's lamp, the hearth glow off to the right ----
+    sk.add_light("SUN", "key", (WIN_X - 1.6, WALL_Y + 6.0, 5.2), 3.2, target=(WIN_X + 0.1, 0.0, 0.8), name="StormLight")
+    bulb = _material_centroid(desk, "LampGlass")
+    if bulb is not None:
+        sk.add_light("POINT", "warm", bulb + Vector((0.0, -0.02, -0.035)), 9.0, name="BankerLamp")
+        sk.add_light("POINT", "accent", bulb + Vector((0.0, 0.0, 0.22)), 14.0, name="ShadeGlow")
+    sk.add_light("SPOT", "warm", (3.2, -1.8, 2.6), 90.0, target=(1.35, 0.8, 1.22), spot_deg=50.0, name="HearthGlow")
+
+    set_world_sky(lambda nt: banded_sky(nt, [
+        (0.00, (0.60, 0.55, 0.82)),
+        (0.045, (0.44, 0.38, 0.66)),
+        (0.095, (0.30, 0.25, 0.50)),
+        (0.15, (0.19, 0.16, 0.34)),
+    ], noise_scale=(4.0, 4.0, 30.0), noise_amp=0.11, tilt=0.25))
+
+    sk.toonify_all(look, overrides={
+        "BankerGlass": ("emit", (0.13, 0.62, 0.34)),
+        "LampGlass": ("emit", (1.0, 0.90, 0.62)),
+        "DialGlow": ("emit", (0.98, 0.74, 0.34)),
+        "TubeGlow": ("emit", (1.0, 0.56, 0.20)),
+        "Glass": (0.55, 0.66, 0.68),
+    })
+    sk.setup_ink(4.0)
+    cam = sk.add_camera((0.0, -2.4, 1.65), (0.0, 2.0, 1.36), lens=28.0)
+    return cam
+
+
+SCENE_2_CAMS = {"itch": (28.0, 0.0, 0.0)}
+
+
+def finish_scene_2(name, master_path, size, with_title=True):
+    a = sk.load(master_path)
+    h, w = a.shape[:2]
+    a = sk.glow(a, threshold=0.70, radius=h * 0.020, strength=0.22, tint=(0.55, 1.0, 0.60))
+    a = sk.fade_top(a, 0.02, 0.24, amount=0.9)
+    if (w, h) != tuple(size):
+        a = sk.downsample(a, size)
+    a = sk.paper_grain(a, 21, strength=0.018)
+    a = sk.floor_ink(a)
+    if with_title:
+        a = TITLES[name](a)
+    return a
+
+
+# ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
 def main():
@@ -635,16 +920,6 @@ def main():
             sk.save(fin, path)
             print(f"[OK] {name:6s} -> {path}  (master {mw}x{mh}, ink {ink:.1f}px, font {sk.font_name()})")
 
-
-def build_scene_2():
-    raise NotImplementedError
-
-
-SCENE_2_CAMS = {}
-
-
-def finish_scene_2(name, master_path, size, with_title=True):
-    raise NotImplementedError
 
 
 if __name__ == "__main__":
