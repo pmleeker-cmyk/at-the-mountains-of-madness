@@ -188,7 +188,7 @@ func is_telegraphing(c: Dictionary) -> bool:
 func _start_windup(c: Dictionary) -> void:
 	var kind := String(c["kind"])
 	c["state"] = "WINDUP"
-	c["timer"] = float(WINDUP[kind])
+	c["timer"] = float(WINDUP[kind]) + GameState.get_insight_windup_bonus()
 	c["target_x"] = GameState.player_x
 	c["target_y"] = GameState.player_y
 	c["resolved"] = false
@@ -306,6 +306,31 @@ func _flare_near(x: float, reach: float) -> bool:
 	return false
 
 
+## True when x lies inside the protective light radius of a lit Elder Beacon (Ch. II)
+## or engaged Miskatonic Campus Ward (Ch. IV).
+func _in_lit_beacon_perimeter(x: float, reach: float = 7.0) -> bool:
+	for b in GameState.beacons:
+		if bool(b.get("lit", false)) and absf(float(b.get("x", -999.0)) - x) <= reach:
+			return true
+	return false
+
+
+## Pulls nearby patrolling creatures toward an acoustic decoy (e.g. blasting charge)
+## so the player can slip past on catwalks or through low tunnels.
+func on_acoustic_decoy(decoy_x: float, radius: float = 16.0, duration: float = 6.0) -> int:
+	var lured := 0
+	for c in creatures:
+		var kind := String(c["kind"])
+		if kind == "nightgaunt":
+			continue # Night-Gaunts hunt by sight, not sound
+		if String(c.get("state", "PATROL")) == "PATROL" and absf(float(c["x"]) - decoy_x) <= radius:
+			c["decoy_x"] = clampf(decoy_x, float(c.get("min_x", 2.0)), float(c.get("max_x", GameState.world_len - 2.0)))
+			c["decoy_timer"] = duration
+			lured += 1
+			GameState.float_text_requested.emit(float(c["x"]), float(c["y"]) + 1.5, "DRAWN TO SOUND", Color(0.85, 0.88, 0.65))
+	return lured
+
+
 ## True if a closed bulkhead or a standing ice wall lies between two points.
 func _wall_between(x0: float, x1: float) -> bool:
 	var lo := minf(x0, x1)
@@ -376,8 +401,22 @@ func _track_target(c: Dictionary) -> void:
 	var mark := c["mark"] as MeshInstance3D
 	mark.visible = true
 	mark.position = Vector3(float(c["target_x"]), float(c["target_y"]) + 0.04, 0.15)
-	var k := 1.0 - float(c["timer"]) / float(WINDUP[String(c["kind"])])
+	var base_w := float(WINDUP[String(c["kind"])]) + GameState.get_insight_windup_bonus()
+	var k := clampf(1.0 - float(c["timer"]) / maxf(0.1, base_w), 0.0, 1.0)
 	mark.scale = Vector3(0.45 + 0.55 * k, 1.0, 0.6 * (0.45 + 0.55 * k))
+
+
+func _step_decoy(c: Dictionary, speed: float, dt: float) -> bool:
+	var t := float(c.get("decoy_timer", 0.0))
+	if t <= 0.0:
+		return false
+	c["decoy_timer"] = maxf(0.0, t - dt)
+	var tx := float(c.get("decoy_x", c["x"]))
+	var dx := tx - float(c["x"])
+	if absf(dx) > 0.45:
+		c["dir"] = 1 if dx > 0.0 else -1
+		c["x"] = clampf(float(c["x"]) + float(c["dir"]) * speed * dt, float(c["min_x"]), float(c["max_x"]))
+	return true
 
 
 func _update_migo(c: Dictionary, dt: float) -> void:
@@ -386,8 +425,10 @@ func _update_migo(c: Dictionary, dt: float) -> void:
 	match String(c["state"]):
 		"PATROL":
 			c["y"] = move_toward(float(c["y"]), hover, 2.0 * dt)
-			if _flare_near(float(c["x"]), FLARE_REACH):
+			if _flare_near(float(c["x"]), FLARE_REACH) or _in_lit_beacon_perimeter(float(c["x"]), 6.0):
 				_retreat(c, 4.5, "REPELLED")
+				return
+			if _step_decoy(c, 2.5, dt) and absf(d) > 2.2:
 				return
 			if absf(d) < float(NOTICE["migo"]) and _can_see_player() and not GameState.in_low_tunnel:
 				# hang over him, a little ahead
@@ -512,7 +553,7 @@ func _update_nightgaunt(c: Dictionary, dt: float) -> void:
 					c["dir"] = -1 if d > 0.0 else 1
 					c["x"] = clampf(float(c["x"]) + float(c["dir"]) * 2.3 * dt, float(c["min_x"]), float(c["max_x"]))
 				if absf(d) < 1.6 and float(c["cd"]) <= 0.0:
-					if _flare_near(GameState.player_x, FLARE_REACH):
+					if _flare_near(GameState.player_x, FLARE_REACH) or _in_lit_beacon_perimeter(GameState.player_x, 7.0):
 						_retreat(c, 5.0, "SHIES FROM THE LIGHT")
 					else:
 						_start_windup(c)
@@ -523,7 +564,7 @@ func _update_nightgaunt(c: Dictionary, dt: float) -> void:
 			c["y"] = move_toward(float(c["y"]), hover - 0.5, 0.9 * dt)
 			c["x"] = move_toward(float(c["x"]), float(c["target_x"]), 3.0 * dt)
 			_track_target(c)
-			if _flare_near(float(c["target_x"]), FLARE_REACH):
+			if _flare_near(float(c["target_x"]), FLARE_REACH) or _in_lit_beacon_perimeter(float(c["target_x"]), 7.0):
 				_retreat(c, 5.0, "SHIES FROM THE LIGHT")
 			elif not _can_see_player():
 				_retreat(c, 2.0)
@@ -571,11 +612,13 @@ func _update_jenkin(c: Dictionary, dt: float) -> void:
 	var lamp_on_it := GameState.lamp_on and GameState.battery > 0.0 and facing_it and absf(d) < 6.5 and GameState.player_y < 1.2
 	match String(c["state"]):
 		"PATROL":
-			if lamp_on_it or _flare_near(float(c["x"]), 4.0):
-				# it cannot bear the light held on it
+			if lamp_on_it or _flare_near(float(c["x"]), 4.0) or _in_lit_beacon_perimeter(float(c["x"]), 7.0):
+				# it cannot bear the light held on it or a lit campus ward
 				c["dir"] = 1 if d >= 0.0 else -1
 				c["x"] = clampf(float(c["x"]) + float(c["dir"]) * 4.2 * dt, float(c["min_x"]), float(c["max_x"]))
 				c["cd"] = maxf(float(c["cd"]), 1.5)
+				return
+			if _step_decoy(c, 3.4, dt) and absf(d) > 2.2:
 				return
 			c["pause"] = float(c["pause"]) - dt
 			if float(c["pause"]) > 0.0:
@@ -585,7 +628,7 @@ func _update_jenkin(c: Dictionary, dt: float) -> void:
 				if float(c["pause"]) < -1.8:
 					c["pause"] = randf_range(0.5, 1.1)
 					AudioEngine.play_sfx_at("jenkin_skitter", d, -14.0)
-			if absf(d) < float(NOTICE["jenkin"]) and float(c["cd"]) <= 0.0 and _can_see_player() and GameState.player_y < 1.0:
+			if absf(d) < float(NOTICE["jenkin"]) and float(c["cd"]) <= 0.0 and _can_see_player() and GameState.player_y < 1.0 and not _in_lit_beacon_perimeter(GameState.player_x, 7.0):
 				c["dir"] = -1 if d > 0.0 else 1
 				_start_windup(c)
 		"WINDUP":
@@ -596,8 +639,8 @@ func _update_jenkin(c: Dictionary, dt: float) -> void:
 			# the mark runs along the floor from the rat toward where it will bite
 			mark.position = Vector3(float(c["x"]) + float(c["dir"]) * 1.6, 0.04, 0.15)
 			mark.scale = Vector3(2.2, 1.0, 0.22)
-			if lamp_on_it:
-				_retreat(c, 2.5, "COWERS FROM THE LAMP")
+			if lamp_on_it or _in_lit_beacon_perimeter(GameState.player_x, 7.0):
+				_retreat(c, 2.5, "COWERS FROM THE LIGHT")
 			elif float(c["timer"]) <= 0.0:
 				c["state"] = "STRIKE"
 				c["timer"] = float(STRIKE["jenkin"])

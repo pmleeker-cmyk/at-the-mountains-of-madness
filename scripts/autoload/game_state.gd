@@ -2344,6 +2344,30 @@ func _floor_spot_is_clear(px: float) -> bool:
 	return true
 
 
+func get_insight_tier() -> int:
+	if chapter == 0:
+		return 0
+	if insight >= 85.0:
+		return 3
+	if insight >= 60.0:
+		return 2
+	if insight >= 30.0:
+		return 1
+	return 0
+
+
+func get_insight_windup_bonus() -> float:
+	return 0.35 if (chapter != 0 and insight >= 30.0) else 0.0
+
+
+func has_insight_secret_sense() -> bool:
+	return chapter != 0 and insight >= 60.0
+
+
+func has_insight_puzzle_clarity() -> bool:
+	return chapter != 0 and insight >= 85.0
+
+
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	var eff_amount: float = amount * (1.45 if is_mutator_active("blood_echo") else 1.0)
 	echo = minf(100.0, echo + eff_amount)

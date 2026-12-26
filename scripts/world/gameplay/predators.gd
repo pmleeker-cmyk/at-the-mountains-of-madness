@@ -164,7 +164,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				if dist_p > 1.3 and GameState.shoggoth_lash_windup <= 0.0:
 					_move_shoggoth_step(signf(GameState.player_x - GameState.shoggoth_x) * chase_spd * dt, dt)
 				if GameState.player_y >= 1.75 and dist_p < 4.5 and GameState.catwalk_linger_timer >= 1.35 and GameState.shoggoth_lash_cd <= 0.0 and GameState.shoggoth_lash_windup <= 0.0 and GameState.shoggoth_lash_active <= 0.0:
-					GameState.shoggoth_lash_windup = 0.85
+					GameState.shoggoth_lash_windup = 0.85 + GameState.get_insight_windup_bonus()
 					GameState.shoggoth_lash_x = GameState.player_x
 					GameState.shoggoth_lash_y = GameState.player_y
 					GameState.shoggoth_lash_cd = 5.6
@@ -173,7 +173,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 					GameState.toast_requested.emit("SHOGGOTH LASHING CATWALK! Dash [SPACE], Drop [S+SPACE], Flash [V], or Sever [X]!", 2.4)
 				elif GameState.shoggoth_lunge_cd <= 0.0 and dist_p < 11.2 and GameState.player_y < 1.85:
 					GameState.shoggoth_lunge_cd = 4.8 if GameState.escape_active else maxf(3.8, 6.6 - float(lit_beacons) * 1.1)
-					GameState.shoggoth_windup = 0.65
+					GameState.shoggoth_windup = 0.65 + GameState.get_insight_windup_bonus()
 					GameState.shoggoth_state = "WINDUP"
 					GameState.shoggoth_flash = 2.5
 					AudioEngine.play_sfx_at("telegraph", GameState.shoggoth_x - GameState.player_x, -5.0)

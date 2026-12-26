@@ -671,6 +671,7 @@ func _run_all() -> void:
 	await _run_regressions(main)
 	_run_campus_calendar_and_correspondence_tests(main)
 	_run_phase2_combat_combo_tests(main)
+	_run_phase3_ecology_and_insight_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2669,5 +2670,80 @@ func _run_phase2_combat_combo_tests(main: MainGame) -> void:
 	_assert(is_equal_approx(GameState.dash_cd, 0.35) and is_equal_approx(GameState.heat, 80.0) and GameState.invuln >= 0.42 and GameState.stealth_evades == 1, "Perfect Dash Evade halves dash cooldown (0.35s), refunds heat cost, extends invuln (0.42s), and increments stealth_evades")
 	main.mythos.creatures.erase(test_migo)
 	test_mark.free()
+
+
+func _run_phase3_ecology_and_insight_tests(main: MainGame) -> void:
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Insight Sixth Sense tiers (0 / 1 / 2 / 3)
+	GameState.insight = 15.0
+	_assert(GameState.get_insight_tier() == 0 and is_zero_approx(GameState.get_insight_windup_bonus()) and not GameState.has_insight_secret_sense() and not GameState.has_insight_puzzle_clarity(), "Insight 15 is Tier 0 with no Sixth Sense perks")
+	GameState.insight = 35.0
+	_assert(GameState.get_insight_tier() == 1 and is_equal_approx(GameState.get_insight_windup_bonus(), 0.35) and not GameState.has_insight_secret_sense(), "Insight 35 unlocks Tier 1 (+0.35s telegraph windup reaction bonus)")
+	GameState.insight = 65.0
+	_assert(GameState.get_insight_tier() == 2 and GameState.has_insight_secret_sense() and not GameState.has_insight_puzzle_clarity(), "Insight 65 unlocks Tier 2 (Subsurface Resonance secret-wall sense)")
+	GameState.insight = 90.0
+	_assert(GameState.get_insight_tier() == 3 and GameState.has_insight_puzzle_clarity(), "Insight 90 unlocks Tier 3 (Arcane Clarity apparatus puzzle hints)")
+
+	# 2. Tier 1 Precognition extends creature windup timer by +0.35s
+	var migo_c: Dictionary = main.mythos.first("migo")
+	_assert(not migo_c.is_empty(), "Chapter I spawns a Mi-Go for ecology testing")
+	if not migo_c.is_empty():
+		GameState.insight = 35.0
+		main.mythos._start_windup(migo_c)
+		var expected_w := float(MythosCreatures.WINDUP["migo"]) + 0.35
+		_assert(is_equal_approx(float(migo_c["timer"]), expected_w), "Insight >= 30 extends Mi-Go telegraph windup by +0.35s")
+
+	# 3. Acoustic Decoy Lure pulls distant Shoggoth & patrolling Mythos creature toward blast
+	if not migo_c.is_empty():
+		migo_c["state"] = "PATROL"
+		migo_c["x"] = float(migo_c["min_x"]) + 6.0
+		var decoy_target := float(migo_c["x"]) - 4.0
+		GameState.player_x = float(migo_c["x"]) + 8.0
+		GameState.shoggoth_x = decoy_target + 14.0
+		GameState.shoggoth_investigate_timer = 0.0
+		main.hazards._detonate_charge(decoy_target, 0.0)
+		var x_before := float(migo_c["x"])
+		main.mythos.update(0.25)
+		_assert(is_equal_approx(GameState.shoggoth_investigate_x, decoy_target) and GameState.shoggoth_investigate_timer >= 7.0 and float(migo_c.get("decoy_timer", 0.0)) > 0.0 and float(migo_c["x"]) < x_before, "Blasting charge detonation lures distant Shoggoth and draws patrolling Mi-Go toward the acoustic decoy")
+
+	# 4. Tier 2 Subsurface Resonance pings when approaching an unlooted secret wall
+	GameState.insight = 65.0
+	main.survival._insight_sense_cd = 0.0
+	if not GameState.secret_walls.is_empty():
+		var sw0: Dictionary = GameState.secret_walls[0]
+		sw0["cracked"] = true
+		sw0["looted"] = false
+		GameState.player_x = float(sw0["x"]) - 3.0
+		main.survival._update_survival_and_ambience(0.05, GameState.get_current_zone(), true, false)
+		_assert(main.survival._insight_sense_cd > 5.0, "Insight >= 60 triggers Subsurface Resonance chime when approaching an unlooted secret wall")
+
+	# 5. Tier 3 Arcane Clarity appends a target clue when opening an apparatus puzzle
+	GameState.insight = 90.0
+	main.modals.puzzle.open_puzzle("zann_pipe", "test_p3_zann", Callable())
+	var status_txt: String = main.modals.puzzle._status_lbl.text
+	main.modals.puzzle.close_puzzle()
+	_assert(status_txt.contains("[INSIGHT 85+]"), "Insight >= 85 appends Arcane Clarity hint to apparatus puzzle status")
+
+	# 6. Lit Campus Ward / Elder Beacon perimeter repels Brown Jenkin in Chapter IV
+	GameState.enter_miskatonic_university()
+	main.rebuild_all()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var jenkin: Dictionary = main.mythos.first("jenkin")
+	if not jenkin.is_empty() and not GameState.beacons.is_empty():
+		var b0: Dictionary = GameState.beacons[0]
+		b0["lit"] = true
+		var bx := float(b0["x"])
+		GameState.player_x = bx + 1.5
+		GameState.lamp_on = false
+		jenkin["x"] = bx + 3.0
+		jenkin["state"] = "WINDUP"
+		jenkin["timer"] = 0.5
+		main.mythos.update(0.05)
+		_assert(main.mythos._in_lit_beacon_perimeter(GameState.player_x, 7.0) and String(jenkin["state"]) == "RETREAT", "Lit Campus Ward / Elder Beacon perimeter repels Brown Jenkin out of WINDUP")
+
 
 

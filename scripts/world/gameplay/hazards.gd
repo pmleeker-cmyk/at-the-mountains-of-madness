@@ -412,6 +412,11 @@ func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 		GameState.shoggoth_flash = 3.5
 		AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.5, "BLAST STUNNED!", Color(1.0, 0.55, 0.40))
+	elif absf(GameState.shoggoth_x - cx) < 28.0:
+		GameState.shoggoth_investigate_x = cx
+		GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 7.5)
+	if game != null and game.mythos != null:
+		game.mythos.on_acoustic_decoy(cx, 18.0, 6.0)
 
 	if absf(GameState.player_x - cx) < 1.65 and absf(GameState.player_y - surf_y) < 1.80:
 		GameState.take_damage(18.0, 6.0, "BLAST!")

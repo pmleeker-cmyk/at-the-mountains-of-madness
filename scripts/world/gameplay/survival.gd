@@ -9,6 +9,7 @@ var _next_piping: float = 5.5
 var _next_drip: float = 2.4
 var _next_groan: float = 7.0
 var _next_crackle: float = 0.8
+var _insight_sense_cd: float = 0.0
 
 
 func _init(main_game: MainGame) -> void:
@@ -21,6 +22,7 @@ func reset() -> void:
 	_next_drip = 2.4
 	_next_groan = 7.0
 	_next_crackle = 0.8
+	_insight_sense_cd = 0.0
 
 
 func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
@@ -73,6 +75,19 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			if not GameState.hidden_full and GameState.callout_cd <= 0.0:
 				GameState.callout_cd = 5.5
 				GameState.field_thought.emit(String(arch_d.get("note", "")), 3.0)
+
+	# Insight >= 60 Sixth Sense: Subsurface Resonance near unlooted secret walls
+	if _insight_sense_cd > 0.0:
+		_insight_sense_cd = maxf(0.0, _insight_sense_cd - dt)
+	if GameState.has_insight_secret_sense() and _insight_sense_cd <= 0.0:
+		for sw in GameState.secret_walls:
+			if bool(sw.get("cracked", false)) and not bool(sw.get("looted", false)):
+				var swx: float = float(sw["x"])
+				if absf(swx - GameState.player_x) < 6.5:
+					_insight_sense_cd = 10.0
+					AudioEngine.play_sfx_at("radio_tune", swx - GameState.player_x, -12.0, 1.25)
+					GameState.float_text_requested.emit(swx, 2.2, "HOLLOW MASONRY (INSIGHT 60+)", Color(0.80, 0.62, 1.0))
+					break
 
 	# Ambient SFX timers
 	if GameState.chapter in [1, 4] and absf(GameState.player_x - GameState.stove_x) < 8.5:
