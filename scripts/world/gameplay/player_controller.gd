@@ -387,7 +387,7 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 
 
 func begin_aim(kind: String) -> bool:
-	if not GameState.started or GameState.ended or GameState.is_menu_paused():
+	if not GameState.started or GameState.ended or GameState.is_menu_paused() or GameState.chapter == 0:
 		return false
 	if kind == "flare" and GameState.flares <= 0 and GameState.thermite_flares <= 0:
 		GameState.toast_requested.emit("No flares left!", 2.2)

@@ -544,6 +544,8 @@ func _spawn_elder_thing(x: float, min_x: float, max_x: float) -> void:
 
 
 func spawn_flare(x: float, dir: int, custom_vx: float = NAN, custom_vy: float = NAN, start_y: float = NAN, is_thermite: bool = false) -> void:
+	if GameState.chapter == 0:
+		return
 	var root := Node3D.new()
 	var stick := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
