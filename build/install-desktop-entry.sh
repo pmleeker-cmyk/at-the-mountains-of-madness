@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs or updates the Linux desktop launcher for At the Mountains of Madness
+# Installs or updates the Linux desktop launcher for Notes from the Northwing
 # directly from an extracted MountainsOfMadness-linux-x86_64.tar.gz directory.
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,7 +24,7 @@ cat > "${DESKTOP_FILE}" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=At the Mountains of Madness
+Name=Notes from the Northwing
 GenericName=Antarctic Cosmic Horror Survival
 Comment=100% Native Godot 4.8 2.5D Survival-Horror Expedition
 Path=${APP_DIR}
@@ -34,7 +34,7 @@ Terminal=false
 Categories=Game;ActionGame;AdventureGame;
 Keywords=Lovecraft;Horror;Antarctica;Godot;
 StartupNotify=true
-StartupWMClass=At the Mountains of Madness
+StartupWMClass=Notes from the Northwing
 EOF
 
 chmod 644 "${DESKTOP_FILE}"
