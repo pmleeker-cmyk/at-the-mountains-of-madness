@@ -1847,6 +1847,20 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.dialog.select_log_choice(0)
 	_assert(GameState.chapter == 4 and GameState.beacons.size() == 3, "Unlatching the Humming Antarctic Crate triggers Chapter IV Arkham Blackout")
 
+	# R21. Launching the game must never overwrite the player's saved expedition
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.enter_subterranean_sea()
+	GameState.save_run("Sea Checkpoint")
+	var boot_main: MainGame = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(boot_main)
+	await get_tree().process_frame
+	var boot_summary := GameState.get_saved_run_summary()
+	_assert(int(boot_summary.get("chapter", -1)) == 2 and String(boot_summary.get("checkpoint", "")) == "Sea Checkpoint" and not GameState.started, "Launching the game keeps the saved Chapter II checkpoint and starts no run behind the title screen")
+	boot_main.queue_free()
+	await get_tree().process_frame
+
 
 
 

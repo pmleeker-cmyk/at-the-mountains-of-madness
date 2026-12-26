@@ -1,0 +1,101 @@
+extends Node
+## Renders real 1280x720 screenshots of the game for visual review.
+##
+## Run with a display (not --headless), for example:
+##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
+##     --path . res://tests/tools/capture.tscn -- <out_dir> [shot ...]
+## With no shot names every shot is taken. Saves go to a sandbox folder.
+
+const SANDBOX_DIR := "user://capture_sandbox"
+
+var _main: MainGame
+var _out_dir := "user://shots"
+
+
+func _ready() -> void:
+	call_deferred("_run")
+
+
+func _settle(frames: int = 50) -> void:
+	for _i in range(frames):
+		await get_tree().process_frame
+
+
+func _snap(shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var path := _out_dir.path_join(shot_name + ".png")
+	img.save_png(path)
+	print("[SHOT] %s" % path)
+
+
+func _campus(room: String, px: float) -> void:
+	_main.start_miskatonic_campus(true)
+	if GameState.has_method("enter_campus_room") and room != "study":
+		GameState.call("enter_campus_room", room)
+	GameState.chapter_transition_timer = 0.0
+	_main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = px
+	GameState.player_dir = 1
+
+
+func _expedition(ch: int, px: float) -> void:
+	GameState.build_expedition("81S-777", "standard")
+	_main.rebuild_all()
+	_main.start_expedition()
+	if ch == 2:
+		GameState.enter_subterranean_sea()
+	elif ch == 3:
+		GameState.enter_violet_rim()
+	elif ch == 4:
+		_main.start_miskatonic_university()
+	GameState.chapter_transition_timer = 0.0
+	_main.modals.chapter_card.hide_chapter_card()
+	if px >= 0.0:
+		GameState.player_x = px
+	GameState.shoggoth_stun = 99.0
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		_out_dir = args[0]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
+	var wanted: Array = args.slice(1)
+
+	GameState.set_storage_dir(SANDBOX_DIR)
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(_main)
+	await _settle(20)
+
+	# name, kind, room or chapter, player x
+	var shots := [
+		["title", "title", "", 0.0],
+		["study_left", "campus", "study", 5.0],
+		["study_mid", "campus", "study", 12.4],
+		["study_right", "campus", "study", 19.5],
+		["library_left", "campus", "library", 5.0],
+		["library_mid", "campus", "library", 12.4],
+		["library_right", "campus", "library", 19.5],
+		["lounge_left", "campus", "lounge", 5.0],
+		["lounge_mid", "campus", "lounge", 12.4],
+		["lounge_right", "campus", "lounge", 19.5],
+		["ch1_camp", "exp", 1, 8.0],
+		["ch1_glacier", "exp", 1, 40.0],
+		["ch1_ruins", "exp", 1, 78.0],
+		["ch2_sea", "exp", 2, 24.0],
+		["ch3_rim", "exp", 3, 22.0],
+		["ch4_blackout", "exp", 4, 22.0],
+	]
+	for s in shots:
+		var sname := String(s[0])
+		if not wanted.is_empty() and not wanted.has(sname):
+			continue
+		match String(s[1]):
+			"campus":
+				_campus(String(s[2]), float(s[3]))
+			"exp":
+				_expedition(int(s[2]), float(s[3]))
+		await _settle(70)
+		await _snap(sname)
+	get_tree().quit(0)
