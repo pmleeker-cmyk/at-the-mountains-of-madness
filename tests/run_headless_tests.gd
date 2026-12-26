@@ -3281,6 +3281,34 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	GameState.muted = prev_muted
 	_assert(hb_cue == "heartbeat_pulse" and surf_cue == "surf_swell" and whip_far == "whippoorwill" and whip_near == "" and bell_cue == "stregoicavar_bell", "Dynamic expedition ambience fires heartbeat, Innsmouth surf, Dunwich whippoorwill silence, and Stregoicavar bell")
 
+	# 9. Item 4: Chapter-Specific Enemy Tells & Counter-Play
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.flashbulbs = 2
+	GameState.camera_cd = 0.0
+	GameState.player_x = 20.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = 25.0
+	GameState.shoggoth_stun = 0.0
+	main.tools.trigger_camera_flash()
+	_assert(GameState.shoggoth_stun >= 7.0, "Innsmouth [Ch. V]: Magnesium flash blinds photophobic Deep Ones with +4.0s bonus recoil stun (got %.1fs)" % GameState.shoggoth_stun)
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.dunwich.entity_x = 18.0
+	main.dunwich._footstep_timer = 0.05
+	var dw_step := main.dunwich.step(0.1, 10.0)
+	_assert(bool(dw_step.get("footstep_ripple", false)), "Dunwich [Ch. VI]: Unseen Horror emits visible footstep mud/dust ripple tells when stalking within 18m")
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.beacons[0]["lit"] = true
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_x = float(GameState.beacons[0]["x"]) + 2.0
+	main._process(0.1)
+	_assert(GameState.shoggoth_stun >= 2.0, "Stregoicavar [Ch. VIII]: Lit Watch-Fire Beacon repels approaching mountain threats")
+
 
 
 
