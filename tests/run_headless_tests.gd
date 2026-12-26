@@ -3255,6 +3255,17 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.player.update_movement(0.25, false, false)
 	_assert(absf(GameState.player_z) < 0.1, "Elevated catwalks automatically recenter Dyer to Z=0.0 for crisp platforming")
 
+	# 7. Item 2: Visual Red-String Investigation Corkboard inside Journal Caseboard
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.campus_clues["innsmouth_lead"] = true
+	GameState.campus_clues["dunwich_lead"] = true
+	main.modals.journal.toggle_journal(true)
+	var cmap: Dictionary = main.modals.journal.get_caseboard_map_summary()
+	main.modals.journal.toggle_journal(false)
+	_assert(int(cmap.get("node_count", 0)) == 6 and int(cmap.get("string_count", 0)) >= 3, "Visual Red-String Investigation Corkboard renders 6 expedition pins with dynamic red-string links (got %s)" % str(cmap))
+
 
 
 

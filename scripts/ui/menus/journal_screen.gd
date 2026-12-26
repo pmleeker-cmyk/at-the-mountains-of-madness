@@ -448,6 +448,16 @@ func get_caseboard_text() -> String:
 	return "\n".join(parts)
 
 
+const CaseboardMapCanvasScript := preload("res://scripts/ui/menus/caseboard_map_canvas.gd")
+
+
+func get_caseboard_map_summary() -> Dictionary:
+	for c in _case_vbox.get_children():
+		if c.has_method("get_map_summary"):
+			return c.call("get_map_summary")
+	return {}
+
+
 func _refresh_caseboard() -> void:
 	for c in _case_vbox.get_children():
 		_case_vbox.remove_child(c)
@@ -462,6 +472,9 @@ func _refresh_caseboard() -> void:
 	head.add_theme_font_size_override("font_size", 13)
 	head.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	_case_vbox.add_child(head)
+	var map_canvas: Control = CaseboardMapCanvasScript.new()
+	map_canvas.call("refresh_from_state")
+	_case_vbox.add_child(map_canvas)
 	if GameState.chapter == 0:
 		var next := GameState.next_campus_lead()
 		var nl := Label.new()
