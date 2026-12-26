@@ -25,7 +25,7 @@ func _init(modals_ui: ModalsUI) -> void:
 func _build_title() -> void:
 	_title_overlay = ColorRect.new()
 	_title_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title_overlay.color = Color(0.02, 0.025, 0.03, 0.64)
+	_title_overlay.color = Color(0.045, 0.030, 0.020, 0.56)
 	ui.add_child(_title_overlay)
 
 	var center := CenterContainer.new()
@@ -52,11 +52,11 @@ func _build_title() -> void:
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "You are a young Professor of History at Miskatonic University. Walk the rain-lashed campus, follow urgent dispatches from Antarctica and Special Collections, and return with your mind intact."
+	sub.text = "You are a young Professor of History at Miskatonic University. Begin in your study at History Hall, follow urgent dispatches from Antarctica and Special Collections, and return with your mind intact."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_font_size_override("font_size", 12)
-	sub.add_theme_color_override("font_color", Color(0.88, 0.85, 0.78, 0.92))
+	sub.add_theme_color_override("font_color", Color(0.90, 0.86, 0.78, 0.94))
 	vbox.add_child(sub)
 
 	# Difficulty and mutators are tucked away until asked for; randomness runs quietly under the hood
@@ -86,20 +86,18 @@ func _build_title() -> void:
 	MenuStyle.style_button(_btn_std)
 	_btn_std.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		GameState.build_expedition(GameState.seed_code, "standard")
-		if ui._main_game():
-			ui._main_game().rebuild_all()
+		GameState.difficulty = "standard"
+		sync_title_controls()
 	)
 	diff_row.add_child(_btn_std)
 
 	_btn_hard = Button.new()
-	_btn_hard.text = "POLAR GALE (HARD)"
+	_btn_hard.text = "HARD"
 	MenuStyle.style_button(_btn_hard, true)
 	_btn_hard.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		GameState.build_expedition(GameState.seed_code, "hard")
-		if ui._main_game():
-			ui._main_game().rebuild_all()
+		GameState.difficulty = "hard"
+		sync_title_controls()
 	)
 	diff_row.add_child(_btn_hard)
 
@@ -126,9 +124,7 @@ func _build_title() -> void:
 		mb.pressed.connect(func():
 			AudioEngine.play_sfx("brass")
 			GameState.toggle_mutator(captured_key)
-			GameState.build_expedition(GameState.seed_code, GameState.difficulty)
-			if ui._main_game():
-				ui._main_game().rebuild_all()
+			sync_title_controls()
 		)
 		mut_row.add_child(mb)
 		_mutator_btns[m_key] = mb
@@ -162,11 +158,11 @@ func _build_title() -> void:
 	_btn_resume = Button.new()
 	_btn_resume.text = "  RESUME JOURNEY  "
 	_btn_resume.add_theme_font_size_override("font_size", 15)
-	_btn_resume.add_theme_stylebox_override("normal", MenuStyle.btn_style(Color(0.08, 0.14, 0.16, 0.96), MenuStyle.COL_CYAN))
-	_btn_resume.add_theme_stylebox_override("hover", MenuStyle.btn_style(MenuStyle.COL_CYAN, MenuStyle.COL_SNOW))
-	_btn_resume.add_theme_stylebox_override("pressed", MenuStyle.btn_style(MenuStyle.COL_CYAN.darkened(0.25), MenuStyle.COL_SNOW))
-	_btn_resume.add_theme_color_override("font_color", MenuStyle.COL_CYAN)
-	_btn_resume.add_theme_color_override("font_hover_color", Color(0.05, 0.06, 0.07))
+	_btn_resume.add_theme_stylebox_override("normal", MenuStyle.btn_style(Color(0.14, 0.095, 0.06, 0.96), MenuStyle.COL_BRASS_HI))
+	_btn_resume.add_theme_stylebox_override("hover", MenuStyle.btn_style(MenuStyle.COL_BRASS_HI, MenuStyle.COL_SNOW))
+	_btn_resume.add_theme_stylebox_override("pressed", MenuStyle.btn_style(MenuStyle.COL_BRASS, MenuStyle.COL_SNOW))
+	_btn_resume.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	_btn_resume.add_theme_color_override("font_hover_color", Color(0.06, 0.04, 0.03))
 	_btn_resume.add_theme_stylebox_override("focus", MenuStyle.focus_style())
 	_btn_resume.visible = false
 	_btn_resume.pressed.connect(func():
