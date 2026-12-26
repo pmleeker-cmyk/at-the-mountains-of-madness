@@ -674,6 +674,7 @@ func _run_all() -> void:
 	_run_phase3_ecology_and_insight_tests(main)
 	_run_phase4_innsmouth_tests(main)
 	_run_phase4b_weird_tales_tests(main)
+	_run_campus_3d_floor_movement_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2838,6 +2839,46 @@ func _run_phase4b_weird_tales_tests(main: MainGame) -> void:
 	# 4. Departing Miskatonic applies individual story boons + Triumvirate completion bonus
 	main.launch_antarctic_expedition()
 	_assert(GameState.chapter == 1 and GameState.thermite_flares >= 2 and GameState.flasks >= 2 and GameState.charges >= 2 and GameState.insight >= 24.0, "Departing Miskatonic applies Lovecraft, Smith & Howard boons plus Triumvirate bonus")
+
+
+func _run_campus_3d_floor_movement_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 12.0
+	GameState.player_z = 0.0
+	GameState.player_vx = 0.0
+	GameState.player_vz = 0.0
+	main.actors.sync_visuals(0.05, false)
+	var cam_z0 := main.actors.camera.position.z
+
+	# 1. Moving deeper in Z updates dyer_root.position.z, clamps at CAMPUS_Z_MIN, glides camera closer, and keeps 0 roll
+	GameState.player_vz = -3.6
+	for _i in range(18):
+		GameState.player_vz = -3.6
+		GameState.player_z = clampf(GameState.player_z + GameState.player_vz * 0.05, GameState.CAMPUS_Z_MIN, GameState.CAMPUS_Z_MAX)
+		main.actors.sync_visuals(0.05, true)
+	_assert(is_equal_approx(GameState.player_z, GameState.CAMPUS_Z_MIN) and main.actors.dyer_root.position.z < -0.8 and main.actors.camera.position.z < cam_z0 - 0.15 and is_zero_approx(main.actors.camera.rotation_degrees.z), "Chapter 0 3D depth movement clamps at CAMPUS_Z_MIN, moves the Professor in Z, glides camera closer, and keeps zero tilt")
+
+	# 2. Stepping off the wool runner rug in Z switches footstep surface from rug to oak wood
+	GameState.player_z = 0.0
+	var surf_rug := main.player.detect_surface_material(true, false)
+	GameState.player_z = 1.5
+	var surf_off := main.player.detect_surface_material(true, false)
+	_assert(surf_rug == "rug" and surf_off == "wood", "Stepping off the Study wool runner in Z transitions footsteps from rug to oak wood")
+
+	# 3. Walking through a campus door resets player_z to 0.0
+	GameState.enter_campus_room("library", "study")
+	_assert(is_zero_approx(GameState.player_z) and is_zero_approx(GameState.player_vz), "Entering another campus room resets player_z to the center lane")
+
+	# 4. Expedition chapters lock player_z to 0.0 so 2.5D side-scrolling is unaffected
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_z = 1.2
+	main.player.update_movement(0.05, false, false)
+	_assert(is_zero_approx(GameState.player_z) and is_zero_approx(GameState.player_vz), "Expedition chapters lock player_z and player_vz to 0.0")
+
 
 
 
