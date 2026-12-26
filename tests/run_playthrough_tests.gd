@@ -24,6 +24,7 @@ var _pin_heat := true
 var _pin_sanity := true
 var _gate_choice := 0 # 0 = seal & flee, 1 = unseal & descend
 var _beacon_choice := 0 # 0 = stand watch, 1 = ascend to Chapter III
+var _climax_choice := 0 # 0 = standard triumph, 1 = alternate ending
 var _done: Dictionary = {}
 var _puzzles_met: Dictionary = {} # apparatus puzzles the bot came across, over all runs
 var _puzzles_solved: Dictionary = {}
@@ -140,8 +141,10 @@ func _handle_screens() -> bool:
 			pick = _beacon_choice
 		elif title == "FIVE-POINTED GATE":
 			pick = _gate_choice
-		elif title.contains("SPECIMEN"):
+		elif title.contains("SPECIMEN") or title.contains("OLD ZADOK ALLEN"):
 			pick = 0
+		elif title.contains("DEVIL'S REEF SEA-WALL") or title.contains("SENTINEL HILL ALTAR") or title.contains("MOUNT VOORMITHADRETH") or title.contains("THE BLACK STONE OF STREGOICAVAR"):
+			pick = _climax_choice
 		_tap_number(pick)
 		return true
 	return false
@@ -409,6 +412,76 @@ func _run_all() -> void:
 	_walk_to(GameState.world_len - 2.0, "Miskatonic: Physics Wing to Arkham Catacombs")
 	_assert(_last_ending == "miskatonic_guardian", "Miskatonic University [81S-777]: reaches the GUARDIANS OF MISKATONIC ending (got '%s', %s)" % [_last_ending, _where()])
 
+	# 7. Innsmouth (Chapter V): walk Gilman House -> Marsh Wharf (Zadok Allen) -> save/resume -> Devil's Reef escape
+	await _new_run("81S-777", true, true)
+	_climax_choice = 0
+	main.launch_innsmouth_expedition()
+	_wait_until(func(): return GameState.chapter == 5 and GameState.chapter_transition_timer <= 0.0, 300, "Innsmouth: enter chapter 5")
+	_assert(GameState.chapter == 5 and GameState.zones.size() == 4 and not GameState.ended, "Innsmouth [Ch. V]: launches 4-zone coastal run (%s)" % _where())
+	var zadok_x := _find_hotspot_x("innsmouth_zadok")
+	_walk_to(zadok_x + 1.0, "Innsmouth: Gilman House to Marsh Wharf")
+	main.save_and_return_to_title()
+	var ch5_res := main.resume_saved_expedition()
+	_assert(ch5_res and GameState.chapter == 5, "Innsmouth [Ch. V]: save & quit on Marsh Wharf resumes cleanly in Chapter V")
+	_walk_to(GameState.world_len - 2.0, "Innsmouth: Marsh Wharf to Devil's Reef Sea-Wall")
+	_assert(_last_ending == "innsmouth_escape", "Innsmouth [Ch. V]: reaches ESCAPE FROM DEVIL'S REEF ending (got '%s', %s)" % [_last_ending, _where()])
+
+	# 8. Dunwich (Chapter VI): walk Whateley Farmhouse -> Cold Spring Glen -> save/resume -> Ibn-Ghazi dust & 3-verse Sentinel Hill banishing
+	await _new_run("81S-777", true, true)
+	_climax_choice = 0
+	main.launch_dunwich_expedition()
+	_wait_until(func(): return GameState.chapter == 6 and GameState.chapter_transition_timer <= 0.0, 300, "Dunwich: enter chapter 6")
+	_assert(GameState.chapter == 6 and GameState.zones.size() == 4 and not GameState.ended, "Dunwich [Ch. VI]: launches 4-zone valley run (%s)" % _where())
+	var dust_x := _find_hotspot_x("dunwich_dust")
+	_walk_to(dust_x - 3.0, "Dunwich: Whateley Farmhouse to Cold Spring Glen")
+	main.save_and_return_to_title()
+	var ch6_res := main.resume_saved_expedition()
+	_assert(ch6_res and GameState.chapter == 6, "Dunwich [Ch. VI]: save & quit in Cold Spring Glen resumes cleanly in Chapter VI")
+	_walk_to(dust_x, "Dunwich: approach Ibn-Ghazi dusting point")
+	for _d in range(6):
+		if main.dunwich.is_entity_visible() or GameState.ended:
+			break
+		_tap("interact")
+		_step()
+		_handle_screens()
+	_assert(main.dunwich.is_entity_visible(), "Dunwich [Ch. VI]: scattering Powder of Ibn-Ghazi exposes the invisible Dunwich Horror")
+	var altar_x := _find_hotspot_x("dunwich_altar")
+	_walk_to(altar_x, "Dunwich: ascend to Sentinel Hill Altar")
+	for _v in range(6):
+		if GameState.ended:
+			break
+		if not _handle_screens():
+			_tap("interact")
+			_step()
+	_assert(_last_ending == "dunwich_banished", "Dunwich [Ch. VI]: reaches BANISHED FROM SENTINEL HILL ending (got '%s', %s)" % [_last_ending, _where()])
+
+	# 9. Hyperborea / Commoriom (Chapter VII — Clark Ashton Smith): walk Glacial Threshold -> save/resume -> Eibon's Threshold
+	await _new_run("81S-777", true, true)
+	_climax_choice = 0
+	main.launch_hyperborea_expedition()
+	_wait_until(func(): return GameState.chapter == 7 and GameState.chapter_transition_timer <= 0.0, 300, "Hyperborea: enter chapter 7")
+	_assert(GameState.chapter == 7 and GameState.zones.size() == 3 and not GameState.ended, "Hyperborea [Ch. VII]: launches 3-zone Commoriom run (%s)" % _where())
+	_walk_to(GameState.world_len * 0.5, "Hyperborea: Glacial Threshold to White Sybil's Spur")
+	main.save_and_return_to_title()
+	var ch7_res := main.resume_saved_expedition()
+	_assert(ch7_res and GameState.chapter == 7, "Hyperborea [Ch. VII]: save & quit mid-expedition resumes cleanly in Chapter VII")
+	_walk_to(GameState.world_len - 2.0, "Hyperborea: White Sybil's Spur to Eibon's Threshold")
+	_assert(_last_ending == "hyperborea_threshold", "Hyperborea [Ch. VII]: reaches THRESHOLD OF COMMORIOM ending (got '%s', %s)" % [_last_ending, _where()])
+
+	# 10. Stregoicavar (Chapter VIII — Robert E. Howard): walk Valley Road -> Watch-Fire Ridge -> save/resume -> Black Stone
+	await _new_run("81S-777", true, true)
+	_climax_choice = 0
+	main.launch_stregoicavar_expedition()
+	_wait_until(func(): return GameState.chapter == 8 and GameState.chapter_transition_timer <= 0.0, 300, "Stregoicavar: enter chapter 8")
+	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and not GameState.ended, "Stregoicavar [Ch. VIII]: launches 3-zone Hungarian mountain run (%s)" % _where())
+	_walk_to(float(GameState.beacons[0]["x"]), "Stregoicavar: Valley Road to Watch-Fire Ridge")
+	_wait_until(func(): return bool(GameState.beacons[0]["lit"]), 60, "Stregoicavar: light Watch-Fire Beacon")
+	main.save_and_return_to_title()
+	var ch8_res := main.resume_saved_expedition()
+	_assert(ch8_res and GameState.chapter == 8 and bool(GameState.beacons[0]["lit"]), "Stregoicavar [Ch. VIII]: save & quit after lighting Watch-Fire resumes cleanly in Chapter VIII")
+	_walk_to(GameState.world_len - 2.0, "Stregoicavar: Watch-Fire Ridge to The Black Stone")
+	_assert(_last_ending == "black_stone_shattered", "Stregoicavar [Ch. VIII]: reaches SHATTERER OF THE BLACK STONE ending (got '%s', %s)" % [_last_ending, _where()])
+
 	_release_all()
 	for kind in GameState.PUZZLE_KINDS:
 		_assert(_puzzles_solved.has(kind), "Apparatus puzzle '%s' was found on the way and solved with the keyboard" % kind)
@@ -417,3 +490,11 @@ func _run_all() -> void:
 	main.queue_free()
 	await get_tree().process_frame
 	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _find_hotspot_x(kind: String) -> float:
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == kind:
+			return float(h.get("x", 10.0))
+	return GameState.world_len * 0.5
+
