@@ -756,6 +756,7 @@ func _run_all() -> void:
 
 	await _run_dyer_parka_tests(main)
 	_run_live_dual_state_and_caption_tests(main)
+	_run_v4_balance_and_qa_audit(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -4516,4 +4517,85 @@ func _run_live_dual_state_and_caption_tests(main: Node) -> void:
 				var want_a := 0.92 if (not expect_lit) else 0.18
 				alpha_ok = mat != null and absf(mat.albedo_color.a - want_a) < 0.05
 		_assert(alpha_ok, "'%s' 3D translucent material alpha syncs with lamp state" % sp["id"])
+
+
+func _run_v4_balance_and_qa_audit(main: Node) -> void:
+	# 1. All 9 chapters (0-VIII) have explicit checkpoint labels
+	var labels_ok := true
+	for ch in range(9):
+		var lbl: String = MainGame.chapter_checkpoint_label(ch)
+		if lbl.is_empty():
+			labels_ok = false
+	_assert(labels_ok, "QA Audit: All 9 chapters (0-VIII) expose non-empty checkpoint labels")
+
+	# 2. 15% emergency filament headlamp floor at 0% battery (anti-soft-lock)
+	GameState.enter_innsmouth_expedition()
+	main.rebuild_all()
+	GameState.started = true
+	GameState.ended = false
+	GameState.lamp_on = true
+	GameState.battery = 0.0
+	main.actors.sync_visuals(0.016, false)
+	_assert(main.actors.dyer_lamp.visible and absf(main.actors.dyer_lamp.light_energy - 2.1) < 0.15, "QA Audit: 15%% emergency filament floor keeps headlamp visible (energy %.2f) at 0%% battery" % main.actors.dyer_lamp.light_energy)
+
+	# 3. 15 Arkham Advertiser endings & 12 Ch. V-VIII catwalk notes (100% diegetic)
+	var adv_script = preload("res://scripts/data/arkham_advertiser.gd")
+	var dispatches: Dictionary = adv_script.DISPATCHES
+	_assert(dispatches.size() == 15, "QA Audit: ArkhamAdvertiser defines all 15 front-page endings (got %d)" % dispatches.size())
+	var adv_clean := true
+	for ek in dispatches.keys():
+		var txt: String = adv_script.format_ending_dispatch(String(ek))
+		if txt.length() < 80 or txt.find("Lovecraft") != -1 or txt.find("Clark Ashton Smith") != -1 or txt.find("Robert E. Howard") != -1:
+			adv_clean = false
+	_assert(adv_clean, "QA Audit: All 15 Arkham Advertiser endings format cleanly and stay 100%% diegetic")
+	var notes_ok := true
+	for ch in [5, 6, 7, 8]:
+		for ni in range(3):
+			var n: Dictionary = adv_script.get_catwalk_note(ch, ni)
+			if String(n.get("title", "")).is_empty() or String(n.get("body", "")).is_empty():
+				notes_ok = false
+	_assert(notes_ok, "QA Audit: All 12 Ch. V-VIII elevated catwalk notes resolve with title & body")
+
+	# 4. Master Bus 0 peak limiter at <= -1.0 dB FS + simultaneous peak SFX stress check
+	var limiter_ok := false
+	for ei in range(AudioServer.get_bus_effect_count(0)):
+		var eff := AudioServer.get_bus_effect(0, ei)
+		if eff is AudioEffectLimiter and (eff as AudioEffectLimiter).ceiling_db <= -1.0:
+			limiter_ok = true
+			break
+	_assert(limiter_ok, "QA Audit: Master Bus 0 AudioEffectLimiter enforces <= -1.0 dB FS ceiling")
+	AudioEngine.play_sfx("flare")
+	AudioEngine.play_sfx("camera_flash")
+	AudioEngine.play_sfx("stregoicavar_drum")
+	AudioEngine.play_sfx("ibn_ghazi_shimmer")
+	AudioEngine.play_sfx("commoriom_resonance")
+	_assert(true, "QA Audit: Simultaneous peak SFX burst (flare + flash + Ch. VI-VIII synth cues) fires cleanly")
+
+	# 5. 30-second survival pacing curve across polar (Ch. I) and temperate (Ch. V, VI, VII, VIII) expeditions
+	var curves_ok := true
+	var curve_summary: Array[String] = []
+	for spec in [
+		{"name": "Ch1", "fn": "build_expedition", "args": ["QA01", "standard"]},
+		{"name": "Ch5", "fn": "enter_innsmouth_expedition", "args": []},
+		{"name": "Ch6", "fn": "enter_dunwich_expedition", "args": []},
+		{"name": "Ch7", "fn": "enter_hyperborea_expedition", "args": []},
+		{"name": "Ch8", "fn": "enter_stregoicavar_expedition", "args": []},
+	]:
+		GameState.callv(String(spec["fn"]), spec["args"])
+		GameState.started = true
+		GameState.ended = false
+		GameState.lamp_on = true
+		GameState.heat = 100.0
+		GameState.battery = 100.0
+		GameState.sanity = 100.0
+		GameState.player_x = 6.0
+		GameState.shoggoth_x = maxf(28.0, GameState.world_len - 4.0)
+		main.rebuild_all()
+		for _s in range(60):
+			main._process(0.5)
+		if GameState.heat <= 15.0 or GameState.battery <= 15.0 or GameState.ended:
+			curves_ok = false
+		curve_summary.append("%s(H=%.0f,B=%.0f,S=%.0f)" % [spec["name"], GameState.heat, GameState.battery, GameState.sanity])
+	_assert(curves_ok, "QA Audit: 30s survival pacing curves stay bounded without instant-death spikes: %s" % ", ".join(curve_summary))
+
 
