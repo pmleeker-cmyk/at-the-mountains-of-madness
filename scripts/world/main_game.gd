@@ -618,12 +618,29 @@ func _process(delta: float) -> void:
 		var d_res := dunwich.step(dt, GameState.player_x)
 		if float(d_res["tremor"]) > 0.65 and not bool(d_res["banished"]):
 			GameState.shake = maxf(GameState.shake, float(d_res["tremor"]) * 0.18)
+		if bool(d_res.get("footstep_ripple", false)):
+			actors.spawn_debris(dunwich.entity_x, 0.2, Color(0.55, 0.48, 0.36), 7)
+			AudioEngine.play_sfx_at("impact_thwack", dunwich.entity_x - GameState.player_x, -10.0, 0.65)
 		var vis_s := "REVEALED (%.1fs)" % dunwich.entity_visible_timer if dunwich.is_entity_visible() else "UNSEEN"
 		GameState.dunwich_hud_status = "IBN-GHAZI: %s · ALTAR %d/3" % [vis_s, dunwich.incantation_stage]
+	elif GameState.chapter == 7:
+		# Chapter VII (Hyperborea) Counter-Play: burning flares project a Saturnian thermal ward against glacial cold
+		for fl in actors.flares:
+			if absf(float(fl["x"]) - GameState.player_x) < 4.5:
+				GameState.heat = minf(100.0, GameState.heat + 5.5 * dt)
+				break
 	elif GameState.chapter == 8:
 		var fire_lit := GameState.beacons.size() > 0 and bool(GameState.beacons[0].get("lit", false))
 		var rate := 0.5 if fire_lit else 1.0
 		GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - dt * rate)
+		# Chapter VIII (Stregoicavar) Counter-Play: lit Watch-Fire Beacon repels approaching mountain threats
+		if fire_lit and GameState.shoggoth_stun <= 0.0:
+			var bx := float(GameState.beacons[0].get("x", 22.0))
+			if absf(GameState.shoggoth_x - bx) < 8.5:
+				var rep_dir := 1.0 if GameState.shoggoth_x >= bx else -1.0
+				GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 2.4)
+				GameState.shoggoth_x = clampf(GameState.shoggoth_x + rep_dir * 3.2, 2.5, GameState.world_len - 2.5)
+				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.6, "WATCH-FIRE REPULSION!", Color(1.0, 0.72, 0.34))
 	if GameState.chapter != 0:
 		var dw_dist := absf(dunwich.entity_x - GameState.player_x) if GameState.chapter == 6 else 99.0
 		AudioEngine.tick_expedition_ambience(dt, GameState.chapter, GameState.sanity, innsmouth.tide_level if GameState.chapter == 5 else 0.0, dw_dist, GameState.stregoicavar_midnight_timer)

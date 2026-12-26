@@ -51,16 +51,27 @@ func advance_incantation(player_x: float, altar_x: float, insight: float = 0.0) 
 	return {"ok": true, "stage": incantation_stage, "banished": banished}
 
 
+var _footstep_timer: float = 0.0
+
+
 func step(dt: float, player_x: float) -> Dictionary:
 	var step_dt := maxf(0.0, dt)
 	if banished:
-		return {"tremor": 0.0, "visible": false, "banished": true}
+		return {"tremor": 0.0, "visible": false, "banished": true, "footstep_ripple": false}
 	if entity_visible_timer > 0.0:
 		entity_visible_timer = maxf(0.0, entity_visible_timer - step_dt)
 	# Invisible horror stalks slowly toward the player along the hillside
 	var spd := 0.85 if entity_visible_timer > 0.0 else 1.45
+	var moved := false
 	if absf(entity_x - player_x) > 3.2:
 		entity_x = move_toward(entity_x, player_x, spd * step_dt)
+		moved = true
 	var dist := absf(entity_x - player_x)
+	var ripple := false
+	if moved and dist <= 18.0:
+		_footstep_timer -= step_dt
+		if _footstep_timer <= 0.0:
+			_footstep_timer = 0.95
+			ripple = true
 	var tremor := clampf(1.0 - dist / 14.0, 0.0, 1.0)
-	return {"tremor": tremor, "visible": is_entity_visible(), "banished": false}
+	return {"tremor": tremor, "visible": is_entity_visible(), "banished": false, "footstep_ripple": ripple}
