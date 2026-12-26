@@ -275,7 +275,7 @@ def build_steeple(k):
 
 def build_black_stone(k):
     """The octagonal Black Stone of Stregoicavar: a tapering eight-sided monolith. Stands on y=0."""
-    stone = sk.flat_material("BlackStone", (0.085, 0.095, 0.115))
+    stone = sk.flat_material("BlackStone", (0.20, 0.23, 0.27))
     band = sk.flat_material("BlackStoneBand", (0.045, 0.05, 0.06))
     k.cyl(3.5, 3.3, 1.2, (0.0, 0.6, 0.0), stone, segs=8, rot=(0, 22.5, 0), smooth=None, name="StonePlinth")
     k.cyl(2.75, 2.0, 22.0, (0.0, 12.2, 0.0), stone, segs=8, rot=(0, 22.5, 0), smooth=None, name="StoneShaft")
@@ -361,9 +361,9 @@ def build_scene_1():
     basalt = sk.flat_material("RidgeBasalt", (0.30, 0.36, 0.40))
     black = sk.flat_material("CliffInk", sk.INK, emit=True)
     isle = sk.flat_material("IsleRock", (0.16, 0.19, 0.22))
-    sea = sk.flat_material("SeaInk", (0.07, 0.13, 0.16), emit=True)
+    sea = sk.flat_material("SeaInk", (0.045, 0.085, 0.105), emit=True)
     foam = sk.flat_material("SeaFoam", (0.42, 0.58, 0.60), emit=True)
-    foam_dim = sk.flat_material("SeaFoamDim", (0.14, 0.25, 0.29), emit=True)
+    foam_dim = sk.flat_material("SeaFoamDim", (0.10, 0.19, 0.23), emit=True)
 
     # --- the ridge under his boots ------------------------------------------------------
     ridge = [
@@ -456,13 +456,14 @@ def build_scene_1():
         sk.load_glb(MODELS, "prop_dunwich_monolith", loc=(sx + dx, sy + dy, sz - 2.6), rot_z=rz, scale=s, fog=0.10)
 
     # --- the mountains (the game's own range from Lake's Camp), far off in the murk ------------
-    mount, mn = sk.load_glb(MODELS, "env_camp", loc=(140.0, 330.0, sea_z - 6.0), rot_z=0.0, scale=7.0, fog=0.80)
+    mount, mn = sk.load_glb(MODELS, "env_camp", loc=(140.0, 330.0, sea_z - 6.0), rot_z=0.0, scale=5.0, fog=0.80)
     peaks = [
-        peak("PeakA", (-36.0, 210.0, sea_z), 46.0, 58.0, 2, [isle, snow]),
-        peak("PeakB", (150.0, 230.0, sea_z), 52.0, 66.0, 5, [isle, snow]),
-        peak("PeakC", (8.0, 250.0, sea_z), 40.0, 44.0, 7, [isle, snow]),
-        peak("PeakD", (230.0, 260.0, sea_z), 60.0, 50.0, 11, [isle, snow]),
-        peak("PeakE", (-110.0, 240.0, sea_z), 60.0, 74.0, 13, [isle, snow]),
+        peak("PeakA", (-36.0, 210.0, sea_z), 46.0, 40.0, 2, [isle, snow]),
+        peak("PeakB", (150.0, 230.0, sea_z), 52.0, 48.0, 5, [isle, snow]),
+        peak("PeakC", (8.0, 250.0, sea_z), 40.0, 30.0, 7, [isle, snow]),
+        peak("PeakD", (230.0, 260.0, sea_z), 60.0, 38.0, 11, [isle, snow]),
+        peak("PeakE", (-110.0, 240.0, sea_z), 60.0, 52.0, 13, [isle, snow]),
+        peak("PeakF", (75.0, 215.0, sea_z), 34.0, 26.0, 17, [isle, snow]),
     ]
     for o in peaks:
         o["nw_fog"] = 0.68
@@ -471,17 +472,17 @@ def build_scene_1():
     # --- light: one cold moon, the lantern, the watch-fire ------------------------------------
     sk.add_light("SUN", "key", (14.0, -9.0, 13.0), 3.2, target=(0, 0, 1.0), name="Moon")
     if lantern_at is not None:
-        sk.add_light("POINT", "warm", lantern_at + Vector((0.0, -0.12, 0.05)), 10.0, name="LanternLight", shadow=True)
+        sk.add_light("POINT", "warm", lantern_at + Vector((0.0, -0.12, 0.05)), 7.0, name="LanternLight", shadow=True)
     fire = Vector((sx - 7.0, sy - 6.0, sz + 5.0))
     sk.add_light("POINT", "accent", fire + Vector((0.5, -1.5, 0.5)), 1500.0, name="WatchFire", shadow=False)
 
     set_world_sky(lambda nt: banded_sky(nt, [
         (0.00, (0.30, 0.44, 0.46)),
-        (0.05, (0.22, 0.35, 0.38)),
-        (0.11, (0.15, 0.26, 0.30)),
-        (0.17, (0.09, 0.17, 0.21)),
-        (0.23, (0.05, 0.10, 0.13)),
-    ], noise_scale=(3.0, 3.0, 22.0), noise_amp=0.16, tilt=0.10))
+        (0.055, (0.20, 0.33, 0.37)),
+        (0.10, (0.12, 0.22, 0.27)),
+        (0.145, (0.06, 0.115, 0.15)),
+        (0.19, sk.INK),
+    ], noise_scale=(3.0, 3.0, 24.0), noise_amp=0.13, tilt=0.10))
 
     sk.toonify_all(look, overrides={
         "AntarcticSnow": (0.80, 0.86, 0.88), "SkiPlane_SnowDrift": (0.80, 0.86, 0.88),
@@ -508,7 +509,7 @@ def finish_scene_1(name, master_path, size, with_title=True):
     a = sk.load(master_path)
     h, w = a.shape[:2]
     # (fully ink left of, untouched right of) as fractions of the width
-    left = {"main": (0.22, 0.34), "header": (0.22, 0.36), "small": (0.24, 0.42), "hero": (0.47, 0.585)}[name]
+    left = {"main": (0.22, 0.34), "header": (0.22, 0.36), "small": (0.24, 0.42), "hero": (0.40, 0.52)}[name]
     seed = {"main": 11, "header": 12, "small": 13, "hero": 14}[name]
     a = sk.glow(a, threshold=0.72, radius=h * 0.022, strength=0.30, tint=(1.0, 0.62, 0.30))
     a = sk.snow_flecks(a, seed, count={"main": 110, "header": 90, "small": 40, "hero": 150}[name], x_range=(left[1], 1.0),
@@ -516,7 +517,7 @@ def finish_scene_1(name, master_path, size, with_title=True):
     a = sk.fade_left(a, *left)
     if (w, h) != tuple(size):
         a = sk.downsample(a, size)
-    a = sk.paper_grain(a, seed, strength=0.022 if name != "hero" else 0.016)
+    a = sk.paper_grain(a, seed, strength=0.018 if name != "hero" else 0.014)
     a = sk.floor_ink(a)
     if with_title and name != "hero":
         a = TITLES[name](a)
