@@ -194,6 +194,7 @@ const RUN_SAVE_FIELDS := {
 	# Where Dyer is
 	"player_x": {},
 	"player_y": {"min": 0.0},
+	"player_z": {"min": CAMPUS_Z_MIN, "max": CAMPUS_Z_MAX},
 	"player_dir": {},
 	# Survival meters
 	"heat": {"min": 1.0, "max": 100.0},
@@ -291,7 +292,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x", "haunter_manifest",
 	],
 	"Movement of the moment; Dyer resumes standing still": [
-		"player_vx", "player_vy", "player_grounded", "active_platform_id", "current_surface",
+		"player_vx", "player_vy", "player_vz", "player_grounded", "active_platform_id", "current_surface",
 		"drop_through_timer", "drop_through_from_y", "crouch_tap_timer", "mantle_timer",
 		"mantle_dur", "mantle_start_x", "mantle_start_y", "mantle_target_x", "mantle_target_y",
 		"mantle_ledge_x", "in_low_tunnel", "aim_active", "aim_kind", "aim_vx", "aim_vy",
@@ -379,10 +380,14 @@ var sonar_bonus_sec: float = 0.0 # Devil's Reef band: longer Shoggoth sonar ping
 var upper_caches_marked: bool = false # Brattleboro band: upper-tier caches shown on the surveyor strip
 
 # Solo Professor Dyer kinetic movement, multi-tier platforming, mantling & aimed tools
+const CAMPUS_Z_MIN := -1.05
+const CAMPUS_Z_MAX := 2.35
 var player_x: float = 6.2
 var player_y: float = 0.0
+var player_z: float = 0.0
 var player_vx: float = 0.0
 var player_vy: float = 0.0
+var player_vz: float = 0.0
 var player_dir: int = 1
 var player_grounded: bool = true
 var active_platform_id: String = ""
@@ -1848,11 +1853,11 @@ func get_triumvirate_status() -> Dictionary:
 	}
 
 
-## What the Professor is walking on at x in the current campus room: the wool runner ("rug"),
+## What the Professor is walking on at (x, z) in the current campus room: the wool runner ("rug"),
 ## oak boards or parquet ("wood"), or the library's stone flags ("flag").
-func campus_surface_at(x: float) -> String:
+func campus_surface_at(x: float, z: float = 0.0) -> String:
 	var info: Dictionary = CAMPUS_ROOMS.get(campus_room, CAMPUS_ROOMS["study"])
-	if x >= float(info["rug_x0"]) and x <= float(info["rug_x1"]):
+	if absf(z) <= 0.85 and x >= float(info["rug_x0"]) and x <= float(info["rug_x1"]):
 		return "rug"
 	return String(info["floor"])
 
@@ -1937,8 +1942,10 @@ func enter_campus_room(room: String, from_room: String = "") -> void:
 		if String(h.get("kind", "")) == "campus_door" and String(h.get("to", "")) == from_room:
 			player_x = float(h["x"])
 	player_y = 0.0
+	player_z = 0.0
 	player_vx = 0.0
 	player_vy = 0.0
+	player_vz = 0.0
 	player_grounded = true
 	visited_campus_rooms[room] = true
 	campus_room_entered.emit(room)

@@ -45,8 +45,13 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 
 	var prev_x := GameState.player_x
 	var move_dir := Input.get_axis("move_left", "move_right")
+	var move_z := get_campus_depth_input() if GameState.chapter == 0 else 0.0
 	var was_in_tunnel := _is_inside_low_tunnel(prev_x, GameState.player_y)
-	GameState.sneaking = Input.is_action_pressed("sneak") or was_in_tunnel
+	if GameState.chapter == 0:
+		# In Chapter 0, S / Down walks forward in 3D depth; Shift / Left-Stick click toggles slow browse stroll.
+		GameState.sneaking = Input.is_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
+	else:
+		GameState.sneaking = Input.is_action_pressed("sneak") or was_in_tunnel
 	var puff_col := Color(0.66, 0.78, 0.86) if not in_ruins else Color(0.24, 0.27, 0.30)
 
 	# Active Ice-Pick Ledge Mantling climb interpolation
@@ -113,14 +118,18 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		elif GameState.aim_active and GameState.player_grounded:
 			GameState.player_vx = move_toward(GameState.player_vx, 0.0, 34.0 * dt)
 		else:
-			# On campus the Professor strolls; on expedition he runs
+			# On campus the Professor strolls freely in X and Z; on expedition he runs in 2.5D
 			var campus := GameState.chapter == 0
 			var max_spd := 3.0 if GameState.sneaking else (7.6 if GameState.escape_active else 6.8)
 			if campus:
 				max_spd = CAMPUS_STROLL_SPEED if GameState.sneaking else CAMPUS_WALK_SPEED
 			if GameState.current_surface == "tar":
 				max_spd *= 0.74
-			var target_vx := signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0
+			var inp_vec := Vector2(move_dir if absf(move_dir) > 0.12 else 0.0, move_z if (campus and absf(move_z) > 0.12) else 0.0)
+			if inp_vec.length() > 1.0:
+				inp_vec = inp_vec.normalized()
+			var target_vx := inp_vec.x * max_spd if campus else (signf(move_dir) * max_spd if absf(move_dir) > 0.12 else 0.0)
+			var target_vz := inp_vec.y * max_spd if campus else 0.0
 			var reversing := false
 			if absf(move_dir) > 0.12:
 				var desired_dir := 1 if move_dir > 0.0 else -1
@@ -139,9 +148,19 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 				accel = TURN_ACCEL_GROUND if GameState.player_grounded else TURN_ACCEL_AIR
 			var rate := accel if absf(target_vx) > 0.05 else decel
 			GameState.player_vx = move_toward(GameState.player_vx, target_vx, rate * dt)
+			if campus:
+				var rate_z := accel if absf(target_vz) > 0.05 else decel
+				GameState.player_vz = move_toward(GameState.player_vz, target_vz, rate_z * dt)
+			else:
+				GameState.player_vz = 0.0
 
 		# wind_push_vx: a Flying Polyp's whirlwind dragging him, on top of his own movement
 		GameState.player_x = clampf(GameState.player_x + (GameState.player_vx + GameState.wind_push_vx) * dt, 1.5, GameState.world_len - 1.5)
+		if GameState.chapter == 0:
+			GameState.player_z = clampf(GameState.player_z + GameState.player_vz * dt, GameState.CAMPUS_Z_MIN, GameState.CAMPUS_Z_MAX)
+		else:
+			GameState.player_z = 0.0
+			GameState.player_vz = 0.0
 
 		# Low crawl/slide arch lintel collision (blocks upright walking; allows crouch/slide underneath)
 		for tun in GameState.low_tunnels:
@@ -243,11 +262,12 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		GameState.sneaking = true
 
 	GameState.current_surface = detect_surface_material(in_ruins, is_sea)
-	var moving := absf(GameState.player_vx) > 0.45 and GameState.mantle_timer <= 0.0
+	var move_spd := Vector2(GameState.player_vx, GameState.player_vz).length() if GameState.chapter == 0 else absf(GameState.player_vx)
+	var moving := move_spd > 0.45 and GameState.mantle_timer <= 0.0
 	if moving and GameState.player_grounded and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
 		_step_timer -= dt
 		if _step_timer <= 0.0:
-			_step_timer = 0.56 if GameState.sneaking else clampf(2.0 / maxf(absf(GameState.player_vx), 2.5), 0.24, 0.44)
+			_step_timer = 0.56 if GameState.sneaking else clampf(2.0 / maxf(move_spd, 2.5), 0.24, 0.44)
 			if GameState.chapter == 0:
 				_step_timer = 0.62 if GameState.sneaking else 0.50
 			AudioEngine.play_surface_footstep(GameState.current_surface, GameState.sneaking)
@@ -294,9 +314,21 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 	return moving
 
 
+func get_campus_depth_input() -> float:
+	var z_in := 0.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		z_in -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		z_in += 1.0
+	var joy_y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
+	if absf(joy_y) > 0.18:
+		z_in = clampf(z_in + joy_y, -1.0, 1.0)
+	return z_in
+
+
 func detect_surface_material(in_ruins: bool, is_sea: bool) -> String:
 	if GameState.chapter == 0:
-		return GameState.campus_surface_at(GameState.player_x)
+		return GameState.campus_surface_at(GameState.player_x, GameState.player_z)
 	if GameState.player_grounded and GameState.player_y < 0.25 and actors != null:
 		for tr in actors.shoggoth_trails:
 			if absf(float(tr["x"]) - GameState.player_x) < 0.82:
