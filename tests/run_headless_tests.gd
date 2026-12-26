@@ -673,6 +673,7 @@ func _run_all() -> void:
 	_run_phase2_combat_combo_tests(main)
 	_run_phase3_ecology_and_insight_tests(main)
 	_run_phase4_innsmouth_tests(main)
+	_run_phase4b_weird_tales_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2798,6 +2799,46 @@ func _run_phase4_innsmouth_tests(main: MainGame) -> void:
 	coast.reset()
 	coast.step(13.0, 0.0)
 	_assert(coast.is_fog_horn_masking(), "Devil's Reef fog-horn activates stealth-masking window near the end of its cycle")
+
+
+func _run_phase4b_weird_tales_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Archive contains strictly Lovecraft, Clark Ashton Smith, and Robert E. Howard
+	var allowed := {"lovecraft": true, "smith": true, "howard": true}
+	var all_valid := WeirdTalesArchive.ENTRY_ORDER.size() == 7
+	for tid in WeirdTalesArchive.ENTRY_ORDER:
+		var e: Dictionary = WeirdTalesArchive.ENTRIES[tid]
+		if not allowed.has(String(e["author"])) or not String(e["url"]).begins_with("http"):
+			all_valid = false
+	_assert(all_valid, "WeirdTalesArchive contains 7 entries strictly by Lovecraft, Clark Ashton Smith, and Robert E. Howard with public-domain URLs")
+
+	# 2. Reading one story from each of the 3 writers completes the Triumvirate and surfaces the Caseboard card
+	var r1 := GameState.read_weird_tale("lovecraft_dunwich")
+	var r2 := GameState.read_weird_tale("smith_satampra")
+	var tri_mid := GameState.get_triumvirate_status()
+	var r3 := GameState.read_weird_tale("howard_black_stone")
+	var tri_done := GameState.get_triumvirate_status()
+	var board := GameState.get_campus_caseboard()
+	var has_wt_card := false
+	for card in board:
+		if String(card["title"]).contains("WEIRD TALES CROSS-CITATIONS") and String(card["status"]) == "CLOSED":
+			has_wt_card = true
+	_assert(r1 and r2 and r3 and not bool(tri_mid["complete"]) and bool(tri_done["complete"]) and int(tri_done["count"]) == 3 and has_wt_card, "Cross-referencing Lovecraft, Smith, and Howard completes the Triumvirate on the Caseboard")
+
+	# 3. Save and resume preserves weird_tales_read
+	GameState.save_run("Weird Tales Check")
+	GameState.weird_tales_read.clear()
+	var resumed := main.resume_saved_expedition()
+	var tri_resumed := GameState.get_triumvirate_status()
+	_assert(resumed and bool(tri_resumed["complete"]) and int(tri_resumed["count"]) == 3, "Save and resume persists Weird Tales Triumvirate cross-citations")
+
+	# 4. Departing Miskatonic applies individual story boons + Triumvirate completion bonus
+	main.launch_antarctic_expedition()
+	_assert(GameState.chapter == 1 and GameState.thermite_flares >= 2 and GameState.flasks >= 2 and GameState.charges >= 2 and GameState.insight >= 24.0, "Departing Miskatonic applies Lovecraft, Smith & Howard boons plus Triumvirate bonus")
+
 
 
 

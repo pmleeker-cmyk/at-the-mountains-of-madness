@@ -969,11 +969,58 @@ func _open_campus_dispatches() -> void:
 			choices.append({"label": String(d["label"]), "action": _on_read_campus_dispatch.bind(String(d["prep"]))})
 	if not GameState.has_campus_clue("innsmouth_reef_clipping"):
 		choices.append({"label": "Inspect Devil's Reef Coast Guard Clipping (Innsmouth)", "action": _on_campus_innsmouth_clipping})
+	var tri := GameState.get_triumvirate_status()
+	choices.append({"label": "Browse Weird Tales Pulp Stack (Lovecraft · Smith · Howard · %d/7)" % int(tri["count"]), "action": _open_weird_tales_stack})
 	choices.append({"label": "Leave the Papers", "subtle": true, "action": modals.dialog.close_log})
 	var body := "Three colleagues have left papers for you on the low table by the Chesterfield, weighted with the lounge ashtray: a roll of engineering blue-lines, a packet of close-written notes, and a legal document with a ship's seal."
 	if unread == 0:
 		body = "You have been through all three: Pabodie's blueprints, Wilmarth's notes and the Arkham charter. They are squared away in your case.\n\n" + GameState.get_campus_prep_summary()
 	modals.dialog.open_log("CHESTERFIELD · COLLEAGUES' DISPATCHES", body, "Faculty Lounge · %d Unread" % unread, choices)
+
+
+func _open_weird_tales_stack() -> void:
+	var tri := GameState.get_triumvirate_status()
+	var choices: Array = []
+	for tid in WeirdTalesArchive.ENTRY_ORDER:
+		var e: Dictionary = WeirdTalesArchive.ENTRIES[tid]
+		var mark := "[FILED] " if bool(GameState.weird_tales_read.get(tid, false)) else ""
+		choices.append({
+			"label": "%s%s — \"%s\" (%s)" % [mark, String(e["author_name"]), String(e["title"]), String(e["boon_label"])],
+			"action": _on_read_weird_tale.bind(tid),
+		})
+	choices.append({"label": "Back to Faculty Lounge Table", "subtle": true, "action": _open_campus_dispatches})
+	var status_line := "TRIUMVIRATE COMPLETE: Cross-citations from Lovecraft, Smith & Howard grant +10 Insight, +1 Thermite Flare, +1 Flask & +1 Charge on departure!" if bool(tri["complete"]) else "Cross-reference at least one story from each of the three writers (Lovecraft, Clark Ashton Smith, Robert E. Howard) to unlock the Triumvirate Deduction Bonus."
+	var body := "A dog-eared stack of 1927-1931 Weird Tales and Amazing Stories rests beside the chessboard. Oddly, three contributors—in Providence, Auburn, and Cross Plains—keep citing the exact restricted books locked in Orne Memorial Library.\n\n" + status_line
+	modals.dialog.open_log("WEIRD TALES · LOVECRAFT, SMITH & HOWARD", body, "Primary Source Archive · %d/7 Filed" % int(tri["count"]), choices)
+
+
+func _on_read_weird_tale(tid: String) -> void:
+	if not WeirdTalesArchive.ENTRIES.has(tid):
+		return
+	AudioEngine.play_sfx("page_turn")
+	var first_time := GameState.read_weird_tale(tid)
+	var e: Dictionary = WeirdTalesArchive.ENTRIES[tid]
+	if first_time:
+		GameState.float_text_requested.emit(GameState.player_x, 2.1, "CROSS-CITED: " + String(e["author_name"]).to_upper(), Color(0.86, 0.75, 0.54))
+	var body := "%s · %s\nCross-Reference: %s\n\n%s\n\n%s\n\nExpedition Boon: %s\nPublic-Domain Archive: %s" % [
+		String(e["author_name"]),
+		String(e["publication"]),
+		String(e["tome"]),
+		String(e["excerpt"]),
+		String(e["margin_note"]),
+		String(e["boon_label"]),
+		String(e["url"]),
+	]
+	var choices: Array = [
+		{"label": "Open Full Public-Domain Text in Browser", "action": _on_open_weird_tale_url.bind(String(e["url"]))},
+		{"label": "Back to Weird Tales Stack", "subtle": true, "action": _open_weird_tales_stack},
+	]
+	modals.dialog.open_log("WEIRD TALES · " + String(e["title"]).to_upper(), body, "Primary Source Tear-Sheet", choices)
+
+
+func _on_open_weird_tale_url(url: String) -> void:
+	OS.shell_open(url)
+	GameState.toast_requested.emit("Opened public-domain source in your browser.", 2.4)
 
 
 func _on_campus_innsmouth_catalog() -> void:
