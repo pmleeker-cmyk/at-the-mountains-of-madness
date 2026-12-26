@@ -314,17 +314,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
+	var in_study := GameState.chapter == 0
 	if event.is_action_pressed("throw_flare"):
-		player.begin_aim("flare")
+		if not in_study:
+			player.begin_aim("flare")
 	elif event.is_action_pressed("plant_charge"):
-		player.begin_aim("charge")
+		if not in_study:
+			player.begin_aim("charge")
 	elif GameState.aim_active and (event.is_action_pressed("jump") or event.is_action_pressed("sneak")):
 		# While holding F/C, W/S steers throw elevation in _process() instead of jumping/sliding
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_lamp"):
-		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
-		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
-		hud.refresh()
+		if not in_study:
+			GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
+			AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
+			hud.refresh()
 	elif event.is_action_pressed("jump"):
 		if not GameState.in_low_tunnel:
 			player.trigger_jump()
@@ -339,18 +343,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			if GameState.player_grounded and absf(GameState.player_vx) >= 4.0 and GameState.slide_timer <= 0.0 and GameState.dash_timer <= 0.0:
 				player.trigger_slide()
 	elif event.is_action_pressed("use_flask"):
-		tools._use_flask()
+		if not in_study:
+			tools._use_flask()
 	elif event.is_action_pressed("dash"):
 		if GameState.player_grounded and GameState.player_y > 0.15 and Input.is_action_pressed("sneak"):
 			player.trigger_drop_through()
 		elif not GameState.in_low_tunnel:
 			player._trigger_dash()
 	elif event.is_action_pressed("attack"):
-		player.cancel_aim()
-		tools._swing_pick()
+		if not in_study:
+			player.cancel_aim()
+			tools._swing_pick()
 	elif event.is_action_pressed("camera_snap"):
-		player.cancel_aim()
-		tools.trigger_camera_flash()
+		if not in_study:
+			player.cancel_aim()
+			tools.trigger_camera_flash()
 	elif event.is_action_pressed("interact"):
 		player.cancel_aim()
 		var h := GameState.get_nearest_hotspot(2.9)
