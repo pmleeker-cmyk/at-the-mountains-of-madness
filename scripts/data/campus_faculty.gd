@@ -40,7 +40,9 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 			if bool(tri.get("complete", false)):
 				lines.append("\"And those Weird Tales tear-sheets you brought from the Lounge... Providence, Auburn, and Cross Plains all citing Wormius, Eibon, and von Junzt. Either coincidence is dead, or someone has been dreaming too clearly.\"")
 			if cleared_endings.has("dunwich_banished") or cleared_endings.has("dunwich_legacy"):
-				lines.append("\"Word reached Orne Library of what you accomplished on Sentinel Hill. Dunwich sleeps easier tonight because you stood your ground at the altar.\"")
+				lines.append("\"You brought them back intact, then—the vial and that cursed Spanish leaf. I can still smell the powdered bone and sulfur on your duster, identical to the stench that hung over Sentinel Hill when Morgan and Rice and I finished the incantation on the upper table-stone.\"")
+			if cleared_endings.has("hyperborea_threshold") or cleared_endings.has("hyperborea_sleeper"):
+				lines.append("\"These charcoal rubbings from Commoriom's basalt arch match the fourteenth quire of our Eibon folio—the version Gaspard du Nord translated into Norman-French from the Hyperborean original. We must shift the entire shelf into the lower zinc-lined safe before Wilmarth books passage to the Arctic Circle.\"")
 			return {
 				"name": "DR. HENRY ARMITAGE · ORNE LIBRARY",
 				"tag": "Librarian's Counsel · +5 Insight",
@@ -59,7 +61,9 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 			if int(tri.get("count", 0)) >= 1:
 				lines.append("\"Funny thing about those pulp stories on the table—the fellow in Auburn writes of Hyperborea and Eibon as though he'd read Armitage's locked cage.\"")
 			if cleared_endings.has("innsmouth_escape") or cleared_endings.has("innsmouth_bargain"):
-				lines.append("\"You actually made it back from Devil's Reef? I'll never look at Newburyport's harbor charts the same way again.\"")
+				lines.append("\"Set that box down and close the window shutters immediately. That pale gold tiara from Devil's Reef was cast in no New England mint—keep Pickman's lens covered with your handkerchief lest the silhouettes linger on your retina.\"")
+			if cleared_endings.has("black_stone_shattered") or cleared_endings.has("black_stone_vision"):
+				lines.append("\"You have corroborated Friedrich von Junzt where fifty scholars claimed he was raving in his Dusseldorf garret. The Black Stone of Stregoicavar belongs to an elder world whose survivors still creep through the high shadows.\"")
 			return {
 				"name": "PROF. ALBERT N. WILMARTH · FOLKLORE",
 				"tag": "Colleague's Counsel · +5 Insight",
@@ -75,8 +79,10 @@ static func get_dialogue(colleague_id: String, campus_day: int, letters_received
 				lines.append("\"With my bulkhead schematics in your pack, you'll know which seams give under a charge—and remember a blast also pulls stalkers away from your path.\"")
 			if campus_day >= 1:
 				lines.append("\"Douglas says the Arkham's boilers are banked. Take another day if you're waiting on Essex County post, but don't linger past the gale.\"")
-			if cleared_endings.has("black_stone_shattered") or cleared_endings.has("hyperborea_threshold"):
-				lines.append("\"Hyperborean ice-vaults and Hungarian monolith seams—you're testing my engineering tables on geology that predates the continents, William!\"")
+			if cleared_endings.has("hyperborea_threshold") or cleared_endings.has("hyperborea_sleeper"):
+				lines.append("\"Look at the cutting head on that five-inch carbide bit—it sliced three thousand feet of Antarctic ice without a burr, yet five minutes against your Commoriom basalt shard dulled it flat. We lock the core samples in the boiler room vault tonight.\"")
+			if cleared_endings.has("black_stone_shattered") or cleared_endings.has("black_stone_vision"):
+				lines.append("\"My mercurial barometer dropped two full inches when you struck sparks from that Hungarian flint—if von Junzt's accounts of the octagonal monolith hold true, the subterranean vault beneath Stregoicavar has vented its pressure.\"")
 			return {
 				"name": "PROF. FRANK H. PABODIE · ENGINEERING",
 				"tag": "Engineering Counsel · +10% Battery",

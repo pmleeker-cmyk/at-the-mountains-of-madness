@@ -604,6 +604,12 @@ func interact(h: Dictionary) -> void:
 		"elder_tablet":
 			var t_title: String = String(h.get("title", "STAR-ETCHED BASALT TABLET"))
 			var t_text: String = String(h.get("text", "Incised star-diagrams record elevated five-sided galleries above the shoggoth hauling-pits."))
+			if GameState.chapter in [5, 6, 7, 8]:
+				var note_idx := clampi(int(float(h.get("x", 0.0)) / maxf(1.0, GameState.world_len) * 3.0), 0, 2)
+				var cw_note := GameState.get_catwalk_field_note(GameState.chapter, note_idx)
+				if not cw_note.is_empty():
+					t_title = String(cw_note["title"]).to_upper()
+					t_text = String(cw_note["body"])
 			if GameState.crates_looted.has(hid):
 				modals.dialog.open_log(t_title, t_text, "Transcribed", [])
 				return
