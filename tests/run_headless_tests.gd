@@ -1789,7 +1789,7 @@ func _run_regressions(main: MainGame) -> void:
 	main.predators._update_shoggoth(0.5, true)
 	main.hazards._update_weather_and_hazards(0.5, GameState.get_current_zone(), true, false)
 	main._process(0.05)
-	_assert(GameState.chapter == 0 and GameState.zones.size() == 4 and campus_date.contains("OCTOBER 1931") and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and not main.actors.shoggoth_root.visible, "Begin Autumn Term launches Chapter 0 calm Miskatonic Campus Hub with 0 drain and hidden Shoggoth")
+	_assert(GameState.chapter == 0 and GameState.zones.size() == 6 and campus_date.contains("OCTOBER 1931") and GameState.heat == 100.0 and GameState.sanity == 100.0 and GameState.echo == 0.0 and not main.actors.shoggoth_root.visible, "Begin Autumn Term launches Chapter 0 calm 6-zone Miskatonic Campus Hub with 0 drain and hidden Shoggoth")
 
 	# Journal and Ending screens display atmospheric in-world dates and never expose seed codes
 	main.modals.journal.toggle_journal(true)
@@ -1797,36 +1797,38 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.journal.toggle_journal(false)
 	_assert(j_head.contains("OCTOBER 1931") and (not j_head.contains(GameState.seed_code)) and (not j_head.to_lower().contains("seed")), "Field Journal header displays atmospheric in-world date with no seed code")
 
-	# Exploring Campus Hub hotspots: Orne folio, Casebook desk, Save/Resume without seed on Resume button
-	var orne_h := {}
-	var desk_h := {}
-	var ant_h := {}
-	var blk_h := {}
+	# Exploring Campus Hub hotspots across all 6 rooms gathers Campus Preparations & logs Gazette leads
+	var campus_map: Dictionary = {}
 	for ch_h in GameState.hotspots:
-		var ck := String(ch_h.get("kind", ""))
-		if ck == "campus_lore_orne":
-			orne_h = ch_h
-		elif ck == "casebook_desk":
-			desk_h = ch_h
-		elif ck == "lead_antarctica":
-			ant_h = ch_h
-		elif ck == "lead_arkham_blackout":
-			blk_h = ch_h
-	main.interactions.interact(orne_h)
+		campus_map[String(ch_h.get("kind", ""))] = ch_h
+	main.interactions.interact(campus_map["campus_lore_orne"])
 	main.modals.dialog.close_log()
-	main.interactions.interact(desk_h)
+	main.interactions.interact(campus_map["campus_lore_wilmarth"])
+	main.modals.dialog.close_log()
+	main.interactions.interact(campus_map["campus_faculty_hearth"])
+	main.modals.dialog.close_log()
+	main.interactions.interact(campus_map["campus_noticeboard"])
+	main.modals.dialog.close_log()
+	main.interactions.interact(campus_map["campus_lead_gilman"])
+	main.modals.dialog.close_log()
+	main.interactions.interact(campus_map["campus_darkroom"])
+	main.modals.dialog.close_log()
+	var prep_summary := GameState.get_campus_prep_summary()
+	_assert(GameState.campus_preps.size() == 5 and prep_summary.contains("PREPARATIONS READY (5)") and prep_summary.contains("Faculty Hearth Kit"), "Exploring Orne Library, Faculty Club, and Science Annex gathers all 5 Campus Preparations")
+
+	main.interactions.interact(campus_map["casebook_desk"])
 	var desk_choices := main.modals.dialog.has_choices()
 	main.modals.dialog.close_log()
 	GameState.started = false
 	main.modals.title.show_title()
 	var resume_txt := main.modals.title._btn_resume.text
 	var campus_resumed := main.resume_saved_expedition()
-	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0, "Campus Casebook saves/resumes Chapter 0 and Resume button shows location without seed code")
+	_assert(desk_choices and main.modals.title._btn_resume.visible and resume_txt.contains("MISKATONIC CAMPUS") and (not resume_txt.contains(GameState.seed_code)) and campus_resumed and GameState.chapter == 0 and GameState.campus_preps.size() == 5, "Campus Casebook saves/resumes Chapter 0 with all Campus Preparations and no seed on Resume button")
 
-	# Lake's Telegram pulls player into randomized Antarctica (Chapter 1) with Ross Island date
-	main.interactions.interact(ant_h)
+	# Embarking from Pier 4 (S.S. Arkham Gangplank) launches Chapter I Antarctica with Campus Preps applied
+	main.interactions.interact(campus_map["campus_wharf_arkham"])
 	main.modals.dialog.select_log_choice(0)
-	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND"), "Prof. Lake's Antarctic Telegram departs from Campus Hub into Chapter I Antarctica")
+	_assert(GameState.chapter == 1 and GameState.started and GameState.get_world_date_label().contains("ROSS ISLAND") and GameState.insight >= 12.0 and GameState.upper_caches_marked and GameState.flasks >= 1 and GameState.flashbulbs >= 4, "Embarking at Pier 4 launches Chapter I Antarctica with gathered Campus Preparations applied")
 
 	# Return to Campus from EndingScreen and trigger Arkham Blackout (Chapter IV) via Humming Crate
 	GameState.ended = false
@@ -1836,7 +1838,8 @@ func _run_regressions(main: MainGame) -> void:
 	main.modals.ending._replay_btn.pressed.emit()
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
-	_assert(GameState.chapter == 0 and not main.modals.ending.is_showing(), "Return to Miskatonic Campus button on Ending Screen returns player to Chapter 0 Hub")
+	_assert(GameState.chapter == 0 and not main.modals.ending.is_showing() and GameState.campus_preps.is_empty(), "Return to Miskatonic Campus button returns to a fresh Chapter 0 Hub")
+	var blk_h := {}
 	for ch_h2 in GameState.hotspots:
 		if String(ch_h2.get("kind", "")) == "lead_arkham_blackout":
 			blk_h = ch_h2

@@ -81,6 +81,7 @@ func start_daily_dispatch() -> void:
 func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 	if roll_fresh_world:
 		GameState.is_daily_dispatch = false
+		GameState.campus_preps.clear()
 		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	modals.title.hide_title()
 	modals.ending.hide_ending()
@@ -97,6 +98,7 @@ func launch_antarctic_expedition() -> void:
 	modals.dialog.close_log()
 	GameState.is_daily_dispatch = false
 	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.apply_campus_preps()
 	rebuild_all()
 	start_expedition()
 
