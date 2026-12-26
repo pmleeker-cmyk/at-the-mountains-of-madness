@@ -217,7 +217,8 @@ func rebuild_world() -> void:
 	_gate_light = null
 
 	expedition_air = null
-	if GameState.chapter != 0:
+	# Only the chapters that have a palette get the expedition air; the campus and the later expeditions keep their own look
+	if ExpeditionAtmosphere.palette_for(GameState.chapter, false) != "":
 		expedition_air = ExpeditionAtmosphere.new()
 		_zone_root.add_child(expedition_air)
 		expedition_air.build()

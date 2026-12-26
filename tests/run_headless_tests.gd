@@ -3047,6 +3047,7 @@ func _run_phase9_hud_and_curios_tests(main: MainGame) -> void:
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
 	main._process(0.05)
+	_assert(GameState.chapter == 5 and main.world_builder.expedition_air == null, "Innsmouth (Chapter V) builds without the Antarctic expedition air")
 	main.hud.refresh()
 	_assert(main.hud._pack_label.text.contains("SPRING TIDE:"), "Chapter V HUD renders live Spring Tide waterline indicator")
 	GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Test")
@@ -3468,6 +3469,7 @@ func _run_expedition_atmosphere_tests(main: MainGame) -> void:
 	var rim_air: ExpeditionAtmosphere = wb.expedition_air
 	_assert(rim_air != null and rim_air != sea_air and rim_air.palette_key == "rim" and rim_air.near_flakes.emitting, "Chapter III rebuilds the air: violet mist and snow on the open rim")
 	_assert(ExpeditionAtmosphere.palette_for(0, false) == "" and ExpeditionAtmosphere.palette_for(4, true) == "arkham", "Chapter 0 has no expedition palette; Chapter IV uses the Arkham one")
+	_assert(ExpeditionAtmosphere.palette_for(5, false) == "" and ExpeditionAtmosphere.palette_for(6, false) == "" and ExpeditionAtmosphere.palette_for(7, false) == "" and ExpeditionAtmosphere.palette_for(8, false) == "", "The later expeditions (Chapters V to VIII) have no expedition palette")
 
 	# 8. Going home clears it again
 	main.start_miskatonic_campus(true)
