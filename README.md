@@ -1,4 +1,4 @@
-# At the Mountains of Madness *(v4.0.0 — Complete Native Godot 4.8 Edition)*
+# Notes from the Northwing *(v4.0.0 — Complete Native Godot 4.8 Edition)*
 
 A **100% native desktop 2.5D Antarctic cosmic horror survival game** built in **Godot 4.8** using real 3D **Blender 4.0.2** hero rigs & environments, Mignola-style chiaroscuro ink-outline rendering, woodcut triptych story cards, a 1931 Folding Bellows Flash Camera, multi-tier vertical platforming & Ice-Pick ledge mantling, emergent predator clashes, procedural surface acoustics, full rebindable keyboard + mouse + twin-stick gamepad controls, and standalone Linux (`.AppImage` + `.tar.gz`), macOS (`.dmg` + `.zip`), and Windows (`.zip`) executables *(zero browser, zero Electron)*.
 

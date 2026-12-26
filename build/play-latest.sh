@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Auto-updating launcher for At the Mountains of Madness.
+# Auto-updating launcher for Notes from the Northwing.
 # Pulls the latest main branch from GitHub, then launches the game in Godot 4.8.
 
 REPO_URL="https://github.com/pmleeker-cmyk/at-the-mountains-of-madness.git"
@@ -77,9 +77,9 @@ if [[ -z "${GODOT_EXEC}" ]]; then
   MSG="Godot 4.8 was not found. Install Godot 4.8 (in /Applications/Godot.app or on PATH), or set GODOT_BIN."
   echo "Error: ${MSG}" >&2
   if [[ "$(uname -s)" == "Darwin" ]] && command -v osascript >/dev/null 2>&1; then
-    osascript -e "display dialog \"${MSG}\" with title \"At the Mountains of Madness\" buttons {\"OK\"} default button \"OK\" with icon caution" >/dev/null 2>&1 || true
+    osascript -e "display dialog \"${MSG}\" with title \"Notes from the Northwing\" buttons {\"OK\"} default button \"OK\" with icon caution" >/dev/null 2>&1 || true
   elif command -v zenity >/dev/null 2>&1; then
-    zenity --error --title="At the Mountains of Madness" --text="${MSG}" >/dev/null 2>&1 || true
+    zenity --error --title="Notes from the Northwing" --text="${MSG}" >/dev/null 2>&1 || true
   fi
   exit 1
 fi
