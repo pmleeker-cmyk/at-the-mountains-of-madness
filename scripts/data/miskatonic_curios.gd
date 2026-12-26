@@ -9,6 +9,8 @@ const ORDER: Array[String] = [
 	"armitage_seal",
 	"pabodie_drill",
 	"munoz_flask",
+	"innsmouth_tiara",
+	"ibn_ghazi_phial",
 ]
 
 const CATALOG := {
@@ -41,5 +43,17 @@ const CATALOG := {
 		"short": "Muñoz Flask",
 		"desc": "+1 Kerosene Flask [Q] and 15% slower core heat loss.",
 		"unlock_hint": "Finish a run with <=25% Heat remaining or complete Chapter IV.",
+	},
+	"innsmouth_tiara": {
+		"name": "Marsh Gold Tiara Fragment",
+		"short": "Innsmouth Tiara",
+		"desc": "20% quieter acoustic Echo and +12% starting Insight.",
+		"unlock_hint": "Complete Chapter V (Escape from Devil's Reef).",
+	},
+	"ibn_ghazi_phial": {
+		"name": "Armitage's Ibn-Ghazi Phial",
+		"short": "Ibn-Ghazi Phial",
+		"desc": "Start with at least 2 Thermite/Salt Flares and 4 Magnesium Flashbulbs.",
+		"unlock_hint": "Complete Chapter VI (Banished from Sentinel Hill).",
 	},
 }

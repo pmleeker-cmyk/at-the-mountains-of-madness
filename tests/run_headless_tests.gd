@@ -679,6 +679,7 @@ func _run_all() -> void:
 	_run_phase6_innsmouth_expedition_tests(main)
 	_run_phase7_dunwich_expedition_tests(main)
 	_run_phase8_triumvirate_deepening_tests(main)
+	_run_phase9_hud_and_curios_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -3031,6 +3032,43 @@ func _run_phase8_triumvirate_deepening_tests(main: MainGame) -> void:
 	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), false, false)
 	var heat_without_ward := GameState.heat
 	_assert(heat_with_ward > heat_without_ward, "Clark Ashton Smith's Book of Eibon Frost-Ward measurably reduces cold heat drain (-25%)")
+
+
+func _run_phase9_hud_and_curios_tests(main: MainGame) -> void:
+	# 1. Chapter V live Spring Tide HUD updates & innsmouth_tiara Curio unlocks on escape
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main._process(0.05)
+	main.hud.refresh()
+	_assert(main.hud._pack_label.text.contains("SPRING TIDE:"), "Chapter V HUD renders live Spring Tide waterline indicator")
+	GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Test")
+	var curios_after_c5: Array = GameState.load_archive().get("curios", [])
+	_assert(curios_after_c5.has("innsmouth_tiara"), "Completing Chapter V unlocks Marsh Gold Tiara Fragment Curio")
+
+	# 2. Chapter VI live Ibn-Ghazi HUD updates & ibn_ghazi_phial Curio unlocks on banishment
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main._process(0.05)
+	main.hud.refresh()
+	_assert(main.hud._pack_label.text.contains("IBN-GHAZI:") and main.hud._pack_label.text.contains("ALTAR 0/3"), "Chapter VI HUD renders live Ibn-Ghazi visibility and Sentinel Hill altar counter")
+	GameState.trigger_ending("dunwich_banished", "BANISHED FROM SENTINEL HILL", "Test")
+	var curios_after_c6: Array = GameState.load_archive().get("curios", [])
+	_assert(curios_after_c6.has("ibn_ghazi_phial"), "Completing Chapter VI unlocks Armitage's Ibn-Ghazi Phial Curio")
+
+	# 3. Equipping innsmouth_tiara dampens echo by 20%; equipping ibn_ghazi_phial grants flares & flashbulbs
+	GameState.equipped_curio = "innsmouth_tiara"
+	GameState.echo = 0.0
+	GameState.emit_echo(10.0, 10.0, 5.0)
+	var tiara_echo := GameState.echo
+	GameState.equipped_curio = "ibn_ghazi_phial"
+	GameState.thermite_flares = 0
+	GameState.flashbulbs = 1
+	GameState.apply_equipped_curio()
+	_assert(is_equal_approx(tiara_echo, 8.0) and GameState.thermite_flares >= 2 and GameState.flashbulbs >= 4, "Marsh Gold Tiara (-20% echo) and Ibn-Ghazi Phial (+2 Thermite, +4 Flashbulbs) apply cleanly")
+	GameState.equipped_curio = "none"
+
 
 
 

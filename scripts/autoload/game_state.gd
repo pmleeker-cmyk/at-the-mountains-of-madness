@@ -291,6 +291,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Weather and ambience of the moment": [
 		"gust_state", "gust_timer", "gust_intensity", "sheltered_wind", "mirage_flash",
 		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x", "haunter_manifest",
+		"innsmouth_hud_status", "dunwich_hud_status",
 	],
 	"Movement of the moment; Dyer resumes standing still": [
 		"player_vx", "player_vy", "player_vz", "player_grounded", "active_platform_id", "current_surface",
@@ -472,6 +473,8 @@ var letters_received: Dictionary = {} # letter_id -> true once opened/claimed
 var campus_specs: Dictionary = {} # up to 2 Field Kit Specializations selected before departure
 var weird_tales_read: Dictionary = {} # WeirdTalesArchive entry_id -> true (Lovecraft, Smith, Howard)
 var faculty_spoken: Dictionary = {} # colleague_id -> true once consulted this term
+var innsmouth_hud_status: String = "SPRING TIDE: LOW (0.0m)"
+var dunwich_hud_status: String = "IBN-GHAZI: UNSEEN · ALTAR 0/3"
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -2782,6 +2785,8 @@ func has_insight_puzzle_clarity() -> bool:
 
 func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	var eff_amount: float = amount * (1.45 if is_mutator_active("blood_echo") else 1.0)
+	if equipped_curio == "innsmouth_tiara":
+		eff_amount *= 0.80
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
@@ -3256,6 +3261,11 @@ func apply_equipped_curio() -> void:
 				pick_tempered = true
 		"munoz_flask":
 			flasks = maxi(flasks, 1)
+		"innsmouth_tiara":
+			insight = maxf(insight, 12.0)
+		"ibn_ghazi_phial":
+			thermite_flares = maxi(thermite_flares, 2)
+			flashbulbs = maxi(flashbulbs, 4)
 
 
 func record_photo_plate(plate_id: String, title: String, motif: String, caption: String) -> bool:
@@ -3304,7 +3314,7 @@ func record_ending(kind: String) -> void:
 		endings.append(kind)
 	var curios: Array = arch["curios"]
 	arch["kills"] = int(arch["kills"]) + kills
-	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian"]:
+	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "dunwich_banished"]:
 		arch["cleared"] = int(arch["cleared"]) + 1
 		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
@@ -3315,6 +3325,10 @@ func record_ending(kind: String) -> void:
 		curios.append("armitage_seal")
 	if (kind == "miskatonic_guardian" or (heat > 0.0 and heat <= 25.0)) and not curios.has("munoz_flask"):
 		curios.append("munoz_flask")
+	if kind == "innsmouth_escape" and not curios.has("innsmouth_tiara"):
+		curios.append("innsmouth_tiara")
+	if kind == "dunwich_banished" and not curios.has("ibn_ghazi_phial"):
+		curios.append("ibn_ghazi_phial")
 	arch["curios"] = curios
 	var f := FileAccess.open(archive_path, FileAccess.WRITE)
 	if f:
