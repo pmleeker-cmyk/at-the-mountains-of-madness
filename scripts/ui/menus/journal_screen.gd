@@ -521,6 +521,19 @@ func _refresh_caseboard() -> void:
 	packed.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	_case_vbox.add_child(packed)
 
+	var has_bib := (not GameState.weird_tales_read.is_empty()) or bool(GameState.letters_received.get("circle_providence", false)) or bool(GameState.letters_received.get("circle_auburn", false)) or bool(GameState.letters_received.get("circle_cross_plains", false))
+	if has_bib:
+		var bib_panel := PanelContainer.new()
+		bib_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bib_panel.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BRASS, Color(0.055, 0.05, 0.045, 0.92)))
+		var bib_lbl := Label.new()
+		bib_lbl.text = WeirdTalesArchive.format_bibliography(GameState.weird_tales_read, GameState.letters_received)
+		bib_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bib_lbl.add_theme_font_size_override("font_size", 11)
+		bib_lbl.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		bib_panel.add_child(bib_lbl)
+		_case_vbox.add_child(bib_panel)
+
 
 func _refresh_journal_content() -> void:
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()

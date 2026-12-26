@@ -1778,6 +1778,12 @@ func apply_campus_preps() -> void:
 	if bool(letters_received.get("dunwich_parish", false)):
 		flashbulbs = mini(8, flashbulbs + 2)
 		insight = minf(100.0, insight + 6.0)
+	if bool(letters_received.get("circle_providence", false)):
+		insight = minf(100.0, insight + 8.0)
+	if bool(letters_received.get("circle_auburn", false)):
+		flasks = mini(4, flasks + 1)
+	if bool(letters_received.get("circle_cross_plains", false)):
+		charges += 1
 	# Apply selected Field Kit Specializations (up to 2)
 	if bool(campus_specs.get("cartographer", false)):
 		upper_caches_marked = true
@@ -1872,6 +1878,14 @@ func get_triumvirate_status() -> Dictionary:
 		"count": count,
 		"complete": complete,
 	}
+
+
+func has_eibon_frost_ward() -> bool:
+	return bool(letters_received.get("circle_auburn", false))
+
+
+func has_black_stone_resonance() -> bool:
+	return bool(letters_received.get("circle_cross_plains", false))
 
 
 ## What the Professor is walking on at (x, z) in the current campus room: the wool runner ("rug"),

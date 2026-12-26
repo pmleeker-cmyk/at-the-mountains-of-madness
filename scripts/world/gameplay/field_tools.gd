@@ -38,6 +38,8 @@ func _swing_pick() -> void:
 		var w: Dictionary = GameState.ice_walls[i]
 		if absf(float(w["x"]) - hit_x) < 2.2:
 			var wall_dmg := (2.2 if GameState.pick_tempered else 1.0) if GameState.has_pickaxe else 0.35
+			if GameState.has_black_stone_resonance():
+				wall_dmg *= 1.25
 			var thermal_soft := false
 			for fl in actors.flares:
 				if absf(float(fl["x"]) - float(w["x"])) < 3.6:

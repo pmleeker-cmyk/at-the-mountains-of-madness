@@ -13,6 +13,9 @@ const LETTER_ORDER: Array[String] = [
 	"essex_innsmouth",
 	"uscg_devils_reef",
 	"dunwich_parish",
+	"circle_providence",
+	"circle_auburn",
+	"circle_cross_plains",
 ]
 
 const LETTERS: Dictionary = {
@@ -87,6 +90,42 @@ const LETTERS: Dictionary = {
 		"reply_body": "\"The old Sentinel Hill survey shows stone alignments predating 1692. County deputies noted flattened orchard rows in Cold Spring Glen and an unusual gathering of whippoorwills before the September storm of '28. We have included two magnesium flash plates from the archive.\"\n\n[DUNWICH DOSSIER LOGGED · +2 Flashbulbs & +6 Insight on departure]",
 		"boon_label": "Dunwich Lead · +2 Flashbulbs",
 		"journal_summary": "Upper Miskatonic Valley Archive sent Sentinel Hill stone surveys and 1928 Whateley sheriff records—unlocking the Dunwich lead.",
+	},
+	"circle_providence": {
+		"id": "circle_providence",
+		"recipient": "Antiquarian Correspondent · Providence, RI (H. P. Lovecraft)",
+		"short": "Providence Letter (H. P. Lovecraft)",
+		"transit_days": 1,
+		"request_blurb": "Write to the Providence antiquarian circle regarding non-Euclidean cyclopean masonry and Olaus Wormius cross-citations.",
+		"reply_title": "REPLY · PROVIDENCE, RHODE ISLAND",
+		"reply_tag": "Weird Tales Epistolary Circle",
+		"reply_body": "\"Dear Professor — Your inquiry concerning acute-angled polar stonework chimes eerily with certain antiquarian notes I have been gathering here in Providence. Keep your eye on the five-fold bas-reliefs; they are not decoration, but history.\"\n\n[CORRESPONDENCE BOON: +8 Insight on departure]",
+		"boon_label": "+8 Insight · Cyclopean Notes",
+		"journal_summary": "A Providence correspondent sent annotated antiquarian notes comparing polar five-pointed reliefs to coastal myth.",
+	},
+	"circle_auburn": {
+		"id": "circle_auburn",
+		"recipient": "Hyperborean Translator · Auburn, CA (Clark Ashton Smith)",
+		"short": "Auburn Letter (Clark Ashton Smith)",
+		"transit_days": 2,
+		"request_blurb": "Inquire with the Auburn, California translator about Hyperborean glacial lore and the Book of Eibon.",
+		"reply_title": "REPLY · AUBURN, CALIFORNIA",
+		"reply_tag": "Weird Tales Epistolary Circle",
+		"reply_body": "\"From the Sierra foothills, greetings — I enclose my marginal translation from the Book of Eibon concerning the great ice that crept over Commoriom. Carry this Hyperborean Frost-Ward charm and an extra kerosene flask when you enter the sub-zero vaults.\"\n\n[RELIC UNLOCKED: Book of Eibon Frost-Ward (-25% cold drain) · +1 Flask]",
+		"boon_label": "Book of Eibon Frost-Ward (-25% cold) · +1 Flask",
+		"journal_summary": "Clark Ashton Smith's Auburn correspondence unlocked the Book of Eibon Hyperborean Frost-Ward (-25% cold heat drain).",
+	},
+	"circle_cross_plains": {
+		"id": "circle_cross_plains",
+		"recipient": "Frontier Folklorist · Cross Plains, TX (Robert E. Howard)",
+		"short": "Cross Plains Letter (Robert E. Howard)",
+		"transit_days": 2,
+		"request_blurb": "Write to the Cross Plains, Texas folklorist about Friedrich von Junzt's Unausprechlichen Kulten and Black Stone monolith seams.",
+		"reply_title": "REPLY · CROSS PLAINS, TEXAS",
+		"reply_tag": "Weird Tales Epistolary Circle",
+		"reply_body": "\"Professor — If you are facing black monoliths or frozen stone older than man, von Junzt's Unausprechlichen Kulten names the exact strike-angle that splits them. Strike hard along the fault line and keep a blasting charge handy.\"\n\n[RELIC UNLOCKED: Black Stone Resonance (+25% Ice-Pick breach) · +1 Charge]",
+		"boon_label": "Black Stone Resonance (+25% breach) · +1 Charge",
+		"journal_summary": "Robert E. Howard's Cross Plains correspondence unlocked Black Stone Resonance (+25% Ice-Pick breach power).",
 	},
 }
 

@@ -678,6 +678,7 @@ func _run_all() -> void:
 	_run_phase5_living_campus_tests(main)
 	_run_phase6_innsmouth_expedition_tests(main)
 	_run_phase7_dunwich_expedition_tests(main)
+	_run_phase8_triumvirate_deepening_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2979,6 +2980,58 @@ func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
 	main.interactions.interact(altar_h)
 	var arch_endings2: Array = GameState.load_archive().get("endings", [])
 	_assert(main.dunwich.banished and GameState.ended and arch_endings2.has("dunwich_banished"), "Three-stage Sentinel Hill Counter-Incantation banishes the horror and records dunwich_banished")
+
+
+func _run_phase8_triumvirate_deepening_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Post and receive Epistolary Circle letters for Lovecraft (Providence), Smith (Auburn), and Howard (Cross Plains)
+	var s_prov := GameState.send_campus_letter("circle_providence")
+	var s_aub := GameState.send_campus_letter("circle_auburn")
+	var s_cp := GameState.send_campus_letter("circle_cross_plains")
+	GameState.advance_campus_time(6) # advance 2 full days so 1-day and 2-day replies arrive
+	var c_prov := GameState.claim_campus_letter("circle_providence")
+	var c_aub := GameState.claim_campus_letter("circle_auburn")
+	var c_cp := GameState.claim_campus_letter("circle_cross_plains")
+	_assert(s_prov and s_aub and s_cp and c_prov and c_aub and c_cp and GameState.has_eibon_frost_ward() and GameState.has_black_stone_resonance(), "Epistolary Circle letters to Providence, Auburn, and Cross Plains unlock Book of Eibon Frost-Ward and Black Stone Resonance")
+
+	# 2. Bibliography formats strictly Lovecraft, Clark Ashton Smith, and Robert E. Howard entries and renders in Journal
+	GameState.read_weird_tale("lovecraft_cthulhu")
+	var bib := WeirdTalesArchive.format_bibliography(GameState.weird_tales_read, GameState.letters_received)
+	main.modals.journal.toggle_journal(true)
+	var case_txt := main.modals.journal.get_caseboard_text()
+	main.modals.journal.toggle_journal(false)
+	_assert(bib.contains("H. P. Lovecraft") and bib.contains("Clark Ashton Smith") and bib.contains("Robert E. Howard") and bib.contains("The Call of Cthulhu") and case_txt.contains("WEIRD TALES BIBLIOGRAPHY"), "Weird Tales Bibliography organizes Lovecraft, Smith, and Howard primary sources inside the Journal")
+
+	# 3. Black Stone Resonance boosts Ice-Pick ice-wall breach damage by +25% (1.0 -> 1.25)
+	main.launch_antarctic_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 18.0
+	GameState.player_y = 0.0
+	GameState.player_dir = 1
+	GameState.has_pickaxe = true
+	GameState.pick_tempered = false
+	var test_wall := {"x": 19.4, "hp": 1.2, "max_hp": 1.2}
+	var w_before := GameState.ice_walls.size()
+	GameState.ice_walls.append(test_wall)
+	GameState.swing_cd = 0.0
+	main.tools._swing_pick()
+	_assert(GameState.ice_walls.size() == w_before, "Robert E. Howard's Black Stone Resonance (+25% breach) shatters a 1.2-HP ice wall in a single untempered pick swing")
+
+	# 4. Book of Eibon Frost-Ward reduces Antarctic cold heat drain by 25%
+	GameState.player_x = 20.0
+	GameState.heat = 100.0
+	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), false, false)
+	var heat_with_ward := GameState.heat
+	GameState.letters_received.erase("circle_auburn")
+	GameState.heat = 100.0
+	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), false, false)
+	var heat_without_ward := GameState.heat
+	_assert(heat_with_ward > heat_without_ward, "Clark Ashton Smith's Book of Eibon Frost-Ward measurably reduces cold heat drain (-25%)")
+
 
 
 
