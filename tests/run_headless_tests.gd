@@ -1842,8 +1842,10 @@ func _run_regressions(main: MainGame) -> void:
 
 	# R23. Three-room campus hub: Study <-> Orne Library <-> Faculty Lounge
 	_assert(GameState.campus_room == "study" and GameState.CAMPUS_ROOMS.size() == 3 and GameState.CAMPUS_ROOM_ORDER == ["lounge", "library", "study"], "Chapter 0 begins in the Study, one of three joined campus rooms")
-	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase"])
+	_check_campus_room(main, "study", ["wingback", "fireplace", "desk", "grandfather_clock", "globe", "radio", "vitrine", "crate", "door", "bookcase", "mail_tray", "armillary"])
 	_check_room_depth(main, "study", 0)
+	_check_prop_rests_on(main, "study", "mail_tray", "desk", 0.11, 0.36)
+	_check_prop_rests_on(main, "study", "armillary", "coffee_table", 0.58, 0.46)
 	_check_wall_art(main, "study", {"MapAntarctica": 1, "PlateStrata": 2, "PinnedAdvertiser": 1, "PinnedTelegram": 1, "PinnedPhoto": 1, "PinnedArkhamMap": 1, "WaxSeal": 1})
 	var obj_first := GameState.current_objective()
 	_assert(String(obj_first["text"]).contains("telegram") and absf(float(obj_first["x"]) - 16.0) < 0.01, "First campus goal points at Lake's telegram in the Study")
@@ -1872,8 +1874,11 @@ func _run_regressions(main: MainGame) -> void:
 	main.interactions.interact(_campus_hotspot("campus_door", "library"))
 	main._process(0.05)
 	_assert(GameState.campus_room == "library" and String(GameState.zones[0]["type"]) == "miskatonic_orne" and is_equal_approx(GameState.world_len, 27.0) and is_equal_approx(GameState.player_x, 24.6) and main.is_room_fading() and GameState.chapter == 0, "Study door leads into the Orne Library, arriving beside the door back, behind a fade")
-	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door"])
+	_check_campus_room(main, "library", ["alcove", "cage_gate", "card_catalog", "reading_table", "lectern", "mezzanine", "spiral_stair", "stack_lower", "stack_upper", "door", "library_ladder"])
 	_check_room_depth(main, "library", 2)
+	var ladder_node := _campus_model_node(main, "library", "library_ladder")
+	var ladder_box := _merged_aabb(ladder_node) if ladder_node else AABB()
+	_assert(ladder_node != null and absf(ladder_box.position.y) < 0.03 and ladder_box.size.y > 2.4 and ladder_box.end.y < 2.90 and ladder_box.size.x < 1.0 and ladder_box.position.z > CampusRooms.WALL_Z, "library ladder stands on the floor, reaches up under the mezzanine deck and stays out of the wall (%.2f tall)" % ladder_box.size.y)
 	main.interactions.interact(_campus_hotspot("campus_restricted_cage"))
 	main.modals.dialog.close_log()
 	main.interactions.interact(_campus_hotspot("campus_armitage_lectern"))
@@ -2597,6 +2602,40 @@ func _check_campus_materials(main: MainGame) -> void:
 	var joint_tilt := maxf(_normal_tilt(flags, 2, 30), _normal_tilt(flags, 40, 2))
 	var slab_tilt := _normal_tilt(flags, 64, 32)
 	_assert(joint_tilt > 0.12 and slab_tilt < joint_tilt * 0.5, "Flagstone joints are cut in while the middle of a flag is near flat (joint %.2f, slab %.2f)" % [joint_tilt, slab_tilt])
+
+
+## The first placed model of this kind in a campus room, or null.
+func _campus_model_node(main: MainGame, room: String, model: String) -> Node3D:
+	var node := _campus_room_node(main, room)
+	if node == null:
+		return null
+	for p in node.get_children():
+		if String(p.get_meta("campus_model", "")) == model:
+			return p as Node3D
+	return null
+
+
+## A small prop sits on top of a piece of furniture: its base is on (not in, not above) the
+## furniture's top surface, it is wholly within the furniture's footprint, and it is the stated size.
+func _check_prop_rests_on(main: MainGame, room: String, model: String, furniture: String, height: float, width: float) -> void:
+	var prop_node := _campus_model_node(main, room, model)
+	var base: Node3D = null
+	var best := INF
+	var room_node := _campus_room_node(main, room)
+	if prop_node and room_node:
+		for p in room_node.get_children():
+			# the nearest one across the floor: a room can hold two of the same piece, one of them in the foreground
+			var across: float = Vector2((p as Node3D).position.x - prop_node.position.x, (p as Node3D).position.z - prop_node.position.z).length()
+			if String(p.get_meta("campus_model", "")) == furniture and across < best:
+				best = across
+				base = p as Node3D
+	_assert(prop_node != null and base != null, "%s has a %s on the %s" % [room, model, furniture])
+	if prop_node == null or base == null:
+		return
+	var pb := _merged_aabb(prop_node)
+	var fb := _merged_aabb(base)
+	_assert(absf(pb.size.y - height) < 0.06 and absf(maxf(pb.size.x, pb.size.z) - width) < 0.10, "%s is the right size (%.2f tall, %.2f across)" % [model, pb.size.y, maxf(pb.size.x, pb.size.z)])
+	_assert(pb.position.x > fb.position.x and pb.end.x < fb.end.x and pb.position.z > fb.position.z and pb.end.z < fb.end.z and pb.position.y > fb.position.y + 0.3 and pb.position.y < fb.end.y, "%s rests within the %s's top, not hanging over its edge or floating above it (base y %.3f)" % [model, furniture, pb.position.y])
 
 
 func _merged_aabb(node: Node3D) -> AABB:

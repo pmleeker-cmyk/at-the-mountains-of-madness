@@ -13,6 +13,8 @@ const WALL_Z := -3.3
 const FRONT_Z := 6.6
 const ROOM_H := 5.7
 const SEG := 6.0
+const DESK_TOP_Y := 0.7975 # top surface of prop_campus_desk
+const LOW_TABLE_TOP_Y := 0.553 # top surface of prop_campus_coffee_table at the Study's 1.25 scale
 const MOON_SHAFT_TILT := 26.0 # degrees a moonlight shaft leans out from the wall
 const FLOOR_SPECULAR_MAX := 0.15 # polished floors above this threw white glare under the chandeliers
 const LANE_CLEAR_Z := -1.2
@@ -565,6 +567,8 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	# The desk: casebook, banker's lamp, swivel chair; bookcase and Arkham map behind
 	prop(root, "bookcase", Vector3(x_desk - 1.05, 0.0, WALL_Z + 0.24), 0.0, Vector2(1.9, 0.7))
 	prop(root, "desk", Vector3(x_desk, 0.0, -1.72), 0.0, Vector2(2.1, 1.3))
+	# the morning's post, under seal, in a brass tray at the desk's near corner
+	prop(root, "mail_tray", Vector3(x_desk - 0.58, DESK_TOP_Y, -1.72 + 0.14), -9.0)
 	var lamp_pos := Vector3(x_desk + 0.66, 1.22, -1.72 - 0.16)
 	var dl := _light(root, lamp_pos + Vector3(0.0, 0.05, 0.30), Color(0.86, 0.95, 0.70), 1.15, 3.4)
 	dl.name = "BankerLampLight"
@@ -593,6 +597,8 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	# the telegram came under seal
 	_quad(root, Vector2(0.075, 0.075), Vector3(x_pin + 0.27, 2.585, pz + 0.004), CampusMaterials.overlay("wax_seal", WallArt.wax_seal(), Color.WHITE)).set_meta("campus_part", "WaxSeal")
 	prop(root, "coffee_table", Vector3(x_pin, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.3, 0.7), 1.25)
+	# a brass armillary sphere on the low table under the pinboard
+	prop(root, "armillary", Vector3(x_pin - 0.02, LOW_TABLE_TOP_Y, WALL_Z + 0.31), 20.0)
 	_box(root, Vector3(0.26, 0.20, 0.18), Vector3(x_pin + 0.36, 0.67, WALL_Z + 0.34), _mat("LeatherBrown"), Vector3(0.0, -16.0, 0.0), true)
 	_cyl(root, 0.055, 0.07, Vector3(x_pin + 0.37, 0.67, WALL_Z + 0.46), _mat("Brass"), Vector3(90.0, -16.0, 0.0))
 
@@ -668,6 +674,8 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 		_cyl(root, 0.10, 0.10, Vector3(cxp, 0.05, mezz_z + 0.50), _mat("Iron"), Vector3.ZERO, 10)
 		_cyl(root, 0.09, 0.12, Vector3(cxp, 2.70, mezz_z + 0.50), _mat("Iron"), Vector3.ZERO, 10)
 	prop(root, "spiral_stair", Vector3(9.55, 0.0, -2.12), 0.0, Vector2(1.7, 1.5))
+	# the rolling ladder, left leaning on its rail against the open stacks
+	prop(root, "library_ladder", Vector3(x_stacks + 1.45, 0.0, WALL_Z + 1.12), 0.0, Vector2(0.6, 0.4))
 
 	# The Restricted Stacks: Armitage's cage across the first bay, the Necronomicon on its stand inside
 	prop(root, "cage_gate", Vector3(x_cage, 0.0, mezz_z + 0.56))
