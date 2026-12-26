@@ -675,6 +675,7 @@ func _run_all() -> void:
 	_run_phase4_innsmouth_tests(main)
 	_run_phase4b_weird_tales_tests(main)
 	_run_campus_3d_floor_movement_tests(main)
+	_run_phase5_living_campus_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -2878,6 +2879,37 @@ func _run_campus_3d_floor_movement_tests(main: MainGame) -> void:
 	GameState.player_z = 1.2
 	main.player.update_movement(0.05, false, false)
 	_assert(is_zero_approx(GameState.player_z) and is_zero_approx(GameState.player_vz), "Expedition chapters lock player_z and player_vz to 0.0")
+
+
+func _run_phase5_living_campus_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Arkham Advertiser headlines evolve across Oct 12 -> Oct 13 -> Oct 14
+	var h0 := CampusFaculty.get_advertiser_headline(0)
+	var h1 := CampusFaculty.get_advertiser_headline(1)
+	var h2 := CampusFaculty.get_advertiser_headline(2)
+	_assert(String(h0["date"]) == "OCT 12, 1931" and String(h1["headline"]).contains("Devil's Reef") and String(h2["headline"]).contains("Sentinel Hill"), "Arkham Advertiser headlines evolve across October 1931 campus days")
+
+	# 2. Faculty conversations react to Weird Tales Triumvirate & Innsmouth leads
+	GameState.read_weird_tale("lovecraft_dunwich")
+	GameState.read_weird_tale("smith_satampra")
+	GameState.read_weird_tale("howard_black_stone")
+	GameState.campus_clues["innsmouth_catalog_19"] = true
+	var d_arm := GameState.consult_faculty("armitage")
+	var d_wil := GameState.consult_faculty("wilmarth")
+	var d_pab := GameState.consult_faculty("pabodie")
+	_assert(String(d_arm["body"]).contains("Weird Tales") and String(d_wil["body"]).contains("Innsmouth") and String(d_pab["body"]).contains("flare"), "Faculty dialogue with Armitage, Wilmarth, and Pabodie reacts to campus discoveries")
+
+	# 3. Save/resume persists faculty_spoken and departure applies counsel boons
+	var saved_f := GameState.save_run("Faculty Counsel Check")
+	GameState.faculty_spoken.clear()
+	var resumed := main.resume_saved_expedition()
+	_assert(saved_f and resumed and GameState.faculty_spoken.size() == 3, "Save and resume persists consulted faculty colleagues (saved=%s resumed=%s keys=%s)" % [str(saved_f), str(resumed), str(GameState.faculty_spoken.keys())])
+	main.launch_antarctic_expedition()
+	_assert(GameState.chapter == 1 and GameState.insight >= 34.0, "Departing Miskatonic applies faculty consultation boons alongside Triumvirate rewards")
+
 
 
 

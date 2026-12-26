@@ -145,6 +145,8 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 		GameState.letters_sent.clear()
 		GameState.letters_received.clear()
 		GameState.campus_specs.clear()
+		GameState.weird_tales_read.clear()
+		GameState.faculty_spoken.clear()
 		GameState.campus_gramophone_on = false
 		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	modals.title.hide_title()

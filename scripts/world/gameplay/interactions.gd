@@ -287,7 +287,7 @@ func interact(h: Dictionary) -> void:
 					"DR. ARMITAGE'S LOCKED LECTERN",
 					"A heavy folio lies clasped and chained to the Librarian's lectern beneath a green-shaded lamp. A card in a brass holder reads:\n\n\"Restricted volumes issued against a completed call slip only. — H. Armitage, Librarian\"\n\nThe card catalogue stands by the door to your study.",
 					"Locked · Call Slip Needed",
-					[]
+					[{"label": "Speak with Dr. Henry Armitage", "action": _on_consult_faculty.bind("armitage")}]
 				)
 			else:
 				AudioEngine.play_sfx("latch")
@@ -307,7 +307,7 @@ func interact(h: Dictionary) -> void:
 					"DR. ARMITAGE'S LOCKED LECTERN",
 					"You lay the call slip on the slope. In the drawer beneath, where the Librarian leaves such things for colleagues he trusts, is an iron key on a faded ribbon and a note in his small upright hand:\n\n\"Dyer — if this is about Lake's wire, you had better see the folio before you sail. Read it standing up, and do not read it aloud. — H.A.\"" + ("\n\n[LEAD: the Restricted Stacks cage is at the far end of the library]" if not bool(GameState.campus_preps.get("armitage_folio", false)) else ""),
 					"Lead Logged · Caseboard",
-					[]
+					[{"label": "Speak with Dr. Henry Armitage", "action": _on_consult_faculty.bind("armitage")}]
 				)
 		"campus_restricted_cage":
 			if not GameState.has_campus_clue("cage_key"):
@@ -381,9 +381,11 @@ func interact(h: Dictionary) -> void:
 			AudioEngine.play_sfx("fire_pop")
 			modals.dialog.open_log(
 				"FACULTY LOUNGE · STONE HEARTH",
-				"You hold your hands to the fire. Above the mantel the university arms catch the light, and along the shelf stand the rowing cup, a carriage clock ten minutes slow, and a photograph of the 1929 Pabodie drill trials on the athletic field.\n\nIt is hard, in this room, to believe in a place where nothing burns.",
+				"You hold your hands to the fire. Above the mantel the university arms catch the light, and along the shelf stand the rowing cup, a carriage clock ten minutes slow, and a photograph of the 1929 Pabodie drill trials on the athletic field.\n\nProf. Wilmarth and Prof. Pabodie linger near the armchairs with coffee.",
 				"A Moment's Warmth · " + GameState.get_campus_date_label(),
 				[
+					{"label": "Converse with Prof. Albert N. Wilmarth (Folklore)", "action": _on_consult_faculty.bind("wilmarth")},
+					{"label": "Converse with Prof. Frank H. Pabodie (Engineering)", "action": _on_consult_faculty.bind("pabodie")},
 					{"label": "Rest by the Hearth (+1 Period)", "action": func(): _pass_campus_time(1)},
 					{"label": "Retire Until Next Morning (Wait for Mail)", "action": func(): _pass_campus_time(3 - GameState.campus_period)},
 					{"label": "Step Back", "subtle": true, "action": modals.dialog.close_log},
@@ -392,17 +394,18 @@ func interact(h: Dictionary) -> void:
 		"campus_chess_nook":
 			AudioEngine.play_sfx("paper")
 			GameState.campus_clues["advertiser_read"] = true
+			var adv := CampusFaculty.get_advertiser_headline(GameState.campus_day)
 			GameState.add_journal_note(
 				"campus_advertiser",
 				"log",
-				"ARKHAM ADVERTISER · OCTOBER 1931",
+				"ARKHAM ADVERTISER · " + String(adv["date"]),
 				"Faculty Lounge",
-				"The Advertiser reports the Miskatonic relief charter of the brig Arkham, 'to sail on the tide for the Ross Sea', beside a small notice that the Geology Hall night watchman has asked for a transfer."
+				String(adv["headline"]) + " " + String(adv["sub"])
 			)
 			modals.dialog.open_log(
-				"CHESS TABLE · THE ARKHAM ADVERTISER",
-				"A game stands abandoned mid-attack; white's king is three moves from trouble and nobody has had the heart to finish it. The Advertiser on its stand is folded to the shipping column:\n\n\"MISKATONIC RELIEF PARTY TO SAIL — Brig ARKHAM chartered for the Ross Sea — No word from Prof. Lake since Tuesday.\"\n\nLower down, in small type: \"The night watchman at Geology Hall has requested a transfer, citing a noise in the specimen room.\"",
-				"Arkham Advertiser",
+				"CHESS TABLE · THE ARKHAM ADVERTISER (%s)" % String(adv["date"]),
+				"A game stands abandoned mid-attack; white's king is three moves from trouble and nobody has had the heart to finish it. The Advertiser on its stand is folded to today's shipping column:\n\n\"%s\"\n\nLower down, in small type: \"%s\"" % [String(adv["headline"]), String(adv["sub"])],
+				"Arkham Advertiser · " + String(adv["date"]),
 				[]
 			)
 		"campus_tea_sideboard":
@@ -1021,6 +1024,15 @@ func _on_read_weird_tale(tid: String) -> void:
 func _on_open_weird_tale_url(url: String) -> void:
 	OS.shell_open(url)
 	GameState.toast_requested.emit("Opened public-domain source in your browser.", 2.4)
+
+
+func _on_consult_faculty(colleague_id: String) -> void:
+	var dlg := GameState.consult_faculty(colleague_id)
+	if dlg.is_empty():
+		return
+	if bool(dlg.get("first_time", false)):
+		GameState.float_text_requested.emit(GameState.player_x, 2.1, "COUNSEL: " + colleague_id.to_upper(), Color(0.86, 0.75, 0.54))
+	modals.dialog.open_log(String(dlg["name"]), String(dlg["body"]), String(dlg["tag"]), [])
 
 
 func _on_campus_innsmouth_catalog() -> void:
