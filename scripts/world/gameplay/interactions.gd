@@ -1238,7 +1238,47 @@ func _on_consult_faculty(colleague_id: String) -> void:
 		return
 	if bool(dlg.get("first_time", false)):
 		GameState.float_text_requested.emit(GameState.player_x, 2.1, "COUNSEL: " + colleague_id.to_upper(), Color(0.86, 0.75, 0.54))
-	modals.dialog.open_log(String(dlg["name"]), String(dlg["body"]), String(dlg["tag"]), [])
+	var choices: Array = []
+	# Surface ready Faculty Commissions for this patron
+	var rpg = GameState.ScholarRPGScript
+	for cid in rpg.FACULTY_COMMISSIONS.keys():
+		var comm: Dictionary = rpg.FACULTY_COMMISSIONS[cid]
+		if String(comm.get("patron", "")) == colleague_id and GameState.is_commission_ready(cid):
+			var cap_cid: String = String(cid)
+			choices.append({
+				"label": "[COMMISSION] Deliver '%s' (+%d XP)" % [String(comm["title"]), int(comm["xp_reward"])],
+				"action": func():
+					var res := GameState.complete_commission(cap_cid)
+					if not res.is_empty():
+						AudioEngine.play_sfx("brass")
+						modals.dialog.open_log(String(dlg["name"]) + " · COMMISSION COMPLETE", String(res["completion_reply"]), "+%d Research XP" % int(res["xp_reward"]), [])
+			})
+	# Surface skill-gated faculty dialogue branches
+	for chk in GameState.get_npc_skill_checks(colleague_id):
+		var cid_s := String(chk["id"])
+		var sk := String(chk["skill"])
+		var req := int(chk["min_rank"])
+		var passed := GameState.passes_skill_check(sk, req)
+		var already := GameState.dialogue_checks_done.has(cid_s)
+		var lbl := String(chk["choice_label"])
+		if already:
+			lbl += " [DISCUSSED]"
+		elif not passed:
+			lbl = "[LOCKED · %s %d] %s" % [sk.to_upper(), req, String(chk["choice_label"]).get_slice("] ", 1)]
+		var cap_id := cid_s
+		var cap_name := String(dlg["name"])
+		choices.append({
+			"label": lbl,
+			"action": func():
+				var res := GameState.trigger_skill_dialogue_check(cap_id)
+				if bool(res.get("ok", false)):
+					AudioEngine.play_sfx("page_turn")
+					var tag_s := "+%d Research XP" % int(res["xp_bonus"]) if bool(res.get("first_time", false)) else "Scholarly Discourse"
+					modals.dialog.open_log(cap_name, String(res["response"]), tag_s, [])
+				else:
+					GameState.toast_requested.emit("Requires %s Rank %d — raise skills in Journal [TAB] -> Scholar." % [sk.to_upper(), req], 3.0)
+		})
+	modals.dialog.open_log(String(dlg["name"]), String(dlg["body"]), String(dlg["tag"]), choices)
 
 
 func _on_campus_innsmouth_catalog() -> void:
