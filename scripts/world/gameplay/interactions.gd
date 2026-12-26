@@ -455,6 +455,18 @@ func interact(h: Dictionary) -> void:
 			actors.spawn_debris(tx, ty + 0.5, Color(0.74, 0.46, 0.96), 6)
 			GameState.float_text_requested.emit(tx, ty + 1.4, "37° SPACE FOLD!" if ty > 1.0 else "143° SPACE FOLD!", Color(0.74, 0.46, 0.96))
 			hud.refresh()
+		"innsmouth_door":
+			var did := String(h.get("door_id", "gilman_204"))
+			if game.innsmouth.bolt_door(did):
+				AudioEngine.play_sfx("latch")
+				GameState.bulkheads_sealed += 1
+				GameState.float_text_requested.emit(float(h["x"]), 2.2, "DOOR BOLTED! (6s HOLD)", Color(0.95, 0.78, 0.44))
+				GameState.toast_requested.emit("Gilman House door bolted — climb to the upper transom!", 2.8)
+			else:
+				GameState.toast_requested.emit("The timber bolt is already drawn or splintered.", 2.0)
+		"innsmouth_extract":
+			AudioEngine.play_sfx("beacon")
+			GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Your brass signal lamp cuts through the salt fog over Devil's Reef. The Newburyport Coast Guard launch pulls you aboard as the October spring tide swallows the rotting wharves of Innsmouth — %d%% Insight." % roundi(GameState.insight))
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
@@ -743,6 +755,8 @@ func _open_beacon_decision() -> void:
 
 func _open_autumn_casebook(title: String, body: String) -> void:
 	var full_body := body + "\n\n" + GameState.get_campus_prep_summary()
+	var inns := GameState.get_innsmouth_dossier_status()
+	var inns_lbl := "Board Newburyport–Innsmouth Motor Coach (Ch. V · DOSSIER VERIFIED)" if bool(inns["unlocked"]) else "Board Newburyport–Innsmouth Motor Coach (Ch. V · Coastal Lead)"
 	modals.dialog.open_log(
 		title,
 		full_body,
@@ -750,9 +764,15 @@ func _open_autumn_casebook(title: String, body: String) -> void:
 		[
 			{"label": "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I)", "action": _on_depart_antarctica},
 			{"label": "Investigate the Humming Crate — Arkham Blackout (Ch. IV)", "danger": true, "action": _on_depart_arkham_blackout},
+			{"label": inns_lbl, "action": _on_depart_innsmouth},
 			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
 		]
 	)
+
+
+func _on_depart_innsmouth() -> void:
+	modals.dialog.close_log()
+	game.launch_innsmouth_expedition()
 
 
 func _open_study_desk() -> void:

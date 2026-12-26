@@ -18,6 +18,7 @@ var predators := Predators.new(self)
 var interactions := Interactions.new(self)
 var survival := Survival.new(self)
 var mythos := MythosCreatures.new(self)
+var innsmouth := InnsmouthMechanics.new()
 
 
 func _ready() -> void:
@@ -49,6 +50,9 @@ func _reset_timers() -> void:
 	predators.reset()
 	survival.reset()
 	mythos.reset()
+	innsmouth.reset()
+	if GameState.chapter == 5:
+		innsmouth.add_door("gilman_204", GameState.ZONE_LEN + 3.6)
 
 
 func _on_chapter_entered(ch: int) -> void:
@@ -167,6 +171,19 @@ func launch_antarctic_expedition() -> void:
 	GameState.apply_campus_preps()
 	rebuild_all()
 	start_expedition()
+
+
+func launch_innsmouth_expedition() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	modals.dialog.close_log()
+	hud.set_gameplay_visible(true)
+	GameState.is_daily_dispatch = false
+	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+	GameState.enter_innsmouth_expedition()
+	GameState.run_start_msec = Time.get_ticks_msec()
+	rebuild_all()
+	hud.refresh()
 
 
 func start_miskatonic_university() -> void:
@@ -538,6 +555,14 @@ func _process(delta: float) -> void:
 	GameState.shoggoth_flash = maxf(0.0, GameState.shoggoth_flash - dt * 0.6)
 	GameState.shoggoth_stun = maxf(0.0, GameState.shoggoth_stun - dt)
 	GameState.piping_pulse = maxf(0.0, GameState.piping_pulse - dt * 0.9)
+	if GameState.chapter == 5:
+		var tide := innsmouth.step(dt, GameState.player_y)
+		if String(tide["warning"]) != "":
+			GameState.toast_requested.emit(String(tide["warning"]), 3.2)
+		if bool(tide["submerged"]):
+			GameState.heat = maxf(0.0, GameState.heat - float(tide["heat_drain"]))
+		if bool(tide["fog_horn_masking"]):
+			GameState.echo = maxf(0.0, GameState.echo - 6.0 * dt)
 	GameState.unseen_cd = maxf(0.0, GameState.unseen_cd - dt)
 	GameState.callout_cd = maxf(0.0, GameState.callout_cd - dt)
 	GameState.land_squash = maxf(0.0, GameState.land_squash - dt)
