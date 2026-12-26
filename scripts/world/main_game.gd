@@ -556,6 +556,7 @@ func _process(delta: float) -> void:
 			AudioEngine.play_sfx("mirage_thunder", -8.0)
 
 	world_builder.update_atmosphere(dt, cur_zone)
+	world_builder.advance_expedition_air(dt, in_ruins, actors, mythos)
 	AudioEngine.set_campus_room(GameState.campus_room if GameState.chapter == 0 else "", GameState.player_x)
 
 	if _post_fx_rect and _post_fx_rect.material is ShaderMaterial:
