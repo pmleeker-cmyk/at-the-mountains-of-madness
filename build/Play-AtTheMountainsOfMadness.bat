@@ -32,4 +32,5 @@ if not defined GODOT_EXEC (
   exit /b 1
 )
 
+"%GODOT_EXEC%" --headless --path "%REPO_DIR%" --import --quit >nul 2>&1
 start "" "%GODOT_EXEC%" --path "%REPO_DIR%"
