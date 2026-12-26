@@ -624,6 +624,9 @@ func _process(delta: float) -> void:
 		var fire_lit := GameState.beacons.size() > 0 and bool(GameState.beacons[0].get("lit", false))
 		var rate := 0.5 if fire_lit else 1.0
 		GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - dt * rate)
+	if GameState.chapter != 0:
+		var dw_dist := absf(dunwich.entity_x - GameState.player_x) if GameState.chapter == 6 else 99.0
+		AudioEngine.tick_expedition_ambience(dt, GameState.chapter, GameState.sanity, innsmouth.tide_level if GameState.chapter == 5 else 0.0, dw_dist, GameState.stregoicavar_midnight_timer)
 	GameState.unseen_cd = maxf(0.0, GameState.unseen_cd - dt)
 	GameState.callout_cd = maxf(0.0, GameState.callout_cd - dt)
 	GameState.land_squash = maxf(0.0, GameState.land_squash - dt)

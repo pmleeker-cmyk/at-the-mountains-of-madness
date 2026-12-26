@@ -3266,6 +3266,21 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.modals.journal.toggle_journal(false)
 	_assert(int(cmap.get("node_count", 0)) == 6 and int(cmap.get("string_count", 0)) >= 3, "Visual Red-String Investigation Corkboard renders 6 expedition pins with dynamic red-string links (got %s)" % str(cmap))
 
+	# 8. Item 3: Dynamic Expedition Ambient Audio (Heartbeat, Innsmouth Surf, Dunwich Whippoorwill Silence, Stregoicavar Bell)
+	var prev_muted := GameState.muted
+	GameState.muted = false
+	var hb_cue := AudioEngine.tick_expedition_ambience(2.0, 5, 22.0, 1.8, 99.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var surf_cue := AudioEngine.tick_expedition_ambience(0.2, 5, 80.0, 1.9, 99.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var whip_far := AudioEngine.tick_expedition_ambience(0.2, 6, 80.0, 0.0, 30.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var whip_near := AudioEngine.tick_expedition_ambience(0.2, 6, 80.0, 0.0, 6.0, 120.0)
+	AudioEngine._exp_ambient_timer = 0.05
+	var bell_cue := AudioEngine.tick_expedition_ambience(0.2, 8, 80.0, 0.0, 99.0, 20.0)
+	GameState.muted = prev_muted
+	_assert(hb_cue == "heartbeat_pulse" and surf_cue == "surf_swell" and whip_far == "whippoorwill" and whip_near == "" and bell_cue == "stregoicavar_bell", "Dynamic expedition ambience fires heartbeat, Innsmouth surf, Dunwich whippoorwill silence, and Stregoicavar bell")
+
 
 
 

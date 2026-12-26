@@ -42,6 +42,8 @@ var _pop_timer: float = 1.0
 var _thunder_timer: float = 14.0
 var _creak_timer: float = 6.0
 var _page_timer: float = 9.0
+var _exp_ambient_timer: float = 3.5
+var _heartbeat_timer: float = 1.2
 ## How many of each ambient cue have played (read by the headless tests).
 var campus_cue_counts: Dictionary = {}
 var last_spatial_pan: float = 0.0
@@ -1017,3 +1019,73 @@ func _synthesize_expedition_extras() -> void:
 	_mix_into(tele, _gen_tone(0.16, 540.0, 620.0, "tri", 0.26), 0.0)
 	_mix_into(tele, _gen_tone(0.18, 720.0, 880.0, "tri", 0.28), 0.15)
 	_sfx_streams["telegraph"] = _make_wav(tele)
+
+	# Dunwich night-bird: classic three-note whippoorwill call (silences when the Horror nears)
+	var whip := _blank(0.55)
+	_mix_into(whip, _gen_tone(0.11, 1180.0, 1080.0, "sine", 0.16), 0.0)
+	_mix_into(whip, _gen_tone(0.09, 890.0, 860.0, "sine", 0.12), 0.14)
+	_mix_into(whip, _gen_tone(0.18, 1040.0, 1480.0, "sine", 0.18), 0.26)
+	_sfx_streams["whippoorwill"] = _make_wav(whip)
+
+	# Innsmouth coastal surf swell (volume scales dynamically with Spring Tide level)
+	var surf := _gen_filtered_noise(1.6, 0.04, 0.26, true)
+	_sfx_streams["surf_swell"] = _make_wav(surf)
+
+	# Low-Sanity dynamic heartbeat pulse (sub-bass lub-dub)
+	var hb := _blank(0.42)
+	_mix_into(hb, _gen_tone(0.11, 62.0, 44.0, "sine", 0.42), 0.0)
+	_mix_into(hb, _gen_tone(0.13, 52.0, 38.0, "sine", 0.34), 0.18)
+	_sfx_streams["heartbeat_pulse"] = _make_wav(hb)
+
+	# Distant Stregoicavar iron midnight bell toll
+	var bell := _blank(1.4)
+	_mix_into(bell, _gen_tone(1.3, 184.0, 182.0, "sine", 0.24), 0.0)
+	_mix_into(bell, _gen_tone(0.9, 368.0, 364.0, "tri", 0.12), 0.0)
+	_sfx_streams["stregoicavar_bell"] = _make_wav(bell)
+
+
+func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level: float = 0.0, dunwich_dist: float = 99.0, midnight_timer: float = 120.0) -> String:
+	if chapter == 0 or GameState.muted:
+		return ""
+	var played := ""
+	# Dynamic low-Sanity heartbeat (pulses faster as Sanity falls below 38)
+	if sanity < 38.0:
+		_heartbeat_timer -= dt
+		if _heartbeat_timer <= 0.0:
+			var panic := clampf((38.0 - sanity) / 38.0, 0.0, 1.0)
+			_heartbeat_timer = lerpf(1.35, 0.52, panic)
+			play_sfx("heartbeat_pulse", lerpf(-16.0, -5.0, panic), lerpf(0.95, 1.12, panic))
+			campus_cue_counts["heartbeat_pulse"] = int(campus_cue_counts.get("heartbeat_pulse", 0)) + 1
+			played = "heartbeat_pulse"
+	else:
+		_heartbeat_timer = minf(_heartbeat_timer, 0.8)
+
+	# Chapter-specific ambient storytelling cues
+	_exp_ambient_timer -= dt
+	if _exp_ambient_timer <= 0.0:
+		match chapter:
+			5:
+				# Innsmouth surf swells louder with the rising October spring tide
+				var surf_db := lerpf(-22.0, -7.0, clampf(tide_level / 2.2, 0.0, 1.0))
+				play_sfx("surf_swell", surf_db, randf_range(0.92, 1.06))
+				campus_cue_counts["surf_swell"] = int(campus_cue_counts.get("surf_swell", 0)) + 1
+				_exp_ambient_timer = 4.6
+				played = "surf_swell"
+			6:
+				# Dunwich whippoorwills call in the valley — going dead silent when the Horror closes within 14m!
+				if dunwich_dist > 14.0:
+					play_sfx_at("whippoorwill", randf_range(-10.0, 10.0), -11.0, randf_range(0.96, 1.05))
+					campus_cue_counts["whippoorwill"] = int(campus_cue_counts.get("whippoorwill", 0)) + 1
+					played = "whippoorwill"
+				_exp_ambient_timer = 5.2
+			8:
+				# Stregoicavar distant iron bell tolls as midnight approaches (< 45s)
+				if midnight_timer < 45.0:
+					play_sfx("stregoicavar_bell", -10.0, 0.98)
+					campus_cue_counts["stregoicavar_bell"] = int(campus_cue_counts.get("stregoicavar_bell", 0)) + 1
+					played = "stregoicavar_bell"
+				_exp_ambient_timer = 6.5
+			_:
+				_exp_ambient_timer = 5.0
+	return played
+
