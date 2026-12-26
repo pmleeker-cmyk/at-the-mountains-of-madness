@@ -4,6 +4,8 @@ class_name Actors3D
 var camera: Camera3D
 var dyer_root: Node3D
 var dyer_mesh: Node3D
+var dyer_parka_rig: Node3D
+var dyer_professor_rig: Node3D
 var dyer_lamp: SpotLight3D
 var dyer_lamp_cone: MeshInstance3D
 var dyer_halo: OmniLight3D
@@ -45,6 +47,8 @@ var _cloth_normal_tex: ImageTexture
 var _slime_normal_tex: ImageTexture
 var _lamp_cone_mat: ShaderMaterial
 var _dyer_joints: Dictionary = {}
+var _parka_joints: Dictionary = {}
+var _professor_joints: Dictionary = {}
 var _shoggoth_joints: Dictionary = {}
 var _foot_step_side: int = 1
 var _last_shog_trail_x: float = -999.0
@@ -151,18 +155,141 @@ func _load_glb(path: String) -> Node3D:
 	return fallback
 
 
+func _prof_box(parent: Node3D, sz: Vector3, pos: Vector3, col: Color, rough: float = 0.86, metal: float = 0.06, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = rough
+	mat.metallic = metal
+	bm.material = mat
+	mi.mesh = bm
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
+func _build_professor_rig() -> Node3D:
+	# 1931 Miskatonic University Professor of History attire (tweed jacket, waistcoat, tie, spectacles, book satchel)
+	var rig := Node3D.new()
+	rig.name = "ProfessorCostume"
+
+	var c_tweed := Color(0.28, 0.20, 0.14)
+	var c_lapel := Color(0.20, 0.14, 0.10)
+	var c_vest := Color(0.15, 0.14, 0.14)
+	var c_shirt := Color(0.90, 0.87, 0.80)
+	var c_tie := Color(0.50, 0.13, 0.13)
+	var c_trouser := Color(0.14, 0.15, 0.18)
+	var c_shoe := Color(0.13, 0.08, 0.05)
+	var c_skin := Color(0.84, 0.69, 0.56)
+	var c_hair := Color(0.16, 0.11, 0.08)
+	var c_brass := Color(0.82, 0.66, 0.34)
+	var c_leather := Color(0.32, 0.19, 0.10)
+
+	# Tailored tweed torso, waistcoat, shirt collar, necktie & diagonal satchel strap
+	_prof_box(rig, Vector3(0.36, 0.62, 0.42), Vector3(0.0, 1.12, 0.0), c_tweed)
+	_prof_box(rig, Vector3(0.38, 0.16, 0.44), Vector3(0.0, 0.82, 0.0), c_tweed)
+	_prof_box(rig, Vector3(0.10, 0.46, 0.24), Vector3(0.15, 1.16, 0.0), c_vest)
+	_prof_box(rig, Vector3(0.08, 0.16, 0.18), Vector3(0.17, 1.36, 0.0), c_shirt)
+	_prof_box(rig, Vector3(0.05, 0.30, 0.06), Vector3(0.19, 1.24, 0.0), c_tie)
+	_prof_box(rig, Vector3(0.06, 0.34, 0.08), Vector3(0.17, 1.22, 0.12), c_lapel, 0.88, 0.04, Vector3(0.0, 0.0, -8.0))
+	_prof_box(rig, Vector3(0.06, 0.34, 0.08), Vector3(0.17, 1.22, -0.12), c_lapel, 0.88, 0.04, Vector3(0.0, 0.0, -8.0))
+	# Cross-body leather book satchel at back-hip
+	_prof_box(rig, Vector3(0.22, 0.28, 0.10), Vector3(-0.18, 0.88, -0.22), c_leather, 0.72, 0.08)
+	_prof_box(rig, Vector3(0.06, 0.05, 0.04), Vector3(-0.18, 0.90, -0.27), c_brass, 0.32, 0.75)
+
+	# Head pivot with neat 1930s hair & gold-rimmed round spectacles
+	var head := Node3D.new()
+	head.name = "Rig_Head"
+	head.position = Vector3(0.0, 1.46, 0.0)
+	rig.add_child(head)
+	_prof_box(head, Vector3(0.14, 0.10, 0.14), Vector3(0.0, 0.04, 0.0), c_skin, 0.78, 0.02)
+	_prof_box(head, Vector3(0.24, 0.26, 0.24), Vector3(0.02, 0.18, 0.0), c_skin, 0.76, 0.02)
+	_prof_box(head, Vector3(0.26, 0.10, 0.26), Vector3(0.0, 0.30, 0.0), c_hair, 0.82, 0.04)
+	_prof_box(head, Vector3(0.12, 0.18, 0.25), Vector3(-0.08, 0.21, 0.0), c_hair, 0.82, 0.04)
+	# Gold-rimmed spectacles
+	_prof_box(head, Vector3(0.03, 0.05, 0.07), Vector3(0.15, 0.20, 0.06), c_brass, 0.28, 0.80)
+	_prof_box(head, Vector3(0.03, 0.05, 0.07), Vector3(0.15, 0.20, -0.06), c_brass, 0.28, 0.80)
+	_prof_box(head, Vector3(0.02, 0.02, 0.06), Vector3(0.15, 0.21, 0.0), c_brass, 0.28, 0.80)
+
+	# Articulated Legs (flannel trousers + leather oxfords)
+	var hip_f := Node3D.new()
+	hip_f.name = "Rig_HipFront"
+	hip_f.position = Vector3(0.0, 0.78, 0.11)
+	rig.add_child(hip_f)
+	_prof_box(hip_f, Vector3(0.17, 0.68, 0.16), Vector3(0.0, -0.34, 0.0), c_trouser)
+	_prof_box(hip_f, Vector3(0.25, 0.11, 0.15), Vector3(0.04, -0.72, 0.0), c_shoe, 0.50, 0.18)
+
+	var hip_b := Node3D.new()
+	hip_b.name = "Rig_HipBack"
+	hip_b.position = Vector3(0.0, 0.78, -0.11)
+	rig.add_child(hip_b)
+	_prof_box(hip_b, Vector3(0.17, 0.68, 0.16), Vector3(0.0, -0.34, 0.0), c_trouser.darkened(0.08))
+	_prof_box(hip_b, Vector3(0.25, 0.11, 0.15), Vector3(0.04, -0.72, 0.0), c_shoe, 0.50, 0.18)
+
+	# Articulated Arms (tweed sleeves + cuffs + hands + optional Ice Pick)
+	var arm_f := Node3D.new()
+	arm_f.name = "Rig_ArmFront"
+	arm_f.position = Vector3(0.0, 1.34, 0.27)
+	rig.add_child(arm_f)
+	_prof_box(arm_f, Vector3(0.14, 0.54, 0.13), Vector3(0.0, -0.27, 0.0), c_tweed)
+	_prof_box(arm_f, Vector3(0.12, 0.06, 0.12), Vector3(0.0, -0.55, 0.0), c_shirt)
+	_prof_box(arm_f, Vector3(0.10, 0.10, 0.10), Vector3(0.02, -0.61, 0.0), c_skin, 0.76, 0.02)
+
+	var pick := Node3D.new()
+	pick.name = "Rig_IcePick"
+	pick.position = Vector3(0.06, -0.62, 0.02)
+	arm_f.add_child(pick)
+	_prof_box(pick, Vector3(0.05, 0.58, 0.05), Vector3(0.12, 0.0, 0.0), c_leather, 0.78, 0.08, Vector3(0.0, 0.0, -78.0))
+	_prof_box(pick, Vector3(0.05, 0.28, 0.04), Vector3(0.36, 0.06, 0.0), Color(0.76, 0.80, 0.84), 0.30, 0.82)
+	pick.visible = false
+
+	var arm_b := Node3D.new()
+	arm_b.name = "Rig_ArmBack"
+	arm_b.position = Vector3(0.0, 1.34, -0.27)
+	rig.add_child(arm_b)
+	_prof_box(arm_b, Vector3(0.14, 0.54, 0.13), Vector3(0.0, -0.27, 0.0), c_tweed.darkened(0.08))
+	_prof_box(arm_b, Vector3(0.12, 0.06, 0.12), Vector3(0.0, -0.55, 0.0), c_shirt)
+	_prof_box(arm_b, Vector3(0.10, 0.10, 0.10), Vector3(0.02, -0.61, 0.0), c_skin, 0.76, 0.02)
+
+	_apply_actor_grit(rig, _cloth_normal_tex, 2.4, 0.80, 0.12)
+	return rig
+
+
+func sync_player_costume() -> void:
+	var use_professor := GameState.chapter in [0, 4]
+	if dyer_professor_rig and is_instance_valid(dyer_professor_rig):
+		dyer_professor_rig.visible = use_professor
+	if dyer_parka_rig and is_instance_valid(dyer_parka_rig):
+		dyer_parka_rig.visible = not use_professor
+	_dyer_joints = _professor_joints if use_professor else _parka_joints
+
+
 func _build_dyer() -> void:
 	dyer_root = Node3D.new()
 	dyer_root.name = "ProfDyer"
 	add_child(dyer_root)
 
-	dyer_mesh = _load_glb("res://assets/models/char_dyer.glb")
-	_apply_actor_grit(dyer_mesh, _cloth_normal_tex, 2.0, 0.88, 0.14)
-	_dyer_joints.clear()
-	_collect_joints(dyer_mesh, _dyer_joints)
-	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
-		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe
+	dyer_mesh = Node3D.new()
+	dyer_mesh.name = "DyerVisualRoot"
 	dyer_root.add_child(dyer_mesh)
+
+	dyer_parka_rig = _load_glb("res://assets/models/char_dyer.glb")
+	_apply_actor_grit(dyer_parka_rig, _cloth_normal_tex, 2.0, 0.88, 0.14)
+	_parka_joints.clear()
+	_collect_joints(dyer_parka_rig, _parka_joints)
+	dyer_mesh.add_child(dyer_parka_rig)
+
+	dyer_professor_rig = _build_professor_rig()
+	_professor_joints.clear()
+	_collect_joints(dyer_professor_rig, _professor_joints)
+	dyer_mesh.add_child(dyer_professor_rig)
+
+	sync_player_costume()
+	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
+		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe and GameState.chapter != 0
 
 	# Tight, piercing 1931 carbide headlamp beam for brutal chiaroscuro contrast
 	dyer_lamp = SpotLight3D.new()
@@ -325,6 +452,12 @@ func rebuild_creatures() -> void:
 	scorch_marks.clear()
 	shoggoth_trails.clear()
 	_last_shog_trail_x = -999.0
+	sync_player_costume()
+
+	if GameState.chapter == 0:
+		if shoggoth_root and is_instance_valid(shoggoth_root):
+			shoggoth_root.visible = false
+		return
 
 	var rng := GameState.make_rng(GameState.seed_code + "-CR-%d" % GameState.chapter)
 
@@ -790,9 +923,10 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var cycle_rate := clampf(speed_abs * 1.55, 3.8, 13.5)
 		_walk_cycle += delta * cycle_rate
 
-	# Toggle gleaming Ice Pick attachment in Dyer's right hand once recovered
+	sync_player_costume()
+	# Toggle gleaming Ice Pick attachment in Dyer's right hand once recovered (never on calm campus)
 	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
-		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe
+		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe and GameState.chapter != 0
 
 	# Prof. Dyer 3D transform: vertical jump/catwalk height, velocity lean, squash-and-stretch, & articulated joints
 	var target_yaw := 0.0 if GameState.player_dir >= 0 else PI
@@ -929,7 +1063,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			lamp_mul = maxf(0.18, 1.0 - stress * 0.82)
 		else:
 			lamp_mul = 0.86 + sin(_time * 19.0) * 0.14 * stress
-	var lamp_active := GameState.lamp_on and GameState.battery > 0.0
+	var lamp_active := GameState.chapter != 0 and GameState.lamp_on and GameState.battery > 0.0
 	dyer_lamp.visible = lamp_active
 	dyer_lamp.light_energy = 14.0 * lamp_mul
 	if dyer_lamp_cone:
