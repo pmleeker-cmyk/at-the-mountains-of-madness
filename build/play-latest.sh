@@ -22,10 +22,16 @@ fi
 cd "${REPO_DIR}"
 
 # Pull latest updates from GitHub (fast-forward only; safe if offline or dirty)
+PULLED_NEW=0
 if command -v git >/dev/null 2>&1 && [[ -d "${REPO_DIR}/.git" ]]; then
   CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
   if [[ "${CURRENT_BRANCH}" == "main" ]] && git diff --quiet && git diff --cached --quiet; then
+    BEFORE_REV="$(git rev-parse HEAD 2>/dev/null || echo "")"
     git pull --ff-only origin main >/dev/null 2>&1 || true
+    AFTER_REV="$(git rev-parse HEAD 2>/dev/null || echo "")"
+    if [[ -n "${BEFORE_REV}" && "${BEFORE_REV}" != "${AFTER_REV}" ]]; then
+      PULLED_NEW=1
+    fi
   fi
 fi
 
@@ -76,6 +82,18 @@ if [[ -z "${GODOT_EXEC}" ]]; then
     zenity --error --title="At the Mountains of Madness" --text="${MSG}" >/dev/null 2>&1 || true
   fi
   exit 1
+fi
+
+# Refresh Godot's global class_name cache whenever new scripts are pulled or cache is stale
+CLASS_CACHE="${REPO_DIR}/.godot/global_script_class_cache.cfg"
+NEEDS_IMPORT="${PULLED_NEW}"
+if [[ ! -f "${CLASS_CACHE}" ]]; then
+  NEEDS_IMPORT=1
+elif [[ -n "$(find "${REPO_DIR}/scripts" -name '*.gd' -newer "${CLASS_CACHE}" -print -quit 2>/dev/null || true)" ]]; then
+  NEEDS_IMPORT=1
+fi
+if [[ "${NEEDS_IMPORT}" == "1" ]]; then
+  "${GODOT_EXEC}" --headless --path "${REPO_DIR}" --import --quit >/dev/null 2>&1 || true
 fi
 
 exec "${GODOT_EXEC}" --path "${REPO_DIR}"
