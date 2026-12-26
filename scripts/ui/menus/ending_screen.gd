@@ -14,6 +14,7 @@ var _end_body: Label
 
 
 var _replay_btn: Button
+var _miskatonic_btn: Button
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -97,6 +98,17 @@ func _build_ending() -> void:
 	)
 	btns.add_child(new_btn)
 
+	_miskatonic_btn = Button.new()
+	_miskatonic_btn.text = "CONTINUE TO MISKATONIC UNIVERSITY (CH. IV)"
+	MenuStyle.style_button(_miskatonic_btn, false, true)
+	_miskatonic_btn.visible = false
+	_miskatonic_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		if ui._main_game():
+			ui._main_game().start_miskatonic_university()
+	)
+	vb.add_child(_miskatonic_btn)
+
 
 func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	ui.journal.toggle_journal(false)
@@ -110,6 +122,7 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 		"escape": ["SURVIVED", MenuStyle.COL_CYAN],
 		"sea_true": ["WORLD UNSEALED", MenuStyle.COL_CYAN],
 		"insight": ["BEYOND THE MIRAGE", MenuStyle.COL_VIOLET],
+		"miskatonic_guardian": ["ARKHAM SECURED", MenuStyle.COL_CYAN],
 		"cold": ["LOST · EXPOSURE", MenuStyle.COL_FLARE_HI],
 		"madness": ["LOST · PSYCHOSIS", MenuStyle.COL_FLARE_HI],
 	}
@@ -126,6 +139,8 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	_end_body.text = body
 	if _end_triptych:
 		_end_triptych.set_story(kind)
+	if _miskatonic_btn:
+		_miskatonic_btn.visible = kind in ["escape", "sea_true", "insight"]
 	_ending_overlay.visible = true
 
 

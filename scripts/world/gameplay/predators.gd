@@ -62,7 +62,7 @@ func _move_shoggoth_step(step_dx: float, dt: float) -> void:
 func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 	var diff := GameState.get_difficulty()
 	var lit_beacons := 0
-	if GameState.chapter == 2:
+	if GameState.chapter in [2, 4]:
 		for b in GameState.beacons:
 			if b["lit"]:
 				lit_beacons += 1

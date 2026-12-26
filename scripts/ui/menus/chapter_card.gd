@@ -60,7 +60,17 @@ func _build_chapter_card() -> void:
 func show_chapter_card() -> void:
 	if not _chapter_card:
 		return
-	if GameState.chapter == 3:
+	if GameState.chapter == 4:
+		_chapter_card.color = Color(0.05, 0.04, 0.035, 0.95)
+		_chap_eyebrow.text = "CHAPTER IV · ARKHAM, AUTUMN 1931"
+		_chap_eyebrow.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+		_chap_title.text = "MISKATONIC UNIVERSITY"
+		_chap_title.add_theme_color_override("font_color", MenuStyle.COL_SNOW)
+		_chap_sub.text = "A storm blackout strikes campus as the Antarctic crates awaken across Geology Hall, Orne Library, and the Catacombs."
+		_chap_sub.add_theme_color_override("font_color", Color(0.90, 0.85, 0.76, 0.90))
+		if _chap_triptych:
+			_chap_triptych.set_story("chapter_4")
+	elif GameState.chapter == 3:
 		_chapter_card.color = Color(0.03, 0.02, 0.06, 0.95)
 		_chap_eyebrow.text = "CHAPTER III · BEYOND THE WESTERN MIRAGE"
 		_chap_eyebrow.add_theme_color_override("font_color", MenuStyle.COL_VIOLET)

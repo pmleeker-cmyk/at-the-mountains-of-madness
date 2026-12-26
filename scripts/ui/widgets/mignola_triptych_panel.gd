@@ -11,6 +11,8 @@ func set_story(key: String) -> void:
 
 func _spot_color() -> Color:
 	match story_key:
+		"chapter_4", "miskatonic_guardian":
+			return Color(0.92, 0.76, 0.42, 0.96)
 		"chapter_3", "insight":
 			return Color(0.78, 0.50, 1.0, 0.96)
 		"chapter_2", "sea_true":
@@ -26,6 +28,8 @@ func _spot_color() -> Color:
 
 func _sky_color() -> Color:
 	match story_key:
+		"chapter_4", "miskatonic_guardian":
+			return Color(0.11, 0.08, 0.07, 1.0)
 		"chapter_3", "insight":
 			return Color(0.11, 0.06, 0.18, 1.0)
 		"chapter_2", "sea_true":

@@ -78,6 +78,16 @@ func start_daily_dispatch() -> void:
 	start_expedition()
 
 
+func start_miskatonic_university() -> void:
+	modals.title.hide_title()
+	modals.ending.hide_ending()
+	hud.set_gameplay_visible(true)
+	GameState.started = true
+	GameState.ended = false
+	GameState.enter_miskatonic_university()
+	hud.refresh()
+
+
 func resume_saved_expedition() -> bool:
 	if not GameState.load_saved_run():
 		GameState.toast_requested.emit("No expedition checkpoint found.", 2.4)
@@ -92,7 +102,7 @@ func resume_saved_expedition() -> bool:
 	AudioEngine.play_sfx("paper")
 	if GameState.escape_active:
 		GameState.toast_requested.emit("THE HALL IS COLLAPSING — FLEE BACK TO LAKE'S CAMP!" if GameState.escape_mode == "seal" else "FIVE-POINTED GATE UNSEALING — SURVIVE UNTIL IT OPENS!", 4.0)
-	var ch_lbl := "Chapter III" if GameState.chapter == 3 else ("Chapter II" if GameState.chapter == 2 else "Chapter I")
+	var ch_lbl := "Chapter IV · Miskatonic" if GameState.chapter == 4 else ("Chapter III" if GameState.chapter == 3 else ("Chapter II" if GameState.chapter == 2 else "Chapter I"))
 	GameState.toast_requested.emit("Resumed Seed %s · %s (%d/3 decoded)" % [GameState.seed_code, ch_lbl, GameState.murals_decoded.size()], 3.6)
 	hud.refresh()
 	return true

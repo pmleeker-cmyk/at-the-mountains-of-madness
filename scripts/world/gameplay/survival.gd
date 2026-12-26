@@ -27,7 +27,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 	var diff := GameState.get_difficulty()
 	var ztype: String = String(cur_zone.get("type", ""))
 	var is_rim := ztype == "rim"
-	var near_stove := GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 3.4
+	var is_miskatonic := GameState.chapter == 4
+	var near_stove := GameState.chapter in [1, 4] and absf(GameState.player_x - GameState.stove_x) < 3.4
 	if is_sea:
 		GameState.heat = minf(100.0, GameState.heat + 0.9 * dt)
 	elif near_stove:
@@ -36,7 +37,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var heat_mul: float = float(arch.get("heat_mul", 1.0))
 		var outdoor_mul := 1.25 if GameState.is_mutator_active("polar_night") else 1.0
-		var base_drain := 0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul))
+		var base_drain := (0.28 if ztype == "miskatonic_catacombs" else 0.08) if is_miskatonic else (0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul)))
 		GameState.heat = maxf(0.0, GameState.heat - base_drain * float(diff["heat_drain"]) * dt)
 	# Heat or Sanity at zero ends the run whatever drained it (murals, the specimen, a dash, a gale).
 	if GameState.check_vitals():
@@ -59,7 +60,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 				GameState.field_thought.emit(String(arch_d.get("note", "")), 3.0)
 
 	# Ambient SFX timers
-	if GameState.chapter == 1 and absf(GameState.player_x - GameState.stove_x) < 8.5:
+	if GameState.chapter in [1, 4] and absf(GameState.player_x - GameState.stove_x) < 8.5:
 		_next_crackle -= dt
 		if _next_crackle <= 0.0:
 			AudioEngine.play_sfx("crackle", -10.0)

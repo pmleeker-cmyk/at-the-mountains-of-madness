@@ -17,6 +17,7 @@ var _mutator_btns: Dictionary = {}
 var _mutator_hint_lbl: Label
 var _options_btn: Button
 var _options_box: VBoxContainer
+var _btn_miskatonic: Button
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -184,6 +185,24 @@ func _build_title() -> void:
 	_mutator_hint_lbl.add_theme_font_size_override("font_size", 11)
 	_mutator_hint_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.68, 0.80))
 	_options_box.add_child(_mutator_hint_lbl)
+
+	var camp_row := HBoxContainer.new()
+	camp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_options_box.add_child(camp_row)
+
+	var btn_mu := Button.new()
+	btn_mu.text = "ENTER MISKATONIC UNIVERSITY (CH. IV · ARKHAM 1931)"
+	MenuStyle.style_button(btn_mu, false, true)
+	btn_mu.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		var typed := GameState.normalize_seed(_seed_input.text)
+		if typed != GameState.seed_code:
+			GameState.build_expedition(typed, GameState.difficulty)
+		if ui._main_game():
+			ui._main_game().start_miskatonic_university()
+	)
+	camp_row.add_child(btn_mu)
+	_btn_miskatonic = btn_mu
 
 	var start_wrap := HBoxContainer.new()
 	start_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
