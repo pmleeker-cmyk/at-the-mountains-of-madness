@@ -5,6 +5,8 @@ class_name Actors3D
 signal creatures_rebuilt
 
 var camera: Camera3D
+var depth_outline_quad: MeshInstance3D
+var _depth_outline_mat: ShaderMaterial
 var dyer_root: Node3D
 var dyer_mesh: Node3D
 var dyer_parka_rig: Node3D
@@ -89,10 +91,41 @@ func _ready() -> void:
 	camera.current = true
 	add_child(camera)
 
+	# Forward+ 3D depth + normal-buffer Mignola ink pass (stays hidden on gl_compatibility/dummy)
+	depth_outline_quad = MeshInstance3D.new()
+	depth_outline_quad.name = "ForwardPlusDepthOutline"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.0, 2.0)
+	qm.flip_faces = true
+	var o_shader := load("res://assets/shaders/noir_depth_outline.gdshader") as Shader
+	if o_shader:
+		_depth_outline_mat = ShaderMaterial.new()
+		_depth_outline_mat.shader = o_shader
+		qm.material = _depth_outline_mat
+	depth_outline_quad.mesh = qm
+	depth_outline_quad.extra_cull_margin = 16384.0
+	depth_outline_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	depth_outline_quad.ignore_occlusion_culling = true
+	depth_outline_quad.visible = false
+	camera.add_child(depth_outline_quad)
+
 	_build_dyer()
 	_build_shoggoth()
 
 	GameState.echo_emitted.connect(spawn_echo_ring)
+
+
+func is_forward_plus() -> bool:
+	return RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
+func set_depth_outline_strength(strength: float) -> void:
+	if not is_instance_valid(depth_outline_quad):
+		return
+	var active := is_forward_plus() and strength > 0.001 and _depth_outline_mat != null
+	depth_outline_quad.visible = active
+	if _depth_outline_mat:
+		_depth_outline_mat.set_shader_parameter("outline_strength", strength)
 
 
 func _collect_joints(node: Node, out: Dictionary) -> void:

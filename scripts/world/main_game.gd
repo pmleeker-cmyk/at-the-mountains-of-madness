@@ -619,6 +619,10 @@ func step_simulation(delta: float) -> void:
 		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002:
 			_last_fx_is_study = is_study
 			_last_fx_edge = eff_edge
+			var use_3d_ink := actors != null and actors.is_forward_plus()
+			if actors != null:
+				actors.set_depth_outline_strength(eff_edge)
+			smat.set_shader_parameter("use_depth_outlines", 1.0 if use_3d_ink else 0.0)
 			smat.set_shader_parameter("edge_strength", eff_edge)
 			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
 			smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)

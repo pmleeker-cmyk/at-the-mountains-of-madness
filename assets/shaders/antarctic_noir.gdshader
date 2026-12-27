@@ -29,6 +29,9 @@ uniform float frost_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float flash_pulse : hint_range(0.0, 1.0) = 0.0;
 uniform float flare_kiss : hint_range(0.0, 1.0) = 0.0;
 uniform float brightness : hint_range(0.5, 1.6) = 1.0;
+// 1.0 on Forward+ where noir_depth_outline.gdshader handles true 3D depth+normal ink;
+// 0.0 on gl_compatibility / fallback where 2D Sobel ink runs here.
+uniform float use_depth_outlines : hint_range(0.0, 1.0) = 0.0;
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -85,9 +88,9 @@ void fragment() {
 	vec3 w_r  = texture(screen_tex, uv + vec2( 2.0 * px.x, 0.0)).rgb;
 	vec3 w_b  = texture(screen_tex, uv + vec2( 0.0,   2.0 * px.y)).rgb;
 
-	// 3x3 Sobel luminance & chroma edge-ink pass (carves sharp silhouettes & stone facets)
+	// 3x3 Sobel luminance & chroma edge-ink pass (used on gl_compatibility; skipped on Forward+)
 	float edge = 0.0;
-	if (edge_strength > 0.001) {
+	if (edge_strength > 0.001 && use_depth_outlines < 0.5) {
 		vec3 c_tl = texture(screen_tex, uv + vec2(-px.x, -px.y)).rgb;
 		vec3 c_tr = texture(screen_tex, uv + vec2( px.x, -px.y)).rgb;
 		vec3 c_bl = texture(screen_tex, uv + vec2(-px.x,  px.y)).rgb;
