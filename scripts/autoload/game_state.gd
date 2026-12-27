@@ -275,6 +275,8 @@ const RUN_SAVE_FIELDS := {
 	"armitage_ward_timer": {"min": 0.0},
 	"scholar_background": {},
 	"hypotheses_solved": {},
+	"return_expedition_ngplus": {},
+	"ngplus_term_count": {"min": 0},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -1305,6 +1307,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	known_glyphs = ["", "", ""]
 	gate_input.clear()
 	gate_unlocked = false
+	return_expedition_ngplus = false
 
 	shoggoth_x = gate_x - 6.5
 	shoggoth_state = "STALK"
@@ -3104,6 +3107,8 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 		eff_amount *= 0.90
 	if equipped_companion == "wilmarth":
 		eff_amount *= 0.85
+	if return_expedition_ngplus:
+		eff_amount *= 1.20
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
@@ -3337,6 +3342,37 @@ func get_academic_dossier() -> Dictionary:
 		"commissions_done": commissions_completed.size(),
 		"research_xp_total": research_xp_total,
 		"skill_checks_passed": skill_checks_passed,
+		"deans_commendation": return_expedition_ngplus,
+		"ngplus_term": ngplus_term_count,
+	}
+
+
+var return_expedition_ngplus: bool = false
+var ngplus_term_count: int = 0
+
+
+func start_return_expedition_ngplus() -> Dictionary:
+	return_expedition_ngplus = true
+	ngplus_term_count += 1
+	heat = 100.0
+	sanity = 100.0
+	battery = 100.0
+	echo = 0.0
+	ended = false
+	companion_save_used = false
+	companion_directive_used_chapters.clear()
+	armitage_ward_timer = 0.0
+	tomes_studied.clear()
+	hypotheses_solved.clear()
+	commissions_completed.clear()
+	dialogue_checks_done.clear()
+	toast_requested.emit("1932 RETURN EXPEDITION (TERM %d) — SKILLS, GEAR & STANDING CARRIED OVER!" % ngplus_term_count, 4.2)
+	state_changed.emit()
+	return {
+		"term": ngplus_term_count,
+		"skills": scholar_skills.duplicate(),
+		"gear_tiers": gear_tiers.duplicate(),
+		"dept_reputation": dept_reputation.duplicate(),
 	}
 
 
@@ -3626,6 +3662,8 @@ func award_research_xp(amount: int, reason: String = "") -> int:
 		eff = int(roundf(float(eff) * 1.15))
 	if equipped_companion == "wilmarth":
 		eff = int(roundf(float(eff) * 1.10))
+	if return_expedition_ngplus:
+		eff = int(roundf(float(eff) * 1.25))
 	research_xp += eff
 	research_xp_total += eff
 	if reason != "":

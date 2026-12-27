@@ -22,6 +22,7 @@ var _end_ledger: VBoxContainer
 
 
 var _replay_btn: Button
+var _ngplus_btn: Button
 var _new_btn: Button
 var _miskatonic_btn: Button
 var _anim: Tween
@@ -169,6 +170,16 @@ func _build_ending() -> void:
 	)
 	side.add_child(_replay_btn)
 
+	_ngplus_btn = Button.new()
+	_ngplus_btn.text = "1932 RETURN EXPEDITION (NG+)"
+	_ngplus_btn.pressed.connect(func():
+		AudioEngine.play_sfx("beacon")
+		if ui._main_game():
+			ui._main_game().start_miskatonic_campus(true)
+		GameState.start_return_expedition_ngplus()
+	)
+	side.add_child(_ngplus_btn)
+
 	_new_btn = Button.new()
 	_new_btn.text = "NEW ANTARCTIC EXPEDITION"
 	_new_btn.pressed.connect(func():
@@ -189,7 +200,7 @@ func _gap(height: float) -> Control:
 ## Exactly one button is the solid-brass main action: "Continue" when the run
 ## leads on to Chapter IV, otherwise "Return to Miskatonic Campus".
 func _style_actions(can_continue: bool) -> void:
-	for btn in [_miskatonic_btn, _replay_btn, _new_btn]:
+	for btn in [_miskatonic_btn, _replay_btn, _ngplus_btn, _new_btn]:
 		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			btn.remove_theme_color_override(key)
 		btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
@@ -198,6 +209,7 @@ func _style_actions(can_continue: bool) -> void:
 		MenuStyle.style_button(_replay_btn)
 	else:
 		MenuStyle.style_button_primary(_replay_btn)
+	MenuStyle.style_button(_ngplus_btn)
 	MenuStyle.style_button_subtle(_new_btn)
 
 
@@ -276,6 +288,8 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	if String(dossier["companion_name"]) != "Solo Fieldwork":
 		_add_ledger_row("Field companion", String(dossier["companion_name"]))
 	_add_ledger_row("Scholarly record", "%d XP · %d/6 Comm." % [int(dossier["research_xp_total"]), int(dossier["commissions_done"])])
+	if bool(dossier.get("deans_commendation", false)):
+		_add_ledger_row("Dean's commendation", "1932 Return Term %d (NG+)" % int(dossier.get("ngplus_term", 1)))
 
 	_end_title.text = title
 	_end_body.text = body
