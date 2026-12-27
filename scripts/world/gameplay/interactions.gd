@@ -460,7 +460,13 @@ func interact(h: Dictionary) -> void:
 			if game.innsmouth.bolt_door(did):
 				AudioEngine.play_sfx("latch")
 				GameState.bulkheads_sealed += 1
-				GameState.float_text_requested.emit(float(h["x"]), 2.2, "DOOR BOLTED! (6s HOLD)", Color(0.95, 0.78, 0.44))
+				var hold_txt := "DOOR BOLTED! (6s HOLD)"
+				if GameState.passes_skill_check("mechanics", 2):
+					game.innsmouth.doors[did]["hold"] = float(game.innsmouth.doors[did].get("hold", 6.0)) + 3.0
+					GameState.skill_checks_passed += 1
+					GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK)
+					hold_txt = "DOOR BRACED! [MECH 2: 9s HOLD]"
+				GameState.float_text_requested.emit(float(h["x"]), 2.2, hold_txt, Color(0.95, 0.78, 0.44))
 				GameState.toast_requested.emit("Gilman House door bolted — climb to the upper transom!", 2.8)
 			else:
 				GameState.toast_requested.emit("The timber bolt is already drawn or splintered.", 2.0)
@@ -509,7 +515,13 @@ func interact(h: Dictionary) -> void:
 			if bool(inc.get("ok", false)):
 				AudioEngine.play_sfx("beacon")
 				var stg := int(inc["stage"])
-				GameState.float_text_requested.emit(float(h["x"]), 2.5, "COUNTER-INCANTATION %d / 3!" % stg, Color(0.84, 0.68, 1.0))
+				var altar_txt := "COUNTER-INCANTATION %d / 3!" % stg
+				if GameState.passes_skill_check("occultism", 3):
+					GameState.sanity = minf(100.0, GameState.sanity + 12.0)
+					GameState.skill_checks_passed += 1
+					GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK)
+					altar_txt += " [OCC 3: +12 SAN]"
+				GameState.float_text_requested.emit(float(h["x"]), 2.5, altar_txt, Color(0.84, 0.68, 1.0))
 				if bool(inc.get("banished", false)):
 					modals.dialog.open_log(
 						"SENTINEL HILL ALTAR · THE THIRD VERSE",
@@ -722,6 +734,16 @@ func interact(h: Dictionary) -> void:
 			GameState.hit_stop = 0.04
 			GameState.insight = minf(100.0, GameState.insight + 15.0)
 			GameState.sanity = minf(100.0, GameState.sanity + 10.0)
+			if GameState.chapter == 7 and GameState.passes_skill_check("fieldcraft", 2):
+				GameState.heat = minf(100.0, GameState.heat + 25.0)
+				GameState.battery = minf(100.0, GameState.battery + 15.0)
+				GameState.skill_checks_passed += 1
+				GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK, "Hyperborean Brazier [FC 2]")
+			elif GameState.chapter == 8 and GameState.passes_skill_check("composure", 3):
+				GameState.sanity = minf(100.0, GameState.sanity + 20.0)
+				GameState.stregoicavar_midnight_timer += 8.0
+				GameState.skill_checks_passed += 1
+				GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK, "Watch-Fire Vigil [COMP 3]")
 			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.8)
 			AudioEngine.play_sfx("beacon")
 			world_builder.refresh_prop_visuals()

@@ -1181,3 +1181,82 @@ func _refresh_scholar() -> void:
 			crow.add_child(cbtn)
 		_scholar_vbox.add_child(crow)
 
+	_scholar_vbox.add_child(MenuStyle.divider())
+
+	# 4. Miskatonic Department Reputation & Faction Perks
+	var dhdr := Label.new()
+	dhdr.text = "MISKATONIC DEPARTMENT STANDING (FACTIONS & PERKS)"
+	MenuStyle.style_label(dhdr, "caption", MenuStyle.COL_BRASS_HI)
+	_scholar_vbox.add_child(dhdr)
+
+	for dk in rpg.DEPARTMENTS.keys():
+		var dinfo: Dictionary = rpg.DEPARTMENTS[dk]
+		var rep := GameState.get_dept_reputation(dk)
+		var drk := GameState.get_dept_rank(dk)
+		var title_s := "Visiting Scholar" if drk == 0 else (String(dinfo["rank1_title"]) if drk == 1 else String(dinfo["rank2_title"]))
+		var dcol := VBoxContainer.new()
+		dcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var dl := Label.new()
+		dl.text = "%s   ·   %s (%d REP · RANK %d/2)" % [String(dinfo["name"]), title_s, rep, drk]
+		MenuStyle.style_label(dl, "body", MenuStyle.COL_VERDIGRIS if drk >= 2 else (MenuStyle.COL_BRASS_HI if drk == 1 else MenuStyle.COL_VELLUM))
+		dcol.add_child(dl)
+		var dp := Label.new()
+		var p1 := "[UNLOCKED] " if drk >= 1 else "[25 REP] "
+		var p2 := "[UNLOCKED] " if drk >= 2 else "[60 REP] "
+		dp.text = "%s%s   |   %s%s" % [p1, String(dinfo["rank1_perk"]), p2, String(dinfo["rank2_perk"])]
+		dp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MenuStyle.style_label(dp, "caption", MenuStyle.COL_VELLUM_DIM)
+		dcol.add_child(dp)
+		_scholar_vbox.add_child(dcol)
+
+	_scholar_vbox.add_child(MenuStyle.divider())
+
+	# 5. Orne Library Tome Training (spend 1 Campus Period in Ch. 0 for +20 XP & +12 Dept Standing)
+	var thdr := Label.new()
+	thdr.text = "ORNE LIBRARY STUDY TOMES (%d / %d STUDIED · 1 CAMPUS PERIOD EACH)" % [GameState.tomes_studied.size(), rpg.LIBRARY_TOMES.size()]
+	MenuStyle.style_label(thdr, "caption", MenuStyle.COL_BRASS_HI)
+	_scholar_vbox.add_child(thdr)
+
+	for tid in rpg.LIBRARY_TOMES.keys():
+		var tome: Dictionary = rpg.LIBRARY_TOMES[tid]
+		var studied := GameState.tomes_studied.has(tid)
+		var trow := HBoxContainer.new()
+		trow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		trow.add_theme_constant_override("separation", MenuStyle.GAP)
+		var tcol := VBoxContainer.new()
+		tcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tl := Label.new()
+		tl.text = "%s   [%s]" % [String(tome["title"]), "STUDIED" if studied else "+%d XP · +%d REP" % [int(tome["xp_gain"]), int(tome["rep_gain"])]]
+		MenuStyle.style_label(tl, "body", MenuStyle.COL_VERDIGRIS if studied else MenuStyle.COL_VELLUM)
+		tcol.add_child(tl)
+		var tn := Label.new()
+		tn.text = String(tome["note"])
+		tn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MenuStyle.style_label(tn, "caption", MenuStyle.COL_VELLUM_DIM)
+		tcol.add_child(tn)
+		trow.add_child(tcol)
+		var tbtn := Button.new()
+		tbtn.custom_minimum_size = Vector2(148, 30)
+		tbtn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+		if studied:
+			tbtn.text = "STUDIED"
+			tbtn.disabled = true
+			MenuStyle.style_button_subtle(tbtn)
+		elif GameState.chapter != 0:
+			tbtn.text = "CAMPUS ONLY"
+			tbtn.disabled = true
+			MenuStyle.style_button_subtle(tbtn)
+		else:
+			tbtn.text = "STUDY (1 PERIOD)"
+			MenuStyle.style_button(tbtn, false, true)
+			var cap_tid: String = String(tid)
+			tbtn.pressed.connect(func():
+				var sres := GameState.study_library_tome(cap_tid)
+				if bool(sres.get("ok", false)):
+					AudioEngine.play_sfx("page_turn")
+					_refresh_journal_content()
+			)
+		trow.add_child(tbtn)
+		_scholar_vbox.add_child(trow)
+
+

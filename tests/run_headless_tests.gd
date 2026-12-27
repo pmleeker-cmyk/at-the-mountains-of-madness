@@ -5190,9 +5190,36 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	_assert(j_tabs != null and j_tabs.get_tab_count() == 6 and j_tabs.get_tab_title(5) == "Scholar", "ScholarRPG Phase 4: Journal exposes 6th 'Scholar' tab cleanly")
 	_assert(s_box != null and s_box.get_child_count() >= 15, "ScholarRPG Phase 4: Scholar tab populates skills, gear tiers, and commissions (got %d rows)" % (s_box.get_child_count() if s_box else 0))
 
+	# 9. v5.1: Department Reputation Perks & Orne Library Tome Training
+	GameState.dept_reputation = rpg.default_dept_reputation()
+	GameState.tomes_studied.clear()
+	GameState.chapter = 0
+	var p_before := GameState.campus_period
+	var d_before := GameState.campus_day
+	var xp_t_before := GameState.research_xp
+	var t_res := GameState.study_library_tome("tome_eibon_folio")
+	_assert(bool(t_res.get("ok", false)) and GameState.tomes_studied.has("tome_eibon_folio") and GameState.research_xp == xp_t_before + 20 and GameState.get_dept_reputation("orne_library") == 12, "ScholarRPG v5.1: Studying Orne Library tome awards +20 XP & +12 Orne Library rep")
+	_assert((GameState.campus_day > d_before) or (GameState.campus_period != p_before), "ScholarRPG v5.1: Studying a tome advances the Campus Calendar by 1 period")
+	_assert(not bool(GameState.study_library_tome("tome_eibon_folio").get("ok", false)), "ScholarRPG v5.1: Same tome cannot be studied twice in one run")
+	GameState.add_dept_reputation("orne_library", 15)
+	_assert(GameState.get_dept_rank("orne_library") == 1, "ScholarRPG v5.1: Crossing 25 rep unlocks Orne Library Rank 1 (Library Fellow)")
+	var xp_bonus_got := GameState.award_research_xp(20, "Plate Exposed")
+	_assert(xp_bonus_got == 23, "ScholarRPG v5.1: Orne Library Rank 1 grants +15%% Research XP on plates/murals (got %d)" % xp_bonus_got)
+	GameState.add_dept_reputation("engineering_wing", 60)
+	GameState.add_dept_reputation("folklore_dept", 60)
+	var chg_before := GameState.charges
+	var flk_before := GameState.flasks
+	GameState.pick_tempered = false
+	GameState.apply_department_perks()
+	_assert(GameState.charges == chg_before + 1 and GameState.pick_tempered and GameState.flasks == mini(4, flk_before + 1), "ScholarRPG v5.1: Engineering & Folklore Rank 2 perks grant Charge, Tempered Pick, and Flask")
+	main.modals.journal._refresh_journal_content()
+	_assert(main.modals.journal._scholar_vbox.get_child_count() >= 25, "ScholarRPG v5.1: Scholar Sheet UI renders Skills, Gear, Commissions, Departments & Tomes")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.gear_tiers = rpg.default_gear_tiers()
+	GameState.dept_reputation = rpg.default_dept_reputation()
+	GameState.tomes_studied.clear()
 	GameState.commissions_completed.clear()
 	GameState.dialogue_checks_done.clear()
 	GameState.research_xp = 0

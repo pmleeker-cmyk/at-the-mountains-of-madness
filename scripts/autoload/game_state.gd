@@ -267,6 +267,8 @@ const RUN_SAVE_FIELDS := {
 	"commissions_completed": {},
 	"dialogue_checks_done": {},
 	"gear_tiers": {},
+	"dept_reputation": {},
+	"tomes_studied": {},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -1799,6 +1801,7 @@ func apply_campus_preps() -> void:
 		battery = minf(100.0, battery + 15.0)
 	if bool(campus_preps.get("darkroom_flash", false)):
 		flashbulbs = mini(8, flashbulbs + 2)
+	apply_department_perks()
 	if bool(campus_preps.get("peaslee_glyph", false)) and gate_code.size() > 0 and known_glyphs.size() > 0 and String(known_glyphs[0]) == "":
 		known_glyphs[0] = String(gate_code[0])
 	if bool(campus_preps.get("pabodie_blueprints", false)):
@@ -3090,6 +3093,8 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	if equipped_outfit == "carpathian_cloak":
 		eff_amount *= 0.90
 	eff_amount *= ScholarRPGScript.stealth_echo_mul(get_skill_rank("stealth"))
+	if get_dept_rank("folklore_dept") >= 2:
+		eff_amount *= 0.90
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
@@ -3267,6 +3272,62 @@ var skill_checks_passed: int = 0
 var commissions_completed: Dictionary = {}
 var dialogue_checks_done: Dictionary = {}
 var gear_tiers: Dictionary = ScholarRPGScript.default_gear_tiers()
+var dept_reputation: Dictionary = ScholarRPGScript.default_dept_reputation()
+var tomes_studied: Dictionary = {}
+
+
+func get_dept_reputation(dept_key: String) -> int:
+	return maxi(0, int(dept_reputation.get(dept_key, 0)))
+
+
+func get_dept_rank(dept_key: String) -> int:
+	return ScholarRPGScript.dept_rank(get_dept_reputation(dept_key))
+
+
+func add_dept_reputation(dept_key: String, amount: int) -> int:
+	if amount <= 0 or not ScholarRPGScript.DEPARTMENTS.has(dept_key):
+		return get_dept_reputation(dept_key)
+	var old_rank := get_dept_rank(dept_key)
+	var new_rep := get_dept_reputation(dept_key) + amount
+	dept_reputation[dept_key] = new_rep
+	var new_rank := get_dept_rank(dept_key)
+	if new_rank > old_rank:
+		var dinfo: Dictionary = ScholarRPGScript.DEPARTMENTS[dept_key]
+		var title := String(dinfo["rank1_title"] if new_rank == 1 else dinfo["rank2_title"])
+		toast_requested.emit("%s STANDING: %s UNLOCKED!" % [String(dinfo["name"]), title.to_upper()], 3.5)
+	state_changed.emit()
+	return new_rep
+
+
+func apply_department_perks() -> void:
+	if get_dept_rank("orne_library") >= 2:
+		flashbulbs = mini(8, flashbulbs + 1)
+		insight = minf(100.0, insight + 10.0)
+	if get_dept_rank("engineering_wing") >= 1:
+		charges += 1
+	if get_dept_rank("engineering_wing") >= 2:
+		pick_tempered = true
+	if get_dept_rank("folklore_dept") >= 1:
+		flares = mini(5, flares + 1)
+	if get_dept_rank("folklore_dept") >= 2:
+		flasks = mini(4, flasks + 1)
+
+
+func study_library_tome(tome_id: String) -> Dictionary:
+	if tomes_studied.has(tome_id):
+		return {"ok": false, "reason": "already_studied"}
+	var tome: Dictionary = ScholarRPGScript.LIBRARY_TOMES.get(tome_id, {})
+	if tome.is_empty():
+		return {"ok": false, "reason": "unknown"}
+	tomes_studied[tome_id] = true
+	var xp := int(tome.get("xp_gain", 20))
+	var rep := int(tome.get("rep_gain", 12))
+	var dept := String(tome.get("dept", "orne_library"))
+	if chapter == 0:
+		advance_campus_time(1)
+	add_dept_reputation(dept, rep)
+	award_research_xp(xp, "Orne Library Study")
+	return {"ok": true, "tome": tome, "xp": xp, "rep": rep, "dept": dept}
 
 
 func get_gear_tier(gear_key: String) -> int:
@@ -3320,6 +3381,9 @@ func complete_commission(comm_id: String) -> Dictionary:
 	if c.is_empty():
 		return {}
 	commissions_completed[comm_id] = true
+	var patron := String(c.get("patron", ""))
+	if ScholarRPGScript.PATRON_TO_DEPT.has(patron):
+		add_dept_reputation(String(ScholarRPGScript.PATRON_TO_DEPT[patron]), 25)
 	var xp := int(c.get("xp_reward", 40))
 	award_research_xp(xp, "Commission: %s" % String(c.get("title", comm_id)))
 	return c
@@ -3346,6 +3410,9 @@ func trigger_skill_dialogue_check(check_id: String) -> Dictionary:
 	if first_time:
 		dialogue_checks_done[check_id] = true
 		skill_checks_passed += 1
+		var npc := String(chk.get("npc", ""))
+		if ScholarRPGScript.PATRON_TO_DEPT.has(npc):
+			add_dept_reputation(String(ScholarRPGScript.PATRON_TO_DEPT[npc]), 10)
 		award_research_xp(int(chk.get("xp_bonus", 15)), "Faculty Discourse")
 	return {"ok": true, "first_time": first_time, "response": String(chk.get("response", "")), "xp_bonus": int(chk.get("xp_bonus", 15)) if first_time else 0}
 
@@ -3361,12 +3428,15 @@ func passes_skill_check(skill_key: String, required_rank: int) -> bool:
 func award_research_xp(amount: int, reason: String = "") -> int:
 	if amount <= 0:
 		return 0
-	research_xp += amount
-	research_xp_total += amount
+	var eff := amount
+	if get_dept_rank("orne_library") >= 1 and (reason.find("Plate") != -1 or reason.find("Mural") != -1):
+		eff = int(roundf(float(amount) * 1.15))
+	research_xp += eff
+	research_xp_total += eff
 	if reason != "":
-		toast_requested.emit("+%d RESEARCH XP · %s (Total: %d XP)" % [amount, reason, research_xp], 2.6)
+		toast_requested.emit("+%d RESEARCH XP · %s (Total: %d XP)" % [eff, reason, research_xp], 2.6)
 	state_changed.emit()
-	return amount
+	return eff
 
 
 func upgrade_scholar_skill(skill_key: String) -> bool:
