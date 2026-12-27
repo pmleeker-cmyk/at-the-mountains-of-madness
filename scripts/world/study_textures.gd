@@ -9,6 +9,9 @@ static var _cache: Dictionary = {}
 static func _cached(key: String, builder: Callable) -> ImageTexture:
 	if not _cache.has(key):
 		var img: Image = builder.call()
+		# Mipmaps: the floor and wall textures are seen at grazing angles, where they otherwise shimmer
+		if not img.has_mipmaps():
+			img.generate_mipmaps()
 		_cache[key] = ImageTexture.create_from_image(img)
 	return _cache[key]
 
@@ -19,31 +22,46 @@ static func get_wood_normal() -> ImageTexture:
 		n.seed = 4411
 		n.noise_type = FastNoiseLite.TYPE_SIMPLEX
 		n.fractal_octaves = 3
-		n.frequency = 0.04
-		var img := n.get_seamless_image(128, 128)
-		img.bump_map_to_normal_map(1.5)
+		# 256 (was 128) at half the frequency: the same figure in the wood, twice as finely drawn
+		n.frequency = 0.02
+		var img := n.get_seamless_image(256, 256)
+		img.bump_map_to_normal_map(1.9)
 		return img
 	)
 
 
 static func get_plank_floor_albedo() -> ImageTexture:
 	return _cached("plank_floor", func() -> Image:
-		var w := 256
-		var h := 256
+		# 512 (was 256): the same eight oak boards a tile. Each board now has long fibre, its own
+		# tone, a waxed paler middle where feet have polished it, dirt-dark edges at the seams,
+		# and here and there a knot.
+		var w := 512
+		var h := 512
 		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-		var plank_h := 32
+		var plank_h := 64
 		for y in range(h):
 			var row := int(y / plank_h)
 			var local_y := y % plank_h
-			var is_seam_h := local_y == 0 or local_y == plank_h - 1
-			var joint_x := (row * 97 + 43) % w
+			var is_seam_h := local_y <= 1 or local_y >= plank_h - 2
+			var joint_x := (row * 194 + 86) % w
+			var knot_x := float((row * 151 + 60) % w)
+			var knot_y := float(plank_h) * (0.30 + 0.40 * (float((row * 7) % 5) / 4.0))
+			var has_knot := row % 3 != 1
 			for x in range(w):
 				var seg := 0 if x < joint_x else 1
 				var hash_v := sin(float(row * 17 + seg * 31) * 12.9898) * 43758.5453
 				var shade: float = hash_v - floorf(hash_v)
-				var grain := sin(float(x) * 0.14 + float(y) * 0.65 + shade * 6.0) * 0.5 + 0.5
-				var base := Color(0.24, 0.15, 0.085).lerp(Color(0.17, 0.10, 0.055), shade * 0.55 + grain * 0.25)
-				if is_seam_h or abs(x - joint_x) <= 1:
+				var grain := sin(float(x) * 0.07 + float(y) * 0.325 + shade * 6.0) * 0.5 + 0.5
+				var fh := sin(float(y) * 12.9898 + float(x / 11 + row * 53) * 78.233) * 43758.5453
+				var fibre: float = fh - floorf(fh)
+				var base := Color(0.24, 0.15, 0.085).lerp(Color(0.17, 0.10, 0.055), shade * 0.55 + grain * 0.20 + fibre * 0.09)
+				var seam_d := float(mini(local_y, plank_h - 1 - local_y))
+				base = base.darkened(0.22 * (1.0 - smoothstep(1.0, 9.0, seam_d))).lightened(0.045 * smoothstep(9.0, 26.0, seam_d))
+				if has_knot:
+					var kd := Vector2((float(x) - knot_x) * 0.55, float(local_y) - knot_y).length()
+					if kd < 9.0:
+						base = base.darkened(0.42 * (1.0 - kd / 9.0) + 0.10 * sin(kd * 2.2))
+				if is_seam_h or abs(x - joint_x) <= 2:
 					base = base.darkened(0.55)
 				img.set_pixel(x, y, base)
 		return img

@@ -14,6 +14,7 @@ const VIEW_H := 384
 
 const SKY_TOP := Color(0.030, 0.046, 0.095)
 const SKY_LOW := Color(0.200, 0.235, 0.325)
+const TWILIGHT := Color(0.235, 0.330, 0.455)
 const HAZE := Color(0.082, 0.102, 0.152)
 const STONE := Color(0.026, 0.034, 0.052)
 const STONE_LIT := Color(0.058, 0.070, 0.098)
@@ -145,7 +146,9 @@ static func arkham_night(variant: int, aspect: float, sky_only: bool = false) ->
 		# 1. Sky, darkest overhead
 		for y in range(h):
 			var t := clampf(float(y) / (fh * 0.80), 0.0, 1.0)
-			img.fill_rect(Rect2i(0, y, w, 1), SKY_TOP.lerp(SKY_LOW, t * t))
+			# the last of an October dusk: a cold steel-blue band low over the roofs (kept cool, never warm)
+			var dusk := smoothstep(0.62, 0.96, t) * (1.0 - smoothstep(0.96, 1.0, t) * 0.35)
+			img.fill_rect(Rect2i(0, y, w, 1), SKY_TOP.lerp(SKY_LOW, t * t).lerp(TWILIGHT, dusk * 0.55))
 
 		# 2. Torn rain cloud, drawn small and enlarged, brightest where the moon is behind it
 		var cw := maxi(16, w / 4)

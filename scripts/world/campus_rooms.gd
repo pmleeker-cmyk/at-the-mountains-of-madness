@@ -16,6 +16,7 @@ const SEG := 6.0
 const DESK_TOP_Y := 0.7975 # top surface of prop_campus_desk
 const LOW_TABLE_TOP_Y := 0.553 # top surface of prop_campus_coffee_table at the Study's 1.25 scale
 const MOON_SHAFT_TILT := 26.0 # degrees a moonlight shaft leans out from the wall
+const TWILIGHT_TILT := 24.0 # degrees the dusk shaft under a sash window leans out from the wall
 const FLOOR_SPECULAR_MAX := 0.15 # polished floors above this threw white glare under the chandeliers
 const LANE_CLEAR_Z := -1.2
 const FOREGROUND_MAX_H := 0.46
@@ -399,6 +400,31 @@ static func _moon_shaft(parent: Node3D, pos: Vector3, size: Vector2) -> void:
 	shaft.set_meta("campus_part", "MoonShaft")
 
 
+## Lamplight thrown back off a surface: a warm additive pool lying flat on a desk top or the floor
+## (no light is added, so the eight-light budget is untouched).
+static func _bounce(parent: Node3D, pos: Vector3, size: Vector2, tint: Color) -> void:
+	var mat := CampusMaterials.overlay("bounce_%s" % tint.to_html(), CampusTextures.soft_blob(), tint, true)
+	var b := _flat(parent, size, pos, mat)
+	b.name = "LampBounce"
+	b.set_meta("campus_part", "LampBounce")
+
+
+## Cold dusk coming in at a window: a faint blue-grey shaft leaning out from the glass and a pool
+## of it on the floor below, both behind the walking lane. It is the cool half of the room's
+## warm-against-cool contrast.
+static func _twilight_spill(parent: Node3D, x: float, sill_y: float, w: float, h: float) -> void:
+	var shaft_mat := CampusMaterials.overlay("twilight_shaft", CampusTextures.light_shaft(), Color(0.46, 0.62, 0.96, 0.18), true)
+	var reach := minf(1.9, LANE_CLEAR_Z - (WALL_Z + 0.12) - 0.05)
+	var shaft_len := (sill_y + h * 0.55) / cos(deg_to_rad(TWILIGHT_TILT))
+	var shaft := _quad(parent, Vector2(w * 1.05, shaft_len), Vector3(x, (sill_y + h * 0.55) * 0.5, WALL_Z + 0.12 + reach * 0.5), shaft_mat, Vector3(-TWILIGHT_TILT, 0.0, 0.0))
+	shaft.name = "TwilightShaft"
+	shaft.set_meta("campus_part", "TwilightShaft")
+	var pool_mat := CampusMaterials.overlay("twilight_pool", CampusTextures.soft_blob(), Color(0.40, 0.56, 0.92, 0.32), true)
+	var pool := _flat(parent, Vector2(w + 1.6, reach), Vector3(x, 0.0185, WALL_Z + 0.12 + reach * 0.5), pool_mat)
+	pool.name = "TwilightPool"
+	pool.set_meta("campus_part", "TwilightPool")
+
+
 static func _halo(parent: Node3D, amb: CampusAmbience, pos: Vector3, size: float, tint: Color, fire: bool = false) -> void:
 	var key := "halo_%s" % tint.to_html()
 	var mat := CampusMaterials.overlay(key, CampusTextures.soft_blob(), tint, true)
@@ -517,6 +543,7 @@ static func _window(parent: Node3D, amb: CampusAmbience, x: float, sill_y: float
 	var cy := sill_y + h * 0.5
 	var z := WALL_Z + 0.03
 	_window_layers(parent, amb, Vector2(w, h), Vector3(x, cy, z), diamond)
+	_twilight_spill(parent, x, sill_y, w, h)
 	# frame: jambs, head, deep sill and one mullion
 	for sx in [-1.0, 1.0]:
 		_box(parent, Vector3(0.14, h + 0.20, 0.16), Vector3(x + sx * (w * 0.5 + 0.07), cy, z + 0.05), frame)
@@ -842,9 +869,12 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	# the morning's post, under seal, in a brass tray at the desk's near corner
 	prop(root, "mail_tray", Vector3(x_desk - 0.58, DESK_TOP_Y, -1.72 + 0.14), -9.0)
 	var lamp_pos := Vector3(x_desk + 0.66, 1.22, -1.72 - 0.16)
-	var dl := _light(root, lamp_pos + Vector3(0.0, 0.05, 0.30), Color(0.86, 0.95, 0.70), 1.15, 3.4)
+	# the bulb is warm tungsten; only the glass shade (the halo) is green
+	var dl := _light(root, lamp_pos + Vector3(0.0, 0.05, 0.30), Color(1.0, 0.84, 0.56), 1.40, 3.6)
 	dl.name = "BankerLampLight"
-	amb.lamp_lights.append({"light": dl, "base": 1.15, "seed": 4.0})
+	amb.lamp_lights.append({"light": dl, "base": 1.40, "seed": 4.0})
+	_bounce(root, Vector3(x_desk + 0.50, DESK_TOP_Y + 0.004, -1.72), Vector2(1.25, 0.80), Color(1.0, 0.74, 0.36, 0.34))
+	_bounce(root, Vector3(x_desk + 0.30, 0.0185, -2.05), Vector2(3.0, 1.55), Color(1.0, 0.66, 0.30, 0.22))
 	_halo(root, amb, lamp_pos + Vector3(0.0, 0.0, 0.22), 0.95, Color(0.40, 0.95, 0.55, 0.22))
 	_hang(root, Vector3(x_desk + 0.63, 3.05, WALL_Z + 0.05), Vector2(1.00, 0.71), "antarctica", WallArt.antarctica_map(1.55 / 1.10), _wood("Walnut"), "MapAntarctica")
 	_sconce(root, amb, x_desk - 0.42, 3.35)
@@ -1015,9 +1045,11 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 	show.name = "RpgShowcase"
 	_tome_display(root, show, Vector3(x_table, 0.0, -1.76))
 	root.add_child(show)
-	var tl := _light(root, Vector3(x_table, 1.45, -1.45), Color(0.84, 0.95, 0.70), 1.25, 4.2)
+	var tl := _light(root, Vector3(x_table, 1.45, -1.45), Color(1.0, 0.85, 0.58), 1.40, 4.4)
 	tl.name = "ReadingLampLight"
-	amb.lamp_lights.append({"light": tl, "base": 1.25, "seed": 3.0})
+	amb.lamp_lights.append({"light": tl, "base": 1.40, "seed": 3.0})
+	_bounce(root, Vector3(x_table, TABLE_TOP_Y + 0.004, -1.76), Vector2(2.5, 1.0), Color(1.0, 0.74, 0.36, 0.26))
+	_bounce(root, Vector3(x_table, 0.0185, -2.0), Vector2(4.0, 1.5), Color(1.0, 0.66, 0.30, 0.20))
 	for sx in [-0.70, 0.70]:
 		_halo(root, amb, Vector3(x_table + sx, 1.20, -1.62), 0.95, Color(0.40, 0.95, 0.55, 0.22))
 
@@ -1080,6 +1112,7 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 	# The grand stone hearth
 	prop(root, "hearth", Vector3(x_hearth, 0.0, WALL_Z + 0.46), 0.0, Vector2(3.8, 1.4))
 	_fire(root, amb, Vector3(x_hearth, 0.26, WALL_Z + 0.50), 1.15, 2.5, 10.5)
+	_bounce(root, Vector3(x_hearth, 0.0185, WALL_Z + 1.20), Vector2(4.2, 1.7), Color(1.0, 0.52, 0.20, 0.24))
 
 	# Chess and newspaper nook by the second window
 	_window(root, amb, x_chess, 1.72, 1.50, 2.60, _wood("Walnut"), true, "VelvetGreen")
