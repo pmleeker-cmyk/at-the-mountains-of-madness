@@ -177,19 +177,19 @@ def build_face(k, skin, lip, mouth_line, sclera, iris, eye, brow_hair, brass, le
     # eyes: white, dark iris and pupil, with a lid over the top
     for sz in (1.0, -1.0):
         ez = 0.033 * sz
-        k.sphere(0.0125, (0.088, 1.655, ez), sclera, scale=(0.72, 0.74, 1.12), segs=10, rings=6, name="EyeWhite")
-        k.sphere(0.0066, (0.0955, 1.655, ez), iris, scale=(0.5, 1.0, 1.0), segs=8, rings=5, name="Iris")
+        k.sphere(0.0125, (0.088, 1.655, ez), sclera, scale=(0.72, 0.74, 1.12), segs=8, rings=5, name="EyeWhite")
+        k.sphere(0.0066, (0.0955, 1.655, ez), iris, scale=(0.5, 1.0, 1.0), segs=6, rings=4, name="Iris")
         k.sphere(0.0034, (0.0978, 1.655, ez), eye, scale=(0.5, 1.0, 1.0), segs=6, rings=4, name="Pupil")
-        k.sphere(0.0138, (0.0865, 1.6595, ez), skin, scale=(0.74, 0.52, 1.10), segs=10, rings=6, name="EyeLid")
-        k.sphere(0.012, (0.086, 1.646, ez), skin, scale=(0.66, 0.30, 1.06), segs=10, rings=5, name="LowerLid")
+        k.sphere(0.0138, (0.0865, 1.6595, ez), skin, scale=(0.74, 0.52, 1.10), segs=8, rings=5, name="EyeLid")
+        k.sphere(0.012, (0.086, 1.646, ez), skin, scale=(0.66, 0.30, 1.06), segs=8, rings=4, name="LowerLid")
         k.tube([(0.100, 1.6755, 0.016 * sz), (0.104, 1.6805, 0.032 * sz), (0.097, 1.6775, 0.051 * sz)], 0.0036, brow_hair, segs=5, radii=[0.0032, 0.0030, 0.0016], name="Eyebrow")
     # mouth: upper and lower lip with a dark line between
     k.sphere(0.02, (0.094, 1.5745, 0.0), lip, scale=(0.46, 0.20, 1.22), segs=10, rings=5, name="UpperLip")
     k.sphere(0.02, (0.092, 1.5665, 0.0), lip, scale=(0.46, 0.26, 1.05), segs=10, rings=5, name="LowerLip")
-    k.box((0.008, 0.0024, 0.044), (0.0985, 1.5708, 0.0), mouth_line, bevel=0.001, name="MouthLine")
+    k.box((0.008, 0.0024, 0.044), (0.0985, 1.5708, 0.0), mouth_line, bevel=0.001, segs=1, name="MouthLine")
     # thin wire-framed round spectacles
     for sz in (1.0, -1.0):
-        k.torus(0.0205, 0.0016, (0.1065, 1.655, 0.033 * sz), brass, rot=(0, 0, 90), segs=16, tube=4, name="SpecRim")
+        k.torus(0.0205, 0.0016, (0.1065, 1.655, 0.033 * sz), brass, rot=(0, 0, 90), segs=12, tube=4, name="SpecRim")
         k.cyl(0.0197, 0.0197, 0.0010, (0.1065, 1.655, 0.033 * sz), lens, segs=14, rot=(0, 0, 90), name="SpecLens")
         temple = [(0.1065, 1.659, 0.054 * sz), (0.060, 1.662, 0.082 * sz), (0.000, 1.662, 0.088 * sz), (-0.016, 1.643, 0.086 * sz)] if temple_back else [(0.1065, 1.659, 0.054 * sz), (0.060, 1.662, 0.084 * sz), (0.020, 1.662, 0.090 * sz)]
         k.tube(temple, 0.0014, brass, segs=4, name="SpecTemple")

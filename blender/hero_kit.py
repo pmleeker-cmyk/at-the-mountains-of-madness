@@ -138,7 +138,7 @@ def paint_canvas(name, dark, light, seed=23, size=HERO, snow=0.0, snow_heights=(
         for (centre, spread) in snow_heights:
             settle = np.maximum(settle, np.exp(-((y - centre) / spread) ** 2))
         grain = nk._fbm(size, seed + 41, 4, 24) * 0.6 + np.random.default_rng(seed + 43).random((size, size)) * 0.4
-        dust = _step(0.70 - 0.34 * settle * snow, 0.76 - 0.34 * settle * snow, grain)
+        dust = _step(0.78 - 0.30 * settle * snow, 0.83 - 0.30 * settle * snow, grain)
         rgb = rgb * (1.0 - dust[..., None]) + np.array((0.90, 0.93, 0.96))[None, None, :] * dust[..., None]
         rough = np.maximum(rough, dust * 0.99)
         height = height + dust * 0.30
@@ -175,8 +175,8 @@ def paint_fur(name, dark, light, seed=71, size=HERO, frost=0.0):
     roots = _step(0.60, 0.72, 1.0 - clump * 0.6 - tuft * 0.4)
     rgb = nk._tint(tone, dark, light) * (1.0 - roots * 0.60)[..., None]
     if frost > 0.0:
-        tips = _step(0.74 - 0.10 * frost, 0.82 - 0.10 * frost, strands * 0.5 + clump * 0.5)
-        rgb = rgb * (1.0 - tips[..., None] * 0.85) + np.array((0.92, 0.95, 0.97))[None, None, :] * tips[..., None] * 0.85
+        tips = _step(0.80 - 0.06 * frost, 0.88 - 0.06 * frost, strands * 0.5 + clump * 0.5)
+        rgb = rgb * (1.0 - tips[..., None] * 0.7) + np.array((0.92, 0.95, 0.97))[None, None, :] * tips[..., None] * 0.7
     return _finish(name, rgb, tuft * 0.5 + clump * 0.35 + strands * 0.15, np.full((size, size), 0.98), 2.6)
 
 
@@ -184,12 +184,12 @@ def paint_leather(name, dark, light, seed=31, size=HERO, scuff=0.5):
     """Worn grain leather: creases inked dark, edges and scratches rubbed pale and dry."""
     cells = nk._fbm(size, seed, 2, 40)
     crease = np.abs(nk._fbm(size, seed + 3, 4, 7) - 0.5) * 2.0
-    tone = _poster(cells * 0.40 + crease * 0.60, 4)
+    tone = _poster(0.25 + cells * 0.35 + crease * 0.40, 4)
     cracks = _step(0.12, 0.05, crease)
     scratch = _step(0.90, 0.97, np.abs(np.sin((_aniso(size, 5, 40, seed + 13) * 3.0 + _aniso(size, 40, 5, seed + 15) * 0.6) * math.pi * 4.0))) * _step(0.45, 0.65, nk._fbm(size, seed + 17, 2, 5))
     rub = _step(0.62, 0.78, nk._fbm(size, seed + 19, 3, 4)) * scuff
     rgb = nk._tint(np.clip(tone + rub * 0.30, 0, 1), dark, light)
-    rgb *= (1.0 - cracks * 0.70)[..., None]
+    rgb *= (1.0 - cracks * 0.50)[..., None]
     pale = np.clip(scratch * scuff, 0, 1)[..., None]
     rgb = rgb * (1.0 - pale * 0.55) + np.array(light)[None, None, :] * 1.25 * pale * 0.55
     rough = 0.52 + rub * 0.30 + pale[..., 0] * 0.30 + cracks * 0.20
@@ -358,10 +358,10 @@ def bellows_camera(k, f, leather, bellows, brass, steel, glass, scale=1.0):
     """Pickman's Lens: a folding bellows plate camera. f is a Frame on the chest; the lens looks along +x.
     Body, drop bed, pleated bellows drawn out to a brass lens standard, viewfinder and a flash pan."""
     s = scale
-    k.box((0.050 * s, 0.108 * s, 0.140 * s), f.p(0.025 * s, 0.0, 0.0), leather, bevel=0.009, rot=f.rot(), name="CameraBody")
-    k.box((0.006 * s, 0.092 * s, 0.124 * s), f.p(0.052 * s, 0.0, 0.0), brass, bevel=0.002, rot=f.rot(), name="CameraFrontPlate")
+    k.box((0.050 * s, 0.108 * s, 0.140 * s), f.p(0.025 * s, 0.0, 0.0), leather, bevel=0.009, rot=f.rot(), segs=1, name="CameraBody")
+    k.box((0.006 * s, 0.092 * s, 0.124 * s), f.p(0.052 * s, 0.0, 0.0), brass, bevel=0.002, rot=f.rot(), segs=1, name="CameraFrontPlate")
     # the drop bed the lens standard rides out on, with its two brass struts
-    k.box((0.096 * s, 0.007 * s, 0.116 * s), f.p(0.098 * s, -0.050 * s, 0.0), leather, bevel=0.003, rot=f.rot(), name="CameraBed")
+    k.box((0.096 * s, 0.007 * s, 0.116 * s), f.p(0.098 * s, -0.050 * s, 0.0), leather, bevel=0.003, rot=f.rot(), segs=1, name="CameraBed")
     for sz in (1.0, -1.0):
         k.tube([f.p(0.052 * s, 0.020 * s, sz * 0.060 * s), f.p(0.138 * s, -0.046 * s, sz * 0.056 * s)], 0.0026 * s, brass, segs=4, name="CameraStrut")
     # bellows: square pleats that step down toward the lens
@@ -375,12 +375,12 @@ def bellows_camera(k, f, leather, bellows, brass, steel, glass, scale=1.0):
         rings.append([f.p(x, -half_h, -half_w), f.p(x, -half_h, half_w), f.p(x, half_h, half_w), f.p(x, half_h, -half_w)])
     k.loft(rings, bellows, "CameraBellows", cap_start=False, cap_end=False, smooth=20.0)
     # lens standard, brass barrel, shutter ring and the glass
-    k.box((0.008 * s, 0.062 * s, 0.076 * s), f.p(0.121 * s, 0.0, 0.0), brass, bevel=0.003, rot=f.rot(), name="CameraStandard")
+    k.box((0.008 * s, 0.062 * s, 0.076 * s), f.p(0.121 * s, 0.0, 0.0), brass, bevel=0.003, rot=f.rot(), segs=1, name="CameraStandard")
     k.cyl(0.026 * s, 0.023 * s, 0.026 * s, f.p(0.136 * s, 0.0, 0.0), brass, segs=12, rot=f.rot(rz=-90.0), bevel=0.003, name="CameraLens")
     k.torus(0.0245 * s, 0.0036 * s, f.p(0.149 * s, 0.0, 0.0), steel, rot=f.rot(rz=90.0), segs=12, tube=4, name="CameraShutterRing")
     k.cyl(0.018 * s, 0.018 * s, 0.004 * s, f.p(0.150 * s, 0.0, 0.0), glass, segs=12, rot=f.rot(rz=-90.0), name="CameraGlass")
     # brilliant viewfinder on top and the wind knob
-    k.box((0.022 * s, 0.020 * s, 0.022 * s), f.p(0.030 * s, 0.064 * s, -0.040 * s), brass, bevel=0.004, rot=f.rot(), name="CameraFinder")
+    k.box((0.022 * s, 0.020 * s, 0.022 * s), f.p(0.030 * s, 0.064 * s, -0.040 * s), brass, bevel=0.004, rot=f.rot(), segs=1, name="CameraFinder")
     k.cyl(0.010 * s, 0.010 * s, 0.012 * s, f.p(0.022 * s, 0.060 * s, 0.050 * s), brass, segs=8, name="CameraKnob")
     # magnesium flash pan on a stem at the side
     k.cyl(0.0036 * s, 0.0036 * s, 0.070 * s, f.p(0.020 * s, 0.062 * s, 0.078 * s), brass, segs=5, name="FlashStem")
@@ -406,9 +406,10 @@ def pocket_lantern(k, pos, brass, flame, size=1.0):
     k.torus(0.035 * s, 0.0026, (lx, ly, lz), brass, segs=12, tube=4, name="LanternGuard")
 
 
-def ice_axe(k, grip, pitch, z, ash, leather, steel, length=0.68):
+def ice_axe(k, grip, pitch, z, ash, leather, steel, length=0.68, flip=False, head=1.0, loop=True, bevel=0.004):
     """Ice axe: ash shaft with a leather grip and wrist loop, steel spike and ferrule, pick and adze.
-    grip is where the hand (or the belt frog) holds it; pitch tips the head forward from upright."""
+    grip is where the hand holds it; pitch tips the head forward from upright. flip turns the pick to
+    point backward (as it hangs at the hip), head scales the steel head, loop adds the wrist loop."""
     hx, hy = grip
     dx, dy = math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
     up = length - 0.20  # the hand grips a fifth of the way up from the spike
@@ -420,17 +421,20 @@ def ice_axe(k, grip, pitch, z, ash, leather, steel, length=0.68):
     k.cyl(0.0185, 0.0185, 0.17, at(0.01), leather, segs=8, rot=(0, 0, -pitch), bevel=0.004, name="PickGrip")
     k.cyl(0.0, 0.0150, 0.085, at(-0.20 - 0.040), steel, segs=6, rot=(0, 0, -pitch), name="PickSpike")
     k.cyl(0.0170, 0.0170, 0.030, at(-0.195), steel, segs=8, rot=(0, 0, -pitch), name="PickFerrule")
-    head = at(up - 0.005)
-    k.box((0.050, 0.044, 0.034), head, steel, bevel=0.006, rot=(0, 0, -pitch), name="PickCollar")
-    k.extrude([(-0.015, 0.024), (0.10, 0.026), (0.21, 0.010), (0.295, -0.034), (0.335, -0.090), (0.288, -0.050), (0.205, -0.016), (0.10, -0.006), (-0.015, -0.008)], 0.020, head, steel, bevel=0.004, rot=(0, 0, -pitch), name="PickBlade")
-    k.extrude([(0.015, 0.020), (-0.085, 0.016), (-0.115, -0.004), (-0.085, 0.002), (0.015, -0.006)], 0.062, head, steel, bevel=0.004, rot=(0, 0, -pitch), name="PickAdze")
+    head_at = at(up - 0.005)
+    fx = -head if flip else head
+    k.box((0.050, 0.044, 0.034), head_at, steel, bevel=0.006, rot=(0, 0, -pitch), segs=1, name="PickCollar")
+    k.extrude([(x * fx, y * head) for (x, y) in [(-0.015, 0.024), (0.10, 0.026), (0.21, 0.010), (0.295, -0.034), (0.335, -0.090), (0.288, -0.050), (0.205, -0.016), (0.10, -0.006), (-0.015, -0.008)]], 0.020, head_at, steel, bevel=bevel, rot=(0, 0, -pitch), name="PickBlade")
+    k.extrude([(x * fx, y * head) for (x, y) in [(0.015, 0.020), (-0.085, 0.016), (-0.115, -0.004), (-0.085, 0.002), (0.015, -0.006)]], 0.062 * head, head_at, steel, bevel=bevel, rot=(0, 0, -pitch), name="PickAdze")
+    if not loop:
+        return
     k.tube([at(0.10), (hx + dx * 0.06 - dy * 0.05, hy + dy * 0.06 + dx * 0.05, z + 0.012), (hx - dy * 0.06, hy + dx * 0.06, z + 0.012), at(-0.03)], 0.0036, leather, segs=4, name="PickWristLoop")
 
 
 # ---------------------------------------------------------------------------
 # Baked chiaroscuro and the finishing pass
 # ---------------------------------------------------------------------------
-def bake_shade(k, floor=0.30, reach=0.11, rays=10, seed=7, skip=(), soft=()):
+def bake_shade(k, floor=0.38, reach=0.09, rays=10, seed=7, skip=(), soft=()):
     """Shade every vertex by how enclosed it is (folds, under the lapel, the eye sockets, between the
     arm and the coat) and by how far it turns from a high light. The result is stored as vertex
     colour, which the game multiplies into the painted cloth. Materials named in `skip` (things that
@@ -473,7 +477,7 @@ def bake_shade(k, floor=0.30, reach=0.11, rays=10, seed=7, skip=(), soft=()):
                     open_sky += w * (hit[3] / reach) ** 2
             ao = open_sky / total if total > 0.0 else 1.0
             sky = 0.80 + 0.20 * max(-0.6, n.z)  # Blender z is up
-            vals.append(max(low, min(1.0, (0.18 + 0.82 * ao ** 1.25) * sky + 0.06)))
+            vals.append(max(low, min(1.0, (0.30 + 0.70 * ao ** 1.2) * sky + 0.06)))
         flat = []
         for s in vals:
             flat.extend((s, s, s, 1.0))
