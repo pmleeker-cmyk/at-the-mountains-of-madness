@@ -31,7 +31,7 @@ const PALETTES := {
 const SHAFT_SPACING := 9.5
 const SHADOW_FADE_HEIGHT := 2.6 # a jump this high fades the Professor's shadow to nothing
 const LUNGE_LANE_REACH := 9.0
-const MOTE_ALPHA := 0.055
+const MOTE_ALPHA := 0.032
 
 static var _mist_tex: ImageTexture
 static var _shaft_tex: ImageTexture
@@ -194,7 +194,7 @@ func build() -> void:
 	near_flakes.scale_amount_max = 1.5
 	var fq := QuadMesh.new()
 	fq.size = Vector2(0.34, 0.34)
-	var fm := _overlay_mat(CampusTextures.soft_blob(), Color(0.95, 0.97, 1.0, 0.20), false)
+	var fm := _overlay_mat(CampusTextures.soft_blob(), Color(0.95, 0.97, 1.0, 0.13), false)
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	fq.material = fm
 	near_flakes.mesh = fq
