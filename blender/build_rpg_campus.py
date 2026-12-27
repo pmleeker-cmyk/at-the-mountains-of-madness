@@ -103,8 +103,9 @@ _HEAD = [
 class Scholar:
     """Body measurements. width / depth broaden the trunk; hem is where the coat ends; belly rounds the front."""
 
-    def __init__(self, width=1.0, depth=1.0, hem=0.76, belly=0.0, jaw=1.0):
+    def __init__(self, width=1.0, depth=1.0, hem=0.76, belly=0.0, jaw=1.0, open_front=1.0):
         self.w, self.d, self.hem, self.belly, self.jaw = width, depth, hem, belly, jaw
+        self.open_front = open_front  # 1 = a jacket worn open; smaller = an overcoat buttoned across
         rows = []
         for (y, front, back, half_w, cx) in _JACKET:
             swell = belly * max(0.0, 1.0 - abs(y - 1.0) / 0.30)
@@ -136,12 +137,11 @@ class Scholar:
         x = cx + (ca * front if ca > 0 else ca * back) * scale
         return (x, y, sa * half_w * scale)
 
-    @staticmethod
-    def gap(y):
+    def gap(self, y):
         """Half-angle of the open coat front at height y."""
         if y >= 1.04:
-            return 7.0 + (40.0 - 7.0) * min(1.0, (y - 1.04) / 0.40)
-        return 7.0 + (17.0 - 7.0) * min(1.0, (1.04 - y) / 0.28)
+            return (7.0 + (40.0 - 7.0) * min(1.0, (y - 1.04) / 0.40)) * self.open_front
+        return (7.0 + (17.0 - 7.0) * min(1.0, (1.04 - y) / 0.28)) * self.open_front
 
     def _head_row(self, y):
         rows = _HEAD
@@ -417,12 +417,17 @@ def _head(k, sc, m, hair="parted", beard=False, moustache=False, specs="wire"):
         k.loft(rows, m["hair"], "Beard", closed=False, smooth=80.0)
         for sz in (1.0, -1.0):
             k.loft([[H(sz * (62.0 + 26.0 * i / 4), y, 1.045) for i in range(5)] for y in (1.552, 1.585, 1.620, 1.655, 1.692)], m["hair"], "SideWhisker", closed=False, smooth=80.0)
+    if beard == "long":
+        # an old man's beard, left to grow down over his collar
+        k.sphere(0.066, (0.070, 1.455, 0.0), m["hair"], scale=(0.62, 1.55, 0.92), segs=12, rings=8, name="BeardLong")
     if beard or moustache:
         r = 0.0075 if moustache else 0.006
         for sz in (1.0, -1.0):
             k.tube([(0.101, 1.5835, 0.001 * sz), (0.100, 1.581, 0.015 * sz), (0.094, 1.574, 0.029 * sz), (0.088, 1.566, 0.036 * sz)], r, m["hair"], segs=6,
                    radii=[r, r * 0.95, r * 0.70, r * 0.35], name="Moustache")
 
+    if not specs:
+        return
     # spectacles: thin round rims with temples hooked over the ears
     rim = m["rim"]
     rim_r = 0.0028 if specs == "horn" else 0.0016
@@ -757,6 +762,19 @@ def build_condenser_lens(out_path):
         k.sphere(r, (0.02 + dx, y0 + 0.043, 0.12 + dx * 0.14), glass, scale=(1.0, 0.22, 1.0), segs=14, rings=8, name="SpareLens")
         k.torus(r, 0.003, (0.02 + dx, y0 + 0.042, 0.12 + dx * 0.14), brass, segs=16, tube=5, name="SpareRim")
     k.box((0.150, 0.006, 0.110), (0.27, y0 + 0.003, 0.12), M("RadioCloth"), bevel=0.002, rot=(0, 18, 0), name="Chamois")
+    # gear tiers II and III (Godot shows each group once the Carbide Condenser Lens reaches that tier):
+    # a further ground element in its own mount, standing in front of the rail
+    for tier, x, r, post in ((2, -0.165, 0.046, 0.060), (3, 0.005, 0.038, 0.045)):
+        k.group("Tier%d" % tier)
+        k.lathe([(0.0, 0.0), (0.030, 0.0), (0.033, 0.006), (0.014, 0.014), (0.0075, 0.022), (0.0, 0.022)], (x, y0, 0.005), brass, segs=12, name="TierFoot")
+        k.cyl(0.0060, 0.0060, post, (x, y0 + 0.020 + post * 0.5, 0.005), brass, segs=8, name="TierPost")
+        cy = y0 + 0.020 + post + r
+        k.torus(r, 0.0070, (x, cy, 0.005), brass, rot=(90, 0, 0), segs=20, tube=6, name="TierLensRing")
+        k.sphere(r * 0.985, (x, cy, 0.005), glass, scale=(1.0, 1.0, 0.18), segs=16, rings=8, name="TierLens")
+        k.sphere(0.0060, (x, cy + r + 0.007, 0.005), brass, segs=8, rings=5, name="TierRingScrew")
+        if tier == 3:
+            # the finished train gets a polished brass hood on the lamp's reflector
+            k.lathe([(0.062, 0.0), (0.066, 0.002), (0.066, 0.030), (0.062, 0.032)], (lx - 0.086, y0 + 0.120, lz), brass, segs=16, rot=(0, 0, 90), name="TierLampHood")
     return k.finish(out_path)
 
 
@@ -801,6 +819,16 @@ def build_ice_pick_rack(out_path):
         k.box((0.009, 0.130, 0.005), (cx + off, cy - 0.058, 0.058), steel, bevel=0.0015, rot=(0, 0, lean), name="CaliperLeg")
     k.cyl(0.013, 0.013, 0.010, (cx, cy + 0.004, 0.058), brass, segs=10, rot=(90, 0, 0), name="CaliperHinge")
     k.tube([(cx - 0.020, cy - 0.050, 0.060), (cx, cy - 0.060, 0.062), (cx + 0.020, cy - 0.050, 0.060)], 0.002, brass, segs=4, name="CaliperArc")
+    # gear tiers II and III (shown as the Tempered Ice Pick is upgraded): a bright tempered edge laid along
+    # the pick and adze, then a second polish, a brass collar and a spare point on the ledge
+    bright = mat("RpgTemperedSteel", (0.93, 0.95, 0.98), rough=0.10, metal=1.0)
+    k.group("Tier2")
+    k.box((0.0040, 0.150, 0.0235), (0.385 + 0.012, py - 0.078, pz), bright, bevel=0.001, rot=(0, 0, -8), name="TierPickEdge")
+    k.box((0.0040, 0.085, 0.0235), (0.385 - 0.030, py + 0.078, pz), bright, bevel=0.001, rot=(0, 0, 4), name="TierAdzeEdge")
+    k.group("Tier3")
+    k.box((0.090, 0.0050, 0.0245), (0.385, py + 0.120, pz), bright, bevel=0.001, name="TierAdzeLip")
+    k.cyl(0.0205, 0.0205, 0.014, (0.300, py, pz), brass, segs=12, rot=(0, 0, 90), name="TierCollar")
+    k.cyl(0.011, 0.001, 0.110, (0.14, -0.168, 0.105), bright, segs=8, rot=(0, 20, 90), name="TierSparePoint")
     return k.finish(out_path)
 
 
@@ -864,6 +892,18 @@ def build_darkroom_rack(out_path):
     k.box((0.112, 0.128, 0.008), (sx0, top_y + 0.195, sz0 + 0.056), amber, bevel=0.002, name="SafelightGlass")
     k.box((0.132, 0.148, 0.006), (sx0, top_y + 0.195, sz0 + 0.053), brass, bevel=0.003, name="SafelightBezel")
     k.cyl(0.030, 0.022, 0.030, (sx0, top_y + 0.295, sz0), M("Bakelite"), segs=10, name="SafelightVent")
+    # gear tiers II and III (shown as the High-Speed Silver Plates are upgraded): more plates in the
+    # grooved rack, then an opened carton of fresh silver plates behind the tray
+    silver = mat("RpgSilverPlate", (0.80, 0.82, 0.84), rough=0.22, metal=0.85)
+    k.group("Tier2")
+    for i in range(8):
+        k.box((0.004, 0.170, 0.205), (-0.244 + i * 0.052, shelf_y + 0.127, 0.02), silver if i % 2 == 0 else neg, bevel=0.0, name="TierRackPlate")
+    k.group("Tier3")
+    k.box((0.170, 0.070, 0.110), (-0.15, top_y + 0.035, -0.135), M("CrateWood"), bevel=0.004, name="TierPlateCarton")
+    k.box((0.176, 0.012, 0.050), (-0.15, top_y + 0.078, -0.165), M("CrateWood"), bevel=0.003, rot=(-28, 0, 0), name="TierCartonLid")
+    for i in range(7):
+        k.box((0.0045, 0.086, 0.094), (-0.213 + i * 0.021, top_y + 0.058, -0.135), silver, bevel=0.0, name="TierFreshPlate")
+    k.box((0.090, 0.034, 0.002), (-0.15, top_y + 0.036, -0.079), M("Paper"), bevel=0.0, name="TierCartonLabel")
     return k.finish(out_path)
 
 
@@ -939,4 +979,16 @@ def build_coat_stand(out_path):
         end = path[-1]
         for j in range(7):
             k.box((0.006, 0.050, 0.005), (end[0] - 0.054 + j * 0.018, end[1] - 0.026, end[2]), scarf, bevel=0.0, name="ScarfFringe")
+    # gear tiers II and III (shown as the Oilskin Coat Lining is upgraded): the wool lining buttoned in and
+    # turned out at the front edge and cuffs, then a shearling collar and cuffs over it
+    fleece = mat("RpgShearling", rough=0.98, tex=tex_cloth("rpg_shearling", (0.56, 0.50, 0.38), (0.80, 0.75, 0.62), threads=9, seed=87), normal_strength=1.0)
+    k.uv_scale = 6.0
+    k.group("Tier2")
+    k.box((0.034, 0.960, 0.012), (-0.046, 1.100, cz + 0.096), lining, bevel=0.004, rot=(-2.4, 0, 0), name="TierLiningEdge")
+    for sx in (-1, 1):
+        k.tube([(sx * 0.2765, 0.990, cz + 0.022), (sx * 0.2775, 0.935, cz + 0.022)], 0.0615, lining, segs=10, name="TierLiningCuff")
+    k.group("Tier3")
+    k.lathe([(0.050, 1.722), (0.086, 1.726), (0.102, 1.752), (0.098, 1.786), (0.072, 1.796), (0.054, 1.770)], (0.0, 0.0, cz - 0.005), fleece, segs=14, name="TierFurCollar")
+    for sx in (-1, 1):
+        k.tube([(sx * 0.2760, 1.020, cz + 0.022), (sx * 0.2775, 0.950, cz + 0.022)], 0.068, fleece, segs=10, name="TierFurCuff")
     return k.finish(out_path)

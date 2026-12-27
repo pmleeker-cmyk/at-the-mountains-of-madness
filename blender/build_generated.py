@@ -99,6 +99,23 @@ GENERATED = {
     "prop_rpg_ice_pick_rack.glb": ("build_rpg_campus", "build_ice_pick_rack"),
     "prop_rpg_darkroom_rack.glb": ("build_rpg_campus", "build_darkroom_rack"),
     "prop_rpg_coat_stand.glb": ("build_rpg_campus", "build_coat_stand"),
+    # The eight Curio Vitrine relics, the five Orne Library study tomes and three field companions
+    "prop_curio_pickman_camera.glb": ("build_rpg_relics_and_companions", "build_curio_pickman_camera"),
+    "prop_curio_armitage_seal.glb": ("build_rpg_relics_and_companions", "build_curio_armitage_seal"),
+    "prop_curio_pabodie_drill.glb": ("build_rpg_relics_and_companions", "build_curio_pabodie_drill"),
+    "prop_curio_munoz_flask.glb": ("build_rpg_relics_and_companions", "build_curio_munoz_flask"),
+    "prop_curio_innsmouth_tiara.glb": ("build_rpg_relics_and_companions", "build_curio_innsmouth_tiara"),
+    "prop_curio_ibn_ghazi_phial.glb": ("build_rpg_relics_and_companions", "build_curio_ibn_ghazi_phial"),
+    "prop_curio_eibon_seal.glb": ("build_rpg_relics_and_companions", "build_curio_eibon_seal"),
+    "prop_curio_black_stone_shard.glb": ("build_rpg_relics_and_companions", "build_curio_black_stone_shard"),
+    "prop_tome_eibon.glb": ("build_rpg_relics_and_companions", "build_tome_eibon"),
+    "prop_tome_polar.glb": ("build_rpg_relics_and_companions", "build_tome_polar"),
+    "prop_tome_almanac.glb": ("build_rpg_relics_and_companions", "build_tome_almanac"),
+    "prop_tome_drill.glb": ("build_rpg_relics_and_companions", "build_tome_drill"),
+    "prop_tome_von_junzt.glb": ("build_rpg_relics_and_companions", "build_tome_von_junzt"),
+    "char_zadok.glb": ("build_rpg_relics_and_companions", "build_zadok"),
+    "char_armitage_field.glb": ("build_rpg_relics_and_companions", "build_armitage_field"),
+    "char_pabodie_field.glb": ("build_rpg_relics_and_companions", "build_pabodie_field"),
 }
 
 

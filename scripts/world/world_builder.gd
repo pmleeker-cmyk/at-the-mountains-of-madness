@@ -698,6 +698,8 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			bl.position = Vector3(0.0, 3.35, 0.25)
 			root.add_child(bl)
 			_beacon_lights.append(bl)
+		"innsmouth_zadok":
+			root.add_child(_build_zadok())
 		"bulkhead_lever":
 			var base := _make_prism(0.32, 0.22, 0.95, 5, Color(0.09, 0.11, 0.13), 0.84, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
 			base.position = Vector3(0.0, 0.48, -0.35)
@@ -777,6 +779,54 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			root.add_child(pl)
 			_pylon_lights.append(pl)
 	return root
+
+
+## Old Zadok Allen (char_zadok.glb), waiting by the wharf pilings behind the walking lane with his
+## harbour lantern lit. He breathes, and turns his head to Dyer when he comes near.
+const ZADOK_Z := -1.42 # behind the hotspot marker, so his lantern hand stays back of TownBuilder.PROP_FRONT_Z
+
+func _build_zadok() -> Node3D:
+	var npc := CampusRooms.FacultyIdle.new()
+	npc.name = "FieldNpc_zadok"
+	npc.set_meta("field_npc", "zadok")
+	npc.notice_chapter = 5
+	npc.position = Vector3(0.0, 0.0, ZADOK_Z)
+	npc.rotation_degrees.y = -78.0
+	var path := "res://assets/models/char_zadok.glb"
+	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null:
+		push_warning("Field NPC model missing: char_zadok")
+		return npc
+	var rig := scene.instantiate() as Node3D
+	rig.name = "Rig"
+	npc.add_child(rig)
+	npc.bind(rig, 2.3)
+	# soft contact shadow under his boots, like the Professor's
+	var shadow := MeshInstance3D.new()
+	shadow.name = "ContactShadow"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(0.80, 0.64)
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_texture = CampusTextures.soft_blob()
+	smat.albedo_color = Color(0.0, 0.0, 0.0, 0.60)
+	plane.material = smat
+	shadow.mesh = plane
+	shadow.position = Vector3(0.04, 0.024, 0.0)
+	shadow.rotation_degrees.y = 78.0
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	npc.add_child(shadow)
+	# the lantern in his right hand throws a small warm pool on the planks
+	var lamp := OmniLight3D.new()
+	lamp.name = "ZadokLanternLight"
+	lamp.light_color = Color(1.0, 0.66, 0.28)
+	lamp.light_energy = 2.6
+	lamp.omni_range = 4.6
+	lamp.omni_attenuation = 1.3
+	lamp.position = Vector3(0.24, 0.84, 0.20)
+	npc.add_child(lamp)
+	return npc
 
 
 func _build_violet_rim_bay(cx: float, z_idx: int) -> Node3D:

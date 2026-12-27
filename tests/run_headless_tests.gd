@@ -756,6 +756,7 @@ func _run_all() -> void:
 
 	_run_professor_realism_tests(main)
 	_run_rpg_faculty_and_props_tests(main)
+	_run_rpg_relics_tomes_and_companions_tests(main)
 
 	_run_hero_creature_tests(main)
 	await _run_dyer_parka_tests(main)
@@ -4985,7 +4986,7 @@ func _run_rpg_faculty_and_props_tests(main: MainGame) -> void:
 	for p in study.get_children():
 		if p.has_meta("campus_faculty"):
 			study_faculty += 1
-	_assert(study_faculty == 0 and study.find_child("CommissionBoardLight", true, false) != null, "The Study stays the Professor's own: no faculty stand in it, and the commission board has its own soft light")
+	_assert(study_faculty == 0 and study.find_child("RpgShowcase", true, false) != null, "The Study stays the Professor's own: no faculty stand in it, and its RPG pieces are kept in step with the save")
 	main.actors.sync_visuals(0.05, false)
 	_assert(GameState.chapter == 0 and is_zero_approx(main.actors.camera.rotation_degrees.z) and GameState.CAMPUS_Z_MIN == -1.05 and GameState.CAMPUS_Z_MAX == 2.35, "The Study keeps its calm frame and its walking floor with the RPG props in")
 
@@ -5608,3 +5609,254 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	GameState.skill_checks_passed = 0
 
 
+
+
+## The Scholarly RPG made visible (blender/build_rpg_relics_and_companions.py): eight relics in the
+## Study's Curio Vitrine, five study tomes on the Orne Library's reading table, three field
+## figures (Zadok stands at Marsh Wharf), and gear stations that show their tier.
+func _run_rpg_relics_tomes_and_companions_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var keep_primary: String = GameState.equipped_curio
+	var keep_secondary: String = GameState.secondary_curio
+	var keep_tiers: Dictionary = GameState.gear_tiers.duplicate()
+	var keep_studied: Dictionary = GameState.tomes_studied.duplicate()
+
+	# 1. The eight relic models: small enough for a shelf, three parts each, with a matte velvet plinth
+	var curio_ids: Array = MiskatonicCurios.ORDER.filter(func(c): return c != "none")
+	_assert(curio_ids.size() == 8 and CampusRooms.CURIO_SLOTS.size() == 8, "There is a cabinet slot for each of the eight curios")
+	for id in curio_ids:
+		_assert(CampusRooms.CURIO_SLOTS.has(id), "The Curio Vitrine has a slot for %s" % id)
+		var scene := load(CampusRooms.curio_path(String(id))) as PackedScene
+		_assert(scene != null, "prop_curio_%s.glb loads" % id)
+		if scene == null:
+			continue
+		var inst := scene.instantiate() as Node3D
+		main.add_child(inst)
+		var box := _merged_aabb(inst)
+		_assert(box.size.x <= 0.20 and box.size.z <= 0.17 and box.size.y >= 0.12 and box.size.y <= 0.34 and absf(box.position.y) < 0.004, "%s is shelf-sized and stands on its base (%.2f x %.2f x %.2f m)" % [id, box.size.x, box.size.y, box.size.z])
+		_assert(inst.find_child("Relic", true, false) != null and inst.find_child("Spot", true, false) != null and inst.find_child("Body", true, false) != null, "%s comes as plinth, relic and museum lamp" % id)
+		var tris := _triangle_count(inst)
+		_assert(tris >= 600 and tris < 4000, "%s is sculpted, and light enough for eight to share a shelf (%d tris)" % [id, tris])
+		CampusMaterials.apply_to(inst)
+		var velvet_ok := false
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			for si in range(m.mesh.get_surface_count()):
+				var src := m.mesh.surface_get_material(si)
+				if src != null and String(src.resource_name) == "Velvet":
+					var worn := m.get_surface_override_material(si) as BaseMaterial3D
+					velvet_ok = worn != null and worn.roughness >= 0.7 and worn.metallic < 0.1
+		_assert(velvet_ok, "%s rests on a matte velvet plinth" % id)
+		inst.queue_free()
+	var own_mats: Dictionary = {"armitage_seal": "CurioGreenMarble", "munoz_flask": "CurioPewter", "innsmouth_tiara": "CurioBlackVelvet", "ibn_ghazi_phial": "CurioMineralDust", "black_stone_shard": "CurioObsidian"}
+	for id in own_mats.keys():
+		var inst := (load(CampusRooms.curio_path(id)) as PackedScene).instantiate() as Node3D
+		var bm := _materials_by_name(inst).get(own_mats[id]) as BaseMaterial3D
+		_assert(bm != null and bm.albedo_texture != null and bm.albedo_texture.get_width() >= 64, "%s carries its own painted %s texture" % [id, own_mats[id]])
+		inst.free()
+
+	# 2. The cabinet in the Study: every plinth placed inside the glass, relics and lamps following the save
+	var study := _enter_campus_room_for_test(main, "study")
+	var show := study.find_child("RpgShowcase", true, false) as CampusRooms.RpgShowcase
+	_assert(show != null and show.curios.size() == 8 and show.stations.size() == 4 and show.spot_light != null, "The Study's showcase holds eight curios, four gear stations and one museum light")
+	if show != null:
+		var vitrine: Node3D = null
+		for c in study.get_children():
+			if c.has_meta("campus_model") and String(c.get_meta("campus_model")) == "vitrine":
+				vitrine = c
+		_assert(vitrine != null, "The Study still has its Curio Vitrine")
+		var inside := vitrine != null
+		var placed_ids: Dictionary = {}
+		for c in study.get_children():
+			if not c.has_meta("curio"):
+				continue
+			placed_ids[String(c.get_meta("curio"))] = true
+			var b := _merged_aabb(c as Node3D)
+			if vitrine != null and (absf(b.get_center().x - vitrine.position.x) > 0.74 or b.position.y < CampusRooms.CURIO_SHELF_Y - 0.01 or b.end.y > 2.17 or b.end.z > vitrine.position.z + 0.20 or b.position.z < vitrine.position.z - 0.24):
+				inside = false
+		_assert(placed_ids.size() == 8 and inside, "All eight curio plinths stand on the vitrine's top shelf, inside the glass")
+		show.sync(["none"], "none", "none", {}, {})
+		var shown := 0
+		for id in show.curios.keys():
+			if ((show.curios[id] as Node3D).find_child("Relic", true, false) as Node3D).visible or ((show.curios[id] as Node3D).find_child("Spot", true, false) as Node3D).visible:
+				shown += 1
+		_assert(shown == 0 and not show.spot_light.visible and show.lit_curios.is_empty(), "With nothing unlocked the cabinet shows eight empty velvet plinths and no lamp is lit")
+		show.sync(["none", "pickman_camera", "eibon_seal", "innsmouth_tiara"], "pickman_camera", "eibon_seal", {}, {})
+		var relics_up: Array = []
+		var lamps_up: Array = []
+		var pools_up := 0
+		for id in show.curios.keys():
+			if ((show.curios[id] as Node3D).find_child("Relic", true, false) as Node3D).visible:
+				relics_up.append(id)
+			if ((show.curios[id] as Node3D).find_child("Spot", true, false) as Node3D).visible:
+				lamps_up.append(id)
+			if (show.curio_halos[id] as Node3D).visible:
+				pools_up += 1
+		relics_up.sort()
+		lamps_up.sort()
+		_assert(relics_up == ["eibon_seal", "innsmouth_tiara", "pickman_camera"], "Only the unlocked relics stand on their plinths %s" % str(relics_up))
+		_assert(lamps_up == ["eibon_seal", "pickman_camera"] and pools_up == 2 and show.lit_curios.size() == 2, "Brass museum lamps light exactly the two curios equipped for Dual-Curio Synergy %s" % str(lamps_up))
+		var mid: Vector3 = ((show.curios["pickman_camera"] as Node3D).position + (show.curios["eibon_seal"] as Node3D).position) * 0.5
+		_assert(show.spot_light.visible and show.spot_light.light_color.r > show.spot_light.light_color.b + 0.3 and absf(show.spot_light.position.x - mid.x) < 0.01, "One warm amber light sits between the equipped pair")
+		show.sync(["none", "pickman_camera"], "munoz_flask", "none", {}, {})
+		_assert(((show.curios["munoz_flask"] as Node3D).find_child("Relic", true, false) as Node3D).visible and show.lit_curios == ["munoz_flask"], "An equipped curio is always shown and lit, alone if it is the only one")
+
+		# 3. Gear stations show their tier
+		var tier_ok := true
+		for key in CampusRooms.GEAR_STATIONS.keys():
+			var st := show.stations.get(key) as Node3D
+			if st == null or st.find_child("Tier2", true, false) == null or st.find_child("Tier3", true, false) == null or String(st.get_meta("rpg_prop")) != String(CampusRooms.GEAR_STATIONS[key]):
+				tier_ok = false
+				continue
+			for tier in [1, 2, 3]:
+				show.sync([], "none", "none", {key: tier}, {})
+				if (st.find_child("Tier2", true, false) as Node3D).visible != (tier >= 2) or (st.find_child("Tier3", true, false) as Node3D).visible != (tier >= 3):
+					tier_ok = false
+		_assert(tier_ok, "Each gear station shows its Tier II parts from tier 2 and its Tier III parts at tier 3")
+		GameState.gear_tiers = {"condenser_lens": 3, "expedition_lining": 2}
+		GameState.equipped_curio = "armitage_seal"
+		GameState.secondary_curio = "none"
+		show._process(0.016)
+		var lens_st := show.stations["condenser_lens"] as Node3D
+		var coat_st := show.stations["expedition_lining"] as Node3D
+		var rack_st := show.stations["silver_plate_stock"] as Node3D
+		_assert((lens_st.find_child("Tier3", true, false) as Node3D).visible and (coat_st.find_child("Tier2", true, false) as Node3D).visible and not (coat_st.find_child("Tier3", true, false) as Node3D).visible and not (rack_st.find_child("Tier2", true, false) as Node3D).visible, "The stations follow GameState.gear_tiers by themselves when it changes")
+		_assert(show.lit_curios == ["armitage_seal"], "The cabinet follows GameState.equipped_curio by itself when it changes")
+		var lights := study.find_children("*", "OmniLight3D", true, false).size()
+		_assert(lights <= 8, "The Study stays within eight lights with the cabinet lit (%d)" % lights)
+		main.actors.sync_visuals(0.05, false)
+		_assert(GameState.chapter == 0 and is_zero_approx(main.actors.camera.rotation_degrees.z) and GameState.CAMPUS_Z_MIN == -1.05 and GameState.CAMPUS_Z_MAX == 2.35, "The Study keeps its calm frame and its walking floor with the cabinet dressed")
+	GameState.gear_tiers = keep_tiers
+	GameState.equipped_curio = keep_primary
+	GameState.secondary_curio = keep_secondary
+
+	# 4. The five study tomes on the Orne Library's reading table
+	_assert(CampusRooms.TOME_MODELS.size() == 5, "Five study tomes are modelled")
+	for id in ScholarRPG.LIBRARY_TOMES.keys():
+		_assert(CampusRooms.TOME_MODELS.has(id), "The study tome %s has a model" % id)
+	var cover_mats: Dictionary = {"eibon": "TomeEibonCalf", "polar": "TomePolarCanvas", "almanac": "TomeAlmanacCloth", "drill": "TomeDrillCloth", "von_junzt": "TomeVonJunztLeather"}
+	for model in cover_mats.keys():
+		var scene := load(CampusRooms.tome_path(model)) as PackedScene
+		_assert(scene != null, "prop_tome_%s.glb loads" % model)
+		if scene == null:
+			continue
+		var inst := scene.instantiate() as Node3D
+		main.add_child(inst)
+		var box := _merged_aabb(inst)
+		var mats := _materials_by_name(inst)
+		_assert(box.size.x >= 0.14 and box.size.x <= 0.36 and box.size.z >= 0.22 and box.size.z <= 0.50 and box.size.y <= 0.11 and absf(box.position.y) < 0.004, "The %s tome is a book that lies flat (%.2f x %.2f x %.2f m)" % [model, box.size.x, box.size.y, box.size.z])
+		_assert(_is_matte_textured(mats.get(cover_mats[model]), 0.55), "The %s tome is bound in matte, textured %s" % [model, cover_mats[model]])
+		_assert(inst.find_child("Rig_Ribbon", true, false) != null and mats.has("Brass") and _triangle_count(inst) < 4000, "The %s tome has a brass bookplate and a loose bookmark ribbon" % model)
+		inst.queue_free()
+	var library := _enter_campus_room_for_test(main, "library")
+	var lshow := library.find_child("RpgShowcase", true, false) as CampusRooms.RpgShowcase
+	_assert(lshow != null and lshow.tomes.size() == 5, "The Orne Library's showcase holds the five tomes")
+	if lshow != null:
+		var table: Node3D = null
+		for c in library.get_children():
+			if c.has_meta("campus_model") and String(c.get_meta("campus_model")) == "reading_table":
+				table = c
+		_assert(table != null, "The Orne Library still has its reading table")
+		var on_table := table != null
+		var boxes: Array = []
+		var pools := 0
+		for c in library.get_children():
+			if c.has_meta("campus_part") and String(c.get_meta("campus_part")) == "TomeLampPool":
+				pools += 1
+			if not c.has_meta("tome"):
+				continue
+			var b := _merged_aabb(c as Node3D)
+			boxes.append(b)
+			if table != null and (absf(b.get_center().x - table.position.x) > 1.38 or absf(b.position.y - CampusRooms.TABLE_TOP_Y) > 0.012 or b.end.z > table.position.z + 0.56 or b.position.z < table.position.z - 0.52 or b.end.z > -1.2):
+				on_table = false
+		var apart := true
+		for i in range(boxes.size()):
+			for j in range(i + 1, boxes.size()):
+				if (boxes[i] as AABB).grow(-0.012).intersects((boxes[j] as AABB).grow(-0.012)):
+					apart = false
+		_assert(boxes.size() == 5 and on_table and apart and pools == 5, "The five tomes lie on the reading table behind the lane, clear of one another, each in a pool of lamplight")
+		lshow.sync([], "none", "none", {}, {})
+		var rest: Dictionary = {}
+		for id in lshow.tomes.keys():
+			rest[id] = ((lshow.tomes[id] as Dictionary)["ribbon"] as Node3D).position
+		lshow.sync([], "none", "none", {}, {"tome_eibon_folio": true})
+		var eibon_ribbon := (lshow.tomes["tome_eibon_folio"] as Dictionary)["ribbon"] as Node3D
+		var polar_ribbon := (lshow.tomes["tome_polar_survey"] as Dictionary)["ribbon"] as Node3D
+		_assert(eibon_ribbon.position.y < (rest["tome_eibon_folio"] as Vector3).y - 0.03 and not is_zero_approx(eibon_ribbon.rotation.y) and polar_ribbon.position.is_equal_approx(rest["tome_polar_survey"]), "A studied tome's ribbon drops to a new place in the book; the others stay put")
+		GameState.tomes_studied = {"tome_von_junzt": true}
+		lshow._process(0.016)
+		var vj_ribbon := (lshow.tomes["tome_von_junzt"] as Dictionary)["ribbon"] as Node3D
+		_assert(vj_ribbon.position.y < (rest["tome_von_junzt"] as Vector3).y - 0.03 and eibon_ribbon.position.is_equal_approx(rest["tome_eibon_folio"]), "The ribbons follow GameState.tomes_studied by themselves when it changes")
+		var llights := library.find_children("*", "OmniLight3D", true, false).size()
+		_assert(llights <= 8, "The Orne Library stays within eight lights with the tomes laid out (%d)" % llights)
+	GameState.tomes_studied = keep_studied
+
+	# 5. The three field figures: sculpted, matte-dressed, each with his own kit
+	var professor_tris := _triangle_count(main.actors.dyer_professor_rig)
+	var field: Dictionary = {
+		"zadok": ["Zadok", 1.70, ["ZadokSlicker", "ZadokLanternGlow", "ZadokBottle", "ZadokSeaBoot"], ["ZadokJersey", "ZadokTrousers", "ZadokShirt"]],
+		"armitage_field": ["ArmitageField", 1.86, ["ArmitageFieldUlster", "ArmitageFieldScarf", "ArmitageFieldSatchel", "ArmitageFieldPhial", "ArmitageFieldLens"], ["ArmitageFieldUlster", "ArmitageFieldScarf", "ArmitageFieldTrousers", "ArmitageFieldHomburg"]],
+		"pabodie_field": ["PabodieField", 1.87, ["PabodieFieldHide", "PabodieFieldShearling", "PabodieFieldGoggleGlass", "PabodieFieldBrass", "PabodieFieldCoreCase"], ["PabodieFieldHide", "PabodieFieldShearling", "PabodieFieldJersey", "PabodieFieldTrousers"]],
+	}
+	for who in field.keys():
+		var spec: Array = field[who]
+		var scene := load("res://assets/models/char_%s.glb" % who) as PackedScene
+		_assert(scene != null, "char_%s.glb loads" % who)
+		if scene == null:
+			continue
+		var inst := scene.instantiate() as Node3D
+		main.add_child(inst)
+		var box := _merged_aabb(inst)
+		var mats := _materials_by_name(inst)
+		var tris := _triangle_count(inst)
+		_assert(absf(box.size.y - float(spec[1])) < 0.04 and absf(box.position.y) < 0.02 and box.size.x < 0.95 and box.size.z < 0.95, "%s stands %.2f m tall on the ground (%.2f x %.2f, base %.3f)" % [who, box.size.y, box.size.x, box.size.z, box.position.y])
+		_assert(tris > 6000 and tris < professor_tris * 2.2, "%s is sculpted to the Professor's standard (%d tris)" % [who, tris])
+		var kit_ok := true
+		for need in spec[2]:
+			if not mats.has(need):
+				kit_ok = false
+		_assert(kit_ok and mats.has(String(spec[0]) + "Skin") and mats.has(String(spec[0]) + "Iris"), "%s has a sculpted face and carries his own kit" % who)
+		var matte := true
+		for need in spec[3]:
+			if not _is_matte_textured(mats.get(need), 0.7):
+				matte = false
+		_assert(matte, "%s is dressed in matte, textured cloth and hide" % who)
+		var torso := inst.find_child("Rig_Torso", true, false)
+		_assert(torso != null and torso.find_child("Rig_Head", true, false) != null, "%s can breathe and turn his head (Rig_Torso > Rig_Head)" % who)
+		inst.queue_free()
+	var zmats := _materials_by_name((load("res://assets/models/char_zadok.glb") as PackedScene).instantiate())
+	var slicker := zmats.get("ZadokSlicker") as BaseMaterial3D
+	var glow := zmats.get("ZadokLanternGlow") as BaseMaterial3D
+	_assert(slicker != null and slicker.albedo_texture != null and glow != null and glow.emission_enabled and not zmats.has("ZadokLens"), "Zadok wears an ochre oilskin, carries a lit lantern and has no spectacles")
+
+	# 6. Zadok at Marsh Wharf in Chapter V, behind the walking lane
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main._process(0.05)
+	var zadok := main.find_child("FieldNpc_zadok", true, false) as CampusRooms.FacultyIdle
+	var hot_x := -1000.0
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "innsmouth_zadok":
+			hot_x = float(h["x"])
+	_assert(GameState.chapter == 5 and zadok != null and hot_x > -999.0, "Old Zadok stands in Chapter V")
+	if zadok != null:
+		var zb := _merged_aabb(zadok)
+		_assert(String(zadok.get_meta("field_npc")) == "zadok" and absf(zadok.global_position.x - hot_x) < 0.05 and absf(zb.position.y) < 0.03, "Zadok stands on the planks at the innsmouth_zadok hotspot")
+		_assert(_front_z(zadok) <= TownBuilder.PROP_FRONT_Z and zb.end.z < GameState.CAMPUS_Z_MIN, "Zadok stays behind the walking lane and never blocks it (front z %.2f)" % _front_z(zadok))
+		_assert(zadok.is_articulated() and zadok.notice_chapter == 5 and zadok.find_child("ZadokLanternLight", true, false) is OmniLight3D, "Zadok breathes, and his lantern throws a warm light")
+		var away := zadok.head_yaw
+		for i in range(90):
+			zadok.advance(0.05, Vector2(zadok.global_position.x + 1.6, 0.4), true)
+		var toward := zadok.head_yaw
+		for i in range(90):
+			zadok.advance(0.05, Vector2(zadok.global_position.x - 1.6, 0.4), true)
+		_assert(absf(toward - zadok.head_yaw) > 0.2 and absf(zadok.head_yaw) <= CampusRooms.FacultyIdle.HEAD_TURN_MAX + 0.001 and absf(away) <= CampusRooms.FacultyIdle.HEAD_TURN_MAX + 0.001, "Zadok's head follows Dyer along the wharf, gently")
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()

@@ -25,8 +25,93 @@ const FACULTY_ROOMS: Dictionary = {"armitage": "library", "wilmarth": "lounge", 
 ## The Study's gear and commission pieces: true for the ones that hang on the wall.
 const RPG_PROPS: Dictionary = {"commission_board": true, "condenser_lens": false, "ice_pick_rack": true, "darkroom_rack": false, "coat_stand": false}
 
+## The eight Curio Vitrine relics, in the order they stand in the cabinet: four along the front of
+## the top shelf, then four on the velvet riser behind them.
+const CURIO_SLOTS: Array[String] = ["armitage_seal", "pickman_camera", "ibn_ghazi_phial", "eibon_seal", "pabodie_drill", "munoz_flask", "innsmouth_tiara", "black_stone_shard"]
+const CURIO_SHELF_Y := 1.731 # top of the vitrine's upper glass shelf
+const CURIO_RISER_H := 0.11
+## The five Orne Library study tomes: model, then how far its ribbon drops through the page block once studied.
+const TOME_MODELS: Dictionary = {
+	"tome_eibon_folio": ["eibon", 0.058],
+	"tome_polar_survey": ["polar", 0.042],
+	"tome_coast_almanac": ["almanac", 0.020],
+	"tome_pabodie_drill": ["drill", 0.024],
+	"tome_von_junzt": ["von_junzt", 0.046],
+}
+const TABLE_TOP_Y := 0.815 # the leather top of prop_campus_reading_table
+## Which Study station shows each piece of upgradeable gear (GameState.gear_tiers).
+const GEAR_STATIONS: Dictionary = {"condenser_lens": "condenser_lens", "ice_pick_temper": "ice_pick_rack", "silver_plate_stock": "darkroom_rack", "expedition_lining": "coat_stand"}
+
 static var _scenes: Dictionary = {}
 static var _serif: Font = null
+
+
+## Keeps a room's RPG pieces in step with the save: which curios are unlocked and equipped, how far
+## each piece of gear has been upgraded, and which tomes have been studied. It watches GameState
+## and redresses the room whenever one of those changes; nothing else in the game needs to call it.
+class RpgShowcase extends Node3D:
+	var curios: Dictionary = {} # curio id -> Node3D (Body plinth, Relic, Spot)
+	var curio_halos: Dictionary = {} # curio id -> MeshInstance3D, the warm pool behind an equipped relic
+	var spot_light: OmniLight3D = null # one warm museum light shared by the equipped curios
+	var stations: Dictionary = {} # gear key -> Node3D with Tier2 / Tier3 parts
+	var tomes: Dictionary = {} # tome id -> {"ribbon": Node3D, "rest": Vector3, "drop": float}
+	var lit_curios: Array[String] = []
+	var _signature: String = "unset"
+
+	func _ready() -> void:
+		sync_from_game()
+
+	func _process(_delta: float) -> void:
+		if _game_signature() != _signature:
+			sync_from_game()
+
+	func _game_signature() -> String:
+		return "%s|%s|%s|%s" % [GameState.equipped_curio, GameState.secondary_curio, str(GameState.gear_tiers), str(GameState.tomes_studied.keys())]
+
+	func sync_from_game() -> void:
+		_signature = _game_signature()
+		var tiers: Dictionary = {}
+		for key in stations.keys():
+			tiers[key] = GameState.get_gear_tier(String(key))
+		var unlocked: Array = GameState.load_archive().get("curios", ["none"]) if not curios.is_empty() else []
+		sync(unlocked, GameState.equipped_curio, GameState.secondary_curio, tiers, GameState.tomes_studied)
+
+	## Dresses the room for a given state (the headless tests call this directly).
+	func sync(unlocked: Array, primary: String, secondary: String, tiers: Dictionary, studied: Dictionary) -> void:
+		lit_curios.clear()
+		var lit_at := Vector3.ZERO
+		for id in curios.keys():
+			var node := curios[id] as Node3D
+			var equipped: bool = id == primary or id == secondary
+			var relic := node.find_child("Relic", true, false) as Node3D
+			var spot := node.find_child("Spot", true, false) as Node3D
+			if relic:
+				relic.visible = equipped or unlocked.has(id)
+			if spot:
+				spot.visible = equipped
+			if curio_halos.has(id):
+				(curio_halos[id] as Node3D).visible = equipped
+			if equipped:
+				lit_curios.append(String(id))
+				lit_at += node.position
+		if spot_light:
+			spot_light.visible = not lit_curios.is_empty()
+			if not lit_curios.is_empty():
+				spot_light.position = lit_at / float(lit_curios.size()) + Vector3(0.0, 0.30, 0.26)
+		for key in stations.keys():
+			var tier := clampi(int(tiers.get(key, 1)), 1, 3)
+			for n in [2, 3]:
+				var part := (stations[key] as Node3D).find_child("Tier%d" % n, true, false) as Node3D
+				if part:
+					part.visible = tier >= n
+		for id in tomes.keys():
+			var t: Dictionary = tomes[id]
+			var ribbon := t["ribbon"] as Node3D
+			if ribbon == null:
+				continue
+			var done := studied.has(id)
+			ribbon.position = (t["rest"] as Vector3) + (Vector3(0.0, -float(t["drop"]), 0.0) if done else Vector3.ZERO)
+			ribbon.rotation.y = 0.30 if done else 0.0
 
 
 ## The calm idle life of one faculty patron: slow breathing, and a head that drifts a little and
@@ -41,6 +126,7 @@ class FacultyIdle extends Node3D:
 	var head: Node3D = null
 	var phase: float = 0.0
 	var head_yaw: float = 0.0
+	var notice_chapter: int = 0 # the chapter in which he is there to be walked up to
 	var _t: float = 0.0
 
 	func bind(rig: Node3D, seed_v: float) -> void:
@@ -53,7 +139,7 @@ class FacultyIdle extends Node3D:
 		return torso != null and head != null
 
 	func _process(delta: float) -> void:
-		advance(delta, Vector2(GameState.player_x, GameState.player_z), GameState.chapter == 0)
+		advance(delta, Vector2(GameState.player_x, GameState.player_z), GameState.chapter == notice_chapter)
 
 	## Moves him on by `delta` seconds. `walker` is where the Professor stands (x along the room,
 	## z across it); the headless tests call this directly.
@@ -67,10 +153,12 @@ class FacultyIdle extends Node3D:
 		# left alone, his eye wanders slowly about the room on two slow swells that never line up
 		var want := 0.11 * sin(_t * 0.23 + phase * 1.7) + 0.06 * sin(_t * 0.41 + phase)
 		if walker_here:
-			var dx := walker.x - position.x
-			var dz := walker.y - position.z
+			var here: Vector3 = global_position if is_inside_tree() else position
+			var yaw: float = global_rotation.y if is_inside_tree() else rotation.y
+			var dx := walker.x - here.x
+			var dz := walker.y - here.z
 			if Vector2(dx, dz).length() < NOTICE_M:
-				want = clampf(wrapf(atan2(-dz, dx) - rotation.y, -PI, PI), -HEAD_TURN_MAX, HEAD_TURN_MAX)
+				want = clampf(wrapf(atan2(-dz, dx) - yaw, -PI, PI), -HEAD_TURN_MAX, HEAD_TURN_MAX)
 		head_yaw = lerpf(head_yaw, want, clampf(delta * HEAD_TURN_RATE, 0.0, 1.0))
 		head.rotation = Vector3(0.0, head_yaw, 0.018 * sin(_t * 0.31 + phase))
 
@@ -171,6 +259,85 @@ static func faculty_path(who: String) -> String:
 
 static func rpg_path(model: String) -> String:
 	return "res://assets/models/prop_rpg_%s.glb" % model
+
+
+static func curio_path(id: String) -> String:
+	return "res://assets/models/prop_curio_%s.glb" % id
+
+
+static func tome_path(model: String) -> String:
+	return "res://assets/models/prop_tome_%s.glb" % model
+
+
+## Places one small sculpted show-piece (a curio or a tome), tagged so the tests can find it.
+static func _showpiece(parent: Node3D, path: String, pos: Vector3, yaw_deg: float, tag: String, id: String) -> Node3D:
+	if not _scenes.has(path):
+		_scenes[path] = load(path) as PackedScene
+	var scene: PackedScene = _scenes[path]
+	if scene == null:
+		push_warning("Show-piece missing: %s" % path)
+		return null
+	var inst := scene.instantiate() as Node3D
+	inst.name = "%s_%s" % [tag.capitalize().replace(" ", ""), id]
+	inst.position = pos
+	inst.rotation_degrees.y = yaw_deg
+	inst.set_meta(tag, id)
+	parent.add_child(inst)
+	CampusMaterials.apply_to(inst)
+	return inst
+
+
+## Where curio slot `i` stands inside a vitrine whose model origin is `vitrine`.
+static func curio_slot_position(vitrine: Vector3, i: int) -> Vector3:
+	var front := i < 4
+	var xs: Array = [-0.47, -0.11, 0.25, 0.61] if front else [-0.61, -0.25, 0.11, 0.47]
+	return vitrine + Vector3(float(xs[i % 4]), CURIO_SHELF_Y + (0.0 if front else CURIO_RISER_H), 0.075 if front else -0.115)
+
+
+## The Curio Vitrine's top shelf: eight velvet plinths, a relic on each one that is unlocked, and
+## a brass lamp and warm pool of light for the two that are equipped.
+static func _curio_display(root: Node3D, show: RpgShowcase, vitrine: Vector3) -> void:
+	_box(root, Vector3(1.44, CURIO_RISER_H, 0.17), vitrine + Vector3(0.0, CURIO_SHELF_Y + CURIO_RISER_H * 0.5, -0.115), _mat("VelvetGreen")).set_meta("campus_part", "CurioRiser")
+	var halo_mat := CampusMaterials.overlay("curio_pool", CampusTextures.soft_blob(), Color(1.0, 0.72, 0.36, 0.34), true)
+	for i in range(CURIO_SLOTS.size()):
+		var id := CURIO_SLOTS[i]
+		var pos := curio_slot_position(vitrine, i)
+		var node := _showpiece(root, curio_path(id), pos, 0.0, "curio", id)
+		if node == null:
+			continue
+		show.curios[id] = node
+		var pool := _quad(root, Vector2(0.36, 0.36), pos + Vector3(0.0, 0.13, -0.070), halo_mat)
+		pool.name = "CurioPool"
+		pool.set_meta("campus_part", "CurioPool")
+		show.curio_halos[id] = pool
+	var spot := _light(root, vitrine + Vector3(0.0, CURIO_SHELF_Y + 0.30, 0.30), Color(1.0, 0.78, 0.48), 0.95, 1.5)
+	spot.name = "CurioSpotLight"
+	show.spot_light = spot
+
+
+## The five study tomes laid out on the Orne Library's reading table, each in a pool of lamplight.
+static func _tome_display(root: Node3D, show: RpgShowcase, table: Vector3) -> void:
+	var lay: Dictionary = {
+		"tome_eibon_folio": [Vector3(-0.36, 0.0, -0.27), 8.0, Vector2(0.30, 0.40)],
+		"tome_von_junzt": [Vector3(0.34, 0.0, -0.28), -9.0, Vector2(0.25, 0.37)],
+		"tome_polar_survey": [Vector3(-0.83, 0.0, 0.27), 14.0, Vector2(0.26, 0.33)],
+		"tome_coast_almanac": [Vector3(0.75, 0.0, 0.30), -13.0, Vector2(0.15, 0.23)],
+		"tome_pabodie_drill": [Vector3(1.10, 0.0, 0.31), 6.0, Vector2(0.215, 0.29)],
+	}
+	var pool_mat := CampusMaterials.overlay("tome_pool", CampusTextures.soft_blob(), Color(1.0, 0.80, 0.46, 0.20), true)
+	for id in TOME_MODELS.keys():
+		var info: Array = TOME_MODELS[id]
+		var spot: Array = lay[id]
+		var pos: Vector3 = table + (spot[0] as Vector3) + Vector3(0.0, TABLE_TOP_Y, 0.0)
+		var node := _showpiece(root, tome_path(String(info[0])), pos, float(spot[1]), "tome", String(id))
+		if node == null:
+			continue
+		var ribbon := node.find_child("Rig_Ribbon", true, false) as Node3D
+		show.tomes[id] = {"ribbon": ribbon, "rest": ribbon.position if ribbon else Vector3.ZERO, "drop": float(info[1])}
+		var size: Vector2 = spot[2]
+		var pool := _flat(root, size + Vector2(0.26, 0.26), Vector3(pos.x, TABLE_TOP_Y + 0.004, pos.z), pool_mat, float(spot[1]))
+		pool.name = "TomeLampPool"
+		pool.set_meta("campus_part", "TomeLampPool")
 
 
 ## One of the faculty patrons, standing behind the walking lane and turned to face it.
@@ -717,19 +884,22 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 
 	# The Scholarly RPG's working corner, all of it against the walls and clear of the walking floor:
 	# the faculty commission board beside the Quadrangle door, with the optical bench under it
+	var show := RpgShowcase.new()
+	show.name = "RpgShowcase"
 	var x_board := x_gate + 1.84
 	_rpg_prop(root, "commission_board", Vector3(x_board, 2.38, WALL_Z + 0.004))
-	var bl := _light(root, Vector3(x_board - 0.25, 2.55, WALL_Z + 1.25), Color(1.0, 0.84, 0.62), 0.70, 3.0)
-	bl.name = "CommissionBoardLight"
-	amb.lamp_lights.append({"light": bl, "base": 0.70, "seed": 5.0})
-	_rpg_prop(root, "condenser_lens", Vector3(x_board, 0.0, WALL_Z + 0.36), 0.0, Vector2(1.0, 0.6))
+	show.stations["condenser_lens"] = _rpg_prop(root, "condenser_lens", Vector3(x_board, 0.0, WALL_Z + 0.36), 0.0, Vector2(1.0, 0.6))
 	# Pabodie's ice pick racked on the wall above the crate
-	_rpg_prop(root, "ice_pick_rack", Vector3(x_crate - 0.32, 2.32, WALL_Z + 0.004))
+	show.stations["ice_pick_temper"] = _rpg_prop(root, "ice_pick_rack", Vector3(x_crate - 0.32, 2.32, WALL_Z + 0.004))
 	# the oilskin and scarf on their stand by the window curtain
-	_rpg_prop(root, "coat_stand", Vector3(x_radio + 1.14, 0.0, WALL_Z + 0.40), 0.0, Vector2(0.7, 0.6))
+	show.stations["expedition_lining"] = _rpg_prop(root, "coat_stand", Vector3(x_radio + 1.14, 0.0, WALL_Z + 0.40), 0.0, Vector2(0.7, 0.6))
 	# the darkroom drying stand in the dim corner past the bookcase, its safelight glowing amber
 	var x_dark := -0.30
-	_rpg_prop(root, "darkroom_rack", Vector3(x_dark, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.0, 0.6))
+	show.stations["silver_plate_stock"] = _rpg_prop(root, "darkroom_rack", Vector3(x_dark, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.0, 0.6))
+	# the Curio Vitrine's top shelf: the eight Special Collections relics, the equipped pair lit
+	# (the Study's eighth and last light is the one museum lamp they share)
+	_curio_display(root, show, Vector3(x_vitrine, 0.0, WALL_Z + 0.30))
+	root.add_child(show)
 	# (a glow only: the Study is already at its limit of eight lights)
 	_halo(root, amb, Vector3(x_dark + 0.22, 1.035, WALL_Z + 0.50), 0.46, Color(1.0, 0.50, 0.12, 0.26))
 
@@ -841,6 +1011,10 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 		# moonlight through the pair of lancets, slanting down to the flags
 		_moon_shaft(root, Vector3(ax, 1.72, gz + 0.86), Vector2(1.75, 3.50))
 	prop(root, "reading_table", Vector3(x_table, 0.0, -1.76), 0.0, Vector2(3.0, 1.5))
+	var show := RpgShowcase.new()
+	show.name = "RpgShowcase"
+	_tome_display(root, show, Vector3(x_table, 0.0, -1.76))
+	root.add_child(show)
 	var tl := _light(root, Vector3(x_table, 1.45, -1.45), Color(0.84, 0.95, 0.70), 1.25, 4.2)
 	tl.name = "ReadingLampLight"
 	amb.lamp_lights.append({"light": tl, "base": 1.25, "seed": 3.0})
