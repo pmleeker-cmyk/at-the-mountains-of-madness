@@ -24,6 +24,9 @@ var _last_fx_strain: float = -1.0
 var _last_fx_is_study: bool = false
 var _last_fx_edge: float = -1.0
 var _last_fx_chapter: int = -1
+var _last_fx_frost: float = -1.0
+var _last_fx_flash: float = -1.0
+var _last_fx_flare: float = -1.0
 
 
 func _ready() -> void:
@@ -657,6 +660,27 @@ func step_simulation(delta: float) -> void:
 			smat.set_shader_parameter("shadow_tint", s_tint)
 			smat.set_shader_parameter("highlight_tint", h_tint)
 			smat.set_shader_parameter("bloom_strength", bloom)
+		var eff_frost := 0.0
+		if GameState.started and not is_study and not in_ruins and GameState.chapter == 1:
+			eff_frost = clampf(GameState.gust_intensity * (0.35 if GameState.hidden else 0.92), 0.0, 1.0)
+		if absf(eff_frost - _last_fx_frost) > 0.004:
+			_last_fx_frost = eff_frost
+			smat.set_shader_parameter("frost_amount", eff_frost)
+		var eff_flash := 0.0
+		if GameState.started and not is_study and GameState.camera_flash_timer > 0.0:
+			eff_flash = clampf(GameState.camera_flash_timer / 0.25, 0.0, 1.0)
+		if absf(eff_flash - _last_fx_flash) > 0.004:
+			_last_fx_flash = eff_flash
+			smat.set_shader_parameter("flash_pulse", eff_flash)
+		var eff_flare := 0.0
+		if GameState.started and not is_study and actors != null:
+			for fl in actors.flares:
+				var f_dist := absf(float(fl.get("x", -999.0)) - GameState.player_x)
+				if f_dist < 8.5:
+					eff_flare = maxf(eff_flare, clampf(1.0 - f_dist / 8.5, 0.0, 1.0))
+		if absf(eff_flare - _last_fx_flare) > 0.004:
+			_last_fx_flare = eff_flare
+			smat.set_shader_parameter("flare_kiss", eff_flare)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)
