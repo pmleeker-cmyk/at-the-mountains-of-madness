@@ -31,27 +31,36 @@ def tex_canvas(name, dark, light, stain, size=HERO, seed=5):
     weave = (np.sin(xx * math.tau * threads / size) * 0.5 + 0.5) * 0.5 + (np.sin(yy * math.tau * threads / size) * 0.5 + 0.5) * 0.5
     slub = np.tile(_tile_noise(size, 64, seed + 3)[:, :1], (1, size)) * 0.5 + np.tile(_tile_noise(size, 64, seed + 4)[:1, :], (size, 1)) * 0.5
     fade = _fbm(size, seed, 4, 3)
-    h = np.clip(weave * 0.22 + slub * 0.18 + fade * 0.60, 0, 1)
+    # v5.4 second pass: the weave is now a whisper in the colour (it was strong enough for the game's
+    # ink pass to stipple) and the tone is carried by broad baked folds: long creases running on
+    # the bias, each with a lit shoulder and a shadowed valley.
+    u = xx / size
+    v = yy / size
+    bend = _fbm(size, seed + 41, 2, 2)
+    crease = np.sin((u * 3.0 + v * 2.0 + bend * 0.9) * math.tau) * 0.5 + 0.5
+    crease2 = np.sin((u * 1.0 - v * 4.0 + bend * 0.6) * math.tau) * 0.5 + 0.5
+    folds = np.clip(crease ** 1.6 * 0.65 + crease2 ** 2.0 * 0.35, 0, 1)
+    h = np.clip(weave * 0.05 + slub * 0.10 + fade * 0.37 + folds * 0.48, 0, 1)
     rgb = _tint(h, dark, light)
     damp = np.clip((_fbm(size, seed + 13, 4, 2) - 0.54) * 4.5, 0, 1)[..., None]
     rgb = rgb * (1 - damp * 0.60) + np.array(stain)[None, None, :] * damp * 0.60
     frost = np.clip((_fbm(size, seed + 29, 5, 6) - 0.60) * 5.0, 0, 1)[..., None]
     rgb = rgb * (1 - frost * 0.55) + np.array((0.80, 0.86, 0.90))[None, None, :] * frost * 0.55
-    relief = weave * 0.55 + slub * 0.30 + fade * 0.15
-    return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(relief, 2.4), True)
+    relief = weave * 0.10 + slub * 0.14 + folds * 0.76
+    return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(relief, 5.0), True)
 
 
 def tex_sled_ash(name, size=HERO, seed=7):
     """Bleached ash sled timber: long open grain, dark checks, and hoar frost caught in the grain."""
     v = np.linspace(0, 1, size, endpoint=False)[None, :]
     warp = _fbm(size, seed, 3, 2)
-    grain = np.sin((v * 90.0 + warp * 3.0) * math.pi) * 0.5 + 0.5
+    grain = np.sin((v * 72.0 + warp * 5.0) * math.pi) * 0.5 + 0.5      # a little broader than before (was 90) and more wandering
     fine = np.tile(np.random.default_rng(seed).random((1, size)), (size, 1))
     checks = np.clip((np.tile(_tile_noise(size, 96, seed + 5)[:1, :], (size, 1)) - 0.80) * 6.0, 0, 1) * np.clip((_fbm(size, seed + 9, 3, 3) - 0.35) * 3.0, 0, 1)
-    h = np.clip(grain * 0.20 + fine * 0.30 + _fbm(size, seed + 2, 4, 8) * 0.50 - checks * 0.55, 0, 1)
-    rgb = _tint(h, (0.20, 0.15, 0.10), (0.50, 0.41, 0.30))
-    frost = np.clip((_fbm(size, seed + 31, 5, 5) - 0.58) * 5.0, 0, 1) * np.clip(h * 1.4, 0, 1)
-    rgb = rgb * (1 - frost[..., None] * 0.62) + np.array((0.82, 0.88, 0.92))[None, None, :] * frost[..., None] * 0.62
+    h = np.clip(grain * 0.20 + fine * 0.14 + _fbm(size, seed + 2, 3, 4) * 0.66 - checks * 0.60, 0, 1)
+    rgb = _tint(h, (0.15, 0.105, 0.065), (0.58, 0.47, 0.33))
+    frost = np.clip((_fbm(size, seed + 31, 3, 4) - 0.54) * 5.0, 0, 1) * np.clip(h * 1.4, 0, 1)
+    rgb = rgb * (1 - frost[..., None] * 0.72) + np.array((0.82, 0.88, 0.92))[None, None, :] * frost[..., None] * 0.62
     return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(h, 2.2), True)
 
 
@@ -63,13 +72,27 @@ def tex_chest_oak(name, size=PROP, seed=19):
     fine = np.tile(np.random.default_rng(seed).random((1, size)), (size, 1))
     plank = np.tile(np.repeat(np.random.default_rng(seed + 1).random(8), size // 8)[None, :], (size, 1))
     wear = np.clip((_fbm(size, seed + 6, 4, 5) - 0.55) * 4.0, 0, 1)
-    h = np.clip(grain * 0.16 + fine * 0.22 + plank * 0.30 + _fbm(size, seed + 3, 4, 8) * 0.32, 0, 1)
+    h = np.clip(grain * 0.22 + fine * 0.08 + plank * 0.38 + _fbm(size, seed + 3, 3, 4) * 0.32, 0, 1)
     rgb = _tint(h, (0.09, 0.06, 0.04), (0.25, 0.165, 0.10))
     rgb = rgb * (1 - wear[..., None] * 0.35) + np.array((0.36, 0.27, 0.18))[None, None, :] * wear[..., None] * 0.35
     seam = (np.arange(size) % (size // 8) < 2)[None, :].repeat(size, axis=0)
     rgb[seam] *= 0.45
     relief = np.where(seam, 0.0, 0.6 + grain * 0.2 + fine * 0.2)
     return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(relief, 2.0), True)
+
+
+def tex_basalt(name, size=PROP, seed=41):
+    """Cairn basalt: broad dark bedding bands, pale weathered arrises and hoar frost in the hollows.
+    No pits or pixel grain: this stone stands a few metres from the lens under an ink outline pass."""
+    v = np.linspace(0, 1, size, endpoint=False)[:, None]
+    warp = _fbm(size, seed, 2, 2)
+    beds = np.sin((v * 3.0 + warp * 2.6) * math.tau) * 0.5 + 0.5
+    mott = _fbm(size, seed + 3, 3, 3)
+    h = np.clip(beds * 0.16 + mott * 0.84, 0, 1)
+    rgb = _tint(h, (0.04, 0.05, 0.065), (0.24, 0.28, 0.33))
+    frost = np.clip((_fbm(size, seed + 9, 3, 3) - 0.60) * 5.0, 0, 1)[..., None]
+    rgb = rgb * (1 - frost * 0.55) + np.array((0.80, 0.88, 0.93))[None, None, :] * frost * 0.70
+    return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(h, 1.8), True)
 
 
 def tex_brushed(name, dark, light, size=PROP, seed=3):
@@ -93,7 +116,7 @@ def CM(name):
     if name == "Hide":           # rawhide lashings and straps
         return mat(name, rough=0.70, tex=tex_leather("camp_hide", (0.13, 0.085, 0.05), (0.36, 0.25, 0.15), size=PROP, seed=23), normal_strength=1.0)
     if name == "Basalt":         # dark cairn slabs
-        return mat(name, rough=0.90, tex=tex_stone("camp_basalt", (0.045, 0.055, 0.07), (0.24, 0.28, 0.32), size=PROP, seed=41), normal_strength=1.2)
+        return mat(name, rough=0.90, tex=tex_basalt("camp_basalt"), normal_strength=1.1)
     if name == "Iron":
         return mat(name, rough=0.48, metal=0.85, tex=tex_brushed("camp_iron", (0.05, 0.055, 0.065), (0.26, 0.28, 0.31), seed=3), normal_strength=0.8)
     if name == "Steel":          # bright worn steel: runner shoes, vice jaws
@@ -125,7 +148,7 @@ def _lashing(k, x, y, z, r, axis="z", turns=3, pitch=0.022, name="Lashing"):
             pts.append((x + d, y + math.cos(a) * r, z + math.sin(a) * r))
         else:
             pts.append((x + math.cos(a) * r, y + d, z + math.sin(a) * r))
-    return sweep(k, pts, 0.009, CM("Rope"), segs=5, name=name)
+    return sweep(k, pts, 0.013, CM("Rope"), segs=5, name=name)   # v5.4 second pass: heavier cord (was 0.009), so lashings read in silhouette
 
 
 def _frost(k, pos, r, seed, squash=0.22, sx=1.0, sz=1.0, name="FrostRim"):
@@ -417,7 +440,11 @@ def build_cairn(out_path):
         _lashing(k, 0.305 - (py - 0.78) * 0.05, py, 0.12, 0.034, axis="y", turns=5, pitch=0.020, name="PoleLashing")
         sweep(k, [(0.30, py, 0.12), (0.10, py + 0.05, 0.30), (-0.20, py + 0.02, 0.36)], 0.010, CM("Hide"), segs=5, name="PoleThong")
     # a brass survey disc set in the main slab's face, and a chalked bearing arrow
-    k.cyl(0.055, 0.055, 0.012, (0.02, 0.96, 0.46), CM("Brass"), segs=10, rot=(84.0, 0, 0), name="SurveyDisc")
+    k.cyl(0.075, 0.075, 0.014, (0.02, 0.96, 0.46), CM("Brass"), segs=10, rot=(84.0, 0, 0), name="SurveyDisc")
+    k.cyl(0.020, 0.020, 0.022, (0.02, 0.96, 0.468), CM("Steel"), segs=6, rot=(84.0, 0, 0), name="SurveyDiscBolt")
+    # a steel spike shoe on the pole foot and a second brass band below the ferrule: two glints on the dark stack
+    k.cyl(0.030, 0.012, 0.10, (0.34, 0.05, 0.12), CM("Steel"), segs=8, name="PoleShoe")
+    k.cyl(0.027, 0.026, 0.035, (0.245, 2.02, 0.12), CM("Brass"), segs=8, rot=(0, 0, 3.5), name="PoleBand")
 
     # frost and banked snow: windward drift, caps on every shelf
     _frost(k, (-0.60, 0.02, 0.30), 0.40, 41, squash=0.30, sx=1.2, sz=0.8)
