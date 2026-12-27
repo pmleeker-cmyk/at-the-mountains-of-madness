@@ -183,11 +183,11 @@ def build_dunwich_horror(out_path):
     for i in range(9):
         a = math.tau * i / 9 + 0.2
         r = 0.86 + 0.10 * math.sin(i * 2.1)
-        foot = (math.cos(a) * (r + 0.16), 0.0, math.sin(a) * (r * 0.9 + 0.10))
+        foot = (math.cos(a) * (r + 0.16), 0.13, math.sin(a) * (r * 0.9 + 0.10))
         k.tube([(math.cos(a) * r * 0.8, 0.62, math.sin(a) * r * 0.72), (math.cos(a) * (r + 0.06), 0.30, math.sin(a) * (r * 0.9 + 0.04)), foot], 0.16, hide, segs=7,
                radii=[0.20, 0.17, 0.21], name="StumpLeg")
         for c in (-0.5, 0.5):
-            _claw(k, (foot[0], 0.05, foot[2]), (foot[0] + math.cos(a + c) * 0.24, 0.0, foot[2] + math.sin(a + c) * 0.24), 0.045, tooth, "Hoof")
+            _claw(k, (foot[0], 0.05, foot[2]), (foot[0] + math.cos(a + c) * 0.24, 0.012, foot[2] + math.sin(a + c) * 0.24), 0.045, tooth, "Hoof")
     # veins climbing the heap
     for i in range(9):
         a0 = math.tau * i / 9 + 0.5

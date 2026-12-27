@@ -12,6 +12,16 @@ extends RefCounted
 ##
 ## None of them exists in Chapter 0.
 ##
+## The four later expeditions each have one creature of their own, shown where that chapter's
+## threat already is. These are the chapter's "stalker": a sculpted rig with an idle and a stalk,
+## lit from behind so it reads as a shape. They add no attack of their own.
+##
+##   Deep One            (Ch. V)     prowls where the unseen pursuer is; recoils from the flashbulb.
+##   Dunwich Horror      (Ch. VI)    stands where the invisible entity is, and can only be seen while
+##                                   the Powder of Ibn-Ghazi clings to it.
+##   Voormis             (Ch. VII)   keeps the ice-arches with its spear, where the pursuer is.
+##   Black Stone entity  (Ch. VIII)  rises out of the ground beside the monolith as midnight nears.
+##
 ## One of the gameplay parts owned by MainGame (scripts/world/main_game.gd).
 
 const KINDS: Array[String] = ["migo", "polyp", "nightgaunt", "jenkin"]
@@ -22,6 +32,28 @@ const MODELS := {
 	"jenkin": "res://assets/models/creature_jenkin.glb",
 }
 ## Seconds of warning before each creature acts.
+## chapter -> the creature that haunts it
+const STALKER_KIND := {5: "deep_one", 6: "dunwich_horror", 7: "voormis", 8: "black_stone_entity"}
+const STALKER_MODELS := {
+	"deep_one": "res://assets/models/creature_deep_one.glb",
+	"dunwich_horror": "res://assets/models/creature_dunwich_horror.glb",
+	"voormis": "res://assets/models/creature_voormis.glb",
+	"black_stone_entity": "res://assets/models/creature_black_stone_entity.glb",
+}
+const STALKER_SCALE := {"deep_one": 1.12, "dunwich_horror": 1.0, "voormis": 1.05, "black_stone_entity": 1.0}
+## how far behind the walking lane each one stands (the big two stay well back of it)
+const STALKER_Z := {"deep_one": -0.62, "dunwich_horror": -2.35, "voormis": -0.78, "black_stone_entity": -2.6}
+const STALKER_HEIGHT := {"deep_one": 1.9, "dunwich_horror": 4.3, "voormis": 2.6, "black_stone_entity": 3.2}
+## the light that stands behind each one and draws its outline
+const STALKER_RIM := {
+	"deep_one": Color(0.42, 0.95, 0.80), "dunwich_horror": Color(0.72, 0.42, 1.0),
+	"voormis": Color(0.56, 0.82, 1.0), "black_stone_entity": Color(1.0, 0.46, 0.20),
+}
+const STALKER_STALK_REACH := 10.0 # metres at which a stalker stops idling and leans toward Dyer
+const TOAD_SUNK_Y := -2.05 # the Black Stone entity at dusk: only horns and eyes above the turf
+const TOAD_BESIDE_STONE := 3.7 # metres along the summit from the monolith
+const DUST_GLITTER := Color(0.90, 0.86, 0.62) # Ibn-Ghazi's powder on the Horror's hide
+
 const WINDUP := {"migo": 1.05, "polyp": 1.20, "nightgaunt": 1.10, "jenkin": 0.75}
 ## Seconds the act itself lasts.
 const STRIKE := {"migo": 0.60, "polyp": 1.80, "nightgaunt": 0.60, "jenkin": 0.55}
@@ -56,6 +88,7 @@ var actors: Actors3D:
 
 ## One dictionary per creature (see _spawn).
 var creatures: Array[Dictionary] = []
+var stalker: Dictionary = {} # the chapter creature of Chapters V-VIII (empty elsewhere)
 var _time: float = 0.0
 var _fire_tip_shown: bool = false
 
@@ -108,10 +141,13 @@ static func layout(chapter: int) -> Array:
 ## Called after Actors3D has rebuilt its creatures (the dynamic root has been emptied).
 func rebuild() -> void:
 	creatures.clear()
+	stalker = {}
 	if GameState.chapter == 0 or actors == null or actors.dynamic_root == null:
 		return
 	for spec in layout(GameState.chapter):
 		_spawn(String(spec[0]), float(spec[1]), float(spec[2]), float(spec[3]))
+	if STALKER_KIND.has(GameState.chapter):
+		_spawn_stalker(String(STALKER_KIND[GameState.chapter]))
 
 
 func _spawn(kind: String, x: float, min_x: float, max_x: float) -> void:
@@ -370,6 +406,7 @@ func _patrol(c: Dictionary, speed: float, dt: float) -> void:
 func update(dt: float) -> void:
 	_time += dt
 	GameState.wind_push_vx = 0.0
+	_update_stalker(dt)
 	if GameState.chapter == 0 or creatures.is_empty():
 		return
 	for c in creatures:
@@ -796,3 +833,235 @@ func _sync(c: Dictionary, dt: float) -> void:
 			if jaw:
 				jaw.rotation.z = -absf(sin(t * 16.0)) * 0.45 * warn
 			(c["mesh"] as Node3D).position.y = absf(sin(t * 20.0)) * 0.03 if moving else 0.0
+
+
+# ---------------------------------------------------------------------------
+# The chapter creatures of Chapters V-VIII
+# ---------------------------------------------------------------------------
+## Where the chapter's creature belongs right now: x along the level, and whether it is being hunted by.
+func stalker_anchor_x(kind: String) -> float:
+	match kind:
+		"dunwich_horror":
+			return game.dunwich.entity_x
+		"black_stone_entity":
+			return GameState.gate_x - TOAD_BESIDE_STONE
+	return GameState.shoggoth_x
+
+
+func _spawn_stalker(kind: String) -> void:
+	var root := Node3D.new()
+	root.name = "Stalker_%s" % kind
+	root.set_meta("chapter_creature", kind)
+	var mesh: Node3D = actors._load_glb(String(STALKER_MODELS[kind]))
+	mesh.scale = Vector3.ONE * float(STALKER_SCALE[kind])
+	root.add_child(mesh)
+	var joints: Dictionary = {}
+	actors._collect_joints(mesh, joints)
+	# its own copies of the materials, so the Horror can fade in and out with the dust
+	var mats: Array = []
+	for mi in mesh.find_children("*", "MeshInstance3D", true, false):
+		var inst := mi as MeshInstance3D
+		if inst.mesh == null:
+			continue
+		for s in range(inst.mesh.get_surface_count()):
+			var src := inst.mesh.surface_get_material(s)
+			if src is StandardMaterial3D:
+				var dup := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+				if kind == "dunwich_horror":
+					dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				inst.set_surface_override_material(s, dup)
+				mats.append({"mat": dup, "alpha": dup.albedo_color.a, "lit": dup.emission_enabled})
+	var h: float = float(STALKER_HEIGHT[kind])
+	var tint: Color = STALKER_RIM[kind]
+	# silhouette lighting: one light behind and above, and a soft glow on the wall behind
+	var rim := OmniLight3D.new()
+	rim.name = "RimLight"
+	rim.light_color = tint
+	rim.light_energy = 2.6
+	rim.omni_range = h * 2.4
+	rim.omni_attenuation = 1.2
+	rim.position = Vector3(-0.35, h * 0.92, -1.3 - h * 0.22)
+	root.add_child(rim)
+	# and a faint one in front, so the shape is never only a black hole in a dark level
+	var fill := OmniLight3D.new()
+	fill.name = "FillLight"
+	fill.light_color = tint.lerp(Color(1.0, 1.0, 1.0), 0.35)
+	fill.light_energy = 1.1
+	fill.omni_range = h * 1.9
+	fill.omni_attenuation = 1.4
+	fill.position = Vector3(0.4, h * 0.62, 1.5 + h * 0.12)
+	root.add_child(fill)
+	var halo := MeshInstance3D.new()
+	halo.name = "Halo"
+	var hq := QuadMesh.new()
+	hq.size = Vector2(h * 1.7, h * 1.45)
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hm.albedo_texture = CampusTextures.soft_blob()
+	hm.albedo_color = Color(tint.r, tint.g, tint.b, 0.0)
+	hm.disable_fog = true
+	hq.material = hm
+	halo.mesh = hq
+	halo.position = Vector3(0.0, h * 0.52, -1.0 - h * 0.30)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(halo)
+	var x := stalker_anchor_x(kind)
+	root.position = Vector3(x, 0.0, float(STALKER_Z[kind]))
+	actors.dynamic_root.add_child(root)
+	stalker = {
+		"kind": kind, "node": root, "mesh": mesh, "joints": joints, "mats": mats, "rim": rim, "fill": fill, "halo": hm,
+		"x": x, "last_x": x, "dir": -1, "stalk": 0.0, "walk": 0.0, "gait": 0.0, "vis": 0.0 if kind == "dunwich_horror" else 1.0,
+		"rise": 0.0, "state": "IDLE",
+	}
+	_update_stalker(0.0)
+
+
+## How much of the creature can be seen: 0 hidden, 1 plain.
+func _stalker_target_vis(kind: String) -> float:
+	if kind == "dunwich_horror":
+		return 1.0 if game.dunwich.is_entity_visible() else 0.0
+	return 1.0
+
+
+func _sj(key: String) -> Node3D:
+	return (stalker["joints"] as Dictionary).get(key, null) as Node3D
+
+
+func _sj_rot(key: String, target: Vector3, rate: float) -> void:
+	var j := _sj(key)
+	if j:
+		j.rotation = j.rotation.lerp(target, clampf(rate, 0.0, 1.0))
+
+
+func _update_stalker(dt: float) -> void:
+	if stalker.is_empty():
+		return
+	var node := stalker["node"] as Node3D
+	if not is_instance_valid(node):
+		stalker = {}
+		return
+	var kind := String(stalker["kind"])
+	var t := _time
+	var snap := dt <= 0.0
+	var k := 1.0 if snap else clampf(dt * 6.0, 0.0, 1.0)
+	var ax := stalker_anchor_x(kind)
+	var dist := absf(ax - GameState.player_x)
+	var stunned := kind in ["deep_one", "voormis"] and GameState.shoggoth_stun > 0.0
+	var hunting := kind in ["deep_one", "voormis"] and GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"]
+	var want_stalk := 0.0 if stunned else (1.0 if (hunting or dist < STALKER_STALK_REACH) else 0.0)
+	var stalk: float = lerpf(float(stalker["stalk"]), want_stalk, 1.0 if snap else clampf(dt * 2.5, 0.0, 1.0))
+	stalker["stalk"] = stalk
+	stalker["state"] = "RECOIL" if stunned else ("STALK" if want_stalk > 0.5 else "IDLE")
+
+	# a prowl of its own round the anchor, so it is never a statue even when the pursuer waits
+	var prowl := 0.0
+	if kind == "deep_one":
+		prowl = sin(t * 0.42) * 1.5 * (1.0 - stalk * 0.6)
+	elif kind == "voormis":
+		prowl = sin(t * 0.21) * 0.6 * (1.0 - stalk)
+	var x := ax + prowl
+	var last_x: float = float(stalker["last_x"])
+	var speed := 0.0 if snap else absf(x - last_x) / maxf(dt, 0.0001)
+	var walk: float = lerpf(float(stalker["walk"]), clampf(speed / 1.2, 0.0, 1.0), k)
+	stalker["walk"] = walk
+	stalker["gait"] = float(stalker["gait"]) + dt * (2.0 + speed * 2.4)
+	var gait: float = float(stalker["gait"])
+	stalker["last_x"] = x
+	stalker["x"] = x
+
+	# facing: toward Dyer when stalking, otherwise the way it walks
+	if kind != "black_stone_entity":
+		if stalk > 0.4 or stunned:
+			stalker["dir"] = 1 if GameState.player_x >= x else -1
+		elif absf(x - last_x) > 0.0005:
+			stalker["dir"] = 1 if x > last_x else -1
+	var dir: int = int(stalker["dir"])
+	var face := 0.0 if dir >= 0 else PI
+	if kind == "black_stone_entity":
+		face = -0.95 # squatting beside the monolith, turned out toward the path
+	elif kind == "dunwich_horror":
+		face += -0.35 if dir >= 0 else 0.35 # a quarter turn to the lane, so the face shows
+	node.rotation.y = face if snap else lerp_angle(node.rotation.y, face, clampf(dt * 5.0, 0.0, 1.0))
+
+	# seen or unseen
+	var vis: float = lerpf(float(stalker["vis"]), _stalker_target_vis(kind), 1.0 if snap else clampf(dt * 3.2, 0.0, 1.0))
+	if kind == "dunwich_horror" and game.dunwich.banished:
+		vis = 0.0
+	stalker["vis"] = vis
+	node.visible = vis > 0.02
+	var y := 0.0
+	if kind == "black_stone_entity":
+		# midnight draws it up out of the hill
+		var rise := clampf(1.0 - GameState.stregoicavar_midnight_timer / 90.0, 0.0, 1.0)
+		rise = rise * rise * (3.0 - 2.0 * rise)
+		stalker["rise"] = rise
+		y = lerpf(TOAD_SUNK_Y, 0.0, rise) + sin(t * 0.9) * 0.03
+	node.position = Vector3(x, y, float(STALKER_Z[kind]))
+
+	var dusted := kind == "dunwich_horror" and vis > 0.02
+	for m in stalker["mats"] as Array:
+		var sm := m["mat"] as StandardMaterial3D
+		if kind == "dunwich_horror":
+			sm.albedo_color.a = float(m["alpha"]) * vis
+			if not bool(m["lit"]):
+				# the powder itself: a cold glitter over the hide, flickering as it blows off
+				sm.emission_enabled = dusted
+				sm.emission = DUST_GLITTER
+				sm.emission_energy_multiplier = (0.30 + 0.14 * sin(t * 9.0 + sm.albedo_color.r * 20.0)) * vis
+	var rim := stalker["rim"] as OmniLight3D
+	rim.light_energy = (2.6 + stalk * 1.6 + (2.0 if stunned else 0.0)) * vis
+	var halo := stalker["halo"] as StandardMaterial3D
+	(stalker["fill"] as OmniLight3D).light_energy = (1.1 + stalk * 0.5) * vis
+	halo.albedo_color.a = (0.30 + stalk * 0.16) * vis
+
+	var breath := sin(t * 1.5)
+	var mesh := stalker["mesh"] as Node3D
+	var base: float = float(STALKER_SCALE[kind])
+	match kind:
+		"deep_one":
+			mesh.scale = Vector3(base, base * (1.0 + breath * 0.012), base)
+			# stoops lower and reaches as it stalks; throws its arms across its eyes when the bulb goes
+			mesh.rotation.z = lerpf(mesh.rotation.z, -0.16 * stalk + (0.30 if stunned else 0.0), k)
+			var swing := sin(gait * 2.2) * 0.42 * walk
+			_sj_rot("Rig_LegNear", Vector3(0.0, 0.0, swing), k * 2.0)
+			_sj_rot("Rig_LegFar", Vector3(0.0, 0.0, -swing), k * 2.0)
+			var reach := 0.55 * stalk
+			var cover := 1.7 if stunned else 0.0
+			_sj_rot("Rig_ArmNear", Vector3(-0.10 * stalk, 0.0, reach + cover - swing * 0.5 + sin(t * 1.1) * 0.05), k)
+			_sj_rot("Rig_ArmFar", Vector3(0.10 * stalk, 0.0, reach * 0.7 + cover + swing * 0.5 + sin(t * 1.1 + 1.0) * 0.05), k)
+			_sj_rot("Rig_Head", Vector3(sin(t * 0.7) * 0.10 * (1.0 - stalk), sin(t * 0.5) * 0.22 * (1.0 - stalk), 0.10 * stalk - (0.35 if stunned else 0.0)), k)
+			# the gills work all the time; the jaw drops as it closes in
+			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.05 + 0.04 * sin(t * 3.1) + 0.30 * stalk)), k * 1.5)
+		"voormis":
+			mesh.scale = Vector3(base, base * (1.0 + breath * 0.014), base)
+			mesh.rotation.z = lerpf(mesh.rotation.z, -0.12 * stalk + (0.22 if stunned else 0.0), k)
+			var vswing := sin(gait * 2.0) * 0.34 * walk
+			_sj_rot("Rig_LegNear", Vector3(0.0, 0.0, vswing), k * 2.0)
+			_sj_rot("Rig_LegFar", Vector3(0.0, 0.0, -vswing), k * 2.0)
+			# the spear stands grounded on watch, and comes down to the level when it has seen him
+			_sj_rot("Rig_ArmNear", Vector3(0.0, 0.0, -0.95 * stalk + sin(t * 0.8) * 0.02), k)
+			_sj_rot("Rig_ArmFar", Vector3(0.0, 0.0, 0.35 * stalk + vswing * 0.6 + sin(t * 0.9) * 0.05), k)
+			_sj_rot("Rig_Head", Vector3(0.0, sin(t * 0.33) * 0.45 * (1.0 - stalk), 0.12 * stalk + sin(t * 1.5) * 0.02), k)
+			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.03 + 0.26 * stalk + 0.03 * sin(t * 2.6))), k * 1.5)
+		"dunwich_horror":
+			mesh.scale = Vector3(base * (1.0 + breath * 0.02), base * (1.0 - breath * 0.015), base * (1.0 + sin(t * 1.5 + 1.2) * 0.02))
+			_sj_rot("Rig_Upper", Vector3(sin(t * 0.6) * 0.05, 0.0, sin(t * 0.45) * 0.06 - 0.06 * stalk), k)
+			_sj_rot("Rig_Face", Vector3(sin(t * 0.8) * 0.08, sin(t * 0.37) * 0.30 * (1.0 - stalk), -0.16 * stalk), k)
+			for i in range(6):
+				var ph := float(i) * 1.7
+				# each limb gropes on its own; they all reach for him together when he is near
+				_sj_rot("Rig_Limb_%d" % i, Vector3(sin(t * 0.9 + ph) * 0.16, sin(t * 0.7 + ph * 1.3) * 0.22, sin(t * 1.1 + ph) * 0.20 - 0.22 * stalk), k)
+		"black_stone_entity":
+			var rise_now: float = float(stalker["rise"])
+			mesh.scale = Vector3.ONE * base
+			# the throat fills and empties; faster, and the mouth wider, as the hour comes on
+			var pulse := 0.5 + 0.5 * sin(t * (1.6 + rise_now * 2.2))
+			var throat := _sj("Rig_Throat")
+			if throat:
+				throat.scale = Vector3.ONE * (0.92 + pulse * (0.14 + rise_now * 0.10))
+			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.04 + rise_now * 0.30 + pulse * 0.05 + stalk * 0.10)), k)
+			_sj_rot("Rig_Head", Vector3(0.0, sin(t * 0.3) * 0.16 + 0.30 * stalk, sin(t * 0.8) * 0.03 + 0.10 * rise_now), k)
+			_sj_rot("Rig_ArmNear", Vector3(0.0, 0.0, sin(t * 0.7) * 0.04 + 0.10 * stalk), k)
+			_sj_rot("Rig_ArmFar", Vector3(0.0, 0.0, sin(t * 0.7 + 2.0) * 0.04), k)
