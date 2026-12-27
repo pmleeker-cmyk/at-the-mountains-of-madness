@@ -20,8 +20,59 @@ const FLOOR_SPECULAR_MAX := 0.15 # polished floors above this threw white glare 
 const LANE_CLEAR_Z := -1.2
 const FOREGROUND_MAX_H := 0.46
 
+## The three faculty patrons of the Scholarly RPG and the room each keeps to.
+const FACULTY_ROOMS: Dictionary = {"armitage": "library", "wilmarth": "lounge", "pabodie": "lounge"}
+## The Study's gear and commission pieces: true for the ones that hang on the wall.
+const RPG_PROPS: Dictionary = {"commission_board": true, "condenser_lens": false, "ice_pick_rack": true, "darkroom_rack": false, "coat_stand": false}
+
 static var _scenes: Dictionary = {}
 static var _serif: Font = null
+
+
+## The calm idle life of one faculty patron: slow breathing, and a head that drifts a little and
+## turns to the Professor when he comes near. The body itself never moves, leans or tilts.
+class FacultyIdle extends Node3D:
+	const BREATH_SEC := 4.6 # one full breath
+	const HEAD_TURN_MAX := 0.42 # radians either way: he turns his head, not his shoulders
+	const HEAD_TURN_RATE := 1.5 # how quickly the head follows, per second
+	const NOTICE_M := 4.5 # how near the Professor must be to be looked at
+
+	var torso: Node3D = null
+	var head: Node3D = null
+	var phase: float = 0.0
+	var head_yaw: float = 0.0
+	var _t: float = 0.0
+
+	func bind(rig: Node3D, seed_v: float) -> void:
+		torso = rig.find_child("Rig_Torso", true, false) as Node3D
+		head = rig.find_child("Rig_Head", true, false) as Node3D
+		phase = seed_v
+		advance(0.0) # start mid-breath, so the first frame is no different from any other
+
+	func is_articulated() -> bool:
+		return torso != null and head != null
+
+	func _process(delta: float) -> void:
+		advance(delta, Vector2(GameState.player_x, GameState.player_z), GameState.chapter == 0)
+
+	## Moves him on by `delta` seconds. `walker` is where the Professor stands (x along the room,
+	## z across it); the headless tests call this directly.
+	func advance(delta: float, walker: Vector2 = Vector2.ZERO, walker_here: bool = false) -> void:
+		_t += delta
+		if torso:
+			var breath := sin(_t * TAU / BREATH_SEC + phase)
+			torso.scale = Vector3(1.0 + breath * 0.010, 1.0 + breath * 0.006, 1.0 + breath * 0.008)
+		if head == null:
+			return
+		# left alone, his eye wanders slowly about the room on two slow swells that never line up
+		var want := 0.11 * sin(_t * 0.23 + phase * 1.7) + 0.06 * sin(_t * 0.41 + phase)
+		if walker_here:
+			var dx := walker.x - position.x
+			var dz := walker.y - position.z
+			if Vector2(dx, dz).length() < NOTICE_M:
+				want = clampf(wrapf(atan2(-dz, dx) - rotation.y, -PI, PI), -HEAD_TURN_MAX, HEAD_TURN_MAX)
+		head_yaw = lerpf(head_yaw, want, clampf(delta * HEAD_TURN_RATE, 0.0, 1.0))
+		head.rotation = Vector3(0.0, head_yaw, 0.018 * sin(_t * 0.31 + phase))
 
 
 # ----------------------------------------------------------------------------
@@ -112,6 +163,60 @@ static func _contact_shadow(parent: Node3D, pos: Vector3, size: Vector2, yaw_deg
 	var mat := CampusMaterials.overlay("shadow_%d" % int(strength * 100.0), CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, strength))
 	var sh := _flat(parent, size * 1.5, Vector3(pos.x, 0.022, pos.z), mat, yaw_deg)
 	sh.name = "ContactShadow"
+
+
+static func faculty_path(who: String) -> String:
+	return "res://assets/models/char_%s.glb" % who
+
+
+static func rpg_path(model: String) -> String:
+	return "res://assets/models/prop_rpg_%s.glb" % model
+
+
+## One of the faculty patrons, standing behind the walking lane and turned to face it.
+## The sculpted figures face +x, so a yaw of -90 looks straight out at the lane.
+static func _faculty(parent: Node3D, who: String, pos: Vector3, yaw_deg: float = -90.0) -> FacultyIdle:
+	var npc := FacultyIdle.new()
+	npc.name = "Faculty_" + who
+	npc.set_meta("campus_faculty", who)
+	npc.position = pos
+	npc.rotation_degrees.y = yaw_deg
+	parent.add_child(npc)
+	var key := "char_" + who
+	if not _scenes.has(key):
+		_scenes[key] = load(faculty_path(who)) as PackedScene
+	var scene: PackedScene = _scenes[key]
+	if scene == null:
+		push_warning("Faculty model missing: %s" % who)
+		return npc
+	var rig := scene.instantiate() as Node3D
+	rig.name = "Rig"
+	npc.add_child(rig)
+	npc.bind(rig, pos.x * 1.3 + 0.7)
+	_contact_shadow(parent, Vector3(pos.x, 0.0, pos.z + 0.04), Vector2(0.52, 0.42), 0.0)
+	return npc
+
+
+## One of the Study's gear and commission pieces. Wall pieces hang with their back on the wall;
+## the rest stand on the floor over a contact shadow.
+static func _rpg_prop(parent: Node3D, model: String, pos: Vector3, yaw_deg: float = 0.0, shadow: Vector2 = Vector2.ZERO) -> Node3D:
+	var key := "rpg_" + model
+	if not _scenes.has(key):
+		_scenes[key] = load(rpg_path(model)) as PackedScene
+	var scene: PackedScene = _scenes[key]
+	if scene == null:
+		push_warning("RPG prop missing: %s" % model)
+		return Node3D.new()
+	var inst := scene.instantiate() as Node3D
+	inst.name = "Rpg_" + model
+	inst.position = pos
+	inst.rotation_degrees.y = yaw_deg
+	inst.set_meta("rpg_prop", model)
+	parent.add_child(inst)
+	CampusMaterials.apply_to(inst)
+	if shadow != Vector2.ZERO:
+		_contact_shadow(parent, Vector3(pos.x, 0.0, pos.z), shadow, yaw_deg)
+	return inst
 
 
 ## Shade laid over a seam: black, full along the quad's top edge and gone by its bottom edge.
@@ -610,6 +715,24 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	_door(root, x_gate, "THE QUADRANGLE")
 	_sconce(root, amb, x_gate - 1.42, 2.75)
 
+	# The Scholarly RPG's working corner, all of it against the walls and clear of the walking floor:
+	# the faculty commission board beside the Quadrangle door, with the optical bench under it
+	var x_board := x_gate + 1.84
+	_rpg_prop(root, "commission_board", Vector3(x_board, 2.38, WALL_Z + 0.004))
+	var bl := _light(root, Vector3(x_board - 0.25, 2.55, WALL_Z + 1.25), Color(1.0, 0.84, 0.62), 0.70, 3.0)
+	bl.name = "CommissionBoardLight"
+	amb.lamp_lights.append({"light": bl, "base": 0.70, "seed": 5.0})
+	_rpg_prop(root, "condenser_lens", Vector3(x_board, 0.0, WALL_Z + 0.36), 0.0, Vector2(1.0, 0.6))
+	# Pabodie's ice pick racked on the wall above the crate
+	_rpg_prop(root, "ice_pick_rack", Vector3(x_crate - 0.32, 2.32, WALL_Z + 0.004))
+	# the oilskin and scarf on their stand by the window curtain
+	_rpg_prop(root, "coat_stand", Vector3(x_radio + 1.14, 0.0, WALL_Z + 0.40), 0.0, Vector2(0.7, 0.6))
+	# the darkroom drying stand in the dim corner past the bookcase, its safelight glowing amber
+	var x_dark := -0.30
+	_rpg_prop(root, "darkroom_rack", Vector3(x_dark, 0.0, WALL_Z + 0.40), 0.0, Vector2(1.0, 0.6))
+	# (a glow only: the Study is already at its limit of eight lights)
+	_halo(root, amb, Vector3(x_dark + 0.22, 1.035, WALL_Z + 0.50), 0.46, Color(1.0, 0.50, 0.12, 0.26))
+
 	# Brass chandeliers
 	_chandelier(root, amb, 5.6, -0.9, 1.45, false)
 	_chandelier(root, amb, 12.4, -0.9, 1.55, true)
@@ -700,6 +823,9 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 	ll.name = "LecternLampLight"
 	amb.lamp_lights.append({"light": ll, "base": 0.85, "seed": 7.0})
 	_halo(root, amb, Vector3(x_lectern - 0.18, 1.58, -1.55), 0.6, Color(0.40, 0.95, 0.55, 0.22))
+
+	# Dr. Armitage himself keeps the lectern, a folio in his hands, half turned to it
+	_faculty(root, "armitage", Vector3(x_lectern - 0.95, 0.0, -1.80), -78.0)
 
 	# Two arched reading alcoves with rain on their lancets; Peaslee's archive table before the first
 	for ax in [x_table - 0.3, x_catalog - 0.5]:
@@ -794,6 +920,11 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 
 	# Door to the Orne Library
 	_door(root, x_door, "ORNE LIBRARY")
+
+	# Two of the faculty are in: Wilmarth by the hearth with his pipe and Akeley's letters,
+	# and Pabodie at the sideboard under the Antarctic chart with the drill blueprints
+	_faculty(root, "wilmarth", Vector3(x_hearth + 2.28, 0.0, -1.92), -102.0)
+	_faculty(root, "pabodie", Vector3(x_side + 1.72, 0.0, -2.05), -100.0)
 
 	_chandelier(root, amb, 4.6, -0.9, 1.70, false)
 	_chandelier(root, amb, 13.4, -0.9, 1.85, true)

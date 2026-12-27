@@ -755,6 +755,7 @@ func _run_all() -> void:
 	await _run_weird_tales_scenery_tests(main)
 
 	_run_professor_realism_tests(main)
+	_run_rpg_faculty_and_props_tests(main)
 
 	_run_hero_creature_tests(main)
 	await _run_dyer_parka_tests(main)
@@ -4757,6 +4758,336 @@ func _named_material(model: Node, material_name: String) -> StandardMaterial3D:
 			if mat != null and mat.resource_name == material_name:
 				return mat as StandardMaterial3D
 	return null
+
+
+## Every material on the meshes under `node`, by name (the override where one is set).
+func _materials_by_name(node: Node) -> Dictionary:
+	var out: Dictionary = {}
+	for mi_node in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var m: Material = mi.get_surface_override_material(si)
+			if m == null:
+				m = mi.mesh.surface_get_material(si)
+			if m != null:
+				out[String(m.resource_name)] = m
+	return out
+
+
+func _triangle_count(node: Node) -> int:
+	var tris := 0
+	for mi_node in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var arrays: Array = mi.mesh.surface_get_arrays(si)
+			var idx = arrays[Mesh.ARRAY_INDEX]
+			tris += (idx.size() if idx != null and idx.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	return tris
+
+
+## A woven or leather surface that reads as cloth: its own texture, rough, and not metallic.
+func _is_matte_textured(m: Material, min_rough: float = 0.6) -> bool:
+	var bm := m as BaseMaterial3D
+	return bm != null and bm.albedo_texture != null and bm.albedo_texture.get_width() >= 64 and bm.roughness >= min_rough and bm.metallic < 0.1
+
+
+## Walks into one campus room and returns its built node.
+func _enter_campus_room_for_test(main: MainGame, room: String) -> Node3D:
+	if GameState.campus_room != room:
+		GameState.enter_campus_room(room)
+	main.world_builder.rebuild_world()
+	main._process(0.05)
+	return _campus_room_node(main, room)
+
+
+## The Scholarly RPG in the campus hub (blender/build_rpg_campus.py): three sculpted faculty
+## patrons with a calm idle, and five gear and commission props in the Northwing Study.
+func _run_rpg_faculty_and_props_tests(main: MainGame) -> void:
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. The three faculty models: sculpted like the Professor, dressed in matte cloth, each with what marks him out
+	var professor_tris := _triangle_count(main.actors.dyer_professor_rig)
+	var marks: Dictionary = {
+		"armitage": ["ArmitageFolio", "ArmitageBrass", "ArmitageSuit"],
+		"wilmarth": ["WilmarthBriar", "WilmarthLetter", "WilmarthPatch", "WilmarthTweed"],
+		"pabodie": ["PabodieBlueprint", "PabodieSteel", "PabodieFlannel"],
+	}
+	var heights: Dictionary = {}
+	for who in ["armitage", "wilmarth", "pabodie"]:
+		var path := CampusRooms.faculty_path(who)
+		var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		_assert(scene != null, "char_%s.glb imports" % who)
+		if scene == null:
+			continue
+		var rig := scene.instantiate() as Node3D
+		main.add_child(rig)
+		var cap := String(who).capitalize()
+		var box := _merged_aabb(rig)
+		var torso := rig.find_child("Rig_Torso", true, false) as Node3D
+		var head := rig.find_child("Rig_Head", true, false) as Node3D
+		heights[who] = box.end.y
+		_assert(box.end.y >= 1.74 and box.end.y <= 1.86 and absf(box.position.y) < 0.02, "%s stands on the floor, %.2f m tall" % [cap, box.end.y])
+		_assert(torso != null and head != null and head.get_parent() == torso and head.position.y > 0.4, "%s has a torso joint to breathe with and a head joint on it to turn" % cap)
+		var tris := _triangle_count(rig)
+		_assert(tris > 6000 and tris < professor_tris * 1.35 and tris < 16000, "%s is sculpted but light: %d triangles (the Professor is %d)" % [cap, tris, professor_tris])
+		var mats := _materials_by_name(rig)
+		var cloth_ok := true
+		var cloth_n := 0
+		var worst := ""
+		for mname in mats.keys():
+			var is_cloth := false
+			for word in ["Suit", "Tweed", "Flannel", "Waistcoat", "Vest", "Trousers", "Shirt", "Tie", "Collar"]:
+				if String(mname).ends_with(word):
+					is_cloth = true
+			if is_cloth:
+				cloth_n += 1
+				if not _is_matte_textured(mats[mname], 0.7):
+					cloth_ok = false
+					worst = String(mname)
+		_assert(cloth_ok and cloth_n >= 5, "%s wears %d matte woven textures, none of them shiny %s" % [cap, cloth_n, worst])
+		var face_ok := true
+		for need in ["Skin", "EyeWhite", "Iris", "Eye", "Lip", "Hair", "Rim", "Lens"]:
+			if not mats.has(cap + need):
+				face_ok = false
+		var lens := mats.get(cap + "Lens") as BaseMaterial3D
+		_assert(face_ok and lens != null and lens.albedo_color.a < 0.3 and _is_matte_textured(mats.get(cap + "Hair"), 0.4), "%s has a sculpted face: eyes, lips, combed hair and clear spectacles" % cap)
+		var has_marks := true
+		for need in marks[who]:
+			if not mats.has(need):
+				has_marks = false
+		_assert(has_marks, "%s carries what marks him out %s" % [cap, str(marks[who])])
+		rig.queue_free()
+	_assert(heights.size() == 3 and float(heights["armitage"]) < float(heights["wilmarth"]) and float(heights["wilmarth"]) < float(heights["pabodie"]), "The three are not one man three times: Armitage is the shortest and Pabodie the tallest")
+	var hair_a := (load(CampusRooms.faculty_path("armitage")) as PackedScene).instantiate()
+	var silver := (_materials_by_name(hair_a)["ArmitageHair"] as BaseMaterial3D).albedo_texture.get_image()
+	if silver.is_compressed():
+		silver.decompress()
+	var hc := silver.get_pixel(silver.get_width() / 2, silver.get_height() / 2)
+	_assert(hc.get_luminance() > 0.4 and hc.s < 0.12, "Dr. Armitage is silver-haired")
+	hair_a.free()
+
+	# 2. The five Study props: each imports, is the size of the real thing and wears matte, textured materials
+	var sizes: Dictionary = {
+		"commission_board": [1.40, 1.53], "condenser_lens": [0.86, 1.30], "ice_pick_rack": [1.06, 0.59],
+		"darkroom_rack": [0.82, 1.58], "coat_stand": [0.66, 1.90],
+	}
+	_assert(CampusRooms.RPG_PROPS.size() == 5, "There are five RPG props for the Study")
+	for model in CampusRooms.RPG_PROPS.keys():
+		var path := CampusRooms.rpg_path(model)
+		var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		_assert(scene != null, "prop_rpg_%s.glb imports" % model)
+		if scene == null:
+			continue
+		var inst := scene.instantiate() as Node3D
+		main.add_child(inst)
+		CampusMaterials.apply_to(inst)
+		var box := _merged_aabb(inst)
+		var want: Array = sizes[model]
+		_assert(absf(box.size.x - float(want[0])) < 0.08 and absf(box.size.y - float(want[1])) < 0.08 and _triangle_count(inst) < 9000, "%s is the right size (%.2f wide, %.2f tall) and light" % [model, box.size.x, box.size.y])
+		if bool(CampusRooms.RPG_PROPS[model]):
+			_assert(absf(box.position.z) < 0.01 and absf(box.position.y + box.end.y) < 0.03 and box.end.z < 0.22, "%s is a wall piece: flat back, centred, %.2f m deep" % [model, box.end.z])
+		else:
+			_assert(absf(box.position.y) < 0.01 and absf(box.position.x + box.end.x) < 0.04, "%s stands on the floor, centred on its footprint" % model)
+		var mats := _materials_by_name(inst)
+		var matte_ok := true
+		var timber := 0
+		var worst := ""
+		for mname in mats.keys():
+			var bm := mats[mname] as BaseMaterial3D
+			if bm == null:
+				matte_ok = false
+				worst = String(mname)
+			elif String(mname) in ["Mahogany", "Walnut", "Oak"]:
+				timber += 1
+				if bm != CampusMaterials.get_named(String(mname)) or bm.albedo_texture == null or bm.roughness < 0.35:
+					matte_ok = false
+					worst = String(mname)
+			elif bm.metallic < 0.3 and bm.albedo_color.a > 0.95 and not bm.emission_enabled and bm.roughness < 0.2:
+				matte_ok = false
+				worst = String(mname)
+		_assert(matte_ok and timber >= 1, "%s is made of the shared textured campus timber, with nothing glossy but glass and metal %s" % [model, worst])
+		if model == "commission_board":
+			var seals: Array[Color] = []
+			for who in ["Armitage", "Pabodie", "Wilmarth"]:
+				if mats.has("RpgSeal" + who):
+					seals.append((mats["RpgSeal" + who] as BaseMaterial3D).albedo_color)
+			var distinct := seals.size() == 3
+			if distinct:
+				for i in range(3):
+					for j in range(i + 1, 3):
+						if absf(wrapf(seals[i].h - seals[j].h, -0.5, 0.5)) < 0.12:
+							distinct = false
+			_assert(distinct and mats.has("Baize") and mats.has("Paper"), "The commission board carries three wax seals of three different colours, one for each patron")
+		elif model == "coat_stand":
+			_assert(mats.has("RpgOilskin") and mats.has("RpgScarf") and _is_matte_textured(mats["RpgOilskin"]) and _is_matte_textured(mats["RpgScarf"], 0.8), "The coat stand carries a waxed oilskin and a wool scarf, both textured and matte")
+		elif model == "darkroom_rack":
+			var safe := mats.get("RpgSafelight") as BaseMaterial3D
+			_assert(safe != null and safe.emission_enabled and safe.emission.r > safe.emission.b * 3.0 and mats.has("RpgNegative") and (mats["RpgNegative"] as BaseMaterial3D).albedo_color.a < 0.95, "The darkroom rack has glass negatives and an amber safelight")
+		elif model == "condenser_lens":
+			_assert(mats.has("Glass") and mats.has("Brass") and mats.has("Bakelite"), "The optical bench has glass lenses in brass and a jeweller's loupe")
+		elif model == "ice_pick_rack":
+			_assert(mats.has("Silver") and mats.has("StoneDark") and mats.has("Oak"), "The oak rack holds a steel pick and a whetstone")
+		inst.queue_free()
+
+	# 3. The Study: all five props against the walls, nothing on the walking floor, nothing inside the furniture
+	var study := _enter_campus_room_for_test(main, "study")
+	_assert(study != null, "The Study is built for the RPG prop checks")
+	if study == null:
+		return
+	var room_len: float = GameState.CAMPUS_ROOMS["study"]["len"]
+	var placed: Dictionary = {}
+	var furniture: Array = []
+	for p in study.get_children():
+		if p.has_meta("campus_model") and String(p.get_meta("campus_model")) not in ["chandelier"]:
+			furniture.append(p)
+	for p in study.get_children():
+		if not p.has_meta("rpg_prop"):
+			continue
+		var model := String(p.get_meta("rpg_prop"))
+		placed[model] = int(placed.get(model, 0)) + 1
+		var pn := p as Node3D
+		var box := _merged_aabb(pn)
+		var on_wall := bool(CampusRooms.RPG_PROPS.get(model, false))
+		_assert(box.end.z <= CampusRooms.LANE_CLEAR_Z and box.end.z < GameState.CAMPUS_Z_MIN - 0.1 and box.position.x > -0.9 and box.end.x < room_len + 0.9 and box.position.z >= CampusRooms.WALL_Z - 0.001, "%s keeps to the back wall, clear of the walking floor (front z %.2f)" % [model, box.end.z])
+		if on_wall:
+			_assert(absf(box.position.z - CampusRooms.WALL_Z) < 0.02 and box.position.y > 1.40 + 0.045 and box.end.y < 4.0, "%s hangs flat on the wall above the wainscot (%.2f to %.2f m up)" % [model, box.position.y, box.end.y])
+		else:
+			_assert(absf(box.position.y) < 0.02 and is_zero_approx(pn.rotation.x) and is_zero_approx(pn.rotation.z), "%s stands upright on the floor" % model)
+		var clash := ""
+		for f in furniture:
+			var fb := _merged_aabb(f as Node3D)
+			if fb.grow(-0.01).intersects(box.grow(-0.01)):
+				clash = String(f.get_meta("campus_model"))
+		for q in study.get_children():
+			if q != p and q.has_meta("rpg_prop") and _merged_aabb(q as Node3D).intersects(box.grow(-0.01)):
+				clash = String(q.get_meta("rpg_prop"))
+		_assert(clash == "", "%s is not pushed into any other piece %s" % [model, clash])
+		var swapped := true
+		for mi_node in pn.find_children("*", "MeshInstance3D", true, false):
+			var mi := mi_node as MeshInstance3D
+			for si in range(mi.mesh.get_surface_count()):
+				var src := mi.mesh.surface_get_material(si)
+				if src != null and CampusMaterials.has(String(src.resource_name)) and mi.get_surface_override_material(si) != CampusMaterials.get_named(String(src.resource_name)):
+					swapped = false
+		_assert(swapped, "%s wears the shared campus materials in the room" % model)
+	var all_once := placed.size() == 5
+	for model in CampusRooms.RPG_PROPS.keys():
+		if int(placed.get(model, 0)) != 1:
+			all_once = false
+	_assert(all_once, "The Study holds each of the five RPG props exactly once %s" % str(placed))
+	var study_faculty := 0
+	for p in study.get_children():
+		if p.has_meta("campus_faculty"):
+			study_faculty += 1
+	_assert(study_faculty == 0 and study.find_child("CommissionBoardLight", true, false) != null, "The Study stays the Professor's own: no faculty stand in it, and the commission board has its own soft light")
+	main.actors.sync_visuals(0.05, false)
+	_assert(GameState.chapter == 0 and is_zero_approx(main.actors.camera.rotation_degrees.z) and GameState.CAMPUS_Z_MIN == -1.05 and GameState.CAMPUS_Z_MAX == 2.35, "The Study keeps its calm frame and its walking floor with the RPG props in")
+
+	# 4. The faculty in their rooms: Armitage at his lectern, Wilmarth by the hearth, Pabodie at the sideboard
+	var beside: Dictionary = {"armitage": "lectern", "wilmarth": "hearth", "pabodie": "sideboard"}
+	for room in ["library", "lounge"]:
+		var node := _enter_campus_room_for_test(main, room)
+		_assert(node != null, "%s is built for the faculty checks" % room)
+		if node == null:
+			continue
+		var here: Array[String] = []
+		var shadows: Array = []
+		for c in node.get_children():
+			if c.name.begins_with("ContactShadow"):
+				shadows.append(c)
+		for p in node.get_children():
+			if not p.has_meta("campus_faculty"):
+				continue
+			var who := String(p.get_meta("campus_faculty"))
+			var cap := who.capitalize()
+			here.append(who)
+			var npc := p as CampusRooms.FacultyIdle
+			_assert(npc != null and npc.is_articulated() and String(CampusRooms.FACULTY_ROOMS[who]) == room, "%s is in the %s, with his joints found" % [cap, room])
+			if npc == null:
+				continue
+			var box := _merged_aabb(npc)
+			var facing: Vector3 = npc.global_transform.basis.x
+			_assert(absf(box.position.y) < 0.02 and is_zero_approx(npc.rotation.x) and is_zero_approx(npc.rotation.z) and npc.scale == Vector3.ONE, "%s stands upright on the floor at his true height" % cap)
+			_assert(facing.z > 0.9 and box.end.z <= CampusRooms.LANE_CLEAR_Z and box.end.z < GameState.CAMPUS_Z_MIN - 0.1 and box.position.z > CampusRooms.WALL_Z + 0.3, "%s faces the walking lane from behind it (front z %.2f)" % [cap, box.end.z])
+			var base := _campus_model_node(main, room, String(beside[who]))
+			var gap := INF
+			var clash := ""
+			for f in node.get_children():
+				if f.has_meta("campus_model") and String(f.get_meta("campus_model")) not in ["chandelier"]:
+					var fb := _merged_aabb(f as Node3D)
+					if fb.intersects(box):
+						clash = String(f.get_meta("campus_model"))
+					if f == base:
+						gap = maxf(box.position.x - fb.end.x, fb.position.x - box.end.x)
+			_assert(base != null and clash == "" and gap > 0.05 and gap < 1.0, "%s stands beside the %s, %.2f m clear of it and touching no furniture %s" % [cap, String(beside[who]), gap, clash])
+			var grounded := false
+			for sh in shadows:
+				if Vector2((sh as Node3D).position.x - npc.position.x, (sh as Node3D).position.z - npc.position.z).length() < 0.1:
+					grounded = true
+			var hot_clear := true
+			for h in GameState.hotspots:
+				if absf(float(h["x"]) - npc.position.x) < 0.5:
+					hot_clear = false
+			_assert(grounded and hot_clear, "%s has a contact shadow under his shoes and does not stand on a hotspot" % cap)
+
+			# the idle: slow breathing and a wandering head, with no jolt and no lean
+			var rest_pos := npc.position
+			var rest_rot := npc.rotation
+			var y_lo := INF
+			var y_hi := -INF
+			var yaw_lo := INF
+			var yaw_hi := -INF
+			var step_max := 0.0
+			var last_yaw := npc.head_yaw
+			var last_sy := npc.torso.scale.y
+			var scale_step := 0.0
+			for _i in range(600):
+				npc.advance(0.05)
+				y_lo = minf(y_lo, npc.torso.scale.y)
+				y_hi = maxf(y_hi, npc.torso.scale.y)
+				yaw_lo = minf(yaw_lo, npc.head.rotation.y)
+				yaw_hi = maxf(yaw_hi, npc.head.rotation.y)
+				step_max = maxf(step_max, absf(npc.head_yaw - last_yaw))
+				scale_step = maxf(scale_step, absf(npc.torso.scale.y - last_sy))
+				last_yaw = npc.head_yaw
+				last_sy = npc.torso.scale.y
+			_assert(y_hi - y_lo > 0.008 and y_lo > 0.985 and y_hi < 1.015 and scale_step < 0.002, "%s breathes: his chest rises and falls gently (%.3f to %.3f)" % [cap, y_lo, y_hi])
+			_assert(yaw_hi - yaw_lo > 0.08 and yaw_lo > -0.20 and yaw_hi < 0.20 and step_max < 0.01 and absf(npc.head.rotation.z) < 0.02 and is_zero_approx(npc.head.rotation.x), "%s looks slowly about him and never snaps his head (%.0f to %.0f degrees)" % [cap, rad_to_deg(yaw_lo), rad_to_deg(yaw_hi)])
+			_assert(npc.position == rest_pos and npc.rotation == rest_rot and is_zero_approx(npc.rotation_degrees.z), "%s keeps his place and never leans while he idles" % cap)
+			# when the Professor comes up on one side and then the other, the head follows him, within its limit
+			var turn_step := 0.0
+			for _i in range(80):
+				last_yaw = npc.head_yaw
+				npc.advance(0.05, Vector2(npc.position.x + 2.0, 0.0), true)
+				turn_step = maxf(turn_step, absf(npc.head_yaw - last_yaw))
+			var yaw_right := npc.head_yaw
+			for _i in range(80):
+				last_yaw = npc.head_yaw
+				npc.advance(0.05, Vector2(npc.position.x - 2.0, 0.0), true)
+				turn_step = maxf(turn_step, absf(npc.head_yaw - last_yaw))
+			var yaw_left := npc.head_yaw
+			var look_dir: Vector3 = (npc.head.global_transform.basis.x).normalized()
+			_assert(yaw_right - yaw_left > 0.3 and absf(yaw_right) <= CampusRooms.FacultyIdle.HEAD_TURN_MAX + 0.001 and absf(yaw_left) <= CampusRooms.FacultyIdle.HEAD_TURN_MAX + 0.001 and turn_step < 0.07 and look_dir.x < facing.x - 0.1, "%s turns his head to the Professor on either side of him, smoothly and no further than a man would" % cap)
+			for _i in range(80):
+				npc.advance(0.05, Vector2(npc.position.x + 9.0, 0.0), true)
+			_assert(absf(npc.head_yaw) < 0.20, "%s goes back to his own thoughts when the Professor walks on" % cap)
+		here.sort()
+		var want_here: Array[String] = []
+		for who in CampusRooms.FACULTY_ROOMS.keys():
+			if String(CampusRooms.FACULTY_ROOMS[who]) == room:
+				want_here.append(who)
+		want_here.sort()
+		_assert(here == want_here, "%s holds exactly its own faculty %s" % [room, str(here)])
+		main.actors.sync_visuals(0.05, false)
+		_assert(GameState.chapter == 0 and is_zero_approx(main.actors.camera.rotation_degrees.z), "%s keeps its calm, level frame with the faculty in" % room)
+	GameState.enter_campus_room("study")
+	main.world_builder.rebuild_world()
 
 
 ## The two hero creatures: the Shoggoth and the Awakened Elder Thing (blender/build_hero_creatures.py).

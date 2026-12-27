@@ -90,6 +90,15 @@ GENERATED = {
     "prop_stregoicavar_ruin_wall.glb": ("build_commoriom_stregoicavar", "build_ruin_wall"),
     "prop_stregoicavar_watch_fire.glb": ("build_commoriom_stregoicavar", "build_watch_fire"),
     "prop_stregoicavar_crag.glb": ("build_commoriom_stregoicavar", "build_crag"),
+    # The Scholarly RPG: three faculty patrons and the Northwing Study's gear and commission props
+    "char_armitage.glb": ("build_rpg_campus", "build_armitage"),
+    "char_wilmarth.glb": ("build_rpg_campus", "build_wilmarth"),
+    "char_pabodie.glb": ("build_rpg_campus", "build_pabodie"),
+    "prop_rpg_commission_board.glb": ("build_rpg_campus", "build_commission_board"),
+    "prop_rpg_condenser_lens.glb": ("build_rpg_campus", "build_condenser_lens"),
+    "prop_rpg_ice_pick_rack.glb": ("build_rpg_campus", "build_ice_pick_rack"),
+    "prop_rpg_darkroom_rack.glb": ("build_rpg_campus", "build_darkroom_rack"),
+    "prop_rpg_coat_stand.glb": ("build_rpg_campus", "build_coat_stand"),
 }
 
 
