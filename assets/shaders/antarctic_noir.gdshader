@@ -32,6 +32,9 @@ uniform float brightness : hint_range(0.5, 1.6) = 1.0;
 // 1.0 on Forward+ where noir_depth_outline.gdshader handles true 3D depth+normal ink;
 // 0.0 on gl_compatibility / fallback where 2D Sobel ink runs here.
 uniform float use_depth_outlines : hint_range(0.0, 1.0) = 0.0;
+// Mignola graphic-novel tonal compression & woodcut shadow cross-hatching (0.0 in Campus)
+uniform float chiaroscuro_steps : hint_range(0.0, 1.0) = 0.0;
+uniform float hatch_strength : hint_range(0.0, 1.0) = 0.0;
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -184,8 +187,28 @@ void fragment() {
 	float hi_mask = smoothstep(0.55, 0.95, lum);
 	col = mix(col, col * highlight_tint, hi_mask * 0.26);
 
-	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
+	// Mignola graphic-novel stepped tonal compression (gentle 5-band snap preserving color hue)
+	if (chiaroscuro_steps > 0.001) {
+		float clum = max(luma(col), 0.0001);
+		float bands = 5.0;
+		float q = (floor(clum * bands) + smoothstep(0.32, 0.68, fract(clum * bands))) / bands;
+		float stepped_lum = mix(clum, q, chiaroscuro_steps * 0.52);
+		col *= stepped_lum / clum;
+	}
+
+	// Engraving / pen-and-ink diagonal cross-hatching strictly inside mid-to-deep shadows
 	vec3 ink_color = vec3(0.008, 0.012, 0.018);
+	if (hatch_strength > 0.001) {
+		float hlum = luma(col);
+		float mid_sh = smoothstep(0.34, 0.14, hlum) * smoothstep(0.015, 0.06, hlum);
+		float deep_sh = smoothstep(0.18, 0.06, hlum) * smoothstep(0.01, 0.04, hlum);
+		float s1 = smoothstep(0.68, 0.92, sin((FRAGCOORD.x + FRAGCOORD.y) * 1.15));
+		float s2 = smoothstep(0.72, 0.94, sin((FRAGCOORD.x - FRAGCOORD.y) * 1.15));
+		float hatch = clamp(s1 * mid_sh * 0.55 + s2 * deep_sh * 0.45, 0.0, 1.0);
+		col = mix(col, ink_color, hatch * hatch_strength * 0.48);
+	}
+
+	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
 	col = mix(col, ink_color, clamp(edge * edge_strength, 0.0, 1.0));
 
 	// 4x4 Bayer ordered dither + 12fps 16mm silver-halide film grain

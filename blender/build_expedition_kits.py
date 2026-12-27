@@ -239,24 +239,19 @@ def build_tile_glacier_snow(out_path):
     ice = KM("GlacialIce")
     dark = KM("BasaltDark")
 
-    # Undulating wind-carved snowdrift slab: smooth walkable center lane (|z| < 0.85),
-    # gentle sled ruts & sculpted snowdrifts rising cleanly along the back and near curb.
-    def drift_h(x, z):
-        # Smoothly periodic along X (period 8.0m) so adjacent tiles stitch seamlessly
-        ph = x * (math.tau / 8.0)
-        wave = 0.025 * math.sin(ph * 2.0 + z * 0.9) + 0.015 * math.cos(ph * 3.0 - z * 1.4)
-        back_bank = max(0.0, (-z - 1.05) / 1.15) ** 1.7 * (0.28 + 0.12 * math.sin(ph + 0.6))
-        front_curb = max(0.0, (z - 1.15) / 1.05) ** 1.6 * (0.14 + 0.06 * math.cos(ph * 2.0 - 0.4))
-        rut = -0.014 * (math.exp(-((z - 0.32) / 0.14) ** 2) + math.exp(-((z + 0.32) / 0.14) ** 2))
-        return 0.014 + wave * (0.25 if abs(z) < 0.85 else 1.0) + back_bank + front_curb + rut
-
-    wave_slab(k, 8.0, 4.4, snow, drift_h, nx=32, nz=14, name="SnowDriftSlab")
-
-    # Subtle half-buried glacial ice ribs and wind-scoured basalt scree peeking from the rear drift
+    # Organic wind-carved rear snowdrift bank & low lateral snow mounds (no flat rectangular
+    # foreground slab, so zero straight horizontal ink seam ever appears across the walk lane).
     rng = random.Random(91)
-    for i, sx in enumerate((-3.1, -1.2, 1.4, 3.2)):
-        patch(k, (sx, 0.04, -1.62 + (i % 2) * 0.18), 0.55, snow, squash=0.26, seed=90 + i, scale_x=1.7, scale_z=0.85, name=f"RearDrift_{i}")
-        stone(k, (sx + 0.35, 0.05, -1.85), (0.48, 0.22, 0.34), ice if i % 2 == 0 else dark, rng, tilt=10.0, name=f"IceOutcrop_{i}")
+    for i, sx in enumerate((-3.4, -2.1, -0.7, 0.8, 2.2, 3.5)):
+        # Sculpted billowing rear snowdrifts rising gently behind the props & glacier cliff base
+        patch(k, (sx, 0.02, -1.65 - (i % 2) * 0.25), 0.72 + (i % 3) * 0.14, snow, squash=0.28, seed=90 + i, scale_x=1.85, scale_z=0.95, name=f"RearDrift_{i}")
+        if i % 2 == 0:
+            # Half-buried glacial ice ribs and wind-scoured basalt scree peeking from the rear bank
+            stone(k, (sx + 0.35, 0.05, -1.92), (0.56, 0.24, 0.38), ice if i % 4 == 0 else dark, rng, tilt=10.0, name=f"IceOutcrop_{i}")
+
+    # Subtle low snow-crust pillows along the outer rear margin (z = -1.05..-1.25, clear of walk lane)
+    for j, mx in enumerate((-2.8, -0.4, 2.0)):
+        patch(k, (mx, -0.01, -1.18 + (j % 2) * 0.10), 0.42, snow, squash=0.14, seed=115 + j, scale_x=2.1, scale_z=0.72, name=f"LaneDrift_{j}")
 
     return k.finish(out_path)
 
