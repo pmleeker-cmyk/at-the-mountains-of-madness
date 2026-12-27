@@ -31,14 +31,14 @@ def tex_weatherwood(name, dark, light, stain, size=TEX, seed=3):
     # own UVs are not aligned to this map, so nothing here draws a hard board edge.
     runs = np.repeat(_fbm(size, seed + 40, 3, 5)[:, ::16], 16, axis=1)[:, :size]
     runs = (runs + np.roll(runs, 5, axis=1) + np.roll(runs, -5, axis=1)) / 3.0
-    h = np.clip(grain * 0.46 + fine * 0.18 + blotch * 0.26 + (runs - 0.5) * 0.55 + 0.05, 0, 1)
+    h = np.clip(grain * 0.34 + fine * 0.10 + blotch * 0.36 + (runs - 0.5) * 0.75 + 0.10, 0, 1)   # second pass: less grain, more board-to-board tone
     rgb = _tint(h, dark, light)
     # the last of the old paint, clinging in ragged flakes drawn out along the grain
     fl = _fbm(size, seed + 23, 5, 10)
     fl = (fl + np.roll(fl, 3, axis=1) + np.roll(fl, -3, axis=1) + np.roll(fl, 6, axis=1)) / 4.0
     flake = (np.clip((fl - 0.60) * 7.0, 0, 1) * np.clip((_fbm(size, seed + 27, 2, 2) - 0.35) * 2.5, 0, 1))[..., None]
     paint = np.clip(np.array(light) * 1.25 + 0.04, 0, 1)
-    rgb = rgb * (1 - flake * 0.42) + paint[None, None, :] * flake * 0.42
+    rgb = rgb * (1 - flake * 0.30) + paint[None, None, :] * flake * 0.30
     # damp stains where the paint has gone
     damp = np.clip((_fbm(size, seed + 13, 3, 2) - 0.52) * 4.0, 0, 1)[..., None]
     rgb = rgb * (1 - damp * 0.55) + np.array(stain)[None, None, :] * damp * 0.55
@@ -154,7 +154,7 @@ def _make(name):
         "SaltCrust": ((0.44, 0.45, 0.42), 0.95, 0.0),
         "Barnacle": ((0.33, 0.33, 0.29), 0.90, 0.0),
         "Weed": ((0.07, 0.15, 0.09), 0.45, 0.0),
-        "Algae": ((0.075, 0.19, 0.10), 0.34, 0.0),       # the slick green band at the tide line
+        "Algae": ((0.085, 0.25, 0.12), 0.30, 0.0),       # the slick green band at the tide line
         "WetTar": ((0.030, 0.034, 0.036), 0.22, 0.0),    # timber below the tide line, black and shining
         "Rope": ((0.36, 0.33, 0.26), 0.95, 0.0),
         "DarkGlass": ((0.035, 0.05, 0.06), 0.10, 0.0),
@@ -173,7 +173,8 @@ def _make(name):
         # glowing parts (Godot can animate their energy by material name)
         "BeaconLens": ((0.85, 0.62, 0.28), 0.20, (1.0, 0.66, 0.24), 1.1),
         # v5.4: warm gaslight (was a dim sickly yellow-green), so lit windows stand against the sea-green fog
-        "WindowGlow": ((0.30, 0.19, 0.08), 0.30, (1.0, 0.62, 0.24), 1.7),
+        # second pass: 1.7 blew out to white under the game's glow pass; a deeper amber at 1.15 keeps the mullions readable
+        "WindowGlow": ((0.30, 0.17, 0.06), 0.30, (1.0, 0.50, 0.15), 1.15),
         "LanternGlow": ((0.85, 0.60, 0.28), 0.30, (1.0, 0.66, 0.26), 1.4),
     }
     color, rough, em, em_s = glow[name]

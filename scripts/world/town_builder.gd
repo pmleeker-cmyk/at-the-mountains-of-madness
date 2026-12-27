@@ -402,7 +402,11 @@ static func backdrop(ztype: String) -> ImageTexture:
 		for i in range(7):
 			var su := 0.39 + 0.035 * float(i)
 			var sv := 0.10 + 0.30 * maxf(0.0, 1.0 - pow(absf(su - 0.5) * 1.9, 2.0))
-			img.fill_rect(Rect2i(int(su * float(w)), h - int(sv * float(h)) - 7 - (i % 3) * 2, 3, 8 + (i % 3) * 2), near_col)
+			var sx0 := int(su * float(w))
+			var sy0 := h - int(sv * float(h)) - 7 - (i % 3) * 2
+			img.fill_rect(Rect2i(sx0, sy0, 3, 8 + (i % 3) * 2), near_col)
+			# a hair of dusk light down the sunward edge of each far stone, so the ring reads against the sky
+			img.fill_rect(Rect2i(sx0 + 3, sy0, 1, 8 + (i % 3) * 2), Color(0.66, 0.34, 0.44))
 	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
 	_tex[ztype] = tex
@@ -457,6 +461,24 @@ static func _cobbles() -> StandardMaterial3D:
 	return m
 
 
+## A crooked field-stone chimney: courses that slip further out of true as they climb. Stands behind
+## a house front (never in the lane) and is not solid.
+static func _crooked_chimney(root: Node3D, base: Vector3, height: float, lean: float) -> void:
+	var stone := _earth("chimney_stone", Color(0.30, 0.27, 0.25))
+	var y := 0.0
+	var i := 0
+	while y < height:
+		var fi := float(i)
+		var ch := 0.34 + 0.16 * _hash(fi, 81.0)
+		var t := y / height
+		var w := 0.86 - 0.26 * t
+		var off := lean * t * t + 0.07 * sin(fi * 2.3)
+		_box(root, Vector3(w, ch + 0.02, 0.62 - 0.14 * t), base + Vector3(off, y + ch * 0.5, 0.0), stone, "CrookedChimney", Vector3(0.0, 9.0 * (_hash(fi, 82.0) - 0.5), lean * 14.0 * t + 5.0 * (_hash(fi, 83.0) - 0.5)))
+		y += ch
+		i += 1
+	_box(root, Vector3(0.74, 0.12, 0.66), base + Vector3(lean + 0.03, height + 0.05, 0.0), stone, "CrookedChimney", Vector3(0.0, 0.0, lean * 16.0))
+
+
 ## Rain standing in the worn hollows of the paving.
 static func _puddles(root: Node3D, seed_value: float, count: int) -> void:
 	for i in range(count):
@@ -490,6 +512,7 @@ static func _build_square(root: Node3D) -> void:
 	# a low kerb of sea-stone along the house fronts
 	_box(root, Vector3(BAY, 0.14, 0.5), Vector3(0.0, 0.07, -2.55), _earth("kerb", Color(0.20, 0.24, 0.24)), "Kerb")
 	_puddles(root, 51.0, 5)
+	_halo(root, Vector3(-1.0, GROUND_Y + 0.02, 1.0), Vector2(12.0, 3.2), Color(0.34, 0.74, 0.70, 0.07), "CobbleSheen", true)
 	# slime and weed where the kerb never dries
 	for i in range(6):
 		_wet_patch(root, -6.9 + 2.7 * float(i) + _hash(float(i), 55.0), -2.18, Vector2(2.2, 0.55), Color(0.05, 0.13, 0.08, 0.78), 0.22, "KerbSlime")
@@ -545,8 +568,12 @@ static func _build_wharf(root: Node3D) -> void:
 	# green slime and black wet round the foot of every pile cluster, and rain lying on the boards
 	for gx in [-5.2, 0.6, 5.6]:
 		_wet_patch(root, float(gx), -2.35, Vector2(4.6, 1.9), Color(0.045, 0.12, 0.075, 0.80), 0.20, "PileGrime")
+		# the gradient runs on out of the piles: a thinner, greener film reaching toward the lane
+		_wet_patch(root, float(gx) - 0.3, -1.45, Vector2(5.4, 2.0), Color(0.07, 0.22, 0.13, 0.42), 0.16, "PileGrime")
 		_wet_patch(root, float(gx) + 0.5, -1.75, Vector2(2.6, 0.9), Color(0.02, 0.03, 0.03, 0.70), 0.06, "PileGrime")
 	_puddles(root, 61.0, 4)
+	# salt-slick boards: the moon's cold light lying in a long streak down the wet deck
+	_halo(root, Vector3(1.2, GROUND_Y + 0.02, 0.9), Vector2(12.0, 3.4), Color(0.34, 0.74, 0.70, 0.11), "DeckSheen", true)
 
 
 ## Devil's Reef sea-wall: granite blocks holding back a high tide, and the brass signal lamp.
@@ -580,6 +607,9 @@ static func _build_store(root: Node3D) -> void:
 	_place(root, "prop_dunwich_stone_wall", Vector3(6.9, 0.0, -2.2), 0.0, 1.0, true)
 	_glow(root, Vector3(-1.6, 2.6, -2.4), Color(1.0, 0.72, 0.36), 0.7, 5.5)
 	_gaslight(root, Vector3(-1.6 - 1.10 * 1.05, 4.2 * 1.05, -3.55), -2.2, 0.8)
+	# Dunwich builds in field stone: a leaning stack against the store's far gable, and a ruined one up the road
+	_crooked_chimney(root, Vector3(-4.62, 0.0, -4.0), 6.6, 0.42)
+	_crooked_chimney(root, Vector3(7.3, 0.0, -5.6), 3.4, -0.5)
 
 
 ## Whateley Farmhouse by night: the sagging porch and its lantern against the black barn wall.
