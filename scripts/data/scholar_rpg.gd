@@ -431,3 +431,33 @@ const LIBRARY_TOMES: Dictionary = {
 }
 
 
+## v5.2: Expedition Field Companions (assign 1 colleague before departing; passive + once-per-run rescue).
+const COMPANIONS: Dictionary = {
+	"armitage": {
+		"id": "armitage",
+		"name": "DR. HENRY ARMITAGE",
+		"role": "Occult Counsel",
+		"passive": "-15% Sanity shock from horrors.",
+		"rescue": "Emergency Ward (1x/run): negates fatal Sanity collapse, restoring Sanity to 25.",
+		"rescue_toast": "DR. ARMITAGE'S COUNTER-VERSE STEADIES YOUR MIND! (+25 SANITY)",
+	},
+	"pabodie": {
+		"id": "pabodie",
+		"name": "PROF. FRANK H. PABODIE",
+		"role": "Polar Engineer",
+		"passive": "+1 Blasting Charge on start & -15% Carbide Battery burn.",
+		"rescue": "Thermal Reserve (1x/run): negates fatal hypothermia, restoring Heat to 25.",
+		"rescue_toast": "PROF. PABODIE'S EMERGENCY THERMAL PACK IGNITES! (+25 HEAT)",
+	},
+	"wilmarth": {
+		"id": "wilmarth",
+		"name": "PROF. ALBERT N. WILMARTH",
+		"role": "Folklore Scout",
+		"passive": "-15% Echo emission, marks upper caches & +10% Research XP on all discoveries.",
+		"rescue": "Scout's Warning: keeps upper caches marked & boosts field XP every run.",
+		"rescue_toast": "",
+	},
+}
+
+
+

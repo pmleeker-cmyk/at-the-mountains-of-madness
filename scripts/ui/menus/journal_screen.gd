@@ -1259,4 +1259,54 @@ func _refresh_scholar() -> void:
 		trow.add_child(tbtn)
 		_scholar_vbox.add_child(trow)
 
+	_scholar_vbox.add_child(MenuStyle.divider())
+
+	# 6. Expedition Field Companion Support (Armitage / Pabodie / Wilmarth)
+	var fhdr := Label.new()
+	var active_comp_s := "SOLO FIELDWORK" if GameState.equipped_companion == "none" else String(rpg.COMPANIONS[GameState.equipped_companion]["name"])
+	fhdr.text = "EXPEDITION FIELD COMPANION SUPPORT   ·   ACTIVE: %s" % active_comp_s
+	MenuStyle.style_label(fhdr, "caption", MenuStyle.COL_BRASS_HI)
+	_scholar_vbox.add_child(fhdr)
+
+	for cid in rpg.COMPANIONS.keys():
+		var comp: Dictionary = rpg.COMPANIONS[cid]
+		var is_active := GameState.equipped_companion == String(cid)
+		var frow := HBoxContainer.new()
+		frow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		frow.add_theme_constant_override("separation", MenuStyle.GAP)
+		var fcol := VBoxContainer.new()
+		fcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var fl := Label.new()
+		fl.text = "%s   ·   %s%s" % [String(comp["name"]), String(comp["role"]), "   [ASSIGNED]" if is_active else ""]
+		MenuStyle.style_label(fl, "body", MenuStyle.COL_VERDIGRIS if is_active else MenuStyle.COL_VELLUM)
+		fcol.add_child(fl)
+		var fd := Label.new()
+		fd.text = "%s  %s" % [String(comp["passive"]), String(comp["rescue"])]
+		fd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MenuStyle.style_label(fd, "caption", MenuStyle.COL_VELLUM_DIM)
+		fcol.add_child(fd)
+		frow.add_child(fcol)
+		var fbtn := Button.new()
+		fbtn.custom_minimum_size = Vector2(148, 30)
+		fbtn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+		if is_active:
+			fbtn.text = "UNASSIGN"
+			MenuStyle.style_button_subtle(fbtn)
+			fbtn.pressed.connect(func():
+				GameState.set_equipped_companion("none")
+				_refresh_journal_content()
+			)
+		else:
+			fbtn.text = "ASSIGN"
+			MenuStyle.style_button(fbtn, false, true)
+			var cap_comp: String = String(cid)
+			fbtn.pressed.connect(func():
+				GameState.set_equipped_companion(cap_comp)
+				AudioEngine.play_sfx("brass")
+				_refresh_journal_content()
+			)
+		frow.add_child(fbtn)
+		_scholar_vbox.add_child(frow)
+
+
 

@@ -220,8 +220,12 @@ func interact(h: Dictionary) -> void:
 			modals.dialog.open_log(
 				String(lead["title"]),
 				String(lead["body"]) + "\n\nSilver-Gelatin Archive: %d / %d plates exposed.\n[PREPARATIONS READY: +15%% Headlamp Battery & +2 Flashbulbs [V] on departure]" % [plate_cnt, GameState.PLATES_TOTAL],
-				String(lead["tag"]) + " · Prep Ready",
-				[]
+				String(lead["tag"]) + " · Study Gear & Commissions",
+				[
+					{"label": "Upgrade Field Gear Tiers (Condenser Lens, Ice Pick, Plates, Coat)", "action": _open_gear_upgrade_menu},
+					{"label": "Assign Expedition Field Companion (Armitage / Pabodie / Wilmarth)", "action": _open_companion_menu},
+					{"label": "Open Scholar Sheet (Skills, Commissions & Standing)", "action": _open_scholar_sheet},
+				]
 			)
 		"campus_lead_gilman":
 			AudioEngine.play_sfx("dial_lock")
@@ -352,10 +356,12 @@ func interact(h: Dictionary) -> void:
 			if new_pea:
 				GameState.float_text_requested.emit(float(h["x"]), 2.1, "PREP: FIRST GLYPH KNOWN", Color(0.61, 0.90, 0.93))
 			modals.dialog.open_log(
-				"READING TABLE · PEASLEE'S ARCHIVE",
-				"Under the twin green lamps, Prof. Peaslee's archive box is open at a sheaf of charcoal rubbings, each annotated in a hand that changes halfway down the page.\n\nOne curved sign heads every row. You lay Lake's wired sketch beside it: the same sign, first of three.\n\n[PREPARATION READY: the first Gate glyph is already known on departure]",
-				"Prep Logged · Field Journal",
-				[]
+				"READING TABLE · PEASLEE'S ARCHIVE & STUDY TOMES",
+				"Under the twin green lamps, Prof. Peaslee's archive box is open beside five curated Miskatonic reference volumes.\n\nOne curved sign heads every row. You lay Lake's wired sketch beside it: the same sign, first of three.\n\n[PREPARATION READY: the first Gate glyph is already known on departure]",
+				"Orne Reading Table · " + GameState.get_campus_date_label(),
+				[
+					{"label": "Study Orne Library Tomes (1 Period · +20 XP & +12 Dept Standing)", "action": _open_library_tome_menu},
+				]
 			)
 		"campus_stacks":
 			AudioEngine.play_sfx("page_turn")
@@ -386,6 +392,7 @@ func interact(h: Dictionary) -> void:
 				[
 					{"label": "Converse with Prof. Albert N. Wilmarth (Folklore)", "action": _on_consult_faculty.bind("wilmarth")},
 					{"label": "Converse with Prof. Frank H. Pabodie (Engineering)", "action": _on_consult_faculty.bind("pabodie")},
+					{"label": "Assign Expedition Field Companion (Armitage / Pabodie / Wilmarth)", "action": _open_companion_menu},
 					{"label": "Rest by the Hearth (+1 Period)", "action": func(): _pass_campus_time(1)},
 					{"label": "Retire Until Next Morning (Wait for Mail)", "action": func(): _pass_campus_time(3 - GameState.campus_period)},
 					{"label": "Step Back", "subtle": true, "action": modals.dialog.close_log},
@@ -1301,6 +1308,101 @@ func _on_consult_faculty(colleague_id: String) -> void:
 					GameState.toast_requested.emit("Requires %s Rank %d — raise skills in Journal [TAB] -> Scholar." % [sk.to_upper(), req], 3.0)
 		})
 	modals.dialog.open_log(String(dlg["name"]), String(dlg["body"]), String(dlg["tag"]), choices)
+
+
+func _open_scholar_sheet() -> void:
+	modals.dialog.close_log()
+	modals.journal.toggle_journal(true)
+	modals.journal.select_journal_tab(5)
+
+
+func _open_gear_upgrade_menu() -> void:
+	var rpg = GameState.ScholarRPGScript
+	var choices: Array = []
+	for gk in rpg.GEAR_UPGRADES.keys():
+		var ginfo: Dictionary = rpg.GEAR_UPGRADES[gk]
+		var tier := GameState.get_gear_tier(gk)
+		var cost: int = rpg.gear_upgrade_cost(tier)
+		var cap_gk: String = String(gk)
+		if cost < 0:
+			choices.append({"label": "%s [TIER III MAX]" % String(ginfo["name"]), "subtle": true, "action": _open_gear_upgrade_menu})
+		else:
+			choices.append({
+				"label": "Upgrade %s (Tier %d -> %d · %d XP)" % [String(ginfo["name"]), tier, tier + 1, cost],
+				"action": func():
+					if GameState.upgrade_gear_tier(cap_gk):
+						AudioEngine.play_sfx("workbench_craft")
+					else:
+						GameState.toast_requested.emit("Need %d Research XP (have %d XP)." % [cost, GameState.research_xp], 2.4)
+					_open_gear_upgrade_menu()
+			})
+	choices.append({"label": "Step Back", "subtle": true, "action": modals.dialog.close_log})
+	modals.dialog.open_log(
+		"NORTHWING STUDY · FIELD GEAR WORKBENCH",
+		"Spend Research XP (%d XP available) to upgrade your 1931 expedition instruments from Tier I to Tier III." % GameState.research_xp,
+		"Research XP: %d" % GameState.research_xp,
+		choices
+	)
+
+
+func _open_library_tome_menu() -> void:
+	var rpg = GameState.ScholarRPGScript
+	var choices: Array = []
+	for tid in rpg.LIBRARY_TOMES.keys():
+		var tome: Dictionary = rpg.LIBRARY_TOMES[tid]
+		var studied := GameState.tomes_studied.has(tid)
+		var cap_tid: String = String(tid)
+		if studied:
+			choices.append({"label": "[STUDIED] %s" % String(tome["title"]), "subtle": true, "action": _open_library_tome_menu})
+		else:
+			choices.append({
+				"label": "Study: %s (+%d XP, +%d Rep · 1 Period)" % [String(tome["title"]), int(tome["xp_gain"]), int(tome["rep_gain"])],
+				"action": func():
+					var res := GameState.study_library_tome(cap_tid)
+					if bool(res.get("ok", false)):
+						AudioEngine.play_sfx("page_turn")
+						modals.dialog.open_log(String(tome["title"]), String(tome["note"]), GameState.get_campus_date_label(), [
+							{"label": "Return to Reading Table", "action": _open_library_tome_menu},
+						])
+			})
+	choices.append({"label": "Step Back", "subtle": true, "action": modals.dialog.close_log})
+	modals.dialog.open_log(
+		"ORNE MEMORIAL LIBRARY · STUDY TOMES",
+		"Each volume takes 1 Campus Period to study, advancing your incoming correspondence while granting +20 Research XP and +12 Department Standing.",
+		GameState.get_campus_date_label(),
+		choices
+	)
+
+
+func _open_companion_menu() -> void:
+	var rpg = GameState.ScholarRPGScript
+	var choices: Array = []
+	for cid in rpg.COMPANIONS.keys():
+		var c: Dictionary = rpg.COMPANIONS[cid]
+		var active := GameState.equipped_companion == String(cid)
+		var cap_cid: String = String(cid)
+		choices.append({
+			"label": "%s%s (%s) — %s" % ["[ACTIVE] " if active else "", String(c["name"]), String(c["role"]), String(c["passive"])],
+			"action": func():
+				AudioEngine.play_sfx("brass")
+				GameState.set_equipped_companion(cap_cid)
+				_open_companion_menu()
+		})
+	choices.append({
+		"label": "%sSolo Fieldwork (No Companion)" % ("[ACTIVE] " if GameState.equipped_companion == "none" else ""),
+		"subtle": true,
+		"action": func():
+			GameState.set_equipped_companion("none")
+			_open_companion_menu()
+	})
+	choices.append({"label": "Done", "subtle": true, "action": modals.dialog.close_log})
+	var cur_name := "Solo Fieldwork" if GameState.equipped_companion == "none" else String(rpg.COMPANIONS[GameState.equipped_companion]["name"])
+	modals.dialog.open_log(
+		"MISKATONIC FIELD COMPANION SUPPORT",
+		"Assign one faculty colleague to support your next expedition with passive bonuses and a once-per-run emergency rescue.\n\nCurrent Assignment: %s" % cur_name,
+		"Expedition Support",
+		choices
+	)
 
 
 func _on_campus_innsmouth_catalog() -> void:
