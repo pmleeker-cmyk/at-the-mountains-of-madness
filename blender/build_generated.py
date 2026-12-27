@@ -125,7 +125,11 @@ def build_generated(filters=None):
         if filters and not any(f in out_name for f in filters):
             continue
         mod = importlib.import_module(mod_name)
-        getattr(mod, fn_name)(os.path.join(OUT_DIR, out_name))
+        fn = getattr(mod, fn_name)
+        if os.environ.get("NORTHWING_PART_REPORT") and mod_name in ("build_professor", "build_dyer"):
+            fn(os.path.join(OUT_DIR, out_name), report=True)  # triangles by part, for budgeting a hero rig
+        else:
+            fn(os.path.join(OUT_DIR, out_name))
 
 
 if __name__ == "__main__":

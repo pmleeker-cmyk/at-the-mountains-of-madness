@@ -492,8 +492,9 @@ class Kit:
         return obj
 
     # -- finish ---------------------------------------------------------------
-    def finish(self, out_path):
-        """Join each group into one mesh under its pivot empty, then export the .glb."""
+    def finish(self, out_path, **export_extra):
+        """Join each group into one mesh under its pivot empty, then export the .glb.
+        export_extra: further glTF exporter options (the hero rigs ask for their vertex colours)."""
         empties = {}
         for name in self.order:
             pivot, parent = self.pivots[name]
@@ -541,6 +542,7 @@ class Kit:
             export_cameras=False,
             export_lights=False,
             export_draco_mesh_compression_enable=False,
+            **export_extra,
         )
         kb = os.path.getsize(out_path) / 1024.0
         print(f"[OK] generated -> {os.path.basename(out_path):34s} ({kb:7.1f} KB, {tris} tris, {len(self.order)} nodes)")
