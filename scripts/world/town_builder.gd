@@ -143,6 +143,130 @@ static func _glow(root: Node3D, pos: Vector3, color: Color, energy: float, reach
 	root.add_child(l)
 
 
+## A soft round blob, white fading to nothing: the mask for puddles, grime, halos and light pools.
+static func _blob() -> ImageTexture:
+	if _tex.has("_blob"):
+		return _tex["_blob"]
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in range(n):
+		for x in range(n):
+			var d := Vector2(float(x) - 31.5, float(y) - 31.5).length() / 31.5
+			# a ragged rim, so no two patches read as the same perfect disc
+			d += 0.10 * sin(atan2(float(y) - 31.5, float(x) - 31.5) * 5.0) * d
+			var a := smoothstep(1.0, 0.35, d)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a * a))
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	_tex["_blob"] = tex
+	return tex
+
+
+## Standing water or slime lying flat on the ground: dark, with a hard wet shine. Not solid.
+static func _wet_patch(root: Node3D, x: float, z: float, size: Vector2, color: Color, rough: float, part: String, yaw_deg: float = 0.0) -> void:
+	var key := "wet_%s_%.2f" % [color.to_html(), rough]
+	var m: StandardMaterial3D = _mats.get(key)
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.albedo_color = color
+		m.albedo_texture = _blob()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = rough
+		m.metallic_specular = 1.0
+		m.metallic = 0.35
+		_mats[key] = m
+	var pm := PlaneMesh.new()
+	pm.size = size
+	_mesh(root, pm, m, Vector3(x, GROUND_Y + 0.010, z), Vector3(0.0, yaw_deg, 0.0), part)
+
+
+## A soft additive glow painted in the air or on the ground. It lights nothing and costs no light.
+static func _halo(root: Node3D, pos: Vector3, size: Vector2, color: Color, part: String, flat: bool = false) -> void:
+	var key := "halo_%s" % color.to_html()
+	var m: StandardMaterial3D = _mats.get(key)
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.albedo_color = color
+		m.albedo_texture = _blob()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.disable_fog = true
+		_mats[key] = m
+	if flat:
+		var pm := PlaneMesh.new()
+		pm.size = size
+		_mesh(root, pm, m, pos, Vector3.ZERO, part)
+	else:
+		var qm := QuadMesh.new()
+		qm.size = size
+		_mesh(root, qm, m, pos, Vector3.ZERO, part)
+
+
+## Fallen leaves, bright on dark: a tiling scatter of amber, rust and ochre over the bare earth.
+static func leaf_litter() -> ImageTexture:
+	if _tex.has("_litter"):
+		return _tex["_litter"]
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.30, 0.16, 0.06, 0.0))
+	var tones: Array[Color] = [Color(0.86, 0.50, 0.11), Color(0.66, 0.20, 0.07), Color(0.80, 0.64, 0.20), Color(0.42, 0.19, 0.07)]
+	for i in range(1500):
+		var fi := float(i)
+		var cx := _hash(fi, 1.0) * float(n)
+		var cy := _hash(fi, 2.0) * float(n)
+		# leaves drift into windrows instead of lying evenly
+		if 0.5 + 0.5 * sin(cx * 0.0491 + sin(cy * 0.0736) * 2.0) < 0.25 + _hash(fi, 3.0) * 0.75:
+			continue
+		var ang := _hash(fi, 4.0) * PI
+		var ln := 3.6 + _hash(fi, 5.0) * 4.0
+		var wd := ln * (0.42 + 0.2 * _hash(fi, 6.0))
+		var col: Color = tones[int(_hash(fi, 7.0) * 3.999)]
+		col = col.darkened(_hash(fi, 8.0) * 0.45) # older leaves have gone dark and wet
+		var ca := cos(ang)
+		var sa := sin(ang)
+		var r := int(ceil(ln)) + 1
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var u := (float(dx) * ca + float(dy) * sa) / ln
+				var v := (-float(dx) * sa + float(dy) * ca) / wd
+				var d := u * u + v * v
+				if d <= 1.0:
+					# a dark midrib down each leaf
+					var c := col.darkened(0.22) if absf(v) < 0.14 else col
+					c.a = 1.0
+					img.set_pixel(posmod(int(cx) + dx, n), posmod(int(cy) + dy, n), c)
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	_tex["_litter"] = tex
+	return tex
+
+
+static func _litter(root: Node3D, z0: float, z1: float, tiles_x: float) -> void:
+	var m: StandardMaterial3D = _mats.get("leaf_litter")
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.albedo_texture = leaf_litter()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA # blended, so far drifts soften into a russet wash instead of speckling
+		m.roughness = 0.88
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true # so the scatter runs on unbroken from one zone into the next
+		m.uv1_scale = Vector3.ONE * (1.0 / 4.6)
+		_mats["leaf_litter"] = m
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(BAY + 0.02, absf(z1 - z0))
+	_mesh(root, pm, m, Vector3(0.0, GROUND_Y + 0.008, (z0 + z1) * 0.5), Vector3.ZERO, "LeafLitter")
+
+
+## The pale dusk caught in the mist behind a standing stone, so its outline is cut clear of the hill.
+static func _stone_rim(root: Node3D, stone: Node3D, color: Color) -> void:
+	if stone == null:
+		return
+	var sc := absf(stone.scale.y)
+	_halo(root, stone.position + Vector3(0.12 * signf(stone.scale.x), 2.0 * sc, -0.75), Vector2(3.6, 5.6) * sc, color, "StoneRim")
+
+
 # ----------------------------------------------------------------------------
 # Painted backdrops
 # ----------------------------------------------------------------------------
@@ -246,7 +370,21 @@ static func backdrop(ztype: String) -> ImageTexture:
 		for i in range(7):
 			var wx := int(_hash(float(i), 21.0) * float(w - 40)) + 20
 			var wy := h - int((0.10 + _hash(float(i), 22.0) * 0.14) * float(h))
-			img.fill_rect(Rect2i(wx, wy, 5, 7), Color(0.62, 0.64, 0.30))
+			# gaslight, warm against the sea-green murk (it was a sickly yellow-green)
+			img.fill_rect(Rect2i(wx - 1, wy - 1, 7, 9), Color(0.30, 0.20, 0.10))
+			img.fill_rect(Rect2i(wx, wy, 5, 7), Color(0.98, 0.64, 0.26))
+	elif ztype == "innsmouth_wharf":
+		# a few lamps still burning in the warehouses across the harbour, each trailing on the black water
+		for i in range(6):
+			var hu := 0.10 + 0.80 * _hash(float(i), 41.0)
+			var hx := int(hu * float(w))
+			var hy := h - int((0.305 + 0.03 * _hash(float(i), 42.0)) * float(h))
+			img.fill_rect(Rect2i(hx, hy, 3, 3), Color(1.0, 0.66, 0.28))
+			for t in range(16):
+				if t % 3 == 2:
+					continue
+				var trail := img.get_pixel(hx + 1, hy + 6 + t)
+				img.fill_rect(Rect2i(hx + (t % 2), hy + 6 + t, 2, 1), trail.lerp(Color(0.90, 0.52, 0.20), 0.55 * (1.0 - float(t) / 16.0)))
 	elif ztype in ["dunwich_store", "dunwich_glen"]:
 		for i in range(9):
 			var tu := 0.08 + 0.84 * _hash(float(i), 31.0)
@@ -313,7 +451,25 @@ static func build_bay(cx: float, ztype: String, index: int) -> Node3D:
 
 
 static func _cobbles() -> StandardMaterial3D:
-	return _surface("cobbles", Color(0.34, 0.42, 0.44), 0.36, CampusTextures.flagstone(), Vector2(BAY / 1.6, 9.0), CampusTextures.flagstone_normal(), 0.9)
+	# v5.4: darker and far slicker (roughness was 0.36), so every lamp and the sky's last light lie on the stones
+	var m := _surface("cobbles", Color(0.28, 0.36, 0.38), 0.18, CampusTextures.flagstone(), Vector2(BAY / 1.6, 9.0), CampusTextures.flagstone_normal(), 1.15)
+	m.metallic_specular = 0.78
+	return m
+
+
+## Rain standing in the worn hollows of the paving.
+static func _puddles(root: Node3D, seed_value: float, count: int) -> void:
+	for i in range(count):
+		var fi := float(i)
+		var px := -7.2 + 14.4 * (fi + 0.2 + 0.6 * _hash(fi, seed_value)) / float(count)
+		var pz := -2.1 + 4.6 * _hash(fi, seed_value + 1.0)
+		_wet_patch(root, px, pz, Vector2(1.2 + 1.1 * _hash(fi, seed_value + 2.0), 0.5 + 0.5 * _hash(fi, seed_value + 3.0)), Color(0.060, 0.095, 0.105, 0.55), 0.03, "Puddle", 40.0 * (_hash(fi, seed_value + 4.0) - 0.5))
+
+
+## The warm spill of a lit window or lamp: a halo in the wet air and a pool on the ground below it.
+static func _gaslight(root: Node3D, pos: Vector3, ground_z: float, strength: float = 1.0) -> void:
+	_halo(root, pos, Vector2(2.6, 2.6), Color(1.0, 0.62, 0.26, 0.30 * strength), "GasHalo")
+	_halo(root, Vector3(pos.x, GROUND_Y + 0.016, ground_z), Vector2(4.2, 2.4), Color(1.0, 0.56, 0.22, 0.20 * strength), "GasPool", true)
 
 
 static func _earth(key: String, color: Color, lift: float = 0.0) -> StandardMaterial3D:
@@ -333,7 +489,15 @@ static func _build_square(root: Node3D) -> void:
 	_place(root, "prop_innsmouth_gambrel_facade", Vector3(6.3, 0.0, -3.1), 0.0, 0.92)
 	# a low kerb of sea-stone along the house fronts
 	_box(root, Vector3(BAY, 0.14, 0.5), Vector3(0.0, 0.07, -2.55), _earth("kerb", Color(0.20, 0.24, 0.24)), "Kerb")
-	_glow(root, Vector3(-5.1, 3.2, -2.2), Color(0.72, 0.76, 0.36), 0.55, 5.0)
+	_puddles(root, 51.0, 5)
+	# slime and weed where the kerb never dries
+	for i in range(6):
+		_wet_patch(root, -6.9 + 2.7 * float(i) + _hash(float(i), 55.0), -2.18, Vector2(2.2, 0.55), Color(0.05, 0.13, 0.08, 0.78), 0.22, "KerbSlime")
+	# gaslight behind each house's one lit upper window (the kit's WindowGlow pane), warm against the green fog
+	_glow(root, Vector3(-5.1, 3.2, -2.2), Color(1.0, 0.70, 0.34), 0.85, 5.5)
+	_gaslight(root, Vector3(-6.2, 4.2, -3.25), -2.0)
+	_gaslight(root, Vector3(0.9 + 1.10 * 1.08, 4.2 * 1.08, -3.85), -2.1, 0.8)
+	_gaslight(root, Vector3(6.3 - 1.10 * 0.92, 4.2 * 0.92, -3.05), -1.9, 0.9)
 
 
 ## Gilman House, upper floor: a dingy papered corridor with three bolted room doors.
@@ -371,20 +535,25 @@ static func _sea(root: Node3D, y: float, z: float) -> void:
 ## Esoteric Order Wharf: grey decking over black water, pile clusters and the far shore's warehouses.
 static func _build_wharf(root: Node3D) -> void:
 	_backdrop(root, "innsmouth_wharf")
-	_ground(root, _planks("wharf_deck", Color(0.30, 0.33, 0.31), 0.72))
+	_ground(root, _planks("wharf_deck", Color(0.26, 0.30, 0.29), 0.58)) # v5.4: rain-dark and wetter (roughness was 0.72)
 	_sea(root, 0.02, -5.3)
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(-5.2, 0.0, -2.5))
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(0.6, 0.0, -2.9), 0.0, 1.0, true)
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(5.6, 0.0, -2.4), 0.0, 0.9)
 	# the wharf's back edge: a heavy stringer the piles stand against
 	_box(root, Vector3(BAY, 0.22, 0.30), Vector3(0.0, 0.11, -3.55), _planks("wharf_stringer", Color(0.12, 0.11, 0.10), 0.85), "Stringer")
+	# green slime and black wet round the foot of every pile cluster, and rain lying on the boards
+	for gx in [-5.2, 0.6, 5.6]:
+		_wet_patch(root, float(gx), -2.35, Vector2(4.6, 1.9), Color(0.045, 0.12, 0.075, 0.80), 0.20, "PileGrime")
+		_wet_patch(root, float(gx) + 0.5, -1.75, Vector2(2.6, 0.9), Color(0.02, 0.03, 0.03, 0.70), 0.06, "PileGrime")
+	_puddles(root, 61.0, 4)
 
 
 ## Devil's Reef sea-wall: granite blocks holding back a high tide, and the brass signal lamp.
 static func _build_reef(root: Node3D) -> void:
 	_backdrop(root, "innsmouth_reef")
 	_ground(root, _cobbles())
-	var granite := _surface("seawall", Color(0.24, 0.27, 0.27), 0.74, CampusTextures.stone_mottle(), Vector2(1.6, 1.0), CampusTextures.stone_normal(), 0.9)
+	var granite := _surface("seawall", Color(0.19, 0.23, 0.23), 0.34, CampusTextures.stone_mottle(), Vector2(1.6, 1.0), CampusTextures.stone_normal(), 0.9)
 	for i in range(8):
 		var bx := -7.0 + 2.0 * float(i)
 		var bh := 1.05 + 0.12 * _hash(float(i), 12.0)
@@ -392,24 +561,32 @@ static func _build_reef(root: Node3D) -> void:
 		_box(root, Vector3(2.02, 0.16, 1.08), Vector3(bx, bh + 0.08, -2.7), granite, "SeaWallCope")
 	_sea(root, 0.55, -5.4)
 	_place(root, "prop_innsmouth_reef_beacon", Vector3(4.4, 0.0, -1.85))
-	_glow(root, Vector3(4.4, 2.2, -1.5), Color(1.0, 0.80, 0.42), 1.1, 6.0)
+	_glow(root, Vector3(4.4, 2.2, -1.5), Color(1.0, 0.76, 0.38), 1.3, 6.5)
+	_puddles(root, 71.0, 5)
+	for i in range(5):
+		_wet_patch(root, -6.4 + 3.2 * float(i), -2.12, Vector2(2.6, 0.6), Color(0.05, 0.13, 0.08, 0.78), 0.22, "WallSlime")
+	_gaslight(root, Vector3(4.4, 2.15, -1.7), -1.2, 1.1)
 
 
 ## Osborn's General Store: a clapboard store front on a dirt road, field walls and an old elm.
 static func _build_store(root: Node3D) -> void:
 	_backdrop(root, "dunwich_store")
-	_ground(root, _earth("dunwich_road", Color(0.27, 0.23, 0.18)))
+	_ground(root, _earth("dunwich_road", Color(0.20, 0.165, 0.125))) # v5.4: darker, damper earth so the leaves stand off it
+	_litter(root, -6.6, -0.9, 5.0)
 	_place(root, "prop_innsmouth_gambrel_facade", Vector3(-1.6, 0.0, -3.6), 0.0, 1.05)
 	_place(root, "prop_dunwich_elm", Vector3(5.6, 0.0, -4.6), 0.0, 0.95)
 	_place(root, "prop_dunwich_stone_wall", Vector3(-6.3, 0.0, -2.2))
 	_place(root, "prop_dunwich_stone_wall_gap", Vector3(3.6, 0.0, -2.3))
 	_place(root, "prop_dunwich_stone_wall", Vector3(6.9, 0.0, -2.2), 0.0, 1.0, true)
 	_glow(root, Vector3(-1.6, 2.6, -2.4), Color(1.0, 0.72, 0.36), 0.7, 5.5)
+	_gaslight(root, Vector3(-1.6 - 1.10 * 1.05, 4.2 * 1.05, -3.55), -2.2, 0.8)
 
 
 ## Whateley Farmhouse by night: the sagging porch and its lantern against the black barn wall.
 static func _build_farm(root: Node3D) -> void:
 	_ground(root, _earth("farmyard", Color(0.22, 0.19, 0.15), 0.20))
+	_litter(root, -2.4, -0.9, 5.0)
+	_gaslight(root, Vector3(-1.5, 2.3, -1.85), -1.3, 1.0) # the porch's storm lantern
 	var boards := _surface("barn_boards", Color(0.30, 0.24, 0.20), 0.92, StudyTextures.get_crate_wood_albedo(), Vector2(BAY / 2.0, 3.0), StudyTextures.get_wood_normal(), 0.6, 0.26)
 	var qm := QuadMesh.new()
 	qm.size = Vector2(BAY + 0.02, 6.4)
@@ -434,13 +611,14 @@ static func _build_farm(root: Node3D) -> void:
 ## Cold Spring Glen: a leaf-strewn hollow under old elms, with a tumbled wall across it.
 static func _build_glen(root: Node3D) -> void:
 	_backdrop(root, "dunwich_glen")
-	_ground(root, _earth("glen_floor", Color(0.23, 0.19, 0.13)))
+	_ground(root, _earth("glen_floor", Color(0.165, 0.135, 0.095)))
+	_litter(root, -6.6, 2.4, 5.0)
 	_place(root, "prop_dunwich_elm", Vector3(-5.2, 0.0, -4.3))
 	_place(root, "prop_dunwich_elm", Vector3(4.9, 0.0, -5.0), 0.0, 1.1, true)
 	_place(root, "prop_dunwich_stone_wall", Vector3(-4.9, 0.0, -2.3))
 	_place(root, "prop_dunwich_stone_wall_gap", Vector3(-1.6, 0.0, -2.3))
 	_place(root, "prop_dunwich_stone_wall", Vector3(4.6, 0.0, -2.4), 0.0, 1.0, true)
-	_place(root, "prop_dunwich_monolith", Vector3(1.6, 0.0, -3.6), 0.0, 0.6)
+	_stone_rim(root, _place(root, "prop_dunwich_monolith", Vector3(1.6, 0.0, -3.6), 0.0, 0.6), Color(1.0, 0.60, 0.34, 0.26))
 
 
 ## Sentinel Hill: the ring of standing stones round the altar, on the bare crown of the hill.
@@ -448,6 +626,9 @@ static func _build_altar(root: Node3D) -> void:
 	_backdrop(root, "dunwich_altar")
 	_ground(root, _earth("hill_crown", Color(0.20, 0.17, 0.12)))
 	_place(root, "prop_dunwich_altar_ring", Vector3(-0.4, 0.0, -3.3))
-	_place(root, "prop_dunwich_monolith", Vector3(-6.6, 0.0, -2.2))
-	_place(root, "prop_dunwich_monolith", Vector3(6.5, 0.0, -2.4), 0.0, 0.9, true)
+	# the hill's own violet-rose dusk caught in the mist behind each stone, cutting its outline clear
+	_stone_rim(root, _place(root, "prop_dunwich_monolith", Vector3(-6.6, 0.0, -2.2)), Color(0.92, 0.50, 0.66, 0.22))
+	_stone_rim(root, _place(root, "prop_dunwich_monolith", Vector3(6.5, 0.0, -2.4), 0.0, 0.9, true), Color(0.92, 0.50, 0.66, 0.22))
+	_halo(root, Vector3(-0.4, 1.9, -4.9), Vector2(10.5, 5.2), Color(0.86, 0.46, 0.70, 0.20), "StoneRim")
+	_litter(root, -1.6, 0.6, 5.0)
 	_glow(root, Vector3(-0.4, 1.8, -2.6), Color(0.70, 0.42, 0.90), 0.8, 6.0)

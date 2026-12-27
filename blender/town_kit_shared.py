@@ -16,7 +16,7 @@ from mathutils import Vector
 
 from northwing_kit import G, _fbm, _normal_from_height, _save_image, _tile_noise, _tint, mat, tex_brick, tex_stone, tex_wood
 
-TEX = 128
+TEX = 256   # v5.4: was 128; these props stand a few metres from the camera
 
 
 # ---------------------------------------------------------------------------
@@ -27,12 +27,63 @@ def tex_weatherwood(name, dark, light, stain, size=TEX, seed=3):
     grain = np.tile(_fbm(size, seed, 4, 16)[:, :1], (1, size))
     fine = np.tile(np.random.default_rng(seed).random((size, 1)), (1, size))
     blotch = _fbm(size, seed + 7, 3, 3)
-    h = np.clip(grain * 0.55 + fine * 0.20 + blotch * 0.25, 0, 1)
+    # board-to-board variation: long horizontal runs weathered each to its own tone. The boards'
+    # own UVs are not aligned to this map, so nothing here draws a hard board edge.
+    runs = np.repeat(_fbm(size, seed + 40, 3, 5)[:, ::16], 16, axis=1)[:, :size]
+    runs = (runs + np.roll(runs, 5, axis=1) + np.roll(runs, -5, axis=1)) / 3.0
+    h = np.clip(grain * 0.46 + fine * 0.18 + blotch * 0.26 + (runs - 0.5) * 0.55 + 0.05, 0, 1)
     rgb = _tint(h, dark, light)
+    # the last of the old paint, clinging in ragged flakes drawn out along the grain
+    fl = _fbm(size, seed + 23, 5, 10)
+    fl = (fl + np.roll(fl, 3, axis=1) + np.roll(fl, -3, axis=1) + np.roll(fl, 6, axis=1)) / 4.0
+    flake = (np.clip((fl - 0.60) * 7.0, 0, 1) * np.clip((_fbm(size, seed + 27, 2, 2) - 0.35) * 2.5, 0, 1))[..., None]
+    paint = np.clip(np.array(light) * 1.25 + 0.04, 0, 1)
+    rgb = rgb * (1 - flake * 0.42) + paint[None, None, :] * flake * 0.42
     # damp stains where the paint has gone
     damp = np.clip((_fbm(size, seed + 13, 3, 2) - 0.52) * 4.0, 0, 1)[..., None]
     rgb = rgb * (1 - damp * 0.55) + np.array(stain)[None, None, :] * damp * 0.55
-    return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(grain * 0.7 + fine * 0.3, 1.5), True)
+    # rust weeping down from a few nail heads, soft-edged and of uneven length
+    rng = np.random.default_rng(seed + 41)
+    streak = np.zeros((size, size))
+    yy = np.arange(size)[:, None]
+    xx = np.arange(size)[None, :]
+    for _ in range(9):
+        nx, ny, ln = rng.integers(0, size), rng.integers(0, size), rng.integers(size // 10, size // 4)
+        dx = np.minimum(np.abs(xx - nx), size - np.abs(xx - nx))
+        dy = (yy - ny) % size
+        streak = np.maximum(streak, np.exp(-(dx / 1.6) ** 2) * np.clip(1.0 - dy / ln, 0, 1) * rng.uniform(0.5, 1.0))
+    rgb = rgb * (1 - streak[..., None] * 0.45) + np.array((0.22, 0.10, 0.05))[None, None, :] * streak[..., None] * 0.45
+    relief = grain * 0.65 + fine * 0.25 + flake[..., 0] * 0.25
+    return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(relief, 1.6), True)
+
+
+def tex_wetstone(name, dark, light, size=TEX, seed=37):
+    """Harbour granite that never dries: dark and slick, bloomed with salt and greened low down with algae."""
+    mott = _fbm(size, seed, 5, 4)
+    pits = (_tile_noise(size, 96, seed + 7) > 0.86).astype(float)
+    h = np.clip(mott * 0.9 - pits * 0.25 + 0.08, 0, 1)
+    rgb = _tint(h, dark, light)
+    salt = np.clip((_fbm(size, seed + 11, 5, 6) - 0.60) * 5.0, 0, 1)[..., None]
+    rgb = rgb * (1 - salt * 0.50) + np.array((0.52, 0.56, 0.54))[None, None, :] * salt * 0.50
+    algae = np.clip((_fbm(size, seed + 19, 3, 3) - 0.50) * 3.5, 0, 1)[..., None]
+    rgb = rgb * (1 - algae * 0.45) + np.array((0.06, 0.15, 0.09))[None, None, :] * algae * 0.45
+    return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(h, 2.8), True)
+
+
+def tex_piling(name, size=TEX, seed=23):
+    """Tarred pile timber (grain runs up the post) with weed-green slime and grey barnacle scale grown into it."""
+    u = np.linspace(0, 1, size, endpoint=False)[None, :]
+    warp = _fbm(size, seed, 3, 2)
+    grain = np.sin((u * 60.0 + warp * 3.0) * math.pi) * 0.5 + 0.5
+    fine = np.tile(np.random.default_rng(seed).random((1, size)), (size, 1))
+    h = np.clip(grain * 0.22 + fine * 0.28 + _fbm(size, seed + 5, 4, 8) * 0.50, 0, 1)
+    rgb = _tint(h, (0.055, 0.050, 0.045), (0.21, 0.18, 0.15))
+    slime = np.clip((_fbm(size, seed + 17, 4, 3) - 0.46) * 3.5, 0, 1)[..., None]
+    rgb = rgb * (1 - slime * 0.60) + np.array((0.07, 0.17, 0.10))[None, None, :] * slime * 0.60
+    scale = (np.clip((_tile_noise(size, 48, seed + 29) - 0.80) * 8.0, 0, 1) * np.clip((_fbm(size, seed + 31, 3, 4) - 0.40) * 3.0, 0, 1))[..., None]
+    rgb = rgb * (1 - scale * 0.70) + np.array((0.46, 0.46, 0.40))[None, None, :] * scale * 0.70
+    relief = h * 0.7 + scale[..., 0] * 0.6
+    return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(relief, 2.2), True)
 
 
 def tex_tide(name, deep, mid, foam, size=TEX, seed=5):
@@ -54,11 +105,12 @@ def tex_tide(name, deep, mid, foam, size=TEX, seed=5):
     return _save_image(name, rgb), _save_image(name + "_n", _normal_from_height(swell * 0.6 + f * 0.4, 2.2), True)
 
 
-def tex_leaves(name, dark, light, size=64, seed=9):
-    """Mottled mass of small autumn leaves."""
-    cells = _tile_noise(size, 16, seed)
+def tex_leaves(name, dark, light, size=128, seed=9):
+    """Mottled mass of small autumn leaves: bright fresh fall over dark rotting litter, vein-dark between."""
+    cells = _tile_noise(size, 24, seed)
     soft = _fbm(size, seed + 3, 3, 4)
-    h = np.clip(cells * 0.6 + soft * 0.4, 0, 1)
+    veins = np.abs(_tile_noise(size, 24, seed + 5) - 0.5) * 2.0
+    h = np.clip((cells * 0.75 + soft * 0.25) ** 1.4 * (0.45 + 0.55 * np.clip(veins * 3.0, 0, 1)), 0, 1)
     return _save_image(name, _tint(h, dark, light)), None
 
 
@@ -73,15 +125,15 @@ def _make(name):
     if name == "DoorOak":           # heavy dark door planks (grain runs up the plank)
         return mat(name, rough=0.62, tex=tex_wood("kit_dooroak", (0.10, 0.07, 0.05), (0.22, 0.155, 0.10), size=TEX, seed=61, grain=26.0), normal_strength=0.9)
     if name == "PilingWood":        # tarred, sea-soaked timber (grain runs up the post)
-        return mat(name, rough=0.5, tex=tex_wood("kit_piling", (0.085, 0.075, 0.065), (0.20, 0.17, 0.14), size=TEX, seed=23, grain=30.0), normal_strength=1.0)
+        return mat(name, rough=0.42, tex=tex_piling("kit_piling"), normal_strength=1.1)
     if name == "Shingle":
         return mat(name, rough=0.90, tex=tex_brick("kit_shingle", (0.10, 0.10, 0.11), (0.25, 0.24, 0.23), (0.035, 0.035, 0.04), size=TEX, seed=29, rows=8, cols=6), normal_strength=1.0)
     if name == "FieldStone":        # grey New England granite
         return mat(name, rough=0.92, tex=tex_stone("kit_fieldstone", (0.20, 0.20, 0.20), (0.46, 0.46, 0.44), size=TEX, seed=31), normal_strength=1.0)
     if name == "SeaStone":          # dark wet harbour granite
-        return mat(name, rough=0.55, tex=tex_stone("kit_seastone", (0.11, 0.13, 0.14), (0.34, 0.37, 0.37), size=TEX, seed=37), normal_strength=1.0)
+        return mat(name, rough=0.30, tex=tex_wetstone("kit_seastone", (0.07, 0.09, 0.10), (0.30, 0.34, 0.34)), normal_strength=1.1)
     if name == "Monolith":          # older, darker, lichen-warmed standing stone
-        return mat(name, rough=0.90, tex=tex_stone("kit_monolith", (0.16, 0.16, 0.17), (0.44, 0.43, 0.39), size=TEX, seed=43), normal_strength=1.2)
+        return mat(name, rough=0.90, tex=tex_stone("kit_monolith", (0.15, 0.15, 0.16), (0.50, 0.48, 0.43), size=TEX, seed=43), normal_strength=1.3)
     if name == "Bark":
         return mat(name, rough=0.95, tex=tex_wood("kit_bark", (0.085, 0.07, 0.06), (0.23, 0.19, 0.155), size=TEX, seed=47, grain=24.0), normal_strength=1.4)
     if name == "Brick":
@@ -89,11 +141,11 @@ def _make(name):
     if name == "TideSurge":
         return mat(name, rough=0.14, tex=tex_tide("kit_tide", (0.012, 0.045, 0.055), (0.05, 0.16, 0.17), (0.62, 0.74, 0.70)), normal_strength=1.2)
     if name == "LeafAmber":
-        return mat(name, rough=0.85, tex=tex_leaves("kit_leaf_amber", (0.28, 0.16, 0.05), (0.50, 0.33, 0.10), seed=9))
+        return mat(name, rough=0.85, tex=tex_leaves("kit_leaf_amber", (0.20, 0.10, 0.03), (0.78, 0.47, 0.10), seed=9))
     if name == "LeafRust":
-        return mat(name, rough=0.85, tex=tex_leaves("kit_leaf_rust", (0.18, 0.07, 0.04), (0.38, 0.16, 0.07), seed=19))
+        return mat(name, rough=0.85, tex=tex_leaves("kit_leaf_rust", (0.11, 0.04, 0.025), (0.60, 0.19, 0.06), seed=19))
     if name == "LeafOchre":
-        return mat(name, rough=0.85, tex=tex_leaves("kit_leaf_ochre", (0.25, 0.20, 0.08), (0.46, 0.38, 0.17), seed=27))
+        return mat(name, rough=0.85, tex=tex_leaves("kit_leaf_ochre", (0.17, 0.13, 0.05), (0.72, 0.58, 0.20), seed=27))
     plain = {
         "Brass": ((0.74, 0.56, 0.24), 0.32, 0.9),
         "Verdigris": ((0.20, 0.36, 0.32), 0.75, 0.2),
@@ -102,6 +154,8 @@ def _make(name):
         "SaltCrust": ((0.44, 0.45, 0.42), 0.95, 0.0),
         "Barnacle": ((0.33, 0.33, 0.29), 0.90, 0.0),
         "Weed": ((0.07, 0.15, 0.09), 0.45, 0.0),
+        "Algae": ((0.075, 0.19, 0.10), 0.34, 0.0),       # the slick green band at the tide line
+        "WetTar": ((0.030, 0.034, 0.036), 0.22, 0.0),    # timber below the tide line, black and shining
         "Rope": ((0.36, 0.33, 0.26), 0.95, 0.0),
         "DarkGlass": ((0.035, 0.05, 0.06), 0.10, 0.0),
         "Void": ((0.02, 0.02, 0.022), 0.98, 0.0),
@@ -118,8 +172,9 @@ def _make(name):
     glow = {
         # glowing parts (Godot can animate their energy by material name)
         "BeaconLens": ((0.85, 0.62, 0.28), 0.20, (1.0, 0.66, 0.24), 1.1),
-        "WindowGlow": ((0.10, 0.10, 0.06), 0.30, (0.38, 0.35, 0.15), 1.0),
-        "LanternGlow": ((0.85, 0.60, 0.28), 0.30, (1.0, 0.66, 0.26), 1.0),
+        # v5.4: warm gaslight (was a dim sickly yellow-green), so lit windows stand against the sea-green fog
+        "WindowGlow": ((0.30, 0.19, 0.08), 0.30, (1.0, 0.62, 0.24), 1.7),
+        "LanternGlow": ((0.85, 0.60, 0.28), 0.30, (1.0, 0.66, 0.26), 1.4),
     }
     color, rough, em, em_s = glow[name]
     return mat(name, color, rough=rough, emission=em, em_strength=em_s)
