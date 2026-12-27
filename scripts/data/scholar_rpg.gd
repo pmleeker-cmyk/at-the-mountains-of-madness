@@ -668,6 +668,24 @@ const CASEBOARD_HYPOTHESES: Array[Dictionary] = [
 ]
 
 
+## v5.3: Old Zadok Allen — Marsh Wharf Specialization & 1932 NG+ Reactions (<= 200 chars, 100% diegetic).
+const ZADOK_SPEC_LINES: Dictionary = {
+	"field_geologist": "Heh—rock-hammer man from Arkham, ain't ye? Ye can tap the basalt off Devil's Reef till yer knuckles bleed, Doc, but them stones down yonder weren't laid by God's tide.",
+	"stacks_archivist": "Got that dusty Orne Library smell on ye, Mister. Read all the chained books ye like—ain't no Latin folio gonna wash the brine out of Obed Marsh's bargain.",
+	"antiquarian_scout": "Walkin' soft like a man who's tracked things in the hills, eh? Keep yer boots off the wet pilings at Marsh Wharf—things down here hear a heartbeat through fog.",
+	"ng_plus_1932": "Back again in '32, Professor? Thought ye'd had yer fill of the Reef last winter. Same cold eyes, same camera—only this time the tide's already callin' yer name.",
+}
+
+
+## v5.3: Companion Field Cache Satchel Handoffs — 1x/Run (<= 175 chars, 100% diegetic).
+const COMPANION_CACHE_HANDOFF: Dictionary = {
+	"armitage": "Take this satchel, William—fresh kerosene, sealed Orne wards, and notes from the locked stacks. The library will wait; your survival will not.",
+	"pabodie": "Caught up with you just in time, Dyer. Here's my field kit—distilled kerosene, fresh carbide mantles, and a blasting cap. Make them count.",
+	"wilmarth": "I packed spare Pickman's Lens plates and dry shortwave batteries in this satchel, William. Bring back proof Arkham can't bury.",
+}
+
+
+
 
 
 
