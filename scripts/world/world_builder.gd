@@ -138,10 +138,18 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 					mat.normal_enabled = true
 					mat.normal_texture = normal_tex
 					# Three planes: crisp foreground relief, calmer midground, quiet backdrop
-					mat.normal_scale = 0.12 if is_flat_floor else lerpf(0.58, 0.14, recede)
+					mat.normal_scale = 0.14 if is_flat_floor else lerpf(0.58, 0.14, recede)
 					mat.uv1_triplanar = true
 					mat.uv1_world_triplanar = true
 					mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+					if is_flat_floor and ("snow" in nlow or "snow" in mlow or mat.albedo_color.get_luminance() > 0.72):
+						# Keep Antarctic snow cool blue-white (0.72-0.84) so shadows, footprints & warm lantern pools read clearly
+						mat.albedo_color = Color(
+							minf(mat.albedo_color.r, 0.96) * 0.72,
+							minf(mat.albedo_color.g, 0.96) * 0.80,
+							minf(mat.albedo_color.b, 0.98) * 0.90,
+							mat.albedo_color.a
+						)
 					if mat.metallic < 0.45:
 						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else lerpf(min_roughness, 0.97, recede))
 						mat.metallic_specular = 0.08 if is_flat_floor else lerpf(0.16, 0.04, recede)
@@ -456,8 +464,18 @@ func rebuild_world() -> void:
 		_steam_vent_nodes.append(sv_dict)
 
 	# Five-Sided Basalt Portcullis Bulkheads
+	var fp_lights := RenderingServer.get_current_rendering_method() == "forward_plus"
 	for bh in GameState.bulkheads:
 		var bh_dict := _build_bulkhead(float(bh["x"]))
+		if fp_lights:
+			var bl := OmniLight3D.new()
+			bl.name = "BulkheadSconceLight"
+			bl.light_color = Color(0.98, 0.68, 0.32)
+			bl.light_energy = 1.4
+			bl.omni_range = 6.2
+			bl.omni_attenuation = 1.4
+			bl.position = Vector3(0.0, 2.85, 0.45)
+			(bh_dict["root"] as Node3D).add_child(bl)
 		_prop_root.add_child(bh_dict["root"])
 		_bulkhead_nodes.append(bh_dict)
 
@@ -1041,6 +1059,21 @@ func _build_parallax_elder_skyline() -> Node3D:
 		br_r.position = Vector3(bx1 - span * 0.18, by - 0.18, -0.5)
 		br_r.rotation_degrees.z = 7.0
 		root.add_child(br_r)
+	# Colossal distant Antarctic mountain range silhouettes behind the Elder spires (past 3D outline fade)
+	var mtn_col := Color(0.036, 0.054, 0.082)
+	var mtn_specs := [
+		[-12.0, 6.2, 22.0, -14.0],
+		[ -1.5, 7.8, 28.0, -16.5],
+		[ 10.5, 7.0, 25.5, -15.0],
+		[ 23.0, 8.2, 30.0, -17.5],
+		[ 36.0, 6.8, 24.0, -14.8],
+	]
+	for m_i in range(mtn_specs.size()):
+		var ms: Array = mtn_specs[m_i]
+		var peak := _make_prism(float(ms[1]), 0.35, float(ms[2]), 5, mtn_col, 0.96, 0.04)
+		peak.position = Vector3(float(ms[0]), float(ms[2]) * 0.42, float(ms[3]))
+		peak.rotation_degrees = Vector3(0.0, float(m_i) * 33.0, float((m_i % 3) - 1) * 3.0)
+		root.add_child(peak)
 	return root
 
 
@@ -1832,7 +1865,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(target_bg * 0.25, t)
 
 	if _sun_light:
-		var target_sun := 0.46 if is_cozy_campus else (0.16 if is_miskatonic else (0.18 if is_sea else (0.08 if in_ruins else (0.14 if is_polar_night else 1.42 - gust * 0.35))))
+		var target_sun := 0.46 if is_cozy_campus else (0.16 if is_miskatonic else (0.18 if is_sea else (0.08 if in_ruins else (0.14 if is_polar_night else 1.14 - gust * 0.30))))
 		var target_sun_col := Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.84, 0.90, 0.98))))
 		if is_rim:
 			target_sun = 0.32 + mirage * 1.85
