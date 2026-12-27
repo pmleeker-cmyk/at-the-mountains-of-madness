@@ -222,7 +222,7 @@ func _build_top_left() -> void:
 	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(left_col)
 
-	_vitals_panel = _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 12, 9))
+	_vitals_panel = _panel(_plate(0.42, Color(MenuStyle.COL_BRASS, 0.0), 10, 7))
 	_vitals_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left_col.add_child(_vitals_panel)
 
@@ -253,7 +253,7 @@ func _build_top_left() -> void:
 			_echo_bar = bar
 			_echo_row.visible = false
 
-	_status_pill = _panel(_plate(0.74, Color(COL_STEALTH, 0.8), 10, 3))
+	_status_pill = _panel(_plate(0.62, Color(COL_STEALTH, 0.55), 10, 3))
 	_status_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_status_pill.visible = false
 	left_col.add_child(_status_pill)
@@ -275,7 +275,7 @@ func _build_top_right() -> void:
 	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(right_col)
 
-	var zone_panel := _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 14, 7))
+	var zone_panel := _panel(_plate(0.42, Color(MenuStyle.COL_BRASS, 0.0), 12, 6))
 	zone_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	right_col.add_child(zone_panel)
 	var zone_box := VBoxContainer.new()
@@ -336,7 +336,7 @@ func _build_top_centre() -> void:
 	top_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(top_col)
 
-	var goal_plate := _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 16, 7))
+	var goal_plate := _panel(_plate(0.46, Color(MenuStyle.COL_BRASS, 0.14), 14, 6))
 	goal_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	top_col.add_child(goal_plate)
 	var goal_box := VBoxContainer.new()
@@ -368,7 +368,7 @@ func _build_top_centre() -> void:
 	_alert_panel.add_child(_banner_label)
 
 	# Toast notification (same slot as the alert; they never show together)
-	_toast_panel = _panel(_plate(0.86, Color(MenuStyle.COL_BRASS, 0.7), 16, 6))
+	_toast_panel = _panel(_plate(0.78, Color(MenuStyle.COL_BRASS, 0.45), 14, 5))
 	_toast_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_toast_panel.visible = false
 	top_col.add_child(_toast_panel)
@@ -394,8 +394,8 @@ func _build_bottom() -> void:
 	_bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_bottom_bar)
 
-	# Bottom-left pocket strip
-	_pack_panel = _panel(_plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 14, 5))
+	# Bottom-left pocket strip (frameless so the scene stays open)
+	_pack_panel = _panel(_plate(0.42, Color(MenuStyle.COL_BRASS, 0.0), 12, 4))
 	_pack_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_pack_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_bottom_bar.add_child(_pack_panel)
@@ -418,12 +418,12 @@ func _build_bottom() -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom_bar.add_child(spacer)
 
-	# Bottom-right journal hint
+	# Bottom-right journal hint (frameless at rest; brass hairline on hover/focus)
 	_journal_btn = _quiet_button("[TAB] JOURNAL")
 	_journal_btn.flat = false
 	_journal_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var j_style := _plate(PLATE_ALPHA, Color(MenuStyle.COL_BRASS, 0.32), 14, 5)
-	var j_hover := _plate(0.86, MenuStyle.COL_BRASS, 14, 5)
+	var j_style := _plate(0.42, Color(MenuStyle.COL_BRASS, 0.0), 12, 4)
+	var j_hover := _plate(0.86, MenuStyle.COL_BRASS, 12, 4)
 	_journal_btn.add_theme_stylebox_override("normal", j_style)
 	_journal_btn.add_theme_stylebox_override("hover", j_hover)
 	_journal_btn.add_theme_stylebox_override("pressed", j_hover)
@@ -479,7 +479,7 @@ func _build_world_tags() -> void:
 	# World-projected danger warning (red: never used for anything helpful)
 	_danger_style_hot = _plate(0.92, COL_FLARE_HI, 10, 4)
 	(_danger_style_hot as StyleBoxFlat).bg_color = Color(0.20, 0.05, 0.04, 0.92)
-	_danger_style_calm = _plate(0.88, Color(MenuStyle.COL_BRASS, 0.7), 10, 4)
+	_danger_style_calm = _plate(0.48, Color(MenuStyle.COL_BRASS, 0.22), 8, 3)
 	_danger_panel = _panel(_danger_style_hot)
 	_danger_panel.visible = false
 	_hud_root.add_child(_danger_panel)
@@ -994,7 +994,7 @@ func nearest_danger() -> Dictionary:
 			var d := absf(float(sv["x"]) - px)
 			if d < 5.0 and d < best_d:
 				best_d = d
-				var vent_text := "STEAM VENT · QUIET, CROSS NOW"
+				var vent_text := "VENT · CROSS NOW"
 				if bool(sv["erupting"]):
 					vent_text = "! STEAM ERUPTING · WAIT"
 				elif bool(sv["telegraph"]):
@@ -1041,6 +1041,9 @@ func _update_danger_tag(cam: Camera3D) -> void:
 		_danger_label.text = danger_text
 		_danger_panel.reset_size()
 	var calm := bool(danger.get("calm", false))
+	if calm and _prompt_panel.visible:
+		_danger_panel.visible = false
+		return
 	_danger_panel.add_theme_stylebox_override("panel", _danger_style_calm if calm else _danger_style_hot)
 	_danger_label.add_theme_color_override("font_color", COL_BRASS_HI if calm else Color(1.0, 0.86, 0.80))
 	_danger_panel.visible = true
@@ -1055,10 +1058,10 @@ func _update_danger_tag(cam: Camera3D) -> void:
 func _keep_tags_apart() -> void:
 	if not (_danger_panel.visible and _prompt_panel.visible):
 		return
-	var a := Rect2(_danger_panel.position, _danger_panel.size).grow(4.0)
+	var a := Rect2(_danger_panel.position, _danger_panel.size).grow(12.0)
 	var b := Rect2(_prompt_panel.position, _prompt_panel.size)
 	if a.intersects(b):
-		_danger_panel.position.y = _prompt_panel.position.y - _danger_panel.size.y - 8.0
+		_danger_panel.position.y = _prompt_panel.position.y - _danger_panel.size.y - 12.0
 
 
 func _on_toast(msg: String, duration: float) -> void:
