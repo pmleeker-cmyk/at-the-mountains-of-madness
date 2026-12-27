@@ -1038,6 +1038,10 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			var tooth_z := -0.22 + float(i % 2) * 0.35 if py >= 1.8 else -0.55 - float(i % 2) * 0.2
 			tooth.position = Vector3(tx, -0.26 - th * 0.45, tooth_z)
 			root.add_child(tooth)
+		if py >= OVERHEAD_LEDGE_Y:
+			_dress_overhead_ledge(root, w, 0.28, 0.76, Color(0.05, 0.11, 0.17), true)
+		else:
+			_dress_low_step(root, w, py, 0.76, true)
 	elif kind == "stair_step":
 		# Crumbling stepped five-sided basalt masonry treads leading up to upper catwalks
 		var treads := 3
@@ -1054,22 +1058,24 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var trim := _make_box(Vector3(w + 0.06, 0.07, 0.10), Color(0.58, 0.44, 0.22), 0.40, 0.78, Color(0.72, 0.54, 0.24), 0.45, false)
 		trim.position = Vector3(0.0, -0.04, -0.03)
 		root.add_child(trim)
+		_dress_low_step(root, w, py, -0.03, false)
 	elif String(plat.get("phase_mode", "always")) in ["lantern_solid", "shadow_solid"]:
 		var lmode := String(plat.get("phase_mode", "always"))
 		var is_lantern := lmode == "lantern_solid"
-		var base_col := Color(0.58, 0.42, 0.18, 0.92) if is_lantern else Color(0.14, 0.09, 0.24, 0.92)
-		var em_col := Color(0.95, 0.72, 0.28) if is_lantern else Color(0.56, 0.30, 0.88)
+		# Solid: a real slab (dark body, glowing rim, shimmering face). Phased out: only a drifting dashed ghost of it.
+		var base_col := Color(0.36, 0.25, 0.10, 0.92) if is_lantern else Color(0.10, 0.065, 0.19, 0.92)
+		var em_col := Color(0.95, 0.72, 0.28) if is_lantern else Color(0.50, 0.30, 0.92)
 		var deck := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(w, 0.22, 1.44)
 		var mat := StandardMaterial3D.new()
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.albedo_color = base_col
-		mat.roughness = 0.28 if is_lantern else 0.45
-		mat.metallic = 0.55 if is_lantern else 0.22
+		mat.roughness = 0.34 if is_lantern else 0.52
+		mat.metallic = 0.50 if is_lantern else 0.20
 		mat.emission_enabled = true
 		mat.emission = em_col
-		mat.emission_energy_multiplier = 0.95
+		mat.emission_energy_multiplier = DUAL_SOLID_EMISSION
 		bm.material = mat
 		deck.mesh = bm
 		deck.position = Vector3(0.0, -0.11, 0.0)
@@ -1077,10 +1083,41 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var trim := _make_box(Vector3(w + 0.06, 0.05, 0.08), em_col, 0.25, 0.65, em_col, 1.15, false)
 		trim.position = Vector3(0.0, -0.04, 0.72)
 		root.add_child(trim)
+
+		# Shimmer sheet on the front face: carbide heat-flicker (amber) or slow void drift (violet-indigo)
+		var shimmer := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(w, 0.30)
+		var smat := ShaderMaterial.new()
+		smat.shader = _dual_shimmer_shader()
+		smat.set_shader_parameter("tint", em_col)
+		smat.set_shader_parameter("voidish", 0.0 if is_lantern else 1.0)
+		smat.set_shader_parameter("span", w)
+		smat.set_shader_parameter("solid", 1.0)
+		qm.material = smat
+		shimmer.mesh = qm
+		shimmer.position = Vector3(0.0, -0.12, 0.735)
+		shimmer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(shimmer)
+
+		# Only there while the slab is solid: dark underside and the two end caps that make it read as mass
+		var dress := Node3D.new()
+		dress.name = "SolidDress"
+		root.add_child(dress)
+		var under := _make_box(Vector3(w - 0.10, 0.08, 1.34), base_col.darkened(0.72), 0.95, 0.0, Color.BLACK, 0.0, false)
+		under.position = Vector3(0.0, -0.25, 0.0)
+		dress.add_child(under)
+		for sgn in [-1.0, 1.0]:
+			var cap := _make_prism(0.13, 0.09, 0.30, 5, base_col.lightened(0.10), 0.36, 0.70 if is_lantern else 0.30, em_col, 0.70)
+			cap.position = Vector3(sgn * (w * 0.5 - 0.05), -0.10, 0.58)
+			dress.add_child(cap)
+
 		root.set_meta("plat_id", String(plat.get("id", "")))
 		root.set_meta("phase_mode", lmode)
 		root.set_meta("dual_mat", mat)
 		root.set_meta("dual_trim", trim)
+		root.set_meta("dual_shimmer", smat)
+		root.set_meta("dual_dress", dress)
 	else:
 		# Elevated five-sided basalt catwalk (Ruins, Subterranean Sea, & Chapter III Violet Rim Sky-Bridge)
 		var is_sea := kind == "sea_catwalk"
@@ -1090,6 +1127,8 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var deck := _make_box(Vector3(w, 0.26, 1.50), stone_col, 0.82, 0.16)
 		deck.position = Vector3(0.0, -0.13, 0.0)
 		root.add_child(deck)
+		if py >= OVERHEAD_LEDGE_Y:
+			_dress_overhead_ledge(root, w, 0.26, 0.75, stone_col.darkened(0.62), false)
 
 		# Carved front cornice strip + glowing Ice-Pick mantle brass/cyan/violet edge brackets at x0 & x1
 		var cornice := _make_box(Vector3(w + 0.06, 0.06, 0.08), trim_col, 0.36, 0.68, trim_col, 1.05 if is_rim else (0.75 if is_sea else 0.42), false)
@@ -1117,6 +1156,108 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			rail_stub.position = Vector3(bx, 0.22, -0.68)
 			root.add_child(rail_stub)
 	return root
+
+
+## Platforms at or above this height need the Ice Pick to mantle (matches the y >= 2.20 ledges in GameState).
+const OVERHEAD_LEDGE_Y := 1.8
+const DUAL_SOLID_EMISSION := 0.42
+const DUAL_PHASED_EMISSION := 0.10
+
+static var _dual_shader: Shader
+
+
+## Visual cue only (no physics): an overhead ledge that has to be mantled with the Ice Pick.
+## Dark underside so it reads as a solid mass overhead; on ice, a pale beveled frost lip along the
+## front edge and a brass piton with a steel ring and two pick scars at each outer corner.
+func _dress_overhead_ledge(root: Node3D, w: float, deck_h: float, front_z: float, under_col: Color, icy: bool) -> void:
+	var under := _make_box(Vector3(w - 0.08, 0.09, front_z * 2.0 - 0.10), under_col, 0.96, 0.0, Color.BLACK, 0.0, false)
+	under.position = Vector3(0.0, -deck_h - 0.035, 0.0)
+	under.name = "LedgeUnderside"
+	root.add_child(under)
+	if not icy:
+		return
+	var lip := _make_box(Vector3(w + 0.05, 0.085, 0.085), Color(0.84, 0.93, 0.98), 0.62, 0.0, Color(0.55, 0.78, 0.92), 0.16, false)
+	lip.position = Vector3(0.0, -0.025, front_z)
+	lip.rotation_degrees.x = 45.0
+	lip.name = "FrostLip"
+	root.add_child(lip)
+	for sgn in [-1.0, 1.0]:
+		var ax: float = sgn * (w * 0.5 - 0.26)
+		var piton := _make_prism(0.044, 0.024, 0.30, 5, Color(0.72, 0.54, 0.24), 0.30, 0.90, Color(0.92, 0.68, 0.28), 0.65)
+		piton.position = Vector3(ax, -0.13, front_z + 0.06)
+		piton.rotation_degrees = Vector3(78.0, 0.0, sgn * 10.0)
+		piton.name = "PickAnchor"
+		root.add_child(piton)
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.052
+		tm.outer_radius = 0.084
+		tm.rings = 10
+		tm.ring_segments = 5
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(0.70, 0.76, 0.82)
+		rmat.roughness = 0.26
+		rmat.metallic = 0.92
+		tm.material = rmat
+		ring.mesh = tm
+		ring.position = Vector3(ax, -0.235, front_z + 0.19)
+		ring.rotation_degrees.x = 90.0
+		root.add_child(ring)
+		# Two shallow pick scars beside the anchor: bright chipped ice
+		for k in range(2):
+			var scar := _make_box(Vector3(0.26 - float(k) * 0.08, 0.028, 0.02), Color(0.90, 0.97, 1.0), 0.50, 0.0, Color(0.70, 0.90, 1.0), 0.30, false)
+			scar.position = Vector3(ax - sgn * (0.16 + float(k) * 0.10), -0.12 - float(k) * 0.05, front_z + 0.012)
+			scar.rotation_degrees.z = sgn * (34.0 - float(k) * 12.0)
+			root.add_child(scar)
+
+
+## Visual cue only (no physics): a low step that is simply hopped onto. It stands on the ground
+## (footing blocks behind the walking lane) and carries a pale trodden nose along its front edge;
+## no anchors, no dark underside.
+func _dress_low_step(root: Node3D, w: float, py: float, front_z: float, icy: bool) -> void:
+	var nose_col := Color(0.90, 0.95, 0.98) if icy else Color(0.42, 0.43, 0.44)
+	var nose := _make_box(Vector3(w + 0.04, 0.045, 0.16), nose_col, 0.88, 0.0, Color.BLACK, 0.0, false)
+	nose.position = Vector3(0.0, 0.012, front_z - 0.07)
+	nose.name = "StepNose"
+	root.add_child(nose)
+	if not icy:
+		return
+	var foot_h := maxf(0.2, py - 0.28)
+	for sgn in [-1.0, 1.0]:
+		var foot := _make_prism(0.40, 0.30, foot_h, 5, Color(0.26, 0.46, 0.60), 0.46, 0.04, Color(0.12, 0.30, 0.42), 0.14, _ice_normal_tex)
+		foot.position = Vector3(sgn * w * 0.30, -0.28 - foot_h * 0.5, -0.62)
+		foot.rotation_degrees.y = 18.0 * sgn
+		root.add_child(foot)
+
+
+## Additive shimmer for the dual-state slabs. `solid` 1 = flickering lit face, 0 = drifting dashed ghost outline.
+func _dual_shimmer_shader() -> Shader:
+	if _dual_shader == null:
+		_dual_shader = Shader.new()
+		_dual_shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color = vec3(0.95, 0.72, 0.28);
+uniform float solid = 1.0;
+uniform float voidish = 0.0;
+uniform float span = 4.0;
+void fragment() {
+	float x = UV.x * span;
+	// carbide: quick fine heat flicker, hottest along the top edge
+	float carb = (0.55 + 0.45 * sin(x * 9.0 + TIME * 5.2) * sin(x * 3.3 - TIME * 2.3)) * (1.0 - UV.y * 0.6);
+	// void: slow dark motes sliding through violet
+	float v = sin(x * 2.2 + TIME * 0.8) * sin(UV.y * 6.0 - TIME * 0.6 + x);
+	v = smoothstep(0.15, 0.95, v * 0.5 + 0.5);
+	float body = mix(carb, v, voidish);
+	float ends = smoothstep(0.0, 0.10, x) * smoothstep(0.0, 0.10, span - x);
+	// phased out: only the outline remains, as drifting dashes
+	float rim = max(step(UV.y, 0.14), step(0.86, UV.y));
+	float dash = step(0.5, fract(x * 2.0 - TIME * 0.35));
+	float a = mix(rim * dash * 0.50, (0.10 + body * 0.42) * ends, solid);
+	ALBEDO = tint;
+	ALPHA = a;
+}
+"""
+	return _dual_shader
 
 
 func _build_low_tunnel(tun: Dictionary) -> Node3D:
@@ -1439,10 +1580,16 @@ func sync_dual_state_platforms(force: bool = false) -> void:
 			var c := mat.albedo_color
 			c.a = 0.92 if solid else 0.18
 			mat.albedo_color = c
-			mat.emission_energy_multiplier = 1.05 if solid else 0.14
+			mat.emission_energy_multiplier = DUAL_SOLID_EMISSION if solid else DUAL_PHASED_EMISSION
 		var trim := pnode.get_meta("dual_trim") as Node3D
 		if trim:
 			trim.visible = solid
+		var shimmer := pnode.get_meta("dual_shimmer", null) as ShaderMaterial
+		if shimmer:
+			shimmer.set_shader_parameter("solid", 1.0 if solid else 0.0)
+		var dress := pnode.get_meta("dual_dress", null) as Node3D
+		if dress:
+			dress.visible = solid
 
 
 ## Moves the expedition mist, shadows and telegraph lane for this frame.
