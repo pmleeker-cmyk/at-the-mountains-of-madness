@@ -23,6 +23,7 @@ var dunwich := DunwichMechanics.new()
 var _last_fx_strain: float = -1.0
 var _last_fx_is_study: bool = false
 var _last_fx_edge: float = -1.0
+var _last_fx_chapter: int = -1
 
 
 func _ready() -> void:
@@ -619,6 +620,43 @@ func step_simulation(delta: float) -> void:
 			smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
 			smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)
 			smat.set_shader_parameter("vignette_strength", 0.20 if is_study else 0.34)
+		if GameState.chapter != _last_fx_chapter:
+			_last_fx_chapter = GameState.chapter
+			var s_tint := Vector3(0.86, 0.95, 1.08)
+			var h_tint := Vector3(1.0, 1.0, 1.0)
+			var bloom := 0.14
+			match GameState.chapter:
+				0:
+					s_tint = Vector3(1.04, 0.96, 0.88)
+					h_tint = Vector3(1.06, 1.00, 0.90)
+					bloom = 0.16
+				1, 2, 3:
+					s_tint = Vector3(0.84, 0.94, 1.10)
+					h_tint = Vector3(0.98, 1.02, 1.06)
+					bloom = 0.14
+				4:
+					s_tint = Vector3(0.88, 0.92, 1.06)
+					h_tint = Vector3(0.96, 1.00, 1.08)
+					bloom = 0.16
+				5:
+					s_tint = Vector3(0.82, 1.04, 0.98)
+					h_tint = Vector3(1.06, 1.00, 0.86)
+					bloom = 0.18
+				6:
+					s_tint = Vector3(1.02, 0.94, 0.84)
+					h_tint = Vector3(1.00, 0.94, 1.10)
+					bloom = 0.17
+				7:
+					s_tint = Vector3(0.80, 0.94, 1.14)
+					h_tint = Vector3(0.94, 1.04, 1.10)
+					bloom = 0.18
+				8:
+					s_tint = Vector3(1.08, 0.84, 0.86)
+					h_tint = Vector3(1.12, 0.96, 0.84)
+					bloom = 0.22
+			smat.set_shader_parameter("shadow_tint", s_tint)
+			smat.set_shader_parameter("highlight_tint", h_tint)
+			smat.set_shader_parameter("bloom_strength", bloom)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)

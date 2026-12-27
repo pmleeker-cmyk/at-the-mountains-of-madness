@@ -23,6 +23,10 @@ const PALETTES := {
 	"sea": {"mist": Color(0.16, 0.58, 0.62), "shaft": Color(0.30, 0.86, 0.84), "mote": Color(0.46, 0.96, 0.90), "density": 1.1},
 	"rim": {"mist": Color(0.46, 0.32, 0.76), "shaft": Color(0.66, 0.48, 1.0), "mote": Color(0.80, 0.64, 1.0), "density": 0.85},
 	"arkham": {"mist": Color(0.36, 0.38, 0.48), "shaft": Color(0.56, 0.64, 0.84), "mote": Color(0.80, 0.78, 0.70), "density": 0.6},
+	"innsmouth": {"mist": Color(0.24, 0.42, 0.40), "shaft": Color(0.74, 0.68, 0.46), "mote": Color(0.62, 0.80, 0.76), "density": 0.95},
+	"dunwich": {"mist": Color(0.36, 0.34, 0.28), "shaft": Color(0.64, 0.54, 0.86), "mote": Color(0.86, 0.80, 0.64), "density": 0.80},
+	"commoriom": {"mist": Color(0.30, 0.46, 0.68), "shaft": Color(0.46, 0.76, 0.98), "mote": Color(0.82, 0.92, 1.0), "density": 0.95},
+	"stregoicavar": {"mist": Color(0.34, 0.20, 0.24), "shaft": Color(0.92, 0.50, 0.28), "mote": Color(0.98, 0.66, 0.40), "density": 0.85},
 }
 const SHAFT_SPACING := 9.5
 const SHADOW_FADE_HEIGHT := 2.6 # a jump this high fades the Professor's shadow to nothing
@@ -54,6 +58,14 @@ static func palette_for(chapter: int, indoor: bool) -> String:
 			return "rim"
 		4:
 			return "arkham"
+		5:
+			return "innsmouth"
+		6:
+			return "dunwich"
+		7:
+			return "commoriom"
+		8:
+			return "stregoicavar"
 	return ""
 
 
