@@ -269,6 +269,8 @@ const RUN_SAVE_FIELDS := {
 	"gear_tiers": {},
 	"dept_reputation": {},
 	"tomes_studied": {},
+	"equipped_companion": {},
+	"companion_save_used": {},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -1802,6 +1804,7 @@ func apply_campus_preps() -> void:
 	if bool(campus_preps.get("darkroom_flash", false)):
 		flashbulbs = mini(8, flashbulbs + 2)
 	apply_department_perks()
+	apply_companion_perks()
 	if bool(campus_preps.get("peaslee_glyph", false)) and gate_code.size() > 0 and known_glyphs.size() > 0 and String(known_glyphs[0]) == "":
 		known_glyphs[0] = String(gate_code[0])
 	if bool(campus_preps.get("pabodie_blueprints", false)):
@@ -3095,6 +3098,8 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 	eff_amount *= ScholarRPGScript.stealth_echo_mul(get_skill_rank("stealth"))
 	if get_dept_rank("folklore_dept") >= 2:
 		eff_amount *= 0.90
+	if equipped_companion == "wilmarth":
+		eff_amount *= 0.85
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
@@ -3124,7 +3129,8 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	hit_stop = maxf(hit_stop, HURT_HIT_STOP) # the frame holds for an instant so the blow reads
 	AudioEngine.play_sfx("impact_thwack", -6.0)
 	heat = maxf(0.0, heat - h_loss * dmg_mul)
-	sanity = maxf(0.0, sanity - s_loss * dmg_mul * ScholarRPGScript.composure_sanity_mul(comp_rank))
+	var arm_san_mul := 0.85 if equipped_companion == "armitage" else 1.0
+	sanity = maxf(0.0, sanity - s_loss * dmg_mul * ScholarRPGScript.composure_sanity_mul(comp_rank) * arm_san_mul)
 	AudioEngine.play_sfx("damage")
 	float_text_requested.emit(player_x, player_y + 2.2, msg, Color(0.95, 0.41, 0.33))
 	if HAZARD_TIPS.has(msg) and not hazard_tips_seen.has(HAZARD_TIPS[msg]):
@@ -3150,9 +3156,23 @@ func check_vitals() -> bool:
 	if ended or not started:
 		return false
 	if heat <= 0.0:
+		if equipped_companion == "pabodie" and not companion_save_used:
+			companion_save_used = true
+			heat = 25.0
+			AudioEngine.play_sfx("beacon")
+			toast_requested.emit(String(ScholarRPGScript.COMPANIONS["pabodie"]["rescue_toast"]), 4.0)
+			state_changed.emit()
+			return false
 		trigger_ending("cold", "FROZEN IN SILENCE", cold_ending_body())
 		return true
 	if sanity <= 0.0:
+		if equipped_companion == "armitage" and not companion_save_used:
+			companion_save_used = true
+			sanity = 25.0
+			AudioEngine.play_sfx("beacon")
+			toast_requested.emit(String(ScholarRPGScript.COMPANIONS["armitage"]["rescue_toast"]), 4.0)
+			state_changed.emit()
+			return false
 		trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
 		return true
 	return false
@@ -3274,6 +3294,29 @@ var dialogue_checks_done: Dictionary = {}
 var gear_tiers: Dictionary = ScholarRPGScript.default_gear_tiers()
 var dept_reputation: Dictionary = ScholarRPGScript.default_dept_reputation()
 var tomes_studied: Dictionary = {}
+var equipped_companion: String = "none"
+var companion_save_used: bool = false
+
+
+func set_equipped_companion(comp_id: String) -> bool:
+	if comp_id != "none" and not ScholarRPGScript.COMPANIONS.has(comp_id):
+		return false
+	equipped_companion = comp_id
+	if comp_id == "none":
+		toast_requested.emit("EXPEDITION COMPANION: SOLO FIELDWORK", 2.4)
+	else:
+		var c: Dictionary = ScholarRPGScript.COMPANIONS[comp_id]
+		toast_requested.emit("FIELD COMPANION ASSIGNED: %s (%s)" % [String(c["name"]), String(c["role"])], 3.0)
+	state_changed.emit()
+	return true
+
+
+func apply_companion_perks() -> void:
+	companion_save_used = false
+	if equipped_companion == "pabodie":
+		charges += 1
+	elif equipped_companion == "wilmarth":
+		upper_caches_marked = true
 
 
 func get_dept_reputation(dept_key: String) -> int:
@@ -3430,7 +3473,9 @@ func award_research_xp(amount: int, reason: String = "") -> int:
 		return 0
 	var eff := amount
 	if get_dept_rank("orne_library") >= 1 and (reason.find("Plate") != -1 or reason.find("Mural") != -1):
-		eff = int(roundf(float(amount) * 1.15))
+		eff = int(roundf(float(eff) * 1.15))
+	if equipped_companion == "wilmarth":
+		eff = int(roundf(float(eff) * 1.10))
 	research_xp += eff
 	research_xp_total += eff
 	if reason != "":

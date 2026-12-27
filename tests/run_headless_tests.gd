@@ -5546,11 +5546,36 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	main.modals.journal._refresh_journal_content()
 	_assert(main.modals.journal._scholar_vbox.get_child_count() >= 25, "ScholarRPG v5.1: Scholar Sheet UI renders Skills, Gear, Commissions, Departments & Tomes")
 
+	# 10. v5.2: Expedition Field Companions & 1x/run Emergency Rescue
+	GameState.set_equipped_companion("pabodie")
+	GameState.started = true
+	GameState.ended = false
+	GameState.companion_save_used = false
+	GameState.heat = 0.0
+	GameState.sanity = 80.0
+	var died_pab := GameState.check_vitals()
+	_assert((not died_pab) and GameState.companion_save_used and absf(GameState.heat - 25.0) < 0.01, "ScholarRPG v5.2: Prof. Pabodie Thermal Reserve rescues fatal hypothermia once (+25 Heat)")
+	GameState.set_equipped_companion("armitage")
+	GameState.companion_save_used = false
+	GameState.heat = 80.0
+	GameState.sanity = 0.0
+	var died_arm := GameState.check_vitals()
+	_assert((not died_arm) and GameState.companion_save_used and absf(GameState.sanity - 25.0) < 0.01, "ScholarRPG v5.2: Dr. Armitage Emergency Ward rescues fatal Sanity collapse once (+25 Sanity)")
+	GameState.set_equipped_companion("wilmarth")
+	GameState.upper_caches_marked = false
+	GameState.apply_companion_perks()
+	var wil_xp := GameState.award_research_xp(20, "Scout Discovery")
+	_assert(GameState.upper_caches_marked and wil_xp == 22, "ScholarRPG v5.2: Prof. Wilmarth marks upper caches & boosts Research XP by +10%% (got %d)" % wil_xp)
+	main.modals.journal._refresh_journal_content()
+	_assert(main.modals.journal._scholar_vbox.get_child_count() >= 30, "ScholarRPG v5.2: Scholar Sheet UI renders Companion Support selector cleanly")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.gear_tiers = rpg.default_gear_tiers()
 	GameState.dept_reputation = rpg.default_dept_reputation()
 	GameState.tomes_studied.clear()
+	GameState.equipped_companion = "none"
+	GameState.companion_save_used = false
 	GameState.commissions_completed.clear()
 	GameState.dialogue_checks_done.clear()
 	GameState.research_xp = 0
