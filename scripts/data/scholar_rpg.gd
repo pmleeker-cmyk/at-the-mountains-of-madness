@@ -460,4 +460,75 @@ const COMPANIONS: Dictionary = {
 }
 
 
+## v5.2: 24 Chapter-Specific Companion Shortwave / Field Callouts (3 companions x Ch. 1-8, <= 175 chars, 100% diegetic).
+const COMPANION_FIELD_LINES: Dictionary = {
+	"armitage": {
+		1: "Dyer, Lake's pentagonal star-mounds match the Pnakotic Manuscripts. Photograph every bas-relief with Pickman's Lens before the gale buries them.",
+		2: "Four miles beneath the Ross Shelf, and the air still carries brine. Keep your Carbide Headlamp trimmed; the Necronomicon warns of what sleeps in lightless tides.",
+		3: "Those cyclopean black peaks beyond the Violet Rim were never meant for mortal survey. Keep the Powder of Ibn-Ghazi ready if the air begins to shimmer.",
+		4: "The Arkham grid failed the moment the Orne vault seals cracked. Sweep the catacombs with your Carbide Headlamp and secure the restricted folios.",
+		5: "Gilman House reeks of kelp and older vows, William. Keep your Shortwave Radio low and document Marsh Wharf before the tide turns at Devil's Reef.",
+		6: "Sentinel Hill still bears the scorch of '28, Dyer. Dust the Whateley barn rafters with Powder of Ibn-Ghazi—some horrors refuse to cast a shadow.",
+		7: "Gaspard du Nord's translation of the Book of Eibon spoke of this Saturnian ice-arch under Mount Voormithadreth. Record the glyphs; touch nothing.",
+		8: "Friedrich von Junzt's Unausprechlichen Kulten names that octagonal Black Stone above Stregoicavar. Midnight is upon us—do not let the flames die.",
+	},
+	"pabodie": {
+		1: "Dyer, Lake's camp drills are sheared clean through. Test the ice-crust with your Ice Pick and keep a Crimson Flare handy in case the whiteout closes in.",
+		2: "Barometer is haywire down by this subterranean sea. Check your Kerosene Flask seals—wet fuel won't light if the basalt ceiling drops.",
+		3: "Basalt sheer as a milled plate along the Violet Rim. If the scree shifts, set a Blasting Charge to clear the pass and don't look back.",
+		4: "Backup dynamos under Miskatonic are dead, William. Run your Carbide Headlamp on lean burn and watch the flooded steam tunnels.",
+		5: "Rot's eaten every piling on Marsh Wharf. Keep your Ice Pick hooked on your belt and a Thermite Flare ready if the locals corner you in the alleys.",
+		6: "The timber in Whateley's barn is bone-dry, Dyer. Watch where you spill your Kerosene Flask down in Cold Spring Glen—one spark lights the whole hollow.",
+		7: "No drill I ever built could cut an ice-arch like Commoriom's. Tap the fissures with your Ice Pick; if it rings hollow, back off and prime a Blasting Charge.",
+		8: "Steep shale on that Hungarian footpath, William. Keep your footing toward the Black Stone and save a Thermite Flare for the ridge.",
+	},
+	"wilmarth": {
+		1: "The folklore of the southern wastes never prepared me for Lake's carvings. Catch those frieze angles with Pickman's Lens—Arkham won't believe us without plates.",
+		2: "Listen to the echo off that buried sea, Dyer. Every coastal myth from Greenland to Innsmouth hints at a sunless basin just like this.",
+		3: "The Violet Rim hums like a struck bell on the Shortwave Radio. I've heard that cadence in Vermont hill-tales, and it never bodes well.",
+		4: "Students swear they heard chanting under the Northwing before the blackout. Keep your Shortwave Radio tuned to my band—we'll map the catacombs together.",
+		5: "Innsmouth folk still whisper of Obed Marsh's bargain at Devil's Reef. Slip past the Gilman House lobby and get a clean plate with Pickman's Lens.",
+		6: "Whippoorwills are gathering along Cold Spring Glen, William. That's the old Dunwich sign—keep your Carbide Headlamp bright on the climb to Sentinel Hill.",
+		7: "Hyperborean legend calls Commoriom the white-spired doom of Eibon's age. Every archway under Voormithadreth is a warning carved in frost.",
+		8: "The Stregoicavar villagers won't climb this footpath after dusk. Von Junzt swore the Black Stone wakes at midnight—keep your flares within reach.",
+	},
+}
+
+
+## v5.2: 6 Official 1931 Miskatonic Department Rank-Up Commendation Letters (archived in Field Journal).
+const DEPT_COMMENDATION_LETTERS: Dictionary = {
+	"orne_library_1": {
+		"title": "ORNE LIBRARY · APPOINTMENT AS LIBRARY FELLOW",
+		"sender": "Dr. Henry Armitage",
+		"body": "My dear Dyer, the Trustees concur in naming you Library Fellow. Your field plates have illuminated our darkest folios; henceforth you hold cage-key privileges and extended Powder of Ibn-Ghazi requisitions.",
+	},
+	"orne_library_2": {
+		"title": "ORNE LIBRARY · KEEPER OF THE STACKS",
+		"sender": "Dr. Henry Armitage",
+		"body": "Professor Dyer, by unanimous vote you are installed as Keeper of the Stacks. The restricted vaults—including our chained Latin folios and Gaspard du Nord's transcripts—now open at your signature alone.",
+	},
+	"engineering_wing_1": {
+		"title": "ENGINEERING WING · FIELD MACHINIST CITATION",
+		"sender": "Prof. Frank H. Pabodie",
+		"body": "Fine work out there, William. The Engineering Wing hereby certifies you as Field Machinist. My shop has cleared you for high-yield Carbide Headlamp mantles and reinforced Ice Pick tempering.",
+	},
+	"engineering_wing_2": {
+		"title": "ENGINEERING WING · CHIEF ASSAYER COMMISSION",
+		"sender": "Prof. Frank H. Pabodie",
+		"body": "Dyer, your structural logs from the abyssal trenches are unmatched. You are named Chief Assayer, with full quartermaster priority on Thermite Flares, Blasting Charges, and distilled Kerosene Flasks.",
+	},
+	"folklore_dept_1": {
+		"title": "FOLKLORE DEPT · FIELD ARCHIVIST APPOINTMENT",
+		"sender": "Prof. Albert N. Wilmarth",
+		"body": "William, your oral histories and glass plates have vindicated our department. Welcome as Field Archivist—I have tuned our Shortwave Radio relays and stocked fresh Pickman's Lens plates for your pack.",
+	},
+	"folklore_dept_2": {
+		"title": "FOLKLORE DEPT · NORTHWING LAUREATE",
+		"sender": "Prof. Albert N. Wilmarth",
+		"body": "My dear colleague, Miskatonic proudly names you Northwing Laureate. Your chronicle bridges the Hyperborean and Stregoicavar cycles; every departmental archive and encrypted Shortwave band is now yours.",
+	},
+}
+
+
+
 

@@ -5569,6 +5569,31 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	main.modals.journal._refresh_journal_content()
 	_assert(main.modals.journal._scholar_vbox.get_child_count() >= 30, "ScholarRPG v5.2: Scholar Sheet UI renders Companion Support selector cleanly")
 
+	# 11. v5.2 Narrative Pack: 24 Companion Field Callouts & 6 Department Commendation Letters
+	var callout_ok := true
+	var callout_cnt := 0
+	for cid in ["armitage", "pabodie", "wilmarth"]:
+		var cmap: Dictionary = rpg.COMPANION_FIELD_LINES.get(cid, {})
+		for ch_i in range(1, 9):
+			var ln := String(cmap.get(ch_i, ""))
+			if ln.is_empty() or ln.length() > 175 or ln.find("Lovecraft") != -1 or ln.find("Clark Ashton Smith") != -1 or ln.find("Robert E. Howard") != -1:
+				callout_ok = false
+			else:
+				callout_cnt += 1
+	_assert(callout_ok and callout_cnt == 24, "ScholarRPG v5.2: All 24 Companion Field Callouts are <= 175 chars and 100%% diegetic (got %d)" % callout_cnt)
+	GameState.set_equipped_companion("armitage")
+	_assert(GameState.get_companion_field_callout(7).find("Gaspard du Nord") != -1, "ScholarRPG v5.2: get_companion_field_callout(7) returns Armitage's Commoriom shortwave remark")
+	_assert(rpg.DEPT_COMMENDATION_LETTERS.size() == 6, "ScholarRPG v5.2: Defines all 6 official 1931 Department Commendation Letters")
+	GameState.dept_reputation = rpg.default_dept_reputation()
+	GameState.journal_notes.clear()
+	GameState.add_dept_reputation("orne_library", 25)
+	var archived_letter := false
+	for jn in GameState.journal_notes:
+		if String(jn.get("id", "")) == "dept_letter_orne_library_1":
+			archived_letter = true
+			break
+	_assert(archived_letter, "ScholarRPG v5.2: Reaching Department Rank 1 archives the official Commendation Letter in Field Journal")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.gear_tiers = rpg.default_gear_tiers()

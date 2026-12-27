@@ -567,6 +567,9 @@ func step_simulation(delta: float) -> void:
 		if GameState.chapter_transition_timer <= 0.0:
 			modals.chapter_card.hide_chapter_card()
 			hud.refresh()
+			var comp_line := GameState.get_companion_field_callout(GameState.chapter)
+			if comp_line != "" and not GameState.ended:
+				GameState.field_thought.emit(comp_line, 4.6)
 			if GameState.chapter == 2 and not GameState.ended:
 				GameState.field_thought.emit("A warm subterranean ocean... four miles beneath the mountains.", 3.6)
 				GameState.toast_requested.emit("CHAPTER II: THE SUBTERRANEAN SEA — Ignite all 3 Elder Beacons [E]", 4.5)

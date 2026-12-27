@@ -3319,6 +3319,17 @@ func apply_companion_perks() -> void:
 		upper_caches_marked = true
 
 
+func get_companion_field_callout(ch: int = -1) -> String:
+	var target_ch := chapter if ch < 0 else ch
+	if equipped_companion == "none" or target_ch <= 0:
+		return ""
+	var lines: Dictionary = ScholarRPGScript.COMPANION_FIELD_LINES.get(equipped_companion, {})
+	if not lines.has(target_ch):
+		return ""
+	var cname := String(ScholarRPGScript.COMPANIONS.get(equipped_companion, {}).get("name", equipped_companion.to_upper()))
+	return "%s [SHORTWAVE]: \"%s\"" % [cname, String(lines[target_ch])]
+
+
 func get_dept_reputation(dept_key: String) -> int:
 	return maxi(0, int(dept_reputation.get(dept_key, 0)))
 
@@ -3338,6 +3349,10 @@ func add_dept_reputation(dept_key: String, amount: int) -> int:
 		var dinfo: Dictionary = ScholarRPGScript.DEPARTMENTS[dept_key]
 		var title := String(dinfo["rank1_title"] if new_rank == 1 else dinfo["rank2_title"])
 		toast_requested.emit("%s STANDING: %s UNLOCKED!" % [String(dinfo["name"]), title.to_upper()], 3.5)
+		var lkey := "%s_%d" % [dept_key, new_rank]
+		var letter: Dictionary = ScholarRPGScript.DEPT_COMMENDATION_LETTERS.get(lkey, {})
+		if not letter.is_empty():
+			add_journal_note("dept_letter_" + lkey, "log", String(letter["title"]), String(letter["sender"]), String(letter["body"]))
 	state_changed.emit()
 	return new_rep
 
