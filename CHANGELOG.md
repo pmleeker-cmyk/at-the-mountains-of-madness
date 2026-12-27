@@ -2,6 +2,24 @@
 
 All notable changes to **Notes from the Northwing** are documented in this file.
 
+## [5.2.0] — 2026-12-27 (Scholarly Action-RPG, Companions, Relics & Return Expedition NG+)
+
+### v5.1–v5.2 Scholarly RPG Systems
+- **Miskatonic Department Standing & Commendation Letters:** Earn Reputation across the **Orne Memorial Library**, **Engineering Wing**, and **Folklore Department** to unlock 6 tiered departmental perks (Rank 1 @ 25 rep, Rank 2 @ 60 rep) and automatically archive 6 official 1931 Miskatonic Commendation Letters in the Field Journal.
+- **Orne Library Study Tomes & Ch. V–VIII Field Skill Checks:** Study 5 restricted Orne Library tomes (advancing 1 Campus Period for `+20 XP` & `+12 Dept Rep`), plus live `[MECHANICS 2]`, `[OCCULTISM 3]`, `[FIELDCRAFT 2]`, and `[COMPOSURE 3]` field skill checks across Innsmouth, Dunwich, Commoriom, and Stregoicavar.
+- **Expedition Field Companions & Active Shortwave Directives:** Assign **Dr. Henry Armitage**, **Prof. Frank H. Pabodie**, or **Prof. Albert N. Wilmarth** for passive expedition bonuses, 1×/run emergency rescues (*Emergency Ward* +25 Sanity, *Thermal Reserve* +25 Heat), **24 chapter-specific shortwave callouts**, and **1×/chapter active Field Directives** (*Latin Counter-Chant*, *Thermal Overdrive*, *Folklore Bearing*) triggered directly from the Shortwave Radio (`R`).
+- **1931 Scholarly Backgrounds & Academic Ending Dossier:** Choose a starting specialization (*Field Geologist*, *Restricted-Stacks Archivist*, *Antiquarian Scout*) in the Scholar Sheet and receive an official Academic Citation column on *The Arkham Advertiser* ending screen.
+- **Playable Caseboard Red-String Deductions:** Link discovered plates, studied tomes, and Scholar Ranks inside the Caseboard to prove 5 cross-chapter **Scholarly Hypotheses** for bonus XP, Department Reputation, Insight, and Flares.
+- **1932 Return Expedition (New Game+):** Carry over Scholar Ranks, Gear Tiers, and Department Standing into a harder Second Term (`1.25×` cold/battery drain, `1.20×` predator echo sensitivity, `+25%` Dean's Commendation XP bonus).
+
+### 3D Campus & Field Character / Relic Assets
+- **Sculpted 1931 Faculty & Field NPCs:** Added sculpted Blender rigs for Dr. Armitage, Prof. Wilmarth, Prof. Pabodie, Old Zadok Allen (Marsh Wharf), and field variants of Armitage & Pabodie.
+- **Physical Relics, Study Tomes & Interactive Campus Stations:** Populated the Northwing Study Curio Vitrine with 8 physical `.glb` relics, the Orne Library with 5 physical `.glb` Study Tomes, and tiered Study gear stations wired directly to live RPG menus.
+
+### Verification
+- **1,124 / 1,124** headless unit tests passing (`tests/test_runner.tscn`), 0 script errors.
+- **61 / 61** automated full-campaign playthrough tests passing (`tests/playthrough_runner.tscn`), 0 script errors.
+
 ## [5.0.0] — 2026-12-26 (Scholarly RPG & Complete 9-Chapter Scenery)
 
 ### v5.0 "Call of Cthulhu" Scholarly RPG Expansion
