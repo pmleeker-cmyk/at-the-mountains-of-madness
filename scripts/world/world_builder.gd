@@ -9,6 +9,11 @@ const MODEL_PATHS := {
 	"gate": "res://assets/models/env_gate.glb",
 	"sea": "res://assets/models/env_sea.glb",
 	"alcove": "res://assets/models/prop_alcove.glb",
+	# Lake's Camp hero props (blender/build_camp_props.py)
+	"camp_sled": "res://assets/models/prop_camp_sled.glb",
+	"camp_specimen_tarp": "res://assets/models/prop_camp_specimen_tarp.glb",
+	"camp_workbench": "res://assets/models/prop_camp_workbench.glb",
+	"camp_cairn": "res://assets/models/prop_camp_cairn.glb",
 }
 
 var _loaded_scenes: Dictionary = {}
@@ -493,6 +498,15 @@ func _make_prism(bottom_r: float, top_r: float, height: float, sides: int, color
 	return mi
 
 
+## A Lake's Camp hero model, or null when its .glb is missing (the caller then builds the old boxes).
+func _camp_model(key: String) -> Node3D:
+	if not _loaded_scenes.has(key):
+		return null
+	var inst: Node3D = _loaded_scenes[key].instantiate()
+	inst.name = "Model"
+	return inst
+
+
 func _build_hotspot_prop(h: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var hy: float = float(h.get("y", 0.0))
@@ -572,10 +586,14 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			flare_top.name = "Glint"
 			root.add_child(flare_top)
 		"sled":
-			var sled := _make_box(Vector3(1.65, 0.20, 0.85), Color(0.22, 0.15, 0.10), 0.90)
-			sled.position = Vector3(0.0, 0.22, 0.0)
-			sled.rotation_degrees.z = -11.0
-			root.add_child(sled)
+			var sled_model := _camp_model("camp_sled")
+			if sled_model:
+				root.add_child(sled_model)
+			else:
+				var sled := _make_box(Vector3(1.65, 0.20, 0.85), Color(0.22, 0.15, 0.10), 0.90)
+				sled.position = Vector3(0.0, 0.22, 0.0)
+				sled.rotation_degrees.z = -11.0
+				root.add_child(sled)
 			var pick_handle := _make_prism(0.036, 0.032, 0.96, 5, Color(0.32, 0.21, 0.13), 0.82)
 			pick_handle.position = Vector3(0.2, 0.68, 0.1)
 			pick_handle.rotation_degrees.z = -24.0
@@ -587,10 +605,14 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			pick_head.name = "PickHead"
 			root.add_child(pick_head)
 		"specimen":
-			var tarp := _make_box(Vector3(1.75, 0.52, 0.92), Color(0.22, 0.25, 0.22), 0.94)
-			tarp.position = Vector3(0.0, 0.26, 0.0)
-			tarp.rotation_degrees.z = 3.0
-			root.add_child(tarp)
+			var tarp_model := _camp_model("camp_specimen_tarp")
+			if tarp_model:
+				root.add_child(tarp_model)
+			else:
+				var tarp := _make_box(Vector3(1.75, 0.52, 0.92), Color(0.22, 0.25, 0.22), 0.94)
+				tarp.position = Vector3(0.0, 0.26, 0.0)
+				tarp.rotation_degrees.z = 3.0
+				root.add_child(tarp)
 			var glow := OmniLight3D.new()
 			glow.light_color = Color(0.48, 0.84, 0.88)
 			glow.light_energy = 0.85
@@ -735,18 +757,22 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			root.add_child(ll)
 		"workbench":
 			# 1931 Miskatonic Field Tinkering Workbench: timber-and-iron chest, brass anvil vice, & cobalt kerosene blowtorch
-			var bench := _make_box(Vector3(1.18, 0.64, 0.72), Color(0.20, 0.14, 0.09), 0.86)
-			bench.position = Vector3(0.0, 0.32, -0.10)
-			root.add_child(bench)
-			var iron_top := _make_box(Vector3(1.24, 0.07, 0.76), Color(0.11, 0.12, 0.14), 0.46, 0.82, Color.BLACK, 0.0, false)
-			iron_top.position = Vector3(0.0, 0.67, -0.10)
-			root.add_child(iron_top)
-			var anvil := _make_prism(0.16, 0.11, 0.26, 5, Color(0.16, 0.18, 0.20), 0.35, 0.88)
-			anvil.position = Vector3(-0.34, 0.82, -0.05)
-			root.add_child(anvil)
-			var burner := _make_prism(0.10, 0.08, 0.24, 6, Color(0.76, 0.56, 0.22), 0.32, 0.88)
-			burner.position = Vector3(0.28, 0.81, -0.06)
-			root.add_child(burner)
+			var bench_model := _camp_model("camp_workbench")
+			if bench_model:
+				root.add_child(bench_model)
+			else:
+				var bench := _make_box(Vector3(1.18, 0.64, 0.72), Color(0.20, 0.14, 0.09), 0.86)
+				bench.position = Vector3(0.0, 0.32, -0.10)
+				root.add_child(bench)
+				var iron_top := _make_box(Vector3(1.24, 0.07, 0.76), Color(0.11, 0.12, 0.14), 0.46, 0.82, Color.BLACK, 0.0, false)
+				iron_top.position = Vector3(0.0, 0.67, -0.10)
+				root.add_child(iron_top)
+				var anvil := _make_prism(0.16, 0.11, 0.26, 5, Color(0.16, 0.18, 0.20), 0.35, 0.88)
+				anvil.position = Vector3(-0.34, 0.82, -0.05)
+				root.add_child(anvil)
+				var burner := _make_prism(0.10, 0.08, 0.24, 6, Color(0.76, 0.56, 0.22), 0.32, 0.88)
+				burner.position = Vector3(0.28, 0.81, -0.06)
+				root.add_child(burner)
 			var flame := _make_prism(0.06, 0.015, 0.18, 6, Color(0.45, 0.90, 1.0), 0.18, 0.0, Color(0.38, 0.88, 1.0), 3.6)
 			flame.position = Vector3(0.28, 1.01, -0.06)
 			root.add_child(flame)
@@ -1319,18 +1345,22 @@ func _build_windbreak(wx: float) -> Node3D:
 	var root := Node3D.new()
 	# Set well back: it is shelter to stand in front of, not something in the way.
 	root.position = Vector3(wx, 0.0, -1.75)
-	var slab1 := _make_prism(0.72, 0.54, 1.65, 5, Color(0.08, 0.10, 0.12), 0.88, 0.05, Color.BLACK, 0.0, _stone_normal_tex)
-	slab1.position = Vector3(0.0, 0.82, 0.0)
-	slab1.rotation_degrees = Vector3(0.0, 18.0, 7.0)
-	root.add_child(slab1)
-	var slab2 := _make_prism(0.48, 0.32, 1.15, 5, Color(0.11, 0.14, 0.17), 0.86, 0.04, Color.BLACK, 0.0, _ice_normal_tex)
-	slab2.position = Vector3(-0.42, 0.58, 0.18)
-	slab2.rotation_degrees = Vector3(5.0, -24.0, -12.0)
-	root.add_child(slab2)
-	var pole := _make_prism(0.025, 0.02, 2.35, 5, Color(0.28, 0.20, 0.12), 0.85)
-	pole.position = Vector3(0.22, 1.18, 0.12)
-	pole.rotation_degrees.z = -6.0
-	root.add_child(pole)
+	var cairn_model := _camp_model("camp_cairn")
+	if cairn_model:
+		root.add_child(cairn_model)
+	else:
+		var slab1 := _make_prism(0.72, 0.54, 1.65, 5, Color(0.08, 0.10, 0.12), 0.88, 0.05, Color.BLACK, 0.0, _stone_normal_tex)
+		slab1.position = Vector3(0.0, 0.82, 0.0)
+		slab1.rotation_degrees = Vector3(0.0, 18.0, 7.0)
+		root.add_child(slab1)
+		var slab2 := _make_prism(0.48, 0.32, 1.15, 5, Color(0.11, 0.14, 0.17), 0.86, 0.04, Color.BLACK, 0.0, _ice_normal_tex)
+		slab2.position = Vector3(-0.42, 0.58, 0.18)
+		slab2.rotation_degrees = Vector3(5.0, -24.0, -12.0)
+		root.add_child(slab2)
+		var pole := _make_prism(0.025, 0.02, 2.35, 5, Color(0.28, 0.20, 0.12), 0.85)
+		pole.position = Vector3(0.22, 1.18, 0.12)
+		pole.rotation_degrees.z = -6.0
+		root.add_child(pole)
 	# Pale survey pennant: red is kept for danger
 	var flag := _make_box(Vector3(0.48, 0.22, 0.03), Color(0.74, 0.90, 0.92), 0.90, 0.0, Color(0.61, 0.90, 0.93), 0.45, false)
 	flag.position = Vector3(0.46, 2.15, 0.12)

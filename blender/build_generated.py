@@ -122,6 +122,11 @@ GENERATED = {
     "creature_voormis.glb": ("build_ch5_8_creatures_and_wilmarth", "build_voormis"),
     "creature_black_stone_entity.glb": ("build_ch5_8_creatures_and_wilmarth", "build_black_stone_entity"),
     "char_wilmarth_field.glb": ("build_ch5_8_creatures_and_wilmarth", "build_wilmarth_field"),
+    # Chapter I: Lake's Camp hero props (these replace code-built boxes in world_builder.gd)
+    "prop_camp_sled.glb": ("build_camp_props", "build_sled"),
+    "prop_camp_specimen_tarp.glb": ("build_camp_props", "build_specimen_tarp"),
+    "prop_camp_workbench.glb": ("build_camp_props", "build_workbench"),
+    "prop_camp_cairn.glb": ("build_camp_props", "build_cairn"),
 }
 
 

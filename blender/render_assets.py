@@ -753,7 +753,73 @@ def build_explorer_sprites():
         bpy.ops.render.render(write_still=True)
 
 
+# ---------------------------------------------------------------------------
+# PROP REVIEW RENDERS (v5.4): the real exported .glb beside the code-built boxes it replaced
+# ---------------------------------------------------------------------------
+MODELS_DIR = os.path.join(os.path.dirname(ROOT), "assets", "models")
+
+# What world_builder.gd used to assemble for each prop: (size x,y,z in game space, centre, z-rotation deg, sRGB colour, metallic)
+OLD_BOXES = {
+    "prop_camp_sled": [((1.65, 0.20, 0.85), (0.0, 0.22, 0.0), -11.0, (0.22, 0.15, 0.10), 0.0)],
+    "prop_camp_specimen_tarp": [((1.75, 0.52, 0.92), (0.0, 0.26, 0.0), 3.0, (0.22, 0.25, 0.22), 0.0)],
+    "prop_camp_workbench": [((1.18, 0.64, 0.72), (0.0, 0.32, -0.10), 0.0, (0.20, 0.14, 0.09), 0.0),
+                            ((1.24, 0.07, 0.76), (0.0, 0.67, -0.10), 0.0, (0.11, 0.12, 0.14), 0.82),
+                            ((0.28, 0.26, 0.28), (-0.34, 0.82, -0.05), 0.0, (0.16, 0.18, 0.20), 0.88),
+                            ((0.18, 0.24, 0.18), (0.28, 0.81, -0.06), 0.0, (0.76, 0.56, 0.22), 0.88)],
+    "prop_camp_cairn": [((1.20, 1.65, 1.10), (0.0, 0.82, 0.0), 7.0, (0.08, 0.10, 0.12), 0.05),
+                        ((0.78, 1.15, 0.70), (-0.42, 0.58, 0.18), -12.0, (0.11, 0.14, 0.17), 0.04),
+                        ((0.05, 2.35, 0.05), (0.22, 1.18, 0.12), -6.0, (0.28, 0.20, 0.12), 0.0)],
+}
+
+
+def _review_stage(height):
+    """Snow floor, cold key from the upper left, warm lamp fill from the lower right: the game's two-light chiaroscuro."""
+    sc = reset_scene(w=960, h=720, samples=48)
+    sc.view_settings.exposure = 0.6
+    bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0, 0, 0))
+    bpy.context.active_object.data.materials.append(make_pbr("ReviewSnow", (0.55, 0.62, 0.70), roughness=0.9, bump_str=0.0))
+    span = max(1.4, height)
+    add_persp_cam(loc=(span * 1.05, -span * 2.9, span * 0.95), target=(0, 0, height * 0.42), lens=58.0)
+    add_light("Key", "AREA", (-3.0, -2.5, 4.2), target=(0, 0, 0.4), energy=520, color=(0.62, 0.80, 1.0), size=2.2)
+    add_light("Lamp", "POINT", (1.9, -1.9, 0.75), energy=95, color=(1.0, 0.66, 0.30), size=0.12)
+    add_light("Rim", "AREA", (1.5, 3.2, 2.4), target=(0, 0, 0.5), energy=240, color=(0.50, 0.72, 1.0), size=1.5)
+    return sc
+
+
+def render_prop_reviews(names, out_dir=None):
+    """For each prop name (file stem in assets/models): <name>_before.png (old boxes) and <name>_after.png (the .glb)."""
+    out_dir = out_dir or OUT_RENDERS
+    os.makedirs(out_dir, exist_ok=True)
+    for name in names:
+        boxes = OLD_BOXES.get(name, [])
+        height = max([c[1] + s[1] * 0.5 for (s, c, _r, _col, _m) in boxes] or [1.6])
+        for stage in ("before", "after"):
+            if stage == "before" and not boxes:
+                continue
+            sc = _review_stage(height)
+            if stage == "before":
+                for i, (size, centre, rz, col, metal) in enumerate(boxes):
+                    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(centre[0], -centre[2], centre[1]))
+                    ob = bpy.context.active_object
+                    ob.scale = (size[0], size[2], size[1])
+                    ob.rotation_euler = (0.0, -math.radians(rz), 0.0)
+                    lin = tuple(c ** 2.2 for c in col)
+                    ob.data.materials.append(make_pbr("Old%d" % i, lin, roughness=0.88 if metal < 0.5 else 0.4, metallic=metal, bump_str=0.0))
+            else:
+                bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS_DIR, name + ".glb"))
+            sc.render.filepath = os.path.join(out_dir, "%s_%s.png" % (name, stage))
+            bpy.ops.render.render(write_still=True)
+            print("[RENDER] %s" % sc.render.filepath)
+
+
 if __name__ == "__main__":
+    import sys
+    _argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if _argv and _argv[0] == "props":
+        # blender -b --python blender/render_assets.py -- props <out_dir> prop_camp_sled ...
+        # Renders review stills only; the legacy scene builders below (which rewrite blender/scenes/*.blend) do not run.
+        render_prop_reviews(_argv[2:], _argv[1])
+        sys.exit(0)
     build_camp_scene()
     build_ruins_scene()
     build_gate_scene()
