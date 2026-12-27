@@ -271,6 +271,8 @@ const RUN_SAVE_FIELDS := {
 	"tomes_studied": {},
 	"equipped_companion": {},
 	"companion_save_used": {},
+	"companion_directive_used_chapters": {},
+	"armitage_ward_timer": {"min": 0.0},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -3129,7 +3131,7 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	hit_stop = maxf(hit_stop, HURT_HIT_STOP) # the frame holds for an instant so the blow reads
 	AudioEngine.play_sfx("impact_thwack", -6.0)
 	heat = maxf(0.0, heat - h_loss * dmg_mul)
-	var arm_san_mul := 0.85 if equipped_companion == "armitage" else 1.0
+	var arm_san_mul := 0.0 if armitage_ward_timer > 0.0 else (0.85 if equipped_companion == "armitage" else 1.0)
 	sanity = maxf(0.0, sanity - s_loss * dmg_mul * ScholarRPGScript.composure_sanity_mul(comp_rank) * arm_san_mul)
 	AudioEngine.play_sfx("damage")
 	float_text_requested.emit(player_x, player_y + 2.2, msg, Color(0.95, 0.41, 0.33))
@@ -3296,6 +3298,8 @@ var dept_reputation: Dictionary = ScholarRPGScript.default_dept_reputation()
 var tomes_studied: Dictionary = {}
 var equipped_companion: String = "none"
 var companion_save_used: bool = false
+var companion_directive_used_chapters: Dictionary = {}
+var armitage_ward_timer: float = 0.0
 
 
 func set_equipped_companion(comp_id: String) -> bool:
@@ -3313,10 +3317,44 @@ func set_equipped_companion(comp_id: String) -> bool:
 
 func apply_companion_perks() -> void:
 	companion_save_used = false
+	companion_directive_used_chapters.clear()
+	armitage_ward_timer = 0.0
 	if equipped_companion == "pabodie":
 		charges += 1
 	elif equipped_companion == "wilmarth":
 		upper_caches_marked = true
+
+
+func can_trigger_companion_directive() -> bool:
+	if equipped_companion == "none" or not ScholarRPGScript.COMPANIONS.has(equipped_companion):
+		return false
+	if chapter <= 0:
+		return false
+	return not companion_directive_used_chapters.has(str(chapter))
+
+
+func trigger_companion_directive() -> Dictionary:
+	if not can_trigger_companion_directive():
+		return {"ok": false, "reason": "unavailable"}
+	companion_directive_used_chapters[str(chapter)] = true
+	var c: Dictionary = ScholarRPGScript.COMPANIONS[equipped_companion]
+	var toast := String(c.get("directive_toast", "COMPANION DIRECTIVE EXECUTED"))
+	match equipped_companion:
+		"armitage":
+			armitage_ward_timer = 25.0
+			sanity = minf(100.0, sanity + 8.0)
+			AudioEngine.play_sfx("beacon")
+		"pabodie":
+			heat = minf(100.0, heat + 18.0)
+			battery = minf(100.0, battery + 20.0)
+			AudioEngine.play_sfx("flask")
+		"wilmarth":
+			upper_caches_marked = true
+			sonar_ping_timer = maxf(sonar_ping_timer, 10.0)
+			AudioEngine.play_sfx("sonar")
+	toast_requested.emit(toast, 3.8)
+	state_changed.emit()
+	return {"ok": true, "toast": toast, "line": get_companion_field_callout(chapter)}
 
 
 func get_companion_field_callout(ch: int = -1) -> String:

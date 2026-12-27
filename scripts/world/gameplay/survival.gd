@@ -67,6 +67,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 	if GameState.check_vitals():
 		return
 
+	if GameState.armitage_ward_timer > 0.0:
+		GameState.armitage_ward_timer = maxf(0.0, GameState.armitage_ward_timer - dt)
 	if GameState.lamp_on and GameState.battery > 0.0:
 		var fc_bat_mul := GameState.ScholarRPGScript.fieldcraft_drain_mul(GameState.get_skill_rank("fieldcraft"))
 		var lens_mul := 1.0 - float(GameState.get_gear_tier("condenser_lens") - 1) * 0.10
