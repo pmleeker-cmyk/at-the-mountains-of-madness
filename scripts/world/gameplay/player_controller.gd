@@ -38,6 +38,7 @@ func _init(main_game: MainGame) -> void:
 func reset() -> void:
 	# Called whenever a run is built, resumed or restarted.
 	_step_timer = 0.0
+	_reach_tip_shown = false
 
 
 func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
@@ -212,15 +213,18 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 					var ceil_y := maxf(0.0, _platform_bottom(hit_plat) - PLAYER_HEAD_HEIGHT)
 					GameState.player_y = ceil_y
 					GameState.player_vy = 0.0
-					if not _reach_tip_shown:
-						_reach_tip_shown = true
-						GameState.toast_requested.emit("TOO HIGH TO JUMP ONTO — climb the low step first, or find the ice-pick to hook the deck.", 6.0)
+					var bonk_surface := "ice" if String(hit_plat.get("kind", "")) == "ice_shelf" else "catwalk"
+					AudioEngine.play_surface_footstep(bonk_surface, false)
+					_spawn_move_debris(GameState.player_x, _platform_bottom(hit_plat), puff_col, 3)
+					_show_overhead_reach_tip(hit_plat)
 
 			# One-way elevated platform top-surface landing
 			if GameState.player_vy <= 0.0:
 				var best_plat := {}
 				var best_py := -999.0
 				for plat in GameState.platforms:
+					if not is_platform_solid(plat):
+						continue
 					var py: float = float(plat["y"])
 					if GameState.drop_through_timer > 0.0 and absf(py - GameState.drop_through_from_y) < 0.22:
 						continue
@@ -249,10 +253,11 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			if not GameState.player_grounded and GameState.has_pickaxe and GameState.drop_through_timer <= 0.0:
 				try_ledge_mantle(move_dir)
 			elif not GameState.player_grounded and not GameState.has_pickaxe and not _reach_tip_shown \
-					and prev_y < GameState.player_y and _deck_overhead():
-				# Without the pick a deck overhead is out of reach: say so once.
-				_reach_tip_shown = true
-				GameState.toast_requested.emit("TOO HIGH TO JUMP ONTO — climb the low step first, or find the ice-pick to hook the deck.", 6.0)
+					and prev_y < GameState.player_y:
+				var overhead := _find_deck_overhead()
+				if not overhead.is_empty():
+					# Without the pick a deck overhead is out of reach: say so once.
+					_show_overhead_reach_tip(overhead)
 
 			# Main ground floor touchdown
 			if not GameState.player_grounded and GameState.mantle_timer <= 0.0 and GameState.player_y <= 0.0:
@@ -437,15 +442,47 @@ func _find_overhead_ceiling(wx: float, prev_y: float, new_y: float) -> Dictionar
 	return best_plat
 
 
-func _deck_overhead() -> bool:
-	# True when Dyer is under a walkway that a plain jump from here cannot reach.
+func _find_deck_overhead() -> Dictionary:
+	# Returns a solid overhead walkway that a plain jump from here cannot reach.
 	for plat in GameState.platforms:
+		if not is_platform_solid(plat):
+			continue
 		var py: float = float(plat["y"])
 		if GameState.player_x > float(plat["x0"]) and GameState.player_x < float(plat["x1"]) \
 				and GameState.player_y > py - 1.3 and GameState.player_y < py - 0.3 \
 				and GameState.player_y + GameState.player_vy * GameState.player_vy / 49.0 < py:
+			return plat
+	return {}
+
+
+func _deck_overhead() -> bool:
+	return not _find_deck_overhead().is_empty()
+
+
+func _has_adjacent_step(overhead: Dictionary) -> bool:
+	var ox0: float = float(overhead.get("x0", 0.0))
+	var ox1: float = float(overhead.get("x1", 0.0))
+	var oy: float = float(overhead.get("y", 0.0))
+	for plat in GameState.platforms:
+		if not is_platform_solid(plat):
+			continue
+		var py: float = float(plat["y"])
+		if py <= 0.1 or py >= oy - 0.4 or py >= 1.8:
+			continue
+		if float(plat["x1"]) >= ox0 - 1.5 and float(plat["x0"]) <= ox1 + 1.5:
 			return true
 	return false
+
+
+func _show_overhead_reach_tip(overhead: Dictionary) -> void:
+	if _reach_tip_shown:
+		return
+	_reach_tip_shown = true
+	if _has_adjacent_step(overhead):
+		GameState.toast_requested.emit("TOO HIGH TO JUMP ONTO — climb the low step first, or find the ice-pick to hook the deck.", 6.0)
+	else:
+		var pick_hint := "find the Ice Pick at the wrecked sled to hook this ledge." if GameState.chapter == 1 else "use the Ice Pick to hook this ledge."
+		GameState.toast_requested.emit("TOO HIGH TO JUMP ONTO — %s" % pick_hint, 6.0)
 
 
 func _is_inside_low_tunnel(wx: float, wy: float) -> bool:
@@ -495,6 +532,8 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 	var reach_x := 1.24 if GameState.pick_tempered else 0.92
 	var reach_y := 1.30 if GameState.pick_tempered else 1.05
 	for plat in GameState.platforms:
+		if not is_platform_solid(plat):
+			continue
 		var py: float = float(plat["y"])
 		if GameState.player_y < py - reach_y or GameState.player_y > py + 0.18:
 			continue

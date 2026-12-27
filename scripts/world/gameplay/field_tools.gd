@@ -407,7 +407,7 @@ func craft_workbench_item(recipe: String) -> bool:
 				return false
 			GameState.flares -= 1
 			GameState.flasks -= 1
-			GameState.thermite_flares += 1
+			GameState.thermite_flares = mini(4, GameState.thermite_flares + 1)
 			GameState.crafts_completed += 1
 			AudioEngine.play_sfx("workbench_craft")
 			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+1 THERMITE FLARE [F]", Color(0.68, 0.95, 1.0))
