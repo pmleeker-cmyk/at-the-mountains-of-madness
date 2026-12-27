@@ -45,6 +45,10 @@ var lunge_lane: MeshInstance3D
 var palette_key: String = ""
 var _time: float = 0.0
 var _mist_color: Color = Color.WHITE
+var storm_flash_level: float = 0.0
+var _storm_flash_age: float = -1.0
+var _storm_next_flash: float = 8.5
+var _storm_rng := RandomNumberGenerator.new()
 
 
 ## Which palette a place uses.
@@ -283,6 +287,21 @@ func advance(delta: float, indoor: bool, cam_x: float, seen: Array) -> void:
 	_mist_color = _mist_color.lerp(pal["mist"], clampf(delta * 1.6, 0.0, 1.0))
 	var density: float = float(pal["density"]) * (1.0 + GameState.gust_intensity * 0.5)
 
+	# Distant storm lightning in Arkham Blackout (Ch. IV) and Dunwich (Ch. VI)
+	if GameState.chapter in [4, 6]:
+		if _storm_flash_age >= 0.0:
+			_storm_flash_age += delta
+			if _storm_flash_age >= CampusAmbience.LIGHTNING_SEC:
+				_storm_flash_age = -1.0
+		elif _time >= _storm_next_flash:
+			_storm_flash_age = 0.0
+			_storm_next_flash = _time + _storm_rng.randf_range(10.0, 22.0)
+		storm_flash_level = CampusAmbience.lightning_shape(_storm_flash_age)
+	else:
+		storm_flash_level = 0.0
+		_storm_flash_age = -1.0
+	var flash_col := _mist_color.lerp(Color(0.84, 0.90, 1.0), storm_flash_level * 0.45)
+
 	for layer in mist_layers:
 		var spec: Dictionary = layer["spec"]
 		var node := layer["node"] as MeshInstance3D
@@ -292,12 +311,12 @@ func advance(delta: float, indoor: bool, cam_x: float, seen: Array) -> void:
 		# the cloud pattern is pinned to the world (less its parallax share) and drifts with the wind
 		var world_shift := cam_x * (1.0 - float(spec["parallax"])) + _time * float(spec["drift"]) * (1.0 + GameState.gust_intensity * 3.0)
 		mat.uv1_offset = Vector3(fposmod(world_shift / size.x * 2.0, 1.0), 0.0, 0.0)
-		mat.albedo_color = Color(_mist_color.r, _mist_color.g, _mist_color.b, float(spec["alpha"]) * density)
+		mat.albedo_color = Color(flash_col.r, flash_col.g, flash_col.b, minf(0.95, float(spec["alpha"]) * density * (1.0 + storm_flash_level * 0.65)))
 
 	for sh in shafts:
 		var smat := sh["mat"] as StandardMaterial3D
 		var pulse := 0.75 + 0.25 * sin(_time * 0.6 + float(sh["seed"]))
-		smat.albedo_color.a = float(sh["base"]) * pulse
+		smat.albedo_color.a = minf(0.95, float(sh["base"]) * pulse * (1.0 + storm_flash_level * 0.85))
 
 	var outdoors := key in ["glacier", "rim"]
 	near_flakes.emitting = outdoors

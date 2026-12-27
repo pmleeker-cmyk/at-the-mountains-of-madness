@@ -751,4 +751,9 @@ func step_simulation(delta: float) -> void:
 	survival._update_survival_and_ambience(dt, cur_zone, in_ruins, is_sea)
 
 	actors.sync_visuals(dt, moving)
+	if GameState.chapter >= 1 and GameState.lamp_on and GameState.battery > 0.0 and GameState.battery < 20.0 and actors.dyer_lamp != null and is_instance_valid(actors.dyer_lamp):
+		var t_s := Time.get_ticks_msec() * 0.001
+		var low_fac := clampf(1.0 - GameState.battery / 20.0, 0.0, 1.0)
+		var sputter := 1.0 - low_fac * (0.16 + 0.16 * maxf(0.0, sin(t_s * 27.0) * sin(t_s * 11.3)))
+		actors.dyer_lamp.light_energy *= clampf(sputter, 0.62, 1.0)
 	hud.update_dynamic(dt, actors.camera)
