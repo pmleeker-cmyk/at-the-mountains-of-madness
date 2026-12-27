@@ -3483,7 +3483,7 @@ func _run_phase9_hud_and_curios_tests(main: MainGame) -> void:
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
 	main._process(0.05)
-	_assert(GameState.chapter == 5 and main.world_builder.expedition_air == null, "Innsmouth (Chapter V) builds without the Antarctic expedition air")
+	_assert(GameState.chapter == 5 and main.world_builder.expedition_air != null and main.world_builder.expedition_air.palette_key == "innsmouth", "Innsmouth (Chapter V) builds with its bespoke coastal-fog expedition atmosphere")
 	main.hud.refresh()
 	_assert(main.hud._pack_label.text.contains("SPRING TIDE:"), "Chapter V HUD renders live Spring Tide waterline indicator")
 	GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Test")
@@ -4467,7 +4467,7 @@ func _run_expedition_atmosphere_tests(main: MainGame) -> void:
 	var rim_air: ExpeditionAtmosphere = wb.expedition_air
 	_assert(rim_air != null and rim_air != sea_air and rim_air.palette_key == "rim" and rim_air.near_flakes.emitting, "Chapter III rebuilds the air: violet mist and snow on the open rim")
 	_assert(ExpeditionAtmosphere.palette_for(0, false) == "" and ExpeditionAtmosphere.palette_for(4, true) == "arkham", "Chapter 0 has no expedition palette; Chapter IV uses the Arkham one")
-	_assert(ExpeditionAtmosphere.palette_for(5, false) == "" and ExpeditionAtmosphere.palette_for(6, false) == "" and ExpeditionAtmosphere.palette_for(7, false) == "" and ExpeditionAtmosphere.palette_for(8, false) == "", "The later expeditions (Chapters V to VIII) have no expedition palette")
+	_assert(ExpeditionAtmosphere.palette_for(5, false) == "innsmouth" and ExpeditionAtmosphere.palette_for(6, false) == "dunwich" and ExpeditionAtmosphere.palette_for(7, false) == "commoriom" and ExpeditionAtmosphere.palette_for(8, false) == "stregoicavar", "Chapters V to VIII now build bespoke ExpeditionAtmosphere mist, light shafts, and motes")
 
 	# 8. Going home clears it again
 	main.start_miskatonic_campus(true)
@@ -4506,7 +4506,7 @@ func _check_town_chapter(main: MainGame, chapter: int, expected: Dictionary) -> 
 			continue
 		if c.has_meta("town_zone"):
 			bays[String(c.get_meta("town_zone"))] = c
-		elif not (c is MeshInstance3D or c is Light3D):
+		elif not (c is MeshInstance3D or c is Light3D or c is ExpeditionAtmosphere):
 			strangers.append(String(c.name))
 	_assert(bays.size() == GameState.zones.size() and strangers.is_empty(), "Chapter %d: every zone has its own town scenery and no glacier or ruin scene is left (%d bays, strangers %s)" % [chapter, bays.size(), str(strangers)])
 	for z in GameState.zones:
@@ -4615,7 +4615,7 @@ func _check_weird_chapter(main: MainGame, chapter: int, expected: Dictionary) ->
 			continue
 		if c.has_meta("weird_zone"):
 			bays[String(c.get_meta("weird_zone"))] = c
-		elif not (c is MeshInstance3D or c is Light3D):
+		elif not (c is MeshInstance3D or c is Light3D or c is ExpeditionAtmosphere):
 			strangers.append(String(c.name))
 	_assert(GameState.chapter == chapter and bays.size() == GameState.zones.size() and bays.size() == expected.size() and strangers.is_empty(), "Chapter %d: every zone has its own scenery and no glacier or ruin scene is left (%d bays, strangers %s)" % [chapter, bays.size(), str(strangers)])
 	for z in GameState.zones:

@@ -8,6 +8,9 @@ uniform float dither_strength : hint_range(0.0, 0.15) = 0.020;
 uniform float grain_strength : hint_range(0.0, 0.15) = 0.022;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.34;
 uniform float sanity_strain : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 shadow_tint = vec3(0.86, 0.95, 1.08);
+uniform vec3 highlight_tint = vec3(1.0, 1.0, 1.0);
+uniform float bloom_strength : hint_range(0.0, 0.6) = 0.14;
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -64,6 +67,18 @@ void fragment() {
 	vec3 blur = (c_t + c_b + c_l + c_r) * 0.25;
 	col = clamp(col + (col - blur) * 0.18, 0.0, 1.0);
 
+	// Ultra-lightwide highlight bloom for lamps, magnesium flares, watch-fires & glowing runes
+	if (bloom_strength > 0.001) {
+		vec2 b_off = px * 4.0;
+		vec3 b1 = texture(screen_tex, uv + vec2( b_off.x,  b_off.y)).rgb;
+		vec3 b2 = texture(screen_tex, uv + vec2(-b_off.x,  b_off.y)).rgb;
+		vec3 b3 = texture(screen_tex, uv + vec2( b_off.x, -b_off.y)).rgb;
+		vec3 b4 = texture(screen_tex, uv + vec2(-b_off.x, -b_off.y)).rgb;
+		vec3 avg_b = (b1 + b2 + b3 + b4 + col) * 0.2;
+		float hi = smoothstep(0.62, 0.98, luma(avg_b));
+		col += avg_b * hi * bloom_strength;
+	}
+
 	// 1931 silver-gelatin bleach-bypass chiaroscuro grade (preserves warm amber, crimson, & cyan)
 	float lum = luma(col);
 	vec3 bleach = mix(vec3(lum), col, 0.84);
@@ -74,9 +89,11 @@ void fragment() {
 	);
 	col = mix(col, overlay_col, contrast_boost);
 
-	// Cool glacial shadow tint while keeping lantern/flare highlights punchy
+	// Per-chapter shadow & highlight chiaroscuro grading
 	float shadow_mask = 1.0 - smoothstep(0.06, 0.50, lum);
-	col = mix(col, col * vec3(0.86, 0.95, 1.08), shadow_mask * 0.36);
+	col = mix(col, col * shadow_tint, shadow_mask * 0.38);
+	float hi_mask = smoothstep(0.55, 0.95, lum);
+	col = mix(col, col * highlight_tint, hi_mask * 0.26);
 
 	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
 	vec3 ink_color = vec3(0.008, 0.012, 0.018);
