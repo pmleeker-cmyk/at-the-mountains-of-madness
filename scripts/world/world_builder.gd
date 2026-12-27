@@ -1442,6 +1442,11 @@ func advance_expedition_air(delta: float, indoor: bool, actors: Actors3D, mythos
 		var c: Dictionary = mythos.creatures[i]
 		var w: float = {"migo": 1.5, "polyp": 1.3, "nightgaunt": 2.2, "jenkin": 0.7}[String(c["kind"])]
 		seen.append(["mythos%d" % i, float(c["x"]), float(c["y"]), -0.25, w])
+	# the chapter creature of Chapters V-VIII throws its shadow too, while it can be seen
+	if not mythos.stalker.is_empty() and float(mythos.stalker["vis"]) > 0.5:
+		var sk := String(mythos.stalker["kind"])
+		var sw: float = {"deep_one": 1.1, "dunwich_horror": 3.0, "voormis": 1.3, "black_stone_entity": 3.2}[sk]
+		seen.append(["stalker", float(mythos.stalker["x"]), 0.0, float(MythosCreatures.STALKER_Z[sk]), sw])
 	expedition_air.advance(delta, indoor, actors.camera.position.x, seen)
 
 

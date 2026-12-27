@@ -190,6 +190,30 @@ func _load_glb(path: String) -> Node3D:
 	return fallback
 
 
+## The field figure for each expedition companion (GameState.equipped_companion).
+const FIELD_COMPANION_RIGS := {
+	"armitage": "res://assets/models/char_armitage_field.glb",
+	"pabodie": "res://assets/models/char_pabodie_field.glb",
+	"wilmarth": "res://assets/models/char_wilmarth_field.glb",
+}
+
+
+## Path of a companion's field model, or "" for "none" or anyone unknown.
+static func field_companion_rig_path(companion_id: String) -> String:
+	return String(FIELD_COMPANION_RIGS.get(companion_id, ""))
+
+
+## A fresh copy of a companion's field figure (facing +x, feet on y = 0), or null if there is none.
+func build_field_companion_rig(companion_id: String) -> Node3D:
+	var path := field_companion_rig_path(companion_id)
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var rig := _load_glb(path)
+	rig.name = "FieldCompanion_%s" % companion_id
+	rig.set_meta("field_companion", companion_id)
+	return rig
+
+
 func _build_professor_rig() -> Node3D:
 	# 1931 Miskatonic History Professor: sculpted Blender rig (blender/build_professor.py) in tweed,
 	# waistcoat, collar & tie, flannel slacks and oxfords, with hip/knee/shoulder/elbow/head joints.

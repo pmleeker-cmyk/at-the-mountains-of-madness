@@ -757,6 +757,7 @@ func _run_all() -> void:
 	_run_professor_realism_tests(main)
 	_run_rpg_faculty_and_props_tests(main)
 	_run_rpg_relics_tomes_and_companions_tests(main)
+	_run_ch5_8_creature_rigs_and_wilmarth_tests(main)
 
 	_run_hero_creature_tests(main)
 	await _run_dyer_parka_tests(main)
@@ -5973,3 +5974,166 @@ func _run_rpg_relics_tomes_and_companions_tests(main: MainGame) -> void:
 	main.start_miskatonic_campus(true)
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
+
+
+## The creatures of Chapters V-VIII and the third field companion
+## (blender/build_ch5_8_creatures_and_wilmarth.py): five models that load, stay under
+## 12,000 triangles and stand on the ground; one creature alive in each of the four chapters.
+func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
+	const TRI_LIMIT := 12000
+	# 1. The four creature models
+	var rigs: Dictionary = {
+		"deep_one": [1.3, 2.0, ["Rig_Head", "Rig_Jaw", "Rig_ArmNear", "Rig_ArmFar", "Rig_LegNear", "Rig_LegFar"], ["DeepOneScale", "DeepOneBelly", "DeepOneFin", "DeepOneGill", "DeepOneEye"]],
+		"dunwich_horror": [3.8, 4.8, ["Rig_Upper", "Rig_Face", "Rig_Limb_0", "Rig_Limb_5"], ["DunwichJelly", "DunwichVein", "DunwichFace", "DunwichEye"]],
+		"voormis": [1.9, 2.7, ["Rig_Head", "Rig_Jaw", "Rig_ArmNear", "Rig_ArmFar", "Rig_LegNear", "Rig_LegFar"], ["VoormisFur", "VoormisRime", "VoormisIcicle", "VoormisObsidian"]],
+		"black_stone_entity": [2.7, 3.5, ["Rig_Head", "Rig_Jaw", "Rig_Throat", "Rig_ArmNear", "Rig_LegNear"], ["ToadHide", "ToadBelly", "ToadHorn", "ToadEye"]],
+	}
+	for kind in rigs.keys():
+		var spec: Array = rigs[kind]
+		var path := String(MythosCreatures.STALKER_MODELS.get(kind, ""))
+		var scene := load(path) as PackedScene if path != "" and ResourceLoader.exists(path) else null
+		_assert(scene != null, "creature_%s.glb loads" % kind)
+		if scene == null:
+			continue
+		var inst := scene.instantiate() as Node3D
+		main.add_child(inst)
+		var tris := _triangle_count(inst)
+		_assert(tris > 2500 and tris < TRI_LIMIT, "creature_%s is sculpted and stays under 12,000 triangles (%d)" % [kind, tris])
+		var box := _merged_aabb(inst)
+		_assert(absf(box.position.y) < 0.03 and box.size.y >= float(spec[0]) and box.size.y <= float(spec[1]) and absf(box.get_center().z) < 0.35, "creature_%s stands on the ground at its origin, %.2f m tall (base %.3f, centre z %.2f)" % [kind, box.size.y, box.position.y, box.get_center().z])
+		var joints_ok := true
+		for j in spec[2]:
+			if inst.find_child(j, true, false) == null:
+				joints_ok = false
+		_assert(joints_ok, "creature_%s has the joints its animation moves" % kind)
+		var mats := _materials_by_name(inst)
+		var mats_ok := true
+		var painted := 0
+		for need in spec[3]:
+			if not mats.has(need):
+				mats_ok = false
+		for mname in mats.keys():
+			var bm := mats[mname] as BaseMaterial3D
+			if bm != null and bm.albedo_texture != null and bm.albedo_texture.get_width() >= 64:
+				painted += 1
+		_assert(mats_ok and painted >= 3, "creature_%s wears its own painted textures (%d)" % [kind, painted])
+		inst.queue_free()
+	var jelly := _materials_by_name((load(String(MythosCreatures.STALKER_MODELS["dunwich_horror"])) as PackedScene).instantiate()).get("DunwichJelly") as BaseMaterial3D
+	_assert(jelly != null and jelly.albedo_color.a < 0.8, "The Dunwich Horror's mass is translucent")
+
+	# 2. Wilmarth's field figure, and the companion lookup that now covers all three
+	var wil := load("res://assets/models/char_wilmarth_field.glb") as PackedScene
+	_assert(wil != null, "char_wilmarth_field.glb loads")
+	if wil != null:
+		var inst := wil.instantiate() as Node3D
+		main.add_child(inst)
+		var tris := _triangle_count(inst)
+		var box := _merged_aabb(inst)
+		var mats := _materials_by_name(inst)
+		_assert(tris > 6000 and tris < TRI_LIMIT, "Wilmarth's field figure stays under 12,000 triangles (%d)" % tris)
+		_assert(absf(box.size.y - 1.84) < 0.05 and absf(box.position.y) < 0.02, "Wilmarth's field figure stands %.2f m tall on the ground" % box.size.y)
+		var dressed := true
+		for need in ["WilmarthFieldOvercoat", "WilmarthFieldScarf", "WilmarthFieldSatchel", "WilmarthFieldCap"]:
+			if not _is_matte_textured(mats.get(need), 0.55):
+				dressed = false
+		_assert(dressed and mats.has("WilmarthFieldSkin") and mats.has("WilmarthFieldTorchGlass"), "Wilmarth wears a matte tweed overcoat, scarf, cap and satchel, and carries a torch")
+		var torso := inst.find_child("Rig_Torso", true, false)
+		_assert(torso != null and torso.find_child("Rig_Head", true, false) != null, "Wilmarth's field figure can breathe and turn his head")
+		inst.queue_free()
+	for comp in ScholarRPG.COMPANIONS.keys():
+		var cpath := Actors3D.field_companion_rig_path(String(comp))
+		_assert(cpath != "" and ResourceLoader.exists(cpath), "Companion %s has a field figure" % comp)
+		var rig := main.actors.build_field_companion_rig(String(comp))
+		_assert(rig != null and String(rig.get_meta("field_companion")) == String(comp) and rig.find_child("Rig_Head", true, false) != null, "Companion %s's field figure can be built" % comp)
+		if rig != null:
+			rig.free()
+	_assert(Actors3D.field_companion_rig_path("none") == "" and main.actors.build_field_companion_rig("none") == null, "Solo fieldwork has no companion figure")
+
+	# 3. One creature alive in each of Chapters V-VIII
+	var launches: Dictionary = {5: main.launch_innsmouth_expedition, 6: main.launch_dunwich_expedition, 7: main.launch_hyperborea_expedition, 8: main.launch_stregoicavar_expedition}
+	for ch in [5, 6, 7, 8]:
+		GameState.build_expedition("81S-777", "standard")
+		main.rebuild_all()
+		main.start_expedition()
+		(launches[ch] as Callable).call()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		main._process(0.05)
+		var kind := String(MythosCreatures.STALKER_KIND[ch])
+		var st: Dictionary = main.mythos.stalker
+		_assert(GameState.chapter == ch and not st.is_empty() and String(st.get("kind", "")) == kind, "Chapter %d has its %s" % [ch, kind])
+		if st.is_empty():
+			continue
+		var node := st["node"] as Node3D
+		var found := 0
+		for c in main.actors.dynamic_root.get_children():
+			if c.has_meta("chapter_creature") and not c.is_queued_for_deletion():
+				found += 1
+		_assert(is_instance_valid(node) and node.get_parent() == main.actors.dynamic_root and found == 1 and String(node.get_meta("chapter_creature")) == kind, "The %s is spawned once, with the chapter's other creatures" % kind)
+		_assert(_triangle_count(node) < TRI_LIMIT and not (st["joints"] as Dictionary).is_empty(), "The %s in the level is the sculpted rig, not a stand-in" % kind)
+		var rim := node.find_child("RimLight", true, false) as OmniLight3D
+		_assert(rim != null and rim.position.z < -1.0 and node.find_child("Halo", true, false) != null, "The %s is lit from behind so it reads as a silhouette" % kind)
+		_assert(absf(node.position.x - main.mythos.stalker_anchor_x(kind)) < 2.0 and node.position.z <= -0.6, "The %s stands where the chapter's threat is, back of the walking lane" % kind)
+		# idle, then stalk: joints move with time, and the pose changes when Dyer comes near
+		var keep_px: float = GameState.player_x
+		var keep_stun: float = GameState.shoggoth_stun
+		GameState.shoggoth_stun = 0.0
+		var probe := "Rig_Limb_0" if kind == "dunwich_horror" else "Rig_Head"
+		var joint := (st["joints"] as Dictionary).get(probe) as Node3D
+		GameState.player_x = main.mythos.stalker_anchor_x(kind) + (60.0 if main.mythos.stalker_anchor_x(kind) < 30.0 else -60.0)
+		GameState.shoggoth_state = "STALK"
+		for i in range(40):
+			main.mythos.update(0.05)
+		var idle_a := joint.rotation
+		var idle_state := String(st["state"])
+		var idle_stalk: float = float(st["stalk"])
+		for i in range(14):
+			main.mythos.update(0.05)
+		_assert(idle_state == "IDLE" and idle_stalk < 0.1 and not joint.rotation.is_equal_approx(idle_a), "The %s idles: it keeps moving while Dyer is far away" % kind)
+		GameState.player_x = main.mythos.stalker_anchor_x(kind) + 4.0
+		for i in range(60):
+			main.mythos.update(0.05)
+		_assert(String(st["state"]) == "STALK" and float(st["stalk"]) > 0.9, "The %s stalks: it turns on Dyer when he comes within reach" % kind)
+		if kind in ["deep_one", "voormis"]:
+			_assert(int(st["dir"]) == 1 and absf(wrapf(node.rotation.y, -PI, PI)) < 0.3, "The %s faces Dyer as it stalks" % kind)
+			GameState.shoggoth_stun = 3.0
+			for i in range(30):
+				main.mythos.update(0.05)
+			_assert(String(st["state"]) == "RECOIL" and float(st["stalk"]) < 0.2, "The %s recoils while it is stunned" % kind)
+		if kind == "dunwich_horror":
+			main.dunwich.entity_visible_timer = 0.0
+			for i in range(60):
+				main.mythos.update(0.05)
+			_assert(not node.visible and float(st["vis"]) < 0.02, "The Dunwich Horror cannot be seen until it is dusted")
+			main.dunwich.entity_visible_timer = DunwichMechanics.DUST_DURATION
+			for i in range(40):
+				main.mythos.update(0.05)
+			var glitter := false
+			for m in st["mats"] as Array:
+				var sm := m["mat"] as StandardMaterial3D
+				if not bool(m["lit"]) and sm.emission_enabled and sm.emission.is_equal_approx(MythosCreatures.DUST_GLITTER):
+					glitter = true
+			_assert(node.visible and float(st["vis"]) > 0.9 and glitter and absf(node.position.x - main.dunwich.entity_x) < 0.01, "The Powder of Ibn-Ghazi reveals the Dunwich Horror, glittering, where the entity stands")
+			main.dunwich.banished = true
+			main.mythos.update(0.05)
+			_assert(not node.visible, "The banished Horror is gone")
+			main.dunwich.banished = false
+			main.dunwich.entity_visible_timer = 0.0
+		if kind == "black_stone_entity":
+			var keep_timer: float = GameState.stregoicavar_midnight_timer
+			GameState.stregoicavar_midnight_timer = 90.0
+			main.mythos.update(0.05)
+			var sunk_y := node.position.y
+			GameState.stregoicavar_midnight_timer = 0.0
+			main.mythos.update(0.05)
+			_assert(sunk_y < -1.5 and node.position.y > -0.1 and absf(node.position.x - (GameState.gate_x - MythosCreatures.TOAD_BESIDE_STONE)) < 0.01, "The Black Stone entity rises out of the ground beside the monolith as midnight comes")
+			GameState.stregoicavar_midnight_timer = keep_timer
+		GameState.player_x = keep_px
+		GameState.shoggoth_stun = keep_stun
+	for ch in [1, 4]:
+		_assert(not MythosCreatures.STALKER_KIND.has(ch), "Chapter %d keeps its own creatures only" % ch)
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main._process(0.05)
+	_assert(main.mythos.stalker.is_empty(), "No creature follows the Professor back to the campus")
