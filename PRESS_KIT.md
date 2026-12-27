@@ -1,11 +1,11 @@
-# Notes from the Northwing — Press Kit (v4.0.0)
+# Notes from the Northwing — Press Kit (v5.2.0)
 
 ## Fact Sheet
 
 - **Title:** Notes from the Northwing
-- **Version:** v4.0.0
-- **Genre:** 2.5D Atmospheric Stealth-Survival Horror / Dark Academia Mystery
-- **Engine:** Godot 4.8 (Native 3D/2.5D `Node3D`, 46+ custom Blender `.glb` assets, 100% procedural WAV audio)
+- **Version:** v5.2.0
+- **Genre:** 2.5D Atmospheric Stealth-Survival Horror / Dark Academia Investigative Action-RPG
+- **Engine:** Godot 4.8 (Native 3D/2.5D `Node3D`, 70+ custom Blender `.glb` assets, 100% procedural WAV audio)
 - **Platforms:** Windows, Linux, macOS (Keyboard/Mouse & Full Gamepad Support)
 - **Release Window:** 2026 (itch.io / Steam)
 - **Developer:** Paul Leeker (Independent Developer & Author)
@@ -17,15 +17,15 @@
 
 *Autumn Term, 1931. Some footnotes should never be followed into the field.*
 
-*Notes from the Northwing* is a Mignola-inspired chiaroscuro 2.5D stealth-survival game set across Miskatonic University and eight global expeditions. Slip between ink-drenched depth lanes, balance body heat, sanity, carbide headlamp battery, and magnesium flares, photograph fifteen impossible anomalies with Pickman's Lens, and steer your investigation toward one of fifteen *Arkham Advertiser* front-page endings.
+*Notes from the Northwing* is a Mignola-inspired chiaroscuro 2.5D investigative action-RPG and stealth-survival horror game set across Miskatonic University and eight global expeditions. Build your 1931 scholar across five academic disciplines, recruit Dr. Armitage, Prof. Pabodie, or Prof. Wilmarth on shortwave, slip between ink-drenched depth lanes, photograph fifteen impossible anomalies with Pickman's Lens, prove red-string hypotheses on the Caseboard, and steer your career toward one of fifteen *Arkham Advertiser* front-page endings—or carry your build into a harder *1932 Return Expedition (NG+)*.
 
 ---
 
 ## Key Features
 
 - **9 Playable Chapters Across the 1931 Triumvirate Canon:** Explore the 3D Miskatonic Campus Hub (Northwing Study, Orne Memorial Library, Faculty Lounge) before launching into Antarctica (Ch. I–III), the Miskatonic Blackout (Ch. IV), Innsmouth (Ch. V), Dunwich (Ch. VI), Smith's frozen Commoriom (Ch. VII), and Howard's Black Stone of Stregoicavar (Ch. VIII).
-- **2.5D Depth-Lane Stealth & Period Fieldcraft:** Shift between foreground occluders and background shadow lanes while managing a Carbide Headlamp, Ice Pick, Crimson & Thermite Flares, Blasting Charges, Kerosene Flask, Shortwave Radio, and the Powder of Ibn-Ghazi.
-- **Pickman's Lens & Red-String Investigation Corkboard:** Expose 15 archival photographic plates, debrief with Dr. Armitage, Prof. Wilmarth, and Prof. Pabodie, pair Dual-Curio Synergies in the Northwing Vitrine, and track branching leads toward 15 distinct endings.
+- **Full 1931 Scholarly RPG Progression:** Level 5 academic skills (*Occultism*, *Fieldcraft*, *Stealth*, *Mechanics*, *Composure*), choose a starting Specialization, upgrade 4 tiers of expedition apparatus, earn Reputation across 3 Miskatonic Departments, study 5 Orne Library tomes, and unlock active 1×/chapter Shortwave Companion Directives.
+- **Pickman's Lens & Playable Red-String Caseboard:** Expose 15 archival photographic plates, link clues into 5 Scholarly Hypotheses, pair physical Dual-Curio Synergies in the Northwing Vitrine, and track branching leads toward 15 distinct endings plus *1932 Return Expedition (NG+)*.
 - **100% Procedural Synthesized Audio:** Zero stock sound libraries—every blizzard squall, Shepard-tone dread loop, Innsmouth tide swell, and dynamic 72-to-144 BPM Stregoicavar midnight drum ramp is generated procedurally in real time.
 - **Built-In Accessibility & Input Parity:** Full Keyboard/Mouse and Gamepad support plus persisted toggles for screen shake, camera roll lock, and chromatic aberration.
 
