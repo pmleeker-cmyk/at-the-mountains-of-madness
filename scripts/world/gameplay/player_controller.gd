@@ -25,6 +25,7 @@ const TURN_ACCEL_AIR := 30.0
 const APEX_HANG_SPEED := 1.6
 const APEX_HANG_GRAVITY := 0.70
 const FALL_GRAVITY := 1.12
+const PLAYER_HEAD_HEIGHT := 1.75 # matches Dyer's capsule height in actors_3d.gd
 
 var _step_timer: float = 0.0
 var _reach_tip_shown: bool = false # one-time "too high" note, per session
@@ -203,6 +204,17 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 
 			if GameState.drop_through_timer > 0.0 and GameState.player_y < GameState.drop_through_from_y - 0.42:
 				GameState.drop_through_timer = 0.0
+
+			# Underside ceiling collision when jumping beneath a solid overhead deck without the ice pick
+			if GameState.player_vy > 0.0 and not GameState.has_pickaxe and GameState.drop_through_timer <= 0.0:
+				var hit_plat := _find_overhead_ceiling(GameState.player_x, prev_y, GameState.player_y)
+				if not hit_plat.is_empty():
+					var ceil_y := maxf(0.0, _platform_bottom(hit_plat) - PLAYER_HEAD_HEIGHT)
+					GameState.player_y = ceil_y
+					GameState.player_vy = 0.0
+					if not _reach_tip_shown:
+						_reach_tip_shown = true
+						GameState.toast_requested.emit("TOO HIGH TO JUMP ONTO — climb the low step first, or find the ice-pick to hook the deck.", 6.0)
 
 			# One-way elevated platform top-surface landing
 			if GameState.player_vy <= 0.0:
@@ -393,6 +405,36 @@ func _find_supporting_platform(wx: float, wy: float) -> Dictionary:
 		if absf(py - wy) <= 0.14 and wx >= float(plat["x0"]) - 0.24 and wx <= float(plat["x1"]) + 0.24:
 			return plat
 	return {}
+
+
+func _platform_bottom(plat: Dictionary) -> float:
+	var py: float = float(plat["y"])
+	var kind := String(plat.get("kind", ""))
+	if kind == "ice_shelf":
+		return py - 0.28
+	if String(plat.get("phase_mode", "always")) in ["lantern_solid", "shadow_solid"]:
+		return py - 0.22
+	return py - 0.26
+
+
+func _find_overhead_ceiling(wx: float, prev_y: float, new_y: float) -> Dictionary:
+	# Stops Dyer's head against the underside of a solid overhead deck (py >= 1.90)
+	# without blocking jumps off lower stair steps (e.g. y=1.22).
+	var best_plat := {}
+	var best_ceil := 999.0
+	for plat in GameState.platforms:
+		if not is_platform_solid(plat):
+			continue
+		var py: float = float(plat["y"])
+		if py < 1.90:
+			continue
+		if wx <= float(plat["x0"]) or wx >= float(plat["x1"]):
+			continue
+		var ceil_y := maxf(0.0, _platform_bottom(plat) - PLAYER_HEAD_HEIGHT)
+		if prev_y <= ceil_y + 0.15 and new_y > ceil_y and ceil_y < best_ceil:
+			best_ceil = ceil_y
+			best_plat = plat
+	return best_plat
 
 
 func _deck_overhead() -> bool:
