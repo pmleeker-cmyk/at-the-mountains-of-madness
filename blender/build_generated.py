@@ -116,6 +116,12 @@ GENERATED = {
     "char_zadok.glb": ("build_rpg_relics_and_companions", "build_zadok"),
     "char_armitage_field.glb": ("build_rpg_relics_and_companions", "build_armitage_field"),
     "char_pabodie_field.glb": ("build_rpg_relics_and_companions", "build_pabodie_field"),
+    # The creatures of Chapters V-VIII and the third field companion
+    "creature_deep_one.glb": ("build_ch5_8_creatures_and_wilmarth", "build_deep_one"),
+    "creature_dunwich_horror.glb": ("build_ch5_8_creatures_and_wilmarth", "build_dunwich_horror"),
+    "creature_voormis.glb": ("build_ch5_8_creatures_and_wilmarth", "build_voormis"),
+    "creature_black_stone_entity.glb": ("build_ch5_8_creatures_and_wilmarth", "build_black_stone_entity"),
+    "char_wilmarth_field.glb": ("build_ch5_8_creatures_and_wilmarth", "build_wilmarth_field"),
 }
 
 
