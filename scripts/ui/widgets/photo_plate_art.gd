@@ -102,8 +102,14 @@ func _draw() -> void:
 			draw_polyline(m_pts, silver_hi, 2.0, true)
 			draw_circle(Vector2(cx, cy), 3.5, silver_mid)
 
-	# Archival 1931 silver-gelatin plate emulsion border & corner notches
+	# Archival 1931 silver-gelatin plate emulsion border & brass album corner mounts
 	for scan_y in range(8, int(h) - 6, 9):
 		draw_line(Vector2(4.0, float(scan_y)), Vector2(w - 4.0, float(scan_y)), Color(0.95, 0.97, 1.0, 0.05), 1.0)
 	draw_rect(Rect2(Vector2.ZERO, size), silver_mid, false, 1.6)
 	draw_rect(Rect2(Vector2(3.0, 3.0), size - Vector2(6.0, 6.0)), Color(0.12, 0.14, 0.16, 0.9), false, 1.0)
+	var brass_mount := Color(0.78, 0.64, 0.32, 0.85)
+	var cm := 8.0
+	draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(cm, 0), Vector2(0, cm)]), brass_mount)
+	draw_colored_polygon(PackedVector2Array([Vector2(w, 0), Vector2(w - cm, 0), Vector2(w, cm)]), brass_mount)
+	draw_colored_polygon(PackedVector2Array([Vector2(0, h), Vector2(cm, h), Vector2(0, h - cm)]), brass_mount)
+	draw_colored_polygon(PackedVector2Array([Vector2(w, h), Vector2(w - cm, h), Vector2(w, h - cm)]), brass_mount)

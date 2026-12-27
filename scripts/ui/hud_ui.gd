@@ -1170,11 +1170,13 @@ class _SurveyorStrip extends Control:
 			var p := 0.55 + 0.45 * sin(pulse_time * 12.0)
 			draw_circle(Vector2(sx, cy), 3.8 + p * 1.6, Color(0.95, 0.24, 0.18, 0.85))
 
-		# Where the current goal is: a bright gold pointer above the line
+		# Where the current goal is: a bright gold pointer above the line with a gentle pulse halo
 		var goal_x := float(GameState.current_objective().get("x", -1.0))
 		if goal_x >= 0.0:
 			var gx := clampf(goal_x * inv, 0.0, 1.0) * w
 			var bob := sin(pulse_time * 4.0) * 1.2
+			var g_pulse := 0.5 + 0.5 * sin(pulse_time * 3.2)
+			draw_circle(Vector2(gx, cy - 9.5 + bob), 5.8 + g_pulse * 2.2, Color(1.0, 0.84, 0.36, 0.14 + g_pulse * 0.12))
 			var goal_tri := PackedVector2Array([Vector2(gx - 4.5, cy - 13.0 + bob), Vector2(gx + 4.5, cy - 13.0 + bob), Vector2(gx, cy - 6.0 + bob)])
 			draw_colored_polygon(goal_tri, Color(1.0, 0.84, 0.36, 1.0))
 

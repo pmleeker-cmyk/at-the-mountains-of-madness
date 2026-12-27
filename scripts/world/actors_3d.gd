@@ -1441,7 +1441,15 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var vel_lead := clampf(GameState.player_vx * 0.28, -2.4, 2.4)
 		var aim_lead := clampf(GameState.aim_vx * 0.16, -2.2, 2.2) if GameState.aim_active else 0.0
 		target_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.15 + vel_lead + aim_lead, 7.2, maxf(7.2, GameState.world_len - 7.2))
-		target_cam_y = 2.55 + GameState.player_y * 0.56 - (0.14 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0)
+		var ledge_peek := 0.0
+		if GameState.chapter != 0 and GameState.player_y < 0.45:
+			for plat in GameState.platforms:
+				var py: float = float(plat.get("y", 0.0))
+				if py >= 1.90 and GameState.player_x >= float(plat["x0"]) - 1.2 and GameState.player_x <= float(plat["x1"]) + 1.2:
+					ledge_peek = 0.34
+					break
+		var land_dip := (GameState.land_squash * 0.55) if (GameState.fx_screen_shake and GameState.land_squash > 0.01) else 0.0
+		target_cam_y = 2.55 + GameState.player_y * 0.56 + ledge_peek - land_dip - (0.14 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0)
 		if GameState.hidden:
 			target_cam_z = 10.45
 			target_fov = 35.5

@@ -308,9 +308,12 @@ func advance(delta: float, indoor: bool, cam_x: float, seen: Array) -> void:
 		var mat := layer["mat"] as StandardMaterial3D
 		var size: Vector2 = spec["size"]
 		node.position.x = cam_x
-		# the cloud pattern is pinned to the world (less its parallax share) and drifts with the wind
-		var world_shift := cam_x * (1.0 - float(spec["parallax"])) + _time * float(spec["drift"]) * (1.0 + GameState.gust_intensity * 3.0)
+		var layer_name := String(spec["name"])
+		var gust_mul := 4.4 if layer_name == "GroundMist" else (3.0 if layer_name == "MidMist" else 2.0)
+		var world_shift := cam_x * (1.0 - float(spec["parallax"])) + _time * float(spec["drift"]) * (1.0 + GameState.gust_intensity * gust_mul)
 		mat.uv1_offset = Vector3(fposmod(world_shift / size.x * 2.0, 1.0), 0.0, 0.0)
+		var breathe_y := sin(_time * (0.45 if layer_name == "FarHaze" else 0.72) + float(spec["z"])) * 0.06
+		node.position.y = float(spec["y"]) + breathe_y
 		mat.albedo_color = Color(flash_col.r, flash_col.g, flash_col.b, minf(0.95, float(spec["alpha"]) * density * (1.0 + storm_flash_level * 0.65)))
 
 	for sh in shafts:

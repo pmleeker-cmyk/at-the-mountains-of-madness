@@ -24,6 +24,10 @@ uniform float bloom_strength : hint_range(0.0, 0.6) = 0.14;
 uniform float bloom_threshold : hint_range(0.40, 0.95) = 0.64;
 // Halo size multiplier. 1.0 = roughly 9 px at 720p; scales with the window height.
 uniform float bloom_radius : hint_range(0.5, 3.0) = 1.0;
+// Reactive gameplay FX (all default to 0.0 so calm scenes stay untouched)
+uniform float frost_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float flash_pulse : hint_range(0.0, 1.0) = 0.0;
+uniform float flare_kiss : hint_range(0.0, 1.0) = 0.0;
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -159,6 +163,12 @@ void fragment() {
 	float lifted = g_lum + toe * g_lum * pow(1.0 - g_lum, 6.0);
 	col *= lifted / max(g_lum, 0.0001);
 
+	// 1931 silver-halide flash-camera exposure pulse (soft highlight lift before shoulder roll-off)
+	if (flash_pulse > 0.001) {
+		vec3 flash_tint = vec3(1.04, 1.01, 0.94);
+		col += flash_tint * flash_pulse * 0.42 * (1.0 - dist * 0.22);
+	}
+
 	// Highlight shoulder: roll the top of the range off smoothly instead of clipping to flat white
 	vec3 over = max(col - vec3(0.86), vec3(0.0));
 	col = min(col, vec3(0.86)) + 0.14 * (1.0 - exp(-over / 0.10));
@@ -180,9 +190,23 @@ void fragment() {
 	float grain = film_hash(FRAGCOORD.xy * 0.5, film_t);
 	col += vec3(bayer * dither_strength + grain * (grain_strength + sanity_strain * 0.022));
 
+	// Subtle crimson/amber lens kiss when standing near a burning flare
+	if (flare_kiss > 0.001) {
+		float f_edge = smoothstep(0.28, 0.96, dist);
+		col += vec3(0.24, 0.06, 0.03) * flare_kiss * f_edge * 0.55;
+	}
+
 	// Polar lens vignette (tightens subtly with low Sanity)
 	float vig = smoothstep(0.38, 0.98 - sanity_strain * 0.14, dist);
 	col *= 1.0 - vig * (vignette_strength + sanity_strain * 0.24);
+
+	// Katabatic crystalline frost vignette around screen edges during whiteouts
+	if (frost_amount > 0.001) {
+		float crystal = film_hash(floor(uv * vec2(160.0, 90.0)), 3.0) * 0.5 + 0.5;
+		float f_mask = smoothstep(0.42, 0.98, dist) * (0.65 + 0.35 * crystal);
+		vec3 frost_col = vec3(0.76, 0.89, 0.98);
+		col = mix(col, frost_col, clamp(f_mask * frost_amount * 0.52, 0.0, 0.65));
+	}
 
 	COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
