@@ -127,6 +127,11 @@ GENERATED = {
     "prop_camp_specimen_tarp.glb": ("build_camp_props", "build_specimen_tarp"),
     "prop_camp_workbench.glb": ("build_camp_props", "build_workbench"),
     "prop_camp_cairn.glb": ("build_camp_props", "build_cairn"),
+    # Modular expedition architecture & prop kits (replace raw boxes in world_builder.gd)
+    "kit_expedition_crate.glb": ("build_expedition_kits", "build_expedition_crate"),
+    "kit_cyclopean_catwalk.glb": ("build_expedition_kits", "build_cyclopean_catwalk"),
+    "kit_ice_shelf.glb": ("build_expedition_kits", "build_ice_shelf"),
+    "kit_basalt_arch.glb": ("build_expedition_kits", "build_basalt_arch"),
 }
 
 
