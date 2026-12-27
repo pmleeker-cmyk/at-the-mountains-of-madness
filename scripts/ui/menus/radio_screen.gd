@@ -22,6 +22,9 @@ var _radio_base_strength: float = 5.0
 var _radio_scale: Control # the hand-drawn tuning scale under the frequency window
 var _hint_box: HBoxContainer # footer control hints
 var _band_tags: Array = [] # the ARKHAM / LAKE / ABYSS / GHOST BANDS tags
+var _companion_row: HBoxContainer
+var _companion_consult_btn: Button
+var _companion_directive_btn: Button
 
 const SCALE_INSET := 8 # px kept clear at each end of the scale, matching the slider
 
@@ -106,6 +109,24 @@ func _build_radio() -> void:
 		tags.add_child(tag)
 		_band_tags.append(tag)
 
+	# v5.2: Companion Shortwave Relay (consult tactical callout + 1x/chapter active directive)
+	_companion_row = HBoxContainer.new()
+	_companion_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_companion_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	vb.add_child(_companion_row)
+
+	_companion_consult_btn = Button.new()
+	_companion_consult_btn.text = "CONSULT COMPANION"
+	MenuStyle.style_button_subtle(_companion_consult_btn)
+	_companion_consult_btn.pressed.connect(_on_consult_companion)
+	_companion_row.add_child(_companion_consult_btn)
+
+	_companion_directive_btn = Button.new()
+	_companion_directive_btn.text = "FIELD DIRECTIVE (1X/CH)"
+	MenuStyle.style_button_primary(_companion_directive_btn)
+	_companion_directive_btn.pressed.connect(func(): trigger_companion_directive_from_radio())
+	_companion_row.add_child(_companion_directive_btn)
+
 	# What the headphones give: one readout under the receiver face.
 	_radio_readout = case["status"]
 	_radio_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -158,9 +179,47 @@ func toggle_radio(force = null) -> void:
 		ui.star_lock.close_star_lock()
 		ui.puzzle.close_puzzle()
 		ui.dialog.close_log()
+		_refresh_companion_controls()
 		update_radio_signal()
 	else:
 		AudioEngine.set_radio_static(0.0)
+
+
+func _refresh_companion_controls() -> void:
+	if not _companion_row:
+		return
+	var comp_id := GameState.equipped_companion
+	var has_comp := comp_id != "none" and GameState.ScholarRPGScript.COMPANIONS.has(comp_id)
+	_companion_row.visible = has_comp and GameState.chapter >= 1
+	if not _companion_row.visible:
+		return
+	var comp: Dictionary = GameState.ScholarRPGScript.COMPANIONS[comp_id]
+	var cname := String(comp.get("name", comp_id.to_upper()))
+	var dname := String(comp.get("directive_name", "FIELD DIRECTIVE"))
+	_companion_consult_btn.text = "CALL %s" % cname
+	var ready := GameState.can_trigger_companion_directive()
+	_companion_directive_btn.disabled = not ready
+	_companion_directive_btn.text = "%s (1X/CH)" % dname if ready else "%s [SPENT]" % dname
+
+
+func _on_consult_companion() -> void:
+	var line := GameState.get_companion_field_callout(GameState.chapter)
+	if line == "":
+		return
+	AudioEngine.play_sfx("radio_tune")
+	_radio_readout.text = "%s\n\n[SHORTWAVE RELAY · CH. %d]" % [line, GameState.chapter]
+	_radio_readout.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+
+
+func trigger_companion_directive_from_radio() -> Dictionary:
+	var res := GameState.trigger_companion_directive()
+	if bool(res.get("ok", false)):
+		var line := String(res.get("line", ""))
+		var toast := String(res.get("toast", ""))
+		_radio_readout.text = "%s\n\n[%s]" % [line, toast]
+		_radio_readout.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
+		_refresh_companion_controls()
+	return res
 
 
 func refresh_hints() -> void:

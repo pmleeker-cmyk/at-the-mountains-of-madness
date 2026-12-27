@@ -440,6 +440,9 @@ const COMPANIONS: Dictionary = {
 		"passive": "-15% Sanity shock from horrors.",
 		"rescue": "Emergency Ward (1x/run): negates fatal Sanity collapse, restoring Sanity to 25.",
 		"rescue_toast": "DR. ARMITAGE'S COUNTER-VERSE STEADIES YOUR MIND! (+25 SANITY)",
+		"directive_name": "LATIN COUNTER-CHANT",
+		"directive_desc": "Halts Sanity shock for 25s & restores +8 Sanity (1x/chapter).",
+		"directive_toast": "DR. ARMITAGE'S LATIN COUNTER-CHANT SHIELDS YOUR MIND (25s · +8 SANITY)!",
 	},
 	"pabodie": {
 		"id": "pabodie",
@@ -448,6 +451,9 @@ const COMPANIONS: Dictionary = {
 		"passive": "+1 Blasting Charge on start & -15% Carbide Battery burn.",
 		"rescue": "Thermal Reserve (1x/run): negates fatal hypothermia, restoring Heat to 25.",
 		"rescue_toast": "PROF. PABODIE'S EMERGENCY THERMAL PACK IGNITES! (+25 HEAT)",
+		"directive_name": "THERMAL OVERDRIVE",
+		"directive_desc": "Restores +18 Heat & +20% Carbide Battery via dynamo pulse (1x/chapter).",
+		"directive_toast": "PROF. PABODIE'S THERMAL OVERDRIVE: +18 HEAT · +20% BATTERY!",
 	},
 	"wilmarth": {
 		"id": "wilmarth",
@@ -456,6 +462,9 @@ const COMPANIONS: Dictionary = {
 		"passive": "-15% Echo emission, marks upper caches & +10% Research XP on all discoveries.",
 		"rescue": "Scout's Warning: keeps upper caches marked & boosts field XP every run.",
 		"rescue_toast": "",
+		"directive_name": "FOLKLORE BEARING",
+		"directive_desc": "Marks upper caches & pulses +10s Sonar bearing (1x/chapter).",
+		"directive_toast": "PROF. WILMARTH'S FOLKLORE BEARING: CACHES & +10s SONAR MARKED!",
 	},
 }
 

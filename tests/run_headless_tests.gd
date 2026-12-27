@@ -5595,6 +5595,33 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 			break
 	_assert(archived_letter, "ScholarRPG v5.2: Reaching Department Rank 1 archives the official Commendation Letter in Field Journal")
 
+	# 12. v5.2 Active Shortwave Companion Directives (1x/chapter)
+	GameState.chapter = 3
+	GameState.started = true
+	GameState.ended = false
+	GameState.companion_directive_used_chapters.clear()
+	GameState.armitage_ward_timer = 0.0
+	GameState.set_equipped_companion("armitage")
+	GameState.sanity = 60.0
+	GameState.invuln = 0.0
+	var arm_dir: Dictionary = main.modals.radio.trigger_companion_directive_from_radio()
+	var arm_san_after_dir := GameState.sanity
+	GameState.take_damage(0.0, 20.0, "TEST HORROR")
+	var arm_second := GameState.trigger_companion_directive()
+	_assert(bool(arm_dir.get("ok", false)) and absf(GameState.armitage_ward_timer - 25.0) < 0.01 and absf(arm_san_after_dir - 68.0) < 0.01 and absf(GameState.sanity - 68.0) < 0.01 and not bool(arm_second.get("ok", false)), "ScholarRPG v5.2: Armitage Latin Counter-Chant grants 25s Sanity immunity, +8 Sanity, and 1x/chapter limit")
+	GameState.chapter = 4
+	GameState.set_equipped_companion("pabodie")
+	GameState.heat = 50.0
+	GameState.battery = 40.0
+	var pab_dir := GameState.trigger_companion_directive()
+	_assert(bool(pab_dir.get("ok", false)) and absf(GameState.heat - 68.0) < 0.01 and absf(GameState.battery - 60.0) < 0.01, "ScholarRPG v5.2: Pabodie Thermal Overdrive restores +18 Heat and +20%% Battery")
+	GameState.chapter = 5
+	GameState.set_equipped_companion("wilmarth")
+	GameState.upper_caches_marked = false
+	GameState.sonar_ping_timer = 0.0
+	var wil_dir := GameState.trigger_companion_directive()
+	_assert(bool(wil_dir.get("ok", false)) and GameState.upper_caches_marked and GameState.sonar_ping_timer >= 10.0, "ScholarRPG v5.2: Wilmarth Folklore Bearing marks upper caches and triggers +10s Sonar")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.gear_tiers = rpg.default_gear_tiers()
@@ -5602,6 +5629,8 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	GameState.tomes_studied.clear()
 	GameState.equipped_companion = "none"
 	GameState.companion_save_used = false
+	GameState.companion_directive_used_chapters.clear()
+	GameState.armitage_ward_timer = 0.0
 	GameState.commissions_completed.clear()
 	GameState.dialogue_checks_done.clear()
 	GameState.research_xp = 0
