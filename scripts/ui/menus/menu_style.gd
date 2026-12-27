@@ -23,6 +23,7 @@ const COL_BLOOD_BRASS := Color(0.66, 0.22, 0.19)
 
 # --- Type scale ---
 const FS_DISPLAY := 40
+const FS_TITLE_COMPACT := 34
 const FS_HEADER := 20
 const FS_BODY := 15
 const FS_CAPTION := 12
@@ -92,6 +93,18 @@ static func focus_style() -> StyleBoxFlat:
 ## ring the buttons use, so the controller highlight looks alike everywhere.
 static func style_focus(ctrl: Control) -> void:
 	ctrl.add_theme_stylebox_override("focus", focus_style())
+
+
+## Gives checkboxes the shared caption size, vellum/brass inks, and focus ring.
+static func style_checkbox(cb: CheckBox) -> void:
+	cb.add_theme_font_size_override("font_size", FS_CAPTION)
+	cb.add_theme_color_override("font_color", COL_VELLUM)
+	cb.add_theme_color_override("font_hover_color", COL_BRASS_HI)
+	cb.add_theme_color_override("font_pressed_color", COL_BRASS_HI)
+	cb.add_theme_color_override("font_hover_pressed_color", COL_BRASS_HI)
+	cb.add_theme_color_override("font_focus_color", COL_BRASS_HI)
+	cb.add_theme_color_override("font_disabled_color", _DISABLED_INK)
+	style_focus(cb)
 
 
 ## Shared by the three button looks: sets every state of the box and the text

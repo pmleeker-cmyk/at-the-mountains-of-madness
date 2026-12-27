@@ -146,7 +146,7 @@ func _quiet_button(text: String) -> Button:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.text = text
 	btn.flat = true
-	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	btn.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
 	btn.add_theme_color_override("font_hover_color", MenuStyle.COL_BRASS_HI)
 	btn.add_theme_color_override("font_pressed_color", MenuStyle.COL_BRASS)
@@ -286,7 +286,7 @@ func _build_top_right() -> void:
 	_zone_label = Label.new()
 	_zone_label.text = "LAKE'S CAMP"
 	_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_zone_label.add_theme_font_size_override("font_size", 13)
+	_zone_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_zone_label.add_theme_color_override("font_color", COL_SNOW)
 	zone_box.add_child(_zone_label)
 
@@ -353,7 +353,7 @@ func _build_top_centre() -> void:
 	# What to do next, always on screen, under the strip whose gold pointer shows where
 	_objective_label = Label.new()
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_objective_label.add_theme_font_size_override("font_size", 13)
+	_objective_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_objective_label.add_theme_color_override("font_color", COL_BRASS_HI)
 	goal_box.add_child(_objective_label)
 
@@ -427,7 +427,7 @@ func _build_bottom() -> void:
 	_journal_btn.add_theme_stylebox_override("normal", j_style)
 	_journal_btn.add_theme_stylebox_override("hover", j_hover)
 	_journal_btn.add_theme_stylebox_override("pressed", j_hover)
-	_journal_btn.add_theme_stylebox_override("focus", j_style)
+	_journal_btn.add_theme_stylebox_override("focus", MenuStyle.focus_style())
 	_journal_btn.pressed.connect(func():
 		var m := get_parent().get_node_or_null("ModalsUI")
 		if m:
@@ -453,7 +453,7 @@ func _build_bottom() -> void:
 	sub_col.add_child(_thought_panel)
 	_thought_label = Label.new()
 	_thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_thought_label.add_theme_font_size_override("font_size", 13)
+	_thought_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_thought_label.add_theme_color_override("font_color", COL_SNOW)
 	_thought_panel.add_child(_thought_label)
 
@@ -472,7 +472,7 @@ func _build_world_tags() -> void:
 	_prompt_key = MenuStyle.keycap("E")
 	prompt_row.add_child(_prompt_key)
 	_prompt_label = Label.new()
-	_prompt_label.add_theme_font_size_override("font_size", 13)
+	_prompt_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_prompt_label.add_theme_color_override("font_color", COL_SNOW)
 	prompt_row.add_child(_prompt_label)
 
@@ -1076,7 +1076,7 @@ func _on_field_thought(msg: String, duration: float) -> void:
 func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:
 	var lbl := Label.new()
 	lbl.text = GameState.key_text(txt)
-	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.04, 0.95))
 	lbl.add_theme_constant_override("outline_size", 3)

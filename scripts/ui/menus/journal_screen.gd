@@ -379,7 +379,7 @@ func _build_journal() -> void:
 	_fx_shake_check = CheckBox.new()
 	_fx_shake_check.text = "SCREEN SHAKE"
 	_fx_shake_check.button_pressed = GameState.fx_screen_shake
-	_fx_shake_check.add_theme_font_size_override("font_size", 11)
+	MenuStyle.style_checkbox(_fx_shake_check)
 	_fx_shake_check.toggled.connect(func(v: bool):
 		GameState.fx_screen_shake = v
 		GameState.save_settings()
@@ -389,7 +389,7 @@ func _build_journal() -> void:
 	_fx_roll_check = CheckBox.new()
 	_fx_roll_check.text = "LOCK CAMERA ROLL"
 	_fx_roll_check.button_pressed = GameState.fx_camera_roll_lock
-	_fx_roll_check.add_theme_font_size_override("font_size", 11)
+	MenuStyle.style_checkbox(_fx_roll_check)
 	_fx_roll_check.toggled.connect(func(v: bool):
 		GameState.fx_camera_roll_lock = v
 		GameState.save_settings()
@@ -399,7 +399,7 @@ func _build_journal() -> void:
 	_fx_chrom_check = CheckBox.new()
 	_fx_chrom_check.text = "CHROMATIC ABERRATION"
 	_fx_chrom_check.button_pressed = GameState.fx_chromatic_aberration
-	_fx_chrom_check.add_theme_font_size_override("font_size", 11)
+	MenuStyle.style_checkbox(_fx_chrom_check)
 	_fx_chrom_check.toggled.connect(func(v: bool):
 		GameState.fx_chromatic_aberration = v
 		GameState.save_settings()

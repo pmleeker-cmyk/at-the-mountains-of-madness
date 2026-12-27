@@ -144,7 +144,7 @@ func _build_title() -> void:
 	# Difficulty, harder rules and the chapter jump stay folded away until asked for.
 	_options_btn = Button.new()
 	_options_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_options_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
+	_options_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	MenuStyle.style_button(_options_btn)
 	_options_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
@@ -156,7 +156,7 @@ func _build_title() -> void:
 	_btn_quit = Button.new()
 	_btn_quit.text = "QUIT TO DESKTOP"
 	_btn_quit.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_btn_quit.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
+	_btn_quit.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	MenuStyle.style_button_subtle(_btn_quit)
 	_btn_quit.pressed.connect(func(): ui.get_tree().quit())
 	actions.add_child(_btn_quit)
@@ -188,7 +188,7 @@ func _build_title() -> void:
 	_btn_std = Button.new()
 	_btn_std.text = "STANDARD"
 	_btn_std.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_std.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
+	_btn_std.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_btn_std.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		GameState.difficulty = "standard"
@@ -199,7 +199,7 @@ func _build_title() -> void:
 	_btn_hard = Button.new()
 	_btn_hard.text = "HARD"
 	_btn_hard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_hard.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
+	_btn_hard.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_btn_hard.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
 		GameState.difficulty = "hard"
@@ -219,7 +219,7 @@ func _build_title() -> void:
 		mb.text = String(m_def["short"])
 		mb.tooltip_text = String(m_def["desc"])
 		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mb.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO + 1)
+		mb.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
 		var captured_key: String = m_key
 		mb.pressed.connect(func():
 			AudioEngine.play_sfx("brass")
@@ -238,7 +238,7 @@ func _build_title() -> void:
 	_options_box.add_child(_section_label("EXPEDITIONS"))
 	_btn_miskatonic = Button.new()
 	_btn_miskatonic.text = "JUMP TO ARKHAM BLACKOUT (CH. IV)"
-	_btn_miskatonic.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION + 1)
+	_btn_miskatonic.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	MenuStyle.style_button(_btn_miskatonic)
 	_btn_miskatonic.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
