@@ -603,6 +603,72 @@ static func scholar_academic_title(skills: Dictionary, dept_rep: Dictionary) -> 
 	return "Miskatonic Visiting Fellow"
 
 
+## v5.2: Playable Caseboard Deductions — link 2 discovered clues/tomes/skills to prove a Scholarly Hypothesis.
+const CASEBOARD_HYPOTHESES: Array[Dictionary] = [
+	{
+		"id": "hyp_polar_lineage",
+		"title": "ANTARCTIC–COASTAL LINEAGE",
+		"clues": ["plate:plate_specimen", "tome:tome_almanac"],
+		"clue_labels": ["Pickman Plate: Lake's Specimen", "Tome: Arkham Folklore Almanac"],
+		"dept": "folklore_dept",
+		"xp": 35,
+		"rep": 15,
+		"insight": 5.0,
+		"flare": 0,
+		"summary": "Correlates Antarctic star-headed anatomy with Esoteric Order coastal oral histories (+35 XP, +15 Folklore Rep, +5 Insight).",
+	},
+	{
+		"id": "hyp_eibon_glacial",
+		"title": "HYPERBOREAN GLACIAL CONTINUITY",
+		"clues": ["tome:tome_eibon", "skill:occultism:2"],
+		"clue_labels": ["Tome: Book of Eibon (Gaspard du Nord)", "Skill: Occultism Rank 2+"],
+		"dept": "orne_library",
+		"xp": 35,
+		"rep": 15,
+		"insight": 5.0,
+		"flare": 0,
+		"summary": "Maps Commoriom's ice-arches to pre-human Antarctic stonework (+35 XP, +15 Orne Library Rep, +5 Insight).",
+	},
+	{
+		"id": "hyp_basalt_resonance",
+		"title": "CYCLOPEAN ACOUSTIC FAULT",
+		"clues": ["tome:tome_drill", "skill:mechanics:2"],
+		"clue_labels": ["Tome: Pabodie's Drilling Logs", "Skill: Mechanics Rank 2+"],
+		"dept": "engineering_wing",
+		"xp": 35,
+		"rep": 15,
+		"insight": 5.0,
+		"flare": 0,
+		"summary": "Explains subterranean five-note piping via hollow basalt waveguides (+35 XP, +15 Engineering Rep, +5 Insight).",
+	},
+	{
+		"id": "hyp_black_stone_cycle",
+		"title": "STREGOICAVAR SOLSTICE ALIGNMENT",
+		"clues": ["tome:tome_von_junzt", "skill:composure:2"],
+		"clue_labels": ["Tome: Unausprechlichen Kulten", "Skill: Composure Rank 2+"],
+		"dept": "orne_library",
+		"xp": 40,
+		"rep": 15,
+		"insight": 5.0,
+		"flare": 0,
+		"summary": "Cross-indexes von Junzt's octagonal monolith with Sentinel Hill's altar (+40 XP, +15 Orne Library Rep, +5 Insight).",
+	},
+	{
+		"id": "hyp_polar_survivor",
+		"title": "ROSS SHELF FIELD DOCTRINE",
+		"clues": ["tome:tome_polar", "skill:fieldcraft:2"],
+		"clue_labels": ["Tome: Polar Expedition Gear Manual", "Skill: Fieldcraft Rank 2+"],
+		"dept": "engineering_wing",
+		"xp": 35,
+		"rep": 15,
+		"insight": 0.0,
+		"flare": 1,
+		"summary": "Synthesizes cold-weather survival rations and magnesium flare reserves (+35 XP, +15 Engineering Rep, +1 Flare).",
+	},
+]
+
+
+
 
 
 

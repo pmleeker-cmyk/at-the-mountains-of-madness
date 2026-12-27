@@ -5630,9 +5630,24 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	var dossier := GameState.get_academic_dossier()
 	_assert(String(dossier["title"]) == "Keeper of the Stacks" and String(dossier["background_name"]) == "RESTRICTED-STACKS ARCHIVIST", "ScholarRPG v5.2: Academic Dossier computes earned Miskatonic title and specialization")
 
+	# 14. v5.2 Playable Caseboard Deductions (Scholarly Hypotheses)
+	GameState.hypotheses_solved.clear()
+	GameState.tomes_studied.clear()
+	GameState.scholar_skills = rpg.default_skills()
+	GameState.dept_reputation = rpg.default_dept_reputation()
+	GameState.research_xp = 0
+	GameState.insight = 10.0
+	_assert(not GameState.can_deduce_hypothesis("hyp_eibon_glacial"), "ScholarRPG v5.2: Hypothesis requires both linked clues before deduction")
+	GameState.tomes_studied["tome_eibon"] = true
+	GameState.scholar_skills["occultism"] = 2
+	var hyp_ok := GameState.deduce_hypothesis("hyp_eibon_glacial")
+	var hyp_dup := GameState.deduce_hypothesis("hyp_eibon_glacial")
+	_assert(hyp_ok and not hyp_dup and GameState.hypotheses_solved.has("hyp_eibon_glacial") and GameState.research_xp >= 35 and GameState.get_dept_reputation("orne_library") >= 15 and GameState.insight >= 15.0, "ScholarRPG v5.2: Proving a Caseboard Hypothesis awards Research XP, Dept Rep, Insight, and cannot repeat")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.scholar_background = "field_geologist"
+	GameState.hypotheses_solved.clear()
 	GameState.gear_tiers = rpg.default_gear_tiers()
 	GameState.dept_reputation = rpg.default_dept_reputation()
 	GameState.tomes_studied.clear()
