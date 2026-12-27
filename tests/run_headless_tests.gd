@@ -3768,6 +3768,8 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	# 8. Item 3: Dynamic Expedition Ambient Audio (Heartbeat, Innsmouth Surf, Dunwich Whippoorwill Silence, Stregoicavar Bell)
 	var prev_muted := GameState.muted
 	GameState.muted = false
+	AudioEngine._heartbeat_timer = 0.05
+	AudioEngine._exp_ambient_timer = 5.0
 	var hb_cue := AudioEngine.tick_expedition_ambience(2.0, 5, 22.0, 1.8, 99.0, 120.0)
 	AudioEngine._exp_ambient_timer = 0.05
 	var surf_cue := AudioEngine.tick_expedition_ambience(0.2, 5, 80.0, 1.9, 99.0, 120.0)
