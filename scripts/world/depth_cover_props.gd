@@ -16,17 +16,33 @@ static func build(parent: Node3D, chapter: int, world_len: float) -> int:
 	var mat := StandardMaterial3D.new()
 	match chapter:
 		5:
-			mat.albedo_color = Color(0.11, 0.13, 0.12) # weathered wharf timber
-			mat.roughness = 0.88
+			mat.albedo_color = Color(0.11, 0.14, 0.13) # rain-slicked wharf timber
+			mat.roughness = 0.34
+			mat.metallic_specular = 0.58
 		6:
 			mat.albedo_color = Color(0.14, 0.13, 0.11) # New England fieldstone
-			mat.roughness = 0.92
+			mat.roughness = 0.82
+			mat.metallic_specular = 0.28
 		4:
-			mat.albedo_color = Color(0.16, 0.11, 0.08) # walnut reading tables/crates
-			mat.roughness = 0.80
+			mat.albedo_color = Color(0.17, 0.11, 0.08) # polished walnut reading tables/crates
+			mat.roughness = 0.38
+			mat.metallic_specular = 0.52
+		7:
+			mat.albedo_color = Color(0.10, 0.15, 0.22) # frost-glazed Hyperborean basalt
+			mat.roughness = 0.36
+			mat.metallic_specular = 0.62
+		8:
+			mat.albedo_color = Color(0.13, 0.10, 0.11) # charred Carpathian slate
+			mat.roughness = 0.54
+			mat.metallic_specular = 0.42
 		_:
-			mat.albedo_color = Color(0.09, 0.11, 0.14) # dark basalt / glacial plinth
-			mat.roughness = 0.90
+			mat.albedo_color = Color(0.09, 0.12, 0.16) # frost-rimmed Antarctic basalt
+			mat.roughness = 0.42
+			mat.metallic_specular = 0.54
+
+	var sil_mat := StandardMaterial3D.new()
+	sil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sil_mat.albedo_color = Color(0.022, 0.026, 0.034)
 
 	var count := 0
 	var x := 10.5
@@ -44,6 +60,35 @@ static func build(parent: Node3D, chapter: int, world_len: float) -> int:
 		m.name = "FgCover_%d" % count
 		m.position = Vector3(x, b.size.y * 0.5, 1.42)
 		root.add_child(m)
+
+		# Sculpted top cap / piling bollard for a richer foreground silhouette
+		var cap := MeshInstance3D.new()
+		var cb := BoxMesh.new()
+		cb.size = Vector3(b.size.x * 0.36, 0.24, b.size.z * 0.86) if chapter == 5 else Vector3(b.size.x * 1.06, 0.12, b.size.z * 1.08)
+		cb.material = mat
+		cap.mesh = cb
+		cap.name = "FgCoverCap_%d" % count
+		cap.position = Vector3(x + (-0.28 if chapter == 5 else 0.0), b.size.y + cb.size.y * 0.5, 1.42)
+		root.add_child(cap)
+
+		# Overhead 2.5D foreground framing silhouette (z = +2.65, high above walking lane)
+		if count % 2 == 0:
+			var ov := MeshInstance3D.new()
+			var ob := BoxMesh.new()
+			if chapter == 5:
+				ob.size = Vector3(2.8, 0.26, 0.24) # slanted wharf timber davit
+			elif chapter == 6 or chapter == 8:
+				ob.size = Vector3(3.4, 0.32, 0.28) # sweeping elm / pine bough overhang
+			else:
+				ob.size = Vector3(2.4, 0.44, 0.30) # jagged ice-arch rib / beam overhang
+			ob.material = sil_mat
+			ov.mesh = ob
+			ov.name = "FgSilhouette_%d" % count
+			ov.position = Vector3(x + 2.2, 4.75, 2.65)
+			ov.rotation_degrees.z = -11.0 if (count % 4 == 0) else 9.0
+			ov.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(ov)
+
 		count += 1
 		x += 12.5
 	return count
