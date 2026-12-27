@@ -487,9 +487,12 @@ func interact(h: Dictionary) -> void:
 				z_choices.push_front({"label": "[OCCULTISM 3] Cross-Index Obed Marsh's Oath (+35 XP · +15 Orne Rep · +10 Insight)", "action": _on_zadok_occult_check.bind(float(h["x"]))})
 			if GameState.flasks > 0 and not GameState.crates_looted.has("zadok_flask"):
 				z_choices.push_front({"label": "Share a Kerosene/Warming Flask (+15 Insight · +1 Thermite Flare · +10 Folklore Rep)", "action": _on_zadok_flask.bind(float(h["x"]))})
+			var z_key := "ng_plus_1932" if GameState.return_expedition_ngplus else GameState.scholar_background
+			var z_react := String(GameState.ScholarRPGScript.ZADOK_SPEC_LINES.get(z_key, ""))
+			var z_body := "Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"%s\"\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\"" % z_react if z_react != "" else "Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\""
 			modals.dialog.open_log(
 				"OLD ZADOK ALLEN · ESOTERIC ORDER WHARF",
-				"Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\"",
+				z_body,
 				"Innsmouth Wharf Encounter",
 				z_choices
 			)

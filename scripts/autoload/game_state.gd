@@ -3517,10 +3517,14 @@ func claim_companion_field_supply() -> Dictionary:
 			add_dept_reputation("folklore_dept", 15)
 			award_research_xp(20, "Wilmarth Field Cache")
 			note = "PROF. WILMARTH'S PACK: +2 Flashbulbs · +1 Flare · +15 Folklore Rep"
+	var handoff := String(ScholarRPGScript.COMPANION_CACHE_HANDOFF.get(equipped_companion, ""))
 	AudioEngine.play_sfx("flask")
 	toast_requested.emit(note, 3.6)
+	if handoff != "":
+		var cname := String(ScholarRPGScript.COMPANIONS.get(equipped_companion, {}).get("name", equipped_companion.to_upper()))
+		field_thought.emit("%s: \"%s\"" % [cname, handoff], 4.4)
 	state_changed.emit()
-	return {"ok": true, "note": note}
+	return {"ok": true, "note": note, "quote": handoff}
 
 
 func get_companion_field_callout(ch: int = -1) -> String:

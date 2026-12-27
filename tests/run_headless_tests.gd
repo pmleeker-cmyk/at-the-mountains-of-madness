@@ -5688,6 +5688,20 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	var can_rank4 := GameState.upgrade_scholar_skill("occultism") # Rank 3 -> 4 (85 XP)
 	_assert(can_rank3 and can_rank4 and GameState.get_skill_rank("occultism") == 4 and GameState.get_dept_rank("orne_library") >= 2 and GameState.flares <= 4, "ScholarRPG v5.3 Balance Audit: Single-run economy naturally reaches Skill Rank 4 and Department Rank 2 without grinding")
 
+	# 17. v5.3 Gemini Narrative Pack: Zadok Spec/NG+ Reactions & Companion Cache Handoffs
+	var zadok_ok := true
+	for zk in ["field_geologist", "stacks_archivist", "antiquarian_scout", "ng_plus_1932"]:
+		var zl := String(rpg.ZADOK_SPEC_LINES.get(zk, ""))
+		if zl.is_empty() or zl.length() > 200 or zl.find("Lovecraft") != -1 or zl.find("Clark Ashton Smith") != -1 or zl.find("Robert E. Howard") != -1:
+			zadok_ok = false
+	_assert(zadok_ok and rpg.ZADOK_SPEC_LINES.size() == 4, "ScholarRPG v5.3: All 4 Zadok Specialization & 1932 NG+ lines are <= 200 chars and 100%% diegetic")
+	var handoff_ok := true
+	for hk in ["armitage", "pabodie", "wilmarth"]:
+		var hl := String(rpg.COMPANION_CACHE_HANDOFF.get(hk, ""))
+		if hl.is_empty() or hl.length() > 175 or hl.find("Lovecraft") != -1 or hl.find("Clark Ashton Smith") != -1 or hl.find("Robert E. Howard") != -1:
+			handoff_ok = false
+	_assert(handoff_ok and rpg.COMPANION_CACHE_HANDOFF.size() == 3 and String(sup_res.get("quote", "")).length() > 20, "ScholarRPG v5.3: All 3 Companion Field Cache handoff quotes are <= 175 chars, 100%% diegetic, and emitted on claim")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.scholar_background = "field_geologist"
