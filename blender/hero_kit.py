@@ -218,7 +218,9 @@ def paint_skin(name, base, seed=97, size=256):
 
 
 def hero_mat(name, tex, rough=1.0, metal=0.0, normal_strength=0.6):
-    """Principled material from a painted (albedo, normal[, occlusion-roughness-metal]) set."""
+    """Principled material from a painted (albedo, normal[, occlusion-roughness-metal]) set.
+    Only the roughness channel is wired: the metal value stays a plain number, so the game can still
+    tell cloth from brass by it."""
     m = nk.mat(name, rough=rough, metal=metal, tex=(tex[0], tex[1]), normal_strength=normal_strength)
     if len(tex) > 2 and tex[2] is not None:
         nt = m.node_tree
@@ -228,7 +230,6 @@ def hero_mat(name, tex, rough=1.0, metal=0.0, normal_strength=0.6):
         sep = nt.nodes.new("ShaderNodeSeparateColor")
         nt.links.new(img.outputs["Color"], sep.inputs["Color"])
         nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
     return m
 
 

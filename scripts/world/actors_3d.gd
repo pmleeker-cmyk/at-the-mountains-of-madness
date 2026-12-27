@@ -11,6 +11,7 @@ var dyer_parka_rig: Node3D
 var dyer_professor_rig: Node3D
 ## Soft shadow under the Professor's shoes in Chapter 0.
 var campus_contact_shadow: MeshInstance3D
+var dyer_ground_shadow: MeshInstance3D # contact disc for the chapters that have no shadow of their own
 ## Id of the hotspot the Professor's head is turned toward ("" when he is looking at nothing).
 var professor_glance_id: String = ""
 var dyer_lamp: SpotLight3D
@@ -72,6 +73,28 @@ const ELDER_WING_RAISE := 0.96 # radians the whole fan lifts from its folded pla
 const ELDER_WING_FAN := 0.366 # further radians between one rib and the next when the fan is open
 var _shog_heave: float = 0.0
 var _breath_phase: float = 0.0
+# Rim light: a thin fresnel edge on Dyer so his outline never sinks into dark stone, shadow or fog
+const RIM_WARM := Color(1.0, 0.72, 0.36) # brass lamplight indoors
+const RIM_COLD := Color(0.50, 0.86, 1.0) # glacial cyan under the open sky
+const RIM_STRENGTH := 0.40
+var _dyer_rim_mat: ShaderMaterial
+var _rim_color: Color = RIM_WARM
+var _rim_strength: float = RIM_STRENGTH
+var dyer_rim_surfaces: int = 0 # meshes of the two costumes that carry the rim overlay
+# Pose blends (0..1), eased every frame so no pose snaps into the next
+const GROUND_SHADOW_LIFT := 0.03
+const CROUCH_DROP := 0.125 # metres the hips sink in the sneak crouch
+const TUCK_DROP := 0.42 # and in the slide or the tunnel crawl
+const LANTERN_GRIP := Vector3(0.012, -0.085, 0.0) # the palm, in the hand joint's own space
+const LANTERN_RAISE_SEC := 0.9
+const SWING_FOLLOW_SEC := 0.16
+var _crouch: float = 0.0
+var _tuck: float = 0.0
+var _lantern_raise: float = 0.0
+var _lantern_raise_timer: float = 0.0
+var _swing_follow: float = 0.0
+var _camera_aim: float = 0.0
+var _lantern_rest: Dictionary = {} # Rig_BeltLantern node -> its place on the belt
 
 
 func _ready() -> void:
@@ -101,10 +124,88 @@ func _collect_joints(node: Node, out: Dictionary) -> void:
 		_collect_joints(child, out)
 
 
+## True while Dyer shows his ice axe at all: in his hand, or hanging from the frog on his belt.
 func is_ice_pick_visible() -> bool:
+	return is_ice_pick_in_hand() or is_ice_pick_on_hip()
+
+
+func is_ice_pick_in_hand() -> bool:
+	return _joint_visible("Rig_IcePick")
+
+
+func is_ice_pick_on_hip() -> bool:
+	return _joint_visible("Rig_IcePickHip")
+
+
+func _joint_visible(key: String) -> bool:
+	return _dyer_joints.has(key) and is_instance_valid(_dyer_joints[key]) and (_dyer_joints[key] as Node3D).visible
+
+
+## The axe hangs at the hip until he swings it. A rig without a belt frog (the campus overcoat)
+## carries it in the hand, as before. Never shown on the calm campus.
+func _sync_ice_pick(in_use: bool) -> void:
+	var owned := GameState.has_pickaxe and GameState.chapter != 0
+	var has_hip := _dyer_joints.has("Rig_IcePickHip") and is_instance_valid(_dyer_joints["Rig_IcePickHip"])
 	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
-		return (_dyer_joints["Rig_IcePick"] as Node3D).visible
-	return false
+		(_dyer_joints["Rig_IcePick"] as Node3D).visible = owned and (in_use or not has_hip)
+	if has_hip:
+		(_dyer_joints["Rig_IcePickHip"] as Node3D).visible = owned and not in_use
+
+
+## Edge-light colour for where Dyer stands: warm brass on the campus and inside the ruins,
+## cold glacial cyan under the open sky.
+static func rim_light_for(chapter: int, indoor: bool) -> Color:
+	return RIM_WARM if (chapter in [0, 4] or indoor) else RIM_COLD
+
+
+func _build_rim_material() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
+uniform vec3 rim_color : source_color = vec3(1.0, 0.72, 0.36);
+uniform float rim_strength : hint_range(0.0, 1.0) = 0.4;
+uniform float rim_power : hint_range(1.0, 8.0) = 3.2;
+void fragment() {
+	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
+	// strongest on edges that face up and away, where a light behind him would catch
+	vec3 world_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float lit = 0.40 + 0.60 * smoothstep(-0.55, 0.55, world_n.y);
+	ALBEDO = rim_color;
+	ALPHA = clamp(edge * lit * rim_strength, 0.0, 1.0);
+}
+"""
+	_dyer_rim_mat = ShaderMaterial.new()
+	_dyer_rim_mat.shader = sh
+	_dyer_rim_mat.set_shader_parameter("rim_color", Vector3(_rim_color.r, _rim_color.g, _rim_color.b))
+	_dyer_rim_mat.set_shader_parameter("rim_strength", _rim_strength)
+
+
+## Lays the rim-light pass over every mesh of a rig. It is an overlay on this actor's own mesh
+## instances, so the models' shared materials are left exactly as they were imported.
+func _apply_rim(node: Node) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_overlay = _dyer_rim_mat
+		dyer_rim_surfaces += 1
+	for child in node.get_children():
+		_apply_rim(child)
+
+
+## Lifts the belt lantern in the near hand for a moment (he holds it up to what he is examining).
+func play_lantern_raise(seconds: float = LANTERN_RAISE_SEC) -> void:
+	_lantern_raise_timer = maxf(_lantern_raise_timer, seconds)
+
+
+func get_lantern_raise() -> float:
+	return _lantern_raise
+
+
+func get_crouch_tuck() -> float:
+	return maxf(_crouch, _tuck)
+
+
+func get_camera_aim() -> float:
+	return _camera_aim
 
 
 func is_field_camera_rigged() -> bool:
@@ -201,6 +302,8 @@ func _build_professor_rig() -> Node3D:
 ## Plays the professor's reach-and-inspect gesture (called when the player uses something).
 func play_interact() -> void:
 	_interact_timer = INTERACT_ANIM_SEC
+	if GameState.chapter != 0:
+		play_lantern_raise()
 
 
 func is_professor_rig_articulated() -> bool:
@@ -251,6 +354,25 @@ func _build_dyer() -> void:
 	campus_contact_shadow.visible = false
 	add_child(campus_contact_shadow)
 
+	# Ground contact disc for every chapter that does not lay a shadow of its own under him
+	# (the campus has the quad above; Chapters I-IV get theirs from the expedition air)
+	dyer_ground_shadow = MeshInstance3D.new()
+	dyer_ground_shadow.name = "DyerGroundShadow"
+	var disc_mesh := PlaneMesh.new()
+	disc_mesh.size = Vector2(1.0, 1.0)
+	var disc_mat := StandardMaterial3D.new()
+	disc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	disc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc_mat.albedo_texture = CampusTextures.soft_blob()
+	disc_mat.albedo_color = Color(0.0, 0.0, 0.0, 0.5)
+	disc_mat.disable_receive_shadows = true
+	disc_mat.disable_fog = true
+	disc_mesh.material = disc_mat
+	dyer_ground_shadow.mesh = disc_mesh
+	dyer_ground_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dyer_ground_shadow.visible = false
+	add_child(dyer_ground_shadow)
+
 	dyer_mesh = Node3D.new()
 	dyer_mesh.name = "DyerVisualRoot"
 	dyer_root.add_child(dyer_mesh)
@@ -268,9 +390,18 @@ func _build_dyer() -> void:
 	_collect_joints(dyer_professor_rig, _professor_joints)
 	dyer_mesh.add_child(dyer_professor_rig)
 
+	# Thin fresnel rim light on both costumes, and where each belt lantern hangs at rest
+	_build_rim_material()
+	dyer_rim_surfaces = 0
+	_apply_rim(dyer_parka_rig)
+	_apply_rim(dyer_professor_rig)
+	_lantern_rest.clear()
+	for joints in [_parka_joints, _professor_joints]:
+		if joints.has("Rig_BeltLantern"):
+			_lantern_rest[joints["Rig_BeltLantern"]] = (joints["Rig_BeltLantern"] as Node3D).position
+
 	sync_player_costume()
-	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
-		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe and GameState.chapter != 0
+	_sync_ice_pick(false)
 
 	# Tight, piercing 1931 carbide headlamp beam for brutal chiaroscuro contrast
 	dyer_lamp = SpotLight3D.new()
@@ -911,9 +1042,10 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		_walk_cycle += delta * cycle_rate
 
 	sync_player_costume()
-	# Toggle gleaming Ice Pick attachment in Dyer's right hand once recovered (never on calm campus)
-	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
-		(_dyer_joints["Rig_IcePick"] as Node3D).visible = GameState.has_pickaxe and GameState.chapter != 0
+	# The ice axe hangs at his hip once recovered and comes to hand for the swing (never on calm campus)
+	var swinging := GameState.swing_timer > 0.0
+	_swing_follow = SWING_FOLLOW_SEC if swinging else maxf(0.0, _swing_follow - delta)
+	_sync_ice_pick(swinging or _swing_follow > 0.0)
 
 	# Prof. Dyer 3D transform: vertical jump/catwalk height, velocity lean, squash-and-stretch, & articulated joints
 	var target_yaw := 0.0 if GameState.player_dir >= 0 else PI
@@ -940,16 +1072,45 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if campus_contact_shadow and is_instance_valid(campus_contact_shadow):
 		campus_contact_shadow.visible = GameState.chapter == 0
 		campus_contact_shadow.position = Vector3(GameState.player_x, CAMPUS_SHADOW_Y, dyer_root.position.z)
+	# The same for every chapter that lays no shadow of its own: a disc on whatever floor or deck is
+	# under his boots, spreading and thinning as he leaves the ground
+	if dyer_ground_shadow and is_instance_valid(dyer_ground_shadow):
+		var has_own_shadow := GameState.chapter == 0 or ExpeditionAtmosphere.palette_for(GameState.chapter, false) != ""
+		dyer_ground_shadow.visible = not has_own_shadow
+		if not has_own_shadow:
+			var ground := ExpeditionAtmosphere.surface_below(GameState.player_x, GameState.player_y)
+			var lift := clampf((GameState.player_y - ground) / ExpeditionAtmosphere.SHADOW_FADE_HEIGHT, 0.0, 1.0)
+			dyer_ground_shadow.position = Vector3(GameState.player_x, ground + GROUND_SHADOW_LIFT, dyer_root.position.z)
+			var disc_w := 1.3 * (1.0 + lift * 0.7)
+			dyer_ground_shadow.scale = Vector3(disc_w, 1.0, disc_w * 0.55)
+			((dyer_ground_shadow.mesh as PlaneMesh).material as StandardMaterial3D).albedo_color.a = (0.20 if GameState.hidden_full else 0.55) * (1.0 - lift * 0.8)
 
-	# Expressive squash-and-stretch (jump stretch, landing impact squash, low crawl/slide crouch)
+	# Pose blends: each eases in and out, so a crouch, a raised lantern or the camera at his eye
+	# is something he moves into rather than a pose he snaps to
+	var crouch_want := GameState.sneaking and not sliding and not GameState.in_low_tunnel and not airborne and not mantling
+	var tuck_want := (sliding or GameState.in_low_tunnel) and not mantling
+	var pose_ease := clampf(delta * 11.0, 0.0, 1.0)
+	_crouch = lerpf(_crouch, 1.0 if crouch_want else 0.0, pose_ease)
+	_tuck = lerpf(_tuck, 1.0 if tuck_want else 0.0, pose_ease)
+	var snapping := GameState.camera_flash_timer > 0.0
+	_camera_aim = lerpf(_camera_aim, 1.0 if snapping else 0.0, clampf(delta * 18.0, 0.0, 1.0))
+	var arm_busy := swinging or _swing_follow > 0.0 or GameState.aim_active or GameState.throw_timer > 0.0 or mantling or snapping
+	_lantern_raise_timer = maxf(0.0, _lantern_raise_timer - delta)
+	# With the headlamp dark he carries the belt lantern up in his near hand to see by
+	var lamp_dark := GameState.started and (not GameState.lamp_on or GameState.battery <= 0.0)
+	var raise_want := GameState.chapter != 0 and (lamp_dark or _lantern_raise_timer > 0.0) and not arm_busy and not airborne and not tuck_want and not GameState.hidden and not (is_professor and interacting)
+	_lantern_raise = lerpf(_lantern_raise, 1.0 if raise_want else 0.0, clampf(delta * 7.0, 0.0, 1.0))
+
+	# Squash-and-stretch stays for the jump and the landing. The crouch and the low tuck are now
+	# posed with his knees, hips and back, so the body is no longer pinched flat to fit.
 	var target_sy := 1.0
 	var target_sx := 1.0
-	if sliding or GameState.in_low_tunnel:
-		target_sy = 0.62
-		target_sx = 1.12
-	elif GameState.sneaking:
-		target_sy = 0.80
-		target_sx = 1.05
+	if tuck_want:
+		target_sy = 0.90
+		target_sx = 1.04
+	elif crouch_want:
+		target_sy = 0.97
+		target_sx = 1.01
 	elif mantling:
 		target_sy = 1.05
 		target_sx = 0.98
@@ -966,124 +1127,242 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_mesh.scale.y = lerpf(dyer_mesh.scale.y, target_sy, clampf(delta * 16.0, 0.0, 1.0))
 	dyer_mesh.scale.z = lerpf(dyer_mesh.scale.z, target_sx, clampf(delta * 16.0, 0.0, 1.0))
 
+	# The walk has weight: the body rises over the planted leg and sinks as the heel comes down
 	var bob := 0.0
 	if not airborne and not sliding and not mantling:
-		bob = absf(sin(_walk_cycle)) * clampf(speed_abs * 0.011, 0.0, 0.085) if moving else sin(_time * 1.8) * 0.012
-	dyer_mesh.position.y = bob
+		bob = (absf(sin(_walk_cycle)) - 0.35) * clampf(speed_abs * 0.011, 0.0, 0.085) * (1.0 - 0.5 * _crouch) if moving else sin(_time * 1.8) * 0.012
+	# bent legs lower him: this is how far the hips drop for the knee and hip angles set below
+	var crouch_drop := _crouch * CROUCH_DROP + _tuck * TUCK_DROP
+	dyer_mesh.position.y = bob - crouch_drop
 
-	# Kinetic body lean (mantle haul, dash dive, athletic slide, momentum run lean)
+	# Kinetic body lean (mantle haul, dash dive, slide, momentum run lean). The lean is worked out
+	# along the way he travels and then turned into the rig's own frame, so it leans into the run
+	# whether he faces right or left.
 	var target_lean := 0.0
 	if mantling:
 		target_lean = -0.26 * float(GameState.player_dir)
 	elif GameState.dash_timer > 0.0:
 		target_lean = -0.30 * float(GameState.dash_dir)
 	elif sliding:
-		target_lean = -0.38 * float(GameState.player_dir)
+		target_lean = 0.20 * float(GameState.player_dir) # feet first, weight back on the trailing hand
+	elif GameState.in_low_tunnel:
+		target_lean = -0.08 * float(GameState.player_dir)
 	elif GameState.turn_skid > 0.0:
 		target_lean = 0.16 * float(GameState.player_dir)
 	elif airborne:
 		target_lean = -clampf(GameState.player_vx * 0.025, -0.22, 0.22)
 	elif GameState.sneaking:
-		target_lean = -0.14 * float(GameState.player_dir)
+		target_lean = -0.04 * float(GameState.player_dir)
 	else:
 		target_lean = -clampf(GameState.player_vx * 0.022, -0.16, 0.16)
-	dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, target_lean, clampf(delta * 14.0, 0.0, 1.0))
+	var rig_facing := 1.0 if cos(dyer_mesh.rotation.y) >= 0.0 else -1.0
+	dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, target_lean * rig_facing, clampf(delta * 14.0, 0.0, 1.0))
 
-	# Articulated limb rig responding to sprint, jump, mantle haul, aimed throw, slide, and overhead pick-chop
+	# Articulated limb rig. Every costume gets the whole of it: stride with knee and elbow flex,
+	# breathing, crouch-tuck, slide, jump, mantle haul, ice-axe swing, aimed throw, camera to the
+	# eye and the raised lantern. Targets are gathered first and applied once, so poses blend.
 	var dyer_sw := sin(_walk_cycle)
+	var dyer_cw := cos(_walk_cycle)
+	var grounded_walk := moving and not airborne and not sliding and not mantling
+	var stride := (clampf(speed_abs * 0.10, 0.0, 0.72) if grounded_walk else 0.0) * (1.0 - 0.35 * _crouch)
+	var stride_a := (clampf(speed_abs * 0.09, 0.0, 0.65) if grounded_walk else 0.0) * (1.0 - 0.5 * _crouch)
 	# Standing still, the Professor is at ease rather than at attention: weight on the back leg,
 	# the near knee loose, one arm a little more bent than the other.
 	var at_ease := 1.0 if (is_professor and not moving and not airborne and not sliding and not mantling and not GameState.sneaking) else 0.0
+	_breath_phase += delta * (2.6 if (moving and speed_abs > 4.5) else (1.5 if is_professor else 1.8))
+	var breath := sin(_breath_phase)
+	var limb_rate := anim_rate
+	var arm_f_rate := anim_rate
+
+	var hip_f := dyer_sw * stride + 0.07 * at_ease
+	var hip_b := -dyer_sw * stride - 0.03 * at_ease
+	var knee_f := -maxf(0.0, dyer_cw) * stride * 1.25 - 0.15 * at_ease
+	var knee_b := -maxf(0.0, -dyer_cw) * stride * 1.25
+	var rest_arm := 0.16 if is_ice_pick_in_hand() else 0.04
+	var arm_f := rest_arm - dyer_sw * stride_a * 0.72 + 0.05 * at_ease + breath * 0.012
+	var arm_b := dyer_sw * stride * 0.78 - 0.05 * at_ease + breath * 0.012
+	var elbow_f := 0.20 + maxf(0.0, -dyer_sw) * stride * 0.95
+	var elbow_b := 0.20 + maxf(0.0, dyer_sw) * stride * 0.95 + 0.16 * at_ease
+	# the hands trail the forearms a little, so the wrists are not locked
+	var wrist_f := dyer_sw * stride * 0.30
+	var wrist_b := -dyer_sw * stride * 0.30
+	var arm_f_yaw := 0.0
+	var arm_b_yaw := 0.0
+	# the back carries the stride: pitched a little into it, shoulders turning against the hips
+	var torso_pitch := -stride * 0.07 - (clampf(speed_abs * 0.006, 0.0, 0.05) if grounded_walk else 0.0)
+	var torso_twist := -dyer_sw * stride * 0.16
+	var head_nod := 0.0
+
+	# Crouch-tuck: knees and hips fold, the back rounds forward, elbows come in to the ribs
+	if _crouch > 0.001:
+		hip_f += 0.55 * _crouch
+		hip_b += 0.55 * _crouch
+		knee_f -= 1.10 * _crouch
+		knee_b -= 1.10 * _crouch
+		torso_pitch -= 0.24 * _crouch
+		arm_f -= 0.10 * _crouch
+		arm_b -= 0.14 * _crouch
+		elbow_f += 0.80 * _crouch
+		elbow_b += 0.85 * _crouch
+		head_nod += 0.10 * _crouch
+	# Low tuck: the baseball slide (lead leg out, trailing leg folded) or the tunnel crawl
+	if _tuck > 0.001:
+		if sliding:
+			hip_f = lerpf(hip_f, 1.30, _tuck)
+			knee_f = lerpf(knee_f, -0.40, _tuck)
+			hip_b = lerpf(hip_b, 0.95, _tuck)
+			knee_b = lerpf(knee_b, -2.05, _tuck)
+			torso_pitch = lerpf(torso_pitch, -0.20, _tuck)
+			arm_f = lerpf(arm_f, 0.55, _tuck)
+			arm_b = lerpf(arm_b, -0.58, _tuck)
+			elbow_b = lerpf(elbow_b, 0.35, _tuck)
+		else:
+			var crawl := dyer_sw * 0.16 * (1.0 if moving else 0.0)
+			hip_f = lerpf(hip_f, 1.25 + crawl, _tuck)
+			hip_b = lerpf(hip_b, 1.25 - crawl, _tuck)
+			knee_f = lerpf(knee_f, -2.15, _tuck)
+			knee_b = lerpf(knee_b, -2.15, _tuck)
+			torso_pitch = lerpf(torso_pitch, -0.55, _tuck)
+			arm_f = lerpf(arm_f, 0.75 - crawl, _tuck)
+			arm_b = lerpf(arm_b, 0.75 + crawl, _tuck)
+			elbow_f = lerpf(elbow_f, 1.05, _tuck)
+			elbow_b = lerpf(elbow_b, 1.05, _tuck)
+			head_nod += 0.35 * _tuck
+
 	if mantling:
 		var m_prog := 1.0 - clampf(GameState.mantle_timer / maxf(0.05, GameState.mantle_dur), 0.0, 1.0)
-		_lerp_joint_z(_dyer_joints, "Rig_HipFront", lerpf(0.85, 0.15, m_prog), clampf(delta * 26.0, 0.0, 1.0))
-		_lerp_joint_z(_dyer_joints, "Rig_HipBack", lerpf(-0.45, -0.10, m_prog), clampf(delta * 26.0, 0.0, 1.0))
-		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", lerpf(0.95, 0.10, m_prog), clampf(delta * 26.0, 0.0, 1.0))
-	elif sliding:
-		_lerp_joint_z(_dyer_joints, "Rig_HipFront", 0.72, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -0.52, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", -0.58, anim_rate)
+		limb_rate = clampf(delta * 26.0, 0.0, 1.0)
+		arm_f_rate = clampf(delta * 28.0, 0.0, 1.0)
+		hip_f = lerpf(0.85, 0.15, m_prog)
+		hip_b = lerpf(-0.45, -0.10, m_prog)
+		knee_f = lerpf(-1.25, -0.20, m_prog)
+		knee_b = -0.50
+		arm_b = lerpf(0.95, 0.10, m_prog)
+		arm_f = lerpf(1.32, 0.24, m_prog)
+		elbow_f = lerpf(0.75, 0.10, m_prog)
+		elbow_b = lerpf(0.85, 0.20, m_prog)
+		torso_pitch = lerpf(-0.22, 0.0, m_prog)
 	elif airborne:
 		var rise := clampf(GameState.player_vy / 8.0, -1.0, 1.0)
-		_lerp_joint_z(_dyer_joints, "Rig_HipFront", 0.58 + rise * 0.18, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -0.42 - rise * 0.14, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", -0.35 + rise * 0.35, anim_rate)
-	else:
-		var dyer_stride := clampf(speed_abs * 0.10, 0.0, 0.72) if moving else 0.0
-		_lerp_joint_z(_dyer_joints, "Rig_HipFront", dyer_sw * dyer_stride + 0.07 * at_ease, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_HipBack", -dyer_sw * dyer_stride - 0.03 * at_ease, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmBack", dyer_sw * dyer_stride * 0.78 - 0.05 * at_ease, anim_rate)
+		hip_f = 0.58 + rise * 0.18
+		hip_b = -0.42 - rise * 0.14
+		knee_f = -0.85
+		knee_b = -0.35 - maxf(0.0, -rise) * 0.30
+		arm_b = -0.35 + rise * 0.35
+		arm_f = 0.42 + clampf(GameState.player_vy * 0.04, -0.25, 0.30)
+		elbow_f = 0.45
+		elbow_b = 0.55
+		torso_pitch = -0.06 + rise * 0.05
 
+	# The near arm: ice-axe swing, aimed throw, camera, raised lantern, or the Professor's reach
 	if mantling:
-		var m_prog2 := 1.0 - clampf(GameState.mantle_timer / maxf(0.05, GameState.mantle_dur), 0.0, 1.0)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", lerpf(1.32, 0.24, m_prog2), clampf(delta * 28.0, 0.0, 1.0))
-	elif GameState.swing_timer > 0.0:
+		pass
+	elif swinging:
+		# wind up over the shoulder, then the weight of the head brings it down and through
 		var prog := 1.0 - clampf(GameState.swing_timer / 0.2, 0.0, 1.0)
-		var chop := lerpf(1.42, -0.82, prog)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", chop, clampf(delta * 30.0, 0.0, 1.0))
+		var strike := clampf((prog - 0.22) / 0.78, 0.0, 1.0)
+		arm_f = lerpf(1.85, 2.35, prog / 0.22) if prog < 0.22 else lerpf(2.35, 0.18, pow(strike, 1.5))
+		elbow_f = lerpf(1.15, 0.12, strike)
+		wrist_f = lerpf(-0.40, 0.32, strike)
+		arm_b = lerpf(0.10, -0.55, strike)
+		elbow_b = 0.55
+		torso_twist = lerpf(0.20, -0.18, strike)
+		torso_pitch += lerpf(0.06, -0.20, strike)
+		arm_f_rate = clampf(delta * 34.0, 0.0, 1.0)
+	elif _swing_follow > 0.0:
+		arm_f = 0.10
+		elbow_f = 0.22
+		wrist_f = 0.20
+		torso_pitch -= 0.10
 	elif GameState.aim_active:
 		var aim_pitch := clampf(atan2(GameState.aim_vy, maxf(1.5, absf(GameState.aim_vx))), -0.25, 1.25)
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.55 + aim_pitch * 0.65, clampf(delta * 20.0, 0.0, 1.0))
+		arm_f = 0.55 + aim_pitch * 0.65
+		elbow_f = 0.10
+		arm_b = -0.28
+		torso_twist = -0.12
+		arm_f_rate = clampf(delta * 20.0, 0.0, 1.0)
 	elif GameState.throw_timer > 0.0:
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.96, clampf(delta * 24.0, 0.0, 1.0))
-	elif airborne:
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.42 + clampf(GameState.player_vy * 0.04, -0.25, 0.30), anim_rate)
-	elif sliding:
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.55, anim_rate)
+		arm_f = 0.96
+		elbow_f = 0.10
+		arm_b = -0.30
+		torso_twist = 0.14
+		torso_pitch -= 0.06
+		arm_f_rate = clampf(delta * 24.0, 0.0, 1.0)
+	elif is_professor and interacting:
+		var reach := sin(clampf(1.0 - _interact_timer / INTERACT_ANIM_SEC, 0.0, 1.0) * PI)
+		arm_f = 0.30 + reach * 0.95
+		elbow_f = 0.35 + reach * 0.55
+		wrist_f = -0.20 * reach
+		torso_pitch -= 0.10
+		arm_f_rate = clampf(delta * 22.0, 0.0, 1.0)
 	else:
-		var rest_arm := 0.16 if GameState.has_pickaxe else 0.04
-		var stride_a := clampf(speed_abs * 0.09, 0.0, 0.65) if moving else 0.0
-		_lerp_joint_z(_dyer_joints, "Rig_ArmFront", rest_arm - dyer_sw * stride_a * 0.72 + 0.05 * at_ease, anim_rate)
+		# lantern lifted in the near hand: upper arm forward, forearm up, the light held out ahead of him
+		arm_f = lerpf(arm_f, 0.80, _lantern_raise)
+		elbow_f = lerpf(elbow_f, 0.85, _lantern_raise)
+		wrist_f = lerpf(wrist_f, -0.15, _lantern_raise)
+		torso_twist += 0.10 * _lantern_raise
+		head_nod -= 0.04 * _lantern_raise
+	# Camera aim: both hands bring Pickman's Lens up off the chest and he looks down into the finder
+	if _camera_aim > 0.001 and not mantling and not swinging:
+		arm_f = lerpf(arm_f, 0.15, _camera_aim)
+		arm_b = lerpf(arm_b, 0.15, _camera_aim)
+		elbow_f = lerpf(elbow_f, 1.60, _camera_aim)
+		elbow_b = lerpf(elbow_b, 1.60, _camera_aim)
+		arm_f_yaw = 0.55 * _camera_aim
+		arm_b_yaw = -0.55 * _camera_aim
+		wrist_f = lerpf(wrist_f, 0.25, _camera_aim)
+		wrist_b = lerpf(wrist_b, 0.25, _camera_aim)
+		torso_pitch -= 0.05 * _camera_aim
+		head_nod -= 0.14 * _camera_aim
+		arm_f_rate = clampf(delta * 22.0, 0.0, 1.0)
 
-	# Professor rig extras: knee and elbow flex through the stride, breathing chest, shoulder
-	# counter-twist, and a reach-and-inspect gesture while using something.
+	_lerp_joint_z(_dyer_joints, "Rig_HipFront", hip_f, limb_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_HipBack", hip_b, limb_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_KneeFront", knee_f, limb_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_KneeBack", knee_b, limb_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_ArmFront", arm_f, arm_f_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_ArmBack", arm_b, limb_rate)
+	_lerp_joint_y(_dyer_joints, "Rig_ArmFront", arm_f_yaw, arm_f_rate)
+	_lerp_joint_y(_dyer_joints, "Rig_ArmBack", arm_b_yaw, limb_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_ElbowFront", elbow_f, arm_f_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_ElbowBack", elbow_b, limb_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_HandFront", wrist_f, arm_f_rate)
+	_lerp_joint_z(_dyer_joints, "Rig_HandBack", wrist_b, limb_rate)
+
+	# Breathing chest, shoulder counter-twist and the pitch of the back
+	if _dyer_joints.has("Rig_Torso") and is_instance_valid(_dyer_joints["Rig_Torso"]):
+		var torso_j := _dyer_joints["Rig_Torso"] as Node3D
+		torso_j.scale = Vector3(1.0 + breath * 0.012, 1.0 + breath * 0.008, 1.0 + breath * 0.012)
+		torso_j.rotation.y = lerpf(torso_j.rotation.y, torso_twist, anim_rate)
+		torso_j.rotation.z = lerpf(torso_j.rotation.z, torso_pitch, anim_rate)
+		torso_j.rotation.x = lerpf(torso_j.rotation.x, (0.028 + sin(_time * 0.42) * 0.010) * at_ease, clampf(delta * 3.0, 0.0, 1.0))
+
+	# The overcoat's skirt swings on its own joints: the fronts ride up over the leading thigh,
+	# the back falls away behind the trailing one and streams a little when he moves
+	var skirt_flow := clampf(speed_abs * 0.022, 0.0, 0.20) if grounded_walk else 0.0
+	_lerp_joint_z(_dyer_joints, "Rig_CoatFront", clampf(maxf(hip_f, hip_b), -0.02, 1.3) * 0.80 + sin(_time * 1.3) * 0.008, clampf(delta * 12.0, 0.0, 1.0))
+	_lerp_joint_z(_dyer_joints, "Rig_CoatBack", minf(minf(hip_f, hip_b), 0.0) * 0.80 - skirt_flow - (clampf(GameState.player_vy * 0.03, 0.0, 0.35) if airborne else 0.0), clampf(delta * 9.0, 0.0, 1.0))
+	# The parka's scarf tail lifts off his chest in a gust or a fall and flutters as it goes
+	var tail_wind := GameState.gust_intensity * 0.55 + (clampf(-GameState.player_vy * 0.05, 0.0, 0.6) if airborne else 0.0) + clampf(speed_abs * 0.012, 0.0, 0.10)
+	_lerp_joint_z(_dyer_joints, "Rig_ScarfTail", tail_wind * (0.75 + 0.25 * sin(_time * 6.1)) + 0.02 * sin(_time * 2.2), clampf(delta * 8.0, 0.0, 1.0))
+	_lerp_joint_x(_dyer_joints, "Rig_ScarfTail", sin(_time * 4.3 + _walk_cycle) * (0.04 + tail_wind * 0.30), clampf(delta * 8.0, 0.0, 1.0))
+
+	# The head idles, turns in with the reach, or glances at whatever is near enough to use
+	var head_yaw := sin(_time * 0.55) * 0.12 * (0.0 if moving else 1.0)
 	if is_professor:
-		_breath_phase += delta * (2.6 if (moving and speed_abs > 4.5) else 1.5)
-		var breath := sin(_breath_phase)
-		var grounded_walk := moving and not airborne and not sliding and not mantling
-		var stride_k := clampf(speed_abs * 0.10, 0.0, 0.72) if grounded_walk else 0.0
-		var dyer_cw := cos(_walk_cycle)
-		var knee_f := -maxf(0.0, dyer_cw) * stride_k * 1.25
-		var knee_b := -maxf(0.0, -dyer_cw) * stride_k * 1.25
-		if airborne:
-			knee_f = -0.85
-			knee_b = -0.35
-		elif sliding or mantling:
-			knee_f = -0.95
-			knee_b = -0.50
-		elif GameState.sneaking:
-			knee_f -= 0.38
-			knee_b -= 0.38
-		knee_f -= 0.15 * at_ease
-		_lerp_joint_z(_dyer_joints, "Rig_KneeFront", knee_f, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_KneeBack", knee_b, anim_rate)
-		var elbow_f := 0.20 + maxf(0.0, -dyer_sw) * stride_k * 0.95
-		var elbow_b := 0.20 + maxf(0.0, dyer_sw) * stride_k * 0.95 + 0.16 * at_ease
-		if GameState.swing_timer > 0.0 or GameState.aim_active or GameState.throw_timer > 0.0 or mantling:
-			elbow_f = 0.10
 		if interacting:
-			var reach := sin(clampf(1.0 - _interact_timer / INTERACT_ANIM_SEC, 0.0, 1.0) * PI)
-			_lerp_joint_z(_dyer_joints, "Rig_ArmFront", 0.30 + reach * 0.95, clampf(delta * 22.0, 0.0, 1.0))
-			elbow_f = 0.35 + reach * 0.55
-		_lerp_joint_z(_dyer_joints, "Rig_ElbowFront", elbow_f, anim_rate)
-		_lerp_joint_z(_dyer_joints, "Rig_ElbowBack", elbow_b, anim_rate)
-		if _dyer_joints.has("Rig_Torso") and is_instance_valid(_dyer_joints["Rig_Torso"]):
-			var torso_j := _dyer_joints["Rig_Torso"] as Node3D
-			torso_j.scale = Vector3(1.0 + breath * 0.012, 1.0 + breath * 0.008, 1.0 + breath * 0.012)
-			torso_j.rotation.y = lerpf(torso_j.rotation.y, -dyer_sw * stride_k * 0.16, anim_rate)
-			torso_j.rotation.z = lerpf(torso_j.rotation.z, (-0.10 if interacting else 0.0) - stride_k * 0.05, anim_rate)
-			torso_j.rotation.x = lerpf(torso_j.rotation.x, (0.028 + sin(_time * 0.42) * 0.010) * at_ease, clampf(delta * 3.0, 0.0, 1.0))
-		# The head idles, turns in with the reach, or glances at whatever is near enough to use
-		var head_yaw := 0.30 if interacting else sin(_time * 0.55) * 0.12 * (0.0 if moving else 1.0)
+			head_yaw = 0.30
 		professor_glance_id = ""
 		if not interacting and GameState.chapter == 0:
 			var near: Dictionary = GameState.get_nearest_hotspot(GLANCE_REACH)
 			if not near.is_empty():
 				professor_glance_id = String(near.get("id", near.get("kind", "?")))
 				head_yaw = glance_yaw(float(near["x"]) - GameState.player_x, GLANCE_PROP_Z - dyer_root.position.z, dyer_mesh.rotation.y) * (0.55 if moving else 1.0)
-		_lerp_joint_y(_dyer_joints, "Rig_Head", head_yaw, clampf(delta * 6.0, 0.0, 1.0))
+	else:
+		head_yaw *= 0.6
+	_lerp_joint_y(_dyer_joints, "Rig_Head", head_yaw, clampf(delta * 6.0, 0.0, 1.0))
 
-	# Physical swinging brass belt storm-lantern & 1931 Folding Bellows Camera rig pivots
+	# Physical swinging brass belt lantern, carried up in the near hand when it is raised
 	var lantern_swing := -clampf(GameState.player_vx * float(GameState.player_dir) * 0.052, -0.42, 0.42)
 	if moving and not airborne:
 		lantern_swing += sin(_walk_cycle * 2.0) * 0.14
@@ -1091,20 +1370,40 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		lantern_swing += clampf(GameState.player_vy * 0.035, -0.28, 0.28)
 	else:
 		lantern_swing += sin(_time * 2.3) * 0.04
-	_lerp_joint_z(_dyer_joints, "Rig_BeltLantern", lantern_swing, clampf(delta * 12.0, 0.0, 1.0))
+	_lerp_joint_z(_dyer_joints, "Rig_BeltLantern", lantern_swing * (1.0 - 0.5 * _lantern_raise), clampf(delta * 12.0, 0.0, 1.0))
 	_lerp_joint_x(_dyer_joints, "Rig_BeltLantern", sin(_time * 1.9 + _walk_cycle) * 0.08, clampf(delta * 10.0, 0.0, 1.0))
+	if _dyer_joints.has("Rig_BeltLantern") and is_instance_valid(_dyer_joints["Rig_BeltLantern"]):
+		var lantern_j := _dyer_joints["Rig_BeltLantern"] as Node3D
+		if _lantern_rest.has(lantern_j):
+			var hook: Vector3 = _lantern_rest[lantern_j]
+			var held := hook
+			var hand_j := _dyer_joints.get("Rig_HandFront") as Node3D
+			var holder := lantern_j.get_parent() as Node3D
+			if _lantern_raise > 0.001 and hand_j != null and holder != null and hand_j.is_inside_tree():
+				held = holder.global_transform.affine_inverse() * (hand_j.global_transform * LANTERN_GRIP)
+			lantern_j.position = hook.lerp(held, _lantern_raise)
 
-	var cam_pose_z := 0.54 if GameState.camera_flash_timer > 0.0 else (sin(_walk_cycle) * 0.06 if moving else 0.0)
+	var cam_pose_z := 0.54 if snapping else (sin(_walk_cycle) * 0.06 if moving else 0.0)
 	_lerp_joint_z(_dyer_joints, "Rig_FieldCamera", cam_pose_z, clampf(delta * 22.0, 0.0, 1.0))
 
-	var dyer_head_pitch := (-0.20 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0) + sin(_time * 1.4) * 0.04
+	# The head keeps level as the back pitches, and dips to the crawl, the aim and the finder
+	var dyer_head_pitch := (-0.12 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0) + sin(_time * 1.4) * 0.04 + breath * 0.010
 	if GameState.aim_active:
 		dyer_head_pitch = clampf(atan2(GameState.aim_vy, maxf(2.0, absf(GameState.aim_vx))) * 0.35, -0.15, 0.35)
 	elif airborne:
 		dyer_head_pitch += clampf(GameState.player_vy * 0.025, -0.18, 0.18)
 	if GameState.echo > 65.0 or GameState.sanity < 35.0:
 		dyer_head_pitch += 0.12
+	dyer_head_pitch += head_nod - torso_pitch * 0.6
 	_lerp_joint_z(_dyer_joints, "Rig_Head", dyer_head_pitch, clampf(delta * 10.0, 0.0, 1.0))
+
+	# Rim light: warm brass indoors, glacial cyan in the open, dimmed when he is hiding
+	var rim_target := rim_light_for(GameState.chapter, bool(GameState.get_current_zone().get("indoor", false)))
+	_rim_color = _rim_color.lerp(rim_target, clampf(delta * 3.0, 0.0, 1.0))
+	_rim_strength = lerpf(_rim_strength, RIM_STRENGTH * (0.25 if GameState.hidden_full else (0.55 if GameState.hidden else 1.0)), clampf(delta * 5.0, 0.0, 1.0))
+	if _dyer_rim_mat:
+		_dyer_rim_mat.set_shader_parameter("rim_color", Vector3(_rim_color.r, _rim_color.g, _rim_color.b))
+		_dyer_rim_mat.set_shader_parameter("rim_strength", _rim_strength)
 
 	# Headlamp real 3D SpotLight3D + soft volumetric cone mesh, pitch sweep & ominous stress flicker
 	var stress := maxf(
@@ -1135,13 +1434,15 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:
-		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if (sliding or GameState.in_low_tunnel) else 0.96 + bob * 0.5, 0.36)
+		var lantern_at := Vector3(-0.22 * float(GameState.player_dir), 0.65 if (sliding or GameState.in_low_tunnel) else 0.96 + bob * 0.5, 0.36)
+		# raised, the light goes up and out ahead of him with the lantern
+		dyer_belt_lantern.position = lantern_at.lerp(Vector3(0.42 * float(GameState.player_dir), 1.32, 0.36), _lantern_raise)
 		if GameState.hidden_full:
 			dyer_belt_lantern.light_energy = 0.18
 		elif GameState.hidden:
 			dyer_belt_lantern.light_energy = 0.85
 		else:
-			dyer_belt_lantern.light_energy = (2.4 + sin(_time * 9.5) * 0.22) * (0.85 + 0.15 * lamp_mul)
+			dyer_belt_lantern.light_energy = (2.4 + sin(_time * 9.5) * 0.22) * (0.85 + 0.15 * lamp_mul) * (1.0 + 0.45 * _lantern_raise)
 
 	# Blind Albino Penguins: articulated webbed-foot stomp, flipper flare, & listening head-cock
 	for p in penguin_nodes:

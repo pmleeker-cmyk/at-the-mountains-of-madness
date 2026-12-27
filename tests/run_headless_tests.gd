@@ -760,6 +760,7 @@ func _run_all() -> void:
 
 	_run_hero_creature_tests(main)
 	await _run_dyer_parka_tests(main)
+	await _run_hero_dyer_polish_tests(main)
 	_run_live_dual_state_and_caption_tests(main)
 	_run_v4_balance_and_qa_audit(main)
 	_run_v5_scholar_rpg_tests(main)
@@ -4102,16 +4103,19 @@ func _run_dyer_parka_tests(main: MainGame) -> void:
 	var ruff := _material_span(rig, "Rig_Head", "DyerFur")
 	_assert(ruff.x < chin_y - 0.02 and ruff.y > eyes.y + 0.06 and ruff.y < height, "A fur ruff frames the face from below the chin to over the brow")
 	var scarf := _material_span(rig, "Rig_Torso", "DyerScarf")
-	_assert(scarf.y > chin_y - 0.03 and scarf.y < chin_y + 0.03 and scarf.x < 1.30, "The scarf fills the collar up to the chin, so no long bare neck shows, and its end hangs down the chest")
+	var scarf_tail := _material_span(rig, "Rig_ScarfTail", "DyerScarf")
+	_assert(scarf.y > chin_y - 0.03 and scarf.y < chin_y + 0.03 and scarf_tail.x < 1.30 and scarf_tail.y > scarf.x, "The scarf fills the collar up to the chin, so no long bare neck shows, and its free tail hangs down the chest")
 	var fur_mat := head_mats.get("DyerFur") as BaseMaterial3D
 	_assert(fur_mat != null and fur_mat.albedo_texture != null and fur_mat.normal_enabled, "The fur has its own texture and relief")
 
 	# 3. Mittens with a thumb and a fur-topped gauntlet, on both hands
 	var mitts_ok := true
-	for elbow in ["Rig_ElbowFront", "Rig_ElbowBack"]:
-		var mitt := _material_span(rig, elbow, "DyerMitten")
-		var cuff := _material_span(rig, elbow, "DyerFur")
-		if mitt.y - mitt.x < 0.20 or mitt.y - mitt.x > 0.32 or cuff.y < mitt.y - 0.03 or cuff.x > mitt.y:
+	for arm_side in ["Front", "Back"]:
+		# the gauntlet cuff is on the forearm, the mitt itself on the wrist joint below it
+		var gauntlet := _material_span(rig, "Rig_Elbow" + arm_side, "DyerMitten")
+		var mitt := _material_span(rig, "Rig_Hand" + arm_side, "DyerMitten")
+		var cuff := _material_span(rig, "Rig_Elbow" + arm_side, "DyerFur")
+		if gauntlet.y - mitt.x < 0.20 or gauntlet.y - mitt.x > 0.32 or mitt.y < gauntlet.x - 0.005 or cuff.y < gauntlet.y - 0.03 or cuff.x > gauntlet.y:
 			mitts_ok = false
 	_assert(mitts_ok, "Each hand wears a gauntlet mitten with a fur cuff")
 
@@ -4208,6 +4212,360 @@ func _run_dyer_parka_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 
 
+
+## The two playable Prof. Dyer hero rigs after the polish pass (blender/build_professor.py,
+## blender/build_dyer.py, blender/hero_kit.py) and their in-engine treatment in actors_3d.gd:
+## budget, painted textures, field gear, rim light, weighted poses and the ground shadow.
+func _run_hero_dyer_polish_tests(main: MainGame) -> void:
+	var actors: Actors3D = main.actors
+	const HERO_BUDGET := 18000
+
+	# 1. Both rigs load cleanly, stand on the ground at the origin facing +x, inside the hero budget
+	var hero_tris: Dictionary = {}
+	for model in ["char_professor.glb", "char_dyer.glb"]:
+		var path: String = "res://assets/models/" + model
+		var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		_assert(scene != null, "%s loads cleanly" % model)
+		if scene == null:
+			continue
+		var inst := scene.instantiate() as Node3D
+		main.add_child(inst)
+		var tris := _triangle_count(inst)
+		hero_tris[model] = tris
+		_assert(tris > 9000 and tris < HERO_BUDGET, "%s is sculpted and inside the hero budget: %d of %d triangles" % [model, tris, HERO_BUDGET])
+		var box := _merged_aabb(inst)
+		_assert(absf(box.position.y) < 0.01 and box.end.y > 1.74 and box.end.y < 1.88, "%s stands on the ground at y = 0, %.2f m tall" % [model, box.end.y])
+		var cam_j := inst.find_child("Rig_FieldCamera", true, false) as Node3D
+		var head_j := inst.find_child("Rig_Head", true, false) as Node3D
+		_assert(cam_j != null and head_j != null and inst.to_local(cam_j.global_position).x > 0.08 and absf(inst.to_local(head_j.global_position).x) < 0.03 and absf(box.get_center().z) < 0.08, "%s faces +x with the camera on its chest and stands centred on its origin" % model)
+		var bare := 0
+		var meshes := 0
+		for mi_node in inst.find_children("*", "MeshInstance3D", true, false):
+			var mi := mi_node as MeshInstance3D
+			meshes += 1
+			for si in range(mi.mesh.get_surface_count()):
+				if mi.mesh.surface_get_material(si) == null:
+					bare += 1
+		_assert(meshes >= 14 and bare == 0, "%s has a material on every surface of its %d meshes" % [model, meshes])
+		# painted hero textures: 1024 x 1024 albedo with a normal map and a roughness map
+		var mats := _materials_by_name(inst)
+		var painted: Array = []
+		var shaded := 0
+		for mname in mats.keys():
+			var bm := mats[mname] as BaseMaterial3D
+			if bm == null:
+				continue
+			if bm.vertex_color_use_as_albedo:
+				shaded += 1
+			if bm.albedo_texture != null and bm.albedo_texture.get_width() == 1024 and bm.albedo_texture.get_height() == 1024 and bm.normal_enabled and bm.normal_texture != null and bm.roughness_texture != null:
+				painted.append(String(mname))
+		painted.sort()
+		_assert(painted.size() >= 3, "%s wears painted 1024 x 1024 textures with normal and roughness maps (%s)" % [model, ", ".join(painted)])
+		_assert(shaded >= mats.size() - 1, "%s carries its baked fold and face shading into the game (%d of %d materials)" % [model, shaded, mats.size()])
+		inst.queue_free()
+
+	# 2. Campus (Chapter 0): the tweed-and-overcoat rig with its field gear
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_vx = 0.0
+	for _i in range(6):
+		main._process(0.05)
+	var prof: Node3D = actors.dyer_professor_rig
+	_assert(GameState.chapter == 0 and prof.visible and not actors.dyer_parka_rig.visible and _rig_is_sound(prof), "On the campus (Chapter 0) the overcoat rig is the one shown, every mesh and joint sound")
+	for j in actors._professor_joints.values():
+		(j as Node3D).rotation = Vector3.ZERO
+	var missing_p: Array = []
+	for key in ["Rig_HandFront", "Rig_HandBack", "Rig_CoatFront", "Rig_CoatBack", "Rig_BeltLantern", "Rig_FieldCamera", "Rig_IcePick"]:
+		if not actors._professor_joints.has(key):
+			missing_p.append(key)
+	_assert(missing_p.is_empty(), "The overcoat rig has wrists, a swinging coat skirt, the lantern and the camera as joints (missing: %s)" % str(missing_p))
+	var coat_top := _material_span(prof, "Rig_Torso", "ProfOvercoat")
+	var coat_hem := _material_span(prof, "Rig_CoatBack", "ProfOvercoat")
+	var coat_front := _material_span(prof, "Rig_CoatFront", "ProfOvercoat")
+	_assert(coat_top.y > 1.42 and coat_hem.x > 0.40 and coat_hem.x < 0.52 and absf(coat_front.x - coat_hem.x) < 0.01, "A long overcoat falls from the collar to a hem at the knee (%.2f m)" % coat_hem.x)
+	var coat_waist := _material_half_width(prof, "Rig_Torso", "ProfOvercoat", 0.98, 1.03)
+	var coat_chest := _material_half_width(prof, "Rig_Torso", "ProfOvercoat", 1.28, 1.34)
+	var coat_skirt := _material_half_width(prof, "Rig_CoatBack", "ProfOvercoat", 0.45, 0.50)
+	_assert(coat_chest > coat_waist + 0.012 and coat_skirt > coat_waist + 0.03, "The belt gives the coat a waist (hem %.0f, waist %.0f, chest %.0f mm half-width)" % [coat_skirt * 1000.0, coat_waist * 1000.0, coat_chest * 1000.0])
+	var tweed := _material_span(prof, "Rig_Torso", "ProfTweed")
+	var prof_scarf := _material_span(prof, "Rig_Torso", "ProfScarf")
+	_assert(tweed.y > 1.40 and tweed.x < 1.0 and prof_scarf.y > 1.44 and prof_scarf.x < 1.16, "The tweed jacket shows in the open chest of the coat, with a scarf hanging inside the lapels")
+	var satchel := _material_span(prof, "Rig_Torso", "ProfSatchel")
+	_assert(satchel.x < 0.86 and satchel.y > 1.40, "The satchel hangs at his hip from a strap that crosses the chest to the far shoulder")
+	var cam_brass := _material_span(prof, "Rig_FieldCamera", "ProfBrass")
+	var cam_bellows := _material_span(prof, "Rig_FieldCamera", "ProfBellows")
+	_assert(cam_brass.y > cam_brass.x + 0.08 and cam_bellows.y > cam_bellows.x + 0.04 and cam_brass.x > 1.0 and cam_brass.y < 1.32, "Pickman's Lens hangs on his chest: brass lens, pleated bellows and a flash pan")
+	var lantern_brass := _material_span(prof, "Rig_BeltLantern", "ProfBrass")
+	var lantern_glow := _material_span(prof, "Rig_BeltLantern", "ProfLanternFlame")
+	_assert(lantern_brass.y > 0.98 and lantern_brass.y < 1.06 and lantern_glow.x > 0.78 and lantern_glow.y < lantern_brass.y, "A brass pocket lantern hangs from a hook on his belt")
+	var brogue_ok := true
+	for knee in ["Rig_KneeFront", "Rig_KneeBack"]:
+		var brogue := _material_span(prof, knee, "ProfOxford")
+		var psole := _material_span(prof, knee, "ProfSole")
+		if brogue.y < 0.10 or brogue.y > 0.14 or absf(psole.x) > 0.005:
+			brogue_ok = false
+	_assert(brogue_ok, "He wears laced brogues with their soles on the floor")
+	_assert(actors.is_field_camera_rigged() and not actors.is_ice_pick_visible(), "On the campus the camera is on him and the ice axe is not")
+
+	# 3. Rim light: an overlay on every mesh of both costumes, warm indoors and cold in the open
+	var rim_ok := true
+	var rim_count := 0
+	var rim_shared_clean := true
+	for rig_node in [actors.dyer_professor_rig, actors.dyer_parka_rig]:
+		for mi_node in (rig_node as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var mi := mi_node as MeshInstance3D
+			rim_count += 1
+			if mi.material_overlay != actors._dyer_rim_mat:
+				rim_ok = false
+			for si in range(mi.mesh.get_surface_count()):
+				if mi.mesh.surface_get_material(si).next_pass != null:
+					rim_shared_clean = false
+	var rim_shader := actors._dyer_rim_mat.shader.code if actors._dyer_rim_mat != null else ""
+	_assert(rim_ok and rim_count >= 30 and rim_count == actors.dyer_rim_surfaces and rim_shared_clean, "A rim-light pass overlays every mesh of Dyer's two costumes (%d) without touching the models' own materials" % rim_count)
+	_assert(rim_shader.contains("blend_add") and rim_shader.contains("unshaded") and rim_shader.contains("dot(normalize(NORMAL), normalize(VIEW))") and rim_shader.contains("depth_draw_never"), "The rim is an additive fresnel edge: it lights his outline and never darkens or hides him")
+	var warm := Actors3D.rim_light_for(0, false)
+	var cold := Actors3D.rim_light_for(1, false)
+	_assert(warm.r > warm.b + 0.3 and cold.b > cold.r + 0.3 and Actors3D.rim_light_for(1, true) == warm and Actors3D.rim_light_for(4, false) == warm and Actors3D.rim_light_for(7, false) == cold, "The rim is warm brass on the campus and inside the ruins, cold glacial cyan under the open sky")
+	for _i in range(60):
+		actors.sync_visuals(0.05, false)
+	var rim_live: Vector3 = actors._dyer_rim_mat.get_shader_parameter("rim_color")
+	var rim_campus_strength: float = actors._dyer_rim_mat.get_shader_parameter("rim_strength")
+	_assert(rim_live.x > rim_live.z + 0.3 and rim_campus_strength > 0.2 and rim_campus_strength <= 0.5, "On the campus the rim settles to warm brass and stays subtle (strength %.2f)" % rim_campus_strength)
+	_assert(actors.campus_contact_shadow.visible and not actors.dyer_ground_shadow.visible, "On the campus the rug shadow is under his shoes and the expedition disc is put away")
+
+	# 4. The overcoat's skirt swings with the stride and he still walks with weight
+	GameState.player_dir = 1
+	var front_max := 0.0
+	var back_min := 0.0
+	var elbow_max := 0.0
+	for _i in range(40):
+		GameState.player_vx = 3.4
+		actors.sync_visuals(0.05, true)
+		front_max = maxf(front_max, (actors._professor_joints["Rig_CoatFront"] as Node3D).rotation.z)
+		back_min = minf(back_min, (actors._professor_joints["Rig_CoatBack"] as Node3D).rotation.z)
+		elbow_max = maxf(elbow_max, (actors._professor_joints["Rig_ElbowFront"] as Node3D).rotation.z)
+	_assert(front_max > 0.12 and back_min < -0.12 and elbow_max > 0.3, "Walking, the coat fronts ride up over the leading thigh and the back streams behind (%.2f / %.2f rad)" % [front_max, back_min])
+	GameState.player_vx = 0.0
+
+	# 5. Antarctica (Chapter I): the parka rig with its expedition gear
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.shoggoth_stun = 99.0
+	GameState.player_vx = 0.0
+	GameState.lamp_on = true
+	GameState.has_pickaxe = true
+	for _i in range(6):
+		main._process(0.05)
+		GameState.shoggoth_stun = 99.0
+	var parka: Node3D = actors.dyer_parka_rig
+	_assert(GameState.chapter == 1 and parka.visible and not actors.dyer_professor_rig.visible and _rig_is_sound(parka), "In Antarctica (Chapter I) the parka rig is the one shown, every mesh and joint sound")
+	var pj: Dictionary = actors._parka_joints
+	for j in pj.values():
+		(j as Node3D).rotation = Vector3.ZERO
+	var missing_d: Array = []
+	for key in ["Rig_HandFront", "Rig_HandBack", "Rig_ScarfTail", "Rig_IcePickHip", "Rig_IcePick", "Rig_BeltLantern", "Rig_FieldCamera"]:
+		if not pj.has(key):
+			missing_d.append(key)
+	_assert(missing_d.is_empty(), "The parka rig has wrists, a free scarf tail and a belt frog for the axe as joints (missing: %s)" % str(missing_d))
+	var d_eyes := _material_span(parka, "Rig_Head", "DyerEyeWhite")
+	var goggles := _material_span(parka, "Rig_Head", "DyerGoggleGlass")
+	var lamp_glass := _material_span(parka, "Rig_Head", "DyerHeadlampGlass")
+	_assert(goggles.x > d_eyes.y + 0.10 and lamp_glass.x > d_eyes.y + 0.06 and lamp_glass.y < goggles.y, "Snow goggles are pushed up onto the hood, above the carbide lamp on his brow")
+	var hose := _material_span(parka, "Rig_Torso", "DyerHose")
+	var chest_brass := _material_span(parka, "Rig_Torso", "DyerBrass")
+	_assert(hose.y > 1.74 and hose.x < 1.40 and chest_brass.y > 1.30, "A hose runs from the lamp down to the brass carbide generator on his chest strap")
+	var crampons_ok := true
+	for knee in ["Rig_KneeFront", "Rig_KneeBack"]:
+		var spikes := _material_span(parka, knee, "DyerSteel")
+		var boot := _material_span(parka, knee, "DyerBoot")
+		var lace := _material_span(parka, knee, "DyerLeather")
+		if spikes.x < -0.005 or spikes.x > 0.01 or spikes.y > 0.06 or boot.y < 0.30 or lace.y < 0.25:
+			crampons_ok = false
+	_assert(crampons_ok, "Each tall laced boot stands in a strapped steel crampon whose points touch the ground")
+	var rope := _material_span(parka, "Rig_Torso", "DyerRope")
+	var pack := _material_span(parka, "Rig_Torso", "DyerRucksack")
+	_assert(rope.y - rope.x > 0.15 and rope.y - rope.x < 0.30 and pack.y - pack.x > 0.30 and pack.x > 0.98, "A coiled climbing rope is lashed to the leather expedition pack on his back")
+	var hip_axe := _material_span(parka, "Rig_IcePickHip", "DyerSteel")
+	_assert(hip_axe.y > 0.98 and hip_axe.y < 1.10 and hip_axe.x < 0.55, "The ice axe hangs head-up from a frog on his belt, its spike down by his knee")
+
+	# 6. The axe rides at the hip and comes to hand for the swing
+	actors.sync_visuals(0.05, false)
+	var rested := actors.is_ice_pick_on_hip() and not actors.is_ice_pick_in_hand()
+	var arm_peak := 0.0
+	var in_hand_all := true
+	GameState.swing_timer = 0.2
+	while GameState.swing_timer > 0.0:
+		actors.sync_visuals(0.02, false)
+		arm_peak = maxf(arm_peak, (pj["Rig_ArmFront"] as Node3D).rotation.z)
+		if not actors.is_ice_pick_in_hand() or actors.is_ice_pick_on_hip():
+			in_hand_all = false
+		GameState.swing_timer = maxf(0.0, GameState.swing_timer - 0.02)
+	var arm_end: float = (pj["Rig_ArmFront"] as Node3D).rotation.z
+	for _i in range(20):
+		actors.sync_visuals(0.05, false)
+	_assert(rested and in_hand_all and arm_peak > 1.5 and arm_end < arm_peak - 0.8 and actors.is_ice_pick_on_hip() and not actors.is_ice_pick_in_hand(), "He draws the axe to swing it (wind-up %.2f rad, then down and through) and hangs it back on his belt" % arm_peak)
+	GameState.has_pickaxe = false
+	actors.sync_visuals(0.05, false)
+	_assert(not actors.is_ice_pick_visible(), "Without the axe there is none at his hip or in his hand")
+
+	# 7. Breathing idle, and a walk that bends the knees and leans into the way he is going
+	var chest0: float = (pj["Rig_Torso"] as Node3D).scale.x
+	var breathes := false
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+		if absf((pj["Rig_Torso"] as Node3D).scale.x - chest0) > 0.004:
+			breathes = true
+	_assert(breathes, "In the parka he breathes while he stands")
+	var leans: Array = []
+	var knee_min := 0.0
+	for dir in [1, -1]:
+		GameState.player_dir = dir
+		for _i in range(40):
+			GameState.player_vx = 5.0 * float(dir)
+			actors.sync_visuals(0.05, true)
+			knee_min = minf(knee_min, (pj["Rig_KneeFront"] as Node3D).rotation.z)
+		leans.append((actors.dyer_mesh.global_transform.basis * Vector3.UP).x)
+	GameState.player_vx = 0.0
+	GameState.player_dir = 1
+	_assert(float(leans[0]) > 0.04 and float(leans[1]) < -0.04 and knee_min < -0.3, "He leans into the walk whether he goes right or left (%.2f / %.2f) and his knees bend (%.2f rad)" % [float(leans[0]), float(leans[1]), knee_min])
+
+	# 8. Crouch-tuck and the low tuck are posed with the legs and back, not by flattening him
+	GameState.sneaking = true
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+	var crouch_knee: float = (pj["Rig_KneeFront"] as Node3D).rotation.z
+	var crouch_hip: float = (pj["Rig_HipFront"] as Node3D).rotation.z
+	_assert(actors.get_crouch_tuck() > 0.95 and crouch_knee < -0.9 and crouch_hip > 0.4 and (pj["Rig_Torso"] as Node3D).rotation.z < -0.15 and actors.dyer_mesh.scale.y > 0.94 and actors.dyer_mesh.position.y < -0.08, "Sneaking, he crouches on bent knees with his back rounded (scale %.2f, hips %.0f mm lower)" % [actors.dyer_mesh.scale.y, -actors.dyer_mesh.position.y * 1000.0])
+	GameState.sneaking = false
+	GameState.in_low_tunnel = true
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+	var tuck_box := _merged_aabb(parka)
+	_assert(actors.dyer_mesh.scale.y > 0.88 and (pj["Rig_KneeFront"] as Node3D).rotation.z < -1.8 and tuck_box.end.y - GameState.player_y < 1.30, "In a low tunnel he tucks down to %.2f m without being squashed flat (scale %.2f)" % [tuck_box.end.y - GameState.player_y, actors.dyer_mesh.scale.y])
+	GameState.in_low_tunnel = false
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+	_assert(actors.get_crouch_tuck() < 0.02 and absf(actors.dyer_mesh.position.y) < 0.03 and (pj["Rig_KneeFront"] as Node3D).rotation.z > -0.1, "Out of the tunnel he stands up again")
+
+	# 9. Lantern raise: with the headlamp dark he carries the belt lantern up in his near hand
+	var lantern_j := pj["Rig_BeltLantern"] as Node3D
+	var hook_y: float = parka.to_local(lantern_j.global_position).y
+	var light_y: float = actors.dyer_belt_lantern.position.y
+	var was_started := GameState.started
+	GameState.started = true
+	GameState.lamp_on = false
+	for _i in range(60):
+		actors.sync_visuals(0.05, false)
+	var raised_y: float = parka.to_local(lantern_j.global_position).y
+	_assert(actors.get_lantern_raise() > 0.95 and raised_y > hook_y + 0.12 and (pj["Rig_ArmFront"] as Node3D).rotation.z > 0.6 and actors.dyer_belt_lantern.position.y > light_y + 0.2, "Headlamp off, he lifts the lantern from his belt (%.0f mm higher) and its light rises with it" % ((raised_y - hook_y) * 1000.0))
+	GameState.lamp_on = true
+	for _i in range(60):
+		actors.sync_visuals(0.05, false)
+	_assert(actors.get_lantern_raise() < 0.02 and absf(parka.to_local(lantern_j.global_position).y - hook_y) < 0.01, "Headlamp on again, the lantern goes back on its hook")
+	actors.play_interact()
+	var peek := 0.0
+	for _i in range(16):
+		actors.sync_visuals(0.05, false)
+		peek = maxf(peek, actors.get_lantern_raise())
+	for _i in range(60):
+		actors.sync_visuals(0.05, false)
+	_assert(peek > 0.6 and actors.get_lantern_raise() < 0.02, "Examining something on the expedition, he holds the lantern up to it for a moment")
+	GameState.started = was_started
+
+	# 10. Camera aim: both hands bring Pickman's Lens up as the flash fires
+	GameState.camera_flash_timer = 0.48
+	for _i in range(8):
+		actors.sync_visuals(0.05, false)
+	_assert(actors.get_camera_aim() > 0.9 and (pj["Rig_ElbowFront"] as Node3D).rotation.z > 1.2 and (pj["Rig_ElbowBack"] as Node3D).rotation.z > 1.2 and (pj["Rig_FieldCamera"] as Node3D).rotation.z > 0.4 and (pj["Rig_ArmFront"] as Node3D).rotation.y > 0.3 and (pj["Rig_ArmBack"] as Node3D).rotation.y < -0.3, "Taking a photograph, both hands close on the camera and lift it")
+	GameState.camera_flash_timer = 0.0
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+	_assert(actors.get_camera_aim() < 0.02 and absf((pj["Rig_ArmFront"] as Node3D).rotation.y) < 0.02, "The flash spent, his arms come down")
+
+	# 11. Out on the ice the rim turns cold; hiding dims it
+	var zone_indoor := bool(GameState.get_current_zone().get("indoor", false))
+	for _i in range(80):
+		actors.sync_visuals(0.05, false)
+	var rim_ice: Vector3 = actors._dyer_rim_mat.get_shader_parameter("rim_color")
+	var want_rim := Actors3D.rim_light_for(1, zone_indoor)
+	_assert(absf(rim_ice.x - want_rim.r) < 0.03 and absf(rim_ice.z - want_rim.b) < 0.03 and (zone_indoor or rim_ice.z > rim_ice.x + 0.3), "In Chapter I the rim follows the zone: %s" % ("warm in the ruins" if zone_indoor else "cold glacial cyan on the open ice"))
+	var rim_open: float = actors._dyer_rim_mat.get_shader_parameter("rim_strength")
+	GameState.hidden = true
+	GameState.hidden_full = true
+	for _i in range(40):
+		actors.sync_visuals(0.05, false)
+	var rim_hidden: float = actors._dyer_rim_mat.get_shader_parameter("rim_strength")
+	GameState.hidden = false
+	GameState.hidden_full = false
+	_assert(rim_hidden < rim_open * 0.4 and rim_hidden > 0.0, "Hidden in full cover the rim dims with him (%.2f to %.2f)" % [rim_open, rim_hidden])
+	_assert(_rig_is_sound(parka), "After every pose the parka rig is still sound: no joint has run away")
+
+	# 12. Ground shadow: the expedition air lays it in Chapters I-IV, Dyer's own disc everywhere after
+	_assert(not actors.dyer_ground_shadow.visible and not actors.campus_contact_shadow.visible, "In Chapter I the expedition air's shadow is the one under him")
+	var disc_chapters: Array = []
+	for ch in [5, 6, 7, 8]:
+		match ch:
+			5:
+				main.launch_innsmouth_expedition()
+			6:
+				main.launch_dunwich_expedition()
+			7:
+				main.launch_hyperborea_expedition()
+			8:
+				main.launch_stregoicavar_expedition()
+		GameState.chapter_transition_timer = 0.0
+		main.modals.chapter_card.hide_chapter_card()
+		GameState.player_y = 0.0
+		for _i in range(4):
+			await get_tree().process_frame
+		actors.sync_visuals(0.05, false)
+		var disc: MeshInstance3D = actors.dyer_ground_shadow
+		var on_ground: bool = GameState.chapter == ch and disc.visible and absf(disc.position.x - GameState.player_x) < 0.01 and disc.position.y > 0.0 and disc.position.y < 0.08 and absf(disc.position.z - actors.dyer_root.position.z) < 0.01 and _shadow_alpha(disc) > 0.4
+		var ground_w: float = disc.scale.x
+		GameState.player_y = 2.0
+		actors.sync_visuals(0.05, false)
+		var thins: bool = disc.scale.x > ground_w * 1.3 and _shadow_alpha(disc) < 0.3 and disc.position.y < 0.08
+		GameState.player_y = 0.0
+		actors.sync_visuals(0.05, false)
+		if on_ground and thins and ((disc.mesh as PlaneMesh).material as StandardMaterial3D).albedo_texture != null:
+			disc_chapters.append(ch)
+	_assert(disc_chapters == [5, 6, 7, 8], "A contact-shadow disc lies under Dyer's boots in Chapters V to VIII and thins as he jumps (found in %s)" % str(disc_chapters))
+
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_vx = 0.0
+
+
+## True when every mesh of a rig has geometry and a material, and no joint or mesh has a
+## transform that is not a finite, unsheared, sensibly sized one.
+func _rig_is_sound(rig: Node3D) -> bool:
+	if rig == null or not is_instance_valid(rig):
+		return false
+	var meshes := 0
+	for node in rig.find_children("*", "Node3D", true, false):
+		var n3 := node as Node3D
+		var t := n3.global_transform
+		if not t.origin.is_finite() or not t.basis.x.is_finite() or not t.basis.y.is_finite() or not t.basis.z.is_finite():
+			return false
+		var det := t.basis.determinant()
+		if det < 0.2 or det > 3.0 or t.origin.distance_to(rig.global_position) > 4.0:
+			return false
+		var mi := n3 as MeshInstance3D
+		if mi != null:
+			meshes += 1
+			if mi.mesh == null or mi.mesh.get_surface_count() == 0 or not mi.visible:
+				return false
+			for si in range(mi.mesh.get_surface_count()):
+				if mi.get_active_material(si) == null:
+					return false
+	return meshes >= 14
+
+
 func _run_professor_realism_tests(main: MainGame) -> void:
 	var actors: Actors3D = main.actors
 	main.start_miskatonic_campus(true)
@@ -4256,8 +4614,11 @@ func _run_professor_realism_tests(main: MainGame) -> void:
 	_assert(hair_mat != null and hair_mat.albedo_texture != null and hair_mat.normal_enabled and hair_mat.roughness < 0.6, "The hair has a combed strand texture and a soft sheen")
 
 	# 3. Hands with fingers: skin reaches a finger's length below the cuff, and the hand is a real mesh
-	var hand := _material_span(rig, "Rig_ElbowFront", "ProfSkin")
+	var hand := _material_span(rig, "Rig_HandFront", "ProfSkin")
 	_assert(hand.y - hand.x > 0.15 and hand.y - hand.x < 0.21, "Each hand is wrist, palm and fingers, %.0f mm long" % ((hand.y - hand.x) * 1000.0))
+	var wrist_f := rig.find_child("Rig_HandFront", true, false) as Node3D
+	var wrist_b := rig.find_child("Rig_HandBack", true, false) as Node3D
+	_assert(wrist_f != null and wrist_b != null and wrist_f.get_parent().name == "Rig_ElbowFront" and wrist_b.get_parent().name == "Rig_ElbowBack", "Each hand turns on a wrist joint at the end of its forearm")
 
 	# 4. The shoulders are no wider than a man's
 	var box := AABB()
@@ -4267,7 +4628,7 @@ func _run_professor_realism_tests(main: MainGame) -> void:
 		var b: AABB = (rig.global_transform.affine_inverse() * m3.global_transform) * m3.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
-	_assert(box.size.z > 0.42 and box.size.z < 0.52, "Shoulder to shoulder he measures %.0f mm" % (box.size.z * 1000.0))
+	_assert(box.size.z > 0.46 and box.size.z < 0.60, "In his overcoat, satchel on his hip, he measures %.0f mm across" % (box.size.z * 1000.0))
 
 	# 5. Contact shadow on the campus floor
 	GameState.player_x = 12.4

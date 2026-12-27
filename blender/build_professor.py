@@ -299,7 +299,7 @@ def build(out_path, report=False):
             k.tube([(lx, ly - 0.006, z - 0.020), (lx + 0.004, ly + 0.004, z), (lx, ly - 0.006, z + 0.020)], 0.0034, sole, segs=4, name="Lace")
         k.loft([ellipse(0.062, 0.014, z, 0.146, 0.057, 16), ellipse(0.062, 0.024, z, 0.146, 0.057, 16)], shoe, "Welt")
         k.loft([ellipse(0.062, 0.0, z, 0.142, 0.054, 16), ellipse(0.062, 0.016, z, 0.142, 0.054, 16)], sole, "Sole")
-        k.box((0.075, 0.030, 0.090), (-0.045, 0.004, z), sole, bevel=0.006, segs=1, name="Heel")
+        k.box((0.075, 0.030, 0.090), (-0.045, 0.015, z), sole, bevel=0.006, segs=1, name="Heel")
 
     # ---------------------------------------------------------------- torso
     torso = k.group("Rig_Torso", (0.0, 0.92, 0.0))
