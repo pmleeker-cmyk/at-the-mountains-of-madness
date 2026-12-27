@@ -1162,7 +1162,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 				hotspots.append({
 					"id": "upper_specimen_flares",
 					"kind": "upper_flare",
-					"label": "Surveyor Ice-Shelf Flares",
+					"label": "Surveyor Ice-Shelf Flares (Ice Pick)",
 					"x": x + 9.4,
 					"y": 2.20,
 				})

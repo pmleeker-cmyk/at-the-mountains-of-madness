@@ -454,6 +454,65 @@ func _run_all() -> void:
 		main._process(0.035)
 	_assert(jumped_for_mantle and GameState.mantles_performed > prev_mantles and GameState.player_grounded and absf(GameState.player_y - lip_y) < 0.04 and GameState.player_x > lip_x, "Jumping near an elevated ledge with the Ice Pick hooks in and mantles Dyer smoothly onto the top surface")
 
+	# 11b. Overhead underside ceiling collision (without Ice Pick) + phased platform solidity + reset()
+	var prev_pick := GameState.has_pickaxe
+	var prev_lamp := GameState.lamp_on
+	main.player.reset()
+	_assert(not main.player._reach_tip_shown, "PlayerController.reset() clears _reach_tip_shown for new runs")
+	GameState.has_pickaxe = false
+	GameState.player_x = (float(mantle_plat["x0"]) + float(mantle_plat["x1"])) * 0.5
+	GameState.player_y = 0.0
+	GameState.player_vx = 0.0
+	GameState.player_vy = 0.0
+	GameState.player_grounded = true
+	var max_under_y := 0.0
+	var under_ceil_y := maxf(0.0, main.player._platform_bottom(mantle_plat) - main.player.PLAYER_HEAD_HEIGHT)
+	main.player.trigger_jump()
+	for _i in range(25):
+		main._process(0.035)
+		if GameState.player_y > max_under_y:
+			max_under_y = GameState.player_y
+	_assert(max_under_y <= under_ceil_y + 0.02 and main.player._reach_tip_shown, "Jumping under an overhead ice shelf without the Ice Pick stops at the underside ceiling and shows reach tip")
+
+	# Jumping from a lower step overlapping an upper shelf must NOT be blocked by the upper shelf's ceiling
+	var step_plat: Dictionary = {}
+	var shelf_plat: Dictionary = {}
+	for plat in GameState.platforms:
+		if String(plat.get("id", "")) == "plat_glacier_step":
+			step_plat = plat
+		elif String(plat.get("id", "")) == "plat_glacier_shelf":
+			shelf_plat = plat
+	if not step_plat.is_empty() and not shelf_plat.is_empty():
+		var overlap_x := maxf(float(step_plat["x0"]), float(shelf_plat["x0"])) + 0.1
+		GameState.player_x = overlap_x
+		GameState.player_y = float(step_plat["y"])
+		GameState.player_vx = 0.0
+		GameState.player_vy = 0.0
+		GameState.player_grounded = true
+		var hit_from_step := main.player._find_overhead_ceiling(overlap_x, GameState.player_y, GameState.player_y + 0.25)
+		_assert(hit_from_step.is_empty(), "Jumping from an overlapping lower step (y=1.22) is not blocked by the upper shelf ceiling")
+
+	# Phased-out lantern_solid platform must not be landable or mantleable when lamp is off
+	var test_phase := {"id": "test_phase_bridge", "x0": 40.0, "x1": 46.0, "y": 2.30, "kind": "basalt_catwalk", "one_way": true, "phase_mode": "lantern_solid"}
+	GameState.platforms.append(test_phase)
+	GameState.lamp_on = false
+	GameState.has_pickaxe = true
+	GameState.player_x = 43.0
+	GameState.player_y = 1.65
+	GameState.player_vy = 3.0
+	GameState.player_grounded = false
+	var mantled_phased := main.player.try_ledge_mantle(0.0)
+	_assert(not mantled_phased, "Ice Pick cannot mantle onto a phased-out lantern_solid platform while the lamp is off")
+	GameState.player_y = 2.45
+	GameState.player_vy = -8.0
+	GameState.player_grounded = false
+	main.player.update_movement(0.04, false, false)
+	_assert(not GameState.player_grounded and GameState.player_y < 2.30, "Dyer does not land on a phased-out lantern_solid platform while the lamp is off")
+	GameState.platforms.erase(test_phase)
+	GameState.lamp_on = prev_lamp
+	GameState.has_pickaxe = prev_pick
+	main.player.reset()
+
 	# 12. Low Crawl/Slide Arch Culvert: blocks upright entry & conceals Dyer from Elder Thing sightline
 	var tun0: Dictionary = GameState.low_tunnels[0]
 	var tun_x0 := float(tun0["x0"])
