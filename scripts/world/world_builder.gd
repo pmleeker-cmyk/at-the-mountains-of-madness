@@ -163,6 +163,22 @@ func _setup_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.085, 0.125, 0.175)
 	env.fog_density = 0.013
+	# Forward+ depth & atmospheric lighting (safely ignored on gl_compatibility/mobile)
+	env.ssao_enabled = true
+	env.ssao_radius = 1.15
+	env.ssao_intensity = 1.45
+	env.ssao_power = 1.5
+	env.ssao_detail = 0.65
+	env.ssao_light_affect = 0.25
+	env.ssil_enabled = true
+	env.ssil_radius = 4.2
+	env.ssil_intensity = 0.55
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.016
+	env.volumetric_fog_albedo = Color(0.68, 0.78, 0.90)
+	env.volumetric_fog_emission = Color(0.012, 0.020, 0.030)
+	env.volumetric_fog_anisotropy = 0.58
+	env.volumetric_fog_length = 42.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.32
 	env.glow_bloom = 0.06
@@ -176,6 +192,9 @@ func _setup_environment() -> void:
 	_sun_light.rotation_degrees = Vector3(-30.0, -52.0, 0.0)
 	_sun_light.shadow_enabled = true
 	_sun_light.shadow_bias = 0.03
+	_sun_light.shadow_blur = 1.35
+	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun_light.directional_shadow_blend_splits = true
 	add_child(_sun_light)
 
 	# Cold glacial rim backlight carving razor-sharp silhouettes on peaks, ruins, and explorers
@@ -1807,6 +1826,10 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10 + gust * 0.15 + mirage * 0.18), t)
 		env.ambient_light_energy = lerpf(env.ambient_light_energy, target_amb, t)
 		env.fog_density = lerpf(env.fog_density, target_fog, t)
+		var target_vfog := 0.004 if is_cozy_campus else clampf(target_fog * 1.15, 0.010, 0.055)
+		env.volumetric_fog_density = lerpf(env.volumetric_fog_density, target_vfog, t)
+		env.volumetric_fog_albedo = env.volumetric_fog_albedo.lerp(target_bg.lightened(0.55), t)
+		env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(target_bg * 0.25, t)
 
 	if _sun_light:
 		var target_sun := 0.46 if is_cozy_campus else (0.16 if is_miskatonic else (0.18 if is_sea else (0.08 if in_ruins else (0.14 if is_polar_night else 1.42 - gust * 0.35))))
