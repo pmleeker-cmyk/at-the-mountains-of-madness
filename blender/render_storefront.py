@@ -30,6 +30,15 @@ WHAT IS IN THE PICTURES
     green banker's lamp, the globe and bookcase, an open field journal, the folding camera,
     the red-string corkboard and a rain-streaked gothic window with the Black Stone in the storm.
 
+    Scene 3 "Carbide Beam" (v5.4; a second full set, file names starting carbide_beam_, including
+    Steam's tall 374x448 capsule): three planes of depth. Near, a black ice arch
+    (prop_commoriom_ice_arch.glb) with Lake's sled, cairn and specimen bundle (prop_camp_*.glb);
+    in the middle Prof. Dyer (char_dyer.glb), his carbide headlamp cutting a beam through cold
+    blue fog; far off the Elder city (env_glacier.glb, env_ruins.glb) under the range
+    (env_camp.glb). Amber only at the camp, glacial cyan everywhere else. The title sits on ink
+    at the left of the wide capsules and across the top of the tall ones.
+      -- --only beam_main,beam_header,beam_small,beam_hero,beam_vertical,beam_itch
+
     Things the game has no model for (the Black Stone, brazier, steeple, folding camera, journal,
     corkboard, gothic window, rocks) are modelled right here in the same chunky style as the other
     build_*.py scripts. They are for these pictures only and are NOT added to the game.
@@ -74,9 +83,17 @@ OUTPUTS = {
     "small":  (1, "steam_small_capsule_231x87.png", (231, 87), 8),       # master 1848 x 696
     "hero":   (1, "steam_library_hero_3840x1240.png", (3840, 1240), 1.5),  # master 5760 x 1860
     "itch":   (2, "itch_cover_630x500.png", (630, 500), 4),              # master 2520 x 2000
+    # v5.4 Scene 3 "Carbide Beam": the same five store sizes plus Steam's tall capsule, as a second set
+    "beam_main":     (3, "carbide_beam_steam_main_capsule_616x353.png", (616, 353), 6),
+    "beam_header":   (3, "carbide_beam_steam_header_capsule_460x215.png", (460, 215), 6),
+    "beam_small":    (3, "carbide_beam_steam_small_capsule_231x87.png", (231, 87), 8),
+    "beam_hero":     (3, "carbide_beam_steam_library_hero_3840x1240.png", (3840, 1240), 1.5),
+    "beam_vertical": (3, "carbide_beam_steam_vertical_capsule_374x448.png", (374, 448), 6),
+    "beam_itch":     (3, "carbide_beam_itch_cover_630x500.png", (630, 500), 4),
 }
 # outline weight in pixels at the final size (the hero is shown huge, so its line is thicker in its own pixels)
-INK_PX = {"main": 1.7, "header": 1.5, "small": 1.1, "hero": 4.0, "itch": 1.7}
+INK_PX = {"main": 1.7, "header": 1.5, "small": 1.1, "hero": 4.0, "itch": 1.7,
+          "beam_main": 1.7, "beam_header": 1.5, "beam_small": 1.1, "beam_hero": 4.0, "beam_vertical": 1.7, "beam_itch": 1.7}
 
 
 # ---------------------------------------------------------------------------
@@ -882,6 +899,216 @@ def finish_scene_2(name, master_path, size, with_title=True):
 
 
 # ---------------------------------------------------------------------------
+# Scene 3 - "Carbide Beam" (v5.4): three planes of depth on the ice
+#   near:   a black ice arch and Lake's wrecked sled and cairn, close to the lens (the frame)
+#   middle: Prof. Dyer on a snow rise, his carbide headlamp cutting a beam through cold blue fog
+#   far:    the five-sided towers of the Elder city under the mountains
+# Every model is one of the game's own .glb files; only the snow rise, the fog sheets, the beam
+# and the black title cliff are made here. Warm amber lives in the camp light, glacial cyan in the rest.
+# ---------------------------------------------------------------------------
+BEAM_YAW = 40.0        # where Dyer looks, degrees round from "frame right" toward "away from the lens"
+
+
+def haze_material(name, color, alpha):
+    """A flat, unlit, see-through colour: fog sheets and the lamp beam. Left alone by toonify_all."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = sk.srgb(*color)
+    mix.inputs[0].default_value = alpha
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    if hasattr(m, "surface_render_method"):
+        m.surface_render_method = "BLENDED"
+    m.use_backface_culling = False
+    m["nw_done"] = True
+    return m
+
+
+def beam_cone(name, apex, direction, length, r0, r1, material, sides=14):
+    """A long thin cone of light from `apex` along `direction`."""
+    d = Vector(direction).normalized()
+    side = d.cross(Vector((0, 0, 1))).normalized()
+    up = side.cross(d).normalized()
+    bm = bmesh.new()
+    near, far = [], []
+    for i in range(sides):
+        a = math.tau * i / sides
+        off = side * math.cos(a) + up * math.sin(a)
+        near.append(bm.verts.new(Vector(apex) + off * r0))
+        far.append(bm.verts.new(Vector(apex) + d * length + off * r1))
+    for i in range(sides):
+        j = (i + 1) % sides
+        bm.faces.new([near[i], near[j], far[j], far[i]])
+    return _mesh_obj(name, bm, [material])
+
+
+def build_scene_3():
+    k = Kit()
+    sk.setup_render()
+    look = sk.Look(
+        key_mid=(0.20, 0.36, 0.46), key_lit=(0.74, 0.94, 1.00), t_mid=0.05, t_lit=0.42,
+        warm=(1.00, 0.62, 0.24), warm_hot=(1.00, 0.86, 0.52), t_warm=0.08, t_warm_hot=0.70,
+        fog=(0.13, 0.30, 0.40),
+    )
+    snow = sk.flat_material("BeamSnow", (0.80, 0.90, 0.94))
+    basalt = sk.flat_material("BeamBasalt", (0.24, 0.32, 0.38))
+    black = sk.flat_material("BeamInk", sk.INK, emit=True)
+    far_rock = sk.flat_material("BeamFarRock", (0.14, 0.20, 0.25))
+
+    # --- middle plane: the snow rise and Prof. Dyer ------------------------------------------
+    quad_plane("Snowfield", [(-900, -30, -1.6), (900, -30, -1.6), (900, 900, -1.6), (-900, 900, -1.6)], snow)
+    rise = [
+        rock("RiseSlab", (0.4, 0.4, -1.2), (3.4, 2.6, 2.6), 3, [basalt, snow], flat_top=1.2, points=40),
+        rock("RiseStepL", (-2.6, 0.8, -1.5), (2.2, 2.0, 1.6), 5, [basalt, snow], points=20),
+        rock("RiseStepR", (3.6, 1.4, -1.7), (2.4, 2.2, 1.5), 9, [basalt, snow], points=20),
+        rock("RiseDrift", (0.3, 0.1, 0.0), (2.4, 1.6, 0.10), 51, [snow], points=18),
+        rock("RiseFar", (9.0, 22.0, -1.4), (9.0, 6.0, 2.4), 61, [basalt, snow], points=22),
+        rock("RiseFarL", (-12.0, 30.0, -1.4), (10.0, 7.0, 3.0), 63, [basalt, snow], points=22),
+    ]
+    rise[-1]["nw_fog"] = 0.30
+    rise[-2]["nw_fog"] = 0.22
+    dyer, dn = sk.load_glb(MODELS, "char_dyer", loc=FIGURE_AT, rot_z=BEAM_YAW)
+    for nm, (rx, ry, rz) in {"Rig_ArmFront": (-8.0, -22.0, 0.0), "Rig_ElbowFront": (0.0, -30.0, 0.0), "Rig_ArmBack": (6.0, 14.0, 0.0),
+                             "Rig_HipFront": (0.0, -12.0, 0.0), "Rig_KneeFront": (0.0, 14.0, 0.0), "Rig_HipBack": (0.0, 10.0, 0.0),
+                             "Rig_Head": (0.0, -6.0, 0.0)}.items():
+        o = dn.get(nm)
+        if o is not None:
+            o.rotation_mode = "XYZ"
+            o.rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
+    bpy.context.view_layer.update()
+    head = dn.get("Rig_Head")
+    yaw = math.radians(BEAM_YAW)
+    aim = Vector((math.cos(yaw), math.sin(yaw), 0.075))
+    lamp_at = (head.matrix_world.translation if head is not None else Vector((0, 0, 1.6))) + Vector((0.0, 0.0, 0.16)) + aim * 0.20
+    # the carbide beam: three nested cones, so its edge falls off in hard steps like the rest of the ink
+    beams = []
+    # (BEAM_YAW keeps the point it vanishes toward outside even the widest frame, where the cones would show end-on as discs)
+    for i, (r1, alpha) in enumerate(((44.0, 0.10), (27.0, 0.14), (13.0, 0.22))):
+        beams.append(beam_cone("CarbideBeam%d" % i, lamp_at, aim, 900.0, 0.05, r1, haze_material("BeamLight%d" % i, (0.72, 0.95, 1.0), alpha)))
+    # --- near plane: the frame -----------------------------------------------------------------
+    arch, _an = sk.load_glb(MODELS, "prop_commoriom_ice_arch", loc=(0.9, -5.6, -0.75), rot_z=4.0, scale=0.80)
+    # in the game a violet veil hangs in this arch; here it is an open frame to look through
+    clear = haze_material("ArchOpen", (0.0, 0.0, 0.0), 0.0)
+    for o in sk.descendants(arch):
+        if o.type == "MESH":
+            for slot in o.material_slots:
+                if slot.material is not None and slot.material.name.split(".")[0] == "ThresholdVeil":
+                    slot.material = clear
+    sk.load_glb(MODELS, "prop_camp_sled", loc=(2.0, -3.6, -0.62), rot_z=-158.0, scale=1.0)
+    sk.load_glb(MODELS, "prop_camp_cairn", loc=(3.0, -2.6, -0.66), rot_z=160.0, scale=0.95)
+    sk.load_glb(MODELS, "prop_camp_specimen_tarp", loc=(-0.9, -3.5, -0.66), rot_z=24.0, scale=1.0)
+    frame = [
+        rock("FrameFloor", (0.5, -4.4, -1.62), (7.5, 2.6, 1.0), 71, [black], points=26),
+        rock("FrameLeft", (-7.6, -4.6, 1.0), (4.2, 2.4, 9.0), 31, [black], points=26),
+        rock("FrameLeftFar", (-32.0, -4.0, 0.0), (21.0, 5.0, 16.0), 35, [black], points=12),
+        rock("FrameRight", (9.4, -5.0, 1.0), (3.2, 2.2, 9.0), 37, [black], points=22),
+        rock("FrameRightFar", (34.0, -4.0, 0.0), (21.0, 5.0, 16.0), 39, [black], points=12),
+    ]
+    sk.move_to(frame, "NoInk")
+
+    # --- far plane: the Elder city and the range (the game's own glacier, ruins and camp sets) ---
+    sk.load_glb(MODELS, "env_glacier", loc=(46.0, 150.0, -9.0), rot_z=-14.0, scale=4.6, fog=0.46)
+    sk.load_glb(MODELS, "env_ruins", loc=(-34.0, 190.0, -6.0), rot_z=10.0, scale=4.2, fog=0.60)
+    mount, _mn = sk.load_glb(MODELS, "env_camp", loc=(120.0, 420.0, -8.0), rot_z=0.0, scale=6.0, fog=0.82)
+    peaks = [
+        peak("PeakA", (-150.0, 330.0, -2.0), 80.0, 92.0, 2, [far_rock, snow]),
+        peak("PeakB", (230.0, 350.0, -2.0), 90.0, 110.0, 5, [far_rock, snow]),
+        peak("PeakC", (30.0, 380.0, -2.0), 70.0, 78.0, 7, [far_rock, snow]),
+        peak("PeakD", (-330.0, 360.0, -2.0), 110.0, 120.0, 13, [far_rock, snow]),
+        peak("PeakE", (400.0, 380.0, -2.0), 110.0, 96.0, 17, [far_rock, snow]),
+    ]
+    for o in peaks:
+        o["nw_fog"] = 0.74
+    # cold blue fog lying in sheets between the planes
+    sheets = []
+    for i, (y, top, alpha) in enumerate(((16.0, 2.4, 0.16), (48.0, 7.0, 0.22), (110.0, 16.0, 0.26), (250.0, 34.0, 0.30))):
+        sheets.append(quad_plane("FogSheet%d" % i, [(-900, y, -2.0), (900, y, -2.0), (900, y, top), (-900, y, top)],
+                                 haze_material("FogSheetMat%d" % i, (0.20, 0.42, 0.54), alpha)))
+    sk.move_to(peaks + sheets + beams + [o for o in sk.descendants(mount) if o.type == "MESH"], "NoInk")
+
+    # --- light: a glacial moon from behind and to the right, amber from the camp at his back ----
+    sk.add_light("SUN", "key", (16.0, -3.0, 12.0), 3.2, target=(0, 0, 1.0), name="Moon")
+    sk.add_light("POINT", "warm", (2.5, -3.0, 0.1), 26.0, name="CampLamp", shadow=True)
+    sk.add_light("POINT", "warm", (-0.7, -2.9, 0.0), 8.0, name="CampLampL", shadow=False)
+    belt = dn.get("Rig_BeltLantern")
+    if belt is not None:
+        sk.add_light("POINT", "warm", belt.matrix_world.translation + Vector((-0.10, -0.30, 0.0)), 1.1, name="BeltLantern", shadow=False)
+
+    set_world_sky(lambda nt: banded_sky(nt, [
+        (0.00, (0.34, 0.56, 0.62)),
+        (0.05, (0.20, 0.40, 0.50)),
+        (0.10, (0.11, 0.25, 0.34)),
+        (0.16, (0.05, 0.12, 0.18)),
+        (0.24, sk.INK),
+    ], noise_scale=(3.0, 3.0, 24.0), noise_amp=0.13, tilt=-0.08))
+
+    sk.toonify_all(look, overrides={
+        "AntarcticSnow": (0.80, 0.90, 0.94), "SkiPlane_SnowDrift": (0.80, 0.90, 0.94),
+        "MountainSlate": (0.14, 0.20, 0.25),
+        "DyerLanternFlame": ("emit", (1.0, 0.80, 0.42)),
+        "DyerHeadlampGlass": ("emit", (0.93, 0.98, 1.0)),
+        # the arch stands against the light: near-black ice with only its edges catching the moon
+        "GlacierIce": (0.10, 0.17, 0.21), "IceViolet": (0.07, 0.12, 0.16), "IceTurquoise": (0.14, 0.27, 0.31),
+        "GlyphGlow": ("emit", (0.16, 0.36, 0.42)),
+    })
+    sk.setup_ink(4.0)
+    cam = sk.add_camera((0.4, -10.5, 0.9), (0.4, 0.0, 1.5), lens=40.0)
+    return cam
+
+
+SCENE_3_CAMS = {
+    "beam_main":     (47.0, -0.100, 0.03),
+    "beam_header":   (56.0, -0.170, 0.03),
+    "beam_small":    (64.0, -0.230, 0.05),
+    "beam_hero":     (40.0, 0.0, 0.0),
+    "beam_vertical": (30.0, 0.0, 0.06),
+    "beam_itch":     (32.0, 0.0, 0.05),
+}
+
+
+def finish_scene_3(name, master_path, size, with_title=True):
+    a = sk.load(master_path)
+    h, w = a.shape[:2]
+    kind = name[5:]
+    seed = {"main": 31, "header": 32, "small": 33, "hero": 34, "vertical": 35, "itch": 36}[kind]
+    a = sk.glow(a, threshold=0.78, radius=h * 0.020, strength=0.26, tint=(0.62, 0.92, 1.0))
+    a = sk.snow_flecks(a, seed, count={"main": 120, "header": 90, "small": 40, "hero": 170, "vertical": 110, "itch": 120}[kind],
+                       x_range=(0.30, 1.0) if kind in ("main", "header", "small") else (0.0, 1.0), length=0.012, slant=0.5, alpha=0.70)
+    # the title's safe ground: ink at the left of the wide capsules, ink across the top of the tall ones
+    if kind in ("main", "header", "small"):
+        a = sk.fade_left(a, *{"main": (0.20, 0.36), "header": (0.22, 0.40), "small": (0.26, 0.46)}[kind])
+    elif kind in ("vertical", "itch"):
+        a = sk.fade_top(a, 0.04, 0.30, amount=0.92)
+    if (w, h) != tuple(size):
+        a = sk.downsample(a, size)
+    a = sk.paper_grain(a, seed, strength=0.018 if kind != "hero" else 0.014)
+    a = sk.floor_ink(a)
+    if with_title and kind in TITLES:
+        a = TITLES[kind](a)
+    elif with_title and kind == "vertical":
+        a = title_vertical(a)
+    return a
+
+
+def title_vertical(a):
+    t = sk.Titler(a)
+    cx = 187
+    big = _fit(t, "NORTHWING", sk.FONT_BOLD, 250, 1.0)
+    small = _fit(t, "NOTES FROM THE", sk.FONT_BOLD, 150, 1.6, start=30)
+    t.text((cx, 44), "NOTES FROM THE", small, fill=sk.AMBER, stroke=1, tracking=1.6, anchor="m")
+    t.text((cx, 84), "NORTHWING", big, tracking=1.0, anchor="m")
+    t.rule(cx - 125, cx + 125, 100)
+    return t.array()
+
+
+# ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
 def main():
@@ -899,7 +1126,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     wanted = [n for n in OUTPUTS if only is None or n in only]
 
-    for scene_no, builder in ((1, build_scene_1), (2, build_scene_2)):
+    for scene_no, builder in ((1, build_scene_1), (2, build_scene_2), (3, build_scene_3)):
         names = [n for n in wanted if OUTPUTS[n][0] == scene_no]
         if not names:
             continue
@@ -909,19 +1136,19 @@ def main():
             ink = INK_PX[name] * ss
             if preview:
                 # previews are rendered at about a quarter of the pixels, then shown at final size
-                pv = 0.34 if name != "hero" else 0.2223
+                pv = 0.34 if not name.endswith("hero") else 0.2223
                 mw, mh = int(size[0] * ss * pv), int(size[1] * ss * pv)
                 ink *= pv
             else:
                 mw, mh = int(size[0] * ss), int(size[1] * ss)
-            lens, shx, shy = (SCENE_1_CAMS if scene_no == 1 else SCENE_2_CAMS)[name]
+            lens, shx, shy = {1: SCENE_1_CAMS, 2: SCENE_2_CAMS, 3: SCENE_3_CAMS}[scene_no][name]
             cam.data.lens = lens
             cam.data.shift_x = shx
             cam.data.shift_y = shy
             sk.set_ink_width(ink)
             master = sk.render_to(os.path.join(work, "master_" + name + ".png"), mw, mh)
-            final_size = size if not (preview and name == "hero") else (mw, mh)
-            fin = (finish_scene_1 if scene_no == 1 else finish_scene_2)(name, master, final_size, with_title)
+            final_size = size if not (preview and name.endswith("hero")) else (mw, mh)
+            fin = {1: finish_scene_1, 2: finish_scene_2, 3: finish_scene_3}[scene_no](name, master, final_size, with_title)
             path = os.path.join(out_dir, fname)
             sk.save(fin, path)
             print(f"[OK] {name:6s} -> {path}  (master {mw}x{mh}, ink {ink:.1f}px, font {sk.font_name()})")
