@@ -3490,6 +3490,39 @@ func trigger_companion_directive() -> Dictionary:
 	return {"ok": true, "toast": toast, "line": get_companion_field_callout(chapter)}
 
 
+func claim_companion_field_supply() -> Dictionary:
+	if equipped_companion == "none" or not ScholarRPGScript.COMPANIONS.has(equipped_companion):
+		return {"ok": false, "reason": "no_companion"}
+	if dialogue_checks_done.has("companion_field_supply"):
+		return {"ok": false, "reason": "already_claimed"}
+	dialogue_checks_done["companion_field_supply"] = true
+	var note := ""
+	match equipped_companion:
+		"armitage":
+			flasks = mini(4, flasks + 1)
+			sanity = minf(100.0, sanity + 15.0)
+			insight = minf(100.0, insight + 5.0)
+			add_dept_reputation("orne_library", 15)
+			award_research_xp(20, "Armitage Field Cache")
+			note = "DR. ARMITAGE'S SATCHEL: +1 Kerosene Flask · +15 Sanity · +5 Insight · +15 Orne Rep"
+		"pabodie":
+			charges = mini(4, charges + 1)
+			battery = minf(100.0, battery + 25.0)
+			add_dept_reputation("engineering_wing", 15)
+			award_research_xp(20, "Pabodie Field Cache")
+			note = "PROF. PABODIE'S CRATE: +1 Blasting Charge · +25% Battery · +15 Eng. Rep"
+		"wilmarth":
+			flashbulbs = mini(12, flashbulbs + 2)
+			flares = mini(4, flares + 1)
+			add_dept_reputation("folklore_dept", 15)
+			award_research_xp(20, "Wilmarth Field Cache")
+			note = "PROF. WILMARTH'S PACK: +2 Flashbulbs · +1 Flare · +15 Folklore Rep"
+	AudioEngine.play_sfx("flask")
+	toast_requested.emit(note, 3.6)
+	state_changed.emit()
+	return {"ok": true, "note": note}
+
+
 func get_companion_field_callout(ch: int = -1) -> String:
 	var target_ch := chapter if ch < 0 else ch
 	if equipped_companion == "none" or target_ch <= 0:

@@ -5638,7 +5638,7 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	GameState.research_xp = 0
 	GameState.insight = 10.0
 	_assert(not GameState.can_deduce_hypothesis("hyp_eibon_glacial"), "ScholarRPG v5.2: Hypothesis requires both linked clues before deduction")
-	GameState.tomes_studied["tome_eibon"] = true
+	GameState.tomes_studied["tome_eibon_folio"] = true
 	GameState.scholar_skills["occultism"] = 2
 	var hyp_ok := GameState.deduce_hypothesis("hyp_eibon_glacial")
 	var hyp_dup := GameState.deduce_hypothesis("hyp_eibon_glacial")
@@ -5659,6 +5659,34 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	GameState.emit_echo(10.0, 20.0, 5.0)
 	var ng_echo := GameState.echo
 	_assert(GameState.return_expedition_ngplus and int(ng_res["term"]) == 1 and GameState.get_skill_rank("occultism") == 4 and GameState.get_gear_tier("condenser_lens") == 3 and ng_xp == 25 and absf(ng_echo - 24.0) < 0.05, "ScholarRPG v5.2: 1932 Return Expedition (NG+) carries over RPG build, grants +25%% XP, and raises Echo 1.20x")
+
+	# 16. v5.3 Field NPC RPG Encounters & XP / Economy Balance Audit
+	GameState.return_expedition_ngplus = false
+	GameState.ngplus_term_count = 0
+	GameState.dialogue_checks_done.clear()
+	GameState.tomes_studied.clear()
+	GameState.hypotheses_solved.clear()
+	GameState.commissions_completed.clear()
+	GameState.dept_reputation = rpg.default_dept_reputation()
+	GameState.scholar_skills = rpg.default_skills()
+	GameState.research_xp = 0
+	GameState.research_xp_total = 0
+	GameState.set_scholar_background("stacks_archivist", true) # +1 Occultism, +1 Composure, +10 Orne Rep
+	GameState.set_equipped_companion("armitage")
+	GameState.flasks = 0
+	var sup_res := GameState.claim_companion_field_supply()
+	var sup_dup := GameState.claim_companion_field_supply()
+	_assert(bool(sup_res.get("ok", false)) and not bool(sup_dup.get("ok", false)) and GameState.flasks == 1 and GameState.get_dept_reputation("orne_library") >= 25, "ScholarRPG v5.3: Companion Field Supply grants 1x/run satchel (+1 Flask, Sanity, Insight, +15 Dept Rep)")
+	# Simulate realistic 1-run progression: 2 tomes + 1 hypothesis + 4 plates + Zadok [COMPOSURE 2] check
+	GameState.study_library_tome("tome_eibon_folio")
+	GameState.study_library_tome("tome_von_junzt")
+	GameState.deduce_hypothesis("hyp_eibon_glacial")
+	for _pi in range(4):
+		GameState.award_research_xp(rpg.XP_NEW_PLATE, "Pickman Plate")
+	main.interactions._on_zadok_composure_check(24.0)
+	var can_rank3 := GameState.upgrade_scholar_skill("occultism") # Rank 2 -> 3 (55 XP)
+	var can_rank4 := GameState.upgrade_scholar_skill("occultism") # Rank 3 -> 4 (85 XP)
+	_assert(can_rank3 and can_rank4 and GameState.get_skill_rank("occultism") == 4 and GameState.get_dept_rank("orne_library") >= 2 and GameState.flares <= 4, "ScholarRPG v5.3 Balance Audit: Single-run economy naturally reaches Skill Rank 4 and Department Rank 2 without grinding")
 
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
