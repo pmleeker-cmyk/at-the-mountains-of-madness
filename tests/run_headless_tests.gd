@@ -5644,10 +5644,28 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	var hyp_dup := GameState.deduce_hypothesis("hyp_eibon_glacial")
 	_assert(hyp_ok and not hyp_dup and GameState.hypotheses_solved.has("hyp_eibon_glacial") and GameState.research_xp >= 35 and GameState.get_dept_reputation("orne_library") >= 15 and GameState.insight >= 15.0, "ScholarRPG v5.2: Proving a Caseboard Hypothesis awards Research XP, Dept Rep, Insight, and cannot repeat")
 
+	# 15. v5.2 New Game+ — 1932 Return Expedition (Second Term)
+	GameState.scholar_skills["occultism"] = 4
+	GameState.gear_tiers["condenser_lens"] = 3
+	GameState.dept_reputation["orne_library"] = 60
+	GameState.equipped_companion = "none"
+	GameState.return_expedition_ngplus = false
+	GameState.ngplus_term_count = 0
+	var ng_res := GameState.start_return_expedition_ngplus()
+	var ng_xp := GameState.award_research_xp(20, "Return Survey")
+	GameState.echo = 0.0
+	GameState.scholar_skills["stealth"] = 1
+	GameState.dept_reputation["folklore_dept"] = 0
+	GameState.emit_echo(10.0, 20.0, 5.0)
+	var ng_echo := GameState.echo
+	_assert(GameState.return_expedition_ngplus and int(ng_res["term"]) == 1 and GameState.get_skill_rank("occultism") == 4 and GameState.get_gear_tier("condenser_lens") == 3 and ng_xp == 25 and absf(ng_echo - 24.0) < 0.05, "ScholarRPG v5.2: 1932 Return Expedition (NG+) carries over RPG build, grants +25%% XP, and raises Echo 1.20x")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
 	GameState.scholar_background = "field_geologist"
 	GameState.hypotheses_solved.clear()
+	GameState.return_expedition_ngplus = false
+	GameState.ngplus_term_count = 0
 	GameState.gear_tiers = rpg.default_gear_tiers()
 	GameState.dept_reputation = rpg.default_dept_reputation()
 	GameState.tomes_studied.clear()

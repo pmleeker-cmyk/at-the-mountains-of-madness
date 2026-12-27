@@ -62,7 +62,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			curio_mul *= 0.75
 		var fc_mul := GameState.ScholarRPGScript.fieldcraft_drain_mul(GameState.get_skill_rank("fieldcraft"))
 		var lining_mul := 1.0 - float(GameState.get_gear_tier("expedition_lining") - 1) * 0.10
-		GameState.heat = maxf(0.0, GameState.heat - base_drain * curio_mul * fc_mul * lining_mul * float(diff["heat_drain"]) * dt)
+		var ng_heat_mul := 1.25 if GameState.return_expedition_ngplus else 1.0
+		GameState.heat = maxf(0.0, GameState.heat - base_drain * curio_mul * fc_mul * lining_mul * ng_heat_mul * float(diff["heat_drain"]) * dt)
 	# Heat or Sanity at zero ends the run whatever drained it (murals, the specimen, a dash, a gale).
 	if GameState.check_vitals():
 		return
@@ -74,7 +75,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		var lens_mul := 1.0 - float(GameState.get_gear_tier("condenser_lens") - 1) * 0.10
 		var eng_mul := 0.90 if GameState.get_dept_rank("engineering_wing") >= 2 else 1.0
 		var pab_mul := 0.85 if GameState.equipped_companion == "pabodie" else 1.0
-		GameState.battery = maxf(0.0, GameState.battery - 0.52 * fc_bat_mul * lens_mul * eng_mul * pab_mul * float(diff["battery_drain"]) * dt)
+		var ng_bat_mul := 1.25 if GameState.return_expedition_ngplus else 1.0
+		GameState.battery = maxf(0.0, GameState.battery - 0.52 * fc_bat_mul * lens_mul * eng_mul * pab_mul * ng_bat_mul * float(diff["battery_drain"]) * dt)
 		if GameState.battery <= 0.0:
 			GameState.lamp_on = false
 	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)
