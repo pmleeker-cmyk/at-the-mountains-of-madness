@@ -27,6 +27,7 @@ var _last_fx_chapter: int = -1
 var _last_fx_frost: float = -1.0
 var _last_fx_flash: float = -1.0
 var _last_fx_flare: float = -1.0
+var _last_fx_brightness: float = -1.0
 
 
 func _ready() -> void:
@@ -681,6 +682,10 @@ func step_simulation(delta: float) -> void:
 		if absf(eff_flare - _last_fx_flare) > 0.004:
 			_last_fx_flare = eff_flare
 			smat.set_shader_parameter("flare_kiss", eff_flare)
+		var eff_brightness := clampf(GameState.brightness, 0.5, 1.6)
+		if absf(eff_brightness - _last_fx_brightness) > 0.002:
+			_last_fx_brightness = eff_brightness
+			smat.set_shader_parameter("brightness", eff_brightness)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)
