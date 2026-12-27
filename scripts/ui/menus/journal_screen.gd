@@ -800,6 +800,54 @@ func _refresh_caseboard() -> void:
 			cv.add_child(sl)
 		grid.add_child(card)
 
+	# v5.2: Playable Caseboard Deductions (Red-String Hypotheses)
+	_case_vbox.add_child(MenuStyle.divider())
+	var hyp_hdr := Label.new()
+	hyp_hdr.text = "SCHOLARLY HYPOTHESES (RED-STRING DEDUCTIONS · %d / %d PROVEN)" % [
+		GameState.hypotheses_solved.size(), GameState.ScholarRPGScript.CASEBOARD_HYPOTHESES.size()
+	]
+	MenuStyle.style_label(hyp_hdr, "caption", MenuStyle.COL_BRASS_HI)
+	_case_vbox.add_child(hyp_hdr)
+	for h in GameState.ScholarRPGScript.CASEBOARD_HYPOTHESES:
+		var hid := String(h["id"])
+		var solved := GameState.hypotheses_solved.has(hid)
+		var ready := GameState.can_deduce_hypothesis(hid)
+		var hrow := HBoxContainer.new()
+		hrow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hrow.add_theme_constant_override("separation", MenuStyle.GAP)
+		var hcol := VBoxContainer.new()
+		hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var ht := Label.new()
+		ht.text = "%s   [%s]" % [String(h["title"]), "PROVEN" if solved else ("READY TO LINK" if ready else "INCOMPLETE")]
+		MenuStyle.style_label(ht, "body", MenuStyle.COL_VERDIGRIS if solved else (MenuStyle.COL_BRASS_HI if ready else MenuStyle.COL_VELLUM_DIM))
+		hcol.add_child(ht)
+		var clues: Array = h.get("clues", [])
+		var clabels: Array = h.get("clue_labels", [])
+		var parts: PackedStringArray = []
+		for ci in range(clues.size()):
+			var ok_c := GameState.has_hypothesis_clue(String(clues[ci]))
+			var clbl := String(clabels[ci]) if ci < clabels.size() else String(clues[ci])
+			parts.append(("[✓] " if ok_c else "[ ] ") + clbl)
+		var hs := Label.new()
+		hs.text = "%s\n%s" % ["  +  ".join(parts), String(h["summary"])]
+		hs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MenuStyle.style_label(hs, "caption", MenuStyle.COL_VELLUM)
+		hcol.add_child(hs)
+		hrow.add_child(hcol)
+		var hbtn := Button.new()
+		hbtn.text = "PROVEN" if solved else "LINK & DEDUCE"
+		hbtn.disabled = solved or not ready
+		if ready and not solved:
+			MenuStyle.style_button_primary(hbtn)
+		else:
+			MenuStyle.style_button_subtle(hbtn)
+		hbtn.pressed.connect(func():
+			if GameState.deduce_hypothesis(hid):
+				_refresh_journal_content()
+		)
+		hrow.add_child(hbtn)
+		_case_vbox.add_child(hrow)
+
 	var packed := Label.new()
 	packed.text = GameState.get_campus_prep_summary()
 	packed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

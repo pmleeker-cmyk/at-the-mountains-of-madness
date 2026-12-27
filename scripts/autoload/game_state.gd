@@ -274,6 +274,7 @@ const RUN_SAVE_FIELDS := {
 	"companion_directive_used_chapters": {},
 	"armitage_ward_timer": {"min": 0.0},
 	"scholar_background": {},
+	"hypotheses_solved": {},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -3337,6 +3338,65 @@ func get_academic_dossier() -> Dictionary:
 		"research_xp_total": research_xp_total,
 		"skill_checks_passed": skill_checks_passed,
 	}
+
+
+var hypotheses_solved: Dictionary = {}
+
+
+func has_hypothesis_clue(clue_spec: String) -> bool:
+	var parts := clue_spec.split(":")
+	if parts.size() < 2:
+		return false
+	match parts[0]:
+		"plate":
+			return photos_taken.has(parts[1])
+		"tome":
+			return tomes_studied.has(parts[1])
+		"curio":
+			return (load_archive().get("curios_unlocked", []) as Array).has(parts[1])
+		"skill":
+			return parts.size() >= 3 and get_skill_rank(parts[1]) >= int(parts[2])
+		"insight":
+			return insight >= float(parts[1])
+	return false
+
+
+func can_deduce_hypothesis(hyp_id: String) -> bool:
+	if hypotheses_solved.has(hyp_id):
+		return false
+	for h in ScholarRPGScript.CASEBOARD_HYPOTHESES:
+		if String(h["id"]) == hyp_id:
+			var clues: Array = h.get("clues", [])
+			for c in clues:
+				if not has_hypothesis_clue(String(c)):
+					return false
+			return true
+	return false
+
+
+func deduce_hypothesis(hyp_id: String) -> bool:
+	if not can_deduce_hypothesis(hyp_id):
+		return false
+	for h in ScholarRPGScript.CASEBOARD_HYPOTHESES:
+		if String(h["id"]) == hyp_id:
+			hypotheses_solved[hyp_id] = true
+			var xp_gain := int(h.get("xp", 35))
+			var rep_gain := int(h.get("rep", 15))
+			var dept_key := String(h.get("dept", "orne_library"))
+			var ins_gain := float(h.get("insight", 0.0))
+			var fl_gain := int(h.get("flare", 0))
+			award_research_xp(xp_gain, "Hypothesis: " + String(h["title"]))
+			add_dept_reputation(dept_key, rep_gain)
+			if ins_gain > 0.0:
+				insight = minf(100.0, insight + ins_gain)
+			if fl_gain > 0:
+				flares = mini(4, flares + fl_gain)
+			add_journal_note("hyp_" + hyp_id, "mural", "HYPOTHESIS · %s" % String(h["title"]), "Caseboard Deduction", String(h["summary"]))
+			AudioEngine.play_sfx("beacon")
+			toast_requested.emit("HYPOTHESIS PROVEN: %s!" % String(h["title"]), 3.8)
+			state_changed.emit()
+			return true
+	return false
 
 
 func set_equipped_companion(comp_id: String) -> bool:
