@@ -17,6 +17,7 @@ var dyer_lamp: SpotLight3D
 var dyer_lamp_cone: MeshInstance3D
 var dyer_halo: OmniLight3D
 var dyer_belt_lantern: OmniLight3D
+var dyer_rim: OmniLight3D
 
 var shoggoth_root: Node3D
 var shoggoth_mesh: Node3D
@@ -346,18 +347,26 @@ void fragment() {
 	dyer_lamp_cone.position = Vector3(0.0, 0.0, -cone_len * 0.5 - 0.10)
 	dyer_lamp.add_child(dyer_lamp_cone)
 
-	# Subtle cool rim fill so Dyer's silhouette reads cleanly against dark stone
+	# Crisp cool rim fill so Dyer's silhouette reads cleanly against dark stone
 	dyer_halo = OmniLight3D.new()
-	dyer_halo.light_color = Color(0.78, 0.88, 0.96)
-	dyer_halo.light_energy = 1.25
-	dyer_halo.omni_range = 4.2
-	dyer_halo.position = Vector3(0.0, 1.45, 0.65)
+	dyer_halo.light_color = Color(0.84, 0.92, 1.0)
+	dyer_halo.light_energy = 2.2
+	dyer_halo.omni_range = 3.8
+	dyer_halo.position = Vector3(0.0, 1.42, 0.72)
 	dyer_root.add_child(dyer_halo)
+
+	# Tight rear-shoulder separation rim (pale silver-ice edge behind hood, pack & coat)
+	dyer_rim = OmniLight3D.new()
+	dyer_rim.light_color = Color(0.86, 0.94, 1.0)
+	dyer_rim.light_energy = 2.1
+	dyer_rim.omni_range = 2.6
+	dyer_rim.position = Vector3(0.0, 1.55, -0.58)
+	dyer_root.add_child(dyer_rim)
 
 	# Warm antique brass belt storm-lantern for rich warm-vs-cold chiaroscuro solo contrast
 	dyer_belt_lantern = OmniLight3D.new()
-	dyer_belt_lantern.light_color = Color(1.0, 0.66, 0.28)
-	dyer_belt_lantern.light_energy = 2.4
+	dyer_belt_lantern.light_color = Color(1.0, 0.70, 0.34)
+	dyer_belt_lantern.light_energy = 3.2
 	dyer_belt_lantern.omni_range = 6.8
 	dyer_belt_lantern.position = Vector3(-0.22, 0.95, 0.35)
 	dyer_root.add_child(dyer_belt_lantern)
@@ -1155,17 +1164,20 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var lamp_pitch := -6.0 + clampf(GameState.player_vy * 1.6, -12.0, 12.0) + (sin(_walk_cycle * 2.0) * 1.4 if (moving and not airborne) else 0.0)
 	dyer_lamp.position = Vector3(0.28 * float(GameState.player_dir), lamp_y, 0.18)
 	dyer_lamp.rotation_degrees = Vector3(lamp_pitch, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
-	dyer_halo.light_energy = (1.25 * lamp_mul) if lamp_active else (0.16 if GameState.hidden_full else 0.42)
+	dyer_halo.light_energy = (2.2 * lamp_mul) if lamp_active else (0.38 if GameState.hidden_full else 0.85)
+	if dyer_rim:
+		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else 1.55 + bob * 0.4, -0.58)
+		dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else 2.1)
 
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:
 		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if (sliding or GameState.in_low_tunnel) else 0.96 + bob * 0.5, 0.36)
 		if GameState.hidden_full:
-			dyer_belt_lantern.light_energy = 0.18
+			dyer_belt_lantern.light_energy = 0.32
 		elif GameState.hidden:
-			dyer_belt_lantern.light_energy = 0.85
+			dyer_belt_lantern.light_energy = 1.15
 		else:
-			dyer_belt_lantern.light_energy = (2.4 + sin(_time * 9.5) * 0.22) * (0.85 + 0.15 * lamp_mul)
+			dyer_belt_lantern.light_energy = (3.2 + sin(_time * 9.5) * 0.22) * (0.88 + 0.12 * lamp_mul)
 
 	# Blind Albino Penguins: articulated webbed-foot stomp, flipper flare, & listening head-cock
 	for p in penguin_nodes:
