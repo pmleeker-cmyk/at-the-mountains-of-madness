@@ -262,7 +262,11 @@ class Kit:
         else:
             for p in me.polygons:
                 p.use_smooth = True
-            me.set_sharp_from_angle(angle=math.radians(smooth_angle))
+            if hasattr(me, "set_sharp_from_angle"):
+                me.set_sharp_from_angle(angle=math.radians(smooth_angle))
+            else:
+                me.use_auto_smooth = True
+                me.auto_smooth_angle = math.radians(smooth_angle)
         if uv:
             self._box_uv(obj)
         self.groups[self.current].append(obj)

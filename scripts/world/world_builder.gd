@@ -14,6 +14,11 @@ const MODEL_PATHS := {
 	"camp_specimen_tarp": "res://assets/models/prop_camp_specimen_tarp.glb",
 	"camp_workbench": "res://assets/models/prop_camp_workbench.glb",
 	"camp_cairn": "res://assets/models/prop_camp_cairn.glb",
+	# Modular expedition architecture & prop kits (blender/build_expedition_kits.py)
+	"kit_crate": "res://assets/models/kit_expedition_crate.glb",
+	"kit_catwalk": "res://assets/models/kit_cyclopean_catwalk.glb",
+	"kit_ice_shelf": "res://assets/models/kit_ice_shelf.glb",
+	"kit_basalt_arch": "res://assets/models/kit_basalt_arch.glb",
 }
 
 var _loaded_scenes: Dictionary = {}
@@ -612,12 +617,16 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			ore.position = Vector3(0.18, 0.66, 0.08)
 			root.add_child(ore)
 		"crate":
-			var crate := _make_box(Vector3(0.96, 0.68, 0.72), Color(0.24, 0.16, 0.10), 0.88)
-			crate.position = Vector3(0.0, 0.34, 0.0)
-			root.add_child(crate)
-			var band := _make_box(Vector3(0.99, 0.10, 0.75), Color(0.14, 0.14, 0.15), 0.55, 0.75, Color.BLACK, 0.0, false)
-			band.position = Vector3(0.0, 0.50, 0.0)
-			root.add_child(band)
+			var crate_model := _camp_model("kit_crate")
+			if crate_model:
+				root.add_child(crate_model)
+			else:
+				var crate := _make_box(Vector3(0.96, 0.68, 0.72), Color(0.24, 0.16, 0.10), 0.88)
+				crate.position = Vector3(0.0, 0.34, 0.0)
+				root.add_child(crate)
+				var band := _make_box(Vector3(0.99, 0.10, 0.75), Color(0.14, 0.14, 0.15), 0.55, 0.75, Color.BLACK, 0.0, false)
+				band.position = Vector3(0.0, 0.50, 0.0)
+				root.add_child(band)
 			var flare_top := _make_prism(0.055, 0.055, 0.42, 6, Color(0.76, 0.16, 0.12), 0.48, 0.0, Color(0.92, 0.22, 0.16), 1.6)
 			flare_top.rotation_degrees.z = 90.0
 			flare_top.position = Vector3(0.0, 0.74, 0.0)
@@ -1091,21 +1100,31 @@ func _build_platform(plat: Dictionary) -> Node3D:
 	root.position = Vector3(cx, py, -0.05)
 
 	if kind == "ice_shelf":
-		# Faceted blue glacial shelf + snow top crust + hanging crystalline icicle teeth
-		var ice_deck := _make_box(Vector3(w, 0.28, 1.52), Color(0.34, 0.58, 0.72), 0.40, 0.06, Color(0.18, 0.42, 0.56), 0.22, false)
-		var imat := (ice_deck.mesh as BoxMesh).material as StandardMaterial3D
-		if imat and _ice_normal_tex:
-			imat.normal_enabled = true
-			imat.normal_texture = _ice_normal_tex
-			imat.normal_scale = 0.50
-			imat.uv1_triplanar = true
-			imat.uv1_scale = Vector3(0.45, 0.45, 0.45)
-		ice_deck.position = Vector3(0.0, -0.14, 0.0)
-		root.add_child(ice_deck)
+		# Sculpted crystalline glacial shelf + rolled snow crust + hanging icicle teeth
+		if _loaded_scenes.has("kit_ice_shelf"):
+			var seg_cnt := maxi(1, int(roundf(w / 1.45)))
+			var seg_w := w / float(seg_cnt)
+			for s_i in range(seg_cnt):
+				var seg := _camp_model("kit_ice_shelf")
+				seg.name = "IceShelfSeg_%d" % s_i
+				seg.position = Vector3(-w * 0.5 + (float(s_i) + 0.5) * seg_w, 0.0, 0.0)
+				seg.scale = Vector3(seg_w * (-1.0 if s_i % 2 == 1 else 1.0), 1.0, 1.0)
+				root.add_child(seg)
+		else:
+			var ice_deck := _make_box(Vector3(w, 0.28, 1.52), Color(0.34, 0.58, 0.72), 0.40, 0.06, Color(0.18, 0.42, 0.56), 0.22, false)
+			var imat := (ice_deck.mesh as BoxMesh).material as StandardMaterial3D
+			if imat and _ice_normal_tex:
+				imat.normal_enabled = true
+				imat.normal_texture = _ice_normal_tex
+				imat.normal_scale = 0.50
+				imat.uv1_triplanar = true
+				imat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+			ice_deck.position = Vector3(0.0, -0.14, 0.0)
+			root.add_child(ice_deck)
 
-		var snow_cap := _make_box(Vector3(w + 0.08, 0.07, 1.56), Color(0.68, 0.77, 0.85), 0.92, 0.0, Color.BLACK, 0.0, false)
-		snow_cap.position = Vector3(0.0, -0.01, 0.0)
-		root.add_child(snow_cap)
+			var snow_cap := _make_box(Vector3(w + 0.08, 0.07, 1.56), Color(0.68, 0.77, 0.85), 0.92, 0.0, Color.BLACK, 0.0, false)
+			snow_cap.position = Vector3(0.0, -0.01, 0.0)
+			root.add_child(snow_cap)
 
 		var tooth_cnt := maxi(3, int(roundf(w / 1.4)))
 		for i in range(tooth_cnt):
@@ -1203,9 +1222,19 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var is_rim := kind == "rim_skybridge"
 		var stone_col := Color(0.055, 0.050, 0.088) if is_rim else (Color(0.06, 0.10, 0.13) if is_sea else Color(0.09, 0.11, 0.14))
 		var trim_col := Color(0.70, 0.40, 1.0) if is_rim else (Color(0.28, 0.78, 0.86) if is_sea else Color(0.64, 0.48, 0.24))
-		var deck := _make_box(Vector3(w, 0.26, 1.50), stone_col, 0.82, 0.16)
-		deck.position = Vector3(0.0, -0.13, 0.0)
-		root.add_child(deck)
+		if _loaded_scenes.has("kit_catwalk"):
+			var seg_cnt := maxi(1, int(roundf(w / 1.35)))
+			var seg_w := w / float(seg_cnt)
+			for s_i in range(seg_cnt):
+				var seg := _camp_model("kit_catwalk")
+				seg.name = "CatwalkSeg_%d" % s_i
+				seg.position = Vector3(-w * 0.5 + (float(s_i) + 0.5) * seg_w, 0.0, 0.0)
+				seg.scale = Vector3(seg_w, 1.0, 1.0)
+				root.add_child(seg)
+		else:
+			var deck := _make_box(Vector3(w, 0.26, 1.50), stone_col, 0.82, 0.16)
+			deck.position = Vector3(0.0, -0.13, 0.0)
+			root.add_child(deck)
 		if py >= OVERHEAD_LEDGE_Y:
 			_dress_overhead_ledge(root, w, 0.26, 0.75, stone_col.darkened(0.62), false)
 
@@ -1355,9 +1384,19 @@ func _build_low_tunnel(tun: Dictionary) -> Node3D:
 
 	var stone_col := Color(0.05, 0.09, 0.12) if is_sea else Color(0.07, 0.09, 0.11)
 	var lintel_h := maxf(0.65, top_y - clr)
-	var lintel := _make_box(Vector3(w, lintel_h, 1.42), stone_col, 0.86, 0.14)
-	lintel.position = Vector3(0.0, clr + lintel_h * 0.5, 0.0)
-	root.add_child(lintel)
+	if _loaded_scenes.has("kit_basalt_arch"):
+		var seg_cnt := maxi(1, int(roundf(w / 1.45)))
+		var seg_w := w / float(seg_cnt)
+		for s_i in range(seg_cnt):
+			var seg := _camp_model("kit_basalt_arch")
+			seg.name = "ArchSeg_%d" % s_i
+			seg.position = Vector3(-w * 0.5 + (float(s_i) + 0.5) * seg_w, clr, 0.0)
+			seg.scale = Vector3(seg_w, lintel_h, 1.0)
+			root.add_child(seg)
+	else:
+		var lintel := _make_box(Vector3(w, lintel_h, 1.42), stone_col, 0.86, 0.14)
+		lintel.position = Vector3(0.0, clr + lintel_h * 0.5, 0.0)
+		root.add_child(lintel)
 
 	# Chiseled soffit teeth & glowing threshold line at y=clearance so the slide gap reads crisply
 	var seam_col := Color(0.30, 0.82, 0.90) if is_sea else Color(0.68, 0.50, 0.24)
