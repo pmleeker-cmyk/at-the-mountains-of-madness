@@ -2,6 +2,24 @@
 
 All notable changes to **Notes from the Northwing** are documented in this file.
 
+## [5.0.0] — 2026-12-26 (Scholarly RPG & Complete 9-Chapter Scenery)
+
+### v5.0 "Call of Cthulhu" Scholarly RPG Expansion
+- **5 Miskatonic Scholar Skills (`scripts/data/scholar_rpg.gd`):** *Occultism*, *Fieldcraft*, *Stealth*, *Mechanics*, and *Composure* (Ranks 1–5) leveled with Research XP earned from Pickman's Lens plates, murals, skill checks, and commissions.
+- **Live Field Skill Checks:** `[OCCULTISM 3]` zero-Sanity-shock mural decoding and `[MECHANICS 3]` bonus flashbulb crate salvage, plus bounded survival, echo, structural damage, and composure multipliers.
+- **6 Faculty Side Commissions & 10 Skill-Gated Dialogue Branches:** 100% diegetic 1931 correspondence commissions and faculty discourse choices for Dr. Armitage, Prof. Pabodie, and Prof. Wilmarth.
+- **4 3-Tier Expedition Gear Upgrades:** *Carbide Condenser Lens*, *Tempered Ice Pick*, *High-Speed Silver Plates*, and *Oilskin Coat Lining*.
+- **Scholar Sheet Journal Tab:** Interactive 6th `Scholar` tab inside the streamlined Journal UI to spend Research XP, upgrade gear tiers, and claim completed commissions.
+
+### Complete 9-Chapter Bespoke Scenery, Hero Rigs & Unified UI
+- **Dedicated Scenery Across All 9 Chapters:** Added bespoke Blender prop kits & 3D bay scenery for Chapters V–VI (Innsmouth & Dunwich) and Chapters VII–VIII (Glacial Commoriom & The Black Stone of Stregoicavar), plus sculpted Hero Shoggoth, Awakened Elder Thing, and Prof. Dyer Polar Parka rigs.
+- **Unified Streamlined UI:** One cohesive editorial design system (`MenuStyle`, `EditorialType`) across the HUD, dialogs, journal, title, ending, and instrument screens, with persisted accessibility toggles and dynamic gamepad polling.
+- **100% Authentic Blender Storefront Capsules & Press-Kit Screenshots:** All 5 Steam/itch.io capsules rendered directly in Blender from authentic `.glb` models (`docs/storefront/`), plus 7 updated 1280×720 in-engine screenshots (`docs/screenshots/`).
+
+### Verification
+- **869 / 869** headless unit tests passing (`tests/test_runner.tscn`), 0 script errors.
+- **61 / 61** automated full-campaign playthrough tests passing (`tests/playthrough_runner.tscn`), 0 script errors.
+
 ## [4.0.0] — 2026-12-26 (Autumn Term, 1931)
 
 ### Campaign & Narrative
