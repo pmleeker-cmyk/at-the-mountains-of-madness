@@ -70,7 +70,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 	if GameState.lamp_on and GameState.battery > 0.0:
 		var fc_bat_mul := GameState.ScholarRPGScript.fieldcraft_drain_mul(GameState.get_skill_rank("fieldcraft"))
 		var lens_mul := 1.0 - float(GameState.get_gear_tier("condenser_lens") - 1) * 0.10
-		GameState.battery = maxf(0.0, GameState.battery - 0.52 * fc_bat_mul * lens_mul * float(diff["battery_drain"]) * dt)
+		var eng_mul := 0.90 if GameState.get_dept_rank("engineering_wing") >= 2 else 1.0
+		GameState.battery = maxf(0.0, GameState.battery - 0.52 * fc_bat_mul * lens_mul * eng_mul * float(diff["battery_drain"]) * dt)
 		if GameState.battery <= 0.0:
 			GameState.lamp_on = false
 	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)

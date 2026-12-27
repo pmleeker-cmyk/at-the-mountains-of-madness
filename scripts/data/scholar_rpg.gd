@@ -326,3 +326,108 @@ const SKILL_DIALOGUE_CHECKS: Dictionary = {
 	},
 }
 
+
+## v5.1: Miskatonic Department Reputation & Faction Perks (tied to our 3 patrons).
+const DEPT_RANK1_REP := 25
+const DEPT_RANK2_REP := 60
+
+const PATRON_TO_DEPT: Dictionary = {
+	"armitage": "orne_library",
+	"pabodie": "engineering_wing",
+	"wilmarth": "folklore_dept",
+}
+
+const DEPARTMENTS: Dictionary = {
+	"orne_library": {
+		"name": "ORNE MEMORIAL LIBRARY",
+		"patron": "Dr. Henry Armitage",
+		"rank1_title": "Library Fellow",
+		"rank1_perk": "+15% Research XP from plates & murals.",
+		"rank2_title": "Keeper of the Stacks",
+		"rank2_perk": "Start expeditions with +1 Flashbulb and +10 Insight.",
+	},
+	"engineering_wing": {
+		"name": "PABODIE ENGINEERING WING",
+		"patron": "Prof. Frank H. Pabodie",
+		"rank1_title": "Field Machinist",
+		"rank1_perk": "Start expeditions with +1 Blasting Charge.",
+		"rank2_title": "Chief Assayer",
+		"rank2_perk": "Start with Tempered Ice Pick & -10% Headlamp Battery burn.",
+	},
+	"folklore_dept": {
+		"name": "DEPARTMENT OF FOLKLORE",
+		"patron": "Prof. Albert N. Wilmarth",
+		"rank1_title": "Field Archivist",
+		"rank1_perk": "Start expeditions with +1 Crimson Flare.",
+		"rank2_title": "Northwing Laureate",
+		"rank2_perk": "-10% Echo emission & +1 Kerosene Flask on expedition start.",
+	},
+}
+
+
+static func default_dept_reputation() -> Dictionary:
+	return {
+		"orne_library": 0,
+		"engineering_wing": 0,
+		"folklore_dept": 0,
+	}
+
+
+static func dept_rank(rep: int) -> int:
+	if rep >= DEPT_RANK2_REP:
+		return 2
+	if rep >= DEPT_RANK1_REP:
+		return 1
+	return 0
+
+
+## v5.1: 5 Curated 1931 Orne Library Study Tomes (spend 1 Campus Period to earn XP & Dept Standing).
+const LIBRARY_TOMES: Dictionary = {
+	"tome_eibon_folio": {
+		"id": "tome_eibon_folio",
+		"title": "Gaspard du Nord's Book of Eibon (Norman-French Folio)",
+		"skill": "occultism",
+		"dept": "orne_library",
+		"xp_gain": 20,
+		"rep_gain": 12,
+		"note": "Marginalia on pre-glacial Hyperborean thresholds sharpens your esoteric decoding (+20 XP, +12 Orne Library).",
+	},
+	"tome_polar_survey": {
+		"id": "tome_polar_survey",
+		"title": "Shackleton & Pabodie Polar Survival Compendium",
+		"skill": "fieldcraft",
+		"dept": "engineering_wing",
+		"xp_gain": 20,
+		"rep_gain": 12,
+		"note": "Sub-zero kerosene priming and glacier bivouac protocols (+20 XP, +12 Engineering Wing).",
+	},
+	"tome_coast_almanac": {
+		"id": "tome_coast_almanac",
+		"title": "1846 Newburyport & Innsmouth Tidal Almanac",
+		"skill": "stealth",
+		"dept": "folklore_dept",
+		"xp_gain": 20,
+		"rep_gain": 12,
+		"note": "Harbor fog-horn intervals and shadowed wharf approaches (+20 XP, +12 Folklore Dept).",
+	},
+	"tome_pabodie_drill": {
+		"id": "tome_pabodie_drill",
+		"title": "Pabodie Rotary Core-Drill & Blasting Manual",
+		"skill": "mechanics",
+		"dept": "engineering_wing",
+		"xp_gain": 20,
+		"rep_gain": 12,
+		"note": "Basalt fault-line shear tables and heterodyne radio calibration (+20 XP, +12 Engineering Wing).",
+	},
+	"tome_von_junzt": {
+		"id": "tome_von_junzt",
+		"title": "Friedrich von Junzt's Unausprechlichen Kulten (1839)",
+		"skill": "composure",
+		"dept": "orne_library",
+		"xp_gain": 20,
+		"rep_gain": 12,
+		"note": "Steeling the mind against non-Euclidean reliefs and nocturnal piping (+20 XP, +12 Orne Library).",
+	},
+}
+
+
