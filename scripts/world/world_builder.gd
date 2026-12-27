@@ -19,6 +19,8 @@ const MODEL_PATHS := {
 	"kit_catwalk": "res://assets/models/kit_cyclopean_catwalk.glb",
 	"kit_ice_shelf": "res://assets/models/kit_ice_shelf.glb",
 	"kit_basalt_arch": "res://assets/models/kit_basalt_arch.glb",
+	"tile_snow": "res://assets/models/tile_glacier_snow.glb",
+	"tile_flagstone": "res://assets/models/tile_cyclopean_flagstone.glb",
 }
 
 var _loaded_scenes: Dictionary = {}
@@ -384,6 +386,19 @@ func rebuild_world() -> void:
 			_apply_surface_grit(inst, use_tex, 0.38, min_r)
 			_zone_root.add_child(inst)
 			_clear_walk_lane(inst)
+
+		# Sculpted 3D ground tiles (wind-carved Antarctic snowdrifts outdoors; cracked five-sided flagstones in ruins)
+		if not is_town_zone and GameState.chapter == 1:
+			var tile_key := "tile_snow" if key in ["camp", "glacier"] else ("tile_flagstone" if key in ["ruins", "ruins_b", "gate"] else "")
+			if tile_key != "" and _loaded_scenes.has(tile_key):
+				var tile_y := -0.01 if tile_key == "tile_snow" else 0.0
+				for t_i in range(2):
+					var t_node := _camp_model(tile_key)
+					t_node.name = "GroundTile_%d_%d" % [int(z["index"]), t_i]
+					t_node.position = Vector3(float(z["x0"]) + 4.0 + float(t_i) * 8.0, tile_y, 0.0)
+					if (int(z["index"]) + t_i) % 2 == 1:
+						t_node.scale.x = -1.0
+					_zone_root.add_child(t_node)
 
 		# Moody, calibrated architectural pool lights so carved star reliefs & arches read crisply
 		if ztype == "anomaly":

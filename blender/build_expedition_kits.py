@@ -16,7 +16,7 @@ import random
 import numpy as np
 
 from northwing_kit import Kit, _fbm, _normal_from_height, _save_image, _tint, mat, tex_stone
-from town_kit_shared import patch, sweep
+from town_kit_shared import patch, stone, sweep, wave_slab
 
 TEX = 256
 
@@ -228,3 +228,113 @@ def build_basalt_arch(out_path):
     k.cyl(0.065, 0.050, 0.095, (0.0, 0.48, 0.755), brass, segs=5, rot=(90.0, 0.0, 54.0), name="KeystoneSeal")
 
     return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 5. Sculpted Wind-Carved Glacier Snow Ground Tile (8.0 x 4.4, lane at y=0)
+# ---------------------------------------------------------------------------
+def build_tile_glacier_snow(out_path):
+    k = Kit()
+    snow = KM("SnowCap")
+    ice = KM("GlacialIce")
+    dark = KM("BasaltDark")
+
+    # Undulating wind-carved snowdrift slab: smooth walkable center lane (|z| < 0.85),
+    # gentle sled ruts & sculpted snowdrifts rising cleanly along the back and near curb.
+    def drift_h(x, z):
+        # Smoothly periodic along X (period 8.0m) so adjacent tiles stitch seamlessly
+        ph = x * (math.tau / 8.0)
+        wave = 0.025 * math.sin(ph * 2.0 + z * 0.9) + 0.015 * math.cos(ph * 3.0 - z * 1.4)
+        back_bank = max(0.0, (-z - 1.05) / 1.15) ** 1.7 * (0.28 + 0.12 * math.sin(ph + 0.6))
+        front_curb = max(0.0, (z - 1.15) / 1.05) ** 1.6 * (0.14 + 0.06 * math.cos(ph * 2.0 - 0.4))
+        rut = -0.014 * (math.exp(-((z - 0.32) / 0.14) ** 2) + math.exp(-((z + 0.32) / 0.14) ** 2))
+        return 0.014 + wave * (0.25 if abs(z) < 0.85 else 1.0) + back_bank + front_curb + rut
+
+    wave_slab(k, 8.0, 4.4, snow, drift_h, nx=32, nz=14, name="SnowDriftSlab")
+
+    # Subtle half-buried glacial ice ribs and wind-scoured basalt scree peeking from the rear drift
+    rng = random.Random(91)
+    for i, sx in enumerate((-3.1, -1.2, 1.4, 3.2)):
+        patch(k, (sx, 0.04, -1.62 + (i % 2) * 0.18), 0.55, snow, squash=0.26, seed=90 + i, scale_x=1.7, scale_z=0.85, name=f"RearDrift_{i}")
+        stone(k, (sx + 0.35, 0.05, -1.85), (0.48, 0.22, 0.34), ice if i % 2 == 0 else dark, rng, tilt=10.0, name=f"IceOutcrop_{i}")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 6. Cracked Five-Sided Cyclopean Flagstone Floor Tile (8.0 x 4.2, top y=0)
+# ---------------------------------------------------------------------------
+def build_tile_cyclopean_flagstone(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    rng = random.Random(107)
+
+    # Dark recessed mortar bed underneath the flagstones (catches SSAO cleanly)
+    k.box((8.0, 0.08, 4.10), (0.0, -0.048, 0.0), dark, bevel=0.004, name="MortarBed")
+
+    # Dressed bevelled basalt flagstones arranged in staggered courses with crisp mortar seams
+    rows = [(-1.42, 0.92), (-0.48, 0.90), (0.48, 0.90), (1.42, 0.92)]
+    for r_i, (rz, rd) in enumerate(rows):
+        n_cols = 5 if r_i % 2 == 0 else 6
+        cw = 8.0 / n_cols
+        for c_i in range(n_cols):
+            cx = -4.0 + (c_i + 0.5) * cw
+            gap_x = 0.055
+            gap_z = 0.050
+            # Tiny deterministic height/tilt variation outside the central lane for tactile stone relief
+            lift = rng.uniform(-0.004, 0.006) if abs(rz) < 0.8 else rng.uniform(-0.008, 0.016)
+            tilt_x = rng.uniform(-0.8, 0.8) if abs(rz) < 0.8 else rng.uniform(-2.2, 2.2)
+            tilt_z = rng.uniform(-0.6, 0.6) if abs(rz) < 0.8 else rng.uniform(-1.8, 1.8)
+            mat_use = basalt if (r_i + c_i) % 3 != 0 else dark
+            k.box((cw - gap_x, 0.064, rd - gap_z), (cx, -0.018 + lift, rz), mat_use, bevel=0.014, segs=1, rot=(tilt_x, 0.0, tilt_z), name=f"Paver_{r_i}_{c_i}")
+
+    # Broken five-sided curb rubble along the far rear edge (z = -1.92)
+    for idx, rx in enumerate((-3.0, -0.8, 1.6, 3.3)):
+        stone(k, (rx, 0.045, -1.92), (0.52, 0.16, 0.36), basalt, rng, tilt=8.0, name=f"CurbStone_{idx}")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 7. Sculpted Foreground Cover Plinth (replaces plain BoxMesh in DepthCoverProps)
+# ---------------------------------------------------------------------------
+def build_fg_cover_basalt(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    snow = KM("SnowCap")
+    rng = random.Random(131)
+
+    # Stepped, weathered cyclopean cover plinth (~1.32 wide x 0.90 tall x 0.46 deep, base at y=0)
+    k.box((1.34, 0.16, 0.48), (0.0, 0.08, 0.0), dark, bevel=0.018, name="CoverPlinthBase")
+    k.box((1.18, 0.56, 0.40), (0.0, 0.44, 0.0), basalt, bevel=0.022, name="CoverPlinthBody")
+    # Broken stepped crown slabs + angled companion boulder for an organic Mignola silhouette
+    k.box((0.76, 0.18, 0.44), (-0.22, 0.80, 0.0), basalt, bevel=0.024, rot=(0.0, 0.0, 2.5), name="CoverCapLeft")
+    k.box((0.46, 0.12, 0.40), (0.36, 0.74, 0.0), dark, bevel=0.020, rot=(0.0, 0.0, -5.0), name="CoverCapRight")
+    stone(k, (-0.54, 0.24, 0.10), (0.42, 0.48, 0.34), dark, rng, tilt=11.0, name="CoverShoulderL")
+    stone(k, (0.56, 0.20, -0.06), (0.38, 0.40, 0.32), basalt, rng, tilt=14.0, name="CoverShoulderR")
+    # Subtle frost dusting on the top shoulder
+    patch(k, (-0.22, 0.88, 0.02), 0.26, snow, squash=0.14, seed=133, scale_x=1.5, scale_z=0.75, name="CoverFrost")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 8. Sculpted Overhead Foreground Framing Silhouette (replaces plain BoxMesh bar)
+# ---------------------------------------------------------------------------
+def build_fg_silhouette_arch(out_path):
+    k = Kit()
+    sil = mat("FgSilhouetteInk", (0.018, 0.022, 0.030), rough=0.98, metal=0.0)
+    rng = random.Random(149)
+
+    # Broken overhanging cyclopean rib beam with hanging jagged icicle/stone teeth
+    k.box((2.75, 0.36, 0.30), (0.0, 0.08, 0.0), sil, bevel=0.028, segs=1, name="OverhangBeam")
+    for i, tx in enumerate((-1.05, -0.45, 0.18, 0.78, 1.18)):
+        th = 0.28 + (i % 3) * 0.14
+        k.cyl(0.14, 0.02, th, (tx, -0.10 - th * 0.45, 0.0), sil, segs=5, rot=(0.0, rng.uniform(0, 45), 180.0 + (i - 2) * 3.0), name=f"SilhouetteTooth_{i}")
+    stone(k, (-1.15, 0.02, 0.0), (0.55, 0.46, 0.34), sil, rng, tilt=9.0, name="SilhouetteBossL")
+    stone(k, (1.12, 0.04, 0.0), (0.48, 0.42, 0.32), sil, rng, tilt=11.0, name="SilhouetteBossR")
+
+    return k.finish(out_path)
+

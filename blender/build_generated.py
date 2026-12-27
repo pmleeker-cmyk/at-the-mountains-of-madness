@@ -132,6 +132,10 @@ GENERATED = {
     "kit_cyclopean_catwalk.glb": ("build_expedition_kits", "build_cyclopean_catwalk"),
     "kit_ice_shelf.glb": ("build_expedition_kits", "build_ice_shelf"),
     "kit_basalt_arch.glb": ("build_expedition_kits", "build_basalt_arch"),
+    "tile_glacier_snow.glb": ("build_expedition_kits", "build_tile_glacier_snow"),
+    "tile_cyclopean_flagstone.glb": ("build_expedition_kits", "build_tile_cyclopean_flagstone"),
+    "kit_fg_cover_basalt.glb": ("build_expedition_kits", "build_fg_cover_basalt"),
+    "kit_fg_silhouette_arch.glb": ("build_expedition_kits", "build_fg_silhouette_arch"),
 }
 
 

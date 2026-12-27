@@ -44,50 +44,68 @@ static func build(parent: Node3D, chapter: int, world_len: float) -> int:
 	sil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sil_mat.albedo_color = Color(0.022, 0.026, 0.034)
 
+	var cover_scene: PackedScene = load("res://assets/models/kit_fg_cover_basalt.glb") if ResourceLoader.exists("res://assets/models/kit_fg_cover_basalt.glb") else null
+	var arch_scene: PackedScene = load("res://assets/models/kit_fg_silhouette_arch.glb") if ResourceLoader.exists("res://assets/models/kit_fg_silhouette_arch.glb") else null
+
 	var count := 0
 	var x := 10.5
 	while x < world_len - 8.0:
-		var m := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		if chapter == 5:
-			b.size = Vector3(1.15, 0.92, 0.42)
-		elif chapter == 6:
-			b.size = Vector3(1.65, 0.78, 0.38)
+		if cover_scene != null and chapter not in [4, 5, 6]:
+			var cov := cover_scene.instantiate() as Node3D
+			cov.name = "FgCover_%d" % count
+			cov.position = Vector3(x, 0.0, 1.48)
+			cov.scale = Vector3(-1.0 if (count % 2 == 1) else 1.0, 1.0, 1.0)
+			root.add_child(cov)
 		else:
-			b.size = Vector3(1.30, 0.86, 0.40)
-		b.material = mat
-		m.mesh = b
-		m.name = "FgCover_%d" % count
-		m.position = Vector3(x, b.size.y * 0.5, 1.42)
-		root.add_child(m)
+			var m := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			if chapter == 5:
+				b.size = Vector3(1.15, 0.92, 0.42)
+			elif chapter == 6:
+				b.size = Vector3(1.65, 0.78, 0.38)
+			else:
+				b.size = Vector3(1.30, 0.86, 0.40)
+			b.material = mat
+			m.mesh = b
+			m.name = "FgCover_%d" % count
+			m.position = Vector3(x, b.size.y * 0.5, 1.42)
+			root.add_child(m)
 
-		# Sculpted top cap / piling bollard for a richer foreground silhouette
-		var cap := MeshInstance3D.new()
-		var cb := BoxMesh.new()
-		cb.size = Vector3(b.size.x * 0.36, 0.24, b.size.z * 0.86) if chapter == 5 else Vector3(b.size.x * 1.06, 0.12, b.size.z * 1.08)
-		cb.material = mat
-		cap.mesh = cb
-		cap.name = "FgCoverCap_%d" % count
-		cap.position = Vector3(x + (-0.28 if chapter == 5 else 0.0), b.size.y + cb.size.y * 0.5, 1.42)
-		root.add_child(cap)
+			# Sculpted top cap / piling bollard for a richer foreground silhouette
+			var cap := MeshInstance3D.new()
+			var cb := BoxMesh.new()
+			cb.size = Vector3(b.size.x * 0.36, 0.24, b.size.z * 0.86) if chapter == 5 else Vector3(b.size.x * 1.06, 0.12, b.size.z * 1.08)
+			cb.material = mat
+			cap.mesh = cb
+			cap.name = "FgCoverCap_%d" % count
+			cap.position = Vector3(x + (-0.28 if chapter == 5 else 0.0), b.size.y + cb.size.y * 0.5, 1.42)
+			root.add_child(cap)
 
 		# Overhead 2.5D foreground framing silhouette (z = +2.65, high above walking lane)
 		if count % 2 == 0:
-			var ov := MeshInstance3D.new()
-			var ob := BoxMesh.new()
-			if chapter == 5:
-				ob.size = Vector3(2.8, 0.26, 0.24) # slanted wharf timber davit
-			elif chapter == 6 or chapter == 8:
-				ob.size = Vector3(3.4, 0.32, 0.28) # sweeping elm / pine bough overhang
+			if arch_scene != null:
+				var ov_n := arch_scene.instantiate() as Node3D
+				ov_n.name = "FgSilhouette_%d" % count
+				ov_n.position = Vector3(x + 2.2, 4.78, 2.65)
+				ov_n.rotation_degrees.z = -9.0 if (count % 4 == 0) else 8.0
+				ov_n.scale = Vector3(-1.0 if (count % 4 == 2) else 1.0, 1.0, 1.0)
+				root.add_child(ov_n)
 			else:
-				ob.size = Vector3(2.4, 0.44, 0.30) # jagged ice-arch rib / beam overhang
-			ob.material = sil_mat
-			ov.mesh = ob
-			ov.name = "FgSilhouette_%d" % count
-			ov.position = Vector3(x + 2.2, 4.75, 2.65)
-			ov.rotation_degrees.z = -11.0 if (count % 4 == 0) else 9.0
-			ov.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(ov)
+				var ov := MeshInstance3D.new()
+				var ob := BoxMesh.new()
+				if chapter == 5:
+					ob.size = Vector3(2.8, 0.26, 0.24) # slanted wharf timber davit
+				elif chapter == 6 or chapter == 8:
+					ob.size = Vector3(3.4, 0.32, 0.28) # sweeping elm / pine bough overhang
+				else:
+					ob.size = Vector3(2.4, 0.44, 0.30) # jagged ice-arch rib / beam overhang
+				ob.material = sil_mat
+				ov.mesh = ob
+				ov.name = "FgSilhouette_%d" % count
+				ov.position = Vector3(x + 2.2, 4.75, 2.65)
+				ov.rotation_degrees.z = -11.0 if (count % 4 == 0) else 9.0
+				ov.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(ov)
 
 		count += 1
 		x += 12.5
