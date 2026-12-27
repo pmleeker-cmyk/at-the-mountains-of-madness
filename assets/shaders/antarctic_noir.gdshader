@@ -28,6 +28,7 @@ uniform float bloom_radius : hint_range(0.5, 3.0) = 1.0;
 uniform float frost_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float flash_pulse : hint_range(0.0, 1.0) = 0.0;
 uniform float flare_kiss : hint_range(0.0, 1.0) = 0.0;
+uniform float brightness : hint_range(0.5, 1.6) = 1.0;
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -208,5 +209,6 @@ void fragment() {
 		col = mix(col, frost_col, clamp(f_mask * frost_amount * 0.52, 0.0, 0.65));
 	}
 
+	col *= brightness;
 	COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

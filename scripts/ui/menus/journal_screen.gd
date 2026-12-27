@@ -25,6 +25,8 @@ var _vol_slider: HSlider
 var _vol_label: Label
 var _outline_slider: HSlider
 var _outline_label: Label
+var _brightness_slider: HSlider
+var _brightness_label: Label
 var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
@@ -371,6 +373,35 @@ func _build_journal() -> void:
 	MenuStyle.style_label(_outline_label, "caption", MenuStyle.COL_VELLUM)
 	_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
 	out_row.add_child(_outline_label)
+
+	var bright_row := HBoxContainer.new()
+	bright_row.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	bright_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ctrl_tab.add_child(bright_row)
+	var bl := Label.new()
+	bl.text = "BRIGHTNESS"
+	MenuStyle.style_label(bl, "caption", MenuStyle.COL_BRASS_HI)
+	bright_row.add_child(bl)
+	_brightness_slider = HSlider.new()
+	_brightness_slider.min_value = 50.0
+	_brightness_slider.max_value = 160.0
+	_brightness_slider.step = 5.0
+	_brightness_slider.value = GameState.brightness * 100.0
+	_brightness_slider.custom_minimum_size = Vector2(136, 20)
+	_brightness_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_brightness_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	MenuStyle.style_focus(_brightness_slider)
+	_brightness_slider.value_changed.connect(func(v: float):
+		GameState.set_brightness(v / 100.0)
+		_brightness_label.text = "%d%%" % roundi(v)
+	)
+	bright_row.add_child(_brightness_slider)
+	_brightness_label = Label.new()
+	_brightness_label.custom_minimum_size = Vector2(44, 0)
+	_brightness_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	MenuStyle.style_label(_brightness_label, "caption", MenuStyle.COL_VELLUM)
+	_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
+	bright_row.add_child(_brightness_label)
 
 	var fx_row := HBoxContainer.new()
 	fx_row.add_theme_constant_override("separation", 14)
@@ -952,6 +983,9 @@ func _refresh_journal_content() -> void:
 	if _outline_slider and _outline_label:
 		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
 		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
+	if _brightness_slider and _brightness_label:
+		_brightness_slider.set_value_no_signal(GameState.brightness * 100.0)
+		_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
 	if _fx_shake_check:
 		_fx_shake_check.set_pressed_no_signal(GameState.fx_screen_shake)
 	if _fx_roll_check:

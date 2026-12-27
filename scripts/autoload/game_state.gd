@@ -291,7 +291,7 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
-		"volume", "muted", "outline_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
+		"volume", "muted", "outline_scale", "brightness", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration",
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
@@ -344,6 +344,7 @@ var volume: float = 0.8
 var muted: bool = false
 var difficulty: String = "standard"
 var outline_scale: float = 1.0
+var brightness: float = 1.0
 var equipped_curio: String = "none"
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
@@ -797,6 +798,12 @@ func get_action_binding_label(action: String) -> String:
 
 func set_outline_scale(val: float) -> void:
 	outline_scale = clampf(val, 0.0, 1.5)
+	save_settings()
+	state_changed.emit()
+
+
+func set_brightness(val: float) -> void:
+	brightness = clampf(val, 0.5, 1.6)
 	save_settings()
 	state_changed.emit()
 
@@ -3783,6 +3790,7 @@ func load_settings() -> void:
 		if DIFFICULTIES.has(d):
 			difficulty = d
 		outline_scale = clampf(float(cfg.get_value("video", "outline_scale", 1.0)), 0.0, 1.5)
+		brightness = clampf(float(cfg.get_value("video", "brightness", 1.0)), 0.5, 1.6)
 		fx_screen_shake = bool(cfg.get_value("video", "fx_screen_shake", true))
 		fx_camera_roll_lock = bool(cfg.get_value("video", "fx_camera_roll_lock", false))
 		fx_chromatic_aberration = bool(cfg.get_value("video", "fx_chromatic_aberration", true))
@@ -3808,6 +3816,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "equipped_curio", equipped_curio)
 	cfg.set_value("video", "outline_scale", outline_scale)
+	cfg.set_value("video", "brightness", brightness)
 	cfg.set_value("video", "fx_screen_shake", fx_screen_shake)
 	cfg.set_value("video", "fx_camera_roll_lock", fx_camera_roll_lock)
 	cfg.set_value("video", "fx_chromatic_aberration", fx_chromatic_aberration)
