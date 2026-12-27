@@ -77,7 +77,10 @@ func _build_procedural_normals() -> void:
 	rock_noise.fractal_gain = 0.55
 	rock_noise.frequency = 0.026
 	var rock_img := rock_noise.get_seamless_image(256, 256)
-	rock_img.bump_map_to_normal_map(3.2)
+	rock_img.bump_map_to_normal_map(2.6)
+	# Mipmaps: without them the relief turns to per-pixel sparkle at a distance, and the ink pass
+	# then outlines every sparkle as black stipple.
+	rock_img.generate_mipmaps(true)
 	_stone_normal_tex = ImageTexture.create_from_image(rock_img)
 
 	# Crisp crystalline fracture normal map for glacial ice walls & snowdrifts
@@ -85,17 +88,30 @@ func _build_procedural_normals() -> void:
 	ice_noise.seed = 3109
 	ice_noise.noise_type = FastNoiseLite.TYPE_CELLULAR
 	ice_noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	ice_noise.frequency = 0.032
+	# Broad fracture plates (about 14 across the tile), not a fine crackle: the planes read, the grain does not
+	ice_noise.frequency = 0.020
 	var ice_img := ice_noise.get_seamless_image(256, 256)
-	ice_img.bump_map_to_normal_map(3.6)
+	ice_img.bump_map_to_normal_map(2.4)
+	ice_img.generate_mipmaps(true)
 	_ice_normal_tex = ImageTexture.create_from_image(ice_img)
 
 
-func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.42, min_roughness: float = 0.86) -> void:
+## Where a surface sits in the 2.5D staging, from its depth behind the walking lane:
+## 0 = foreground / lane (full relief), 1 = far backdrop (quiet, matte, almost no relief).
+const GRIT_NEAR_Z := -1.6
+const GRIT_FAR_Z := -6.5
+
+
+func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.42, min_roughness: float = 0.86, parent_xf: Transform3D = Transform3D.IDENTITY) -> void:
+	var xf := parent_xf
+	if node is Node3D:
+		xf = parent_xf * (node as Node3D).transform
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh:
 			var aabb := mi.mesh.get_aabb()
+			var depth_z := (xf * aabb.get_center()).z
+			var recede := smoothstep(GRIT_NEAR_Z, GRIT_FAR_Z, depth_z)
 			var horiz_span := maxf(aabb.size.x, aabb.size.z)
 			var is_flat_floor := horiz_span > 1.2 and aabb.size.y < horiz_span * 0.20
 			var nlow := mi.name.to_lower()
@@ -116,16 +132,17 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 				if not mat.emission_enabled and mat.albedo_texture == null:
 					mat.normal_enabled = true
 					mat.normal_texture = normal_tex
-					mat.normal_scale = 0.14 if is_flat_floor else 0.74
+					# Three planes: crisp foreground relief, calmer midground, quiet backdrop
+					mat.normal_scale = 0.12 if is_flat_floor else lerpf(0.58, 0.14, recede)
 					mat.uv1_triplanar = true
 					mat.uv1_world_triplanar = true
 					mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
 					if mat.metallic < 0.45:
-						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else min_roughness)
-						mat.metallic_specular = 0.08 if is_flat_floor else 0.16
+						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else lerpf(min_roughness, 0.97, recede))
+						mat.metallic_specular = 0.08 if is_flat_floor else lerpf(0.16, 0.04, recede)
 				mi.set_surface_override_material(s, mat)
 	for child in node.get_children():
-		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness)
+		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness, xf)
 
 
 func _setup_environment() -> void:
@@ -435,10 +452,10 @@ func _make_box(size: Vector3, color: Color, roughness: float = 0.82, metallic: f
 	if use_grit and _stone_normal_tex:
 		mat.normal_enabled = true
 		mat.normal_texture = _stone_normal_tex
-		mat.normal_scale = 1.25
+		mat.normal_scale = 0.62
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true
-		mat.uv1_scale = Vector3(0.85, 0.85, 0.85)
+		mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
 	if em_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emission
@@ -463,10 +480,10 @@ func _make_prism(bottom_r: float, top_r: float, height: float, sides: int, color
 	if normal_tex != null:
 		mat.normal_enabled = true
 		mat.normal_texture = normal_tex
-		mat.normal_scale = 1.35
+		mat.normal_scale = 0.68
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true
-		mat.uv1_scale = Vector3(0.8, 0.8, 0.8)
+		mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
 	if em_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emission
@@ -996,13 +1013,14 @@ func _build_platform(plat: Dictionary) -> Node3D:
 
 	if kind == "ice_shelf":
 		# Faceted blue glacial shelf + snow top crust + hanging crystalline icicle teeth
-		var ice_deck := _make_box(Vector3(w, 0.28, 1.52), Color(0.34, 0.58, 0.72), 0.24, 0.06, Color(0.18, 0.42, 0.56), 0.22, false)
+		var ice_deck := _make_box(Vector3(w, 0.28, 1.52), Color(0.34, 0.58, 0.72), 0.40, 0.06, Color(0.18, 0.42, 0.56), 0.22, false)
 		var imat := (ice_deck.mesh as BoxMesh).material as StandardMaterial3D
 		if imat and _ice_normal_tex:
 			imat.normal_enabled = true
 			imat.normal_texture = _ice_normal_tex
-			imat.normal_scale = 1.15
+			imat.normal_scale = 0.50
 			imat.uv1_triplanar = true
+			imat.uv1_scale = Vector3(0.45, 0.45, 0.45)
 		ice_deck.position = Vector3(0.0, -0.14, 0.0)
 		root.add_child(ice_deck)
 
