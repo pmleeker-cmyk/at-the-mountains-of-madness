@@ -10,18 +10,18 @@ class_name CampusMaterials
 static var _cache: Dictionary = {}
 
 const WOODS: Dictionary = {
-	"Mahogany": [Color(0.255, 0.125, 0.082), 0.48],
-	"Walnut": [Color(0.185, 0.115, 0.072), 0.54],
-	"Oak": [Color(0.40, 0.275, 0.16), 0.60],
-	"Ebony": [Color(0.07, 0.058, 0.052), 0.38],
-	"CrateWood": [Color(0.36, 0.275, 0.18), 0.88],
-	"Bark": [Color(0.17, 0.105, 0.065), 0.95],
+	"Mahogany": [Color(0.255, 0.125, 0.082), 0.36],
+	"Walnut": [Color(0.185, 0.115, 0.072), 0.40],
+	"Oak": [Color(0.40, 0.275, 0.16), 0.48],
+	"Ebony": [Color(0.07, 0.058, 0.052), 0.28],
+	"CrateWood": [Color(0.36, 0.275, 0.18), 0.84],
+	"Bark": [Color(0.17, 0.105, 0.065), 0.94],
 }
 
 const LEATHERS: Dictionary = {
-	"LeatherOxblood": [Color(0.255, 0.070, 0.062), 0.52],
-	"LeatherGreen": [Color(0.085, 0.18, 0.115), 0.56],
-	"LeatherBrown": [Color(0.29, 0.165, 0.09), 0.54],
+	"LeatherOxblood": [Color(0.255, 0.070, 0.062), 0.40],
+	"LeatherGreen": [Color(0.085, 0.18, 0.115), 0.44],
+	"LeatherBrown": [Color(0.29, 0.165, 0.09), 0.42],
 }
 
 const CLOTHS: Dictionary = {
@@ -35,10 +35,10 @@ const CLOTHS: Dictionary = {
 
 # colour, roughness, metallic
 const METALS: Dictionary = {
-	"Brass": [Color(0.82, 0.63, 0.29), 0.34, 0.62],
-	"Gilt": [Color(0.60, 0.45, 0.19), 0.46, 0.55],
-	"Silver": [Color(0.80, 0.81, 0.82), 0.28, 0.66],
-	"Iron": [Color(0.10, 0.10, 0.105), 0.52, 0.55],
+	"Brass": [Color(0.84, 0.65, 0.31), 0.26, 0.78],
+	"Gilt": [Color(0.64, 0.48, 0.21), 0.34, 0.72],
+	"Silver": [Color(0.82, 0.83, 0.85), 0.20, 0.82],
+	"Iron": [Color(0.11, 0.11, 0.12), 0.44, 0.65],
 }
 
 ## Metals old enough to have tarnished.
@@ -93,10 +93,10 @@ static func get_named(name: String) -> StandardMaterial3D:
 		m.albedo_color = WOODS[name][0]
 		m.albedo_texture = CampusTextures.grain()
 		m.roughness = WOODS[name][1]
-		m.metallic_specular = 0.34
+		m.metallic_specular = 0.50
 		m.normal_enabled = true
 		m.normal_texture = StudyTextures.get_wood_normal()
-		m.normal_scale = 0.35
+		m.normal_scale = 0.38
 		m.uv1_scale = Vector3(0.55, 2.6, 1.0)
 		# the polish breaks along the grain
 		m.roughness = minf(1.0, float(WOODS[name][1]) / 0.84)
@@ -105,7 +105,7 @@ static func get_named(name: String) -> StandardMaterial3D:
 	elif LEATHERS.has(name):
 		m.albedo_color = LEATHERS[name][0]
 		m.roughness = LEATHERS[name][1]
-		m.metallic_specular = 0.36
+		m.metallic_specular = 0.48
 		m.normal_enabled = true
 		m.normal_texture = CampusTextures.fine_normal()
 		m.normal_scale = 0.30
