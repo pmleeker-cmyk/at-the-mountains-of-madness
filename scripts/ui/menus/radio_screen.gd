@@ -61,7 +61,7 @@ func _build_radio() -> void:
 	_radio_freq_lbl.text = "92.4 kHz"
 	_radio_freq_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	MenuStyle.style_label(_radio_freq_lbl, "display", MenuStyle.COL_VELLUM)
-	_radio_freq_lbl.add_theme_font_size_override("font_size", 34)
+	_radio_freq_lbl.add_theme_font_size_override("font_size", MenuStyle.FS_TITLE_COMPACT)
 	vb.add_child(_radio_freq_lbl)
 
 	var sig_row := HBoxContainer.new()

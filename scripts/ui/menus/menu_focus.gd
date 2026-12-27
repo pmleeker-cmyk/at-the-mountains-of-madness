@@ -124,11 +124,13 @@ func update(_delta: float) -> void:
 			owner.release_focus()
 		return
 	var root: Control = screen["root"]
-	if ours and not root.is_ancestor_of(owner):
+	var owner_invalid := owner != null and (not owner.is_visible_in_tree() or (owner is BaseButton and (owner as BaseButton).disabled))
+	if ours and (not root.is_ancestor_of(owner) or owner_invalid):
 		owner.release_focus()
 		ours = false
 	if not using_controller or ours:
 		return
 	var target: Control = screen["focus"]
-	if target != null and target.is_visible_in_tree():
+	var target_disabled := target is BaseButton and (target as BaseButton).disabled
+	if target != null and target.is_visible_in_tree() and not target_disabled:
 		target.grab_focus()

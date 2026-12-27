@@ -61,7 +61,7 @@ func _build_ending() -> void:
 	masthead.text = "The Arkham Advertiser"
 	masthead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	MenuStyle.style_label(masthead, "display", MenuStyle.COL_VELLUM)
-	masthead.add_theme_font_size_override("font_size", 34)
+	masthead.add_theme_font_size_override("font_size", MenuStyle.FS_TITLE_COMPACT)
 	masthead.add_theme_font_override("font", EditorialType.serif())
 	vb.add_child(masthead)
 
