@@ -64,6 +64,7 @@ static func get_plank_floor_albedo() -> ImageTexture:
 				if is_seam_h or abs(x - joint_x) <= 2:
 					base = base.darkened(0.55)
 				img.set_pixel(x, y, base)
+		CampusTextures.scuff_floor(img, 31.0, 170)
 		return img
 	)
 

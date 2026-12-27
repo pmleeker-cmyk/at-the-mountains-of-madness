@@ -252,6 +252,38 @@ static func flagstone() -> ImageTexture:
 
 
 ## Chevron parquet for the Faculty Lounge.
+## Contact wear on a wooden floor, drawn over the finished boards: pale scuffs where the grit under a
+## heel has scratched the wax, and a few dull dark drag marks where furniture has been pushed about.
+## Deterministic; wraps at the edges so the floor still tiles.
+static func scuff_floor(img: Image, seed_value: float, count: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	for i in range(count):
+		var fi := float(i)
+		var cx := _h(fi, seed_value) * float(w)
+		var cy := _h(fi, seed_value + 1.0) * float(h)
+		var drag := _h(fi, seed_value + 2.0) > 0.78
+		# scuffs run mostly along the room, at a shallow angle to the boards
+		var ang := (_h(fi, seed_value + 3.0) - 0.5) * (0.5 if not drag else 1.6)
+		var ln := (10.0 + _h(fi, seed_value + 4.0) * 34.0) * float(w) / 512.0
+		var amt := 0.12 + 0.16 * _h(fi, seed_value + 5.0)
+		var steps := int(ln * 1.5)
+		for t in range(steps):
+			var f := float(t) / float(maxi(1, steps - 1))
+			var px := posmod(int(cx + cos(ang) * ln * (f - 0.5)), w)
+			var py := posmod(int(cy + sin(ang) * ln * (f - 0.5)), h)
+			var fade := sin(f * PI) # strongest mid-stroke, feathered at both ends
+			for dy in range(3 if drag else 2):
+				var qy := posmod(py + dy, h)
+				var c := img.get_pixel(px, qy)
+				img.set_pixel(px, qy, c.darkened(amt * 1.4 * fade) if drag else c.lightened(amt * fade))
+
+
+static func _h(a: float, b: float) -> float:
+	var v: float = sin(a * 127.1 + b * 311.7) * 43758.5453
+	return v - floorf(v)
+
+
 static func parquet() -> ImageTexture:
 	return _cached("parquet", func() -> Image:
 		# 512 (was 256): the same four chevron bands, each block now with fine grain along its length,
@@ -277,6 +309,7 @@ static func parquet() -> ImageTexture:
 				if py == 0 or lx == 0:
 					c = c.darkened(0.40)
 				img.set_pixel(x, y, c)
+		scuff_floor(img, 71.0, 150)
 		return img
 	)
 
