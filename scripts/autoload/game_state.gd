@@ -273,6 +273,7 @@ const RUN_SAVE_FIELDS := {
 	"companion_save_used": {},
 	"companion_directive_used_chapters": {},
 	"armitage_ward_timer": {"min": 0.0},
+	"scholar_background": {},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -3300,6 +3301,42 @@ var equipped_companion: String = "none"
 var companion_save_used: bool = false
 var companion_directive_used_chapters: Dictionary = {}
 var armitage_ward_timer: float = 0.0
+var scholar_background: String = "field_geologist"
+
+
+func set_scholar_background(bg_id: String, apply_bonuses: bool = true) -> bool:
+	if not ScholarRPGScript.BACKGROUNDS.has(bg_id):
+		return false
+	scholar_background = bg_id
+	var bg: Dictionary = ScholarRPGScript.BACKGROUNDS[bg_id]
+	if apply_bonuses:
+		scholar_skills = ScholarRPGScript.default_skills()
+		var bonuses: Dictionary = bg.get("bonuses", {})
+		for sk in bonuses.keys():
+			scholar_skills[sk] = ScholarRPGScript.clamp_rank(int(scholar_skills.get(sk, 1)) + int(bonuses[sk]))
+		var dkey := String(bg.get("dept", ""))
+		var drep := int(bg.get("dept_rep", 0))
+		if dkey != "" and drep > 0 and get_dept_reputation(dkey) < drep:
+			dept_reputation[dkey] = drep
+	toast_requested.emit("SPECIALIZATION: %s (%s)" % [String(bg["name"]), String(bg["summary"])], 3.2)
+	state_changed.emit()
+	return true
+
+
+func get_academic_dossier() -> Dictionary:
+	var bg: Dictionary = ScholarRPGScript.BACKGROUNDS.get(scholar_background, ScholarRPGScript.BACKGROUNDS["field_geologist"])
+	var comp_name := "Solo Fieldwork"
+	if equipped_companion != "none" and ScholarRPGScript.COMPANIONS.has(equipped_companion):
+		comp_name = String(ScholarRPGScript.COMPANIONS[equipped_companion]["name"])
+	return {
+		"title": ScholarRPGScript.scholar_academic_title(scholar_skills, dept_reputation),
+		"background_id": scholar_background,
+		"background_name": String(bg["name"]),
+		"companion_name": comp_name,
+		"commissions_done": commissions_completed.size(),
+		"research_xp_total": research_xp_total,
+		"skill_checks_passed": skill_checks_passed,
+	}
 
 
 func set_equipped_companion(comp_id: String) -> bool:

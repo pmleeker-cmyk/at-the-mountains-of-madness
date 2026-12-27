@@ -270,6 +270,12 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 		_add_ledger_row("Mutators", " · ".join(mut_lbls))
 	if trait_n > 0:
 		_add_ledger_row("Traits earned", str(trait_n))
+	var dossier := GameState.get_academic_dossier()
+	_add_ledger_row("Academic title", String(dossier["title"]))
+	_add_ledger_row("Specialization", String(dossier["background_name"]))
+	if String(dossier["companion_name"]) != "Solo Fieldwork":
+		_add_ledger_row("Field companion", String(dossier["companion_name"]))
+	_add_ledger_row("Scholarly record", "%d XP · %d/6 Comm." % [int(dossier["research_xp_total"]), int(dossier["commissions_done"])])
 
 	_end_title.text = title
 	_end_body.text = body

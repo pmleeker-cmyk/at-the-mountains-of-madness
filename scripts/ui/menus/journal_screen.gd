@@ -1048,6 +1048,35 @@ func _refresh_scholar() -> void:
 	_scholar_vbox.add_child(hdr)
 	_scholar_vbox.add_child(MenuStyle.divider())
 
+	# 0. 1931 Academic Specialization (selectable in Campus Hub, badge in field)
+	var bg_row := HBoxContainer.new()
+	bg_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bg_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	var bg_lbl := Label.new()
+	var cur_bg: Dictionary = rpg.BACKGROUNDS.get(GameState.scholar_background, rpg.BACKGROUNDS["field_geologist"])
+	bg_lbl.text = "SPECIALIZATION: %s (%s)" % [String(cur_bg["name"]), String(cur_bg["summary"])]
+	bg_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuStyle.style_label(bg_lbl, "caption", MenuStyle.COL_VELLUM)
+	bg_row.add_child(bg_lbl)
+	if GameState.chapter == 0:
+		for bg_id in rpg.BACKGROUND_ORDER:
+			var binfo: Dictionary = rpg.BACKGROUNDS[bg_id]
+			var bbtn := Button.new()
+			var is_cur: bool = (GameState.scholar_background == bg_id)
+			bbtn.text = ("[ACTIVE] " if is_cur else "") + String(binfo["name"]).split(" ")[0]
+			bbtn.disabled = is_cur
+			if is_cur:
+				MenuStyle.style_button_subtle(bbtn)
+			else:
+				MenuStyle.style_button(bbtn)
+			bbtn.pressed.connect(func():
+				if GameState.set_scholar_background(bg_id, true):
+					_refresh_journal_content()
+			)
+			bg_row.add_child(bbtn)
+	_scholar_vbox.add_child(bg_row)
+	_scholar_vbox.add_child(MenuStyle.divider())
+
 	# 1. Five Miskatonic Scholar Skills
 	for sk in rpg.SKILL_ORDER:
 		var info: Dictionary = rpg.SKILLS[sk]
