@@ -209,7 +209,8 @@ def _bent_arm(k, sc, sg, elbow, wrist, cloth, shirt, skin, palm, patch=None, cur
     n = (palm[0], palm[1], palm[2] * sg)
     k.uv_scale = 5.0
     k.sphere(0.060, (-0.004, 1.352, z * 0.92 * sg), cloth, scale=(1.02, 0.70, 1.10), segs=14, rings=9, name="Shoulder")
-    k.tube([sh, _lerp(sh, e, 0.30), _lerp(sh, e, 0.70), e], 0.055, cloth, segs=12, radii=[0.048, 0.057, 0.055, 0.051], name="UpperArm")
+    # the sleeve head starts inside the shoulder so no rim shows where it leaves the coat
+    k.tube([_lerp(sh, e, 0.07), _lerp(sh, e, 0.22), _lerp(sh, e, 0.45), _lerp(sh, e, 0.72), e], 0.055, cloth, segs=12, radii=[0.040, 0.054, 0.057, 0.055, 0.051], name="UpperArm")
     k.sphere(0.052, e, cloth, segs=10, rings=7, name="Elbow")
     k.tube([e, _lerp(e, w, 0.40), _lerp(e, w, 0.80), w], 0.048, cloth, segs=12, radii=[0.051, 0.049, 0.045, 0.041], name="Forearm")
     f = _norm(_sub(w, e))
@@ -415,7 +416,7 @@ def _head(k, sc, m, hair="parted", beard=False, moustache=False, specs="wire"):
             rows.append([H(-84.0 + 168.0 * i / 16, y, lift) for i in range(17)])
         k.loft(rows, m["hair"], "Beard", closed=False, smooth=80.0)
         for sz in (1.0, -1.0):
-            k.loft([[H(sz * (62.0 + 26.0 * i / 4), y, 1.045) for i in range(5)] for y in (1.555, 1.580, 1.605)], m["hair"], "SideWhisker", closed=False, smooth=80.0)
+            k.loft([[H(sz * (62.0 + 26.0 * i / 4), y, 1.045) for i in range(5)] for y in (1.552, 1.585, 1.620, 1.655, 1.692)], m["hair"], "SideWhisker", closed=False, smooth=80.0)
     if beard or moustache:
         r = 0.0075 if moustache else 0.006
         for sz in (1.0, -1.0):
@@ -496,14 +497,15 @@ def build_armitage(out_path):
     for sg in (1.0, -1.0):
         _bent_arm(k, sc, sg, (-0.100, 1.130, 0.228), (0.118, 1.045, 0.176), m["coat"], m["shirt"], m["skin"], (0.10, 0.10, -1.0), curl=0.9)
     k.uv_scale = 7.0
-    k.box((0.050, 0.340, 0.270), (0.232, 1.085, 0.0), folio, bevel=0.007, rot=(0, 0, 9), name="Folio")
-    k.box((0.036, 0.326, 0.262), (0.236, 1.085, 0.0), pages, bevel=0.003, rot=(0, 0, 9), name="FolioPages")
-    k.box((0.054, 0.344, 0.036), (0.230, 1.085, 0.0), folio, bevel=0.007, rot=(0, 0, 9), name="FolioSpineBand")
-    for cy in (-0.135, 0.135):
-        for cz in (-0.112, 0.112):
+    k.box((0.050, 0.320, 0.250), (0.232, 1.085, 0.0), folio, bevel=0.007, rot=(0, 0, 9), name="Folio")
+    k.box((0.036, 0.306, 0.242), (0.236, 1.085, 0.0), pages, bevel=0.003, rot=(0, 0, 9), name="FolioPages")
+    k.box((0.054, 0.324, 0.036), (0.230, 1.085, 0.0), folio, bevel=0.007, rot=(0, 0, 9), name="FolioSpineBand")
+    k.box((0.004, 0.050, 0.130), (0.262 - 0.075 * math.sin(math.radians(9.0)), 1.160, 0.0), brass, bevel=0.001, rot=(0, 0, 9), name="FolioTitle")
+    for cy in (-0.127, 0.127):
+        for cz in (-0.103, 0.103):
             off = cy * math.sin(math.radians(9.0))
             k.box((0.056, 0.050, 0.050), (0.232 - off, 1.085 + cy, cz), brass, bevel=0.004, rot=(0, 0, 9), name="FolioCorner")
-    k.box((0.012, 0.050, 0.030), (0.262, 1.085, 0.118), brass, bevel=0.003, rot=(0, 0, 9), name="FolioClasp")
+    k.box((0.012, 0.050, 0.030), (0.262, 1.060, 0.108), brass, bevel=0.003, rot=(0, 0, 9), name="FolioClasp")
 
     _head(k, sc, m, hair="receding", beard=True, specs="wire")
     _stand(k, 1.765)
