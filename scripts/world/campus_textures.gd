@@ -24,7 +24,9 @@ static func _hash(a: float, b: float) -> float:
 ## Greyscale wood grain (multiplied by the material colour); tiles in both directions.
 static func grain() -> ImageTexture:
 	return _cached("grain", func() -> Image:
-		var s := 128
+		# 256 (was 128): the same eleven rings a tile, drawn twice as finely, plus open pores along
+		# the grain and broad patches where a century of hands and dusters has lightened the finish.
+		var s := 256
 		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
 		for y in range(s):
 			var v := float(y) / float(s)
@@ -32,7 +34,9 @@ static func grain() -> ImageTexture:
 				var u := float(x) / float(s)
 				var ring := sin(TAU * (v * 11.0 + 0.30 * sin(TAU * u * 2.0) + 0.16 * sin(TAU * (u * 5.0 + v * 3.0))))
 				var fine := sin(TAU * (v * 47.0 + 0.5 * sin(TAU * u * 3.0)))
-				var g := 0.84 + ring * 0.10 + fine * 0.035 + (_hash(float(x), float(y)) - 0.5) * 0.05
+				var pore := 0.045 if _hash(float(x / 7), float(y) * 1.7) > 0.90 else 0.0
+				var worn := 0.030 * sin(TAU * (u + 0.2 * sin(TAU * v))) * sin(TAU * (v * 2.0 + 0.13))
+				var g := 0.84 + ring * 0.10 + fine * 0.035 - pore + worn + (_hash(float(x), float(y)) - 0.5) * 0.04
 				g = clampf(g, 0.0, 1.0)
 				img.set_pixel(x, y, Color(g, g * 0.985, g * 0.97))
 		return img
@@ -43,14 +47,16 @@ static func grain() -> ImageTexture:
 ## wood between stays duller, so a lamp's sheen breaks along the grain instead of lying flat.
 static func grain_rough() -> ImageTexture:
 	return _cached("grain_rough", func() -> Image:
-		var s := 128
+		# 256 (was 128), matching grain(). The worn patches of grain() are also the polished ones.
+		var s := 256
 		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
 		for y in range(s):
 			var v := float(y) / float(s)
 			for x in range(s):
 				var u := float(x) / float(s)
 				var ring := sin(TAU * (v * 11.0 + 0.30 * sin(TAU * u * 2.0) + 0.16 * sin(TAU * (u * 5.0 + v * 3.0))))
-				var r := clampf(0.84 - ring * 0.14 + (_hash(float(x), float(y)) - 0.5) * 0.04, 0.0, 1.0)
+				var worn := sin(TAU * (u + 0.2 * sin(TAU * v))) * sin(TAU * (v * 2.0 + 0.13))
+				var r := clampf(0.85 - ring * 0.14 - worn * 0.05 + (_hash(float(x), float(y)) - 0.5) * 0.04, 0.0, 1.0)
 				img.set_pixel(x, y, Color(r, r, r))
 		return img
 	)
@@ -181,7 +187,7 @@ static func stone_mottle() -> ImageTexture:
 ## Wallpaper: narrow stripes with an ogee damask motif, in the two given tones.
 static func damask(key: String, base: Color, motif: Color) -> ImageTexture:
 	return _cached("damask_" + key, func() -> Image:
-		var s := 128
+		var s := 256 # was 128: the ogee outlines were visibly stepped at arm's length
 		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
 		for y in range(s):
 			var v := float(y) / float(s)
@@ -202,8 +208,10 @@ static func damask(key: String, base: Color, motif: Color) -> ImageTexture:
 						col = col.lerp(motif, t)
 					elif absf(du - 0.25) < 0.012 and dv < 0.20:
 						col = col.lerp(motif, 0.35)
-				var paper := (_hash(float(x), float(y)) - 0.5) * 0.035
-				img.set_pixel(x, y, Color(col.r + paper, col.g + paper, col.b + paper))
+				# laid-paper fibre and a slow uneven fade, so a whole wall is never one flat value
+				var paper := (_hash(float(x), float(y)) - 0.5) * 0.028 + (_hash(float(x / 3), float(y) * 0.5) - 0.5) * 0.014
+				var fade := 0.016 * sin(TAU * (u + 0.25)) * sin(TAU * v)
+				img.set_pixel(x, y, Color(col.r + paper + fade, col.g + paper + fade, col.b + paper + fade * 0.6))
 		return img
 	)
 
@@ -228,6 +236,12 @@ static func flagstone() -> ImageTexture:
 				var wear := sin(float(x) * 0.09 + shade * 9.0) * sin(float(y) * 0.07 + shade * 4.0) * 0.03
 				var grit := (_hash(float(x), float(y)) - 0.5) * 0.05
 				c = Color(c.r + wear + grit, c.g + wear + grit, c.b + wear + grit)
+				# each flag is trodden pale in its middle and stays dark and damp toward its joints
+				var edge := float(mini(mini(ly, rh - 1 - ly), mini(lx, 127 - lx)))
+				var tread := smoothstep(4.0, 30.0, edge)
+				c = c.darkened(0.20 * (1.0 - tread)).lightened(0.055 * tread)
+				if _hash(float(x / 2) + 9.0, float(y / 2)) > 0.985:
+					c = c.darkened(0.22) # pits
 				if ly < 2 or lx < 2:
 					c = c.darkened(0.5)
 				elif ly < 4 or lx < 4:
@@ -240,10 +254,12 @@ static func flagstone() -> ImageTexture:
 ## Chevron parquet for the Faculty Lounge.
 static func parquet() -> ImageTexture:
 	return _cached("parquet", func() -> Image:
-		var s := 256
+		# 512 (was 256): the same four chevron bands, each block now with fine grain along its length,
+		# its own tone, soft dark joints and a waxed, slightly paler middle.
+		var s := 512
 		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
-		var half := 64
-		var ph := 16
+		var half := 128
+		var ph := 32
 		for y in range(s):
 			for x in range(s):
 				var band := x / half
@@ -251,11 +267,15 @@ static func parquet() -> ImageTexture:
 				var slope := lx if band % 2 == 0 else (half - 1 - lx)
 				var vy := (y + slope) % s
 				var plank := vy / ph
+				var py := vy % ph
 				var shade := _hash(float(plank * 13 + band * 5), 1.7)
-				var grain_v := sin(float(lx) * 0.5 + float(vy) * 0.9 + shade * 8.0) * 0.5 + 0.5
-				var c := Color(0.30, 0.185, 0.10).lerp(Color(0.20, 0.115, 0.062), shade * 0.6 + grain_v * 0.18)
-				if vy % ph == 0 or lx == 0:
-					c = c.darkened(0.45)
+				var grain_v := sin(float(lx) * 0.25 + float(vy) * 0.45 + shade * 8.0) * 0.5 + 0.5
+				var fibre := _hash(float(lx / 9 + band * 31), float(vy) + shade * 40.0)
+				var c := Color(0.30, 0.185, 0.10).lerp(Color(0.20, 0.115, 0.062), shade * 0.6 + grain_v * 0.14 + fibre * 0.10)
+				var joint := float(mini(mini(py, ph - 1 - py), mini(lx, half - 1 - lx)))
+				c = c.darkened(0.30 * (1.0 - smoothstep(0.0, 5.0, joint))).lightened(0.04 * smoothstep(5.0, 14.0, joint))
+				if py == 0 or lx == 0:
+					c = c.darkened(0.40)
 				img.set_pixel(x, y, c)
 		return img
 	)
@@ -370,6 +390,13 @@ static func rug(key: String, field: Color, border: Color, accent: Color, cream: 
 				var c2: Color = quarter[qy2 * hw + qx2]
 				# wool: weave noise and a faint rib so nothing reads as flat ink
 				var wv := (_hash(float(x), float(y)) - 0.5) * 0.05 + (0.010 if y % 2 == 0 else -0.010)
+				# age: the pile is trodden thin and pale down the middle, and the borders and fringe hold the dirt
+				var across := absf(float(y) - float(hh)) / float(hh)
+				var tread := (1.0 - smoothstep(0.0, 0.55, across)) * (0.55 + 0.45 * sin(float(x) * 0.021 + 1.3) * sin(float(x) * 0.0063))
+				var grey := c2.get_luminance()
+				c2 = c2.lerp(Color(grey * 1.10 + 0.02, grey * 1.06 + 0.015, grey * 0.98 + 0.01), tread * 0.20)
+				var rim := float(mini(mini(x, w - 1 - x), mini(y, h - 1 - y)))
+				c2 = c2.darkened(0.16 * (1.0 - smoothstep(0.0, 7.0, rim)) * (0.6 + 0.4 * _hash(float(x / 5), float(y / 5))))
 				img.set_pixel(x, y, Color(c2.r + wv, c2.g + wv, c2.b + wv))
 		return img
 	)
@@ -444,6 +471,26 @@ static func rain_streaks() -> ImageTexture:
 					var bx := (x + dx + w) % w
 					var by := (y0 + ln + dy) % h
 					img.set_pixel(bx, by, Color(0.90, 0.95, 1.0, a0 if dx == 0 else a0 * 0.5))
+		return img
+	)
+
+
+## Handling wear for leather book spines (multiplied by the binding's colour, mapped in world
+## space): rubbed pale along the joints, darker where fingers have left their grease.
+static func leather_wear() -> ImageTexture:
+	return _cached("leather_wear", func() -> Image:
+		var n := FastNoiseLite.new()
+		n.seed = 1907
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		n.fractal_octaves = 4
+		n.frequency = 0.045
+		var src := n.get_seamless_image(128, 128)
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in range(128):
+			for x in range(128):
+				var t := src.get_pixel(x, y).r
+				var g := 0.86 + smoothstep(0.52, 0.80, t) * 0.26 - smoothstep(0.50, 0.22, t) * 0.16 + (_hash(float(x), float(y)) - 0.5) * 0.05
+				img.set_pixel(x, y, Color(g, g * 0.99, g * 0.97))
 		return img
 	)
 

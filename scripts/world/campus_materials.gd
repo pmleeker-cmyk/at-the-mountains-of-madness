@@ -135,6 +135,18 @@ static func get_named(name: String) -> StandardMaterial3D:
 		m.albedo_color = PLAIN[name][0]
 		m.roughness = PLAIN[name][1]
 		m.metallic_specular = 0.10 if float(PLAIN[name][1]) > 0.6 else 0.40
+		if name.begins_with("Book"):
+			# handled bindings: rubbed joints, greased boards and a leather grain, laid on in world
+			# space so no two spines on a shelf wear alike
+			m.albedo_color = (PLAIN[name][0] as Color).lightened(0.06)
+			m.albedo_texture = CampusTextures.leather_wear()
+			m.normal_enabled = true
+			m.normal_texture = CampusTextures.fine_normal()
+			m.normal_scale = 0.26
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(2.2, 2.2, 2.2)
+			m.metallic_specular = 0.26
 	elif GLOWS.has(name):
 		m.albedo_color = GLOWS[name][0]
 		m.roughness = 0.3

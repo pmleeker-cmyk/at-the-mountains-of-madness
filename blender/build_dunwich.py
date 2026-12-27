@@ -264,6 +264,24 @@ def build_whateley_porch(out_path):
         w = min(rng.uniform(0.40, 0.66), half - x)
         stone(k, (x + w * 0.5, 0.25, wall_z - 0.02), (w, 0.52, 0.34), M("FieldStone"), rng, tilt=2.5, name="Footing")
         x += w
+    # a crooked field-stone chimney climbing the wall at the far end, each course slipped a little
+    # further out of true; it stops under the eave, so the prop is no taller or wider than before
+    cy, course = 0.0, 0
+    while cy < 3.52:
+        ch = rng.uniform(0.24, 0.34)
+        t = cy / 3.5
+        cw = 0.62 - 0.16 * t                       # the stack narrows as it climbs
+        cxm = 1.93 - 0.10 * t + 0.05 * math.sin(course * 1.9)   # and wanders
+        split = rng.uniform(0.38, 0.62) if course % 2 else 1.0
+        if split < 1.0:
+            stone(k, (cxm - cw * (1 - split) * 0.5, cy + ch * 0.5, wall_z + 0.13), (cw * split, ch + 0.02, 0.36), M("FieldStone"), rng, tilt=3.5, name="ChimneyStone")
+            stone(k, (cxm + cw * split * 0.5, cy + ch * 0.5, wall_z + 0.12), (cw * (1 - split), ch + 0.02, 0.34), M("FieldStone"), rng, tilt=3.5, name="ChimneyStone")
+        else:
+            stone(k, (cxm, cy + ch * 0.5, wall_z + 0.13), (cw, ch + 0.02, 0.36), M("FieldStone"), rng, tilt=3.0, name="ChimneyStone")
+        cy += ch
+        course += 1
+    patch(k, (1.80, 1.05, wall_z + 0.31), 0.13, M("Moss"), squash=1.0, seed=41, segs=8, rings=4, scale_x=1.4, scale_z=0.10, name="ChimneyMoss")
+    patch(k, (2.02, 2.30, wall_z + 0.30), 0.10, M("Lichen"), squash=1.0, seed=42, segs=8, rings=4, scale_x=1.3, scale_z=0.08, name="ChimneyLichen")
     # door, nailed shut with planks, and a boarded window with a dim light in one corner
     k.box((0.92, 2.02, 0.05), (-0.75, 0.60 + 1.01, wall_z + 0.03), trim, bevel=0.01, segs=1, name="Door")
     for i in range(5):
@@ -332,7 +350,7 @@ def build_whateley_porch(out_path):
     k.lathe([(0.0, 0.0), (0.07, 0.0), (0.075, 0.02), (0.06, 0.035), (0.0, 0.035)], (lx, ly - 0.02, lz), M("Iron"), segs=10, name="LanternBase")
     k.lathe([(0.0, 0.035), (0.05, 0.035), (0.062, 0.10), (0.05, 0.165), (0.0, 0.165)], (lx, ly - 0.02, lz), M("LanternGlow"), segs=10, name="LanternGlobe")
     k.lathe([(0.0, 0.165), (0.065, 0.165), (0.05, 0.20), (0.02, 0.225), (0.0, 0.23)], (lx, ly - 0.02, lz), M("Iron"), segs=10, name="LanternCap")
-    cx, cz = 1.55, 0.18
+    cx, cz = 1.16, 0.18   # v5.4: moved 0.39 m left to clear the chimney foot
     for sx in (-1, 1):
         for sz in (-1, 1):
             hgt = 1.02 if sz < 0 else 0.46

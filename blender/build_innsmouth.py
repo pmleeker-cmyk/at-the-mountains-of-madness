@@ -109,12 +109,17 @@ def _piling(k, x, z, height, r, rng, lean=(0.0, 0.0)):
     # weathered, split head
     k.cyl(r * 0.86, r * 0.62, 0.07, (top[0], height + 0.03, top[2]), wood, segs=10, name="PileHead")
     k.cyl(r * 0.99, r * 0.97, 0.06, (top[0] - lean[0] * 0.06, height - 0.16, top[2]), M("Iron"), segs=10, name="PileBand")
-    # the tide line: white salt above, barnacles and weed below
+    # the tide line: white salt above; below it a grime gradient, from a slick green algae band
+    # down through weed and barnacle to black, shining tar at the waterline
     sy = rng.uniform(0.78, 0.95)
     k.cyl(r * 1.10, r * 1.07, 0.05, (x + lean[0] * sy / height, sy, z + lean[1] * sy / height), M("SaltCrust"), segs=10, name="SaltLine")
-    for i in range(9):
+    ay = sy - 0.13
+    k.cyl(r * 1.09, r * 1.085, 0.20, (x + lean[0] * ay / height, ay, z + lean[1] * ay / height), M("Algae"), segs=10, name="AlgaeBand")
+    k.cyl(r * 1.13, r * 1.095, 0.34, (x, 0.17, z), M("WetTar"), segs=10, name="TideStain")
+    for i in range(13):
         a = rng.uniform(-0.6, math.pi + 0.6)
-        by = rng.uniform(0.06, sy - 0.10)
+        # most of the growth crowds up under the tide line
+        by = sy - 0.10 - (sy - 0.16) * rng.random() ** 2.2
         rr = r * (1.12 - 0.20 * by / height)
         patch(k, (x + math.cos(a) * rr, by, z + math.sin(a) * rr), rng.uniform(0.028, 0.05), M("Barnacle" if i % 3 else "Weed"), squash=1.0, seed=i, segs=6, rings=3,
               name="Barnacles")

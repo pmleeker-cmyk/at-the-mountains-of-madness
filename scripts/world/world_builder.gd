@@ -9,6 +9,11 @@ const MODEL_PATHS := {
 	"gate": "res://assets/models/env_gate.glb",
 	"sea": "res://assets/models/env_sea.glb",
 	"alcove": "res://assets/models/prop_alcove.glb",
+	# Lake's Camp hero props (blender/build_camp_props.py)
+	"camp_sled": "res://assets/models/prop_camp_sled.glb",
+	"camp_specimen_tarp": "res://assets/models/prop_camp_specimen_tarp.glb",
+	"camp_workbench": "res://assets/models/prop_camp_workbench.glb",
+	"camp_cairn": "res://assets/models/prop_camp_cairn.glb",
 }
 
 var _loaded_scenes: Dictionary = {}
@@ -77,7 +82,10 @@ func _build_procedural_normals() -> void:
 	rock_noise.fractal_gain = 0.55
 	rock_noise.frequency = 0.026
 	var rock_img := rock_noise.get_seamless_image(256, 256)
-	rock_img.bump_map_to_normal_map(3.2)
+	rock_img.bump_map_to_normal_map(2.6)
+	# Mipmaps: without them the relief turns to per-pixel sparkle at a distance, and the ink pass
+	# then outlines every sparkle as black stipple.
+	rock_img.generate_mipmaps(true)
 	_stone_normal_tex = ImageTexture.create_from_image(rock_img)
 
 	# Crisp crystalline fracture normal map for glacial ice walls & snowdrifts
@@ -85,17 +93,30 @@ func _build_procedural_normals() -> void:
 	ice_noise.seed = 3109
 	ice_noise.noise_type = FastNoiseLite.TYPE_CELLULAR
 	ice_noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	ice_noise.frequency = 0.032
+	# Broad fracture plates (about 14 across the tile), not a fine crackle: the planes read, the grain does not
+	ice_noise.frequency = 0.020
 	var ice_img := ice_noise.get_seamless_image(256, 256)
-	ice_img.bump_map_to_normal_map(3.6)
+	ice_img.bump_map_to_normal_map(2.4)
+	ice_img.generate_mipmaps(true)
 	_ice_normal_tex = ImageTexture.create_from_image(ice_img)
 
 
-func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.42, min_roughness: float = 0.86) -> void:
+## Where a surface sits in the 2.5D staging, from its depth behind the walking lane:
+## 0 = foreground / lane (full relief), 1 = far backdrop (quiet, matte, almost no relief).
+const GRIT_NEAR_Z := -1.6
+const GRIT_FAR_Z := -6.5
+
+
+func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.42, min_roughness: float = 0.86, parent_xf: Transform3D = Transform3D.IDENTITY) -> void:
+	var xf := parent_xf
+	if node is Node3D:
+		xf = parent_xf * (node as Node3D).transform
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh:
 			var aabb := mi.mesh.get_aabb()
+			var depth_z := (xf * aabb.get_center()).z
+			var recede := smoothstep(GRIT_NEAR_Z, GRIT_FAR_Z, depth_z)
 			var horiz_span := maxf(aabb.size.x, aabb.size.z)
 			var is_flat_floor := horiz_span > 1.2 and aabb.size.y < horiz_span * 0.20
 			var nlow := mi.name.to_lower()
@@ -116,16 +137,17 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 				if not mat.emission_enabled and mat.albedo_texture == null:
 					mat.normal_enabled = true
 					mat.normal_texture = normal_tex
-					mat.normal_scale = 0.14 if is_flat_floor else 0.74
+					# Three planes: crisp foreground relief, calmer midground, quiet backdrop
+					mat.normal_scale = 0.12 if is_flat_floor else lerpf(0.58, 0.14, recede)
 					mat.uv1_triplanar = true
 					mat.uv1_world_triplanar = true
 					mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
 					if mat.metallic < 0.45:
-						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else min_roughness)
-						mat.metallic_specular = 0.08 if is_flat_floor else 0.16
+						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else lerpf(min_roughness, 0.97, recede))
+						mat.metallic_specular = 0.08 if is_flat_floor else lerpf(0.16, 0.04, recede)
 				mi.set_surface_override_material(s, mat)
 	for child in node.get_children():
-		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness)
+		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness, xf)
 
 
 func _setup_environment() -> void:
@@ -435,10 +457,10 @@ func _make_box(size: Vector3, color: Color, roughness: float = 0.82, metallic: f
 	if use_grit and _stone_normal_tex:
 		mat.normal_enabled = true
 		mat.normal_texture = _stone_normal_tex
-		mat.normal_scale = 1.25
+		mat.normal_scale = 0.62
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true
-		mat.uv1_scale = Vector3(0.85, 0.85, 0.85)
+		mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
 	if em_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emission
@@ -463,10 +485,10 @@ func _make_prism(bottom_r: float, top_r: float, height: float, sides: int, color
 	if normal_tex != null:
 		mat.normal_enabled = true
 		mat.normal_texture = normal_tex
-		mat.normal_scale = 1.35
+		mat.normal_scale = 0.68
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true
-		mat.uv1_scale = Vector3(0.8, 0.8, 0.8)
+		mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
 	if em_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emission
@@ -474,6 +496,15 @@ func _make_prism(bottom_r: float, top_r: float, height: float, sides: int, color
 	cm.material = mat
 	mi.mesh = cm
 	return mi
+
+
+## A Lake's Camp hero model, or null when its .glb is missing (the caller then builds the old boxes).
+func _camp_model(key: String) -> Node3D:
+	if not _loaded_scenes.has(key):
+		return null
+	var inst: Node3D = _loaded_scenes[key].instantiate()
+	inst.name = "Model"
+	return inst
 
 
 func _build_hotspot_prop(h: Dictionary) -> Node3D:
@@ -555,10 +586,14 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			flare_top.name = "Glint"
 			root.add_child(flare_top)
 		"sled":
-			var sled := _make_box(Vector3(1.65, 0.20, 0.85), Color(0.22, 0.15, 0.10), 0.90)
-			sled.position = Vector3(0.0, 0.22, 0.0)
-			sled.rotation_degrees.z = -11.0
-			root.add_child(sled)
+			var sled_model := _camp_model("camp_sled")
+			if sled_model:
+				root.add_child(sled_model)
+			else:
+				var sled := _make_box(Vector3(1.65, 0.20, 0.85), Color(0.22, 0.15, 0.10), 0.90)
+				sled.position = Vector3(0.0, 0.22, 0.0)
+				sled.rotation_degrees.z = -11.0
+				root.add_child(sled)
 			var pick_handle := _make_prism(0.036, 0.032, 0.96, 5, Color(0.32, 0.21, 0.13), 0.82)
 			pick_handle.position = Vector3(0.2, 0.68, 0.1)
 			pick_handle.rotation_degrees.z = -24.0
@@ -570,10 +605,14 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			pick_head.name = "PickHead"
 			root.add_child(pick_head)
 		"specimen":
-			var tarp := _make_box(Vector3(1.75, 0.52, 0.92), Color(0.22, 0.25, 0.22), 0.94)
-			tarp.position = Vector3(0.0, 0.26, 0.0)
-			tarp.rotation_degrees.z = 3.0
-			root.add_child(tarp)
+			var tarp_model := _camp_model("camp_specimen_tarp")
+			if tarp_model:
+				root.add_child(tarp_model)
+			else:
+				var tarp := _make_box(Vector3(1.75, 0.52, 0.92), Color(0.22, 0.25, 0.22), 0.94)
+				tarp.position = Vector3(0.0, 0.26, 0.0)
+				tarp.rotation_degrees.z = 3.0
+				root.add_child(tarp)
 			var glow := OmniLight3D.new()
 			glow.light_color = Color(0.48, 0.84, 0.88)
 			glow.light_energy = 0.85
@@ -718,18 +757,22 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			root.add_child(ll)
 		"workbench":
 			# 1931 Miskatonic Field Tinkering Workbench: timber-and-iron chest, brass anvil vice, & cobalt kerosene blowtorch
-			var bench := _make_box(Vector3(1.18, 0.64, 0.72), Color(0.20, 0.14, 0.09), 0.86)
-			bench.position = Vector3(0.0, 0.32, -0.10)
-			root.add_child(bench)
-			var iron_top := _make_box(Vector3(1.24, 0.07, 0.76), Color(0.11, 0.12, 0.14), 0.46, 0.82, Color.BLACK, 0.0, false)
-			iron_top.position = Vector3(0.0, 0.67, -0.10)
-			root.add_child(iron_top)
-			var anvil := _make_prism(0.16, 0.11, 0.26, 5, Color(0.16, 0.18, 0.20), 0.35, 0.88)
-			anvil.position = Vector3(-0.34, 0.82, -0.05)
-			root.add_child(anvil)
-			var burner := _make_prism(0.10, 0.08, 0.24, 6, Color(0.76, 0.56, 0.22), 0.32, 0.88)
-			burner.position = Vector3(0.28, 0.81, -0.06)
-			root.add_child(burner)
+			var bench_model := _camp_model("camp_workbench")
+			if bench_model:
+				root.add_child(bench_model)
+			else:
+				var bench := _make_box(Vector3(1.18, 0.64, 0.72), Color(0.20, 0.14, 0.09), 0.86)
+				bench.position = Vector3(0.0, 0.32, -0.10)
+				root.add_child(bench)
+				var iron_top := _make_box(Vector3(1.24, 0.07, 0.76), Color(0.11, 0.12, 0.14), 0.46, 0.82, Color.BLACK, 0.0, false)
+				iron_top.position = Vector3(0.0, 0.67, -0.10)
+				root.add_child(iron_top)
+				var anvil := _make_prism(0.16, 0.11, 0.26, 5, Color(0.16, 0.18, 0.20), 0.35, 0.88)
+				anvil.position = Vector3(-0.34, 0.82, -0.05)
+				root.add_child(anvil)
+				var burner := _make_prism(0.10, 0.08, 0.24, 6, Color(0.76, 0.56, 0.22), 0.32, 0.88)
+				burner.position = Vector3(0.28, 0.81, -0.06)
+				root.add_child(burner)
 			var flame := _make_prism(0.06, 0.015, 0.18, 6, Color(0.45, 0.90, 1.0), 0.18, 0.0, Color(0.38, 0.88, 1.0), 3.6)
 			flame.position = Vector3(0.28, 1.01, -0.06)
 			root.add_child(flame)
@@ -996,13 +1039,14 @@ func _build_platform(plat: Dictionary) -> Node3D:
 
 	if kind == "ice_shelf":
 		# Faceted blue glacial shelf + snow top crust + hanging crystalline icicle teeth
-		var ice_deck := _make_box(Vector3(w, 0.28, 1.52), Color(0.34, 0.58, 0.72), 0.24, 0.06, Color(0.18, 0.42, 0.56), 0.22, false)
+		var ice_deck := _make_box(Vector3(w, 0.28, 1.52), Color(0.34, 0.58, 0.72), 0.40, 0.06, Color(0.18, 0.42, 0.56), 0.22, false)
 		var imat := (ice_deck.mesh as BoxMesh).material as StandardMaterial3D
 		if imat and _ice_normal_tex:
 			imat.normal_enabled = true
 			imat.normal_texture = _ice_normal_tex
-			imat.normal_scale = 1.15
+			imat.normal_scale = 0.50
 			imat.uv1_triplanar = true
+			imat.uv1_scale = Vector3(0.45, 0.45, 0.45)
 		ice_deck.position = Vector3(0.0, -0.14, 0.0)
 		root.add_child(ice_deck)
 
@@ -1020,6 +1064,10 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			var tooth_z := -0.22 + float(i % 2) * 0.35 if py >= 1.8 else -0.55 - float(i % 2) * 0.2
 			tooth.position = Vector3(tx, -0.26 - th * 0.45, tooth_z)
 			root.add_child(tooth)
+		if py >= OVERHEAD_LEDGE_Y:
+			_dress_overhead_ledge(root, w, 0.28, 0.76, Color(0.05, 0.11, 0.17), true)
+		else:
+			_dress_low_step(root, w, py, 0.76, true)
 	elif kind == "stair_step":
 		# Crumbling stepped five-sided basalt masonry treads leading up to upper catwalks
 		var treads := 3
@@ -1036,22 +1084,24 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var trim := _make_box(Vector3(w + 0.06, 0.07, 0.10), Color(0.58, 0.44, 0.22), 0.40, 0.78, Color(0.72, 0.54, 0.24), 0.45, false)
 		trim.position = Vector3(0.0, -0.04, -0.03)
 		root.add_child(trim)
+		_dress_low_step(root, w, py, -0.03, false)
 	elif String(plat.get("phase_mode", "always")) in ["lantern_solid", "shadow_solid"]:
 		var lmode := String(plat.get("phase_mode", "always"))
 		var is_lantern := lmode == "lantern_solid"
-		var base_col := Color(0.58, 0.42, 0.18, 0.92) if is_lantern else Color(0.14, 0.09, 0.24, 0.92)
-		var em_col := Color(0.95, 0.72, 0.28) if is_lantern else Color(0.56, 0.30, 0.88)
+		# Solid: a real slab (dark body, glowing rim, shimmering face). Phased out: only a drifting dashed ghost of it.
+		var base_col := Color(0.36, 0.25, 0.10, 0.92) if is_lantern else Color(0.10, 0.065, 0.19, 0.92)
+		var em_col := Color(0.95, 0.72, 0.28) if is_lantern else Color(0.50, 0.30, 0.92)
 		var deck := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(w, 0.22, 1.44)
 		var mat := StandardMaterial3D.new()
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.albedo_color = base_col
-		mat.roughness = 0.28 if is_lantern else 0.45
-		mat.metallic = 0.55 if is_lantern else 0.22
+		mat.roughness = 0.34 if is_lantern else 0.52
+		mat.metallic = 0.50 if is_lantern else 0.20
 		mat.emission_enabled = true
 		mat.emission = em_col
-		mat.emission_energy_multiplier = 0.95
+		mat.emission_energy_multiplier = DUAL_SOLID_EMISSION
 		bm.material = mat
 		deck.mesh = bm
 		deck.position = Vector3(0.0, -0.11, 0.0)
@@ -1059,10 +1109,41 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var trim := _make_box(Vector3(w + 0.06, 0.05, 0.08), em_col, 0.25, 0.65, em_col, 1.15, false)
 		trim.position = Vector3(0.0, -0.04, 0.72)
 		root.add_child(trim)
+
+		# Shimmer sheet on the front face: carbide heat-flicker (amber) or slow void drift (violet-indigo)
+		var shimmer := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(w, 0.30)
+		var smat := ShaderMaterial.new()
+		smat.shader = _dual_shimmer_shader()
+		smat.set_shader_parameter("tint", em_col)
+		smat.set_shader_parameter("voidish", 0.0 if is_lantern else 1.0)
+		smat.set_shader_parameter("span", w)
+		smat.set_shader_parameter("solid", 1.0)
+		qm.material = smat
+		shimmer.mesh = qm
+		shimmer.position = Vector3(0.0, -0.12, 0.735)
+		shimmer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(shimmer)
+
+		# Only there while the slab is solid: dark underside and the two end caps that make it read as mass
+		var dress := Node3D.new()
+		dress.name = "SolidDress"
+		root.add_child(dress)
+		var under := _make_box(Vector3(w - 0.10, 0.08, 1.34), base_col.darkened(0.72), 0.95, 0.0, Color.BLACK, 0.0, false)
+		under.position = Vector3(0.0, -0.25, 0.0)
+		dress.add_child(under)
+		for sgn in [-1.0, 1.0]:
+			var cap := _make_prism(0.13, 0.09, 0.30, 5, base_col.lightened(0.10), 0.36, 0.70 if is_lantern else 0.30, em_col, 0.70)
+			cap.position = Vector3(sgn * (w * 0.5 - 0.05), -0.10, 0.58)
+			dress.add_child(cap)
+
 		root.set_meta("plat_id", String(plat.get("id", "")))
 		root.set_meta("phase_mode", lmode)
 		root.set_meta("dual_mat", mat)
 		root.set_meta("dual_trim", trim)
+		root.set_meta("dual_shimmer", smat)
+		root.set_meta("dual_dress", dress)
 	else:
 		# Elevated five-sided basalt catwalk (Ruins, Subterranean Sea, & Chapter III Violet Rim Sky-Bridge)
 		var is_sea := kind == "sea_catwalk"
@@ -1072,6 +1153,8 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var deck := _make_box(Vector3(w, 0.26, 1.50), stone_col, 0.82, 0.16)
 		deck.position = Vector3(0.0, -0.13, 0.0)
 		root.add_child(deck)
+		if py >= OVERHEAD_LEDGE_Y:
+			_dress_overhead_ledge(root, w, 0.26, 0.75, stone_col.darkened(0.62), false)
 
 		# Carved front cornice strip + glowing Ice-Pick mantle brass/cyan/violet edge brackets at x0 & x1
 		var cornice := _make_box(Vector3(w + 0.06, 0.06, 0.08), trim_col, 0.36, 0.68, trim_col, 1.05 if is_rim else (0.75 if is_sea else 0.42), false)
@@ -1099,6 +1182,108 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			rail_stub.position = Vector3(bx, 0.22, -0.68)
 			root.add_child(rail_stub)
 	return root
+
+
+## Platforms at or above this height need the Ice Pick to mantle (matches the y >= 2.20 ledges in GameState).
+const OVERHEAD_LEDGE_Y := 1.8
+const DUAL_SOLID_EMISSION := 0.42
+const DUAL_PHASED_EMISSION := 0.10
+
+static var _dual_shader: Shader
+
+
+## Visual cue only (no physics): an overhead ledge that has to be mantled with the Ice Pick.
+## Dark underside so it reads as a solid mass overhead; on ice, a pale beveled frost lip along the
+## front edge and a brass piton with a steel ring and two pick scars at each outer corner.
+func _dress_overhead_ledge(root: Node3D, w: float, deck_h: float, front_z: float, under_col: Color, icy: bool) -> void:
+	var under := _make_box(Vector3(w - 0.08, 0.09, front_z * 2.0 - 0.10), under_col, 0.96, 0.0, Color.BLACK, 0.0, false)
+	under.position = Vector3(0.0, -deck_h - 0.035, 0.0)
+	under.name = "LedgeUnderside"
+	root.add_child(under)
+	if not icy:
+		return
+	var lip := _make_box(Vector3(w + 0.05, 0.085, 0.085), Color(0.84, 0.93, 0.98), 0.62, 0.0, Color(0.55, 0.78, 0.92), 0.16, false)
+	lip.position = Vector3(0.0, -0.025, front_z)
+	lip.rotation_degrees.x = 45.0
+	lip.name = "FrostLip"
+	root.add_child(lip)
+	for sgn in [-1.0, 1.0]:
+		var ax: float = sgn * (w * 0.5 - 0.26)
+		var piton := _make_prism(0.044, 0.024, 0.30, 5, Color(0.72, 0.54, 0.24), 0.30, 0.90, Color(0.92, 0.68, 0.28), 0.65)
+		piton.position = Vector3(ax, -0.13, front_z + 0.06)
+		piton.rotation_degrees = Vector3(78.0, 0.0, sgn * 10.0)
+		piton.name = "PickAnchor"
+		root.add_child(piton)
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.052
+		tm.outer_radius = 0.084
+		tm.rings = 10
+		tm.ring_segments = 5
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(0.70, 0.76, 0.82)
+		rmat.roughness = 0.26
+		rmat.metallic = 0.92
+		tm.material = rmat
+		ring.mesh = tm
+		ring.position = Vector3(ax, -0.235, front_z + 0.19)
+		ring.rotation_degrees.x = 90.0
+		root.add_child(ring)
+		# Two shallow pick scars beside the anchor: bright chipped ice
+		for k in range(2):
+			var scar := _make_box(Vector3(0.26 - float(k) * 0.08, 0.028, 0.02), Color(0.90, 0.97, 1.0), 0.50, 0.0, Color(0.70, 0.90, 1.0), 0.30, false)
+			scar.position = Vector3(ax - sgn * (0.16 + float(k) * 0.10), -0.12 - float(k) * 0.05, front_z + 0.012)
+			scar.rotation_degrees.z = sgn * (34.0 - float(k) * 12.0)
+			root.add_child(scar)
+
+
+## Visual cue only (no physics): a low step that is simply hopped onto. It stands on the ground
+## (footing blocks behind the walking lane) and carries a pale trodden nose along its front edge;
+## no anchors, no dark underside.
+func _dress_low_step(root: Node3D, w: float, py: float, front_z: float, icy: bool) -> void:
+	var nose_col := Color(0.90, 0.95, 0.98) if icy else Color(0.42, 0.43, 0.44)
+	var nose := _make_box(Vector3(w + 0.04, 0.045, 0.16), nose_col, 0.88, 0.0, Color.BLACK, 0.0, false)
+	nose.position = Vector3(0.0, 0.012, front_z - 0.07)
+	nose.name = "StepNose"
+	root.add_child(nose)
+	if not icy:
+		return
+	var foot_h := maxf(0.2, py - 0.28)
+	for sgn in [-1.0, 1.0]:
+		var foot := _make_prism(0.40, 0.30, foot_h, 5, Color(0.26, 0.46, 0.60), 0.46, 0.04, Color(0.12, 0.30, 0.42), 0.14, _ice_normal_tex)
+		foot.position = Vector3(sgn * w * 0.30, -0.28 - foot_h * 0.5, -0.62)
+		foot.rotation_degrees.y = 18.0 * sgn
+		root.add_child(foot)
+
+
+## Additive shimmer for the dual-state slabs. `solid` 1 = flickering lit face, 0 = drifting dashed ghost outline.
+func _dual_shimmer_shader() -> Shader:
+	if _dual_shader == null:
+		_dual_shader = Shader.new()
+		_dual_shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color = vec3(0.95, 0.72, 0.28);
+uniform float solid = 1.0;
+uniform float voidish = 0.0;
+uniform float span = 4.0;
+void fragment() {
+	float x = UV.x * span;
+	// carbide: quick fine heat flicker, hottest along the top edge
+	float carb = (0.55 + 0.45 * sin(x * 9.0 + TIME * 5.2) * sin(x * 3.3 - TIME * 2.3)) * (1.0 - UV.y * 0.6);
+	// void: slow dark motes sliding through violet
+	float v = sin(x * 2.2 + TIME * 0.8) * sin(UV.y * 6.0 - TIME * 0.6 + x);
+	v = smoothstep(0.15, 0.95, v * 0.5 + 0.5);
+	float body = mix(carb, v, voidish);
+	float ends = smoothstep(0.0, 0.10, x) * smoothstep(0.0, 0.10, span - x);
+	// phased out: only the outline remains, as drifting dashes
+	float rim = max(step(UV.y, 0.14), step(0.86, UV.y));
+	float dash = step(0.5, fract(x * 2.0 - TIME * 0.35));
+	float a = mix(rim * dash * 0.50, (0.10 + body * 0.42) * ends, solid);
+	ALBEDO = tint;
+	ALPHA = a;
+}
+"""
+	return _dual_shader
 
 
 func _build_low_tunnel(tun: Dictionary) -> Node3D:
@@ -1160,18 +1345,22 @@ func _build_windbreak(wx: float) -> Node3D:
 	var root := Node3D.new()
 	# Set well back: it is shelter to stand in front of, not something in the way.
 	root.position = Vector3(wx, 0.0, -1.75)
-	var slab1 := _make_prism(0.72, 0.54, 1.65, 5, Color(0.08, 0.10, 0.12), 0.88, 0.05, Color.BLACK, 0.0, _stone_normal_tex)
-	slab1.position = Vector3(0.0, 0.82, 0.0)
-	slab1.rotation_degrees = Vector3(0.0, 18.0, 7.0)
-	root.add_child(slab1)
-	var slab2 := _make_prism(0.48, 0.32, 1.15, 5, Color(0.11, 0.14, 0.17), 0.86, 0.04, Color.BLACK, 0.0, _ice_normal_tex)
-	slab2.position = Vector3(-0.42, 0.58, 0.18)
-	slab2.rotation_degrees = Vector3(5.0, -24.0, -12.0)
-	root.add_child(slab2)
-	var pole := _make_prism(0.025, 0.02, 2.35, 5, Color(0.28, 0.20, 0.12), 0.85)
-	pole.position = Vector3(0.22, 1.18, 0.12)
-	pole.rotation_degrees.z = -6.0
-	root.add_child(pole)
+	var cairn_model := _camp_model("camp_cairn")
+	if cairn_model:
+		root.add_child(cairn_model)
+	else:
+		var slab1 := _make_prism(0.72, 0.54, 1.65, 5, Color(0.08, 0.10, 0.12), 0.88, 0.05, Color.BLACK, 0.0, _stone_normal_tex)
+		slab1.position = Vector3(0.0, 0.82, 0.0)
+		slab1.rotation_degrees = Vector3(0.0, 18.0, 7.0)
+		root.add_child(slab1)
+		var slab2 := _make_prism(0.48, 0.32, 1.15, 5, Color(0.11, 0.14, 0.17), 0.86, 0.04, Color.BLACK, 0.0, _ice_normal_tex)
+		slab2.position = Vector3(-0.42, 0.58, 0.18)
+		slab2.rotation_degrees = Vector3(5.0, -24.0, -12.0)
+		root.add_child(slab2)
+		var pole := _make_prism(0.025, 0.02, 2.35, 5, Color(0.28, 0.20, 0.12), 0.85)
+		pole.position = Vector3(0.22, 1.18, 0.12)
+		pole.rotation_degrees.z = -6.0
+		root.add_child(pole)
 	# Pale survey pennant: red is kept for danger
 	var flag := _make_box(Vector3(0.48, 0.22, 0.03), Color(0.74, 0.90, 0.92), 0.90, 0.0, Color(0.61, 0.90, 0.93), 0.45, false)
 	flag.position = Vector3(0.46, 2.15, 0.12)
@@ -1421,10 +1610,16 @@ func sync_dual_state_platforms(force: bool = false) -> void:
 			var c := mat.albedo_color
 			c.a = 0.92 if solid else 0.18
 			mat.albedo_color = c
-			mat.emission_energy_multiplier = 1.05 if solid else 0.14
+			mat.emission_energy_multiplier = DUAL_SOLID_EMISSION if solid else DUAL_PHASED_EMISSION
 		var trim := pnode.get_meta("dual_trim") as Node3D
 		if trim:
 			trim.visible = solid
+		var shimmer := pnode.get_meta("dual_shimmer", null) as ShaderMaterial
+		if shimmer:
+			shimmer.set_shader_parameter("solid", 1.0 if solid else 0.0)
+		var dress := pnode.get_meta("dual_dress", null) as Node3D
+		if dress:
+			dress.visible = solid
 
 
 ## Moves the expedition mist, shadows and telegraph lane for this frame.
