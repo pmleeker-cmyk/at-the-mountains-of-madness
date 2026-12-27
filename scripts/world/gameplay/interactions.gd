@@ -481,8 +481,12 @@ func interact(h: Dictionary) -> void:
 			var z_choices: Array = [
 				{"label": "Listen to Old Zadok's Warning (+6 Insight)", "action": _on_zadok_listen.bind(float(h["x"]))},
 			]
+			if not GameState.dialogue_checks_done.has("zadok_composure") and GameState.passes_skill_check("composure", 2):
+				z_choices.push_front({"label": "[COMPOSURE 2] Steady Zadok — Chart Reef Smuggler Caches (+25 XP · +15 Folklore Rep)", "action": _on_zadok_composure_check.bind(float(h["x"]))})
+			if not GameState.dialogue_checks_done.has("zadok_occult") and GameState.passes_skill_check("occultism", 3):
+				z_choices.push_front({"label": "[OCCULTISM 3] Cross-Index Obed Marsh's Oath (+35 XP · +15 Orne Rep · +10 Insight)", "action": _on_zadok_occult_check.bind(float(h["x"]))})
 			if GameState.flasks > 0 and not GameState.crates_looted.has("zadok_flask"):
-				z_choices.push_front({"label": "Share a Kerosene/Warming Flask (+15 Insight & +1 Thermite Flare)", "action": _on_zadok_flask.bind(float(h["x"]))})
+				z_choices.push_front({"label": "Share a Kerosene/Warming Flask (+15 Insight · +1 Thermite Flare · +10 Folklore Rep)", "action": _on_zadok_flask.bind(float(h["x"]))})
 			modals.dialog.open_log(
 				"OLD ZADOK ALLEN · ESOTERIC ORDER WHARF",
 				"Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\"",
@@ -940,8 +944,37 @@ func _on_zadok_flask(wx: float) -> void:
 	GameState.flasks = maxi(0, GameState.flasks - 1)
 	GameState.thermite_flares = mini(4, GameState.thermite_flares + 1)
 	GameState.insight = minf(100.0, GameState.insight + 15.0)
+	GameState.add_dept_reputation("folklore_dept", 10)
 	GameState.add_journal_note("zadok_allen_chart", "log", "ZADOK'S RUM-STAINED REEF CHART", "+15 Insight", "Grateful for the warmth, Zadok pressed a waterproof signal flare and a hand-drawn chart of the Devil's Reef sea-wall into your coat.")
 	GameState.float_text_requested.emit(wx, 2.2, "+15 INSIGHT · +1 THERMITE FLARE", Color(0.95, 0.78, 0.44))
+	hud.refresh()
+
+
+func _on_zadok_composure_check(wx: float) -> void:
+	modals.dialog.close_log()
+	if GameState.dialogue_checks_done.has("zadok_composure"):
+		return
+	GameState.dialogue_checks_done["zadok_composure"] = true
+	GameState.skill_checks_passed += 1
+	GameState.upper_caches_marked = true
+	GameState.award_research_xp(25, "Zadok Reef Testimony [COMPOSURE 2]")
+	GameState.add_dept_reputation("folklore_dept", 15)
+	GameState.add_journal_note("zadok_smuggler_routes", "log", "ZADOK'S REEF SMUGGLER NOTES", "Composure 2", "Keeping a calm voice, you coaxed the locations of the elevated Marsh Wharf catwalk caches from Old Zadok Allen.")
+	GameState.float_text_requested.emit(wx, 2.2, "[COMPOSURE 2] CACHES MARKED · +25 XP", Color(0.70, 0.92, 0.78))
+	hud.refresh()
+
+
+func _on_zadok_occult_check(wx: float) -> void:
+	modals.dialog.close_log()
+	if GameState.dialogue_checks_done.has("zadok_occult"):
+		return
+	GameState.dialogue_checks_done["zadok_occult"] = true
+	GameState.skill_checks_passed += 1
+	GameState.insight = minf(100.0, GameState.insight + 10.0)
+	GameState.award_research_xp(35, "Obed Marsh Oath [OCCULTISM 3]")
+	GameState.add_dept_reputation("orne_library", 15)
+	GameState.add_journal_note("zadok_marsh_oath", "mural", "THE THREE OATHS OF DAGON", "Occultism 3", "Cross-referencing Zadok's slurred liturgy with Orne Library's locked folios confirms the Esoteric Order's pact beneath Devil's Reef.")
+	GameState.float_text_requested.emit(wx, 2.2, "[OCCULTISM 3] +35 XP · +10 INSIGHT", Color(0.84, 0.68, 1.0))
 	hud.refresh()
 
 

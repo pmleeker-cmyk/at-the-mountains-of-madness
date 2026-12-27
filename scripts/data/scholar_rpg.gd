@@ -608,7 +608,7 @@ const CASEBOARD_HYPOTHESES: Array[Dictionary] = [
 	{
 		"id": "hyp_polar_lineage",
 		"title": "ANTARCTIC–COASTAL LINEAGE",
-		"clues": ["plate:plate_specimen", "tome:tome_almanac"],
+		"clues": ["plate:plate_specimen", "tome:tome_coast_almanac"],
 		"clue_labels": ["Pickman Plate: Lake's Specimen", "Tome: Arkham Folklore Almanac"],
 		"dept": "folklore_dept",
 		"xp": 35,
@@ -620,7 +620,7 @@ const CASEBOARD_HYPOTHESES: Array[Dictionary] = [
 	{
 		"id": "hyp_eibon_glacial",
 		"title": "HYPERBOREAN GLACIAL CONTINUITY",
-		"clues": ["tome:tome_eibon", "skill:occultism:2"],
+		"clues": ["tome:tome_eibon_folio", "skill:occultism:2"],
 		"clue_labels": ["Tome: Book of Eibon (Gaspard du Nord)", "Skill: Occultism Rank 2+"],
 		"dept": "orne_library",
 		"xp": 35,
@@ -632,7 +632,7 @@ const CASEBOARD_HYPOTHESES: Array[Dictionary] = [
 	{
 		"id": "hyp_basalt_resonance",
 		"title": "CYCLOPEAN ACOUSTIC FAULT",
-		"clues": ["tome:tome_drill", "skill:mechanics:2"],
+		"clues": ["tome:tome_pabodie_drill", "skill:mechanics:2"],
 		"clue_labels": ["Tome: Pabodie's Drilling Logs", "Skill: Mechanics Rank 2+"],
 		"dept": "engineering_wing",
 		"xp": 35,
@@ -656,7 +656,7 @@ const CASEBOARD_HYPOTHESES: Array[Dictionary] = [
 	{
 		"id": "hyp_polar_survivor",
 		"title": "ROSS SHELF FIELD DOCTRINE",
-		"clues": ["tome:tome_polar", "skill:fieldcraft:2"],
+		"clues": ["tome:tome_polar_survey", "skill:fieldcraft:2"],
 		"clue_labels": ["Tome: Polar Expedition Gear Manual", "Skill: Fieldcraft Rank 2+"],
 		"dept": "engineering_wing",
 		"xp": 35,
