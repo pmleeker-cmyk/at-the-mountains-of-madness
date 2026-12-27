@@ -1,9 +1,17 @@
 shader_type canvas_item;
+// 1931 silver-gelatin noir post-process. One pass, fixed tap count, no depth or mipmap
+// dependency: safe on gl_compatibility desktop and mobile.
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float edge_strength : hint_range(0.0, 1.5) = 0.84;
 uniform float edge_threshold : hint_range(0.02, 0.4) = 0.105;
+// 0 = ink every contrast change (old behaviour); 1 = ink only true steps (silhouettes, facet
+// creases) and leave thin surface detail (wood grain, mortar lines, weave) un-inked.
+uniform float edge_detail_reject : hint_range(0.0, 1.0) = 0.80;
 uniform float contrast_boost : hint_range(0.0, 1.0) = 0.22;
+// Toe lift that keeps dark slate / basalt readable under the contrast grade. Scales itself with
+// contrast_boost, so the warm low-contrast Study (contrast_boost 0.04) is left almost untouched.
+uniform float shadow_detail : hint_range(0.0, 1.5) = 0.80;
 uniform float dither_strength : hint_range(0.0, 0.15) = 0.020;
 uniform float grain_strength : hint_range(0.0, 0.15) = 0.022;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.34;
@@ -11,6 +19,11 @@ uniform float sanity_strain : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 shadow_tint = vec3(0.86, 0.95, 1.08);
 uniform vec3 highlight_tint = vec3(1.0, 1.0, 1.0);
 uniform float bloom_strength : hint_range(0.0, 0.6) = 0.14;
+// Brightness a pixel must pass before it glows. Coloured light (amber lamps, runes, flares)
+// passes at this value; flat white (snow, paper) has to be noticeably brighter.
+uniform float bloom_threshold : hint_range(0.40, 0.95) = 0.64;
+// Halo size multiplier. 1.0 = roughly 9 px at 720p; scales with the window height.
+uniform float bloom_radius : hint_range(0.5, 3.0) = 1.0;
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -33,6 +46,16 @@ float film_hash(vec2 uv, float t) {
 	return fract(p.x * p.y) - 0.5;
 }
 
+// Only light sources pass: threshold on the brightest channel, raised for unsaturated (white)
+// pixels so sunlit snow and lit paper do not glow while amber, crimson and cyan emitters do.
+vec3 bright_pass(vec3 c) {
+	float mx = max(c.r, max(c.g, c.b));
+	float mn = min(c.r, min(c.g, c.b));
+	float sat = (mx - mn) / max(mx, 0.001);
+	float thr = bloom_threshold + (1.0 - smoothstep(0.08, 0.45, sat)) * 0.22;
+	return c * smoothstep(thr, thr + 0.22, mx);
+}
+
 void fragment() {
 	vec2 px = SCREEN_PIXEL_SIZE;
 	vec2 uv = SCREEN_UV;
@@ -45,38 +68,78 @@ void fragment() {
 	col.r = texture(screen_tex, uv + vec2(ca, 0.0)).r;
 	col.g = texture(screen_tex, uv).g;
 	col.b = texture(screen_tex, uv - vec2(ca, 0.0)).b;
+	vec3 src = col;
 
-	// 3x3 Sobel luminance & chroma edge-ink pass (carves sharp silhouettes & stone facets)
-	vec3 c_tl = texture(screen_tex, uv + vec2(-px.x, -px.y)).rgb;
+	// Near cross (1 px) and wide cross (2 px): shared by the ink pass, the crispness pass and the glow core
 	vec3 c_t  = texture(screen_tex, uv + vec2( 0.0,  -px.y)).rgb;
-	vec3 c_tr = texture(screen_tex, uv + vec2( px.x, -px.y)).rgb;
 	vec3 c_l  = texture(screen_tex, uv + vec2(-px.x,  0.0 )).rgb;
 	vec3 c_r  = texture(screen_tex, uv + vec2( px.x,  0.0 )).rgb;
-	vec3 c_bl = texture(screen_tex, uv + vec2(-px.x,  px.y)).rgb;
 	vec3 c_b  = texture(screen_tex, uv + vec2( 0.0,   px.y)).rgb;
-	vec3 c_br = texture(screen_tex, uv + vec2( px.x,  px.y)).rgb;
+	vec3 w_t  = texture(screen_tex, uv + vec2( 0.0,  -2.0 * px.y)).rgb;
+	vec3 w_l  = texture(screen_tex, uv + vec2(-2.0 * px.x, 0.0)).rgb;
+	vec3 w_r  = texture(screen_tex, uv + vec2( 2.0 * px.x, 0.0)).rgb;
+	vec3 w_b  = texture(screen_tex, uv + vec2( 0.0,   2.0 * px.y)).rgb;
 
-	vec3 gx = -c_tl - 2.0 * c_l - c_bl + c_tr + 2.0 * c_r + c_br;
-	vec3 gy = -c_tl - 2.0 * c_t - c_tr + c_bl + 2.0 * c_b + c_br;
-	float edge_mag = length(gx) + length(gy);
-	float luma_edge = abs(luma(gx)) + abs(luma(gy));
-	float eff_thresh = max(0.04, edge_threshold - max(0.0, edge_strength - 0.84) * 0.06);
-	float edge = smoothstep(eff_thresh, eff_thresh + 0.12, max(edge_mag * 0.58, luma_edge * 0.90));
+	// 3x3 Sobel luminance & chroma edge-ink pass (carves sharp silhouettes & stone facets)
+	float edge = 0.0;
+	if (edge_strength > 0.001) {
+		vec3 c_tl = texture(screen_tex, uv + vec2(-px.x, -px.y)).rgb;
+		vec3 c_tr = texture(screen_tex, uv + vec2( px.x, -px.y)).rgb;
+		vec3 c_bl = texture(screen_tex, uv + vec2(-px.x,  px.y)).rgb;
+		vec3 c_br = texture(screen_tex, uv + vec2( px.x,  px.y)).rgb;
+
+		vec3 gx = -c_tl - 2.0 * c_l - c_bl + c_tr + 2.0 * c_r + c_br;
+		vec3 gy = -c_tl - 2.0 * c_t - c_tr + c_bl + 2.0 * c_b + c_br;
+		float edge_mag = length(gx) + length(gy);
+		float luma_edge = abs(luma(gx)) + abs(luma(gy));
+		float eff_thresh = max(0.04, edge_threshold - max(0.0, edge_strength - 0.84) * 0.06);
+		float raw = max(edge_mag * 0.58, luma_edge * 0.90);
+
+		// Step test. Across a real silhouette or facet crease the picture is different on the two
+		// sides, so the 2 px straddling difference is as large as the Sobel response (Sobel = 4x a
+		// step). A thin line or speck of surface texture reads the same on both sides: the wide
+		// difference collapses and the mark is not inked. Removes interior shimmer without
+		// softening or thinning the outlines themselves.
+		vec3 sx = w_r - w_l;
+		vec3 sy = w_b - w_t;
+		float step_mag = max(length(sx) + length(sy), (abs(luma(sx)) + abs(luma(sy))) * 1.55);
+		float support = smoothstep(0.30, 0.75, step_mag * 4.0 * 0.58 / max(raw, 0.0001));
+		raw *= mix(1.0, support, edge_detail_reject);
+
+		edge = smoothstep(eff_thresh, eff_thresh + 0.12, raw);
+	}
 
 	// Restrained local crispness (avoids amplifying specular pixel noise)
 	vec3 blur = (c_t + c_b + c_l + c_r) * 0.25;
 	col = clamp(col + (col - blur) * 0.18, 0.0, 1.0);
 
-	// Ultra-lightwide highlight bloom for lamps, magnesium flares, watch-fires & glowing runes
+	// Highlight glow for lamps, magnesium flares, watch-fires & glowing runes: a bright-passed
+	// 17-tap two-ring kernel with gaussian weights, screen-blended so it spreads a halo into the
+	// dark around a source but cannot push already-bright snow past white.
 	if (bloom_strength > 0.001) {
-		vec2 b_off = px * 4.0;
-		vec3 b1 = texture(screen_tex, uv + vec2( b_off.x,  b_off.y)).rgb;
-		vec3 b2 = texture(screen_tex, uv + vec2(-b_off.x,  b_off.y)).rgb;
-		vec3 b3 = texture(screen_tex, uv + vec2( b_off.x, -b_off.y)).rgb;
-		vec3 b4 = texture(screen_tex, uv + vec2(-b_off.x, -b_off.y)).rgb;
-		vec3 avg_b = (b1 + b2 + b3 + b4 + col) * 0.2;
-		float hi = smoothstep(0.62, 0.98, luma(avg_b));
-		col += avg_b * hi * bloom_strength;
+		vec2 r = px * bloom_radius * max(1.0, 1.0 / (px.y * 720.0));
+		vec3 glow = bright_pass(src) * 0.16;
+		glow += (bright_pass(c_t) + bright_pass(c_b) + bright_pass(c_l) + bright_pass(c_r)) * 0.035;
+		glow += (bright_pass(w_t) + bright_pass(w_b) + bright_pass(w_l) + bright_pass(w_r)) * 0.035;
+		// inner ring, 6 taps at 4 px
+		vec2 r1 = r * 4.0;
+		vec3 ring1 = bright_pass(texture(screen_tex, uv + r1 * vec2( 0.866,  0.5)).rgb);
+		ring1 += bright_pass(texture(screen_tex, uv + r1 * vec2( 0.0,    1.0)).rgb);
+		ring1 += bright_pass(texture(screen_tex, uv + r1 * vec2(-0.866,  0.5)).rgb);
+		ring1 += bright_pass(texture(screen_tex, uv + r1 * vec2(-0.866, -0.5)).rgb);
+		ring1 += bright_pass(texture(screen_tex, uv + r1 * vec2( 0.0,   -1.0)).rgb);
+		ring1 += bright_pass(texture(screen_tex, uv + r1 * vec2( 0.866, -0.5)).rgb);
+		// outer ring, 6 taps at 9 px, turned 30 degrees so the two rings interleave
+		vec2 r2 = r * 9.0;
+		vec3 ring2 = bright_pass(texture(screen_tex, uv + r2 * vec2( 1.0,  0.0)).rgb);
+		ring2 += bright_pass(texture(screen_tex, uv + r2 * vec2( 0.5,  0.866)).rgb);
+		ring2 += bright_pass(texture(screen_tex, uv + r2 * vec2(-0.5,  0.866)).rgb);
+		ring2 += bright_pass(texture(screen_tex, uv + r2 * vec2(-1.0,  0.0)).rgb);
+		ring2 += bright_pass(texture(screen_tex, uv + r2 * vec2(-0.5, -0.866)).rgb);
+		ring2 += bright_pass(texture(screen_tex, uv + r2 * vec2( 0.5, -0.866)).rgb);
+		glow += ring1 * 0.060 + ring2 * 0.033;
+		glow *= bloom_strength * 3.2;
+		col = 1.0 - (1.0 - col) * (1.0 - clamp(glow, 0.0, 1.0));
 	}
 
 	// 1931 silver-gelatin bleach-bypass chiaroscuro grade (preserves warm amber, crimson, & cyan)
@@ -89,7 +152,19 @@ void fragment() {
 	);
 	col = mix(col, overlay_col, contrast_boost);
 
+	// Shadow toe: true black stays black, but the values just above it are spread apart so dark
+	// stone keeps its planes instead of merging into one flat mass.
+	float g_lum = luma(col);
+	float toe = shadow_detail * clamp(contrast_boost / 0.22, 0.0, 1.5);
+	float lifted = g_lum + toe * g_lum * pow(1.0 - g_lum, 6.0);
+	col *= lifted / max(g_lum, 0.0001);
+
+	// Highlight shoulder: roll the top of the range off smoothly instead of clipping to flat white
+	vec3 over = max(col - vec3(0.86), vec3(0.0));
+	col = min(col, vec3(0.86)) + 0.14 * (1.0 - exp(-over / 0.10));
+
 	// Per-chapter shadow & highlight chiaroscuro grading
+	lum = luma(col);
 	float shadow_mask = 1.0 - smoothstep(0.06, 0.50, lum);
 	col = mix(col, col * shadow_tint, shadow_mask * 0.38);
 	float hi_mask = smoothstep(0.55, 0.95, lum);
