@@ -5622,8 +5622,17 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	var wil_dir := GameState.trigger_companion_directive()
 	_assert(bool(wil_dir.get("ok", false)) and GameState.upper_caches_marked and GameState.sonar_ping_timer >= 10.0, "ScholarRPG v5.2: Wilmarth Folklore Bearing marks upper caches and triggers +10s Sonar")
 
+	# 13. v5.2 Scholarly Backgrounds & Academic Ending Dossier
+	GameState.dept_reputation = rpg.default_dept_reputation()
+	var bg_ok := GameState.set_scholar_background("stacks_archivist", true)
+	_assert(bg_ok and GameState.scholar_background == "stacks_archivist" and GameState.get_skill_rank("occultism") == 2 and GameState.get_skill_rank("composure") == 2 and GameState.get_dept_reputation("orne_library") >= 10, "ScholarRPG v5.2: Selecting Restricted-Stacks Archivist grants +1 Occultism, +1 Composure, and +10 Orne Library Rep")
+	GameState.add_dept_reputation("orne_library", 60)
+	var dossier := GameState.get_academic_dossier()
+	_assert(String(dossier["title"]) == "Keeper of the Stacks" and String(dossier["background_name"]) == "RESTRICTED-STACKS ARCHIVIST", "ScholarRPG v5.2: Academic Dossier computes earned Miskatonic title and specialization")
+
 	# Reset clean defaults
 	GameState.scholar_skills = rpg.default_skills()
+	GameState.scholar_background = "field_geologist"
 	GameState.gear_tiers = rpg.default_gear_tiers()
 	GameState.dept_reputation = rpg.default_dept_reputation()
 	GameState.tomes_studied.clear()

@@ -539,5 +539,70 @@ const DEPT_COMMENDATION_LETTERS: Dictionary = {
 }
 
 
+## v5.2: 1931 Miskatonic Scholarly Backgrounds (starting specialization selectable in Campus Hub).
+const BACKGROUND_ORDER: Array[String] = ["field_geologist", "stacks_archivist", "antiquarian_scout"]
+
+const BACKGROUNDS: Dictionary = {
+	"field_geologist": {
+		"id": "field_geologist",
+		"name": "FIELD GEOLOGIST",
+		"tagline": "Pabodie's ice-core veteran — steady with drill, pick, and carbide.",
+		"bonuses": {"fieldcraft": 1, "mechanics": 1},
+		"dept": "engineering_wing",
+		"dept_rep": 10,
+		"summary": "+1 Fieldcraft · +1 Mechanics · +10 Engineering Wing Rep",
+	},
+	"stacks_archivist": {
+		"id": "stacks_archivist",
+		"name": "RESTRICTED-STACKS ARCHIVIST",
+		"tagline": "Orne Library locked-case scholar — versed in Latin wards and forbidden folios.",
+		"bonuses": {"occultism": 1, "composure": 1},
+		"dept": "orne_library",
+		"dept_rep": 10,
+		"summary": "+1 Occultism · +1 Composure · +10 Orne Library Rep",
+	},
+	"antiquarian_scout": {
+		"id": "antiquarian_scout",
+		"name": "ANTIQUARIAN SCOUT",
+		"tagline": "Wilmarth's Vermont hill-country surveyor — silent tread and keen lantern eye.",
+		"bonuses": {"stealth": 1, "fieldcraft": 1},
+		"dept": "folklore_dept",
+		"dept_rep": 10,
+		"summary": "+1 Stealth · +1 Fieldcraft · +10 Folklore Dept Rep",
+	},
+}
+
+
+static func scholar_academic_title(skills: Dictionary, dept_rep: Dictionary) -> String:
+	if dept_rank(int(dept_rep.get("orne_library", 0))) >= 2:
+		return "Keeper of the Stacks"
+	if dept_rank(int(dept_rep.get("engineering_wing", 0))) >= 2:
+		return "Chief Expedition Assayer"
+	if dept_rank(int(dept_rep.get("folklore_dept", 0))) >= 2:
+		return "Northwing Laureate"
+	var best_sk := ""
+	var best_r := 1
+	for sk in SKILL_ORDER:
+		var r := clamp_rank(int(skills.get(sk, 1)))
+		if r > best_r:
+			best_r = r
+			best_sk = sk
+	if best_r <= 1:
+		return "Miskatonic Visiting Fellow"
+	match best_sk:
+		"occultism":
+			return "Senior Occult Archivist"
+		"fieldcraft":
+			return "Polar Fieldcraft Master"
+		"stealth":
+			return "Shadow Surveyor"
+		"mechanics":
+			return "Master Apparatus Machinist"
+		"composure":
+			return "Iron-Willed Scholar"
+	return "Miskatonic Visiting Fellow"
+
+
+
 
 
