@@ -54,7 +54,7 @@ static func build(parent: Node3D, chapter: int, world_len: float) -> int:
 			var cov := cover_scene.instantiate() as Node3D
 			cov.name = "FgCover_%d" % count
 			cov.position = Vector3(x, 0.0, 1.48)
-			cov.scale = Vector3(-1.0 if (count % 2 == 1) else 1.0, 1.0, 1.0)
+			cov.rotation.y = PI if (count % 2 == 1) else 0.0
 			root.add_child(cov)
 		else:
 			var m := MeshInstance3D.new()
@@ -88,7 +88,7 @@ static func build(parent: Node3D, chapter: int, world_len: float) -> int:
 				ov_n.name = "FgSilhouette_%d" % count
 				ov_n.position = Vector3(x + 2.2, 4.78, 2.65)
 				ov_n.rotation_degrees.z = -9.0 if (count % 4 == 0) else 8.0
-				ov_n.scale = Vector3(-1.0 if (count % 4 == 2) else 1.0, 1.0, 1.0)
+				ov_n.rotation.y = PI if (count % 4 == 2) else 0.0
 				root.add_child(ov_n)
 			else:
 				var ov := MeshInstance3D.new()

@@ -391,13 +391,11 @@ func rebuild_world() -> void:
 		if not is_town_zone and GameState.chapter == 1:
 			var tile_key := "tile_snow" if key in ["camp", "glacier"] else ("tile_flagstone" if key in ["ruins", "ruins_b", "gate"] else "")
 			if tile_key != "" and _loaded_scenes.has(tile_key):
-				var tile_y := -0.01 if tile_key == "tile_snow" else 0.0
+				var tile_y := -0.008 if tile_key == "tile_snow" else 0.0
 				for t_i in range(2):
 					var t_node := _camp_model(tile_key)
 					t_node.name = "GroundTile_%d_%d" % [int(z["index"]), t_i]
 					t_node.position = Vector3(float(z["x0"]) + 4.0 + float(t_i) * 8.0, tile_y, 0.0)
-					if (int(z["index"]) + t_i) % 2 == 1:
-						t_node.scale.x = -1.0
 					_zone_root.add_child(t_node)
 
 		# Moody, calibrated architectural pool lights so carved star reliefs & arches read crisply
