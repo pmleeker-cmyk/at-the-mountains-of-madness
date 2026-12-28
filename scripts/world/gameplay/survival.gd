@@ -193,6 +193,9 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			_phantom_radio_cd = randf_range(30.0, 44.0)
 			if intercept != "":
 				AudioEngine.play_sfx("radio_tune", -14.0, 0.88)
+				if not GameState.fx_steady_instruments:
+					GameState.phantom_radio_freq = _extract_phantom_freq(intercept)
+					GameState.phantom_radio_text = intercept
 				GameState.callout_cd = 6.0
 				GameState.field_thought.emit(intercept, 4.4)
 
@@ -241,3 +244,23 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		var variant := "swarm" if (GameState.echo > 65.0 or GameState.escape_active) else ("mimic" if in_ruins else "beckon")
 		AudioEngine.play_tekeli_li(variant, 0.95 if (in_ruins or GameState.escape_active) else 0.6, GameState.shoggoth_x - GameState.player_x)
 		_next_piping = randf_range(4.5, 7.5) if GameState.escape_active else (randf_range(11.0, 19.0) if in_ruins else randf_range(18.0, 28.0))
+
+
+func _extract_phantom_freq(intercept: String) -> float:
+	var f := 91.4
+	var mhz_pos := intercept.find(" MHz")
+	if mhz_pos > 1 and intercept.begins_with("["):
+		var raw := intercept.substr(1, mhz_pos - 1).strip_edges()
+		if raw.is_valid_float():
+			f = clampf(float(raw), 88.6, 107.4)
+	for _tries in range(6):
+		var clash := false
+		for rf in GameState.radio_freqs.values():
+			if absf(f - float(rf)) <= 0.65:
+				clash = true
+				break
+		if not clash:
+			break
+		f = 88.8 + fmod(f - 88.8 + 1.1, 18.4)
+	return snappedf(f, 0.1)
+

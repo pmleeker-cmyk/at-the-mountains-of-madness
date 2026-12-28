@@ -407,9 +407,11 @@ func _build_journal() -> void:
 	_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
 	bright_row.add_child(_brightness_label)
 
-	var fx_row := HBoxContainer.new()
-	fx_row.add_theme_constant_override("separation", 14)
-	ctrl_tab.add_child(fx_row)
+	var fx_grid := GridContainer.new()
+	fx_grid.columns = 3
+	fx_grid.add_theme_constant_override("h_separation", 16)
+	fx_grid.add_theme_constant_override("v_separation", 6)
+	ctrl_tab.add_child(fx_grid)
 
 	_fx_shake_check = CheckBox.new()
 	_fx_shake_check.text = "SCREEN SHAKE"
@@ -419,7 +421,7 @@ func _build_journal() -> void:
 		GameState.fx_screen_shake = v
 		GameState.save_settings()
 	)
-	fx_row.add_child(_fx_shake_check)
+	fx_grid.add_child(_fx_shake_check)
 
 	_fx_roll_check = CheckBox.new()
 	_fx_roll_check.text = "LOCK CAMERA ROLL"
@@ -429,7 +431,7 @@ func _build_journal() -> void:
 		GameState.fx_camera_roll_lock = v
 		GameState.save_settings()
 	)
-	fx_row.add_child(_fx_roll_check)
+	fx_grid.add_child(_fx_roll_check)
 
 	_fx_chrom_check = CheckBox.new()
 	_fx_chrom_check.text = "CHROMATIC ABERRATION"
@@ -439,11 +441,7 @@ func _build_journal() -> void:
 		GameState.fx_chromatic_aberration = v
 		GameState.save_settings()
 	)
-	fx_row.add_child(_fx_chrom_check)
-
-	var fx_row2 := HBoxContainer.new()
-	fx_row2.add_theme_constant_override("separation", 14)
-	ctrl_tab.add_child(fx_row2)
+	fx_grid.add_child(_fx_chrom_check)
 
 	_fx_hatch_check = CheckBox.new()
 	_fx_hatch_check.text = "INK CROSS-HATCHING"
@@ -453,7 +451,7 @@ func _build_journal() -> void:
 		GameState.fx_cross_hatch = v
 		GameState.save_settings()
 	)
-	fx_row2.add_child(_fx_hatch_check)
+	fx_grid.add_child(_fx_hatch_check)
 
 	_fx_haptics_check = CheckBox.new()
 	_fx_haptics_check.text = "GAMEPAD HAPTICS"
@@ -465,7 +463,7 @@ func _build_journal() -> void:
 		if v:
 			GameState.pulse_haptics(0.20, 0.25, 0.08)
 	)
-	fx_row2.add_child(_fx_haptics_check)
+	fx_grid.add_child(_fx_haptics_check)
 
 	_fx_advice_check = CheckBox.new()
 	_fx_advice_check.text = "ALWAYS SHOW KEY ADVICE"
@@ -476,7 +474,7 @@ func _build_journal() -> void:
 		GameState.fx_full_advice = v
 		GameState.save_settings()
 	)
-	fx_row2.add_child(_fx_advice_check)
+	fx_grid.add_child(_fx_advice_check)
 
 	_fx_steady_check = CheckBox.new()
 	_fx_steady_check.text = "STEADY INSTRUMENTS"
@@ -488,9 +486,10 @@ func _build_journal() -> void:
 		if v:
 			GameState.phantom_blip_timer = 0.0
 			GameState.phantom_blip_x = -1.0
+			GameState.phantom_radio_freq = -1.0
 		GameState.save_settings()
 	)
-	fx_row2.add_child(_fx_steady_check)
+	fx_grid.add_child(_fx_steady_check)
 
 	var btn_bar := HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)

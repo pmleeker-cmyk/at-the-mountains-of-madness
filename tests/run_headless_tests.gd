@@ -7094,3 +7094,54 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.fx_steady_instruments = false
 	GameState.save_settings()
 
+	# -------------------------------------------------------------------------
+	# v6.6: Settings 3-Col Grid, Radio Custom-Bind Cycling, Phantom Needle & Yith/Assay Field Notes
+	# -------------------------------------------------------------------------
+	# 1. Settings checkboxes sit inside a 3-column GridContainer so all 7 toggles never overflow at 1280x720
+	var steady_parent := main.modals.journal._fx_steady_check.get_parent()
+	_assert(steady_parent is GridContainer and (steady_parent as GridContainer).columns == 3 and steady_parent.get_child_count() >= 7, "v6.6: Settings FX toggles use a 3-column GridContainer holding all 7 checkboxes")
+
+	# 2. REC-4 Radio band cycling respects custom Input actions (jump/sneak) and phantom resting-needle twist
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.fx_steady_instruments = false
+	GameState.phantom_radio_freq = main.survival._extract_phantom_freq("[91.4 MHz — STATIC] ...Dyer...")
+	GameState.phantom_radio_text = "[91.4 MHz — STATIC] ...Dyer, don't cross the ridge..."
+	main.modals.radio.toggle_radio(true)
+	var parked_khz: float = main.modals.radio._radio_slider.value / 10.0
+	_assert(absf(parked_khz - GameState.phantom_radio_freq) <= 0.15 and main.modals.radio._radio_readout.text.contains("PHANTOM CARRIER"), "v6.6: Opening REC-4 after a shortwave leak parks the needle on the unlogged phantom carrier")
+	main.modals.radio.set_radio_frequency_khz(99.8 if absf(parked_khz - 99.8) > 2.0 else 92.2)
+	_assert(GameState.phantom_radio_freq < 0.0, "v6.6: Tuning away from the phantom carrier clears it freely")
+	GameState.radio_used["ship"] = true
+	GameState.radio_used["lake"] = true
+	main.modals.radio.quick_tune_band("ship")
+	main.modals.radio._cycle_was_down = false
+	Input.action_press("jump")
+	main.modals.radio._poll_band_cycle()
+	Input.action_release("jump")
+	var after_cycle_khz: float = main.modals.radio._radio_slider.value / 10.0
+	_assert(absf(after_cycle_khz - float(GameState.radio_freqs["lake"])) <= 0.15, "v6.6: REC-4 band cycling responds to Input action 'jump' (respects custom keybinds)")
+	main.modals.radio.toggle_radio(false)
+
+	# 3. Complete Field Notes ties for Yithian Scroll-Case and Mineralogy Assay (zero mineral spoilers)
+	var v66_pz: MythosPuzzleScreen = main.modals.puzzle
+	GameState.logs_read = 0
+	GameState.has_specimen_notes = false
+	GameState.radio_used["ship"] = false
+	v66_pz.open_puzzle("yith_scroll", "v66_yith", func() -> void: pass)
+	_assert(v66_pz.field_note("yith_scroll").contains("None yet"), "v6.6: Yithian scroll-case Field Note points to expedition logs / ship band when none found")
+	GameState.logs_read = 2
+	_assert(v66_pz.field_note("yith_scroll").contains("notch %d" % (int(v66_pz.yith_target[0]) + 1)), "v6.6: Yithian scroll-case Field Note reveals Strip 1 notch once 2+ logs are read")
+	v66_pz.close_puzzle()
+	GameState.logs_read = 0
+	v66_pz.open_puzzle("geology_assay", "v66_assay", func() -> void: pass)
+	_assert(v66_pz.field_note("geology_assay").contains("None yet"), "v6.6: Mineralogy assay Field Note prompts for logs/specimen when none found")
+	GameState.has_specimen_notes = true
+	var assay_fn := v66_pz.field_note("geology_assay")
+	_assert(assay_fn.contains("SG ") and not assay_fn.to_lower().contains("gold") and not assay_fn.to_lower().contains("tok'l") and not assay_fn.to_lower().contains("basalt"), "v6.6: Mineralogy assay Field Note gives density clue without naming any mineral")
+	v66_pz.close_puzzle()
+
+
