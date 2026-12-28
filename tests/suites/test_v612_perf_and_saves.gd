@@ -85,6 +85,7 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	main.start_miskatonic_campus(true)
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
+	GameState.campus_day = 2
 	GameState.research_xp = 111
 	main.save_and_return_to_title()
 	var ts: TitleScreen = main.modals.title
@@ -96,18 +97,19 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	main.launch_innsmouth_expedition()
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 18.5
 	GameState.research_xp = 222
 	main.save_and_return_to_title()
 	var both_tags_ok := ts._slot_btns[0].text.contains("CAMPUS") and ts._slot_btns[1].text.contains("CH. V") and ts._slot_btns[2].text.contains("EMPTY")
-	# Switch back to Slot I and resume -> restores Campus + 111 XP
+	# Switch back to Slot I and resume -> restores Campus + day 2 while preserving the newer shared scholar profile (222 XP)
 	ts._slot_btns[0].pressed.emit()
-	var res1_ok := main.resume_saved_expedition() and GameState.chapter == 0 and GameState.research_xp == 111
-	# Return to title, switch to Slot II and resume -> restores Ch. V + 222 XP
+	var res1_ok := main.resume_saved_expedition() and GameState.chapter == 0 and GameState.campus_day == 2 and GameState.research_xp == 222
+	# Return to title, switch to Slot II and resume -> restores Ch. V + x=18.5 + 222 XP
 	main.return_to_title_screen()
 	ts._slot_btns[1].pressed.emit()
 	var cfg_slot := ConfigFile.new()
 	var slot_persisted := cfg_slot.load(GameState.settings_path) == OK and int(cfg_slot.get_value("game", "active_save_slot", 0)) == 2
-	var res2_ok := main.resume_saved_expedition() and GameState.chapter == 5 and GameState.research_xp == 222
+	var res2_ok := main.resume_saved_expedition() and GameState.chapter == 5 and absf(GameState.player_x - 18.5) < 0.1 and GameState.research_xp == 222
 	GameState.set_active_save_slot(1, true)
 	runner._assert(slot1_tag_ok and slot2_empty_ok and both_tags_ok and res1_ok and res2_ok and slot_persisted, "v6.12 Multi-Slot Saves: 3 independent slots switch cleanly on Title Screen, persist active slot, and resume separate runs")
 
@@ -120,3 +122,70 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	var defeat_note_ok := ledger_txt.contains("XP, skills & gear endure at Miskatonic")
 	var classified_ok := GameState.get_unclassified_save_fields().is_empty()
 	runner._assert(defeat_note_ok and classified_ok, "v6.12 Polish: Defeat ending clarifies enduring scholar profile and all GameState vars remain save-classified")
+
+	# 6. Shared Scholar Profile Protection across Save Slots:
+	# Save an older Slot II -> win in Slot I with high XP/skills/gear -> load older Slot II -> die -> relaunch -> zero progress lost
+	runner._wipe_sandbox()
+	GameState.set_storage_dir(sandbox_dir)
+	GameState.set_active_save_slot(2, true)
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.research_xp = 25
+	GameState.research_xp_total = 25
+	GameState.scholar_skills["occultism"] = 1
+	GameState.scholar_skills["fieldcraft"] = 1
+	GameState.gear_tiers["pick"] = 1
+	GameState.gear_tiers["lamp"] = 1
+	main.save_and_return_to_title()
+
+	# Switch to Slot I, advance XP, skills, and gear, and win
+	GameState.set_active_save_slot(1, true)
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.research_xp = 480
+	GameState.research_xp_total = 720
+	GameState.scholar_skills["occultism"] = 3
+	GameState.scholar_skills["fieldcraft"] = 3
+	GameState.gear_tiers["pick"] = 3
+	GameState.gear_tiers["lamp"] = 2
+	GameState.ended = false
+	GameState.trigger_ending("escape", "EXPEDITION SURVIVOR", "Won in Slot I.")
+	var won_xp := GameState.research_xp
+	var won_xp_total := GameState.research_xp_total
+
+	# Load the older Slot II -> shared scholar profile must override Slot II's stale XP/skills/gear
+	GameState.set_active_save_slot(2, true)
+	var loaded_older_ok := main.resume_saved_expedition()
+	var override_on_load_ok := (
+		loaded_older_ok
+		and GameState.research_xp == won_xp
+		and GameState.research_xp_total == won_xp_total
+		and int(GameState.scholar_skills.get("occultism", 0)) == 3
+		and int(GameState.scholar_skills.get("fieldcraft", 0)) == 3
+		and int(GameState.gear_tiers.get("pick", 0)) == 3
+		and int(GameState.gear_tiers.get("lamp", 0)) == 2
+	)
+	# Die in Slot II
+	GameState.ended = false
+	GameState.trigger_ending("cold", "FROZEN IN SILENCE", "Died in older Slot II.")
+	# Simulate full relaunch from disk
+	GameState.set_storage_dir(sandbox_dir)
+	var reloaded_profile_ok := GameState.load_scholar_profile()
+	var no_loss_after_relaunch := (
+		reloaded_profile_ok
+		and GameState.research_xp >= won_xp
+		and GameState.research_xp_total >= won_xp_total
+		and int(GameState.scholar_skills.get("occultism", 0)) == 3
+		and int(GameState.scholar_skills.get("fieldcraft", 0)) == 3
+		and int(GameState.gear_tiers.get("pick", 0)) == 3
+		and int(GameState.gear_tiers.get("lamp", 0)) == 2
+	)
+	GameState.set_active_save_slot(1, true)
+	runner._assert(override_on_load_ok and no_loss_after_relaunch,
+		"Part 1 Save Slot Protection: Winning in Slot I, loading older Slot II, dying, and relaunching preserves all XP (%d), skills, and gear" % GameState.research_xp)

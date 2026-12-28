@@ -244,6 +244,7 @@ static func save_run(gs: Node, checkpoint_label: String = "Expedition Log") -> b
 	var ok := write_json_atomic(gs.save_run_path, snap)
 	if ok:
 		gs._save_corrupt = false
+		gs.save_scholar_profile()
 	return ok
 
 
@@ -291,6 +292,9 @@ static func load_saved_run(gs: Node) -> bool:
 	for field in gs.RUN_SAVE_FIELDS.keys():
 		if d.has(field):
 			gs._load_run_field(field, d[field], gs.RUN_SAVE_FIELDS[field])
+	# 2b. Once a shared scholar profile exists in archive.json, it overrides any older
+	# scholar fields inside a run save so loading an older slot never rolls back XP, skills, or gear.
+	gs.load_scholar_profile()
 	for flag in gs.WORLD_SAVE_FLAGS:
 		var objs: Array = gs.get(String(flag["list"]))
 		var saved_flags = d.get(String(flag["save_as"]), [])
