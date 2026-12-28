@@ -202,8 +202,12 @@ void fragment() {
 		float hlum = luma(col);
 		float mid_sh = smoothstep(0.34, 0.14, hlum) * smoothstep(0.015, 0.06, hlum);
 		float deep_sh = smoothstep(0.18, 0.06, hlum) * smoothstep(0.01, 0.04, hlum);
-		float s1 = smoothstep(0.68, 0.92, sin((FRAGCOORD.x + FRAGCOORD.y) * 1.15));
-		float s2 = smoothstep(0.72, 0.94, sin((FRAGCOORD.x - FRAGCOORD.y) * 1.15));
+		// Pen strokes are laid out in 720p pixels, so the hatch keeps its pitch at 1440p and 4K
+		// instead of shrinking to a grey film. A slow wobble breaks the ruler-straight lines.
+		vec2 hp = FRAGCOORD.xy * (720.0 * SCREEN_PIXEL_SIZE.y);
+		float wob = sin(hp.x * 0.021 + hp.y * 0.013) * 1.6;
+		float s1 = smoothstep(0.62, 0.90, sin((hp.x + hp.y + wob) * 0.98));
+		float s2 = smoothstep(0.68, 0.92, sin((hp.x - hp.y - wob) * 0.98));
 		float hatch = clamp(s1 * mid_sh * 0.55 + s2 * deep_sh * 0.45, 0.0, 1.0);
 		col = mix(col, ink_color, hatch * hatch_strength * 0.48);
 	}

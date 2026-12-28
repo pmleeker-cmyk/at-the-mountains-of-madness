@@ -196,13 +196,16 @@ func _setup_environment() -> void:
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		env.ssao_enabled = true
 		env.ssao_radius = 1.15
-		env.ssao_intensity = 1.45
-		env.ssao_power = 1.5
+		# v5.8 desktop Vulkan tuning: a little less occlusion with a harder falloff (it stays in the
+		# crevices instead of greying whole floors) and less of it under direct light, so lantern
+		# pools, Dyer and dark basalt keep their separation.
+		env.ssao_intensity = 1.25
+		env.ssao_power = 1.8
 		env.ssao_detail = 0.65
-		env.ssao_light_affect = 0.25
+		env.ssao_light_affect = 0.12
 		env.ssil_enabled = true
 		env.ssil_radius = 4.2
-		env.ssil_intensity = 0.55
+		env.ssil_intensity = 0.80 # was 0.55: more bounce out of lit snow and lamp pools into the shadow side
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = 0.016
 		env.volumetric_fog_albedo = Color(0.68, 0.78, 0.90)
