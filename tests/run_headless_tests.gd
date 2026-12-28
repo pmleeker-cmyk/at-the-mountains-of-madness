@@ -6796,3 +6796,15 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 		var as_sg_ok := (as_pz.assay_sg >= 4.0 and as_pz.assay_sg <= 6.0) if as_pz.assay_target == 2 else (as_pz.assay_sg >= 15.0 and as_pz.assay_sg <= 18.0)
 		_assert(as_clean and as_sg_ok, "Assay %d: the acid text names no mineral and the weight (%.1f) fits its drawer card without settling gold against Tok'l" % [as_i, as_pz.assay_sg])
 		as_pz.close_puzzle()
+
+	# 10. Workbench with a companion equipped: opens, offers the field supply once, and still opens after the claim
+	var wb_comp := GameState.equipped_companion
+	GameState.equipped_companion = "armitage"
+	GameState.dialogue_checks_done.erase("companion_field_supply")
+	main.modals.dialog.close_log()
+	main.interactions._open_workbench_modal("CAMP STOVE & WORKBENCH", true)
+	_assert(GameState.dialogue_open, "Workbench opens with a companion equipped")
+	main.interactions._on_claim_companion_supply("CAMP STOVE & WORKBENCH", true)
+	_assert(GameState.dialogue_checks_done.has("companion_field_supply") and GameState.dialogue_open, "Claiming the companion's field supply marks it claimed and returns to the workbench")
+	main.modals.dialog.close_log()
+	GameState.equipped_companion = wb_comp

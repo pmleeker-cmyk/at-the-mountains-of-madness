@@ -71,10 +71,10 @@ func _open_workbench_modal(title: String, is_stove: bool) -> void:
 		pick_status,
 	]
 	var choices: Array = []
-	if GameState.equipped_companion != "none" and not GameState.companion_supply_claimed:
+	if GameState.equipped_companion != "none" and not GameState.dialogue_checks_done.has("companion_field_supply"):
 		var cname := String(GameState.ScholarRPGScript.COMPANIONS.get(GameState.equipped_companion, {}).get("short", "Companion"))
 		choices.append({
-			"label": "Claim %s's Field Supply Satchel (1×/Run: +1 Flask · +Sanity · +Insight · +15 Rep)" % cname,
+			"label": "Claim %s's Field Supply (once per run)" % cname,
 			"action": _on_claim_companion_supply.bind(title, is_stove),
 		})
 	if GameState.flares >= 1 and GameState.flasks >= 1 and GameState.thermite_flares < 4:
@@ -938,7 +938,7 @@ func _open_beacon_decision() -> void:
 			"Insight %d%% / 95%% for Chapter III" % roundi(GameState.insight),
 			[
 				{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
-				{"label": "Keep Exploring for 95%% Insight (Unlock Chapter III)", "subtle": true, "action": modals.dialog.close_log},
+				{"label": "Keep Exploring for 95% Insight (Unlock Chapter III)", "subtle": true, "action": modals.dialog.close_log},
 			]
 		)
 
