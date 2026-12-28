@@ -3598,7 +3598,7 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
 	main.hud.refresh()
-	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and main.hud._pack_label.text.contains("STREGOICAVAR"), "Chapter VIII (Robert E. Howard) launches with 3 Stregoicavar zones and HUD label")
+	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and main.hud._zone_label.text.contains("STREGOICAVAR") and main.hud._pack_label.text.contains("MIDNIGHT"), "Chapter VIII (Robert E. Howard) launches with 3 Stregoicavar zones and HUD label")
 	var saved_c8 := GameState.save_run("Stregoicavar Check")
 	GameState.chapter = 1
 	var res_c8 := main.resume_saved_expedition()
