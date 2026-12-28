@@ -298,18 +298,23 @@ static func backdrop(ztype: String) -> ImageTexture:
 	var h := 300
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var coastal := ztype.begins_with("innsmouth_")
-	var sky_top := Color(0.020, 0.045, 0.060) if coastal else Color(0.070, 0.050, 0.085)
-	var sky_low := Color(0.110, 0.200, 0.200) if coastal else Color(0.560, 0.300, 0.150)
-	var far_col := Color(0.050, 0.095, 0.105) if coastal else Color(0.180, 0.110, 0.095)
+	var sky_top_base := Color(0.020, 0.045, 0.060) if coastal else Color(0.070, 0.050, 0.085)
+	var sky_low_base := Color(0.110, 0.200, 0.200) if coastal else Color(0.560, 0.300, 0.150)
+	var far_col_base := Color(0.050, 0.095, 0.105) if coastal else Color(0.180, 0.110, 0.095)
 	var near_col := Color(0.018, 0.034, 0.040) if coastal else Color(0.060, 0.040, 0.034)
-	if ztype == "dunwich_altar":
-		sky_top = Color(0.040, 0.026, 0.070)
-		sky_low = Color(0.420, 0.180, 0.300)
-		far_col = Color(0.130, 0.075, 0.130)
+	var altar_sky_top := Color(0.040, 0.026, 0.070)
+	var altar_sky_low := Color(0.420, 0.180, 0.300)
+	var altar_far_col := Color(0.130, 0.075, 0.130)
 	for x in range(w):
 		var u := float(x) / float(w - 1)
 		# features taper to the plain sky at both edges so neighbouring zones join without a seam
 		var edge := smoothstep(0.0, 0.07, u) * smoothstep(1.0, 0.93, u)
+		# Sentinel Hill's bruised violet sky blooms smoothly across the central crown and blends
+		# symmetrically back to Dunwich's autumn-dusk sky at both edges (zero vertical seam)
+		var altar_blend := smoothstep(0.0, 0.24, u) * smoothstep(1.0, 0.76, u) if ztype == "dunwich_altar" else 0.0
+		var sky_top := sky_top_base.lerp(altar_sky_top, altar_blend)
+		var sky_low := sky_low_base.lerp(altar_sky_low, altar_blend)
+		var far_col := far_col_base.lerp(altar_far_col, altar_blend)
 		var far_h := 0.0
 		var near_h := 0.0
 		var sea_h := 0.0

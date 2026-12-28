@@ -87,6 +87,16 @@ def KM(name):
         return mat(name, (0.76, 0.72, 0.60), rough=0.92, metal=0.0)
     if name == "Rope":
         return mat(name, (0.48, 0.42, 0.30), rough=0.95, metal=0.0)
+    if name == "TarredOak":
+        return mat(name, rough=0.42, metal=0.04, tex=tex_stone("kit_tarred_oak", (0.048, 0.062, 0.058), (0.145, 0.175, 0.165), size=TEX, seed=173), normal_strength=1.05)
+    if name == "Fieldstone":
+        return mat(name, rough=0.88, metal=0.04, tex=tex_stone("kit_fieldstone", (0.095, 0.092, 0.082), (0.255, 0.242, 0.215), size=TEX, seed=191), normal_strength=1.15)
+    if name == "FieldstoneMoss":
+        return mat(name, rough=0.90, metal=0.02, tex=tex_stone("kit_fieldstone_moss", (0.068, 0.088, 0.062), (0.175, 0.205, 0.145), size=TEX, seed=197), normal_strength=1.0)
+    if name == "Walnut":
+        return mat(name, rough=0.38, metal=0.06, tex=tex_stone("kit_walnut", (0.095, 0.055, 0.032), (0.245, 0.150, 0.092), size=TEX, seed=211), normal_strength=0.85)
+    if name == "LeatherBook":
+        return mat(name, (0.28, 0.11, 0.09), rough=0.62, metal=0.04)
     return mat(name, (0.2, 0.2, 0.2), rough=0.85)
 
 
@@ -332,4 +342,155 @@ def build_fg_silhouette_arch(out_path):
     stone(k, (1.12, 0.04, 0.0), (0.48, 0.42, 0.32), sil, rng, tilt=11.0, name="SilhouetteBossR")
 
     return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 9. Chapter V Innsmouth Wharf Cover (Bollard Piling, Rope Coil & Crate, y=0)
+# ---------------------------------------------------------------------------
+def build_fg_cover_wharf(out_path):
+    k = Kit()
+    oak = KM("TarredOak")
+    pine = KM("Pine")
+    iron = KM("Iron")
+    rope = KM("Rope")
+
+    # Rain-slicked tarred wharf piling bollard on the left (y=0..1.04)
+    k.cyl(0.16, 0.14, 1.02, (-0.36, 0.51, 0.04), oak, segs=8, rot=(0.0, 0.0, 2.0), name="WharfPiling")
+    k.cyl(0.175, 0.165, 0.07, (-0.36, 0.96, 0.04), iron, segs=8, name="PilingIronRing")
+    k.cyl(0.15, 0.12, 0.06, (-0.36, 1.03, 0.04), oak, segs=8, name="PilingCrown")
+
+    # Coiled hemp hawser rope loops slung around the bollard neck
+    for r_i, ry in enumerate((0.68, 0.74, 0.80)):
+        pts = [
+            (-0.36 + 0.175 * math.cos(a), ry + 0.01 * math.sin(a * 2.0), 0.04 + 0.175 * math.sin(a))
+            for a in [t * math.tau / 10.0 for t in range(11)]
+        ]
+        sweep(k, pts, 0.024, rope, segs=6, name=f"HawserLoop_{r_i}")
+
+    # Salt-stained banded maritime crate tucked beside the piling (x=+0.18, y=0..0.74)
+    k.box((0.76, 0.68, 0.42), (0.18, 0.34, -0.02), pine, bevel=0.014, name="WharfCrateBody")
+    k.box((0.80, 0.07, 0.46), (0.18, 0.70, -0.02), oak, bevel=0.010, name="WharfCrateLid")
+    for sx in (-0.14, 0.50):
+        k.box((0.055, 0.72, 0.45), (sx, 0.36, -0.02), iron, bevel=0.005, name="WharfStrap")
+    # Heavy cast-iron mooring cleat bolted atop the crate/dock timber
+    k.box((0.26, 0.05, 0.09), (0.18, 0.76, 0.06), iron, bevel=0.008, name="MooringCleat")
+    k.box((0.10, 0.06, 0.07), (0.18, 0.73, 0.06), iron, bevel=0.006, name="MooringStem")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 10. Chapter VI/VIII New England Dry-Stone Field Wall Cover (base at y=0)
+# ---------------------------------------------------------------------------
+def build_fg_cover_fieldstone(out_path):
+    k = Kit()
+    granite = KM("Fieldstone")
+    moss = KM("FieldstoneMoss")
+    oak = KM("TarredOak")
+    rng = random.Random(223)
+
+    # Recessed dark rubble core so no daylight leaks through stone crevices
+    k.box((1.42, 0.64, 0.28), (-0.04, 0.32, 0.0), moss, bevel=0.014, name="WallCore")
+
+    # Lower course of irregular chiseled fieldstone boulders (y=0.18)
+    for i, bx in enumerate((-0.62, -0.26, 0.12, 0.48)):
+        mat_use = granite if i % 2 == 0 else moss
+        stone(k, (bx, 0.20, 0.03 * (1 if i % 2 == 0 else -1)), (0.42, 0.36, 0.36), mat_use, rng, tilt=9.0, name=f"LowerStone_{i}")
+
+    # Upper course & flat weathered coping slabs (y=0.52..0.78)
+    for i, bx in enumerate((-0.46, -0.06, 0.34)):
+        mat_use = moss if i == 1 else granite
+        stone(k, (bx, 0.52, 0.02 * (-1 if i % 2 == 0 else 1)), (0.44, 0.30, 0.34), mat_use, rng, tilt=7.0, name=f"UpperStone_{i}")
+    k.box((0.68, 0.11, 0.42), (-0.34, 0.74, 0.0), granite, bevel=0.022, rot=(0.0, 0.0, 2.2), name="CopingSlabL")
+    k.box((0.52, 0.10, 0.40), (0.28, 0.71, 0.0), moss, bevel=0.020, rot=(0.0, 0.0, -3.4), name="CopingSlabR")
+
+    # Weathered cedar fence post & broken rail stub leaning at the right corner
+    k.box((0.12, 0.96, 0.12), (0.64, 0.48, -0.04), oak, bevel=0.012, rot=(0.0, 0.0, -5.5), name="FencePost")
+    k.box((0.44, 0.07, 0.06), (0.44, 0.78, -0.08), oak, bevel=0.008, rot=(0.0, 0.0, -7.0), name="FenceRail")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 11. Chapter IV Miskatonic Walnut Archive Chest & Folios Cover (base at y=0)
+# ---------------------------------------------------------------------------
+def build_fg_cover_library(out_path):
+    k = Kit()
+    walnut = KM("Walnut")
+    brass = KM("Brass")
+    book = KM("LeatherBook")
+    stencil = KM("Stencil")
+
+    # Stepped carved walnut archive chest (1.26 x 0.72 x 0.42, base at y=0)
+    k.box((1.30, 0.10, 0.46), (0.0, 0.05, 0.0), walnut, bevel=0.012, name="ChestPlinth")
+    k.box((1.20, 0.56, 0.40), (0.0, 0.38, 0.0), walnut, bevel=0.016, name="ChestBody")
+    k.box((1.28, 0.08, 0.46), (0.0, 0.70, 0.0), walnut, bevel=0.014, name="ChestCornice")
+
+    # Recessed walnut face panels & brass corner clasps / escutcheon plate
+    for px in (-0.32, 0.32):
+        k.box((0.46, 0.38, 0.04), (px, 0.38, 0.195), walnut, bevel=0.010, name="ChestPanel")
+    for cx in (-0.59, 0.59):
+        for cy in (0.14, 0.62):
+            k.box((0.06, 0.08, 0.43), (cx, cy, 0.0), brass, bevel=0.005, name="BrassClasp")
+    k.box((0.12, 0.14, 0.03), (0.0, 0.52, 0.205), brass, bevel=0.006, name="LockPlate")
+
+    # Stacked leather-bound Miskatonic folios & parchment sheaves on top (y=0.74..0.94)
+    k.box((0.42, 0.085, 0.30), (-0.28, 0.785, 0.02), book, bevel=0.008, rot=(0.0, 6.0, 0.0), name="FolioBottom")
+    k.box((0.36, 0.070, 0.26), (-0.24, 0.862, 0.01), stencil, bevel=0.006, rot=(0.0, -9.0, 0.0), name="FolioParchment")
+    k.box((0.32, 0.065, 0.24), (-0.26, 0.928, 0.02), book, bevel=0.008, rot=(0.0, 4.0, 0.0), name="FolioTop")
+    k.cyl(0.055, 0.070, 0.14, (0.34, 0.81, 0.02), brass, segs=8, name="BrassBookend")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 12. Sculpted Cyclopean Catwalk Corbel Bracket (top at y=0, height 0.92m)
+# ---------------------------------------------------------------------------
+def build_catwalk_corbel(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    brass = KM("Brass")
+
+    # Three stepped cantilevered stone consoles tapering cleanly from deck soffit down to wall
+    k.box((0.44, 0.22, 0.56), (0.0, -0.11, 0.0), basalt, bevel=0.016, name="CorbelCrown")
+    k.box((0.34, 0.28, 0.42), (0.0, -0.35, -0.05), dark, bevel=0.014, name="CorbelMid")
+    k.box((0.24, 0.30, 0.28), (0.0, -0.63, -0.10), basalt, bevel=0.014, name="CorbelLower")
+    k.cyl(0.11, 0.04, 0.18, (0.0, -0.84, -0.13), dark, segs=5, rot=(0.0, 18.0, 0.0), name="CorbelTail")
+
+    # Carved pentagonal keystone medallion + riveted brass anchor strap
+    k.cyl(0.105, 0.085, 0.06, (0.0, -0.22, 0.26), dark, segs=5, rot=(90.0, 0.0, 18.0), name="CorbelBoss")
+    k.cyl(0.045, 0.036, 0.072, (0.0, -0.22, 0.27), brass, segs=5, rot=(90.0, 0.0, 54.0), name="CorbelStud")
+    k.box((0.37, 0.045, 0.45), (0.0, -0.24, -0.04), brass, bevel=0.004, name="CorbelStrap")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 13. Sculpted Fluted Five-Sided Catwalk Pillar (unit height y=0.0..1.0)
+# ---------------------------------------------------------------------------
+def build_catwalk_pillar(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    brass = KM("Brass")
+
+    # Stepped pentagonal base plinth (y=0.0..0.12)
+    k.cyl(0.24, 0.22, 0.07, (0.0, 0.035, 0.0), dark, segs=5, name="PillarPlinthBase")
+    k.cyl(0.20, 0.18, 0.055, (0.0, 0.095, 0.0), basalt, segs=5, name="PillarPlinthStep")
+
+    # Fluted core shaft + 5 raised stone buttress ribs (y=0.12..0.88)
+    k.cyl(0.145, 0.135, 0.76, (0.0, 0.50, 0.0), dark, segs=5, name="PillarShaftCore")
+    for i in range(5):
+        ang = i * math.tau / 5.0
+        rx = 0.135 * math.cos(ang)
+        rz = 0.135 * math.sin(ang)
+        k.box((0.055, 0.72, 0.055), (rx, 0.50, rz), basalt, bevel=0.008, rot=(0.0, math.degrees(-ang), 0.0), name=f"PillarRib_{i}")
+
+    # Brass necking band & stepped beveled capital (y=0.86..1.0)
+    k.cyl(0.175, 0.175, 0.035, (0.0, 0.875, 0.0), brass, segs=5, name="PillarNeckRing")
+    k.cyl(0.23, 0.18, 0.11, (0.0, 0.945, 0.0), basalt, segs=5, name="PillarCapital")
+
+    return k.finish(out_path)
+
 

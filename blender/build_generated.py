@@ -136,6 +136,11 @@ GENERATED = {
     "tile_cyclopean_flagstone.glb": ("build_expedition_kits", "build_tile_cyclopean_flagstone"),
     "kit_fg_cover_basalt.glb": ("build_expedition_kits", "build_fg_cover_basalt"),
     "kit_fg_silhouette_arch.glb": ("build_expedition_kits", "build_fg_silhouette_arch"),
+    "kit_fg_cover_wharf.glb": ("build_expedition_kits", "build_fg_cover_wharf"),
+    "kit_fg_cover_fieldstone.glb": ("build_expedition_kits", "build_fg_cover_fieldstone"),
+    "kit_fg_cover_library.glb": ("build_expedition_kits", "build_fg_cover_library"),
+    "kit_catwalk_corbel.glb": ("build_expedition_kits", "build_catwalk_corbel"),
+    "kit_catwalk_pillar.glb": ("build_expedition_kits", "build_catwalk_pillar"),
 }
 
 
