@@ -55,7 +55,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		var outdoor_mul := 1.25 if GameState.is_mutator_active("polar_night") else 1.0
 		var is_temperate := GameState.chapter in [5, 6, 8]
 		var base_drain := (0.28 if ztype == "miskatonic_catacombs" else 0.08) if is_miskatonic else ((0.10 if in_ruins else 0.22) if is_temperate else (0.52 if is_rim else ((0.35 * heat_mul) if in_ruins else (1.2 * outdoor_mul))))
-		var curio_mul := 0.85 if GameState.equipped_curio == "munoz_flask" else 1.0
+		var curio_mul := 0.85 if (GameState.equipped_curio == "munoz_flask" or GameState.secondary_curio == "munoz_flask") else 1.0
 		if GameState.equipped_outfit == "innsmouth_oilskin":
 			curio_mul *= 0.90
 		if GameState.has_eibon_frost_ward():

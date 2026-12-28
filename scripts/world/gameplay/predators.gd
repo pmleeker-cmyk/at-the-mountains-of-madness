@@ -55,13 +55,21 @@ func _move_shoggoth_step(step_dx: float, dt: float) -> void:
 					GameState.float_text_requested.emit(bx, 2.8, "BULKHEAD SHATTERED!", Color(0.95, 0.41, 0.33))
 					world_builder.refresh_prop_visuals()
 				break
+	if GameState.chapter == 5 and game != null and game.innsmouth != null and game.innsmouth.is_door_holding("gilman_204"):
+		var gd: Dictionary = game.innsmouth.doors.get("gilman_204", {})
+		var dx_door: float = float(gd.get("x", -999.0))
+		if dx_door > 0.0:
+			var door_blocked := (prev_x < dx_door - 0.9 and next_x >= dx_door - 1.25) or (prev_x > dx_door + 0.9 and next_x <= dx_door + 1.25)
+			if door_blocked:
+				next_x = dx_door - 1.25 if prev_x < dx_door else dx_door + 1.25
+				GameState.shoggoth_lunging = 0.0
 	GameState.shoggoth_x = next_x
-	if absf(next_x - prev_x) > 0.0004:
+	if GameState.chapter in [1, 2, 3, 4] and absf(next_x - prev_x) > 0.0004:
 		actors.spawn_shoggoth_trail(next_x, 0.0)
 
 
 func _update_shoggoth(dt: float, in_ruins: bool) -> void:
-	if GameState.chapter == 0:
+	if GameState.chapter in [0, 6, 8]:
 		return
 	var diff := GameState.get_difficulty()
 	var lit_beacons := 0
@@ -73,9 +81,9 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 		for p in GameState.survey_pylons:
 			if bool(p["attuned"]):
 				lit_beacons += 1
-	var ch_mul := (1.0 + float(lit_beacons) * 0.26) if GameState.chapter >= 2 else 1.0
+	var ch_mul := (1.0 + float(lit_beacons) * 0.22) if GameState.chapter >= 2 else 1.0
 	var mut_mul := 1.18 if GameState.is_mutator_active("blood_echo") else 1.0
-	var shog_mul: float = float(diff["shog_speed_mul"]) * ch_mul * mut_mul
+	var shog_mul: float = minf(1.58, float(diff["shog_speed_mul"]) * ch_mul * mut_mul)
 
 	GameState.shoggoth_lash_cd = maxf(0.0, GameState.shoggoth_lash_cd - dt)
 	if GameState.player_y >= 1.75 and not GameState.hidden_full:

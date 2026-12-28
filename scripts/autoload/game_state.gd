@@ -119,6 +119,7 @@ const HAZARD_TIPS := {
 	"JENKIN'S BITE!": "BROWN JENKIN DARTS ALONG THE FLOOR. Jump [W] over it, or keep the lamp [L] turned on it.",
 	"CELLAR MOLD!": "PHOSPHORESCENT CELLAR MOLD DRAINS WARMTH AND SANITY. Jump [W] clear, or burn it away with a Flare [F] or Charge [C].",
 	"DARKNESS STIRS!": "THE SHINING TRAPEZOHEDRON HUNTS IN TOTAL DARKNESS. Keep your Headlamp [L] lit, or banish it with a Flare [F] or Flash [V].",
+	"DUNWICH HORROR!": "THE UNSEEN HORROR SHAKES THE HILLSIDE. Dash [SPACE] clear of tremors, and dust it with Powder of Ibn-Ghazi!",
 }
 
 ## Concise counter cues shown in the HUD Damage Attribution bar whenever damage lands.
@@ -138,6 +139,7 @@ const DAMAGE_COUNTERS := {
 	"JENKIN'S BITE!": "Jump [W], Lamp [L], or Pick [X]",
 	"CELLAR MOLD!": "Jump [W] or Flare [F]",
 	"DARKNESS STIRS!": "Keep Lamp [L] lit or Flash [V]",
+	"DUNWICH HORROR!": "Dash [SPACE] tremors · Dust with Powder",
 }
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
@@ -230,7 +232,7 @@ const RUN_SAVE_FIELDS := {
 	"thermite_flares": {"min": 0, "max": 4},
 	"flasks": {"min": 0},
 	"charges": {"min": 0},
-	"flashbulbs": {"min": 0, "max": 8},
+	"flashbulbs": {"min": 0, "max": 12},
 	"photos_taken": {},
 	"has_pickaxe": {},
 	"pick_tempered": {},
@@ -279,6 +281,10 @@ const RUN_SAVE_FIELDS := {
 	"escape_mode": {},
 	"gate_open_timer": {"min": 0.0},
 	"gate_opened": {},
+	# Chapter V-VIII bespoke progress
+	"stregoicavar_midnight_timer": {"min": 0.0},
+	"innsmouth_saved_state": {},
+	"dunwich_saved_state": {},
 	# v5.0 Scholar RPG progression
 	"scholar_skills": {},
 	"research_xp": {"min": 0},
@@ -317,7 +323,7 @@ const SAVE_EXEMPT_FIELDS := {
 	],
 	"Session flags, set by starting, resuming or ending a run": [
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
-		"wind_push_vx", "depth_cover_active", "_last_insight_tier",
+		"wind_push_vx", "depth_cover_active", "_last_insight_tier", "innsmouth_fog_horn_active",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -334,7 +340,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Weather and ambience of the moment": [
 		"gust_state", "gust_timer", "gust_intensity", "sheltered_wind", "mirage_flash",
 		"mirage_timer", "sonar_ping_timer", "piping_pulse", "piping_origin_x", "haunter_manifest",
-		"innsmouth_hud_status", "dunwich_hud_status", "stregoicavar_midnight_timer",
+		"innsmouth_hud_status", "dunwich_hud_status",
 	],
 	"Movement of the moment; Dyer resumes standing still": [
 		"player_vx", "player_vy", "player_vz", "player_grounded", "active_platform_id", "current_surface",
@@ -542,7 +548,10 @@ func is_grand_epilogue_unlocked() -> bool:
 	var has_howard := ends.has("black_stone_shattered") or ends.has("black_stone_vision")
 	return (has_lovecraft and has_smith and has_howard) or ends.size() >= 4
 var innsmouth_hud_status: String = "SPRING TIDE: LOW (0.0m)"
+var innsmouth_fog_horn_active: bool = false
+var innsmouth_saved_state: Dictionary = {}
 var dunwich_hud_status: String = "IBN-GHAZI: UNSEEN · ALTAR 0/3"
+var dunwich_saved_state: Dictionary = {}
 var stregoicavar_midnight_timer: float = 90.0
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
@@ -1379,6 +1388,9 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	witch_portals.clear()
 	fungal_patches.clear()
 	haunter_manifest = 0.0
+	innsmouth_fog_horn_active = false
+	innsmouth_saved_state.clear()
+	dunwich_saved_state.clear()
 	apply_equipped_curio()
 	run_start_msec = Time.get_ticks_msec()
 
@@ -1387,6 +1399,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 
 func enter_subterranean_sea() -> void:
 	chapter = 2
+	award_research_xp(ScholarRPGScript.XP_CHAPTER_COMPLETE, "Chapter I Cleared")
 	escape_active = false
 	escape_mode = ""
 	gate_opened = false
@@ -1521,6 +1534,7 @@ func enter_subterranean_sea() -> void:
 
 func enter_violet_rim() -> void:
 	chapter = 3
+	award_research_xp(ScholarRPGScript.XP_CHAPTER_COMPLETE, "Chapter II Cleared")
 	escape_active = false
 	escape_mode = ""
 	gate_opened = false
@@ -2686,6 +2700,8 @@ func enter_innsmouth_expedition() -> void:
 	has_pickaxe = true
 	started = true
 	ended = false
+	innsmouth_fog_horn_active = false
+	innsmouth_saved_state.clear()
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note(
@@ -2820,6 +2836,7 @@ func enter_dunwich_expedition() -> void:
 	has_pickaxe = true
 	started = true
 	ended = false
+	dunwich_saved_state.clear()
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note(
@@ -3145,6 +3162,8 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 		eff_amount *= 0.85
 	if return_expedition_ngplus:
 		eff_amount *= 1.20
+	if chapter == 5 and innsmouth_fog_horn_active:
+		eff_amount *= 0.20
 	echo = minf(100.0, echo + eff_amount)
 	echo_emitted.emit(wx, radius)
 	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
@@ -3647,6 +3666,10 @@ func get_gear_tier(gear_key: String) -> int:
 	return clampi(int(gear_tiers.get(gear_key, 1)), 1, ScholarRPGScript.GEAR_TIER_MAX)
 
 
+func max_flashbulbs() -> int:
+	return 8 + (get_gear_tier("silver_plate_stock") - 1) * 2
+
+
 func upgrade_gear_tier(gear_key: String) -> bool:
 	if not ScholarRPGScript.GEAR_UPGRADES.has(gear_key):
 		return false
@@ -3660,7 +3683,7 @@ func upgrade_gear_tier(gear_key: String) -> bool:
 	if gear_key == "ice_pick_temper":
 		pick_tempered = true
 	elif gear_key == "silver_plate_stock":
-		flashbulbs = mini(8, flashbulbs + 2)
+		flashbulbs = mini(max_flashbulbs(), flashbulbs + 2)
 	var gname := String(ScholarRPGScript.GEAR_UPGRADES[gear_key]["name"])
 	toast_requested.emit("%s UPGRADED TO TIER %d / %d" % [gname, nxt, ScholarRPGScript.GEAR_TIER_MAX], 3.0)
 	state_changed.emit()
@@ -3789,6 +3812,8 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 	if ended:
 		return
 	ended = true
+	if not (kind in ["cold", "madness"]):
+		award_research_xp(ScholarRPGScript.XP_CHAPTER_COMPLETE, "Expedition Concluded")
 	escape_active = false
 	aim_active = false
 	chapter_transition_timer = 0.0
@@ -4214,7 +4239,7 @@ func apply_equipped_curio() -> void:
 			if syn.has("flasks"):
 				flasks = mini(4, flasks + int(syn["flasks"]))
 			if syn.has("flashbulbs"):
-				flashbulbs = mini(8, flashbulbs + int(syn["flashbulbs"]))
+				flashbulbs = mini(max_flashbulbs(), flashbulbs + int(syn["flashbulbs"]))
 			if syn.has("charges"):
 				charges += int(syn["charges"])
 			if syn.has("battery"):

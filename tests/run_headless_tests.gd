@@ -6466,6 +6466,145 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	main.hud.update_dynamic(0.05, main.actors.camera)
 	_assert(is_instance_valid(main.hud._pack_camera_group) and main.hud._pack_camera_group.modulate.a < 0.5 and is_instance_valid(main.hud._pack_dash_group) and main.hud._pack_dash_group.modulate.a < 0.5, "Pocket strip dims Camera [V] and Dash [SPACE] while on cooldown")
 
+	# -------------------------------------------------------------------------
+	# v6.3: P0 Chapter V-VIII Mechanics, Scholar RPG Tiers/XP & Save Persistence
+	# -------------------------------------------------------------------------
+	# 1. Innsmouth Room 204 [MECH 2] hold_timer extension, physical stalker blocking, fog-horn 80% echo damping, and save/resume persistence
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.scholar_skills["mechanics"] = 2
+	var door_hs: Dictionary = {}
+	for hs in GameState.hotspots:
+		if String(hs.get("kind", "")) == "innsmouth_door":
+			door_hs = hs
+			break
+	_assert(not door_hs.is_empty(), "v6.3: Innsmouth chapter includes Gilman House Room 204 door hotspot")
+	if not door_hs.is_empty():
+		main.interactions.interact(door_hs)
+		var g_door: Dictionary = main.innsmouth.doors.get("gilman_204", {})
+		_assert(bool(g_door.get("bolted", false)) and float(g_door.get("hold_timer", 0.0)) >= 8.5, "v6.3: Room 204 [MECH 2] correctly extends hold_timer to 9.0s")
+		var door_x := float(g_door.get("x", 19.6))
+		GameState.shoggoth_x = door_x + 1.8
+		main.predators._move_shoggoth_step(-2.0, 0.25)
+		_assert(GameState.shoggoth_x >= door_x + 1.2, "v6.3: Bolted Room 204 door physically blocks Ch. V pursuer from crossing")
+		main.save_and_return_to_title()
+		var inns_ok := main.resume_saved_expedition()
+		var g_door_res: Dictionary = main.innsmouth.doors.get("gilman_204", {})
+		_assert(inns_ok and bool(g_door_res.get("bolted", false)) and float(g_door_res.get("hold_timer", 0.0)) > 5.0, "v6.3: Innsmouth bolted door state persists cleanly across save/resume")
+	GameState.echo = 0.0
+	GameState.innsmouth_fog_horn_active = false
+	GameState.emit_echo(GameState.player_x, 20.0, 5.0)
+	var echo_quiet := GameState.echo
+	GameState.echo = 0.0
+	GameState.innsmouth_fog_horn_active = true
+	GameState.emit_echo(GameState.player_x, 20.0, 5.0)
+	var echo_horn := GameState.echo
+	GameState.innsmouth_fog_horn_active = false
+	_assert(echo_horn > 0.0 and echo_horn < echo_quiet * 0.35, "v6.3: Innsmouth Fog-Horn dampens emit_echo() by 80%% (%.2f vs %.2f)" % [echo_horn, echo_quiet])
+
+	# 2. Dunwich Horror telegraphed shockwave, [OCC 3] once-per-run guard, and save/resume persistence
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.scholar_skills["occultism"] = 3
+	main.dunwich.entity_x = GameState.player_x + 1.2
+	main.dunwich.attack_cd = 0.0
+	main.dunwich.shock_telegraph = 0.0
+	var dw_warn := main.dunwich.step(0.05, GameState.player_x, false)
+	_assert(bool(dw_warn.get("shock_warn", false)) and main.dunwich.shock_telegraph > 0.0, "v6.3: Dunwich Horror telegraphs close-range shockwave before striking")
+	var dw_hit := main.dunwich.step(1.0, GameState.player_x, false)
+	_assert(bool(dw_hit.get("shock_hit", false)), "v6.3: Dunwich Horror shockwave completes after telegraph window")
+	var altar_hs: Dictionary = {}
+	for hs in GameState.hotspots:
+		if String(hs.get("kind", "")) == "dunwich_altar":
+			altar_hs = hs
+			break
+	if not altar_hs.is_empty():
+		GameState.player_x = float(altar_hs.get("x", 60.0))
+		main.dunwich.entity_x = GameState.player_x + 2.0
+		main.dunwich.dust_with_ibn_ghazi(GameState.player_x)
+		GameState.sanity = 60.0
+		main.interactions.interact(altar_hs)
+		var san_after_first := GameState.sanity
+		GameState.sanity = 60.0
+		main.interactions.interact(altar_hs)
+		_assert(san_after_first > 70.0 and GameState.sanity < 70.0, "v6.3: Sentinel Hill [OCC 3: +12 SAN] check awards bonus only once per run")
+		main.save_and_return_to_title()
+		var dw_res := main.resume_saved_expedition()
+		_assert(dw_res and main.dunwich.incantation_stage == 2, "v6.3: Dunwich incantation_stage persists across save/resume")
+
+	# 3. Stregoicavar midnight clock expiration pressure & save/resume persistence
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.stregoicavar_midnight_timer = 44.5
+	main.save_and_return_to_title()
+	var st_res := main.resume_saved_expedition()
+	_assert(st_res and absf(GameState.stregoicavar_midnight_timer - 44.5) < 0.2, "v6.3: Stregoicavar midnight timer persists across save/resume")
+	GameState.chapter_transition_timer = 0.0
+	GameState.stregoicavar_midnight_timer = 0.0
+	GameState.sanity = 80.0
+	for _mt in range(20):
+		main.step_simulation(0.05)
+	_assert(GameState.sanity < 77.0, "v6.3: Stregoicavar midnight expiration applies active sanity dread pressure (san=%.1f)" % GameState.sanity)
+
+	# 4. Scholar RPG gear tiers (ice_pick_temper & silver_plate_stock), secondary munoz_flask, sled curio temper, and puzzle XP
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.gear_tiers["silver_plate_stock"] = 3
+	_assert(GameState.max_flashbulbs() == 12, "v6.3: silver_plate_stock Tier 3 expands max_flashbulbs() to 12")
+	GameState.gear_tiers["ice_pick_temper"] = 3
+	GameState.has_pickaxe = true
+	GameState.player_x = GameState.ruins_start_x + 10.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = GameState.player_x + 1.6
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_windup = 0.0
+	GameState.swing_cd = 0.0
+	main.tools._swing_pick()
+	_assert(GameState.shoggoth_stun >= 1.55, "v6.3: ice_pick_temper Tier 3 extends Shoggoth melee stagger stun (%.2fs)" % GameState.shoggoth_stun)
+	GameState.has_pickaxe = false
+	GameState.pick_tempered = false
+	GameState.equipped_curio = "pabodie_drill"
+	var sled_hs: Dictionary = {}
+	for hs in GameState.hotspots:
+		if String(hs.get("kind", "")) == "sled":
+			sled_hs = hs
+			break
+	if not sled_hs.is_empty():
+		main.interactions.interact(sled_hs)
+		_assert(GameState.has_pickaxe and GameState.pick_tempered, "v6.3: Wrecked Sled restores curio-tempered Ice Pick on pickup")
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "munoz_flask"
+	GameState.frost_buffer_timer = 0.0
+	GameState.heat = 80.0
+	GameState.player_x = 18.0
+	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), false, false)
+	var heat_with_sec := GameState.heat
+	GameState.secondary_curio = "none"
+	GameState.heat = 80.0
+	main.survival._update_survival_and_ambience(1.0, GameState.get_current_zone(), false, false)
+	_assert(heat_with_sec > GameState.heat, "v6.3: Secondary curio munoz_flask reduces cold drain identically to primary slot")
+	var xp_puz_before := GameState.research_xp
+	main.interactions._on_puzzle_solved("geology_assay", {"id": "test_assay_v63", "x": 12.0, "y": 0.0})
+	_assert(GameState.research_xp >= xp_puz_before + GameState.ScholarRPGScript.XP_PUZZLE_SOLVE, "v6.3: Solving a field apparatus awards ScholarRPG XP_PUZZLE_SOLVE")
+	GameState.gear_tiers["silver_plate_stock"] = 1
+	GameState.gear_tiers["ice_pick_temper"] = 1
+
+	# 5. Chapter II Abyssal Pier shows transparent Chapter III Insight prompt when Insight < 95%
+	GameState.enter_subterranean_sea()
+	main.rebuild_all()
+	GameState.chapter_transition_timer = 0.0
+	GameState.insight = 82.0
+	main.interactions._open_beacon_decision()
+	_assert(GameState.dialogue_open and main.modals.dialog._log_choices.size() == 2 and not GameState.ended, "v6.3: Ch. II Abyssal Pier offers Hold vs Keep Exploring modal when Insight < 95%% instead of silently locking out Ch. III")
+	main.modals.dialog.close_log()
+
+
 
 
 	# ── v6.3 UI: puzzles that do not spoil themselves, radio ergonomics, horror-UX cues ──
@@ -6657,3 +6796,15 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 		var as_sg_ok := (as_pz.assay_sg >= 4.0 and as_pz.assay_sg <= 6.0) if as_pz.assay_target == 2 else (as_pz.assay_sg >= 15.0 and as_pz.assay_sg <= 18.0)
 		_assert(as_clean and as_sg_ok, "Assay %d: the acid text names no mineral and the weight (%.1f) fits its drawer card without settling gold against Tok'l" % [as_i, as_pz.assay_sg])
 		as_pz.close_puzzle()
+
+	# 10. Workbench with a companion equipped: opens, offers the field supply once, and still opens after the claim
+	var wb_comp := GameState.equipped_companion
+	GameState.equipped_companion = "armitage"
+	GameState.dialogue_checks_done.erase("companion_field_supply")
+	main.modals.dialog.close_log()
+	main.interactions._open_workbench_modal("CAMP STOVE & WORKBENCH", true)
+	_assert(GameState.dialogue_open, "Workbench opens with a companion equipped")
+	main.interactions._on_claim_companion_supply("CAMP STOVE & WORKBENCH", true)
+	_assert(GameState.dialogue_checks_done.has("companion_field_supply") and GameState.dialogue_open, "Claiming the companion's field supply marks it claimed and returns to the workbench")
+	main.modals.dialog.close_log()
+	GameState.equipped_companion = wb_comp

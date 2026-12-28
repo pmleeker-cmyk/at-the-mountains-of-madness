@@ -8,11 +8,15 @@ const DUST_DURATION := 8.0
 const DUST_REACH := 10.0
 const ALTAR_REACH := 4.5
 const INCANTATION_STAGES := 3
+const SHOCK_TELEGRAPH_SEC := 0.85
+const SHOCK_COOLDOWN_SEC := 4.2
 
 var entity_x: float = 42.0
 var entity_visible_timer: float = 0.0
 var incantation_stage: int = 0
 var banished: bool = false
+var shock_telegraph: float = 0.0
+var attack_cd: float = 1.8
 
 
 func reset(start_x: float = 42.0) -> void:
@@ -20,6 +24,28 @@ func reset(start_x: float = 42.0) -> void:
 	entity_visible_timer = 0.0
 	incantation_stage = 0
 	banished = false
+	shock_telegraph = 0.0
+	attack_cd = 1.8
+
+
+func serialize() -> Dictionary:
+	return {
+		"entity_x": entity_x,
+		"entity_visible_timer": entity_visible_timer,
+		"incantation_stage": incantation_stage,
+		"banished": banished,
+	}
+
+
+func deserialize(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	entity_x = float(data.get("entity_x", entity_x))
+	entity_visible_timer = float(data.get("entity_visible_timer", 0.0))
+	incantation_stage = int(data.get("incantation_stage", 0))
+	banished = bool(data.get("banished", false))
+	shock_telegraph = 0.0
+	attack_cd = 1.8
 
 
 func is_entity_visible() -> bool:
@@ -45,6 +71,7 @@ func advance_incantation(player_x: float, altar_x: float, insight: float = 0.0) 
 	if not is_entity_visible() and insight < 60.0:
 		return {"ok": false, "stage": incantation_stage, "banished": false, "reason": "needs_dust"}
 	incantation_stage = mini(INCANTATION_STAGES, incantation_stage + 1)
+	shock_telegraph = 0.0
 	if incantation_stage >= INCANTATION_STAGES:
 		banished = true
 		entity_visible_timer = 0.0
@@ -54,19 +81,32 @@ func advance_incantation(player_x: float, altar_x: float, insight: float = 0.0) 
 var _footstep_timer: float = 0.0
 
 
-func step(dt: float, player_x: float) -> Dictionary:
+func step(dt: float, player_x: float, player_hidden: bool = false) -> Dictionary:
 	var step_dt := maxf(0.0, dt)
 	if banished:
-		return {"tremor": 0.0, "visible": false, "banished": true, "footstep_ripple": false}
+		return {"tremor": 0.0, "visible": false, "banished": true, "footstep_ripple": false, "shock_warn": false, "shock_hit": false}
 	if entity_visible_timer > 0.0:
 		entity_visible_timer = maxf(0.0, entity_visible_timer - step_dt)
+	attack_cd = maxf(0.0, attack_cd - step_dt)
 	# Invisible horror stalks slowly toward the player along the hillside
 	var spd := 0.85 if entity_visible_timer > 0.0 else 1.45
 	var moved := false
-	if absf(entity_x - player_x) > 3.2:
+	if shock_telegraph <= 0.0 and absf(entity_x - player_x) > 3.2:
 		entity_x = move_toward(entity_x, player_x, spd * step_dt)
 		moved = true
 	var dist := absf(entity_x - player_x)
+	var shock_warn := false
+	var shock_hit := false
+	if shock_telegraph > 0.0:
+		shock_telegraph -= step_dt
+		if shock_telegraph <= 0.0:
+			shock_telegraph = 0.0
+			attack_cd = SHOCK_COOLDOWN_SEC
+			if dist <= 4.0 and not player_hidden:
+				shock_hit = true
+	elif dist <= 3.6 and attack_cd <= 0.0 and not player_hidden:
+		shock_telegraph = SHOCK_TELEGRAPH_SEC
+		shock_warn = true
 	var ripple := false
 	if moved and dist <= 18.0:
 		_footstep_timer -= step_dt
@@ -74,4 +114,4 @@ func step(dt: float, player_x: float) -> Dictionary:
 			_footstep_timer = 0.95
 			ripple = true
 	var tremor := clampf(1.0 - dist / 14.0, 0.0, 1.0)
-	return {"tremor": tremor, "visible": is_entity_visible(), "banished": false, "footstep_ripple": ripple}
+	return {"tremor": tremor, "visible": is_entity_visible(), "banished": false, "footstep_ripple": ripple, "shock_warn": shock_warn, "shock_hit": shock_hit}
