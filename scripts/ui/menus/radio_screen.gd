@@ -211,6 +211,8 @@ func toggle_radio(force = null) -> void:
 		ui.puzzle.close_puzzle()
 		ui.dialog.close_log()
 		_refresh_companion_controls()
+		if GameState.chapter != 0 and GameState.phantom_radio_freq > 0.0 and not GameState.fx_steady_instruments and _radio_slider:
+			_radio_slider.value = clampf(roundf(GameState.phantom_radio_freq * 10.0), _radio_slider.min_value, _radio_slider.max_value)
 		update_radio_signal()
 	else:
 		AudioEngine.set_radio_static(0.0)
@@ -281,8 +283,7 @@ func update(delta: float) -> void:
 				update_radio_signal()
 
 
-## W / S (or LB / RB) hop between the bands already logged. Polled here because
-## the radio owns no input callback of its own.
+## Jump / Sneak (W / S, custom binds, arrows, or LB / RB) hop between logged bands.
 func _poll_band_cycle() -> void:
 	var dir := 0
 	if ui.focus.using_controller:
@@ -292,9 +293,9 @@ func _poll_band_cycle() -> void:
 			elif Input.is_joy_button_pressed(pad, JOY_BUTTON_LEFT_SHOULDER):
 				dir = -1
 	else:
-		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		if Input.is_action_pressed("jump") or Input.is_action_pressed("ui_up") or Input.is_physical_key_pressed(KEY_UP):
 			dir = 1
-		elif Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		elif Input.is_action_pressed("sneak") or Input.is_action_pressed("ui_down") or Input.is_physical_key_pressed(KEY_DOWN):
 			dir = -1
 	if dir != 0 and not _cycle_was_down:
 		cycle_logged_band(dir)
@@ -513,14 +514,23 @@ func update_radio_signal() -> void:
 	elif locked_band in GameState.GHOST_BANDS:
 		_tune_ghost_band(locked_band, f)
 	else:
-		var static_msg := "[STATIC] Nothing but hiss between the bands."
-		if on_carrier:
-			static_msg = "[CARRIER] A voice is coming up under the hiss. Hold the needle steady..."
-		if ui.psychosis.get_psychosis_tier() >= 2:
-			static_msg = "[STATIC] ...faint five-note breathing between the bands..."
-		_radio_readout.text = static_msg
-		_radio_readout.add_theme_color_override("font_color", Color(0.72, 0.56, 0.54) if ui.psychosis.get_psychosis_tier() >= 2 else MenuStyle.COL_VELLUM_DIM)
-		AudioEngine.set_radio_static(static_level_for(signal_proximity()))
+		var on_phantom := GameState.phantom_radio_freq > 0.0 and not GameState.fx_steady_instruments and absf(f - GameState.phantom_radio_freq) <= 0.45
+		if GameState.phantom_radio_freq > 0.0 and absf(f - GameState.phantom_radio_freq) > 1.2:
+			GameState.phantom_radio_freq = -1.0
+			GameState.phantom_radio_text = ""
+		if on_phantom and GameState.phantom_radio_text != "":
+			_radio_readout.text = "[PHANTOM CARRIER · UNLOGGED FREQUENCY]\n%s\n\n(The needle was not here when you closed the set. Tune away to clear.)" % GameState.phantom_radio_text
+			_radio_readout.add_theme_color_override("font_color", Color(0.92, 0.54, 0.50))
+			AudioEngine.set_radio_static(0.028)
+		else:
+			var static_msg := "[STATIC] Nothing but hiss between the bands."
+			if on_carrier:
+				static_msg = "[CARRIER] A voice is coming up under the hiss. Hold the needle steady..."
+			if ui.psychosis.get_psychosis_tier() >= 2:
+				static_msg = "[STATIC] ...faint five-note breathing between the bands..."
+			_radio_readout.text = static_msg
+			_radio_readout.add_theme_color_override("font_color", Color(0.72, 0.56, 0.54) if ui.psychosis.get_psychosis_tier() >= 2 else MenuStyle.COL_VELLUM_DIM)
+			AudioEngine.set_radio_static(static_level_for(signal_proximity()))
 
 	var s_txt := ("ARKHAM: %.1f" % float(GameState.radio_freqs["ship"])) if bool(GameState.radio_used["ship"]) else "ARKHAM: SCAN"
 	var l_txt := ("LAKE: %.1f" % float(GameState.radio_freqs["lake"])) if bool(GameState.radio_used["lake"]) else "LAKE: SCAN"

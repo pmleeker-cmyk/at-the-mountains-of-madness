@@ -325,6 +325,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
 		"wind_push_vx", "depth_cover_active", "_last_insight_tier", "innsmouth_fog_horn_active",
 		"lamp_steadied_timer", "delayed_echoes", "phantom_blip_x", "phantom_blip_timer",
+		"phantom_radio_freq", "phantom_radio_text",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -558,6 +559,8 @@ var lamp_steadied_timer: float = 0.0
 var delayed_echoes: Array = []
 var phantom_blip_x: float = -1.0
 var phantom_blip_timer: float = 0.0
+var phantom_radio_freq: float = -1.0
+var phantom_radio_text: String = ""
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -1446,6 +1449,8 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	delayed_echoes.clear()
 	phantom_blip_x = -1.0
 	phantom_blip_timer = 0.0
+	phantom_radio_freq = -1.0
+	phantom_radio_text = ""
 	apply_equipped_curio()
 	run_start_msec = Time.get_ticks_msec()
 

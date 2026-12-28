@@ -375,6 +375,16 @@ func hydro_clue() -> bool:
 	return bool(GameState.radio_used.get("u29", false))
 
 
+## True once recovered expedition logs (>= 2) or the Arkham ship band anchor Strip 1.
+func yith_clue() -> bool:
+	return GameState.logs_read >= 2 or bool(GameState.radio_used.get("ship", false))
+
+
+## True once the Elder Specimen or expedition logs (>= 2) record regional stratum density.
+func assay_clue() -> bool:
+	return GameState.has_specimen_notes or GameState.logs_read >= 2
+
+
 ## The line under the instrument saying what Dyer's own finds tell him about it,
 ## or where such a find might be made. "" for instruments with no tie to the field.
 func field_note(kind: String) -> String:
@@ -395,6 +405,16 @@ func field_note(kind: String) -> String:
 				var q := int(hydro_target / 3) * 90
 				return "[FIELD NOTE] The U-29's own carrier was logged between %03d° and %03d°." % [q, (q + 90) % 360]
 			return "[FIELD NOTE] None yet. A dead submarine still transmits on the ghost bands."
+		"yith_scroll":
+			if yith_clue():
+				return "[FIELD NOTE] Recovered expedition notes match Strip 1's opening wave to notch %d." % (int(yith_target[0]) + 1)
+			return "[FIELD NOTE] None yet. Expedition logs or the Arkham ship band help anchor Strip 1."
+		"geology_assay":
+			if assay_clue():
+				if assay_target == 2:
+					return "[FIELD NOTE] Field strata notes flag a light non-metallic deposit here (SG under 6); confirm with acid."
+				return "[FIELD NOTE] Field strata notes flag a heavy metal deposit here (SG over 15); use the acid streak to tell them apart."
+			return "[FIELD NOTE] None yet. Expedition logs or Specimen anatomy notes record regional stratum densities."
 	return ""
 
 
