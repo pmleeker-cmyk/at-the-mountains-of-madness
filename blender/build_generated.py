@@ -141,6 +141,11 @@ GENERATED = {
     "kit_fg_cover_library.glb": ("build_expedition_kits", "build_fg_cover_library"),
     "kit_catwalk_corbel.glb": ("build_expedition_kits", "build_catwalk_corbel"),
     "kit_catwalk_pillar.glb": ("build_expedition_kits", "build_catwalk_pillar"),
+    "kit_camp_stove.glb": ("build_expedition_kits", "build_camp_stove"),
+    "kit_mural_frame.glb": ("build_expedition_kits", "build_mural_frame"),
+    "kit_bulkhead_lever.glb": ("build_expedition_kits", "build_bulkhead_lever"),
+    "kit_sea_beacon.glb": ("build_expedition_kits", "build_sea_beacon"),
+    "kit_stair_steps.glb": ("build_expedition_kits", "build_stair_steps"),
 }
 
 
