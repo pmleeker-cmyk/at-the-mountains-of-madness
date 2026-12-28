@@ -938,6 +938,50 @@ func add_journal_note(note_id: String, kind: String, title: String, tag: String,
 	})
 
 
+const CosmicHorrorPackScript := preload("res://scripts/data/cosmic_horror_pack.gd")
+
+
+func record_bestiary_encounter(threat_id: String) -> bool:
+	if threat_id == "":
+		return false
+	var entry: Dictionary = CosmicHorrorPackScript.get_bestiary_entry(threat_id)
+	if entry.is_empty():
+		return false
+	var nid := "bestiary_" + threat_id
+	for n in journal_notes:
+		if n["id"] == nid:
+			return false
+	add_journal_note(
+		nid,
+		"note",
+		"FIELD BESTIARY · %s" % String(entry["name"]),
+		"1931 Counterplay",
+		"%s\n\nCOUNTERPLAY: %s" % [String(entry["observation"]), String(entry["counterplay"])]
+	)
+	return true
+
+
+func record_journal_margin_corruption() -> bool:
+	if chapter == 0 or (sanity >= 35.0 and insight < 75.0):
+		return false
+	var region: String = CosmicHorrorPackScript.region_for_chapter(chapter)
+	var note: Dictionary = CosmicHorrorPackScript.get_margin_corruption(chapter)
+	if note.is_empty():
+		return false
+	var nid := "margin_corrupt_" + region.to_lower()
+	for n in journal_notes:
+		if n["id"] == nid:
+			return false
+	add_journal_note(
+		nid,
+		"note",
+		String(note["title"]),
+		String(note["subtitle"]),
+		String(note["body"])
+	)
+	return true
+
+
 func get_current_zone() -> Dictionary:
 	for z in zones:
 		if player_x >= z["x0"] and player_x < z["x1"]:
