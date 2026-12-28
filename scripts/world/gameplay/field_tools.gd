@@ -224,6 +224,12 @@ func trigger_camera_flash() -> Dictionary:
 		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.2, 2.5, GameState.world_len - 2.5)
 		AudioEngine.play_tekeli_li("swarm", 0.9, dx_shog)
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "FLASH-BLINDED!", Color(0.94, 0.97, 1.0))
+		if GameState.chapter in [1, 2, 3, 4]:
+			GameState.record_bestiary_encounter("shoggoth")
+		elif GameState.chapter == 5:
+			GameState.record_bestiary_encounter("deep_one")
+		elif GameState.chapter == 7:
+			GameState.record_bestiary_encounter("voormis")
 		# Chapter V (Innsmouth) Counter-Play: photophobic Deep Ones recoil violently from magnesium flash
 		if GameState.chapter == 5:
 			GameState.shoggoth_stun += 4.0
@@ -245,6 +251,7 @@ func trigger_camera_flash() -> Dictionary:
 		var dx_et := float(et["x"]) - GameState.player_x
 		if absf(dx_et) <= 9.2 and (dx_et * float(GameState.player_dir) >= -1.8):
 			repelled_elder = true
+			GameState.record_bestiary_encounter("elder_thing")
 			et["retreat"] = maxf(float(et["retreat"]), 4.4)
 			et["drone_windup"] = 0.0
 			et["alert"] = 0.0
@@ -262,13 +269,24 @@ func trigger_camera_flash() -> Dictionary:
 		var p_caption := String(subj["caption"])
 		var p_gain := float(subj["insight"])
 		new_plate = GameState.record_photo_plate(plate_id, p_title, p_motif, p_caption)
+		var best_id: String = GameState.CosmicHorrorPackScript.bestiary_id_for_plate(plate_id)
+		if best_id != "":
+			GameState.record_bestiary_encounter(best_id)
 		if new_plate:
 			var plate_mul := 1.0 + float(GameState.get_gear_tier("silver_plate_stock") - 1) * 0.15
 			var eff_gain := p_gain * GameState.ScholarRPGScript.occultism_insight_mul(GameState.get_skill_rank("occultism")) * plate_mul
 			GameState.insight = minf(100.0, GameState.insight + eff_gain)
+			# Pickman's Lens fulcrum: photographing a new cosmic horror subject trades a small non-lethal Sanity shiver for permanent Insight
+			var san_tag := ""
+			if plate_id in ["plate_shoggoth", "plate_clash", "plate_elder", "plate_violet_rim", "plate_sentinel_hill", "plate_commoriom_arch", "plate_black_stone"] and GameState.armitage_ward_timer <= 0.0:
+				var lens_shock := 4.0 * GameState.ScholarRPGScript.composure_sanity_mul(GameState.get_skill_rank("composure"))
+				if GameState.sanity > 12.0:
+					GameState.sanity = maxf(12.0, GameState.sanity - lens_shock)
+					GameState.mirage_flash = maxf(GameState.mirage_flash, 0.42)
+					san_tag = " · -%d SAN" % maxi(1, roundi(lens_shock))
 			GameState.award_research_xp(GameState.ScholarRPGScript.XP_NEW_PLATE, "Plate Exposed")
-			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.45, "PLATE EXPOSED! +%d INS · +%d XP" % [roundi(eff_gain), GameState.ScholarRPGScript.XP_NEW_PLATE], Color(0.94, 0.97, 1.0))
-			GameState.toast_requested.emit("EXPOSED PLATE: %s (+%d Insight, +%d XP — view in Journal [TAB])" % [p_title, roundi(eff_gain), GameState.ScholarRPGScript.XP_NEW_PLATE], 3.4)
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.45, "PLATE EXPOSED! +%d INS%s · +%d XP" % [roundi(eff_gain), san_tag, GameState.ScholarRPGScript.XP_NEW_PLATE], Color(0.94, 0.97, 1.0))
+			GameState.toast_requested.emit("EXPOSED PLATE: %s (+%d Insight%s, +%d XP — view in Journal [TAB])" % [p_title, roundi(eff_gain), san_tag, GameState.ScholarRPGScript.XP_NEW_PLATE], 3.4)
 		else:
 			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.35, "PLATE ON FILE", Color(0.75, 0.84, 0.90))
 
