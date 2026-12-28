@@ -1715,6 +1715,7 @@ func _on_equip_museum_curio(curio_key: String) -> void:
 
 func _on_equip_secondary_curio(curio_key: String) -> void:
 	GameState.secondary_curio = curio_key
+	GameState.save_settings()
 	GameState.apply_equipped_curio()
 	modals.dialog.close_log()
 	var short_name := String(MiskatonicCurios.CATALOG.get(curio_key, {}).get("short", curio_key)).to_upper()

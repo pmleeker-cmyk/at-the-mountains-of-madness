@@ -1,4 +1,4 @@
-# Notes from the Northwing *(v6.0.0 — Forward+ Graphic Novel Edition)*
+# Notes from the Northwing *(v6.11.0 — Forward+ Graphic Novel Edition)*
 
 A **100% native desktop 2.5D/3D Dark Academia & Lovecraftian Cosmic Horror Investigative Action-RPG** built in **Godot 4.8 (Vulkan Forward+ with `gl_compatibility` fallback)** using 95+ custom 3D **Blender** hero rigs, modular PBR architecture kits, faculty NPCs, relics, tomes, and environments, true 3D depth+normal Mignola ink-outline & pen-and-ink cross-hatching rendering, volumetric fog/SSAO/SSIL, woodcut triptych story cards, a 1931 Folding Bellows Flash Camera, 2.5D depth-lane stealth, multi-tier vertical platforming & Ice-Pick ledge mantling, zero external audio assets (100% procedural WAV synthesis), full rebindable keyboard + mouse + twin-stick gamepad controls with haptics, and standalone Linux (`.AppImage` + `.tar.gz`), macOS (`.dmg` + `.zip`), and Windows (`.zip`) executables *(zero browser, zero Electron)*.
 
@@ -6,7 +6,7 @@ Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study,
 
 ---
 
-## Key v6.0.0 Forward+ Graphic Novel & Scholarly Action-RPG Features
+## Key v6.11.0 Forward+ Graphic Novel & Scholarly Action-RPG Features
 
 - **Forward+ Graphic Novel Visual Pipeline:** True 3D depth+normal-buffer Mignola outlines (`720p`–`4K` resolution-independent ink weight), SSAO, SSIL, Volumetric Fog, stepped chiaroscuro lighting, wobbly pen-and-ink shadow cross-hatching, three-point Dyer visibility lighting, and 24+ newly sculpted Blender PBR modular architecture, foreground cover, and 1931 apparatus kits across all 8 chapters.
 - **5 Miskatonic Scholar Skills, 3 Specializations & Gear Upgrades:** Level *Occultism*, *Fieldcraft*, *Stealth*, *Mechanics*, and *Composure* (Ranks 1–5) with Research XP, pick a 1931 Academic Specialization (*Field Geologist*, *Restricted-Stacks Archivist*, *Antiquarian Scout*), upgrade 4 expedition apparatus tiers, and pass live skill checks across dialogue and Chapters I–VIII.
@@ -21,7 +21,7 @@ Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study,
 | Action | Default Keyboard / Mouse | Default Gamepad |
 |---|---|---|
 | Move Left / Right | `A` / `D` or `←` / `→` | Left Stick / D-Pad |
-| 2.5D Depth Lane (Campus & Expedition Cover) | `W`/`S` (Campus) · `I`/`K` or `Shift + W`/`S` (Expedition) | Left Stick `↑` / `↓` |
+| 2.5D Depth Lane (Campus & Expedition Cover) | `W`/`S` (Campus) · `I`/`K` (rebindable) or `Shift + W`/`S` (Expedition) | Left Stick `↑` / `↓` |
 | Jump & Ice-Pick Ledge Mantle | `W` / `↑` (variable height) | `A` |
 | Crouch / Slide / Low Arch Culvert | `S` / `Shift` / `↓` | `LB` |
 | Platform Drop-Through | `S` + `Space` (or double-tap `S`) | `LB` + `B` |
@@ -56,8 +56,8 @@ Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study,
 ## Project Layout
 
 ```text
-project.godot                     # Godot 4.8 project (v4.0.0), autoloads, InputMap
-export_presets.cfg                # Native Linux, Windows (.exe), and macOS presets (4.0.0)
+project.godot                     # Godot 4.8 project (v6.11.0), autoloads, InputMap
+export_presets.cfg                # Native Linux, Windows (.exe), and macOS presets (6.11.0)
 build/
   install-desktop-entry.sh        # One-command Linux .desktop launcher installer
   package-appimage.sh             # Single-file Linux x86_64 AppImage builder

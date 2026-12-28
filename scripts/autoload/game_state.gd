@@ -15,7 +15,8 @@ signal insight_tier_changed(new_tier: int, old_tier: int)
 signal scholar_skill_upgraded(skill_key: String, new_rank: int)
 signal damage_taken(h_loss: float, s_loss: float, msg: String, source_x: float)
 
-const VERSION := "4.0.0"
+const VERSION := "6.11.0"
+const SAVE_FORMAT_VERSION := 2
 const ZONE_LEN := 16.0
 const ENDINGS_TOTAL := 15
 const PLATES_TOTAL := 15
@@ -150,6 +151,8 @@ const DAMAGE_COUNTERS := {
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "move_left", "label": "Move Left"},
 	{"action": "move_right", "label": "Move Right"},
+	{"action": "depth_up", "label": "Step Deeper (2.5D)"},
+	{"action": "depth_down", "label": "Step Closer (2.5D)"},
 	{"action": "jump", "label": "Jump / Mantle"},
 	{"action": "dash", "label": "Dash / Drop"},
 	{"action": "sneak", "label": "Crouch / Slide"},
@@ -306,9 +309,11 @@ const RUN_SAVE_FIELDS := {
 	"companion_directive_used_chapters": {},
 	"armitage_ward_timer": {"min": 0.0},
 	"scholar_background": {},
+	"_applied_background_id": {},
 	"hypotheses_solved": {},
 	"return_expedition_ngplus": {},
 	"ngplus_term_count": {"min": 0},
+	"run_elapsed_sec": {"min": 0.0},
 }
 
 const WORLD_SAVE_FLAGS: Array[Dictionary] = [
@@ -333,7 +338,8 @@ const SAVE_EXEMPT_FIELDS := {
 		"lamp_steadied_timer", "delayed_echoes", "phantom_blip_x", "phantom_blip_timer",
 		"phantom_radio_freq", "phantom_radio_text", "hyperborea_mirage_zones",
 		"stregoicavar_shadow_x", "stregoicavar_eclipse_timer", "shifted_mural_id",
-		"shifted_mural_redecoded", "_applied_background_id", "_curio_synergies_granted",
+		"shifted_mural_redecoded", "_curio_synergies_granted", "_loading_run",
+		"_archive_corrupt", "_save_corrupt",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -625,13 +631,35 @@ var journal_open: bool = false
 var mural_rubbing_open: bool = false
 var star_lock_open: bool = false
 var mythos_puzzle_open: bool = false
+var run_elapsed_sec: float = 0.0
+var _archive_corrupt: bool = false
+var _save_corrupt: bool = false
 
 
 func _ready() -> void:
 	_snapshot_default_inputs()
+	_migrate_legacy_user_data()
 	load_settings()
+	load_scholar_profile()
 	seed_code = random_seed_code()
 	build_expedition(seed_code, difficulty)
+
+
+func _migrate_legacy_user_data() -> void:
+	# Copy saves/archive/settings from the legacy "At the Mountains of Madness"
+	# userdata directory on first launch of "Notes from the Northwing" without overwriting newer files.
+	if save_run_path != "user://save_run.json":
+		return
+	var cur_dir := OS.get_user_data_dir()
+	var legacy_dir := cur_dir.get_base_dir().path_join("At the Mountains of Madness")
+	if legacy_dir == cur_dir or not DirAccess.dir_exists_absolute(legacy_dir):
+		return
+	DirAccess.make_dir_recursive_absolute(cur_dir)
+	for fname in ["save_run.json", "archive.json", "settings.cfg"]:
+		var src := legacy_dir.path_join(fname)
+		var dst := cur_dir.path_join(fname)
+		if FileAccess.file_exists(src) and not FileAccess.file_exists(dst):
+			DirAccess.copy_absolute(src, dst)
 
 
 func set_storage_dir(dir: String) -> void:
@@ -643,6 +671,8 @@ func set_storage_dir(dir: String) -> void:
 	settings_path = base + "/settings.cfg"
 	archive_path = base + "/archive.json"
 	save_run_path = base + "/save_run.json"
+	_archive_corrupt = false
+	_save_corrupt = false
 	volume = 0.8
 	muted = false
 	difficulty = "standard"
@@ -652,6 +682,20 @@ func set_storage_dir(dir: String) -> void:
 	fx_cross_hatch = true
 	fx_full_advice = false
 	fx_steady_instruments = false
+	scholar_skills = ScholarRPGScript.default_skills()
+	research_xp = 0
+	research_xp_total = 0
+	skill_checks_passed = 0
+	commissions_completed.clear()
+	gear_tiers = ScholarRPGScript.default_gear_tiers()
+	dept_reputation = ScholarRPGScript.default_dept_reputation()
+	tomes_studied.clear()
+	equipped_companion = "none"
+	scholar_background = "field_geologist"
+	_applied_background_id = ""
+	hypotheses_solved.clear()
+	return_expedition_ngplus = false
+	ngplus_term_count = 0
 	for act in _default_input_events.keys():
 		if InputMap.has_action(act):
 			InputMap.action_erase_events(act)
@@ -3604,6 +3648,22 @@ func set_scholar_background(bg_id: String, apply_bonuses: bool = true) -> bool:
 	return true
 
 
+func ensure_default_background_applied() -> void:
+	# Apply the default specialization's advertised bonus once for a fresh scholar
+	# without double-granting across loads or overwriting custom choices.
+	if _applied_background_id != "" or not ScholarRPGScript.BACKGROUNDS.has(scholar_background):
+		return
+	var bg: Dictionary = ScholarRPGScript.BACKGROUNDS[scholar_background]
+	var bonuses: Dictionary = bg.get("bonuses", {})
+	for sk in bonuses.keys():
+		scholar_skills[sk] = ScholarRPGScript.clamp_rank(int(scholar_skills.get(sk, 1)) + int(bonuses[sk]))
+	var dkey := String(bg.get("dept", ""))
+	var drep := int(bg.get("dept_rep", 0))
+	if dkey != "" and drep > 0:
+		dept_reputation[dkey] = get_dept_reputation(dkey) + drep
+	_applied_background_id = scholar_background
+
+
 func get_academic_dossier() -> Dictionary:
 	var bg: Dictionary = ScholarRPGScript.BACKGROUNDS.get(scholar_background, ScholarRPGScript.BACKGROUNDS["field_geologist"])
 	var comp_name := "Solo Fieldwork"
@@ -3644,6 +3704,9 @@ func start_return_expedition_ngplus() -> Dictionary:
 	upper_caches_marked = true
 	add_journal_note("ngplus_foreshadow", "mural", "1932 RETURN EXPEDITION · ALTERED RELIEFS", "Second Expedition", "Phantom REC-4 bearings already mark upper caches across the plateau, and unfamiliar friezes of Hyperborean spires and a Hungarian black stone now crowd the Antarctic bas-reliefs.")
 	toast_requested.emit("1932 RETURN EXPEDITION (TERM %d) — SKILLS, GEAR & STANDING CARRIED OVER!" % ngplus_term_count, 4.2)
+	save_scholar_profile()
+	if started:
+		save_run("1932 Return Expedition (NG+)")
 	state_changed.emit()
 	return {
 		"term": ngplus_term_count,
@@ -4156,52 +4219,130 @@ func save_settings() -> void:
 	cfg.save(settings_path)
 
 
+func _parse_json_dict(txt: String) -> Variant:
+	if txt.strip_edges() == "":
+		return null
+	var jp := JSON.new()
+	if jp.parse(txt) == OK and typeof(jp.data) == TYPE_DICTIONARY:
+		return jp.data
+	return null
+
+
+func _write_json_atomic(path: String, payload: Dictionary) -> bool:
+	var raw := JSON.stringify(payload)
+	var tmp_path := path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if not f:
+		return false
+	f.store_string(raw)
+	f.flush()
+	f.close()
+	var abs_path := ProjectSettings.globalize_path(path)
+	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
+	var abs_bak := ProjectSettings.globalize_path(path + ".bak")
+	# Only rotate the current file into .bak if it parses cleanly, so a damaged
+	# primary file never overwrites a healthy backup.
+	if FileAccess.file_exists(path):
+		var old_txt := FileAccess.get_file_as_string(path)
+		if _parse_json_dict(old_txt) != null:
+			DirAccess.copy_absolute(abs_path, abs_bak)
+	var err := DirAccess.rename_absolute(abs_tmp, abs_path)
+	if err != OK:
+		var fallback := FileAccess.open(path, FileAccess.WRITE)
+		if not fallback:
+			return false
+		fallback.store_string(raw)
+		fallback.flush()
+		fallback.close()
+		if FileAccess.file_exists(tmp_path):
+			DirAccess.remove_absolute(abs_tmp)
+	return true
+
+
+func _read_json_with_backup(path: String) -> Dictionary:
+	var has_primary := FileAccess.file_exists(path)
+	if has_primary:
+		var txt := FileAccess.get_file_as_string(path)
+		var parsed = _parse_json_dict(txt)
+		if parsed != null:
+			return {"ok": true, "data": parsed, "corrupt": false, "from_backup": false}
+	var bak_path := path + ".bak"
+	if FileAccess.file_exists(bak_path):
+		var btxt := FileAccess.get_file_as_string(bak_path)
+		var bparsed = _parse_json_dict(btxt)
+		if bparsed != null:
+			return {"ok": true, "data": bparsed, "corrupt": false, "from_backup": true}
+	return {"ok": false, "data": {}, "corrupt": has_primary, "from_backup": false}
+
+
 func has_saved_run() -> bool:
-	return FileAccess.file_exists(save_run_path)
+	return not get_saved_run_summary().is_empty()
+
+
+func is_save_damaged() -> bool:
+	return _save_corrupt
 
 
 func clear_saved_run() -> void:
-	if FileAccess.file_exists(save_run_path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_run_path))
+	_save_corrupt = false
+	for p in [save_run_path, save_run_path + ".bak", save_run_path + ".tmp"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
 func get_saved_run_summary() -> Dictionary:
-	if not FileAccess.file_exists(save_run_path):
+	var res := _read_json_with_backup(save_run_path)
+	_save_corrupt = bool(res["corrupt"])
+	if not bool(res["ok"]):
 		return {}
-	var txt := FileAccess.get_file_as_string(save_run_path)
-	var parsed = JSON.parse_string(txt)
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var d: Dictionary = res["data"]
+	var raw_sc = d.get("seed_code", "")
+	var raw_ch = d.get("chapter", 1)
+	if typeof(raw_sc) != TYPE_STRING or String(raw_sc) == "" or not (typeof(raw_ch) == TYPE_INT or typeof(raw_ch) == TYPE_FLOAT):
+		_save_corrupt = true
 		return {}
-	var d: Dictionary = parsed
 	var lit_b := 0
-	for bl in d.get("beacons_lit", []):
-		if bool(bl):
-			lit_b += 1
+	var raw_beacons = d.get("beacons_lit", [])
+	if typeof(raw_beacons) == TYPE_ARRAY:
+		for bl in (raw_beacons as Array):
+			if bool(bl):
+				lit_b += 1
 	var att_p := 0
-	for pl in d.get("pylons_attuned", []):
-		if bool(pl):
-			att_p += 1
+	var raw_pylons = d.get("pylons_attuned", [])
+	if typeof(raw_pylons) == TYPE_ARRAY:
+		for pl in (raw_pylons as Array):
+			if bool(pl):
+				att_p += 1
+	var raw_murals = d.get("murals_decoded", {})
+	var mural_n := (raw_murals as Dictionary).size() if typeof(raw_murals) == TYPE_DICTIONARY else 0
+	var raw_diff = d.get("difficulty", "standard")
+	var raw_cp = d.get("checkpoint", "Camp Log")
 	return {
-		"seed_code": String(d.get("seed_code", "")),
-		"difficulty": String(d.get("difficulty", "standard")),
-		"chapter": int(d.get("chapter", 1)),
-		"checkpoint": String(d.get("checkpoint", "Camp Log")),
-		"murals": (d.get("murals_decoded", {}) as Dictionary).size(),
+		"seed_code": String(raw_sc),
+		"difficulty": String(raw_diff) if typeof(raw_diff) == TYPE_STRING else "standard",
+		"chapter": int(raw_ch),
+		"checkpoint": String(raw_cp) if typeof(raw_cp) == TYPE_STRING else "Camp Log",
+		"murals": mural_n,
 		"beacons": lit_b,
 		"pylons": att_p,
 	}
 
 
+var _loading_run: bool = false
+
+
 func save_run(checkpoint_label: String = "Expedition Log") -> bool:
-	if ended or not started:
+	if ended or not started or _loading_run:
 		return false
 	var iw_xs: Array = []
 	for iw in ice_walls:
 		iw_xs.append(float(iw.get("x", 0.0)))
+	var elapsed_ms := int(roundf(run_elapsed_sec * 1000.0)) if run_elapsed_sec > 0.0 else maxi(0, Time.get_ticks_msec() - run_start_msec)
 	var snap := {
 		"version": VERSION,
+		"save_format": SAVE_FORMAT_VERSION,
 		"checkpoint": checkpoint_label,
-		"elapsed_msec": maxi(0, Time.get_ticks_msec() - run_start_msec),
+		"elapsed_msec": elapsed_ms,
 		"ice_wall_count": ice_walls.size(),
 		"ice_wall_xs": iw_xs,
 	}
@@ -4222,12 +4363,10 @@ func save_run(checkpoint_label: String = "Expedition Log") -> bool:
 			flags.append(bool(obj[flag["key"]]))
 		snap[String(flag["save_as"])] = flags
 
-	var f := FileAccess.open(save_run_path, FileAccess.WRITE)
-	if not f:
-		return false
-	f.store_string(JSON.stringify(snap))
-	f.close()
-	return true
+	var ok := _write_json_atomic(save_run_path, snap)
+	if ok:
+		_save_corrupt = false
+	return ok
 
 
 func _load_run_field(field: String, value, spec: Dictionary) -> void:
@@ -4278,23 +4417,26 @@ func _load_run_field(field: String, value, spec: Dictionary) -> void:
 
 
 func load_saved_run() -> bool:
-	if not FileAccess.file_exists(save_run_path):
+	var res := _read_json_with_backup(save_run_path)
+	_save_corrupt = bool(res["corrupt"])
+	if not bool(res["ok"]):
 		return false
-	var txt := FileAccess.get_file_as_string(save_run_path)
-	var parsed = JSON.parse_string(txt)
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var d: Dictionary = res["data"]
+	var raw_sc = d.get("seed_code", "")
+	var raw_diff = d.get("difficulty", "standard")
+	var raw_ch = d.get("chapter", 1)
+	if typeof(raw_sc) != TYPE_STRING or String(raw_sc) == "" or not (typeof(raw_ch) == TYPE_INT or typeof(raw_ch) == TYPE_FLOAT):
+		_save_corrupt = true
 		return false
-	var d: Dictionary = parsed
-	var sc := String(d.get("seed_code", ""))
-	var diff_k := String(d.get("difficulty", "standard"))
-	if sc == "":
-		return false
+	var sc := String(raw_sc)
+	var diff_k := String(raw_diff) if typeof(raw_diff) == TYPE_STRING and DIFFICULTIES.has(String(raw_diff)) else "standard"
 
 	# 1. Rebuild the world this run was played in: mutators, seed, difficulty, chapter
 	_load_run_field("mutators", d.get("mutators", {}), {"fixed_keys": true})
 	is_daily_dispatch = bool(d.get("is_daily_dispatch", false))
+	_loading_run = true
 	build_expedition(sc, diff_k)
-	var saved_chap := int(d.get("chapter", 1))
+	var saved_chap := int(raw_ch)
 	if saved_chap == 0:
 		enter_miskatonic_campus()
 	elif saved_chap == 2:
@@ -4311,6 +4453,7 @@ func load_saved_run() -> bool:
 		enter_hyperborea_expedition()
 	elif saved_chap == 8:
 		enter_stregoicavar_expedition()
+	_loading_run = false
 	chapter_transition_timer = 0.0
 
 	# 2. Lay the saved values over the fresh world
@@ -4369,7 +4512,10 @@ func load_saved_run() -> bool:
 	shoggoth_lunging = 0.0
 	shoggoth_lash_windup = 0.0
 	shoggoth_lash_active = 0.0
-	run_start_msec = Time.get_ticks_msec() - int(d.get("elapsed_msec", 0))
+	var saved_ms := int(d.get("elapsed_msec", 0))
+	if not d.has("run_elapsed_sec"):
+		run_elapsed_sec = maxf(0.0, float(saved_ms) / 1000.0)
+	run_start_msec = Time.get_ticks_msec() - saved_ms
 	started = true
 	ended = false
 	dialogue_open = false
@@ -4383,48 +4529,103 @@ func load_saved_run() -> bool:
 
 
 func load_archive() -> Dictionary:
-	var fallback := {"endings": [], "cleared": 0, "kills": 0, "best_sec": -1, "plates": [], "curios": ["none"], "medals": {}}
-	if not FileAccess.file_exists(archive_path):
+	var fallback := {
+		"endings": [], "cleared": 0, "kills": 0, "best_sec": -1,
+		"plates": [], "curios": ["none"], "medals": {}, "scholar_profile": {},
+	}
+	var res := _read_json_with_backup(archive_path)
+	_archive_corrupt = bool(res["corrupt"])
+	if not bool(res["ok"]):
 		return fallback
-	var txt := FileAccess.get_file_as_string(archive_path)
-	var parsed = JSON.parse_string(txt)
-	if typeof(parsed) == TYPE_DICTIONARY:
-		var raw_curios = parsed.get("curios", ["none"])
-		var cur_list: Array = raw_curios if typeof(raw_curios) == TYPE_ARRAY else ["none"]
-		if not cur_list.has("none"):
-			cur_list.push_front("none")
-		var raw_endings = parsed.get("endings", [])
-		var end_list: Array = raw_endings if typeof(raw_endings) == TYPE_ARRAY else []
-		var raw_plates = parsed.get("plates", [])
-		var plate_list: Array = raw_plates if typeof(raw_plates) == TYPE_ARRAY else []
-		var raw_medals = parsed.get("medals", {})
-		var med_dict: Dictionary = raw_medals if typeof(raw_medals) == TYPE_DICTIONARY else {}
-		return {
-			"endings": end_list,
-			"cleared": int(parsed.get("cleared", 0)),
-			"kills": int(parsed.get("kills", 0)),
-			"best_sec": int(parsed.get("best_sec", -1)),
-			"plates": plate_list,
-			"curios": cur_list,
-			"medals": med_dict,
-		}
-	return fallback
+	var parsed: Dictionary = res["data"]
+	var raw_curios = parsed.get("curios", ["none"])
+	var cur_list: Array = raw_curios if typeof(raw_curios) == TYPE_ARRAY else ["none"]
+	if not cur_list.has("none"):
+		cur_list.push_front("none")
+	var raw_endings = parsed.get("endings", [])
+	var end_list: Array = raw_endings if typeof(raw_endings) == TYPE_ARRAY else []
+	var raw_plates = parsed.get("plates", [])
+	var plate_list: Array = raw_plates if typeof(raw_plates) == TYPE_ARRAY else []
+	var raw_medals = parsed.get("medals", {})
+	var med_dict: Dictionary = raw_medals if typeof(raw_medals) == TYPE_DICTIONARY else {}
+	var raw_prof = parsed.get("scholar_profile", {})
+	var prof_dict: Dictionary = raw_prof if typeof(raw_prof) == TYPE_DICTIONARY else {}
+	return {
+		"endings": end_list,
+		"cleared": int(parsed.get("cleared", 0)),
+		"kills": int(parsed.get("kills", 0)),
+		"best_sec": int(parsed.get("best_sec", -1)),
+		"plates": plate_list,
+		"curios": cur_list,
+		"medals": med_dict,
+		"scholar_profile": prof_dict,
+	}
+
+
+func _write_archive(arch: Dictionary) -> bool:
+	# Never overwrite a damaged archive file with an empty fallback.
+	if _archive_corrupt:
+		return false
+	return _write_json_atomic(archive_path, arch)
+
+
+func _build_scholar_profile_dict() -> Dictionary:
+	return {
+		"research_xp": research_xp,
+		"research_xp_total": research_xp_total,
+		"skill_checks_passed": skill_checks_passed,
+		"scholar_skills": scholar_skills.duplicate(true),
+		"gear_tiers": gear_tiers.duplicate(true),
+		"dept_reputation": dept_reputation.duplicate(true),
+		"tomes_studied": tomes_studied.duplicate(true),
+		"commissions_completed": commissions_completed.duplicate(true),
+		"scholar_background": scholar_background,
+		"_applied_background_id": _applied_background_id,
+		"equipped_companion": equipped_companion,
+		"hypotheses_solved": hypotheses_solved.duplicate(true),
+		"return_expedition_ngplus": return_expedition_ngplus,
+		"ngplus_term_count": ngplus_term_count,
+	}
+
+
+func save_scholar_profile() -> bool:
+	var arch := load_archive()
+	if _archive_corrupt:
+		return false
+	arch["scholar_profile"] = _build_scholar_profile_dict()
+	return _write_archive(arch)
+
+
+func load_scholar_profile() -> bool:
+	var arch := load_archive()
+	var prof: Dictionary = arch.get("scholar_profile", {})
+	if prof.is_empty():
+		return false
+	for field in [
+		"research_xp", "research_xp_total", "skill_checks_passed",
+		"scholar_skills", "gear_tiers", "dept_reputation",
+		"tomes_studied", "commissions_completed",
+		"scholar_background", "_applied_background_id",
+		"equipped_companion", "hypotheses_solved",
+		"return_expedition_ngplus", "ngplus_term_count",
+	]:
+		if prof.has(field) and RUN_SAVE_FIELDS.has(field):
+			_load_run_field(field, prof[field], RUN_SAVE_FIELDS[field])
+	return true
 
 
 func unlock_curio(curio_key: String) -> bool:
 	if not MiskatonicCurios.CATALOG.has(curio_key):
 		return false
 	var arch := load_archive()
+	if _archive_corrupt:
+		return false
 	var curios: Array = arch["curios"]
 	if curios.has(curio_key):
 		return false
 	curios.append(curio_key)
 	arch["curios"] = curios
-	var f := FileAccess.open(archive_path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(arch))
-		f.close()
-	return true
+	return _write_archive(arch)
 
 
 func _apply_single_curio(ck: String) -> void:
@@ -4486,7 +4687,7 @@ func record_photo_plate(plate_id: String, title: String, motif: String, caption:
 		if typeof(p) == TYPE_DICTIONARY and String(p.get("id", "")) == plate_id:
 			exists_in_arch = true
 			break
-	if not exists_in_arch:
+	if not exists_in_arch and not _archive_corrupt:
 		plates.append({
 			"id": plate_id,
 			"title": title,
@@ -4500,10 +4701,7 @@ func record_photo_plate(plate_id: String, title: String, motif: String, caption:
 			if not curios.has("pickman_camera"):
 				curios.append("pickman_camera")
 				arch["curios"] = curios
-		var f := FileAccess.open(archive_path, FileAccess.WRITE)
-		if f:
-			f.store_string(JSON.stringify(arch))
-			f.close()
+		_write_archive(arch)
 	add_journal_note(
 		"plate_" + plate_id,
 		"photo",
@@ -4517,6 +4715,8 @@ func record_photo_plate(plate_id: String, title: String, motif: String, caption:
 
 func record_ending(kind: String) -> void:
 	var arch := load_archive()
+	if _archive_corrupt:
+		return
 	var endings: Array = arch["endings"]
 	if not endings.has(kind):
 		endings.append(kind)
@@ -4524,7 +4724,7 @@ func record_ending(kind: String) -> void:
 	arch["kills"] = int(arch["kills"]) + kills
 	if kind in ["escape", "sea_true", "insight", "miskatonic_guardian", "innsmouth_escape", "innsmouth_bargain", "dunwich_banished", "dunwich_legacy", "hyperborea_threshold", "hyperborea_sleeper", "black_stone_shattered", "black_stone_vision"]:
 		arch["cleared"] = int(arch["cleared"]) + 1
-		var elapsed := maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
+		var elapsed := maxi(1, roundi(run_elapsed_sec)) if run_elapsed_sec > 0.0 else maxi(1, int((Time.get_ticks_msec() - run_start_msec) / 1000))
 		if int(arch["best_sec"]) < 0 or elapsed < int(arch["best_sec"]):
 			arch["best_sec"] = elapsed
 		var medals: Dictionary = arch.get("medals", {}) if arch.get("medals") is Dictionary else {}
@@ -4555,10 +4755,8 @@ func record_ending(kind: String) -> void:
 	if kind in ["black_stone_shattered", "black_stone_vision"] and not curios.has("black_stone_shard"):
 		curios.append("black_stone_shard")
 	arch["curios"] = curios
-	var f := FileAccess.open(archive_path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(arch))
-		f.close()
+	arch["scholar_profile"] = _build_scholar_profile_dict()
+	_write_archive(arch)
 
 
 func get_unclassified_save_fields() -> Array[String]:

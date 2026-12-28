@@ -40,6 +40,7 @@ func _ready() -> void:
 func refresh_hints() -> void:
 	title.refresh_hints()
 	journal.refresh_hints()
+	chapter_card.refresh_hints()
 	radio.refresh_hints()
 	dialog.refresh_hints()
 	rubbing.refresh_hints()

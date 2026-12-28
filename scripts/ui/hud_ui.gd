@@ -973,7 +973,7 @@ func refresh() -> void:
 	elif GameState.chapter == 6 and game != null and game.dunwich.shock_telegraph > 0.0 and not game.dunwich.banished:
 		_banner_label.text = "UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]!"
 		banner_col = COL_VIOLET
-	elif GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and GameState.player_x < GameState.ruins_start_x:
+	elif GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and not bool(GameState.get_current_zone().get("indoor", false)):
 		_banner_label.text = "SPRING TIDE SURGE · CLIMB TO HIGHER LEDGE!"
 		banner_col = COL_CYAN
 	elif GameState.chapter == 8 and GameState.stregoicavar_eclipse_timer > 0.0:
@@ -1420,7 +1420,7 @@ func nearest_danger() -> Dictionary:
 		elif sd < 5.5 and GameState.player_y < 1.85 and sd < best_d:
 			best_d = sd
 			best = {"x": sx, "y": 2.45, "text": "! %s · PICK [X] / FLASH [V] / FLARE [F]" % cname}
-		if GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and px < GameState.ruins_start_x and 2.0 < best_d:
+		if GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and not bool(GameState.get_current_zone().get("indoor", false)) and 2.0 < best_d:
 			best_d = 2.0
 			best = {"x": px, "y": GameState.player_y + 2.35, "text": "! SPRING TIDE SURGE · CLIMB TO LEDGE"}
 	elif GameState.chapter == 6 and game != null and not game.dunwich.banished:

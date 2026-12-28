@@ -187,6 +187,14 @@ func _gap(height: float) -> Control:
 	return gap
 
 
+func refresh_hints() -> void:
+	if _chap_skip_hint:
+		_chap_skip_hint.text = ui.focus.hint(
+			"Press %s / Click to continue" % GameState.key_label("dash"),
+			"Press A or B to continue"
+		)
+
+
 func show_chapter_card() -> void:
 	if not _chapter_card:
 		return
@@ -197,6 +205,7 @@ func show_chapter_card() -> void:
 	_chap_eyebrow.text = card["eyebrow"]
 	_chap_title.text = card["title"]
 	_chap_sub.text = card["sub"]
+	refresh_hints()
 	if _chap_triptych:
 		_chap_triptych.set_story(card["story"])
 	var was_hidden := not _chapter_card.visible
