@@ -24,19 +24,25 @@ func _init(main_game: MainGame) -> void:
 	game = main_game
 
 
+func _in_swing_arc(target_x: float, reach: float = 2.85, back_pad: float = 0.65) -> bool:
+	var dx := (target_x - GameState.player_x) * float(GameState.player_dir)
+	return dx >= -back_pad and dx <= reach
+
+
 func _swing_pick() -> void:
 	if GameState.swing_cd > 0.0:
 		return
-	GameState.swing_timer = 0.2
+	GameState.swing_timer = 0.22
 	GameState.swing_cd = 0.34
 	GameState.player_vx = clampf(GameState.player_vx + float(GameState.player_dir) * 2.6, -9.5, 9.5)
 	AudioEngine.play_sfx("swing")
-	var hit_x := GameState.player_x + float(GameState.player_dir) * 1.65
+	actors.spawn_pick_slash(GameState.player_x, GameState.player_y, GameState.player_dir, GameState.has_pickaxe, GameState.pick_tempered)
+	var hit_x := GameState.player_x + float(GameState.player_dir) * 1.45
 	var hit := false
 
 	for i in range(GameState.ice_walls.size() - 1, -1, -1):
 		var w: Dictionary = GameState.ice_walls[i]
-		if absf(float(w["x"]) - hit_x) < 2.2:
+		if _in_swing_arc(float(w["x"]), 2.95, 0.70):
 			var wall_dmg := (2.2 if GameState.pick_tempered else 1.0) if GameState.has_pickaxe else 0.35
 			if GameState.has_black_stone_resonance():
 				wall_dmg *= 1.25
@@ -58,12 +64,14 @@ func _swing_pick() -> void:
 				actors.spawn_debris(wx, 1.8, Color(0.95, 0.62, 0.36) if thermal_soft else Color(0.62, 0.88, 0.98), 14)
 				world_builder.refresh_prop_visuals()
 				GameState.float_text_requested.emit(wx, 2.2, "FLARE + PICK: THERMAL SHATTER!" if thermal_soft else "ICE SHATTERED", Color(1.0, 0.78, 0.48) if thermal_soft else Color(0.79, 0.93, 0.97))
+			elif not GameState.has_pickaxe:
+				GameState.float_text_requested.emit(float(w["x"]), 2.0, "SHOVE · FIND ICE PICK", Color(0.84, 0.82, 0.72))
 			else:
 				GameState.float_text_requested.emit(float(w["x"]), 2.0, "CRACK ([C] BLAST)" if GameState.charges > 0 else "CRACK", Color(0.66, 0.86, 0.91))
 
 	# Flare + Ice Pick combo: burning flare softens fungal floor mold so one pick swing purges it
 	for fp in GameState.fungal_patches:
-		if not bool(fp.get("purged", false)) and absf(float(fp["x"]) - hit_x) < 2.2:
+		if not bool(fp.get("purged", false)) and _in_swing_arc(float(fp["x"]), 2.85, 0.75):
 			for fl in actors.flares:
 				if absf(float(fl["x"]) - float(fp["x"])) < 3.6:
 					fp["purged"] = true
@@ -76,21 +84,24 @@ func _swing_pick() -> void:
 
 	for i in range(actors.tendrils.size() - 1, -1, -1):
 		var t: Dictionary = actors.tendrils[i]
-		if absf(float(t["x"]) - hit_x) < 2.1:
+		if _in_swing_arc(float(t["x"]), 2.85, 0.80):
 			t["hp"] = float(t["hp"]) - (2.0 if GameState.has_pickaxe else 1.0)
 			hit = true
 			AudioEngine.play_sfx("hit")
+			var tx: float = float(t["x"])
 			if float(t["hp"]) <= 0.0:
-				var tx: float = float(t["x"])
 				(t["node"] as Node3D).queue_free()
 				actors.tendrils.remove_at(i)
 				actors.spawn_debris(tx, 1.0, Color(0.08, 0.05, 0.06), 7)
 				GameState.kills += 1
 				GameState.echo = maxf(0.0, GameState.echo - 6.0)
 				GameState.float_text_requested.emit(tx, 1.8, "SEVERED", Color(0.87, 0.89, 0.87))
+			else:
+				actors.spawn_debris(tx, 1.0, Color(0.32, 0.08, 0.10), 5)
+				GameState.float_text_requested.emit(tx, 1.8, "SLASHED!", Color(0.95, 0.72, 0.44))
 
 	# Sever vertical Shoggoth CATWALK_LASH pseudopod from an elevated catwalk!
-	if (GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0) and absf(GameState.shoggoth_lash_x - hit_x) < 2.45 and GameState.player_y >= 1.45:
+	if (GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0) and _in_swing_arc(GameState.shoggoth_lash_x, 3.10, 0.95) and GameState.player_y >= 1.45:
 		var lx := GameState.shoggoth_lash_x
 		var ly := GameState.shoggoth_lash_y
 		GameState.shoggoth_lash_windup = 0.0
@@ -106,7 +117,7 @@ func _swing_pick() -> void:
 
 	for i in range(actors.icicles.size() - 1, -1, -1):
 		var ic: Dictionary = actors.icicles[i]
-		if bool(ic["falling"]) and absf(float(ic["x"]) - hit_x) < 2.0 and float(ic["y"]) < 2.8:
+		if bool(ic["falling"]) and _in_swing_arc(float(ic["x"]), 2.75, 0.80) and float(ic["y"]) < 2.8:
 			AudioEngine.play_sfx("hit")
 			actors.spawn_debris(float(ic["x"]), float(ic["y"]), Color(0.72, 0.90, 0.98), 8)
 			GameState.float_text_requested.emit(float(ic["x"]), 2.0, "SHATTER", Color(0.87, 0.89, 0.87))
@@ -114,21 +125,44 @@ func _swing_pick() -> void:
 			actors.icicles.remove_at(i)
 			hit = true
 
-	if absf(GameState.shoggoth_x - hit_x) < 2.6 and GameState.player_y < 1.85 and GameState.shoggoth_stun <= 0.0:
+	var shog_present := GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_flash > 0.05)
+	if shog_present and _in_swing_arc(GameState.shoggoth_x, 3.25, 1.05) and GameState.player_y < 1.85:
 		var push := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
-		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.5, 2.5, GameState.world_len - 2.5)
-		GameState.shoggoth_flash = 2.0
-		GameState.shake = 0.5
-		AudioEngine.play_sfx("hit")
-		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "REPELLED", Color(0.95, 0.41, 0.33))
-		hit = true
+		if GameState.shoggoth_stun <= 0.0:
+			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.8, 2.5, GameState.world_len - 2.5)
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 1.25)
+			GameState.shoggoth_windup = 0.0
+			GameState.shoggoth_lunging = 0.0
+			GameState.shoggoth_state = "STUNNED"
+			GameState.shoggoth_flash = 2.4
+			GameState.shake = maxf(GameState.shake, 0.52)
+			AudioEngine.play_sfx("hit")
+			actors.spawn_debris(GameState.shoggoth_x, 1.35, Color(0.45, 0.08, 0.10), 8)
+			GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "REPELLED · STUNNED!", Color(0.95, 0.56, 0.38))
+			hit = true
+		else:
+			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 1.0, 2.5, GameState.world_len - 2.5)
+			AudioEngine.play_sfx("hit")
+			actors.spawn_debris(GameState.shoggoth_x, 1.25, Color(0.35, 0.08, 0.10), 4)
+			GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "STUNNED — MOVE PAST!", Color(0.95, 0.82, 0.44))
+			hit = true
 
-	if not actors.elder_node.is_empty() and absf(float(actors.elder_node["x"]) - hit_x) < 2.5 and absf(float(actors.elder_node.get("y", 0.0)) - GameState.player_y) < 1.45 and float(actors.elder_node["retreat"]) <= 0.0:
-		actors.elder_node["retreat"] = 3.2
-		actors.elder_node["dir"] = 1 if float(actors.elder_node["x"]) >= GameState.player_x else -1
-		AudioEngine.play_sfx("elder")
-		GameState.float_text_requested.emit(float(actors.elder_node["x"]), GameState.player_y + 2.4, "DRIVEN BACK", Color(0.61, 0.90, 0.93))
-		hit = true
+	if not actors.elder_node.is_empty() and _in_swing_arc(float(actors.elder_node["x"]), 3.15, 0.90) and absf(float(actors.elder_node.get("y", 0.0)) - GameState.player_y) < 1.55:
+		var ex := float(actors.elder_node["x"])
+		var ey := float(actors.elder_node.get("y", 0.0))
+		if float(actors.elder_node["retreat"]) <= 0.0:
+			actors.elder_node["retreat"] = 3.2
+			actors.elder_node["drone_windup"] = 0.0
+			actors.elder_node["alert"] = 0.0
+			actors.elder_node["dir"] = 1 if ex >= GameState.player_x else -1
+			AudioEngine.play_sfx("elder")
+			actors.spawn_debris(ex, ey + 1.4, Color(0.54, 0.90, 0.96), 7)
+			GameState.float_text_requested.emit(ex, GameState.player_y + 2.4, "DRIVEN BACK!", Color(0.61, 0.90, 0.93))
+			hit = true
+		else:
+			actors.spawn_debris(ex, ey + 1.4, Color(0.54, 0.90, 0.96), 4)
+			GameState.float_text_requested.emit(ex, GameState.player_y + 2.4, "RETREATING!", Color(0.61, 0.90, 0.93))
+			hit = true
 
 	if game.mythos.on_swing(hit_x):
 		hit = true
@@ -201,6 +235,8 @@ func trigger_camera_flash() -> Dictionary:
 		if absf(dx_et) <= 9.2 and (dx_et * float(GameState.player_dir) >= -1.8):
 			repelled_elder = true
 			et["retreat"] = maxf(float(et["retreat"]), 4.4)
+			et["drone_windup"] = 0.0
+			et["alert"] = 0.0
 			et["dir"] = 1 if dx_et >= 0.0 else -1
 			AudioEngine.play_sfx("elder")
 			GameState.float_text_requested.emit(float(et["x"]), float(et.get("y", 0.0)) + 2.4, "FLASH-REPELLED", Color(0.86, 0.96, 1.0))

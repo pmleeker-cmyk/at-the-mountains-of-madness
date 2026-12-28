@@ -13,6 +13,7 @@ signal echo_emitted(world_x: float, radius: float)
 signal blast_detonated(world_x: float)
 signal insight_tier_changed(new_tier: int, old_tier: int)
 signal scholar_skill_upgraded(skill_key: String, new_rank: int)
+signal damage_taken(h_loss: float, s_loss: float, msg: String, source_x: float)
 
 const VERSION := "4.0.0"
 const ZONE_LEN := 16.0
@@ -118,6 +119,25 @@ const HAZARD_TIPS := {
 	"JENKIN'S BITE!": "BROWN JENKIN DARTS ALONG THE FLOOR. Jump [W] over it, or keep the lamp [L] turned on it.",
 	"CELLAR MOLD!": "PHOSPHORESCENT CELLAR MOLD DRAINS WARMTH AND SANITY. Jump [W] clear, or burn it away with a Flare [F] or Charge [C].",
 	"DARKNESS STIRS!": "THE SHINING TRAPEZOHEDRON HUNTS IN TOTAL DARKNESS. Keep your Headlamp [L] lit, or banish it with a Flare [F] or Flash [V].",
+}
+
+## Concise counter cues shown in the HUD Damage Attribution bar whenever damage lands.
+const DAMAGE_COUNTERS := {
+	"CREVASSE!": "Jump [W] or Crouch [S/SHIFT]",
+	"ICE CRACKED!": "Jump [W] or Crouch [S/SHIFT]",
+	"SCALDED!": "Wait for steam burst to end",
+	"TENDRIL!": "Slash [X] or step clear",
+	"ICICLE!": "Move clear when roof shakes",
+	"BLAST!": "Back away after throwing [C]",
+	"SHOGGOTH!": "Pick [X], Flash [V], or Hide [L]",
+	"CATWALK GRASP!": "Dash [SPACE], Drop [S+SPACE], or [X]",
+	"ELDER DRONE": "Douse Lamp [L], Flash [V], or Pick [X]",
+	"MI-GO CLAWS!": "Crouch [S/SHIFT], Dash [SPACE], or [X]",
+	"WIND-RENT!": "Flash [V] (solid hits pass through)",
+	"SNATCHED!": "Dash [SPACE], Flare [F], or Pick [X]",
+	"JENKIN'S BITE!": "Jump [W], Lamp [L], or Pick [X]",
+	"CELLAR MOLD!": "Jump [W] or Flare [F]",
+	"DARKNESS STIRS!": "Keep Lamp [L] lit or Flash [V]",
 }
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
@@ -3134,7 +3154,7 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 
 const HURT_HIT_STOP := 0.05
 
-func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
+func take_damage(h_loss: float, s_loss: float, msg: String, source_x: float = NAN) -> void:
 	if invuln > 0.0 or ended or chapter_transition_timer > 0.0:
 		return
 	var dmg_mul: float = get_difficulty()["damage_mul"]
@@ -3146,12 +3166,18 @@ func take_damage(h_loss: float, s_loss: float, msg: String) -> void:
 	shake = maxf(shake, 0.75)
 	hit_flash = 0.55
 	hit_stop = maxf(hit_stop, HURT_HIT_STOP) # the frame holds for an instant so the blow reads
+	pulse_haptics(0.55, 0.85, 0.22)
 	AudioEngine.play_sfx("impact_thwack", -6.0)
+	var prev_heat := heat
+	var prev_san := sanity
 	heat = maxf(0.0, heat - h_loss * dmg_mul)
 	var arm_san_mul := 0.0 if armitage_ward_timer > 0.0 else (0.85 if equipped_companion == "armitage" else 1.0)
 	sanity = maxf(0.0, sanity - s_loss * dmg_mul * ScholarRPGScript.composure_sanity_mul(comp_rank) * arm_san_mul)
+	var actual_h := prev_heat - heat
+	var actual_s := prev_san - sanity
 	AudioEngine.play_sfx("damage")
 	float_text_requested.emit(player_x, player_y + 2.2, msg, Color(0.95, 0.41, 0.33))
+	damage_taken.emit(actual_h, actual_s, msg, source_x)
 	if HAZARD_TIPS.has(msg) and not hazard_tips_seen.has(HAZARD_TIPS[msg]):
 		hazard_tips_seen[HAZARD_TIPS[msg]] = true
 		toast_requested.emit(String(HAZARD_TIPS[msg]), 6.5)

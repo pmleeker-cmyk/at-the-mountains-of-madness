@@ -104,7 +104,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 		elif GameState.shoggoth_lash_active > 0.0:
 			GameState.shoggoth_lash_active = maxf(0.0, GameState.shoggoth_lash_active - dt)
 			if absf(GameState.player_x - GameState.shoggoth_lash_x) < 1.15 and absf(GameState.player_y - GameState.shoggoth_lash_y) < 0.95 and GameState.dash_timer <= 0.0:
-				GameState.take_damage(18.0, 15.0, "CATWALK GRASP!")
+				GameState.take_damage(18.0, 15.0, "CATWALK GRASP!", GameState.shoggoth_lash_x)
 				GameState.shoggoth_lash_active = 0.0
 
 		var dist_p := absf(GameState.shoggoth_x - GameState.player_x)
@@ -151,7 +151,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 			var lunge_spd := (6.5 if GameState.escape_active else 5.6) * shog_mul
 			_move_shoggoth_step(signf(GameState.player_x - GameState.shoggoth_x) * lunge_spd * dt, dt)
 			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
-				GameState.take_damage(22.0, 18.0, "SHOGGOTH!")
+				GameState.take_damage(22.0, 18.0, "SHOGGOTH!", GameState.shoggoth_x)
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (3.0 if GameState.player_x < GameState.shoggoth_x else -3.0), 2.5, GameState.world_len - 2.5)
 				GameState.shoggoth_lunging = 0.0
 		else:
@@ -192,7 +192,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 					GameState.shoggoth_patrol_dir = -1
 
 			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
-				GameState.take_damage(22.0, 18.0, "SHOGGOTH!")
+				GameState.take_damage(22.0, 18.0, "SHOGGOTH!", GameState.shoggoth_x)
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (2.8 if GameState.player_x < GameState.shoggoth_x else -2.8), 2.5, GameState.world_len - 2.5)
 
 	# Climax victory & Chapter II Gate Descent
@@ -225,6 +225,7 @@ func trigger_creature_clash() -> bool:
 	GameState.shoggoth_flash = 3.2
 	et["clash_timer"] = 1.8
 	et["retreat"] = 5.2
+	et["drone_windup"] = 0.0
 	et["target_y"] = 2.35
 	et["dir"] = 1 if float(et["x"]) >= GameState.shoggoth_x else -1
 	var shog_push := -float(et["dir"])
@@ -311,9 +312,12 @@ func _update_creatures(dt: float) -> void:
 
 		if float(et["retreat"]) > 0.0:
 			et["retreat"] = float(et["retreat"]) - dt
+			et["drone_windup"] = 0.0
 			et["x"] = clampf(float(et["x"]) + float(et["dir"]) * 3.8 * dt, float(et["min_x"]), float(et["max_x"]))
 		else:
-			et["x"] = float(et["x"]) + float(et["dir"]) * (2.65 if float(et["alert"]) > 0.0 else 1.25) * dt
+			var charging := float(et.get("drone_windup", 0.0)) > 0.0
+			var move_spd := 0.45 if charging else (2.65 if float(et["alert"]) > 0.0 else 1.25)
+			et["x"] = float(et["x"]) + float(et["dir"]) * move_spd * dt
 			if float(et["x"]) <= float(et["min_x"]):
 				et["x"] = float(et["min_x"])
 				et["dir"] = 1
@@ -322,20 +326,37 @@ func _update_creatures(dt: float) -> void:
 				et["dir"] = -1
 			var same_tier := absf(GameState.player_y - float(et["y"])) <= 1.35
 			var lit := GameState.lamp_on and GameState.battery > 0.0 and ed < 8.0 and (1 if float(et["x"]) >= GameState.player_x else -1) == GameState.player_dir and same_tier
+			var provoked := (not GameState.hidden_full) and (not GameState.in_low_tunnel) and same_tier and (lit or ed < 1.65)
 			if GameState.elder_pacified:
 				# Reconciled with the reed pipe: it goes about its patrol and leaves Dyer alone
 				et["alert"] = 0.0
+				et["drone_windup"] = 0.0
 				if ed < 3.2 and same_tier and float(et["drone_cd"]) <= 0.0:
 					et["drone_cd"] = 7.5
 					GameState.float_text_requested.emit(float(et["x"]), float(et["y"]) + 2.6, "HARMONIC KINSHIP", Color(0.61, 0.90, 0.93))
-			elif not GameState.hidden_full and not GameState.in_low_tunnel and same_tier and (lit or ed < 1.65):
+			elif charging:
+				if not provoked:
+					et["drone_windup"] = 0.0
+					GameState.float_text_requested.emit(float(et["x"]), float(et["y"]) + 2.4, "PIPING BROKEN!", Color(0.61, 0.90, 0.93))
+				else:
+					et["alert"] = maxf(float(et["alert"]), 1.2)
+					et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
+					et["drone_windup"] = float(et["drone_windup"]) - dt
+					if float(et["drone_windup"]) <= 0.0:
+						et["drone_windup"] = 0.0
+						et["drone_cd"] = 3.2
+						AudioEngine.play_sfx_at("elder", float(et["x"]) - GameState.player_x)
+						actors.spawn_sonic_pulse(float(et["x"]), float(et["y"]) + 1.85, Color(0.95, 0.38, 0.36, 0.90), 3.4)
+						GameState.emit_echo(float(et["x"]), 12.0, 7.0)
+						GameState.take_damage(4.0, 12.0, "ELDER DRONE", float(et["x"]))
+			elif provoked:
 				et["alert"] = 2.2
 				et["dir"] = 1 if GameState.player_x >= float(et["x"]) else -1
 				if float(et["drone_cd"]) <= 0.0:
-					et["drone_cd"] = 3.2
-					AudioEngine.play_sfx_at("elder", float(et["x"]) - GameState.player_x)
-					GameState.emit_echo(float(et["x"]), 12.0, 7.0)
-					GameState.take_damage(4.0, 12.0, "ELDER DRONE")
+					et["drone_windup"] = 0.85 + GameState.get_insight_windup_bonus()
+					AudioEngine.play_sfx_at("telegraph", float(et["x"]) - GameState.player_x, -5.0)
+					actors.spawn_sonic_pulse(float(et["x"]), float(et["y"]) + 1.85, Color(0.42, 0.92, 0.98, 0.88), 2.5)
+					GameState.float_text_requested.emit(float(et["x"]), float(et["y"]) + 2.55, "PIPING! DOUSE [L] / FLASH [V]", Color(0.55, 0.94, 1.0))
 					if GameState.callout_cd <= 0.0:
 						GameState.callout_cd = 4.5
 						GameState.field_thought.emit("Douse the headlamp [L], flash [V], or slide through the low arch culvert!", 2.4)
@@ -343,6 +364,7 @@ func _update_creatures(dt: float) -> void:
 		for fl in actors.flares:
 			if absf(float(et["x"]) - float(fl["x"])) < 5.2 and float(et["retreat"]) <= 0.0:
 				et["retreat"] = 4.0
+				et["drone_windup"] = 0.0
 				et["dir"] = 1 if float(et["x"]) >= float(fl["x"]) else -1
 				AudioEngine.play_sfx("elder")
 				GameState.float_text_requested.emit(float(et["x"]), float(et["y"]) + 2.4, "REPELLED", Color(0.61, 0.90, 0.93))

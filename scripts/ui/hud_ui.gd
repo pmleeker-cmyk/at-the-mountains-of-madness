@@ -43,12 +43,21 @@ var _sanity_rect: ColorRect
 var _vitals_panel: PanelContainer
 var _vitals_box: VBoxContainer
 var _heat_bar: ProgressBar
+var _heat_label: Label
+var _heat_delta_label: Label
 var _san_bar: ProgressBar
 var _san_label: Label
+var _san_delta_label: Label
 var _echo_row: HBoxContainer
 var _echo_bar: ProgressBar
 var _status_pill: PanelContainer # quiet state tag under the vitals
 var _status_pill_label: Label
+
+var _hit_edge_left: ColorRect
+var _hit_edge_right: ColorRect
+var _dmg_panel: PanelContainer
+var _dmg_label: Label
+var last_damage_attribution: String = ""
 
 var _zone_label: Label
 var _lamp_btn: Button
@@ -83,6 +92,13 @@ var _aim_overlay: _AimTrajectoryOverlay
 
 var _toast_timer: float = 0.0
 var _thought_timer: float = 0.0
+var _dmg_timer: float = 0.0
+var _heat_flash_timer: float = 0.0
+var _san_flash_timer: float = 0.0
+var _hit_left_alpha: float = 0.0
+var _hit_right_alpha: float = 0.0
+var _prev_heat_sample: float = 100.0
+var _heat_rate_smooth: float = 0.0
 var _hud_time: float = 0.0
 var _float_items: Array[Dictionary] = []
 
@@ -96,6 +112,7 @@ func _ready() -> void:
 	GameState.toast_requested.connect(_on_toast)
 	GameState.field_thought.connect(_on_field_thought)
 	GameState.float_text_requested.connect(_on_float_text)
+	GameState.damage_taken.connect(_on_damage_taken)
 	GameState.input_device_changed.connect(refresh)
 
 
@@ -191,6 +208,28 @@ func _build_hud() -> void:
 	_damage_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_damage_rect)
 
+	_hit_edge_left = ColorRect.new()
+	_hit_edge_left.anchor_left = 0.0
+	_hit_edge_left.anchor_right = 0.0
+	_hit_edge_left.anchor_top = 0.0
+	_hit_edge_left.anchor_bottom = 1.0
+	_hit_edge_left.offset_left = 0.0
+	_hit_edge_left.offset_right = 44.0
+	_hit_edge_left.color = Color(0.92, 0.22, 0.18, 0.0)
+	_hit_edge_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hit_edge_left)
+
+	_hit_edge_right = ColorRect.new()
+	_hit_edge_right.anchor_left = 1.0
+	_hit_edge_right.anchor_right = 1.0
+	_hit_edge_right.anchor_top = 0.0
+	_hit_edge_right.anchor_bottom = 1.0
+	_hit_edge_right.offset_left = -44.0
+	_hit_edge_right.offset_right = 0.0
+	_hit_edge_right.color = Color(0.92, 0.22, 0.18, 0.0)
+	_hit_edge_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hit_edge_right)
+
 	_float_root = Control.new()
 	_float_root.set_anchors_preset(PRESET_FULL_RECT)
 	_float_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -237,14 +276,25 @@ func _build_top_left() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var lbl := Label.new()
 		lbl.text = spec[0]
-		lbl.custom_minimum_size = Vector2(38, 0)
+		lbl.custom_minimum_size = Vector2(50, 0)
 		MenuStyle.style_label(lbl, "micro", COL_FLARE_HI if spec[0] == "ECHO" else MenuStyle.COL_VELLUM_DIM)
 		var bar := _make_bar(spec[1])
 		row.add_child(lbl)
 		row.add_child(bar)
+		if spec[0] == "HEAT" or spec[0] == "SAN":
+			var d_lbl := Label.new()
+			d_lbl.text = ""
+			d_lbl.visible = false
+			MenuStyle.style_label(d_lbl, "micro", COL_FLARE_HI)
+			row.add_child(d_lbl)
+			if spec[0] == "HEAT":
+				_heat_delta_label = d_lbl
+			else:
+				_san_delta_label = d_lbl
 		_vitals_box.add_child(row)
 		if spec[0] == "HEAT":
 			_heat_bar = bar
+			_heat_label = lbl
 		elif spec[0] == "SAN":
 			_san_bar = bar
 			_san_label = lbl
@@ -378,6 +428,17 @@ func _build_top_centre() -> void:
 	_toast_label.add_theme_color_override("font_color", COL_SNOW)
 	_toast_panel.add_child(_toast_label)
 
+	# Damage Attribution Pill: names the exact source, vital loss, and counter for 2.8s on hit
+	_dmg_panel = _panel(_plate(0.88, Color(COL_FLARE_HI, 0.85), 14, 4))
+	_dmg_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_dmg_panel.visible = false
+	top_col.add_child(_dmg_panel)
+	_dmg_label = Label.new()
+	_dmg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dmg_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_dmg_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.82))
+	_dmg_panel.add_child(_dmg_label)
+
 
 ## Bottom: the low pocket strip on the left, the journal hint on the right,
 ## and the subtitle line floating above them.
@@ -497,11 +558,28 @@ func set_gameplay_visible(vis: bool) -> void:
 	# player onto campus or into the next chapter.
 	_toast_timer = 0.0
 	_thought_timer = 0.0
+	_dmg_timer = 0.0
+	_heat_flash_timer = 0.0
+	_san_flash_timer = 0.0
+	_hit_left_alpha = 0.0
+	_hit_right_alpha = 0.0
+	_prev_heat_sample = GameState.heat
+	_heat_rate_smooth = 0.0
 	if _toast_panel:
 		_toast_panel.visible = false
 		_thought_panel.visible = false
 		_prompt_panel.visible = false
 		_danger_panel.visible = false
+	if _dmg_panel:
+		_dmg_panel.visible = false
+	if _heat_delta_label:
+		_heat_delta_label.visible = false
+	if _san_delta_label:
+		_san_delta_label.visible = false
+	if _hit_edge_left:
+		_hit_edge_left.color.a = 0.0
+	if _hit_edge_right:
+		_hit_edge_right.color.a = 0.0
 	for it in _float_items:
 		var lbl: Label = it["label"]
 		if is_instance_valid(lbl):
@@ -527,6 +605,8 @@ func _sync_layers() -> void:
 		and (_banner_kind == "critical" or (_banner_kind == "notice" and not toast_live))
 	_alert_panel.visible = alert_on
 	_toast_panel.visible = toast_live and not alert_on and not covered
+	if _dmg_panel:
+		_dmg_panel.visible = (not covered) and (not on_campus) and _dmg_timer > 0.0 and _dmg_label.text != ""
 	_status_pill.visible = (not covered) and (not on_campus) and _banner_kind == "status" and _banner_label.text != ""
 	_thought_panel.visible = _thought_timer > 0.0 and not covered
 	if covered:
@@ -713,6 +793,9 @@ func refresh() -> void:
 	elif GameState.shoggoth_windup > 0.0:
 		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE], FLASH [V], OR FLARE [F]!"
 		banner_col = COL_FLARE_HI
+	elif actors != null and not actors.elder_node.is_empty() and float(actors.elder_node.get("drone_windup", 0.0)) > 0.0:
+		_banner_label.text = "ELDER THING PIPING · DOUSE LAMP [L], FLASH [V], OR PICK [X]!"
+		banner_col = COL_CYAN
 	elif GameState.escape_active and GameState.escape_mode == "seal":
 		var dist := maxi(0, roundi(GameState.player_x - GameState.stove_x))
 		_banner_label.text = "COLLAPSE IN PROGRESS · FLEE TO LAKE'S CAMP (%dM)" % dist
@@ -822,10 +905,55 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_toast_timer -= dt
 	if _thought_timer > 0.0:
 		_thought_timer -= dt
+	if _dmg_timer > 0.0:
+		_dmg_timer = maxf(0.0, _dmg_timer - dt)
+	if _heat_flash_timer > 0.0:
+		_heat_flash_timer = maxf(0.0, _heat_flash_timer - dt)
+	if _san_flash_timer > 0.0:
+		_san_flash_timer = maxf(0.0, _san_flash_timer - dt)
+	_hit_left_alpha = maxf(0.0, _hit_left_alpha - dt * 1.15)
+	_hit_right_alpha = maxf(0.0, _hit_right_alpha - dt * 1.15)
 	_sync_layers()
 
 	_damage_rect.color.a = clampf(GameState.hit_flash * 0.65, 0.0, 0.45)
+	if _hit_edge_left:
+		_hit_edge_left.color.a = clampf(_hit_left_alpha, 0.0, 0.55)
+	if _hit_edge_right:
+		_hit_edge_right.color.a = clampf(_hit_right_alpha, 0.0, 0.55)
 	_frost_rect.color.a = clampf((64.0 - GameState.heat) / 140.0 + GameState.gust_intensity * 0.14, 0.0, 0.34)
+	if _heat_bar:
+		var h_fg := _heat_bar.get_theme_stylebox("fill") as StyleBoxFlat
+		if h_fg:
+			var hf := clampf((_heat_flash_timer - 1.15) / 0.45, 0.0, 1.0)
+			h_fg.bg_color = COL_OCHRE.lerp(Color(1.0, 0.34, 0.28), hf)
+	if _heat_delta_label:
+		_heat_delta_label.visible = _heat_flash_timer > 0.0 and _heat_delta_label.text != ""
+		_heat_delta_label.modulate.a = clampf(_heat_flash_timer * 1.4, 0.0, 1.0)
+	if _san_bar:
+		var s_fg := _san_bar.get_theme_stylebox("fill") as StyleBoxFlat
+		if s_fg:
+			var sf := clampf((_san_flash_timer - 1.15) / 0.45, 0.0, 1.0)
+			s_fg.bg_color = COL_SNOW.lerp(Color(1.0, 0.34, 0.34), sf)
+	if _san_delta_label:
+		_san_delta_label.visible = _san_flash_timer > 0.0 and _san_delta_label.text != ""
+		_san_delta_label.modulate.a = clampf(_san_flash_timer * 1.4, 0.0, 1.0)
+	if _heat_label and dt > 0.0001 and GameState.started and not GameState.is_menu_paused():
+		var h_rate := (GameState.heat - _prev_heat_sample) / dt
+		_prev_heat_sample = GameState.heat
+		if _heat_flash_timer <= 0.0 and absf(h_rate) < 35.0:
+			_heat_rate_smooth = lerpf(_heat_rate_smooth, h_rate, clampf(dt * 4.0, 0.0, 1.0))
+		if _heat_flash_timer > 1.1:
+			_heat_label.text = "HEAT"
+			_heat_label.add_theme_color_override("font_color", COL_FLARE_HI)
+		elif _heat_rate_smooth > 0.45:
+			_heat_label.text = "HEAT ▲"
+			_heat_label.add_theme_color_override("font_color", COL_BRASS_HI)
+		elif _heat_rate_smooth < -0.75:
+			_heat_label.text = "HEAT ▼"
+			_heat_label.add_theme_color_override("font_color", COL_CYAN)
+		else:
+			_heat_label.text = "HEAT"
+			_heat_label.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
 	if _sanity_rect:
 		if GameState.sanity < 45.0:
 			var strain := clampf((45.0 - GameState.sanity) / 45.0, 0.0, 1.0)
@@ -1020,12 +1148,35 @@ func nearest_danger() -> Dictionary:
 				var d := absf(float(t["x"]) - px)
 				if d < 4.0 and d < best_d:
 					best_d = d
-					best = {"x": float(t["x"]), "y": 2.2, "text": "! TENDRIL · STEP AWAY"}
+					best = {"x": float(t["x"]), "y": 2.2, "text": "! TENDRIL · SLASH [X] OR STEP AWAY"}
 		for ic in actors.icicles:
 			var d := absf(float(ic["x"]) - px)
 			if d < 2.6 and d < best_d:
 				best_d = d
 				best = {"x": float(ic["x"]), "y": GameState.player_y + 2.6, "text": "! FALLING ICE · MOVE"}
+		if not actors.elder_node.is_empty():
+			var et: Dictionary = actors.elder_node
+			var ex := float(et.get("x", -999.0))
+			var ey := float(et.get("y", 0.0))
+			var ed := absf(ex - px)
+			if float(et.get("drone_windup", 0.0)) > 0.0 and ed < 11.0:
+				best_d = -1.0
+				best = {"x": ex, "y": ey + 2.65, "text": "! ELDER PIPING · LAMP OFF [L] OR FLASH [V]"}
+			elif float(et.get("alert", 0.0)) > 0.25 and ed < 7.5 and ed < best_d:
+				best_d = ed
+				best = {"x": ex, "y": ey + 2.65, "text": "! ELDER THING · DOUSE [L] OR PICK [X]"}
+	var shog_present := GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or px > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_flash > 0.05)
+	if shog_present:
+		var sd := absf(GameState.shoggoth_x - px)
+		if GameState.shoggoth_windup > 0.0 and sd < 10.0 and sd < best_d:
+			best_d = sd
+			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "! SHOGGOTH COILING · DASH [SPACE] OR FLASH [V]"}
+		elif GameState.shoggoth_stun > 0.0 and sd < 6.0 and sd < best_d:
+			best_d = sd
+			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "SHOGGOTH STUNNED · MOVE PAST", "calm": true}
+		elif sd < 5.5 and GameState.player_y < 1.85 and sd < best_d:
+			best_d = sd
+			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "! SHOGGOTH · PICK [X] / FLASH [V] / FLARE [F]"}
 	return best
 
 
@@ -1085,6 +1236,55 @@ func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:
 	lbl.add_theme_constant_override("outline_size", 3)
 	_float_root.add_child(lbl)
 	_float_items.append({"label": lbl, "wx": wx, "wy": wy, "life": 1.1})
+
+
+func _on_damage_taken(h_loss: float, s_loss: float, msg: String, source_x: float) -> void:
+	var dir_prefix := ""
+	var dir_suffix := ""
+	if not is_nan(source_x):
+		var dx := source_x - GameState.player_x
+		if dx < -0.35:
+			dir_prefix = "◀ "
+			_hit_left_alpha = 0.52
+		elif dx > 0.35:
+			dir_suffix = " ▶"
+			_hit_right_alpha = 0.52
+		else:
+			_hit_left_alpha = maxf(_hit_left_alpha, 0.28)
+			_hit_right_alpha = maxf(_hit_right_alpha, 0.28)
+	else:
+		_hit_left_alpha = maxf(_hit_left_alpha, 0.28)
+		_hit_right_alpha = maxf(_hit_right_alpha, 0.28)
+
+	var losses: Array[String] = []
+	if h_loss >= 0.5:
+		var hi := maxi(1, roundi(h_loss))
+		losses.append("-%d HEAT" % hi)
+		if _heat_delta_label:
+			_heat_delta_label.text = "-%d" % hi
+			_heat_delta_label.visible = true
+		_heat_flash_timer = 1.65
+	if s_loss >= 0.5:
+		var si := maxi(1, roundi(s_loss))
+		losses.append("-%d SAN" % si)
+		if _san_delta_label:
+			_san_delta_label.text = "-%d" % si
+			_san_delta_label.visible = true
+		_san_flash_timer = 1.65
+
+	var src_label := "%s%s%s" % [dir_prefix, msg, dir_suffix]
+	var parts: Array[String] = [src_label]
+	if not losses.is_empty():
+		parts.append("  ".join(losses))
+	var counter := String(GameState.DAMAGE_COUNTERS.get(msg, ""))
+	if counter != "":
+		parts.append(counter)
+	var line := GameState.key_text("  ·  ".join(parts))
+	last_damage_attribution = line
+	if _dmg_label:
+		_set_fitted_text(_dmg_label, line, 760.0)
+	_dmg_timer = 2.8
+	_sync_layers()
 
 
 class _SurveyorStrip extends Control:

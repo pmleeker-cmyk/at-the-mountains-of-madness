@@ -91,7 +91,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 			if GameState.dash_timer > 0.0 or GameState.player_y > 0.25:
 				continue
 			if bool(cr["cracked"]):
-				GameState.take_damage(12.0, 5.0, "CREVASSE!")
+				GameState.take_damage(12.0, 5.0, "CREVASSE!", cx)
 				GameState.player_x = cx - (half_w + 0.55) if GameState.player_dir >= 0 else cx + (half_w + 0.55)
 				GameState.player_vx = 0.0
 				actors.spawn_debris(cx, 0.4, Color(0.54, 0.78, 0.90), 6)
@@ -102,7 +102,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 					AudioEngine.play_sfx("hit")
 					actors.spawn_debris(cx, 0.35, Color(0.56, 0.82, 0.94), 10)
 					GameState.emit_echo(cx, 12.0, 6.0)
-					GameState.take_damage(10.0, 5.0, "ICE CRACKED!")
+					GameState.take_damage(10.0, 5.0, "ICE CRACKED!", cx)
 					world_builder.refresh_prop_visuals()
 		else:
 			cr["stress"] = maxf(0.0, float(cr["stress"]) - dt * 0.7)
@@ -123,7 +123,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 
 		if bool(sv["erupting"]):
 			if absf(GameState.player_x - vx) < 1.05 and GameState.dash_timer <= 0.0 and GameState.player_y < 1.15 and not GameState.hidden:
-				GameState.take_damage(10.0, 5.0, "SCALDED!")
+				GameState.take_damage(10.0, 5.0, "SCALDED!", vx)
 				GameState.player_x = clampf(GameState.player_x + (1.4 if GameState.player_x >= vx else -1.4), 1.5, GameState.world_len - 1.5)
 			for j in range(actors.tendrils.size() - 1, -1, -1):
 				if absf(float(actors.tendrils[j]["x"]) - vx) < 1.85:
@@ -165,7 +165,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 		if not bool(fp.get("purged", false)) and GameState.player_y < 0.45 and GameState.dash_timer <= 0.0:
 			var half_fw: float = float(fp.get("w", 2.4)) * 0.5
 			if absf(GameState.player_x - float(fp["x"])) < half_fw:
-				GameState.take_damage(7.0, 6.0, "CELLAR MOLD!")
+				GameState.take_damage(7.0, 6.0, "CELLAR MOLD!", float(fp["x"]))
 
 	# 6. Shining Trapezohedron Light-Inversion Darkness Hazard (banished by Headlamp [L], Flare [F], or Flash [V])
 	var in_trap_vault := false
@@ -186,7 +186,7 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 			if prev_hm < 0.45 and GameState.haunter_manifest >= 0.45:
 				AudioEngine.play_sfx("elder")
 			if GameState.haunter_manifest >= 1.0:
-				GameState.take_damage(10.0, 14.0, "DARKNESS STIRS!")
+				GameState.take_damage(10.0, 14.0, "DARKNESS STIRS!", GameState.player_x)
 				GameState.haunter_manifest = 0.25
 		else:
 			if GameState.haunter_manifest >= 0.45:
@@ -324,7 +324,7 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 			t["life"] = float(t["life"]) - dt
 			(t["node"] as Node3D).scale.y = float(t["height"])
 			if not GameState.hidden_full and GameState.player_y < 0.65 and absf(float(t["x"]) - GameState.player_x) < 0.95:
-				GameState.take_damage(12.0, 10.0, "TENDRIL!")
+				GameState.take_damage(12.0, 10.0, "TENDRIL!", float(t["x"]))
 			if float(t["life"]) <= 0.0:
 				(t["node"] as Node3D).queue_free()
 				actors.tendrils.remove_at(i)
@@ -358,7 +358,7 @@ func _update_tendrils_and_icicles(dt: float, cur_zone: Dictionary, in_ruins: boo
 			ic["y"] = float(ic["y"]) - float(ic["vy"]) * dt
 			inode.position = Vector3(float(ic["x"]), float(ic["y"]), 0.0)
 			if not GameState.in_low_tunnel and absf(float(ic["x"]) - GameState.player_x) < 0.85 and float(ic["y"]) < GameState.player_y + 1.85 and float(ic["y"]) > GameState.player_y:
-				GameState.take_damage(10.0, 6.0, "ICICLE!")
+				GameState.take_damage(10.0, 6.0, "ICICLE!", float(ic["x"]))
 				AudioEngine.play_sfx("hit")
 				actors.spawn_debris(float(ic["x"]), GameState.player_y + 1.4, Color(0.68, 0.88, 0.96), 6)
 				inode.queue_free()
@@ -436,7 +436,7 @@ func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 		game.mythos.on_acoustic_decoy(cx, 18.0, 6.0)
 
 	if absf(GameState.player_x - cx) < 1.65 and absf(GameState.player_y - surf_y) < 1.80:
-		GameState.take_damage(18.0, 6.0, "BLAST!")
+		GameState.take_damage(18.0, 6.0, "BLAST!", cx)
 
 	world_builder.refresh_prop_visuals()
 	hud.refresh()
