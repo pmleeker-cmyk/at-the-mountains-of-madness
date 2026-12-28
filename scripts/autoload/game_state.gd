@@ -318,12 +318,13 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "brightness", "equipped_curio", "custom_keybinds", "custom_joybinds",
-		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice",
+		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
 		"wind_push_vx", "depth_cover_active", "_last_insight_tier", "innsmouth_fog_horn_active",
+		"lamp_steadied_timer", "delayed_echoes", "phantom_blip_x", "phantom_blip_timer",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -553,6 +554,10 @@ var innsmouth_saved_state: Dictionary = {}
 var dunwich_hud_status: String = "IBN-GHAZI: UNSEEN · ALTAR 0/3"
 var dunwich_saved_state: Dictionary = {}
 var stregoicavar_midnight_timer: float = 90.0
+var lamp_steadied_timer: float = 0.0
+var delayed_echoes: Array = []
+var phantom_blip_x: float = -1.0
+var phantom_blip_timer: float = 0.0
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -630,6 +635,7 @@ func set_storage_dir(dir: String) -> void:
 	fx_haptics = true
 	fx_cross_hatch = true
 	fx_full_advice = false
+	fx_steady_instruments = false
 	for act in _default_input_events.keys():
 		if InputMap.has_action(act):
 			InputMap.action_erase_events(act)
@@ -1436,6 +1442,10 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	innsmouth_fog_horn_active = false
 	innsmouth_saved_state.clear()
 	dunwich_saved_state.clear()
+	lamp_steadied_timer = 0.0
+	delayed_echoes.clear()
+	phantom_blip_x = -1.0
+	phantom_blip_timer = 0.0
 	apply_equipped_curio()
 	run_start_msec = Time.get_ticks_msec()
 
@@ -3182,6 +3192,14 @@ func get_insight_windup_bonus() -> float:
 	return 0.35 if (chapter != 0 and insight >= 30.0) else 0.0
 
 
+func get_insight_hearing_mul() -> float:
+	return 1.25 if (chapter != 0 and insight >= 60.0) else 1.0
+
+
+func get_low_sanity_threshold() -> float:
+	return 45.0 if (chapter != 0 and insight >= 30.0) else 35.0
+
+
 func has_insight_secret_sense() -> bool:
 	return chapter != 0 and insight >= 60.0
 
@@ -3190,8 +3208,16 @@ func has_insight_puzzle_clarity() -> bool:
 	return chapter != 0 and insight >= 85.0
 
 
-func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
+func is_lamp_sputtering() -> bool:
+	if chapter == 0 or not lamp_on or lamp_hooded or battery <= 0.0 or lamp_steadied_timer > 0.0 or sneaking:
+		return false
+	var thresh := 50.0 if gust_state == "blowing" else 25.0
+	return battery < thresh
+
+
+func emit_echo(wx: float, amount: float, radius: float = 5.5, is_returning: bool = false) -> void:
 	var eff_amount: float = amount * (1.45 if is_mutator_active("blood_echo") else 1.0)
+	var eff_radius: float = radius
 	if equipped_curio == "innsmouth_tiara" or secondary_curio == "innsmouth_tiara":
 		eff_amount *= 0.80
 	if stealth_evades >= 3:
@@ -3209,11 +3235,38 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5) -> void:
 		eff_amount *= 1.20
 	if chapter == 5 and innsmouth_fog_horn_active:
 		eff_amount *= 0.20
+
+	# Echo Ecology: each location treats sound differently
+	var cur_z := get_current_zone()
+	var indoor := bool(cur_z.get("indoor", false))
+	var ztype := String(cur_z.get("type", ""))
+	if chapter == 1 and not indoor and gust_state == "blowing":
+		eff_amount *= 0.55 # Polar gale wind masks outdoor footsteps & clatter
+	elif chapter == 2:
+		eff_radius *= (1.35 if player_y < 1.0 else 0.75) # Sunless sea carries sound along the pier
+	elif chapter == 5 and amount <= 8.0 and (sneaking or absf(player_vx) < 3.4):
+		eff_amount *= 0.35 # Walking quietly on Innsmouth wharf planks makes little sound
+	elif chapter == 8 and amount <= 8.0 and AudioEngine.last_strego_drum_msec > 0 and (Time.get_ticks_msec() - AudioEngine.last_strego_drum_msec) <= 220:
+		eff_amount *= 0.35 # Moving on the Black Stone drum beat masks footsteps
+
 	echo = minf(100.0, echo + eff_amount)
-	echo_emitted.emit(wx, radius)
-	if eff_amount >= 6.0 and (chapter >= 2 or player_x > ruins_start_x - 10.0):
+	echo_emitted.emit(wx, eff_radius)
+
+	# Basalt Vault returning echo: loud noise fires a weaker return 1.2s later
+	if not is_returning and eff_amount >= 10.0 and ((chapter == 1 and indoor) or (chapter == 4 and ztype == "miskatonic_catacombs")):
+		if delayed_echoes.size() < 4:
+			delayed_echoes.append({
+				"x": wx,
+				"amount": eff_amount * 0.35,
+				"radius": eff_radius * 0.72,
+				"timer": 1.2,
+			})
+
+	var hear_mul := get_insight_hearing_mul()
+	var inv_thresh := 6.0 / hear_mul
+	if eff_amount >= inv_thresh and (chapter >= 2 or player_x > ruins_start_x - 10.0):
 		shoggoth_investigate_x = wx
-		shoggoth_investigate_timer = 7.5
+		shoggoth_investigate_timer = 7.5 * hear_mul
 		if shoggoth_state == "STALK":
 			shoggoth_state = "INVESTIGATE"
 	if echo >= 78.0 and (chapter >= 2 or player_x > ruins_start_x - 6.0):
@@ -3880,6 +3933,7 @@ var fx_camera_roll_lock: bool = false
 var fx_chromatic_aberration: bool = true
 var fx_haptics: bool = true
 var fx_full_advice: bool = false # true: HUD warnings always spell out the counter keys
+var fx_steady_instruments: bool = false # true: disables unreliable low-Sanity HUD blips & phantom prints
 var fx_cross_hatch: bool = true
 var _last_insight_tier: int = 0
 const INSIGHT_TIER_NAMES := ["Grounded", "Liminal", "Fractured", "Awakened"]
@@ -3920,6 +3974,13 @@ func sync_insight_tier() -> int:
 	if cur != _last_insight_tier:
 		var prev := _last_insight_tier
 		_last_insight_tier = cur
+		if chapter != 0 and cur > prev:
+			if cur >= 1:
+				add_journal_note("insight_bargain_30", "note", "INSIGHT BARGAIN · LIMINAL (30+)", "Gift & Cost", "GIFT: Longer creature windups (+0.35s to react).\nCOST: Unreliable whispers and phantom perceptions begin earlier (below 45% Sanity).")
+			if cur >= 2:
+				add_journal_note("insight_bargain_60", "note", "INSIGHT BARGAIN · FRACTURED (60+)", "Gift & Cost", "GIFT: Hidden masonry caches resonate on your Surveyor Strip.\nCOST: Stalkers investigate Echo and sense proximity from 25% farther away.")
+			if cur >= 3:
+				add_journal_note("insight_bargain_85", "note", "INSIGHT BARGAIN · AWAKENED (85+)", "Gift & Cost", "GIFT: Apparatus clarity hints unlock on field puzzles.\nCOST: Reality thins—shadow spans and phantom traces intensify along the corridor.")
 		insight_tier_changed.emit(cur, prev)
 	return cur
 
@@ -3940,6 +4001,7 @@ func load_settings() -> void:
 		fx_haptics = bool(cfg.get_value("input", "fx_haptics", true))
 		fx_cross_hatch = bool(cfg.get_value("video", "fx_cross_hatch", true))
 		fx_full_advice = bool(cfg.get_value("game", "fx_full_advice", false))
+		fx_steady_instruments = bool(cfg.get_value("game", "fx_steady_instruments", false))
 		var ec := String(cfg.get_value("game", "equipped_curio", "none"))
 		if MiskatonicCurios.CATALOG.has(ec):
 			equipped_curio = ec
@@ -3968,6 +4030,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "fx_chromatic_aberration", fx_chromatic_aberration)
 	cfg.set_value("input", "fx_haptics", fx_haptics)
 	cfg.set_value("game", "fx_full_advice", fx_full_advice)
+	cfg.set_value("game", "fx_steady_instruments", fx_steady_instruments)
 	cfg.set_value("video", "fx_cross_hatch", fx_cross_hatch)
 	for act in custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(custom_keybinds[act]))

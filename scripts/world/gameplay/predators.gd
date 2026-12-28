@@ -164,7 +164,8 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				GameState.shoggoth_lunging = 0.0
 		else:
 			GameState.shoggoth_lunge_cd -= dt
-			var hunting := GameState.escape_active or GameState.echo >= 58.0 or (dist_p < 8.5 and not GameState.in_low_tunnel) or lamp_spot
+			var hunt_prox := 8.5 * GameState.get_insight_hearing_mul()
+			var hunting := GameState.escape_active or GameState.echo >= 58.0 or (dist_p < hunt_prox and not GameState.in_low_tunnel) or lamp_spot
 			if hunting:
 				GameState.shoggoth_state = "HUNT"
 				if GameState.escape_active:
@@ -263,9 +264,12 @@ func trigger_creature_clash() -> bool:
 
 func _update_creatures(dt: float) -> void:
 	var penguin_bypass := GameState.in_low_tunnel or GameState.player_y >= 1.85
+	var predator_hunting := GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"]
 	for pg in actors.penguin_nodes:
 		pg["shriek_cd"] = maxf(0.0, float(pg["shriek_cd"]) - dt)
-		var spd: float = 2.4 if float(pg["startled"]) > 0.0 else float(pg["speed"])
+		var shog_close := predator_hunting and absf(float(pg["x"]) - GameState.shoggoth_x) < 22.0
+		pg["huddled"] = shog_close
+		var spd: float = 0.0 if shog_close else (2.4 if float(pg["startled"]) > 0.0 else float(pg["speed"]))
 		if float(pg["startled"]) > 0.0:
 			pg["startled"] = float(pg["startled"]) - dt
 		pg["x"] = float(pg["x"]) + float(pg["dir"]) * spd * dt
@@ -281,7 +285,7 @@ func _update_creatures(dt: float) -> void:
 		pnode.position = Vector3(float(pg["x"]), hop, -0.35)
 		pnode.rotation.y = 0.0 if int(pg["dir"]) >= 0 else PI
 
-		if not GameState.hidden_full and not penguin_bypass and float(pg["shriek_cd"]) <= 0.0:
+		if not shog_close and not GameState.hidden_full and not penguin_bypass and float(pg["shriek_cd"]) <= 0.0:
 			var d := absf(float(pg["x"]) - GameState.player_x)
 			var facing := (1 if float(pg["x"]) >= GameState.player_x else -1) == GameState.player_dir
 			var lamp_flash := GameState.lamp_on and GameState.battery > 0.0 and facing and d < 4.0

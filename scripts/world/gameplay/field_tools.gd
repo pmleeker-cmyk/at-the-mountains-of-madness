@@ -32,6 +32,7 @@ func _in_swing_arc(target_x: float, reach: float = 2.85, back_pad: float = 0.65)
 func _swing_pick() -> void:
 	if GameState.swing_cd > 0.0:
 		return
+	var was_still := absf(GameState.player_vx) < 0.35
 	GameState.swing_timer = 0.22
 	GameState.swing_cd = 0.34
 	GameState.player_vx = clampf(GameState.player_vx + float(GameState.player_dir) * 2.6, -9.5, 9.5)
@@ -184,6 +185,12 @@ func _swing_pick() -> void:
 		GameState.pulse_haptics(0.35, 0.65, 0.12)
 		GameState.shake = maxf(GameState.shake, 0.36)
 		GameState.emit_echo(hit_x, 7.0, 4.8)
+	elif was_still and GameState.is_lamp_sputtering():
+		# Knocking the sputtering brass carbide housing steadies the flame for 3s at a sharp tick of Echo
+		GameState.lamp_steadied_timer = 3.0
+		AudioEngine.play_sfx("brass", -3.0, 1.15)
+		GameState.emit_echo(GameState.player_x, 8.0, 5.5)
+		GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.25, "CARBIDE STEADIED (3S) · +ECHO", Color(0.95, 0.84, 0.52))
 
 
 const FLARE_FLASH_REACH := 6.5

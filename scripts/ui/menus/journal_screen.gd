@@ -32,6 +32,7 @@ var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
 var _fx_haptics_check: CheckBox
 var _fx_advice_check: CheckBox
+var _fx_steady_check: CheckBox
 var _fx_hatch_check: CheckBox
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
@@ -476,6 +477,20 @@ func _build_journal() -> void:
 		GameState.save_settings()
 	)
 	fx_row2.add_child(_fx_advice_check)
+
+	_fx_steady_check = CheckBox.new()
+	_fx_steady_check.text = "STEADY INSTRUMENTS"
+	_fx_steady_check.tooltip_text = "On: disables unreliable low-Sanity HUD blips and phantom prints while keeping audio and world dread."
+	_fx_steady_check.button_pressed = GameState.fx_steady_instruments
+	MenuStyle.style_checkbox(_fx_steady_check)
+	_fx_steady_check.toggled.connect(func(v: bool):
+		GameState.fx_steady_instruments = v
+		if v:
+			GameState.phantom_blip_timer = 0.0
+			GameState.phantom_blip_x = -1.0
+		GameState.save_settings()
+	)
+	fx_row2.add_child(_fx_steady_check)
 
 	var btn_bar := HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
@@ -1038,6 +1053,8 @@ func _refresh_journal_content() -> void:
 		_fx_haptics_check.set_pressed_no_signal(GameState.fx_haptics)
 	if _fx_advice_check:
 		_fx_advice_check.set_pressed_no_signal(GameState.fx_full_advice)
+	if _fx_steady_check:
+		_fx_steady_check.set_pressed_no_signal(GameState.fx_steady_instruments)
 	_refresh_rebind_buttons()
 
 	_refresh_caseboard()

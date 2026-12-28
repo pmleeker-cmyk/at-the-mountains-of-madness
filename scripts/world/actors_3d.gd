@@ -920,6 +920,33 @@ func spawn_snow_footprint(wx: float, wy: float, dir: int) -> void:
 			(oldest["node"] as Node3D).queue_free()
 
 
+func spawn_phantom_prints(wx: float, wy: float, dir: int) -> void:
+	if not is_instance_valid(dynamic_root) or GameState.fx_steady_instruments:
+		return
+	for step_i in range(3):
+		var px := clampf(wx + float(dir) * float(step_i) * 0.72, 2.0, GameState.world_len - 2.0)
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.16
+		cm.bottom_radius = 0.18
+		cm.height = 0.02
+		cm.radial_segments = 5 # eerie five-pointed radial impression
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.08, 0.12, 0.20, 0.62)
+		mat.roughness = 0.96
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		cm.material = mat
+		mi.mesh = cm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(px, wy + 0.015, 0.16 + (0.09 if step_i % 2 == 0 else -0.09))
+		dynamic_root.add_child(mi)
+		snow_footprints.append({"node": mi, "x": px, "y": wy, "phantom": true})
+		if snow_footprints.size() > 96:
+			var oldest: Dictionary = snow_footprints.pop_front()
+			if is_instance_valid(oldest["node"]):
+				(oldest["node"] as Node3D).queue_free()
+
+
 func spawn_scorch_mark(wx: float, wy: float, radius: float = 0.72) -> void:
 	if not is_instance_valid(dynamic_root):
 		return
@@ -1354,16 +1381,23 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var low_san_flicker := 1.0
 	if san_dread > 0.02:
 		low_san_flicker = 1.0 - san_dread * (0.14 + 0.10 * sin(_time * 17.0 + sin(_time * 7.3)))
+	var sputter_mul := 1.0
+	var sputter_range := 20.5
+	if GameState.is_lamp_sputtering():
+		var wave := 0.5 + 0.5 * sin(_time * 11.2 + sin(_time * 4.7) * 1.4) # ~1.8 Hz (< 3 Hz photo-safety cap)
+		sputter_mul = lerpf(0.72, 1.0, wave)
+		sputter_range = lerpf(12.5, 20.5, wave) # never drops below prompt-reading floor
 	var lamp_tint := Color(0.95, 0.97, 1.0).lerp(Color(0.74, 0.92, 0.62), san_dread * 0.85)
 	var cone_tint := Color(0.78, 0.91, 1.0).lerp(Color(0.66, 0.88, 0.56), san_dread * 0.85)
 	dyer_lamp.visible = lamp_active or emergency_filament
 	dyer_lamp.light_color = lamp_tint
-	dyer_lamp.light_energy = (14.0 * lamp_mul * low_san_flicker) if lamp_active else (14.0 * 0.15)
+	dyer_lamp.spot_range = sputter_range if lamp_active else 14.0
+	dyer_lamp.light_energy = (14.0 * lamp_mul * low_san_flicker * sputter_mul) if lamp_active else (14.0 * 0.15)
 	if dyer_lamp_cone:
 		dyer_lamp_cone.visible = lamp_active or emergency_filament
 		if _lamp_cone_mat:
 			_lamp_cone_mat.set_shader_parameter("beam_color", cone_tint)
-			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.265 * lamp_mul * low_san_flicker) if lamp_active else (0.265 * 0.15))
+			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.265 * lamp_mul * low_san_flicker * sputter_mul) if lamp_active else (0.265 * 0.15))
 	if dyer_lamp_lens:
 		dyer_lamp_lens.visible = lamp_active or emergency_filament
 		var l_mat := (dyer_lamp_lens.mesh as SphereMesh).material as StandardMaterial3D

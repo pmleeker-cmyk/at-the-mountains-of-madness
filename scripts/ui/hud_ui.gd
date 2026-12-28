@@ -1504,11 +1504,17 @@ class _SurveyorStrip extends Control:
 				])
 				draw_colored_polygon(pts3, Color(0.82, 0.56, 1.0, 1.0) if att else Color(0.46, 0.30, 0.68, 0.60))
 
-		# Shoggoth sonar / shriek / windup / catwalk-lash blip (only when revealed!)
+		# Shoggoth sonar / shriek / windup / catwalk-lash blip (only when revealed — carries brass hairline tell)
 		if GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_flash > 0.1 or GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0 or GameState.escape_active:
 			var sx := clampf(GameState.shoggoth_x * inv, 0.0, 1.0) * w
 			var p := 0.55 + 0.45 * sin(pulse_time * 12.0)
 			draw_circle(Vector2(sx, cy), 3.8 + p * 1.6, Color(0.95, 0.24, 0.18, 0.85))
+			draw_line(Vector2(sx, cy - 6.5), Vector2(sx, cy + 6.5), Color(0.92, 0.78, 0.46, 0.85), 1.0)
+		# Unreliable Instruments: phantom sonar blip (soft red without brass hairline; vanishes if standing still in lamplight or Steady Instruments is on)
+		if GameState.phantom_blip_timer > 0.0 and GameState.phantom_blip_x >= 0.0 and not GameState.fx_steady_instruments and GameState.chapter != 0:
+			var fx := clampf(GameState.phantom_blip_x * inv, 0.0, 1.0) * w
+			var fa := clampf(GameState.phantom_blip_timer / 1.5, 0.0, 1.0) * (0.45 + 0.25 * sin(pulse_time * 7.5))
+			draw_circle(Vector2(fx, cy), 3.6, Color(0.92, 0.28, 0.22, fa))
 
 		# Where the current goal is: a bright gold pointer above the line with a gentle pulse halo
 		var goal_x := float(GameState.current_objective().get("x", -1.0))

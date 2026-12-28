@@ -12,6 +12,8 @@ var _next_crackle: float = 0.8
 var _insight_sense_cd: float = 0.0
 var _low_sanity_thought_cd: float = 12.0
 var _phantom_radio_cd: float = 18.0
+var _sputter_sfx_cd: float = 0.0
+var _phantom_blip_cd: float = 14.0
 var _low_sanity_idx: int = 0
 var _phantom_radio_idx: int = 0
 var _escalation_emitted: Dictionary = {}
@@ -30,6 +32,8 @@ func reset() -> void:
 	_insight_sense_cd = 0.0
 	_low_sanity_thought_cd = 12.0
 	_phantom_radio_cd = 18.0
+	_sputter_sfx_cd = 0.0
+	_phantom_blip_cd = 14.0
 	_low_sanity_idx = 0
 	_phantom_radio_idx = 0
 	_escalation_emitted.clear()
@@ -41,6 +45,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		GameState.sanity = 100.0
 		GameState.battery = 100.0
 		GameState.echo = 0.0
+		GameState.phantom_blip_timer = 0.0
+		GameState.phantom_blip_x = -1.0
 		var campus_arch: Dictionary = cur_zone.get("archetype", {})
 		if not campus_arch.is_empty():
 			var cz_idx: int = int(cur_zone["index"])
@@ -80,6 +86,8 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 
 	if GameState.armitage_ward_timer > 0.0:
 		GameState.armitage_ward_timer = maxf(0.0, GameState.armitage_ward_timer - dt)
+	if GameState.lamp_steadied_timer > 0.0:
+		GameState.lamp_steadied_timer = maxf(0.0, GameState.lamp_steadied_timer - dt)
 	if GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0:
 		var fc_bat_mul := GameState.ScholarRPGScript.fieldcraft_drain_mul(GameState.get_skill_rank("fieldcraft"))
 		var lens_mul := 1.0 - float(GameState.get_gear_tier("condenser_lens") - 1) * 0.10
@@ -90,6 +98,23 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		if GameState.battery <= 0.0:
 			GameState.lamp_on = false
 	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)
+
+	# Carbide Sputter dry-hiss audio cue
+	if GameState.is_lamp_sputtering():
+		_sputter_sfx_cd = maxf(0.0, _sputter_sfx_cd - dt)
+		if _sputter_sfx_cd <= 0.0:
+			AudioEngine.play_sfx("carbide_sputter", -13.0, randf_range(0.92, 1.08))
+			_sputter_sfx_cd = randf_range(2.6, 4.2)
+	else:
+		_sputter_sfx_cd = 0.0
+
+	# Echo Ecology: fire queued Basalt Vault returning echoes after 1.2s
+	for i in range(GameState.delayed_echoes.size() - 1, -1, -1):
+		var de: Dictionary = GameState.delayed_echoes[i]
+		de["timer"] = float(de.get("timer", 0.0)) - dt
+		if float(de["timer"]) <= 0.0:
+			GameState.delayed_echoes.remove_at(i)
+			GameState.emit_echo(float(de.get("x", GameState.player_x)), float(de.get("amount", 4.0)), float(de.get("radius", 4.0)), true)
 
 	# First-entry zone observation (Chapters V-VIII use curated cosmic horror micro-observations)
 	var arch_d: Dictionary = cur_zone.get("archetype", {})
@@ -123,10 +148,11 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 				GameState.callout_cd = maxf(GameState.callout_cd, 4.5)
 				GameState.field_thought.emit(esc_line, 4.2)
 
-	# Low-Sanity Hallucinations (< 35% Sanity) & Unreliable Field Journal Margin Notes
-	if GameState.sanity < 35.0 or GameState.insight >= 75.0:
+	# Low-Sanity Hallucinations (Sanity < 35%, or < 45% under Insight 30+ Bargain) & Journal Margin Notes
+	var low_san_thresh := GameState.get_low_sanity_threshold()
+	if GameState.sanity < low_san_thresh or GameState.insight >= 75.0:
 		GameState.record_journal_margin_corruption()
-	if GameState.sanity < 35.0:
+	if GameState.sanity < low_san_thresh:
 		_low_sanity_thought_cd = maxf(0.0, _low_sanity_thought_cd - dt)
 		if _low_sanity_thought_cd <= 0.0 and not GameState.hidden_full and GameState.callout_cd <= 0.0:
 			var hall := GameState.CosmicHorrorPackScript.pick_low_sanity_thought(GameState.chapter, _low_sanity_idx)
@@ -135,6 +161,28 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			if hall != "":
 				GameState.callout_cd = 5.5
 				GameState.field_thought.emit(hall, 4.0)
+
+	# Unreliable Instruments: single phantom sonar blip / snow tracks (vanishes when standing still in lamplight, during crises, or under Steady Instruments)
+	var standing_in_lamp := GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0 and absf(GameState.player_vx) < 0.20
+	var crisis_active := GameState.aim_active or GameState.escape_active or GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0
+	if GameState.fx_steady_instruments or GameState.sanity >= low_san_thresh or standing_in_lamp or crisis_active:
+		GameState.phantom_blip_timer = 0.0
+		GameState.phantom_blip_x = -1.0
+	else:
+		if GameState.phantom_blip_timer > 0.0:
+			GameState.phantom_blip_timer = maxf(0.0, GameState.phantom_blip_timer - dt)
+			if absf(GameState.player_x - GameState.phantom_blip_x) < 3.5:
+				GameState.phantom_blip_timer = 0.0
+				GameState.phantom_blip_x = -1.0
+		else:
+			_phantom_blip_cd = maxf(0.0, _phantom_blip_cd - dt)
+			if _phantom_blip_cd <= 0.0:
+				var ahead := clampf(GameState.player_x + float(GameState.player_dir) * randf_range(7.5, 14.5), 3.0, GameState.world_len - 3.0)
+				GameState.phantom_blip_x = ahead
+				GameState.phantom_blip_timer = 6.0
+				_phantom_blip_cd = randf_range(14.0, 22.0)
+				if game.actors != null and GameState.chapter in [1, 7] and not in_ruins:
+					game.actors.spawn_phantom_prints(clampf(GameState.player_x + float(GameState.player_dir) * 4.5, 2.5, GameState.world_len - 2.5), 0.0, GameState.player_dir)
 
 	# Diegetic Holstered REC-4 Static Bleed (Insight >= 75% or Sanity < 40%)
 	if GameState.insight >= 75.0 or GameState.sanity < 40.0:
