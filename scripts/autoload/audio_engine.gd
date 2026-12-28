@@ -1184,6 +1184,17 @@ func _synthesize_expedition_extras() -> void:
 	_mix_into(flute, _gen_tone(0.50, 988.0, 932.0, "sine", 0.06), 1.05)
 	_sfx_streams["carpathian_flute"] = _make_wav(flute)
 
+	# Low-battery Carbide Headlamp dry sputter hiss
+	var sput := PackedFloat32Array()
+	sput.resize(int(0.42 * SAMPLE_RATE))
+	_mix_into(sput, _gen_filtered_noise(0.14, 0.35, 0.12, true), 0.0)
+	_mix_into(sput, _gen_tone(0.08, 920.0, 480.0, "sine", 0.05), 0.04)
+	_mix_into(sput, _gen_filtered_noise(0.18, 0.42, 0.09, true), 0.19)
+	_sfx_streams["carbide_sputter"] = _make_wav(sput)
+
+
+var last_strego_drum_msec: int = 0
+
 
 func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level: float = 0.0, dunwich_dist: float = 99.0, midnight_timer: float = 120.0) -> String:
 	if chapter == 0 or GameState.muted:
@@ -1200,6 +1211,7 @@ func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level
 		_strego_drum_timer -= dt
 		if _strego_drum_timer <= 0.0:
 			_strego_drum_timer = 60.0 / bpm
+			last_strego_drum_msec = Time.get_ticks_msec()
 			play_sfx("stregoicavar_drum", lerpf(-18.0, -9.0, ramp), lerpf(0.95, 1.08, ramp))
 			campus_cue_counts["stregoicavar_drum"] = int(campus_cue_counts.get("stregoicavar_drum", 0)) + 1
 			played = "stregoicavar_drum"

@@ -6966,3 +6966,131 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.murals_decoded = fn_murals
 	GameState.radio_used = fn_used
 	GameState.insight = fn_insight
+
+	# -------------------------------------------------------------------------
+	# v6.5: Echo Ecology, Insight Bargain, Carbide Sputter & Unreliable Instruments
+	# -------------------------------------------------------------------------
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+
+	# 1. Echo Ecology: Polar Gale masks outdoor echo, Basalt Vault queues 1.2s returning echo, Innsmouth quiet walk & Stregoicavar drum-beat stealth
+	GameState.player_x = 12.0
+	GameState.gust_state = "calm"
+	GameState.echo = 0.0
+	GameState.emit_echo(12.0, 20.0, 5.0)
+	var echo_calm := GameState.echo
+	GameState.gust_state = "blowing"
+	GameState.echo = 0.0
+	GameState.emit_echo(12.0, 20.0, 5.0)
+	var echo_gale := GameState.echo
+	GameState.gust_state = "calm"
+	_assert(echo_gale < echo_calm * 0.65, "v6.5 Echo Ecology: Polar Gale masks outdoor Echo (%.1f vs %.1f)" % [echo_gale, echo_calm])
+
+	GameState.player_x = GameState.ruins_start_x + 8.0
+	GameState.delayed_echoes.clear()
+	GameState.echo = 0.0
+	GameState.emit_echo(GameState.player_x, 16.0, 6.0)
+	var echo_before_ret := GameState.echo
+	_assert(GameState.delayed_echoes.size() == 1, "v6.5 Echo Ecology: Loud noise in indoor Basalt Vault queues a 1.2s returning echo")
+	for _de in range(28):
+		main.survival._update_survival_and_ambience(0.05, GameState.get_current_zone(), true, false)
+	_assert(GameState.delayed_echoes.is_empty() and GameState.echo > echo_before_ret - 2.0, "v6.5 Echo Ecology: Basalt Vault returning echo fires 1.2s later and clears queue")
+
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.innsmouth_fog_horn_active = false
+	GameState.sneaking = false
+	GameState.player_vx = 5.5
+	GameState.echo = 0.0
+	GameState.emit_echo(GameState.player_x, 6.0, 4.0)
+	var echo_wharf_run := GameState.echo
+	GameState.sneaking = true
+	GameState.player_vx = 1.8
+	GameState.echo = 0.0
+	GameState.emit_echo(GameState.player_x, 6.0, 4.0)
+	var echo_wharf_walk := GameState.echo
+	GameState.sneaking = false
+	_assert(echo_wharf_walk < echo_wharf_run * 0.5, "v6.5 Echo Ecology: Walking quietly on Innsmouth wharf planks emits far less Echo (%.2f vs %.2f)" % [echo_wharf_walk, echo_wharf_run])
+
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	AudioEngine.last_strego_drum_msec = Time.get_ticks_msec()
+	GameState.echo = 0.0
+	GameState.emit_echo(GameState.player_x, 6.0, 4.0)
+	var echo_on_beat := GameState.echo
+	AudioEngine.last_strego_drum_msec = 0
+	GameState.echo = 0.0
+	GameState.emit_echo(GameState.player_x, 6.0, 4.0)
+	var echo_off_beat := GameState.echo
+	_assert(echo_on_beat < echo_off_beat * 0.5, "v6.5 Echo Ecology: Moving on the Stregoicavar Black Stone drum beat masks footstep Echo (%.2f vs %.2f)" % [echo_on_beat, echo_off_beat])
+
+	# 2. The Insight Bargain: 30+ early whisper threshold, 60+ 1.25x hearing multiplier, and Field Journal bargain notes
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState._last_insight_tier = 0
+	GameState.insight = 10.0
+	_assert(is_equal_approx(GameState.get_low_sanity_threshold(), 35.0) and is_equal_approx(GameState.get_insight_hearing_mul(), 1.0), "v6.5 Insight Bargain: Grounded tier keeps baseline 35%% whisper threshold and 1.0x stalker hearing")
+	GameState.insight = 65.0
+	GameState.sync_insight_tier()
+	var has_bargain_60 := false
+	for jn in GameState.journal_notes:
+		if String(jn.get("id", "")) == "insight_bargain_60":
+			has_bargain_60 = true
+			break
+	_assert(is_equal_approx(GameState.get_low_sanity_threshold(), 45.0) and is_equal_approx(GameState.get_insight_hearing_mul(), 1.25) and has_bargain_60, "v6.5 Insight Bargain: Insight 60+ shifts whisper threshold to 45%%, expands stalker hearing 1.25x, and logs the Bargain note")
+
+	# 3. Carbide Sputter & Knock-the-Lamp: low-battery sputter range >= 12.5m, crouching shields, knocking steadies for 3s + adds Echo
+	_assert(AudioEngine._sfx_streams.has("carbide_sputter"), "v6.5 Carbide Sputter: AudioEngine synthesizes procedural 'carbide_sputter' WAV")
+	GameState.lamp_on = true
+	GameState.lamp_hooded = false
+	GameState.battery = 18.0
+	GameState.sneaking = false
+	GameState.lamp_steadied_timer = 0.0
+	_assert(GameState.is_lamp_sputtering(), "v6.5 Carbide Sputter: Headlamp sputters below 25%% battery")
+	main.actors.sync_visuals(0.05, false)
+	_assert(main.actors.dyer_lamp.spot_range >= 12.4 and main.actors.dyer_lamp.spot_range <= 20.6, "v6.5 Carbide Sputter: Beam range stays above 12.5m prompt-reading floor (got %.2f)" % main.actors.dyer_lamp.spot_range)
+	GameState.sneaking = true
+	_assert(not GameState.is_lamp_sputtering(), "v6.5 Carbide Sputter: Crouching [S] shields the flame and stops sputter")
+	GameState.sneaking = false
+	GameState.player_x = 12.0
+	GameState.player_vx = 0.0
+	GameState.swing_cd = 0.0
+	GameState.echo = 0.0
+	main.tools._swing_pick()
+	_assert(GameState.lamp_steadied_timer >= 2.9 and not GameState.is_lamp_sputtering() and GameState.echo > 0.0, "v6.5 Carbide Sputter: Knocking lamp with [X] while still steadies flame for 3s at a tick of Echo")
+
+	# 4. Unreliable Instruments & Steady Instruments accessibility toggle
+	GameState.fx_steady_instruments = false
+	GameState.sanity = 25.0
+	GameState.player_x = 16.0
+	GameState.player_vx = 4.2
+	GameState.phantom_blip_timer = 0.0
+	main.survival._phantom_blip_cd = 0.0
+	main.survival._update_survival_and_ambience(0.05, GameState.get_current_zone(), false, false)
+	_assert(GameState.phantom_blip_timer > 0.0 and GameState.phantom_blip_x > 0.0, "v6.5 Unreliable Instruments: Spawns a single phantom sonar blip while moving at low Sanity")
+	GameState.player_vx = 0.0
+	GameState.lamp_on = true
+	GameState.lamp_hooded = false
+	GameState.battery = 80.0
+	main.survival._update_survival_and_ambience(0.05, GameState.get_current_zone(), false, false)
+	_assert(GameState.phantom_blip_timer <= 0.0, "v6.5 Unreliable Instruments: Standing still in lamplight immediately dispels the phantom blip (learnable tell)")
+	GameState.fx_steady_instruments = true
+	GameState.player_vx = 4.2
+	main.survival._phantom_blip_cd = 0.0
+	main.survival._update_survival_and_ambience(0.05, GameState.get_current_zone(), false, false)
+	_assert(GameState.phantom_blip_timer <= 0.0, "v6.5 Unreliable Instruments: Steady Instruments accessibility toggle prevents phantom blips")
+	GameState.save_settings()
+	GameState.fx_steady_instruments = false
+	GameState.load_settings()
+	_assert(GameState.fx_steady_instruments, "v6.5 Unreliable Instruments: fx_steady_instruments persists cleanly through settings.cfg")
+	GameState.fx_steady_instruments = false
+	GameState.save_settings()
+
