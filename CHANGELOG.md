@@ -2,6 +2,29 @@
 
 All notable changes to **Notes from the Northwing** are documented in this file.
 
+## [6.0.0] — 2026-12-28 (Forward+ Graphic Novel Edition)
+
+### Forward+ Rendering, Mignola Chiaroscuro & Ink Pipeline
+- **Desktop Vulkan Forward+ Renderer & 3D Depth+Normal Outlines:** Upgraded desktop rendering to **Forward+** (`project.godot`) with automatic `gl_compatibility` fallback (`is_forward_plus()`), true 3D depth+normal-buffer Mignola outlines (`assets/shaders/noir_depth_outline.gdshader`) using one-sided silhouette detection and viewport-scaled `ink_width` (`720p`–`4K`), plus guarded Forward+ **SSAO**, **SSIL**, **Volumetric Fog**, and 4-split directional shadows.
+- **Mignola Chiaroscuro & Hand-Wobbled Cross-Hatching:** Added 5-band stepped tonal compression (`chiaroscuro_steps`) and resolution-independent diagonal pen-and-ink shadow cross-hatching (`hatch_strength`) in `assets/shaders/antarctic_noir.gdshader`, tuned per-renderer (`0.36 / 0.50` Forward+, `0.28 / 0.26` Compatibility, `0.0` in Campus) alongside reactive frost, flash-camera pulse, and magnesium flare-kiss VFX.
+- **Calibrated Lighting, Skyline & Living Dyer:** Re-calibrated Antarctic snow albedo and outdoor sun, added towering parallax mountain silhouettes, three-point player visibility rim lighting (`dyer_rim` + `HeadlampLensGlint` + `ColdBreathVapor`), seamless Dunwich Sentinel Hill autumn-to-violet sky blending, and regraded Blender storefront capsules (`docs/storefront/`).
+
+### 24+ Sculpted Blender PBR Modular Kits & Hero Assets (Chapters I–VIII)
+- **Complete Replacement of Raw Primitives:** Added 24 sculpted single-node Blender PBR `.glb` kits (`blender/build_expedition_kits.py`) across all 8 expedition chapters:
+  - *Architecture & Traversal:* `kit_cyclopean_catwalk`, `kit_ice_shelf`, `kit_basalt_arch`, `kit_catwalk_corbel`, `kit_catwalk_pillar`, `kit_stair_steps`, `tile_glacier_snow`, and `tile_cyclopean_flagstone` (extending into Chapter III Violet Rim).
+  - *Chapter-Specific 2.5D Foreground Cover:* `kit_fg_cover_basalt` (Ch. I–III/VII), `kit_fg_cover_library` (Ch. IV), `kit_fg_cover_wharf` (Ch. V), `kit_fg_cover_fieldstone` (Ch. VI/VIII), and overhead `kit_fg_silhouette_arch`.
+  - *Interactable Hero Props & Apparatus:* `kit_expedition_crate`, `kit_camp_stove` (1931 cast-iron potbelly stove with kettle & firebox grate), `kit_mural_frame`, `kit_bulkhead_lever`, `kit_sea_beacon`, `kit_astral_pylon`, and all 5 sculpted scientific apparatus stations (`kit_apparatus_zann_pipe`, `kit_apparatus_gilman_sextant`, `kit_apparatus_yith_scroll`, `kit_apparatus_u29_hydrophone`, `kit_apparatus_geology_assay`).
+- **Dyer & Mythos Creature PBR Readability Pass:** Broadened wet/matte roughness separation and silhouette contrast across `char_dyer.glb`, `creature_shoggoth.glb`, `creature_elder_thing.glb`, `creature_deep_one.glb`, and `creature_dunwich_horror.glb`.
+
+### Gameplay Feel, Procedural Foley, UI Declutter & Hygiene Guards
+- **Tactile Game Feel & Gamepad Haptics:** Added persistent `fx_haptics` controller rumble and micro-hitstop across Ice-Pick mantles, pick strikes, 1931 Flash Camera shots, bulkhead levers, Star Lock turns/unlocks, and apparatus puzzles; widened Ice-Pick ledge-mantle reach and added underside ceiling collision & bonk feedback without the Ice Pick.
+- **Chapter Surface Footsteps, Prop Foley & Stealth Acoustics:** Synthesized 7 new procedural WAV cues (`step_wharf`, `step_leaves`, `step_obsidian`, `step_shale`, `kettle_simmer`, `lever_clank`, `mantle_pick`) plus progressive low-pass acoustic muffling inside low crawl-arches and 2.5D foreground depth cover.
+- **Decluttered HUD, Expanded Settings & Archival Field Honors:** Softened corner HUD plates and suppressed passive hazard clutter when `[E]` prompts are active; added persisted **Brightness** (`50%–160%`), **Ink Cross-Hatching**, and **Gamepad Haptics** controls to the Journal Settings tab; added animated Caseboard red/gold twine reveal and Miskatonic **Field Honors** commendations on *The Arkham Advertiser* ending ledger.
+
+### Verification
+- **1,257 / 1,257** headless unit & hygiene tests passing (`tests/test_runner.tscn`), including automated zero-negative-scale GLB winding guards and full `MODEL_PATHS` resolution checks.
+- **61 / 61** automated full-campaign playthrough tests passing (`tests/playthrough_runner.tscn`), 0 script or shader errors.
+
 ## [5.2.0] — 2026-12-27 (Scholarly Action-RPG, Companions, Relics & Return Expedition NG+)
 
 ### v5.1–v5.2 Scholarly RPG Systems
