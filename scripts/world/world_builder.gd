@@ -28,6 +28,13 @@ const MODEL_PATHS := {
 	"kit_bulkhead_lever": "res://assets/models/kit_bulkhead_lever.glb",
 	"kit_sea_beacon": "res://assets/models/kit_sea_beacon.glb",
 	"kit_stair_steps": "res://assets/models/kit_stair_steps.glb",
+	# v5.8 sculpted apparatus (the five field puzzles and the Chapter III astral pylon)
+	"kit_apparatus_zann_pipe": "res://assets/models/kit_apparatus_zann_pipe.glb",
+	"kit_apparatus_gilman_sextant": "res://assets/models/kit_apparatus_gilman_sextant.glb",
+	"kit_apparatus_yith_scroll": "res://assets/models/kit_apparatus_yith_scroll.glb",
+	"kit_apparatus_u29_hydrophone": "res://assets/models/kit_apparatus_u29_hydrophone.glb",
+	"kit_apparatus_geology_assay": "res://assets/models/kit_apparatus_geology_assay.glb",
+	"kit_astral_pylon": "res://assets/models/kit_astral_pylon.glb",
 }
 
 var _loaded_scenes: Dictionary = {}
@@ -600,47 +607,72 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			light.position = Vector3(0.0, 1.0, 0.45)
 			root.add_child(light)
 		"zann_pipe":
-			var ped := _make_prism(0.32, 0.26, 0.72, 5, Color(0.08, 0.10, 0.12), 0.84, 0.2, Color.BLACK, 0.0, _stone_normal_tex)
-			ped.position = Vector3(0.0, 0.36, 0.0)
-			root.add_child(ped)
-			for r_i in range(5):
-				var reed := _make_prism(0.032, 0.028, 0.36 + float(r_i) * 0.07, 5, Color(0.78, 0.60, 0.28), 0.28, 0.90, Color(0.42, 0.90, 0.95), 0.85)
-				reed.position = Vector3(-0.16 + float(r_i) * 0.08, 0.92 + float(r_i) * 0.03, 0.04)
-				root.add_child(reed)
+			var kit_zann_pipe := _camp_model("kit_apparatus_zann_pipe")
+			if kit_zann_pipe:
+				kit_zann_pipe.name = "ApparatusZannPipe"
+				root.add_child(kit_zann_pipe)
+			else:
+				var ped := _make_prism(0.32, 0.26, 0.72, 5, Color(0.08, 0.10, 0.12), 0.84, 0.2, Color.BLACK, 0.0, _stone_normal_tex)
+				ped.position = Vector3(0.0, 0.36, 0.0)
+				root.add_child(ped)
+				for r_i in range(5):
+					var reed := _make_prism(0.032, 0.028, 0.36 + float(r_i) * 0.07, 5, Color(0.78, 0.60, 0.28), 0.28, 0.90, Color(0.42, 0.90, 0.95), 0.85)
+					reed.position = Vector3(-0.16 + float(r_i) * 0.08, 0.92 + float(r_i) * 0.03, 0.04)
+					root.add_child(reed)
 		"gilman_sextant":
-			var tripod := _make_prism(0.28, 0.08, 0.88, 3, Color(0.24, 0.16, 0.10), 0.82)
-			tripod.position = Vector3(0.0, 0.44, 0.0)
-			root.add_child(tripod)
-			var arc := _make_prism(0.24, 0.24, 0.06, 5, Color(0.78, 0.60, 0.28), 0.30, 0.90, Color(0.72, 0.42, 0.98), 1.4)
-			arc.rotation_degrees.x = 90.0
-			arc.position = Vector3(0.0, 1.02, 0.06)
-			root.add_child(arc)
+			var kit_gilman_sextant := _camp_model("kit_apparatus_gilman_sextant")
+			if kit_gilman_sextant:
+				kit_gilman_sextant.name = "ApparatusGilmanSextant"
+				root.add_child(kit_gilman_sextant)
+			else:
+				var tripod := _make_prism(0.28, 0.08, 0.88, 3, Color(0.24, 0.16, 0.10), 0.82)
+				tripod.position = Vector3(0.0, 0.44, 0.0)
+				root.add_child(tripod)
+				var arc := _make_prism(0.24, 0.24, 0.06, 5, Color(0.78, 0.60, 0.28), 0.30, 0.90, Color(0.72, 0.42, 0.98), 1.4)
+				arc.rotation_degrees.x = 90.0
+				arc.position = Vector3(0.0, 1.02, 0.06)
+				root.add_child(arc)
 		"yith_scroll":
-			var cradle := _make_box(Vector3(0.56, 0.34, 0.36), Color(0.09, 0.11, 0.13), 0.78, 0.25)
-			cradle.position = Vector3(0.0, 0.17, 0.04)
-			root.add_child(cradle)
-			var scroll := _make_prism(0.14, 0.14, 0.52, 7, Color(0.56, 0.64, 0.68), 0.26, 0.88, Color(0.42, 0.92, 0.96), 0.45)
-			scroll.rotation_degrees.z = 90.0
-			scroll.position = Vector3(0.0, 0.44, 0.08)
-			root.add_child(scroll)
+			var kit_yith_scroll := _camp_model("kit_apparatus_yith_scroll")
+			if kit_yith_scroll:
+				kit_yith_scroll.name = "ApparatusYithScroll"
+				root.add_child(kit_yith_scroll)
+			else:
+				var cradle := _make_box(Vector3(0.56, 0.34, 0.36), Color(0.09, 0.11, 0.13), 0.78, 0.25)
+				cradle.position = Vector3(0.0, 0.17, 0.04)
+				root.add_child(cradle)
+				var scroll := _make_prism(0.14, 0.14, 0.52, 7, Color(0.56, 0.64, 0.68), 0.26, 0.88, Color(0.42, 0.92, 0.96), 0.45)
+				scroll.rotation_degrees.z = 90.0
+				scroll.position = Vector3(0.0, 0.44, 0.08)
+				root.add_child(scroll)
 		"u29_hydrophone":
-			var post := _make_prism(0.18, 0.14, 0.92, 8, Color(0.14, 0.16, 0.18), 0.55, 0.82)
-			post.position = Vector3(0.0, 0.46, 0.0)
-			root.add_child(post)
-			var wheel := _make_prism(0.26, 0.26, 0.08, 12, Color(0.76, 0.58, 0.28), 0.30, 0.90, Color(0.38, 0.92, 0.88), 1.2)
-			wheel.rotation_degrees.x = 75.0
-			wheel.position = Vector3(0.0, 1.02, 0.08)
-			root.add_child(wheel)
+			var kit_u29_hydrophone := _camp_model("kit_apparatus_u29_hydrophone")
+			if kit_u29_hydrophone:
+				kit_u29_hydrophone.name = "ApparatusU29Hydrophone"
+				root.add_child(kit_u29_hydrophone)
+			else:
+				var post := _make_prism(0.18, 0.14, 0.92, 8, Color(0.14, 0.16, 0.18), 0.55, 0.82)
+				post.position = Vector3(0.0, 0.46, 0.0)
+				root.add_child(post)
+				var wheel := _make_prism(0.26, 0.26, 0.08, 12, Color(0.76, 0.58, 0.28), 0.30, 0.90, Color(0.38, 0.92, 0.88), 1.2)
+				wheel.rotation_degrees.x = 75.0
+				wheel.position = Vector3(0.0, 1.02, 0.08)
+				root.add_child(wheel)
 		"geology_assay":
-			var bench := _make_box(Vector3(0.76, 0.54, 0.44), Color(0.16, 0.11, 0.08), 0.82, 0.12)
-			bench.position = Vector3(0.0, 0.27, 0.02)
-			root.add_child(bench)
-			var beam := _make_box(Vector3(0.48, 0.04, 0.05), Color(0.82, 0.66, 0.32), 0.28, 0.92, Color(0.92, 0.76, 0.36), 1.1, false)
-			beam.position = Vector3(0.0, 0.78, 0.06)
-			root.add_child(beam)
-			var ore := _make_prism(0.11, 0.03, 0.20, 5, Color(0.78, 0.68, 0.26), 0.28, 0.88, Color(0.54, 0.92, 0.78), 1.8)
-			ore.position = Vector3(0.18, 0.66, 0.08)
-			root.add_child(ore)
+			var kit_geology_assay := _camp_model("kit_apparatus_geology_assay")
+			if kit_geology_assay:
+				kit_geology_assay.name = "ApparatusGeologyAssay"
+				root.add_child(kit_geology_assay)
+			else:
+				var bench := _make_box(Vector3(0.76, 0.54, 0.44), Color(0.16, 0.11, 0.08), 0.82, 0.12)
+				bench.position = Vector3(0.0, 0.27, 0.02)
+				root.add_child(bench)
+				var beam := _make_box(Vector3(0.48, 0.04, 0.05), Color(0.82, 0.66, 0.32), 0.28, 0.92, Color(0.92, 0.76, 0.36), 1.1, false)
+				beam.position = Vector3(0.0, 0.78, 0.06)
+				root.add_child(beam)
+				var ore := _make_prism(0.11, 0.03, 0.20, 5, Color(0.78, 0.68, 0.26), 0.28, 0.88, Color(0.54, 0.92, 0.78), 1.8)
+				ore.position = Vector3(0.18, 0.66, 0.08)
+				root.add_child(ore)
 		"crate":
 			var crate_model := _camp_model("kit_crate")
 			if crate_model:
@@ -874,17 +906,23 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			root.add_child(wbl)
 		"pylon":
 			# Chapter III Five-Sided Obsidian & Violet-Amethyst Astral Survey Pylon
-			var p_plinth := _make_prism(0.72, 0.54, 0.38, 5, Color(0.05, 0.045, 0.08), 0.82, 0.28, Color.BLACK, 0.0, _stone_normal_tex)
-			p_plinth.position = Vector3(0.0, 0.19, -0.22)
-			root.add_child(p_plinth)
-			var p_shaft := _make_prism(0.40, 0.22, 1.75, 5, Color(0.07, 0.06, 0.11), 0.74, 0.32, Color.BLACK, 0.0, _stone_normal_tex)
-			p_shaft.position = Vector3(0.0, 1.22, -0.22)
-			root.add_child(p_shaft)
-			for sgn in [-1.0, 1.0]:
-				var prong := _make_prism(0.11, 0.035, 1.15, 5, Color(0.10, 0.08, 0.15), 0.65, 0.42)
-				prong.position = Vector3(sgn * 0.34, 2.38, -0.22)
-				prong.rotation_degrees.z = sgn * 11.0
-				root.add_child(prong)
+			var kit_pylon := _camp_model("kit_astral_pylon")
+			if kit_pylon:
+				kit_pylon.name = "AstralPylon"
+				kit_pylon.position = Vector3(0.0, 0.0, -0.22)
+				root.add_child(kit_pylon)
+			else:
+				var p_plinth := _make_prism(0.72, 0.54, 0.38, 5, Color(0.05, 0.045, 0.08), 0.82, 0.28, Color.BLACK, 0.0, _stone_normal_tex)
+				p_plinth.position = Vector3(0.0, 0.19, -0.22)
+				root.add_child(p_plinth)
+				var p_shaft := _make_prism(0.40, 0.22, 1.75, 5, Color(0.07, 0.06, 0.11), 0.74, 0.32, Color.BLACK, 0.0, _stone_normal_tex)
+				p_shaft.position = Vector3(0.0, 1.22, -0.22)
+				root.add_child(p_shaft)
+				for sgn in [-1.0, 1.0]:
+					var prong := _make_prism(0.11, 0.035, 1.15, 5, Color(0.10, 0.08, 0.15), 0.65, 0.42)
+					prong.position = Vector3(sgn * 0.34, 2.38, -0.22)
+					prong.rotation_degrees.z = sgn * 11.0
+					root.add_child(prong)
 			var p_orb := MeshInstance3D.new()
 			var psm := SphereMesh.new()
 			psm.radius = 0.32
