@@ -2346,21 +2346,21 @@ func enter_campus_room(room: String, from_room: String = "") -> void:
 ## The hotspot kind and room where the next open campus lead continues, or {} when every lead is closed.
 func next_campus_lead() -> Dictionary:
 	if not has_campus_clue("telegram_read"):
-		return {"room": "study", "kind": "lead_antarctica", "text": "Read Prof. Lake's telegram beside the shortwave set"}
+		return {"room": "study", "kind": "lead_antarctica", "text": "Read Prof. Lake's telegram by the shortwave"}
 	if not bool(campus_preps.get("armitage_folio", false)):
 		if not has_campus_clue("call_slip"):
-			return {"room": "library", "kind": "campus_card_catalog", "text": "Look up Lake's five-pointed fossils in the Orne Library card catalogue"}
+			return {"room": "library", "kind": "campus_card_catalog", "text": "Check the Library card catalogue for Lake's fossils"}
 		if not has_campus_clue("cage_key"):
 			return {"room": "library", "kind": "campus_armitage_lectern", "text": "Show the call slip at Dr. Armitage's lectern"}
-		return {"room": "library", "kind": "campus_restricted_cage", "text": "Unlock the Restricted Stacks cage with Armitage's key"}
+		return {"room": "library", "kind": "campus_restricted_cage", "text": "Unlock the Restricted Stacks with Armitage's key"}
 	if not bool(campus_preps.get("peaslee_glyph", false)):
-		return {"room": "library", "kind": "campus_peaslee_archive", "text": "Study Peaslee's archive at the library reading table"}
+		return {"room": "library", "kind": "campus_peaslee_archive", "text": "Study Peaslee's archive at the reading table"}
 	if not (bool(campus_preps.get("wilmarth_notes", false)) and bool(campus_preps.get("pabodie_blueprints", false)) and bool(campus_preps.get("arkham_charter", false))):
-		return {"room": "lounge", "kind": "campus_dispatches", "text": "Read your colleagues' dispatches in the Faculty Lounge"}
+		return {"room": "lounge", "kind": "campus_dispatches", "text": "Read colleagues' dispatches in the Faculty Lounge"}
 	if not bool(campus_preps.get("faculty_kit", false)):
-		return {"room": "study", "kind": "campus_faculty_hearth", "text": "Collect Dyer and Pabodie's field pack by the Study fireplace"}
+		return {"room": "study", "kind": "campus_faculty_hearth", "text": "Take the field pack by the Study fireplace"}
 	if not bool(campus_preps.get("gilman_battery", false)):
-		return {"room": "study", "kind": "campus_noticeboard", "text": "Check the Study pinboard for the Gazette and camera kit"}
+		return {"room": "study", "kind": "campus_noticeboard", "text": "Check the Study pinboard for Gazette & camera"}
 	return {}
 
 
@@ -3538,7 +3538,7 @@ func current_objective() -> Dictionary:
 	if chapter == 0:
 		var lead := next_campus_lead()
 		if lead.is_empty():
-			return {"text": "Preparations packed — depart from the Study door, or examine the Humming Crate", "x": campus_lead_x("study", "campus_gate")}
+			return {"text": "Preparations packed — depart via the Study door", "x": campus_lead_x("study", "campus_gate")}
 		return {"text": String(lead["text"]), "x": campus_lead_x(String(lead["room"]), String(lead["kind"]))}
 	if chapter == 1:
 		if not has_pickaxe:
@@ -3572,7 +3572,7 @@ func current_objective() -> Dictionary:
 	if chapter == 7:
 		return {"text": "Cross Commoriom & Seal Eibon's Threshold", "x": _objective_x("hyperborea_seal")}
 	if chapter == 8:
-		return {"text": "Reach Stregoicavar Summit & Shatter the Black Stone (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
+		return {"text": "Shatter the Black Stone at Summit (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
 	var att_n := 0
 	for p in survey_pylons:
 		if bool(p["attuned"]):

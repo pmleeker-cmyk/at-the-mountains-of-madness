@@ -189,3 +189,123 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	GameState.set_active_save_slot(1, true)
 	runner._assert(override_on_load_ok and no_loss_after_relaunch,
 		"Part 1 Save Slot Protection: Winning in Slot I, loading older Slot II, dying, and relaunching preserves all XP (%d), skills, and gear" % GameState.research_xp)
+
+	# 7. Part 4: Goal Bar single-line fit across every chapter (Chapters 0-VIII, including all campus leads and Ch. VIII countdown)
+	var wrapped_goals: Array[String] = []
+	var goal_stats := {"checked": 0, "max_w": 0.0}
+	var _check_goal_single_line := func(tag: String) -> void:
+		main.hud.refresh()
+		var lbl: Label = main.hud._objective_label
+		goal_stats["checked"] = int(goal_stats["checked"]) + 1
+		var f: Font = lbl.get_theme_font("font")
+		var fs: int = lbl.get_theme_font_size("font_size")
+		var w: float = f.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if f else 0.0
+		goal_stats["max_w"] = maxf(float(goal_stats["max_w"]), w)
+		if lbl.autowrap_mode != TextServer.AUTOWRAP_OFF or lbl.get_line_count() > 1 or w > 500.0:
+			wrapped_goals.append("%s (w=%.1f, %s)" % [tag, w, lbl.text])
+
+	# Chapter 0: every campus lead step plus all-preps-done departure state
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 1.0
+	_check_goal_single_line.call("Ch0:telegram")
+	GameState.campus_clues["telegram_read"] = true
+	_check_goal_single_line.call("Ch0:catalog")
+	GameState.campus_clues["call_slip"] = true
+	_check_goal_single_line.call("Ch0:lectern")
+	GameState.campus_clues["cage_key"] = true
+	_check_goal_single_line.call("Ch0:cage")
+	GameState.campus_preps["armitage_folio"] = true
+	_check_goal_single_line.call("Ch0:peaslee")
+	GameState.campus_preps["peaslee_glyph"] = true
+	_check_goal_single_line.call("Ch0:dispatches")
+	GameState.campus_preps["wilmarth_notes"] = true
+	GameState.campus_preps["pabodie_blueprints"] = true
+	GameState.campus_preps["arkham_charter"] = true
+	_check_goal_single_line.call("Ch0:hearth")
+	GameState.campus_preps["faculty_kit"] = true
+	_check_goal_single_line.call("Ch0:noticeboard")
+	GameState.campus_preps["gilman_battery"] = true
+	_check_goal_single_line.call("Ch0:all_done")
+
+	# Chapter I: pickaxe, murals, star lock, choice, seal collapse, unseal hold, open gate
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch1:sled")
+	GameState.has_pickaxe = true
+	_check_goal_single_line.call("Ch1:murals")
+	GameState.murals_decoded = {"m1": true, "m2": true}
+	_check_goal_single_line.call("Ch1:lock")
+	GameState.gate_unlocked = true
+	_check_goal_single_line.call("Ch1:choice")
+	GameState.escape_active = true
+	GameState.escape_mode = "seal"
+	GameState.player_x = 132.0
+	_check_goal_single_line.call("Ch1:seal")
+	GameState.escape_mode = "open"
+	GameState.gate_opened = false
+	_check_goal_single_line.call("Ch1:hold")
+	GameState.gate_opened = true
+	_check_goal_single_line.call("Ch1:step")
+	GameState.escape_active = false
+
+	# Chapters II, III, IV, V, VI, VII, VIII (including 3-digit countdown on Ch. VIII)
+	GameState.enter_subterranean_sea()
+	main.rebuild_all()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch2:beacons")
+	for b in GameState.beacons:
+		b["lit"] = true
+	_check_goal_single_line.call("Ch2:decide")
+
+	GameState.enter_violet_rim()
+	main.rebuild_all()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch3:pylons")
+
+	main.start_miskatonic_university(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch4:wards")
+	for b in GameState.beacons:
+		b["lit"] = true
+	_check_goal_single_line.call("Ch4:seal")
+
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch5:innsmouth")
+
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch6:dunwich")
+
+	main.launch_hyperborea_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch7:hyperborea")
+
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.stregoicavar_midnight_timer = 120.0
+	GameState.player_x = 2.0
+	_check_goal_single_line.call("Ch8:stregoicavar")
+
+	runner._assert(wrapped_goals.is_empty() and int(goal_stats["checked"]) == 25,
+		"Part 4 Goal Bar: All %d chapter goals (Ch. 0-VIII + distance) stay on one line at 1280x720 (max_w=%.1fpx, wrapped=%s)" % [int(goal_stats["checked"]), float(goal_stats["max_w"]), str(wrapped_goals)])
+
