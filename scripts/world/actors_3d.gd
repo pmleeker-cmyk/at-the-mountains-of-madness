@@ -64,6 +64,10 @@ var _cam_roll: float = 0.0
 var _cloth_normal_tex: ImageTexture
 var _slime_normal_tex: ImageTexture
 var _lamp_cone_mat: ShaderMaterial
+var _dyer_rim_mat: ShaderMaterial
+var _dyer_accent_mat: StandardMaterial3D
+var _dyer_occluded: bool = false
+var _dyer_rim_strength: float = 0.0
 var _dyer_joints: Dictionary = {}
 var _parka_joints: Dictionary = {}
 var _professor_joints: Dictionary = {}
@@ -149,6 +153,122 @@ func set_depth_outline_strength(strength: float) -> void:
 	depth_outline_quad.visible = active
 	if _depth_outline_mat:
 		_depth_outline_mat.set_shader_parameter("outline_strength", strength)
+
+
+func update_depth_outline_focus(screen_uv: Vector2, dyer_depth: float, focus_strength: float) -> void:
+	if _depth_outline_mat:
+		_depth_outline_mat.set_shader_parameter("dyer_screen_uv", screen_uv)
+		_depth_outline_mat.set_shader_parameter("dyer_depth", dyer_depth)
+		_depth_outline_mat.set_shader_parameter("dyer_focus_strength", focus_strength)
+
+
+func set_dyer_occluded(occluded: bool) -> void:
+	_dyer_occluded = occluded
+
+
+func get_dyer_rim_strength() -> float:
+	return _dyer_rim_strength
+
+
+func _build_dyer_rim_material() -> ShaderMaterial:
+	var smat := ShaderMaterial.new()
+	var sh: Shader = load("res://assets/shaders/dyer_rim_silhouette.gdshader")
+	if sh != null:
+		smat.shader = sh
+	smat.set_shader_parameter("rim_color", Color(0.99, 0.95, 0.84))
+	smat.set_shader_parameter("rim_strength", 1.15)
+	smat.set_shader_parameter("rim_power", 1.85)
+	smat.set_shader_parameter("edge_inner", 0.18)
+	smat.set_shader_parameter("edge_outer", 0.68)
+	return smat
+
+
+## Attaches Dyer's thin pale silhouette rim as material_overlay on opaque rig meshes
+## without modifying base materials, textures, roughness, or surface_override_material.
+func _apply_dyer_rim_overlay(node: Node, rim_mat: ShaderMaterial) -> void:
+	if rim_mat == null:
+		return
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var is_glass := false
+			for s in range(mi.mesh.get_surface_count()):
+				var sm := mi.mesh.surface_get_material(s) as BaseMaterial3D
+				if sm != null and (sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.resource_name in ["DyerLens", "ProfLens"]):
+					is_glass = true
+					break
+			if not is_glass:
+				mi.material_overlay = rim_mat
+	for child in node.get_children():
+		_apply_dyer_rim_overlay(child, rim_mat)
+
+
+## Adds one small, consistent 1931 saffron-ochre wool scarf accent on Rig_Torso so
+## Dyer separates cleanly by hue as well as brightness in teal, blue, violet, and dark wood scenes.
+func _attach_dyer_warm_accent(joints: Dictionary, node_name: String, is_professor: bool) -> void:
+	if not joints.has("Rig_Torso") or not is_instance_valid(joints["Rig_Torso"]):
+		return
+	var torso := joints["Rig_Torso"] as Node3D
+	if torso.find_child(node_name, false, false) != null:
+		return
+	if _dyer_accent_mat == null:
+		_dyer_accent_mat = StandardMaterial3D.new()
+		_dyer_accent_mat.resource_name = "DyerWarmAccent"
+		_dyer_accent_mat.albedo_color = Color(0.86, 0.36, 0.10)
+		_dyer_accent_mat.roughness = 0.92
+		_dyer_accent_mat.metallic = 0.0
+		_dyer_accent_mat.metallic_specular = 0.08
+		_dyer_accent_mat.emission_enabled = true
+		_dyer_accent_mat.emission = Color(0.82, 0.30, 0.08)
+		_dyer_accent_mat.emission_energy_multiplier = 0.30
+
+	var holder := Node3D.new()
+	holder.name = node_name
+	torso.add_child(holder)
+
+	# Collar wrap nestled cleanly inside shoulder width, clearly visible in profile
+	var collar := MeshInstance3D.new()
+	collar.name = node_name + "_Collar"
+	var cm := TorusMesh.new()
+	cm.inner_radius = 0.088 if is_professor else 0.114
+	cm.outer_radius = 0.126 if is_professor else 0.162
+	cm.rings = 16
+	cm.ring_segments = 10
+	cm.material = _dyer_accent_mat
+	collar.mesh = cm
+	collar.position = Vector3(0.015, 0.475 if is_professor else 0.475, 0.0)
+	collar.rotation_degrees = Vector3(0.0, 0.0, -8.0)
+	holder.add_child(collar)
+
+	# Front chest drape nestled neatly against the coat lapel (smooth capsule cloth fold)
+	var tail := MeshInstance3D.new()
+	tail.name = node_name + "_Tail"
+	var tm := CapsuleMesh.new()
+	tm.radius = 0.036 if is_professor else 0.048
+	tm.height = 0.24 if is_professor else 0.28
+	tm.radial_segments = 12
+	tm.rings = 4
+	tm.material = _dyer_accent_mat
+	tail.mesh = tm
+	tail.scale = Vector3(0.68, 1.0, 1.45)
+	tail.position = Vector3(0.106 if is_professor else 0.158, 0.355 if is_professor else 0.335, 0.0)
+	tail.rotation_degrees = Vector3(0.0, 0.0, -10.0)
+	holder.add_child(tail)
+
+	# Short trailing scarf end tucked over the back of the collar
+	var trail := MeshInstance3D.new()
+	trail.name = node_name + "_Trail"
+	var bm := CapsuleMesh.new()
+	bm.radius = 0.034 if is_professor else 0.044
+	bm.height = 0.20 if is_professor else 0.24
+	bm.radial_segments = 12
+	bm.rings = 4
+	bm.material = _dyer_accent_mat
+	trail.mesh = bm
+	trail.scale = Vector3(0.68, 1.0, 1.40)
+	trail.position = Vector3(-0.098 if is_professor else -0.148, 0.38 if is_professor else 0.365, 0.0)
+	trail.rotation_degrees = Vector3(0.0, 0.0, 14.0)
+	holder.add_child(trail)
 
 
 func _collect_joints(node: Node, out: Dictionary) -> void:
@@ -336,17 +456,23 @@ func _build_dyer() -> void:
 	dyer_mesh.name = "DyerVisualRoot"
 	dyer_root.add_child(dyer_mesh)
 
+	_dyer_rim_mat = _build_dyer_rim_material()
+
 	# Sculpted Blender rig (blender/build_dyer.py). It carries its own canvas, fur and leather textures,
 	# so it is not given the generic cloth grit that would paint over them: only the shine is taken off.
 	dyer_parka_rig = _load_glb("res://assets/models/char_dyer.glb")
 	_soften_actor_sheen(dyer_parka_rig, 0.88, 0.14)
+	_apply_dyer_rim_overlay(dyer_parka_rig, _dyer_rim_mat)
 	_parka_joints.clear()
 	_collect_joints(dyer_parka_rig, _parka_joints)
+	_attach_dyer_warm_accent(_parka_joints, "DyerAccentScarf", false)
 	dyer_mesh.add_child(dyer_parka_rig)
 
 	dyer_professor_rig = _build_professor_rig()
+	_apply_dyer_rim_overlay(dyer_professor_rig, _dyer_rim_mat)
 	_professor_joints.clear()
 	_collect_joints(dyer_professor_rig, _professor_joints)
+	_attach_dyer_warm_accent(_professor_joints, "ProfAccentScarf", true)
 	dyer_mesh.add_child(dyer_professor_rig)
 
 	sync_player_costume()
@@ -1516,6 +1642,40 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			dyer_belt_lantern.light_energy = 1.15
 		else:
 			dyer_belt_lantern.light_energy = (3.2 + sin(_time * 9.5) * 0.22) * (0.88 + 0.12 * lamp_mul)
+
+	# Stage 1: thin pale silhouette edge & warm accent (responds to Highlight Dyer setting,
+	# dims cleanly in stealth without ever vanishing, and sharpens when behind cover)
+	var hl_fac := GameState.get_dyer_highlight_factor()
+	var stealth_mul := 1.0
+	if GameState.hidden_full:
+		stealth_mul = 0.42
+	elif GameState.hidden:
+		stealth_mul = 0.62
+	var rim_base := 1.15 * hl_fac * stealth_mul
+	if hl_fac > 0.01:
+		rim_base = maxf(rim_base, 0.44 if GameState.hidden_full else 0.62)
+		if _dyer_occluded:
+			rim_base = minf(2.15, rim_base + 0.42 * hl_fac)
+		if GameState.chapter == 0:
+			rim_base *= 0.86
+	_dyer_rim_strength = rim_base
+	if _dyer_rim_mat != null:
+		var rim_col := Color(0.99, 0.95, 0.84)
+		if GameState.hurt_timer > 0.0 and GameState.chapter != 0:
+			rim_col = Color(1.0, 0.68, 0.54)
+		elif GameState.hidden_full:
+			rim_col = Color(0.76, 0.86, 0.94)
+		elif GameState.hidden:
+			rim_col = Color(0.88, 0.90, 0.86)
+		_dyer_rim_mat.set_shader_parameter("rim_color", rim_col)
+		_dyer_rim_mat.set_shader_parameter("rim_strength", _dyer_rim_strength)
+		_dyer_rim_mat.set_shader_parameter("rim_power", 1.45 if GameState.dyer_highlight == "strong" else 1.85)
+		_dyer_rim_mat.set_shader_parameter("edge_inner", 0.10 if GameState.dyer_highlight == "strong" else 0.18)
+	if _dyer_accent_mat != null:
+		var acc_emit := 0.10 if GameState.hidden_full else (0.22 if GameState.hidden else (0.58 if GameState.dyer_highlight == "strong" else 0.42))
+		if hl_fac <= 0.01:
+			acc_emit = 0.08
+		_dyer_accent_mat.emission_energy_multiplier = acc_emit
 
 	# Blind Albino Penguins: articulated webbed-foot stomp, flipper flare, & listening head-cock
 	for p in penguin_nodes:

@@ -48,7 +48,7 @@ static func mood(ztype: String) -> Dictionary:
 		"dunwich_altar":
 			return {"bg": Color(0.085, 0.050, 0.085), "ambient": 0.28, "fog": 0.014, "sun": 0.50, "sun_color": Color(0.90, 0.66, 0.66), "rim": 0.60, "rim_color": Color(0.66, 0.44, 0.82)}
 	if ztype.begins_with("innsmouth_"):
-		return {"bg": Color(0.030, 0.070, 0.085), "ambient": 0.27, "fog": 0.019, "sun": 0.42, "sun_color": Color(0.62, 0.78, 0.86), "rim": 0.52, "rim_color": Color(0.36, 0.70, 0.72)}
+		return {"bg": Color(0.030, 0.056, 0.084), "ambient": 0.27, "fog": 0.019, "sun": 0.42, "sun_color": Color(0.64, 0.74, 0.88), "rim": 0.52, "rim_color": Color(0.36, 0.58, 0.76)}
 	return {"bg": Color(0.105, 0.068, 0.052), "ambient": 0.30, "fog": 0.013, "sun": 0.58, "sun_color": Color(1.0, 0.76, 0.56), "rim": 0.50, "rim_color": Color(0.70, 0.46, 0.62)}
 
 

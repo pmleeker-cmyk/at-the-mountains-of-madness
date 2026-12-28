@@ -720,7 +720,7 @@ func step_simulation(delta: float) -> void:
 					h_tint = Vector3(0.96, 1.00, 1.08)
 					bloom = 0.16
 				5:
-					s_tint = Vector3(0.82, 1.04, 0.98)
+					s_tint = Vector3(0.84, 0.95, 1.05)
 					h_tint = Vector3(1.06, 1.00, 0.86)
 					bloom = 0.18
 				6:
@@ -763,6 +763,27 @@ func step_simulation(delta: float) -> void:
 		if absf(eff_brightness - _last_fx_brightness) > 0.002:
 			_last_fx_brightness = eff_brightness
 			smat.set_shader_parameter("brightness", eff_brightness)
+
+		# Stage 1: pass Dyer's live viewport position & highlight factor to both post shaders
+		var dyer_focus := GameState.get_dyer_highlight_factor() if GameState.started else 0.0
+		var dyer_uv := Vector2(-10.0, -10.0)
+		var dyer_depth := 11.4
+		if GameState.started and get_viewport() != null:
+			var active_cam: Camera3D = get_viewport().get_camera_3d()
+			var dyer_mid := Vector3(GameState.player_x, GameState.player_y + 1.05, GameState.player_z)
+			var vp_sz := get_viewport().get_visible_rect().size
+			if active_cam != null and vp_sz.x > 1.0 and vp_sz.y > 1.0 and not active_cam.is_position_behind(dyer_mid):
+				var sp: Vector2 = active_cam.unproject_position(dyer_mid)
+				dyer_uv = Vector2(sp.x / vp_sz.x, sp.y / vp_sz.y)
+				dyer_depth = maxf(2.0, active_cam.global_position.distance_to(dyer_mid))
+		smat.set_shader_parameter("dyer_screen_uv", dyer_uv)
+		smat.set_shader_parameter("dyer_focus_strength", dyer_focus)
+		if actors != null:
+			actors.update_depth_outline_focus(dyer_uv, dyer_depth, dyer_focus)
+
+	if world_builder != null and actors != null:
+		var occ := world_builder.update_occluder_fades(Vector3(GameState.player_x, GameState.player_y, GameState.player_z)) if GameState.started else false
+		actors.set_dyer_occluded(occ)
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)

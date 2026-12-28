@@ -115,6 +115,11 @@ static func load_settings(gs: Node) -> void:
 	gs.save_run_path = slot_path(gs._storage_dir, slot_v)
 	gs.outline_scale = clampf(float(cfg.get_value("video", "outline_scale", 1.0)), 0.0, 1.5)
 	gs.brightness = clampf(float(cfg.get_value("video", "brightness", 1.0)), 0.5, 1.6)
+	var dh := String(cfg.get_value("video", "dyer_highlight", "subtle")).to_lower()
+	if gs.DYER_HIGHLIGHT_MODES.has(dh):
+		gs.dyer_highlight = dh
+	else:
+		gs.dyer_highlight = "subtle"
 	gs.fx_screen_shake = bool(cfg.get_value("video", "fx_screen_shake", true))
 	gs.fx_camera_roll_lock = bool(cfg.get_value("video", "fx_camera_roll_lock", false))
 	gs.fx_chromatic_aberration = bool(cfg.get_value("video", "fx_chromatic_aberration", true))
@@ -150,6 +155,7 @@ static func save_settings(gs: Node) -> void:
 	cfg.set_value("game", "secondary_curio", gs.secondary_curio)
 	cfg.set_value("video", "outline_scale", gs.outline_scale)
 	cfg.set_value("video", "brightness", gs.brightness)
+	cfg.set_value("video", "dyer_highlight", gs.dyer_highlight)
 	cfg.set_value("video", "fx_screen_shake", gs.fx_screen_shake)
 	cfg.set_value("video", "fx_camera_roll_lock", gs.fx_camera_roll_lock)
 	cfg.set_value("video", "fx_chromatic_aberration", gs.fx_chromatic_aberration)

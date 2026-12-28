@@ -58,6 +58,8 @@ var _secret_wall_nodes: Array[Node3D] = []
 var _crevasse_nodes: Array[Node3D] = []
 var _steam_vent_nodes: Array[Dictionary] = []
 var _bulkhead_nodes: Array[Dictionary] = []
+var _occluder_entries: Array[Dictionary] = []
+var faded_occluder_count: int = 0
 var _platform_nodes: Array[Node3D] = []
 var _last_dual_lantern: int = -1
 var _low_tunnel_nodes: Array[Node3D] = []
@@ -124,8 +126,8 @@ func _build_procedural_normals() -> void:
 
 ## Where a surface sits in the 2.5D staging, from its depth behind the walking lane:
 ## 0 = foreground / lane (full relief), 1 = far backdrop (quiet, matte, almost no relief).
-const GRIT_NEAR_Z := -1.6
-const GRIT_FAR_Z := -6.5
+const GRIT_NEAR_Z := -1.2
+const GRIT_FAR_Z := -4.6
 
 
 func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.42, min_roughness: float = 0.86, parent_xf: Transform3D = Transform3D.IDENTITY) -> void:
@@ -159,7 +161,7 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 					mat.normal_enabled = true
 					mat.normal_texture = normal_tex
 					# Three planes: crisp foreground relief, calmer midground, quiet backdrop
-					mat.normal_scale = 0.14 if is_flat_floor else lerpf(0.46, 0.05, recede)
+					mat.normal_scale = 0.14 if is_flat_floor else lerpf(0.46, 0.03, recede)
 					mat.uv1_triplanar = true
 					mat.uv1_world_triplanar = true
 					mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
@@ -171,9 +173,15 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 							minf(mat.albedo_color.b, 0.98) * 0.90,
 							mat.albedo_color.a
 						)
+					elif not is_flat_floor and recede > 0.25:
+						# Softly calm distant backdrop saturation & value contrast so Dyer's lane stays focal
+						var col := mat.albedo_color
+						var l := col.get_luminance()
+						var calm := Color(l, l, l, col.a).lerp(Color(0.24, 0.27, 0.31, col.a), 0.18)
+						mat.albedo_color = col.lerp(calm, clampf((recede - 0.25) * 0.34, 0.0, 0.26))
 					if mat.metallic < 0.45:
-						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else lerpf(min_roughness, 0.97, recede))
-						mat.metallic_specular = 0.08 if is_flat_floor else lerpf(0.16, 0.04, recede)
+						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else lerpf(min_roughness, 0.98, recede))
+						mat.metallic_specular = 0.08 if is_flat_floor else lerpf(0.16, 0.03, recede)
 				mi.set_surface_override_material(s, mat)
 	for child in node.get_children():
 		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness, xf)
@@ -272,8 +280,10 @@ func _setup_snow() -> void:
 
 func rebuild_world() -> void:
 	for c in _zone_root.get_children():
+		_zone_root.remove_child(c)
 		c.queue_free()
 	for c in _prop_root.get_children():
+		_prop_root.remove_child(c)
 		c.queue_free()
 	_prop_nodes.clear()
 	_ice_wall_nodes.clear()
@@ -517,6 +527,202 @@ func rebuild_world() -> void:
 
 	MiskatonicBuilder.build_campus_props(_prop_root, _fungal_nodes)
 	refresh_prop_visuals()
+	_index_occluders()
+
+
+func _collect_subtree_meshes(node: Node, parent_xf: Transform3D, out_meshes: Array, out_bounds: Dictionary) -> void:
+	var xf := parent_xf
+	if node is Node3D:
+		xf = parent_xf * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var wb: AABB = xf * mi.mesh.get_aabb()
+			if out_bounds["empty"]:
+				out_bounds["aabb"] = wb
+				out_bounds["empty"] = false
+			else:
+				out_bounds["aabb"] = (out_bounds["aabb"] as AABB).merge(wb)
+			out_meshes.append(mi)
+	for child in node.get_children():
+		_collect_subtree_meshes(child, xf, out_meshes, out_bounds)
+
+
+func _register_occluder_subtree(node: Node3D, parent_xf: Transform3D, kind: String) -> void:
+	var meshes: Array = []
+	var bounds := {"empty": true, "aabb": AABB()}
+	_collect_subtree_meshes(node, parent_xf, meshes, bounds)
+	if bounds["empty"] or meshes.is_empty():
+		return
+	var wb: AABB = bounds["aabb"]
+	var orig_overrides: Array = []
+	for mi_v in meshes:
+		var mi := mi_v as MeshInstance3D
+		var surf_orig: Array = []
+		for s in range(mi.mesh.get_surface_count()):
+			surf_orig.append(mi.get_surface_override_material(s))
+		orig_overrides.append(surf_orig)
+	_occluder_entries.append({
+		"node": node,
+		"kind": kind,
+		"aabb": wb,
+		"meshes": meshes,
+		"orig_overrides": orig_overrides,
+		"faded_mats": [],
+		"faded": false,
+	})
+
+
+func _index_occluders() -> void:
+	_occluder_entries.clear()
+	faded_occluder_count = 0
+	var seen_nodes := {}
+
+	# 1. All foreground 2.5D cover props & overhead framing props (FgCover_*, FgSilhouette_*)
+	var cover_root: Node3D = null
+	for pchild in _prop_root.get_children():
+		if pchild is Node3D and pchild.name == "DepthCoverProps" and not pchild.is_queued_for_deletion():
+			cover_root = pchild as Node3D
+	if cover_root != null:
+		var cxf := _prop_root.transform * cover_root.transform
+		for child in cover_root.get_children():
+			if child is Node3D and not child.is_queued_for_deletion():
+				_register_occluder_subtree(child as Node3D, cxf, "cover")
+				seen_nodes[child.get_instance_id()] = true
+
+	# 2. Walkable platforms / decks / stairs (faded ONLY when Dyer is behind them at deeper z,
+	# never while standing on top of them)
+	for pnode in _platform_nodes:
+		if is_instance_valid(pnode) and not pnode.is_queued_for_deletion():
+			_register_occluder_subtree(pnode, _prop_root.transform, "deck")
+			seen_nodes[pnode.get_instance_id()] = true
+
+	# 3. Any standalone foreground pillars / props in _zone_root whose center sits in front of lane (z > 0.45)
+	_scan_foreground_occluders(_zone_root, _zone_root.transform, seen_nodes)
+
+
+func _scan_foreground_occluders(node: Node, parent_xf: Transform3D, seen_nodes: Dictionary) -> void:
+	if node == _parallax_skyline_root or node.is_queued_for_deletion():
+		return
+	var xf := parent_xf
+	if node is Node3D:
+		xf = parent_xf * (node as Node3D).transform
+	if node is MeshInstance3D and not seen_nodes.has(node.get_instance_id()):
+		var mi := node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var nlow := mi.name.to_lower()
+			var skip := ("floor" in nlow or "ground" in nlow or "snow" in nlow or "water" in nlow or "plane" in nlow or "rug" in nlow or "sky" in nlow)
+			if not skip:
+				var wb: AABB = xf * mi.mesh.get_aabb()
+				var center_z := wb.position.z + wb.size.z * 0.5
+				var is_flat := maxf(wb.size.x, wb.size.z) > 2.4 and wb.size.y < 0.25
+				if not is_flat and center_z > 0.45 and wb.size.y > 0.35 and wb.size.x < 4.8 and wb.position.y < 3.2:
+					var surf_orig: Array = []
+					for s in range(mi.mesh.get_surface_count()):
+						surf_orig.append(mi.get_surface_override_material(s))
+					_occluder_entries.append({
+						"node": mi,
+						"kind": "pillar",
+						"aabb": wb,
+						"meshes": [mi],
+						"orig_overrides": [surf_orig],
+						"faded_mats": [],
+						"faded": false,
+					})
+					seen_nodes[mi.get_instance_id()] = true
+	for child in node.get_children():
+		_scan_foreground_occluders(child, xf, seen_nodes)
+
+
+func _ensure_faded_mats(entry: Dictionary) -> void:
+	var faded_mats: Array = entry["faded_mats"]
+	if not faded_mats.is_empty():
+		return
+	var meshes: Array = entry["meshes"]
+	for i in range(meshes.size()):
+		var mi_v = meshes[i]
+		var surf_faded: Array = []
+		if is_instance_valid(mi_v) and mi_v is MeshInstance3D:
+			var mi := mi_v as MeshInstance3D
+			if mi.mesh != null:
+				for s in range(mi.mesh.get_surface_count()):
+					var active := mi.get_active_material(s)
+					var fm: StandardMaterial3D
+					if active is StandardMaterial3D:
+						fm = (active as StandardMaterial3D).duplicate() as StandardMaterial3D
+					else:
+						fm = StandardMaterial3D.new()
+						fm.albedo_color = Color(0.16, 0.19, 0.24)
+					fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					fm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+					fm.albedo_color = Color(fm.albedo_color.r, fm.albedo_color.g, fm.albedo_color.b, 0.24)
+					surf_faded.append(fm)
+		faded_mats.append(surf_faded)
+
+
+## Fades any foreground pillar, cover prop, or blocking deck positioned between the camera and Dyer.
+## Works identically in Forward+ and gl_compatibility. Returns true if Dyer is currently occluded.
+func update_occluder_fades(player_pos: Vector3) -> bool:
+	var count := 0
+	var d_min_x := player_pos.x - 0.58
+	var d_max_x := player_pos.x + 0.58
+	var d_min_y := player_pos.y + 0.08
+	var d_max_y := player_pos.y + 1.88
+
+	for entry in _occluder_entries:
+		var root_v = entry["node"]
+		if not is_instance_valid(root_v):
+			continue
+		var root_node := root_v as Node
+		if root_node == null or root_node.is_queued_for_deletion():
+			continue
+		var wb: AABB = entry["aabb"]
+		var kind: String = String(entry["kind"])
+		var occ_min_x := wb.position.x - 0.32
+		var occ_max_x := wb.position.x + wb.size.x + 0.32
+		var occ_min_y := wb.position.y
+		var occ_max_y := wb.position.y + wb.size.y
+		var occ_center_z := wb.position.z + wb.size.z * 0.5
+		var occ_max_z := wb.position.z + wb.size.z
+
+		var z_in_front := (occ_max_z > player_pos.z + 0.15 and player_pos.z < -0.18) if kind == "deck" else (occ_center_z > player_pos.z + 0.25)
+		var x_overlap := d_max_x >= occ_min_x and d_min_x <= occ_max_x
+		var y_overlap := d_max_y >= occ_min_y and d_min_y <= occ_max_y
+		var standing_on := kind == "deck" and player_pos.y >= occ_max_y - 0.16
+		var should_fade := z_in_front and x_overlap and y_overlap and not standing_on
+
+		if should_fade:
+			count += 1
+		if should_fade != bool(entry["faded"]):
+			entry["faded"] = should_fade
+			var meshes: Array = entry["meshes"]
+			if should_fade:
+				_ensure_faded_mats(entry)
+				var faded_mats: Array = entry["faded_mats"]
+				for i in range(meshes.size()):
+					var mi_v = meshes[i]
+					if not is_instance_valid(mi_v) or not (mi_v is MeshInstance3D):
+						continue
+					var mi := mi_v as MeshInstance3D
+					if mi.mesh == null:
+						continue
+					var sf: Array = faded_mats[i]
+					for s in range(mini(mi.mesh.get_surface_count(), sf.size())):
+						mi.set_surface_override_material(s, sf[s])
+			else:
+				var orig_ov: Array = entry["orig_overrides"]
+				for i in range(meshes.size()):
+					var mi_v = meshes[i]
+					if not is_instance_valid(mi_v) or not (mi_v is MeshInstance3D):
+						continue
+					var mi := mi_v as MeshInstance3D
+					if mi.mesh == null:
+						continue
+					var so: Array = orig_ov[i]
+					for s in range(mini(mi.mesh.get_surface_count(), so.size())):
+						mi.set_surface_override_material(s, so[s])
+	faded_occluder_count = count
+	return count > 0
 
 
 func _make_box(size: Vector3, color: Color, roughness: float = 0.82, metallic: float = 0.0, emission: Color = Color.BLACK, em_energy: float = 0.0, use_grit: bool = true) -> MeshInstance3D:

@@ -29,6 +29,7 @@ var _outline_slider: HSlider
 var _outline_label: Label
 var _brightness_slider: HSlider
 var _brightness_label: Label
+var _highlight_btns: Dictionary = {}
 var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
@@ -483,6 +484,30 @@ func _build_journal() -> void:
 	MenuStyle.style_label(_brightness_label, "caption", MenuStyle.COL_VELLUM)
 	_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
 	bright_row.add_child(_brightness_label)
+
+	var hl_row := HBoxContainer.new()
+	hl_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	hl_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ctrl_tab.add_child(hl_row)
+	var hll := Label.new()
+	hll.text = "HIGHLIGHT DYER"
+	MenuStyle.style_label(hll, "caption", MenuStyle.COL_BRASS_HI)
+	hl_row.add_child(hll)
+	_highlight_btns.clear()
+	for mode_pair in [["off", "OFF"], ["subtle", "SUBTLE"], ["strong", "STRONG"]]:
+		var m_key: String = String(mode_pair[0])
+		var m_lbl: String = String(mode_pair[1])
+		var hbtn := Button.new()
+		hbtn.text = m_lbl
+		hbtn.custom_minimum_size = Vector2(78, 28)
+		hbtn.focus_mode = Control.FOCUS_ALL
+		hbtn.pressed.connect(func():
+			GameState.set_dyer_highlight(m_key)
+			_refresh_highlight_buttons()
+		)
+		hl_row.add_child(hbtn)
+		_highlight_btns[m_key] = hbtn
+	_refresh_highlight_buttons()
 
 	var fx_grid := GridContainer.new()
 	fx_grid.columns = 3
@@ -1068,6 +1093,17 @@ func _refresh_caseboard() -> void:
 	_case_vbox.add_child(atlas_panel)
 
 
+func _refresh_highlight_buttons() -> void:
+	for m_key in _highlight_btns.keys():
+		var hbtn: Button = _highlight_btns[m_key]
+		if not is_instance_valid(hbtn):
+			continue
+		if String(m_key) == GameState.dyer_highlight:
+			MenuStyle.style_button_primary(hbtn)
+		else:
+			MenuStyle.style_button_subtle(hbtn)
+
+
 func _refresh_settings_controls() -> void:
 	if _vol_slider and _vol_label:
 		_vol_slider.set_value_no_signal(GameState.volume * 100.0)
@@ -1082,6 +1118,7 @@ func _refresh_settings_controls() -> void:
 	if _brightness_slider and _brightness_label:
 		_brightness_slider.set_value_no_signal(GameState.brightness * 100.0)
 		_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
+	_refresh_highlight_buttons()
 	if _fx_shake_check:
 		_fx_shake_check.set_pressed_no_signal(GameState.fx_screen_shake)
 	if _fx_roll_check:
