@@ -7144,4 +7144,171 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	_assert(assay_fn.contains("SG ") and not assay_fn.to_lower().contains("gold") and not assay_fn.to_lower().contains("tok'l") and not assay_fn.to_lower().contains("basalt"), "v6.6: Mineralogy assay Field Note gives density clue without naming any mineral")
 	v66_pz.close_puzzle()
 
+	# -------------------------------------------------------------------------
+	# v6.7: Chapter V-VIII Signatures, Shifting Murals, and High-Insight NG+ Mutations
+	# -------------------------------------------------------------------------
+	# 1. Chapter V (Innsmouth): The Tide & The Look (flood wading slow, surge douses lamp, Look forces Deep One hunt)
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 12.0
+	GameState.player_y = 0.0
+	GameState.lamp_on = true
+	GameState.lamp_hooded = false
+	GameState.battery = 80.0
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_state = "STALK"
+	main.innsmouth.tide_state = "SURGE"
+	main.innsmouth.tide_timer = 6.0
+	main.innsmouth.tide_level = 1.35
+	main.innsmouth.look_exposure = 0.0
+	_assert(main.innsmouth.is_flooding_ground(0.0) and not main.innsmouth.is_flooding_ground(1.4), "v6.7 Ch. V Innsmouth: Flooded low route detected at ground level and clear on elevated transoms")
+	var look_hit := false
+	for _i in range(60):
+		var lr := main.innsmouth.step_look(0.1, true, 0.0)
+		if bool(lr["exposed"]):
+			look_hit = true
+			break
+	_assert(look_hit and main.innsmouth.look_exposure >= 4.5, "v6.7 Ch. V Innsmouth: Blazing ground-level lamp builds The Look exposure to alert threshold")
+	main.innsmouth.tide_state = "SURGE"
+	main.innsmouth.tide_timer = 6.0
+	main._physics_process(0.05)
+	_assert(not GameState.lamp_on, "v6.7 Ch. V Innsmouth: Surge peak (>= 1.48m) at ground level douses an unhooded blazing lamp")
+	GameState.lamp_on = true
+	GameState.lamp_hooded = false
+	main.innsmouth.tide_state = "LOW"
+	main.innsmouth.tide_timer = 10.0
+	main.innsmouth.tide_level = 0.0
+	main.innsmouth.look_exposure = 5.0
+	GameState.shoggoth_stun = 0.0
+	main._physics_process(0.05)
+	_assert(GameState.shoggoth_state == "HUNT" and GameState.innsmouth_hud_status.contains("THE LOOK"), "v6.7 Ch. V Innsmouth: The Look exposure draws the Deep One straight into HUNT and flags HUD")
+	var pre_decay := main.innsmouth.look_exposure
+	main.innsmouth.step_look(0.5, false, 0.0)
+	_assert(main.innsmouth.look_exposure < pre_decay, "v6.7 Ch. V Innsmouth: Hooding the lamp decays Look exposure")
+
+	# 2. Chapter VI (Dunwich): Dust That Walks (dusting ground leaves barrel-wide glowing prints even when Horror is > 10m away)
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 8.0
+	main.dunwich.entity_x = 24.0
+	main.dunwich.ground_dust_timer = 0.0
+	var dust_res := main.dunwich.dust_with_ibn_ghazi(GameState.player_x)
+	_assert(not bool(dust_res.get("dusted", true)) and bool(dust_res.get("ground_dusted", false)) and main.dunwich.ground_dust_timer >= 7.9, "v6.7 Ch. VI Dunwich: Powder of Ibn-Ghazi coats the dust floor for 8s even when the Horror is > 10m away")
+	main.actors.snow_footprints.clear()
+	main.dunwich._footstep_timer = 0.01
+	main._physics_process(0.05)
+	var has_dunwich_print := false
+	for fp in main.actors.snow_footprints:
+		if bool(fp.get("dunwich_dust", false)):
+			has_dunwich_print = true
+			break
+	_assert(has_dunwich_print, "v6.7 Ch. VI Dunwich: Unseen Horror walking through dusted ground leaves glowing barrel-wide footprints")
+
+	# 3. Chapter VII (Hyperborea): Cold Mirages (below 60% Heat, flare thrown onto mirage zone falls through)
+	main.launch_hyperborea_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(GameState.hyperborea_mirage_zones.size() >= 2, "v6.7 Ch. VII Hyperborea: Entering Commoriom initializes off-path Cold Mirage zones")
+	GameState.heat = 45.0
+	var mirage_x: float = float(GameState.hyperborea_mirage_zones[0])
+	main.actors.spawn_flare(mirage_x, 0.30, 0.0, -4.0, false)
+	var fl_ref: Dictionary = main.actors.flares[main.actors.flares.size() - 1]
+	main.hazards._update_charges_and_flares(0.08)
+	_assert(bool(fl_ref.get("mirage_drop", false)) and float(fl_ref.get("y", 0.0)) < 0.0, "v6.7 Ch. VII Hyperborea: Below 60%% Heat, flares landing on a Cold Mirage zone drop through with no floor")
+
+	# 4. Chapter VIII (Stregoicavar): Sweeping Monolith Shadow & 10s Eclipse Safe Window
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.beacons[0]["lit"] = false
+	GameState.armitage_ward_timer = 0.0
+	GameState.stregoicavar_midnight_timer = 50.0
+	GameState.sanity = 80.0
+	# Outside shadow band -> zero shadow Sanity drain
+	var next_shadow_x := 14.0 + 0.5 * (GameState.world_len - 22.0) * (1.0 + sin((50.0 - 0.1) * 0.28))
+	GameState.player_x = 2.5 if absf(next_shadow_x - 2.5) > 6.0 else GameState.world_len - 2.5
+	main._physics_process(0.1)
+	_assert(is_equal_approx(GameState.sanity, 80.0), "v6.7 Ch. VIII Stregoicavar: Standing outside the sweeping Monolith Shadow drains zero Sanity before midnight")
+	# Inside shadow band -> drains Sanity (~2.4/s)
+	GameState.player_x = GameState.stregoicavar_shadow_x
+	main._physics_process(0.2)
+	_assert(GameState.sanity < 80.0 and GameState.sanity > 78.5, "v6.7 Ch. VIII Stregoicavar: Standing inside the sweeping Monolith Shadow drains Sanity before midnight")
+	# Live midnight crossing opens 10s Eclipse Safe Window: all spans solid, stalker paused, dread suspended
+	GameState.lamp_on = true
+	GameState.battery = 85.0
+	GameState.insight = 0.0
+	var shadow_span: Dictionary = {}
+	for pl in GameState.platforms:
+		if String(pl.get("phase_mode", "")) == "shadow_solid":
+			shadow_span = pl
+			break
+	_assert(not shadow_span.is_empty() and not main.player.is_platform_solid(shadow_span), "v6.7 Ch. VIII Stregoicavar: Shadow-solid span starts phased while headlamp blazes before midnight")
+	var san_at_mid := GameState.sanity
+	GameState.stregoicavar_midnight_timer = 0.04
+	main._physics_process(0.1)
+	_assert(GameState.stregoicavar_eclipse_timer > 9.0 and main.player.is_platform_solid(shadow_span) and GameState.shoggoth_stun >= 9.0 and is_equal_approx(GameState.sanity, san_at_mid), "v6.7 Ch. VIII Stregoicavar: Midnight crossing opens a 10s Eclipse Safe Window solidifying all spans and pausing dread")
+
+	# 5. Murals That Move When Unwatched (Insight >= 60, >= 28m off-screen, preserves gate_code)
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var target_mural: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "mural":
+			target_mural = h
+			break
+	var mural_id := String(target_mural["id"])
+	var orig_gate_code: Array = GameState.gate_code.duplicate()
+	var orig_glyph: String = String(target_mural["glyph"])
+	GameState.murals_decoded[mural_id] = true
+	GameState.known_glyphs[int(target_mural["mural_idx"])] = orig_glyph
+	GameState.insight = 62.0
+	GameState.sanity = 70.0
+	GameState.seams_revealed = false
+	GameState.player_x = clampf(float(target_mural["x"]) - 32.0, 2.0, GameState.world_len - 2.0)
+	if absf(GameState.player_x - float(target_mural["x"])) < 28.0:
+		GameState.player_x = clampf(float(target_mural["x"]) + 32.0, 2.0, GameState.world_len - 2.0)
+	main.survival._update_survival_and_ambience(0.05, GameState.get_current_zone(), false, false)
+	_assert(GameState.shifted_mural_id == mural_id, "v6.7 Shifting Murals: Decoded mural shifts when unwatched >= 28m away at Insight >= 60")
+	var ins_before_rerub := GameState.insight
+	GameState.player_x = float(target_mural["x"])
+	GameState.player_y = float(target_mural.get("y", 0.0))
+	main.interactions.interact(target_mural)
+	_assert(GameState.shifted_mural_redecoded and GameState.insight >= ins_before_rerub + 9.9 and GameState.seams_revealed and GameState.gate_code == orig_gate_code and GameState.known_glyphs[int(target_mural["mural_idx"])] == orig_glyph, "v6.7 Shifting Murals: Second-hand rubbing grants +10 Insight and marks hidden seams without ever altering gate_code")
+	main.modals.dialog.close_log()
+
+	# 6. High-Insight Second Expedition (NG+) World Mutations
+	var ng_thoughts: Array[String] = []
+	var ng_cb := func(msg: String, _dur: float) -> void: ng_thoughts.append(msg)
+	GameState.field_thought.connect(ng_cb)
+	GameState.start_return_expedition_ngplus()
+	var has_ng_note := false
+	for jn in GameState.journal_notes:
+		if String(jn.get("id", "")) == "ngplus_foreshadow":
+			has_ng_note = true
+			break
+	_assert(GameState.upper_caches_marked and has_ng_note, "v6.7 NG+ World Mutations: Return Expedition auto-marks upper caches and logs foreshadowing journal note")
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	_assert(GameState.upper_caches_marked, "v6.7 NG+ World Mutations: Upper cache markers persist into Chapter I build_expedition() under NG+")
+	GameState.player_x = GameState.ruins_start_x + 4.0
+	main.survival._update_survival_and_ambience(0.05, GameState.get_current_zone(), true, false)
+	var saw_ng_foreshadow := false
+	for tmsg in ng_thoughts:
+		if GameState.CosmicHorrorPackScript.NGPLUS_FORESHADOW_LINES.has(tmsg):
+			saw_ng_foreshadow = true
+			break
+	_assert(saw_ng_foreshadow, "v6.7 NG+ World Mutations: Entering Antarctic ruins under NG+ emits a cosmic foreshadowing thought")
+	GameState.field_thought.disconnect(ng_cb)
+	GameState.return_expedition_ngplus = false
+	GameState.ngplus_term_count = 0
+
+
 

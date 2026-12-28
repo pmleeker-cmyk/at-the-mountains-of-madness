@@ -167,6 +167,7 @@ func start_expedition() -> void:
 
 
 func start_daily_dispatch() -> void:
+	GameState.return_expedition_ngplus = false
 	GameState.is_daily_dispatch = true
 	var d_seed := GameState.daily_seed_code()
 	GameState.build_expedition(d_seed, GameState.difficulty)
@@ -176,6 +177,7 @@ func start_daily_dispatch() -> void:
 
 func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 	if roll_fresh_world:
+		GameState.return_expedition_ngplus = false
 		GameState.is_daily_dispatch = false
 		GameState.campus_preps.clear()
 		GameState.campus_clues.clear()
@@ -318,6 +320,7 @@ func save_and_return_to_title() -> void:
 
 func restart_expedition(new_random_seed: bool) -> void:
 	if new_random_seed:
+		GameState.return_expedition_ngplus = false
 		GameState.is_daily_dispatch = false
 	var target_seed := GameState.random_seed_code() if new_random_seed else GameState.seed_code
 	modals.star_lock.close_star_lock()
@@ -760,9 +763,24 @@ func step_simulation(delta: float) -> void:
 			if GameState.callout_cd <= 0.0:
 				GameState.callout_cd = 3.2
 				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "SPRING TIDE COLD!", Color(0.55, 0.88, 0.96))
+		if innsmouth.tide_level >= 1.48 and GameState.player_y < 0.8 and GameState.lamp_on and not GameState.lamp_hooded:
+			GameState.lamp_on = false
+			AudioEngine.play_sfx("drip", -2.0, 0.72)
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "SURGE DOUSED LAMP — CLIMB!", Color(0.52, 0.86, 0.98))
+		var lamp_blazing := GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0
+		var look_res := innsmouth.step_look(dt, lamp_blazing, GameState.player_y)
+		if bool(look_res.get("exposed", false)) and GameState.shoggoth_stun <= 0.0:
+			GameState.shoggoth_state = "HUNT"
+			GameState.shoggoth_investigate_x = GameState.player_x
+			GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 5.0)
+			if GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 3.6
+				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.5, "THE LOOK — HOOD LAMP OR CLIMB!", Color(0.95, 0.62, 0.42))
 		if bool(tide["fog_horn_masking"]):
 			GameState.echo = maxf(0.0, GameState.echo - 6.0 * dt)
 		var mask_s := " · FOG-HORN MASK" if bool(tide["fog_horn_masking"]) else ""
+		if bool(look_res.get("exposed", false)):
+			mask_s += " · THE LOOK"
 		if innsmouth.is_door_holding("gilman_204"):
 			var p_res := innsmouth.advance_pursuer("gilman_204", dt)
 			if bool(p_res["breached"]):
@@ -776,6 +794,8 @@ func step_simulation(delta: float) -> void:
 		var d_res := dunwich.step(dt, GameState.player_x, GameState.hidden_full)
 		if float(d_res["tremor"]) > 0.65 and not bool(d_res["banished"]):
 			GameState.shake = maxf(GameState.shake, float(d_res["tremor"]) * 0.18)
+		if bool(d_res.get("dust_footprint", false)):
+			actors.spawn_dunwich_footprint(dunwich.entity_x, 0.0)
 		if bool(d_res.get("footstep_ripple", false)):
 			actors.spawn_debris(dunwich.entity_x, 0.2, Color(0.55, 0.48, 0.36), 7)
 			AudioEngine.play_sfx_at("impact_thwack", dunwich.entity_x - GameState.player_x, -10.0, 0.65)
@@ -799,8 +819,8 @@ func step_simulation(delta: float) -> void:
 		var rate := 0.5 if fire_lit else 1.0
 		var prev_mid := GameState.stregoicavar_midnight_timer
 		GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - dt * rate)
+		var bx := float(GameState.beacons[0].get("x", 22.0)) if GameState.beacons.size() > 0 else 22.0
 		if fire_lit:
-			var bx := float(GameState.beacons[0].get("x", 22.0))
 			if absf(GameState.player_x - bx) < 4.8:
 				GameState.heat = minf(100.0, GameState.heat + 4.0 * dt)
 			if GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - bx) < 8.5:
@@ -808,15 +828,30 @@ func step_simulation(delta: float) -> void:
 				GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 2.4)
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + rep_dir * 3.2, 2.5, GameState.world_len - 2.5)
 				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.6, "WATCH-FIRE REPULSION!", Color(1.0, 0.72, 0.34))
-		if GameState.stregoicavar_midnight_timer <= 0.0:
+		if GameState.stregoicavar_midnight_timer > 0.0:
+			# Sweeping Monolith Shadow: drains Sanity inside the shadow band, zero outside before midnight
+			GameState.stregoicavar_shadow_x = 14.0 + 0.5 * (GameState.world_len - 22.0) * (1.0 + sin(GameState.stregoicavar_midnight_timer * 0.28))
+			var sheltered_by_fire := fire_lit and absf(GameState.player_x - bx) < 4.8
+			if absf(GameState.player_x - GameState.stregoicavar_shadow_x) < 3.2 and not sheltered_by_fire and GameState.armitage_ward_timer <= 0.0:
+				GameState.sanity = maxf(0.0, GameState.sanity - 2.4 * dt)
+				GameState.check_vitals()
+		else:
 			if prev_mid > 0.0:
+				GameState.stregoicavar_eclipse_timer = 10.0
+				GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 10.0)
+				world_builder.sync_dual_state_platforms(true)
 				AudioEngine.play_sfx("clash_roar")
 				GameState.shake = maxf(GameState.shake, 0.85)
-				GameState.toast_requested.emit("MIDNIGHT TOLLS OVER STREGOICAVAR — SHATTER THE BLACK STONE NOW!", 4.0)
-			var dread_rate := 1.8 if fire_lit else 4.2
-			GameState.sanity = maxf(0.0, GameState.sanity - dread_rate * dt)
-			GameState.shake = maxf(GameState.shake, 0.14)
-			GameState.check_vitals()
+				GameState.toast_requested.emit("MIDSUMMER MIDNIGHT ECLIPSE (10s) — ALL SPANS SOLID · SHATTER THE BLACK STONE!", 4.5)
+			if GameState.stregoicavar_eclipse_timer > 0.0:
+				GameState.stregoicavar_eclipse_timer = maxf(0.0, GameState.stregoicavar_eclipse_timer - dt)
+				if GameState.stregoicavar_eclipse_timer <= 0.0:
+					world_builder.sync_dual_state_platforms(true)
+			else:
+				var dread_rate := 1.8 if fire_lit else 4.2
+				GameState.sanity = maxf(0.0, GameState.sanity - dread_rate * dt)
+				GameState.shake = maxf(GameState.shake, 0.14)
+				GameState.check_vitals()
 	if GameState.chapter != 0:
 		var dw_dist := absf(dunwich.entity_x - GameState.player_x) if GameState.chapter == 6 else 99.0
 		AudioEngine.tick_expedition_ambience(dt, GameState.chapter, GameState.sanity, innsmouth.tide_level if GameState.chapter == 5 else 0.0, dw_dist, GameState.stregoicavar_midnight_timer)

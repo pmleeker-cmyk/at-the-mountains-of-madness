@@ -20,6 +20,7 @@ var tide_state: String = "LOW"
 var tide_timer: float = TIDE_LOW_DUR
 var tide_level: float = 0.0
 var fog_horn_clock: float = 0.0
+var look_exposure: float = 0.0
 var doors: Dictionary = {} # door_id -> {id, x, bolted, hold_timer, broken}
 
 
@@ -28,6 +29,7 @@ func reset() -> void:
 	tide_timer = TIDE_LOW_DUR
 	tide_level = 0.0
 	fog_horn_clock = 0.0
+	look_exposure = 0.0
 	doors.clear()
 
 
@@ -37,6 +39,7 @@ func serialize() -> Dictionary:
 		"tide_timer": tide_timer,
 		"tide_level": tide_level,
 		"fog_horn_clock": fog_horn_clock,
+		"look_exposure": look_exposure,
 		"doors": doors.duplicate(true),
 	}
 
@@ -48,6 +51,7 @@ func deserialize(data: Dictionary) -> void:
 	tide_timer = float(data.get("tide_timer", TIDE_LOW_DUR))
 	tide_level = float(data.get("tide_level", 0.0))
 	fog_horn_clock = float(data.get("fog_horn_clock", 0.0))
+	look_exposure = float(data.get("look_exposure", 0.0))
 	var saved_doors = data.get("doors", {})
 	if saved_doors is Dictionary:
 		for did in saved_doors.keys():
@@ -103,6 +107,19 @@ func advance_pursuer(door_id: String, dt: float) -> Dictionary:
 
 func is_fog_horn_masking() -> bool:
 	return fog_horn_clock >= (FOG_HORN_PERIOD - FOG_HORN_ACTIVE_WINDOW)
+
+
+func is_flooding_ground(player_y: float) -> bool:
+	return tide_level >= 1.25 and player_y < 0.85
+
+
+func step_look(dt: float, lamp_blazing: bool, player_y: float) -> Dictionary:
+	var step_dt := maxf(0.0, dt)
+	if lamp_blazing and player_y < 1.2:
+		look_exposure = minf(6.0, look_exposure + 0.85 * step_dt)
+	else:
+		look_exposure = maxf(0.0, look_exposure - 1.15 * step_dt)
+	return {"exposed": look_exposure >= 4.5, "level": look_exposure}
 
 
 func step(dt: float, player_y: float) -> Dictionary:

@@ -739,6 +739,20 @@ func interact(h: Dictionary) -> void:
 			var lore: Dictionary = h["lore"]
 			var glyph: String = String(h["glyph"])
 			if GameState.murals_decoded.has(hid):
+				if hid == GameState.shifted_mural_id and not GameState.shifted_mural_redecoded:
+					GameState.shifted_mural_redecoded = true
+					GameState.insight = minf(100.0, GameState.insight + 10.0)
+					if GameState.armitage_ward_timer <= 0.0:
+						GameState.sanity = maxf(12.0, GameState.sanity - 5.0)
+					GameState.seams_revealed = true
+					var shift_note := "Second-hand rubbing taken after the stone moved unwatched. The star-lock glyph (%s) holds firm, yet the border frieze now depicts an extra hairline seam running behind the basalt gallery—caches marked." % glyph
+					GameState.add_journal_note("mural_shift_" + hid, "mural", "%s · SECOND RUBBING" % String(h["label"]).to_upper(), "Shifted Relief (Insight 60+)", shift_note)
+					AudioEngine.play_sfx("paper", -3.0, 0.92)
+					GameState.float_text_requested.emit(float(h["x"]), 2.3, "SHIFTED RELIEF · +10 INS · CACHES MARKED", Color(0.80, 0.64, 1.0))
+					world_builder.refresh_prop_visuals()
+					hud.refresh()
+					modals.dialog.open_log(String(h["label"]) + " · ALTERED RELIEF", "%s\n\n[SECOND-HAND RUBBING · SEAL %s UNCHANGED: %s]" % [shift_note, rom, glyph], "+10 Insight · Hidden Seams Marked", [])
+					return
 				modals.dialog.open_log(String(h["label"]), "%s\n\n[DECODED · SEAL %s: %s]" % [lore["text"], rom, glyph], "", [])
 				return
 			if not GameState.has_pickaxe:

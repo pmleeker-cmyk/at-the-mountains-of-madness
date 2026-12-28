@@ -245,6 +245,12 @@ const PLATE_TO_BESTIARY: Dictionary = {
 	"plate_black_stone": "black_stone_entity",
 }
 
+const NGPLUS_FORESHADOW_LINES: Array[String] = [
+	"Wait—these Antarctic bas-reliefs weren't here in 1931: hexagonal ice spires like Gaspard du Nord's Commoriom!",
+	"A second frieze has been cut beneath the star-seal—an octagonal Hungarian monolith crowned by a bloated shadow.",
+	"My REC-4 already holds bearings I haven't logged yet; phantom upper caches blink along the ridge like warning lamps.",
+]
+
 
 static func region_for_chapter(ch: int) -> String:
 	match ch:

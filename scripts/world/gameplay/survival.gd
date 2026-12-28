@@ -17,6 +17,7 @@ var _phantom_blip_cd: float = 14.0
 var _low_sanity_idx: int = 0
 var _phantom_radio_idx: int = 0
 var _escalation_emitted: Dictionary = {}
+var _ngplus_foreshadow_emitted: bool = false
 
 
 func _init(main_game: MainGame) -> void:
@@ -37,6 +38,7 @@ func reset() -> void:
 	_low_sanity_idx = 0
 	_phantom_radio_idx = 0
 	_escalation_emitted.clear()
+	_ngplus_foreshadow_emitted = false
 
 
 func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
@@ -211,6 +213,26 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 					AudioEngine.play_sfx_at("radio_tune", swx - GameState.player_x, -12.0, 1.25)
 					GameState.float_text_requested.emit(swx, 2.2, "HOLLOW MASONRY (INSIGHT 60+)", Color(0.80, 0.62, 1.0))
 					break
+
+	# Murals That Move When Unwatched (Chapter I, Insight >= 60, decoded mural >= 28m off-screen)
+	if GameState.chapter == 1 and GameState.insight >= 60.0 and GameState.shifted_mural_id == "" and not GameState.murals_decoded.is_empty():
+		for h in GameState.hotspots:
+			if String(h.get("kind", "")) == "mural":
+				var hid := String(h.get("id", ""))
+				if GameState.murals_decoded.has(hid) and absf(float(h.get("x", 0.0)) - GameState.player_x) >= 28.0:
+					GameState.shifted_mural_id = hid
+					if game.world_builder != null:
+						game.world_builder.refresh_prop_visuals()
+					break
+
+	# High-Insight Second Expedition (NG+): foreshadowing callout on first entry into Antarctic ruins
+	if GameState.return_expedition_ngplus and not _ngplus_foreshadow_emitted and GameState.chapter == 1 and in_ruins:
+		_ngplus_foreshadow_emitted = true
+		var lines: Array = GameState.CosmicHorrorPackScript.NGPLUS_FORESHADOW_LINES
+		if not lines.is_empty():
+			var ng_line := String(lines[(maxi(1, GameState.ngplus_term_count) - 1) % lines.size()])
+			GameState.callout_cd = maxf(GameState.callout_cd, 5.0)
+			GameState.field_thought.emit(ng_line, 4.4)
 
 	# Ambient SFX timers
 	if GameState.chapter in [1, 4] and absf(GameState.player_x - GameState.stove_x) < 8.5:
