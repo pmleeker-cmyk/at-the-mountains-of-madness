@@ -73,9 +73,7 @@ func _handle_click(pos: Vector2) -> void:
 			var c := _hydro_center()
 			var ang := atan2(pos.y - c.y, pos.x - c.x) + PI * 0.5
 			var b_idx := posmod(int(roundf(ang / (TAU / 12.0))), 12)
-			screen.hydro_bearing = b_idx
-			AudioEngine.play_sfx("dial_turn", -5.0)
-			queue_redraw()
+			screen.set_hydro_bearing(b_idx)
 		"geology_assay":
 			if pos.y > h - 104.0:
 				var idx := clampi(int((pos.x / w) * 3.0), 0, 2)
@@ -107,9 +105,12 @@ func _caption(pos: Vector2, text: String, col: Color = MenuStyle.COL_BRASS, max_
 	ApparatusKit.draw_text(self, pos, text, MenuStyle.FS_MICRO, col, max_w, align)
 
 
-## Left: five brass reed sliders, each with its marked notch. Right: the
-## standing wave on the oscilloscope, which settles onto the reference wave
-## as the reeds come into tune.
+## Left: five brass reed sliders. A reed's harmonic notch is engraved in
+## verdigris only once the reed has locked onto it (or, at Insight 85+, from
+## the start), so the reeds are tuned by ear and by the scope, not by dragging
+## each collar to a line. Right: the standing wave on the oscilloscope, which
+## settles onto the reference wave as the reeds come into tune; the thin trace
+## is the beat of the reed in hand alone.
 func _draw_zann(w: float, _h: float) -> void:
 	var sig := ApparatusKit.COL_SIGNAL
 	var slot_w := _reed_slot_w()
@@ -126,9 +127,10 @@ func _draw_zann(w: float, _h: float) -> void:
 		for k in range(5):
 			var sy := lerpf(bot - 16.0, top + 16.0, float(k) / 4.0)
 			draw_line(Vector2(rx - 5.0, sy), Vector2(rx + 5.0, sy), Color(MenuStyle.COL_BRASS, 0.3), 1.0)
-		# The marked notch this reed must reach
-		var ty := lerpf(bot - 16.0, top + 16.0, float(screen.zann_target[i]) / 4.0)
-		draw_line(Vector2(rx - 20.0, ty), Vector2(rx + 20.0, ty), sig, 2.0)
+		# The harmonic notch: shown only once found, or to a mind that already hears it
+		if screen.zann_notch_visible(i):
+			var ty := lerpf(bot - 16.0, top + 16.0, float(screen.zann_target[i]) / 4.0)
+			draw_line(Vector2(rx - 20.0, ty), Vector2(rx + 20.0, ty), Color(sig, 1.0 if matched else 0.55), 2.0)
 		# The brass collar where the reed sits now
 		var cy := lerpf(bot - 16.0, top + 16.0, float(screen.zann_reeds[i]) / 4.0)
 		var collar := Rect2(Vector2(rx - 11.0, cy - 8.0), Vector2(22.0, 16.0))
@@ -164,12 +166,27 @@ func _draw_zann(w: float, _h: float) -> void:
 		pts_c.append(Vector2(x, ocy + wc))
 	draw_polyline(pts_t, Color(sig, 0.5), 1.5, true)
 	draw_polyline(pts_c, sig.lightened(0.2) if tuned else MenuStyle.COL_BRASS_HI, 2.2, true)
+	# The reed in hand, alone: its beat against the reference slows and flattens as it nears its harmonic
+	var sel_err := absf(float(screen.zann_reeds[screen.zann_selected] - screen.zann_target[screen.zann_selected]))
+	if sel_err > 0.05:
+		var pts_s := PackedVector2Array()
+		for s in range(64):
+			var u := float(s) / 63.0
+			var beat := sin(u * TAU * sel_err * 1.5 + screen._anim_t * (1.2 + sel_err * 1.6))
+			pts_s.append(Vector2(ox0 + 8.0 + u * (ow - 16.0), scope.end.y - 16.0 + beat * (3.0 + sel_err * 2.2)))
+		draw_polyline(pts_s, Color(MenuStyle.COL_VELLUM, 0.55), 1.2, true)
+	else:
+		draw_line(Vector2(ox0 + 8.0, scope.end.y - 16.0), Vector2(ox0 + ow - 8.0, scope.end.y - 16.0), Color(sig, 0.8), 1.2)
+	_caption(Vector2(ox0 + 8.0, scope.end.y - 26.0), "REED %d BEAT" % (screen.zann_selected + 1), MenuStyle.COL_VELLUM_DIM)
 	_caption(Vector2(ox0, top - 9.0), "RESONANCE")
 	_caption(Vector2(ox0, top - 9.0), "HARMONIZED" if tuned else "DISSONANT", sig if tuned else MenuStyle.COL_BRASS_HI, ow, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-## Left: the sighted star-triangle, bowing as the mirror and prism are warped.
-## Right: the angle sum and the two vernier readings.
+## Left: the sighted star-triangle, bowing as the mirror and prism are warped;
+## its sides run from cold brass to verdigris as the sight converges.
+## Right: the angle sum, a convergence gauge and the two vernier readings. The
+## verniers show only where they stand, never where they belong; at Insight 85+
+## the horizon mirror alone betrays its true mark.
 func _draw_sextant(w: float, h: float) -> void:
 	var sig := ApparatusKit.COL_SIGNAL
 	var c := Vector2(w * 0.28, h * 0.52)
@@ -190,7 +207,9 @@ func _draw_sextant(w: float, h: float) -> void:
 		c + Vector2(-rr * 0.88 + dp * 6.0, rr * 0.62),
 	]
 	var matched := (screen.sextant_mirror == screen.sextant_target_m and screen.sextant_prism == screen.sextant_target_p)
-	var edge_col := sig.lightened(0.15) if matched else MenuStyle.COL_BRASS_HI
+	# Hot / cold: 0 when the sight is as far out as it can be, 1 when it closes
+	var heat := screen.get_sextant_convergence()
+	var edge_col := sig.lightened(0.15) if matched else Color(0.46, 0.52, 0.60).lerp(MenuStyle.COL_BRASS_HI, heat)
 	for i in range(3):
 		var p0: Vector2 = verts[i]
 		var p1: Vector2 = verts[(i + 1) % 3]
@@ -212,17 +231,22 @@ func _draw_sextant(w: float, h: float) -> void:
 	_caption(Vector2(tx, 46.0), "ANGLE SUM OF THE SIGHTED TRIANGLE", MenuStyle.COL_BRASS, tw)
 	ApparatusKit.draw_text(self, Vector2(tx, 86.0), "%d°" % screen.get_sextant_angle_sum(), 34, sig.lightened(0.15) if matched else MenuStyle.COL_VELLUM, tw)
 	ApparatusKit.draw_text(self, Vector2(tx + 92.0, 86.0), "of 225°", MenuStyle.FS_BODY, MenuStyle.COL_VELLUM_DIM, tw - 92.0)
-	draw_line(Vector2(tx, 104.0), Vector2(tx + tw, 104.0), MenuStyle.COL_BRASS_DIM, 1.0)
+	# Convergence gauge under the sum
+	var conv := Rect2(Vector2(tx, 98.0), Vector2(tw, 8.0))
+	draw_rect(conv, ApparatusKit.PLATE_BG, true)
+	draw_rect(Rect2(conv.position + Vector2(1.0, 1.0), Vector2((tw - 2.0) * heat, 6.0)), sig if matched else Color(0.46, 0.52, 0.60).lerp(MenuStyle.COL_BRASS_HI, heat), true)
+	draw_rect(conv, MenuStyle.COL_BRASS_DIM, false, 1.0)
 	var rows := [
 		["HORIZON MIRROR", screen.sextant_mirror, screen.sextant_target_m],
 		["ELDER PRISM", screen.sextant_prism, screen.sextant_target_p],
 	]
 	for i in range(2):
 		var y := 134.0 + float(i) * 44.0
-		var ok: bool = int(rows[i][1]) == int(rows[i][2])
 		_caption(Vector2(tx, y - 16.0), String(rows[i][0]))
-		ApparatusKit.draw_text(self, Vector2(tx, y + 6.0), ("%+d" % int(rows[i][1])) if int(rows[i][1]) != 0 else "0", MenuStyle.FS_HEADER, sig.lightened(0.15) if ok else MenuStyle.COL_VELLUM, 60.0)
-		ApparatusKit.draw_text(self, Vector2(tx + 60.0, y + 4.0), "set true" if ok else "true at %+d" % int(rows[i][2]), MenuStyle.FS_CAPTION, sig if ok else MenuStyle.COL_VELLUM_DIM, tw - 60.0)
+		ApparatusKit.draw_text(self, Vector2(tx, y + 6.0), ("%+d" % int(rows[i][1])) if int(rows[i][1]) != 0 else "0", MenuStyle.FS_HEADER, sig.lightened(0.15) if matched else MenuStyle.COL_VELLUM, 60.0)
+		var note := screen.sextant_vernier_note(i)
+		if note != "":
+			ApparatusKit.draw_text(self, Vector2(tx + 60.0, y + 4.0), note, MenuStyle.FS_CAPTION, sig if matched or i == 0 else MenuStyle.COL_VELLUM_DIM, tw - 60.0)
 
 
 ## Three metal strips of wave-script. Each locks (verdigris) when its crest
@@ -264,12 +288,15 @@ func _draw_yith(w: float, h: float) -> void:
 
 
 ## Left: the bearing ring and needle. Right: the two ear-tube gauges, the
-## bearing in degrees and whether the Morse key has been tapped.
+## bearing in degrees and whether the Morse key has been tapped. Each ear-tube
+## reads its own side: the carrier is louder in the tube it lies toward, and
+## the two only stand level (and full) when the needle is centred on it. The
+## needle and readout stay plain brass until a Morse ping comes back.
 func _draw_hydrophone(w: float, h: float) -> void:
 	var sig := ApparatusKit.COL_SIGNAL
 	var c := _hydro_center()
 	var r := minf(100.0, h * 0.5 - 30.0)
-	var matched := (screen.hydro_bearing == screen.hydro_target)
+	var matched := screen.hydro_ping_returned()
 	draw_circle(c, r, ApparatusKit.PLATE_BG)
 	draw_arc(c, r, 0.0, TAU, 64, MenuStyle.COL_BRASS, 2.0, true)
 	draw_arc(c, r - 16.0, 0.0, TAU, 64, Color(MenuStyle.COL_BRASS, 0.25), 1.0, true)
@@ -289,13 +316,13 @@ func _draw_hydrophone(w: float, h: float) -> void:
 	draw_circle(c, 6.0, MenuStyle.COL_BRASS_HI)
 	draw_circle(c, 2.5, MenuStyle.COL_INK)
 
-	var ang_diff := mini(absi(screen.hydro_bearing - screen.hydro_target), 12 - absi(screen.hydro_bearing - screen.hydro_target))
-	var level := clampf(1.0 - float(ang_diff) / 5.0, 0.08, 1.0)
+	var ears := screen.get_hydro_ear_levels()
 	var bx := w * 0.56
 	var bw := w - bx - 28.0
 	var gauges := ["PORT EAR-TUBE", "STARBOARD EAR-TUBE"]
 	for g in range(2):
 		var gy := 50.0 + float(g) * 46.0
+		var level: float = ears[g]
 		_caption(Vector2(bx, gy - 6.0), gauges[g])
 		_caption(Vector2(bx, gy - 6.0), "%d%%" % roundi(level * 100.0), sig if matched else MenuStyle.COL_VELLUM_DIM, bw, HORIZONTAL_ALIGNMENT_RIGHT)
 		var bar := Rect2(Vector2(bx, gy), Vector2(bw, 14.0))

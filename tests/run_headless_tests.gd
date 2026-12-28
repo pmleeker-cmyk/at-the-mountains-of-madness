@@ -6467,3 +6467,153 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	_assert(is_instance_valid(main.hud._pack_camera_group) and main.hud._pack_camera_group.modulate.a < 0.5 and is_instance_valid(main.hud._pack_dash_group) and main.hud._pack_dash_group.modulate.a < 0.5, "Pocket strip dims Camera [V] and Dash [SPACE] while on cooldown")
 
 
+
+	# ── v6.3 UI: puzzles that do not spoil themselves, radio ergonomics, horror-UX cues ──
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.modals.dialog.close_log()
+	var v63_pz: MythosPuzzleScreen = main.modals.puzzle
+	var v63_insight := GameState.insight
+
+	# 1. Gilman's Sextant: no "true at" beside either vernier; hot/cold convergence; one hint at Insight 85+
+	GameState.insight = 0.0
+	v63_pz.open_puzzle("gilman_sextant", "v63_sextant", func(): pass)
+	_assert(v63_pz.sextant_vernier_note(0) == "" and v63_pz.sextant_vernier_note(1) == "", "Sextant: neither vernier names its true mark at ordinary Insight")
+	var v63_conv_far := v63_pz.get_sextant_convergence()
+	v63_pz.sextant_mirror = v63_pz.sextant_target_m
+	_assert(v63_pz.get_sextant_convergence() > v63_conv_far and v63_pz.get_sextant_convergence() < 1.0, "Sextant: the convergence gauge warms as the mirror nears true, and is not full until both are set")
+	v63_pz.sextant_prism = v63_pz.sextant_target_p
+	_assert(is_equal_approx(v63_pz.get_sextant_convergence(), 1.0) and v63_pz.sextant_vernier_note(1) == "set true", "Sextant: gauge is full and both verniers read 'set true' only when the triangle closes")
+	v63_pz.sextant_mirror = clampi(-v63_pz.sextant_target_m, -4, 4)
+	v63_pz.sextant_prism = 0
+	GameState.insight = 90.0
+	_assert(v63_pz.sextant_vernier_note(0).begins_with("true at") and v63_pz.sextant_vernier_note(1) == "", "Sextant: Insight 85+ reveals the mirror vernier only, never the prism")
+	GameState.insight = 0.0
+	v63_pz.close_puzzle()
+
+	# 2. Zann's pipe: a reed's notch is hidden until it locks, or until Insight 85+
+	v63_pz.open_puzzle("zann_pipe", "v63_zann", func(): pass)
+	var v63_off := -1
+	for zi in range(5):
+		if v63_pz.zann_reeds[zi] != v63_pz.zann_target[zi]:
+			v63_off = zi
+			break
+	_assert(v63_off >= 0 and not v63_pz.zann_notch_visible(v63_off), "Zann pipe: an untuned reed's target notch is not drawn")
+	v63_pz.zann_reeds[v63_off] = v63_pz.zann_target[v63_off]
+	_assert(v63_pz.zann_notch_visible(v63_off), "Zann pipe: the notch appears once the reed locks onto its harmonic")
+	v63_pz.zann_reeds[v63_off] = (v63_pz.zann_target[v63_off] + 1) % 5
+	GameState.insight = 90.0
+	_assert(v63_pz.zann_notch_visible(v63_off), "Zann pipe: Insight 85+ shows the notches from the start")
+	GameState.insight = 0.0
+	_assert(not v63_pz._instructions("zann_pipe").contains("marked notch"), "Zann pipe: the instruction no longer points at marked notches")
+	v63_pz.close_puzzle()
+
+	# 3. U-29 hydrophone: signed ear-tube balance, and the Morse ping is required before the lock
+	v63_pz.open_puzzle("u29_hydrophone", "v63_hydro", func(): pass)
+	v63_pz.set_hydro_bearing(v63_pz.hydro_target - 2) # carrier 60 degrees clockwise: to starboard
+	var v63_ears := v63_pz.get_hydro_ear_levels()
+	_assert(v63_ears[1] > v63_ears[0] + 0.2, "Hydrophone: carrier to starboard is louder in the starboard ear-tube (port %.2f, starboard %.2f)" % [v63_ears[0], v63_ears[1]])
+	v63_pz.set_hydro_bearing(v63_pz.hydro_target + 2)
+	v63_ears = v63_pz.get_hydro_ear_levels()
+	_assert(v63_ears[0] > v63_ears[1] + 0.2, "Hydrophone: carrier to port is louder in the port ear-tube (port %.2f, starboard %.2f)" % [v63_ears[0], v63_ears[1]])
+	v63_pz.set_hydro_bearing(v63_pz.hydro_target + 6)
+	v63_ears = v63_pz.get_hydro_ear_levels()
+	_assert(is_equal_approx(v63_ears[0], v63_ears[1]) and v63_ears[0] < 0.2, "Hydrophone: dead astern the tubes are level but faint, so level alone is not the answer")
+	v63_pz.trigger_aux_action()
+	_assert(v63_pz.hydro_pinged and not v63_pz.hydro_ping_returned(), "Hydrophone: a ping off the carrier is sent but does not return")
+	v63_pz.set_hydro_bearing(v63_pz.hydro_target)
+	v63_ears = v63_pz.get_hydro_ear_levels()
+	_assert(is_equal_approx(v63_ears[0], 1.0) and is_equal_approx(v63_ears[1], 1.0) and not v63_pz.hydro_pinged, "Hydrophone: centred on the carrier both tubes are full, and turning the dial cleared the old ping")
+	GameState.echo = 30.0
+	_assert(not v63_pz.submit_attempt() and GameState.mythos_puzzle_open and is_equal_approx(GameState.echo, 30.0), "Hydrophone: the right bearing will not lock without a ping, and costs no Echo")
+	v63_pz.trigger_aux_action()
+	_assert(v63_pz.hydro_ping_returned() and is_equal_approx(GameState.echo, 24.0), "Hydrophone: a ping on the carrier returns and eases Echo by 6")
+	v63_pz.trigger_aux_action()
+	_assert(is_equal_approx(GameState.echo, 24.0), "Hydrophone: the returned-ping relief is paid once")
+	_assert(v63_pz.submit_attempt() and not GameState.mythos_puzzle_open, "Hydrophone: pinged on the carrier, the bearing locks")
+
+	# 4. Mural rubbing: no naming a seal under 35% clarity, even the right one
+	var v63_mural: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "mural" and v63_mural.is_empty():
+			v63_mural = h
+	var v63_decoded := [false]
+	main.modals.rubbing.open_mural_rubbing(v63_mural, func(): v63_decoded[0] = true)
+	GameState.echo = 10.0
+	var v63_blind := main.modals.rubbing.guess_mural_glyph(String(v63_mural["glyph"]))
+	_assert(not v63_blind and not v63_decoded[0] and GameState.mural_rubbing_open and is_equal_approx(GameState.echo, 10.0), "Rubbing: at 0%% clarity even the right seal is refused, with no Echo and the slate left open")
+	_assert(main.modals.rubbing._rub_status_lbl.text.contains("Sweep the charcoal"), "Rubbing: the refusal tells the player to sweep charcoal first")
+	var v63_sweeps := 0
+	while not main.modals.rubbing.can_guess_glyph() and v63_sweeps < 8:
+		main.modals.rubbing.sweep_mural_charcoal()
+		v63_sweeps += 1
+	_assert(main.modals.rubbing.can_guess_glyph() and v63_sweeps <= 3, "Rubbing: %d sweep(s) clear enough rime to name a seal" % v63_sweeps)
+	_assert(main.modals.rubbing.guess_mural_glyph(String(v63_mural["glyph"])) and v63_decoded[0], "Rubbing: once the relief shows, the right seal decodes it")
+
+	# 5. Radio dial: eased acceleration, carrier catch, quick-tune tags, chapter-aware text
+	var v63_radio: RadioScreen = main.modals.radio
+	var v63_max_jump := 0.0
+	var v63_prev := v63_radio.dial_speed(0.0, 4.0)
+	for hi in range(1, 91):
+		var v63_sp := v63_radio.dial_speed(float(hi) / 60.0, 4.0)
+		v63_max_jump = maxf(v63_max_jump, absf(v63_sp - v63_prev))
+		v63_prev = v63_sp
+	_assert(v63_max_jump < 1.5 and v63_prev > 20.0, "Radio: held dial speed eases up to a full sweep with no jump (largest step %.2f notches/s per frame)" % v63_max_jump)
+	_assert(v63_radio.dial_speed(1.5, 100.0) < v63_radio.dial_speed(1.5, 80.0) and v63_radio.dial_speed(1.5, 80.0) < v63_radio.dial_speed(1.5, 60.0), "Radio: the dial brakes as signal strength climbs past 65")
+	_assert(v63_radio.static_level_for(1.0) < v63_radio.static_level_for(0.0), "Radio: hiss thins as a carrier comes up")
+	GameState.radio_used = {"ship": false, "lake": false, "abyss": false}
+	v63_radio.toggle_radio(true)
+	v63_radio.set_radio_frequency_khz(89.0)
+	_assert(not v63_radio.quick_tune_band("lake") and v63_radio.cycle_logged_band(1) == "", "Radio: a band not yet found by ear cannot be quick-tuned")
+	GameState.radio_used["ship"] = true
+	GameState.radio_used["lake"] = true
+	v63_radio.set_radio_frequency_khz(89.0)
+	_assert(v63_radio.quick_tune_band("lake") and is_equal_approx(v63_radio._radio_slider.value, roundf(float(GameState.radio_freqs["lake"]) * 10.0)), "Radio: a logged band's tag tunes straight to it")
+	var v63_first := v63_radio.logged_bands()[0]
+	v63_radio.set_radio_frequency_khz(89.0)
+	_assert(v63_radio.cycle_logged_band(1) == v63_first and v63_radio.cycle_logged_band(1) != v63_first and v63_radio.cycle_logged_band(1) == v63_first, "Radio: the cycle key steps through logged bands and wraps round")
+	var v63_ch := GameState.chapter
+	GameState.chapter = 5
+	v63_radio.set_radio_frequency_khz(float(GameState.radio_freqs["abyss"]))
+	_assert(v63_radio._radio_readout.text.contains("DEEP ONE") and not v63_radio._radio_readout.text.contains("SHOGGOTH"), "Radio: in Chapter V the abyss band tracks the Deep One, not the Shoggoth")
+	GameState.chapter = 8
+	v63_radio.update_radio_signal()
+	_assert(v63_radio._radio_readout.text.contains("BLACK STONE") and not v63_radio._radio_readout.text.contains("SHOGGOTH"), "Radio: in Chapter VIII the abyss band tracks the Black Stone entity")
+	GameState.chapter = 0
+	GameState.radio_used = {"ship": false, "lake": false, "abyss": false}
+	v63_radio.set_radio_frequency_khz(float(GameState.radio_freqs["ship"]))
+	_assert(v63_radio._radio_readout.text.contains("Study") and not bool(GameState.radio_used["ship"]) and v63_radio.logged_bands().is_empty(), "Radio: on campus the set points Dyer to the Study shortwave and fires no expedition band")
+	GameState.chapter = v63_ch
+	v63_radio.toggle_radio(false)
+
+	# 6. HUD: companion directive cue and the gate-holdout countdown strip
+	var v63_comp := GameState.equipped_companion
+	GameState.equipped_companion = "armitage"
+	GameState.companion_directive_used_chapters.clear()
+	GameState.aim_active = false
+	main.hud.update_dynamic(0.05, main.actors.camera)
+	_assert(main.hud._directive_pill.visible and main.hud._directive_label.text.contains("LATIN COUNTER-CHANT"), "HUD: a ready companion directive shows one compact cue naming it")
+	main.hud.update_dynamic(main.hud.DIRECTIVE_FULL_SEC + 1.0, main.actors.camera)
+	_assert(main.hud._directive_pill.visible and main.hud._directive_label.text.length() < 24, "HUD: the cue shrinks to a short tag after a few seconds (%s)" % main.hud._directive_label.text)
+	GameState.trigger_companion_directive()
+	main.hud.update_dynamic(0.05, main.actors.camera)
+	_assert(not main.hud._directive_pill.visible, "HUD: the cue goes away once the directive is spent")
+	GameState.equipped_companion = v63_comp
+	_assert(not main.hud._holdout_bar.visible, "HUD: no holdout strip outside the gate climax")
+	GameState.escape_active = true
+	GameState.escape_mode = "open"
+	GameState.gate_opened = false
+	GameState.gate_open_timer = 5.5
+	main.hud.update_dynamic(0.05, main.actors.camera)
+	_assert(main.hud._holdout_bar.visible and is_equal_approx(main.hud._holdout_bar.value, 0.5), "HUD: the gate holdout shows a countdown strip, half full at 5.5s of 11s")
+	GameState.gate_opened = true
+	main.hud.update_dynamic(0.05, main.actors.camera)
+	_assert(not main.hud._holdout_bar.visible, "HUD: the strip clears when the gate opens")
+	GameState.escape_active = false
+	GameState.escape_mode = ""
+	GameState.gate_opened = false
+	GameState.gate_open_timer = 0.0
+	GameState.insight = v63_insight

@@ -23,6 +23,10 @@ var _instr_lbl: Label
 var _hint_box: HBoxContainer # footer control hints
 var _glyph_btns: Array[Button] = [] # the five "which seal is it" buttons
 
+## Share of the slate that must be rubbed clear before a seal can be named. Below
+## it the relief is still under frost, so a guess would be blind key-mashing.
+const GUESS_CLARITY := 0.35
+
 
 func _init(modals_ui: ModalsUI) -> void:
 	ui = modals_ui
@@ -103,6 +107,7 @@ func open_mural_rubbing(h: Dictionary, on_decoded: Callable) -> void:
 	_rub_clarity_bar.value = 0.0
 	_rub_status_lbl.text = "Frost still hides the carving."
 	_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
+	_sync_glyph_buttons(0.0)
 	GameState.mural_rubbing_open = true
 	_rub_overlay.visible = true
 	AudioEngine.play_sfx("paper")
@@ -152,9 +157,24 @@ func get_mural_clarity() -> float:
 	return _rub_slate.get_clarity() if _rub_slate else 0.0
 
 
+## True once enough frost is off the relief for a seal to be told from its neighbours.
+func can_guess_glyph() -> bool:
+	return get_mural_clarity() >= GUESS_CLARITY
+
+
+## The seal buttons stay dim (but pressable, so the prompt can explain why) until then.
+func _sync_glyph_buttons(clarity: float) -> void:
+	for gb in _glyph_btns:
+		gb.modulate.a = 1.0 if clarity >= GUESS_CLARITY else 0.45
+
+
 func _on_rub_clarity_changed(clarity: float) -> void:
 	if _rub_clarity_bar:
 		_rub_clarity_bar.value = clampf(clarity * 100.0, 0.0, 100.0)
+	_sync_glyph_buttons(clarity)
+	if clarity >= GUESS_CLARITY and clarity < 0.55 and _rub_status_lbl:
+		_rub_status_lbl.text = "Grooves showing through the rime (%d%%) — name the seal, or rub on to be sure." % roundi(clarity * 100.0)
+		_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
 	if clarity >= 0.55 and _rub_status_lbl:
 		_rub_status_lbl.text = "Relief emerging (%d%%) — name the matching seal." % roundi(clarity * 100.0)
 		_rub_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
@@ -162,6 +182,12 @@ func _on_rub_clarity_changed(clarity: float) -> void:
 
 func guess_mural_glyph(glyph: String) -> bool:
 	if not GameState.mural_rubbing_open or _rub_hotspot.is_empty():
+		return false
+	# No naming a seal that cannot be seen: no Echo, no penalty, only the charcoal's answer
+	if not can_guess_glyph():
+		AudioEngine.play_sfx("paper", -3.0, 0.8)
+		_rub_status_lbl.text = "The slate is still white with rime (%d%%). Sweep the charcoal across the relief before naming a seal." % roundi(get_mural_clarity() * 100.0)
+		_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 		return false
 	var target_glyph: String = String(_rub_hotspot.get("glyph", ""))
 	if glyph == target_glyph:

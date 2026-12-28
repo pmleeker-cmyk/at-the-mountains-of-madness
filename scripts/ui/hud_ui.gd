@@ -88,6 +88,13 @@ var _danger_label: Label
 var _danger_style_hot: StyleBox
 var _danger_style_calm: StyleBox
 var _objective_label: Label
+var _holdout_bar: ProgressBar # thin countdown strip under the alert during the Chapter I gate holdout
+var _directive_pill: PanelContainer # quiet tag: the companion's once-a-chapter directive is ready
+var _directive_label: Label
+var _directive_ready_t: float = 0.0 # seconds the directive has been ready this spell (full wording at first, then compact)
+
+const GATE_HOLDOUT_SEC := 11.0 # length of the gate-unsealing holdout (GameState.gate_open_timer starts here)
+const DIRECTIVE_FULL_SEC := 7.0 # how long the cue spells out the directive's name before shrinking
 var actors: Actors3D # set by MainGame; the HUD reads rising tendrils and falling ice from it
 var _float_root: Control
 var _aim_overlay: _AimTrajectoryOverlay
@@ -313,6 +320,15 @@ func _build_top_left() -> void:
 	MenuStyle.style_label(_status_pill_label, "micro", COL_STEALTH)
 	_status_pill.add_child(_status_pill_label)
 
+	# Companion Field Directive: one small brass tag, only while the directive is unspent
+	_directive_pill = _panel(_plate(0.50, Color(MenuStyle.COL_BRASS, 0.40), 10, 3))
+	_directive_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_directive_pill.visible = false
+	left_col.add_child(_directive_pill)
+	_directive_label = Label.new()
+	MenuStyle.style_label(_directive_label, "micro", COL_BRASS_HI)
+	_directive_pill.add_child(_directive_label)
+
 
 ## Top right: where you are, and the three quick buttons, on one plate.
 func _build_top_right() -> void:
@@ -418,6 +434,24 @@ func _build_top_centre() -> void:
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
 	_alert_panel.add_child(_banner_label)
+
+	# Gate holdout countdown: a thin strip directly under the alert, filling as the seal gives way
+	_holdout_bar = ProgressBar.new()
+	_holdout_bar.custom_minimum_size = Vector2(300, 5)
+	_holdout_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_holdout_bar.max_value = 1.0
+	_holdout_bar.show_percentage = false
+	_holdout_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hb_bg := StyleBoxFlat.new()
+	hb_bg.bg_color = Color(0.02, 0.02, 0.025, 0.80)
+	hb_bg.border_color = Color(COL_FLARE_HI, 0.55)
+	hb_bg.set_border_width_all(1)
+	var hb_fill := StyleBoxFlat.new()
+	hb_fill.bg_color = COL_FLARE_HI
+	_holdout_bar.add_theme_stylebox_override("background", hb_bg)
+	_holdout_bar.add_theme_stylebox_override("fill", hb_fill)
+	_holdout_bar.visible = false
+	top_col.add_child(_holdout_bar)
 
 	# Toast notification (same slot as the alert; they never show together)
 	_toast_panel = _panel(_plate(0.78, Color(MenuStyle.COL_BRASS, 0.45), 14, 5))
@@ -611,9 +645,42 @@ func _sync_layers() -> void:
 		_dmg_panel.visible = (not covered) and (not on_campus) and _dmg_timer > 0.0 and _dmg_label.text != ""
 	_status_pill.visible = (not covered) and (not on_campus) and _banner_kind == "status" and _banner_label.text != ""
 	_thought_panel.visible = _thought_timer > 0.0 and not covered
+	if _holdout_bar:
+		_holdout_bar.visible = (not covered) and gate_holdout_active()
+		if _holdout_bar.visible:
+			_holdout_bar.value = gate_holdout_progress()
+	if _directive_pill:
+		# Stays out of the way of an aim, a critical alert and the stealth tag's slot stays its own
+		_directive_pill.visible = (not covered) and (not on_campus) and GameState.started \
+			and GameState.can_trigger_companion_directive() and not GameState.aim_active
+		if _directive_pill.visible:
+			_directive_label.text = companion_directive_cue()
+			_directive_pill.modulate.a = 1.0 if _directive_ready_t < DIRECTIVE_FULL_SEC else 0.62
 	if covered:
 		_prompt_panel.visible = false
 		_danger_panel.visible = false
+
+
+## True during Chapter I's gate-unsealing holdout: the seal is giving way and the
+## player must hold the threshold until it opens.
+func gate_holdout_active() -> bool:
+	return GameState.escape_active and GameState.escape_mode == "open" and not GameState.gate_opened
+
+
+## 0 (holdout just begun) .. 1 (gate about to open).
+func gate_holdout_progress() -> float:
+	return clampf(1.0 - GameState.gate_open_timer / GATE_HOLDOUT_SEC, 0.0, 1.0)
+
+
+## The directive cue's wording: the directive's name for the first few seconds it
+## is ready, then just a brass diamond and the radio key.
+func companion_directive_cue() -> String:
+	if not GameState.can_trigger_companion_directive():
+		return ""
+	var comp: Dictionary = GameState.ScholarRPGScript.COMPANIONS.get(GameState.equipped_companion, {})
+	var dname := String(comp.get("directive_name", "FIELD DIRECTIVE"))
+	var text := "◆ %s READY · RADIO [R]" % dname if _directive_ready_t < DIRECTIVE_FULL_SEC else "◆ DIRECTIVE · [R]"
+	return GameState.key_text(text)
 
 
 ## A short uppercase name in the pocket strip, e.g. FLARES.
@@ -923,6 +990,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_san_flash_timer = maxf(0.0, _san_flash_timer - dt)
 	_hit_left_alpha = maxf(0.0, _hit_left_alpha - dt * 1.15)
 	_hit_right_alpha = maxf(0.0, _hit_right_alpha - dt * 1.15)
+	if GameState.can_trigger_companion_directive() and not _menu_on_top():
+		_directive_ready_t += dt
+	elif not GameState.can_trigger_companion_directive():
+		_directive_ready_t = 0.0 # spent, or a new chapter not begun: spell it out again next time
 	_sync_layers()
 
 	if is_instance_valid(_pack_camera_group):
