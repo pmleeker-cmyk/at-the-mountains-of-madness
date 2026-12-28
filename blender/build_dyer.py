@@ -125,14 +125,35 @@ def _hood_gap(y):
     return _lerp_rows(_HOOD, y, 5, False)[4]
 
 
-def _tex_fur(name, dark, light, size=128, seed=71):
-    """Shaggy fur: clumped strands running down, mottled so the trim does not read as one flat colour."""
-    strands = np.tile(nk._fbm(size, seed, 4, 32)[0:1, :], (size, 1))
+def _tex_fur(name, dark, light, size=256, seed=71):
+    """Shaggy fur: clumped strands running down, dark between the tufts and pale at their frosted
+    tips, so the trim reads as fur from the play camera and not as one flat band."""
+    strands = np.tile(nk._fbm(size, seed, 4, 48)[0:1, :], (size, 1))
     clump = nk._fbm(size, seed + 3, 3, 6)
     fine = np.random.default_rng(seed).random((size, size))
     tuft = nk._fbm(size, seed + 9, 3, 20)
-    h = np.clip(strands * 0.16 + clump * 0.34 + tuft * 0.34 + fine * 0.16, 0, 1)
-    return nk._save_image(name, nk._tint(h, dark, light)), nk._save_image(name + "_n", nk._normal_from_height(tuft * 0.6 + clump * 0.4, 3.0), True)
+    h = np.clip(strands * 0.26 + clump * 0.26 + tuft * 0.34 + fine * 0.14, 0, 1)
+    h = np.clip((h - 0.5) * 1.55 + 0.5, 0, 1)          # v5.8: push the tufts apart
+    px = nk._tint(h, dark, light)[..., :3]
+    tip = np.clip((tuft * 0.6 + strands * 0.4 - 0.60) / 0.14, 0, 1)[..., None]
+    px = px * (1.0 - tip * 0.55) + np.array((0.90, 0.88, 0.82))[None, None, :] * tip * 0.55   # rime on the tips
+    return nk._save_image(name, px), nk._save_image(name + "_n", nk._normal_from_height(tuft * 0.5 + clump * 0.2 + strands * 0.3, 4.2), True)
+
+
+def _tex_worn_leather(name, dark, light, scuff, size=256, seed=39):
+    """Harness leather after a season on the ice: creased grain, edges and high spots rubbed pale,
+    dark where oil and soot have worked in."""
+    cells = nk._fbm(size, seed, 2, 24)
+    crease = np.abs(nk._fbm(size, seed + 3, 4, 6) - 0.5) * 2.0
+    h = np.clip(cells * 0.45 + crease * 0.55, 0, 1)
+    px = nk._tint(h, dark, light)[..., :3]
+    rub = np.clip((nk._fbm(size, seed + 7, 3, 5) * 0.6 + cells * 0.4 - 0.56) / 0.10, 0, 1)[..., None]
+    px = px * (1.0 - rub * 0.60) + np.array(scuff)[None, None, :] * rub * 0.60
+    grime = np.clip((0.40 - nk._fbm(size, seed + 11, 2, 3)) / 0.12, 0, 1)[..., None]
+    px = px * (1.0 - grime * 0.45)
+    cut = (np.abs(nk._fbm(size, seed + 13, 2, 40) - 0.5) < 0.012)[..., None]     # knife-fine cracks
+    px = np.where(cut, px * 0.45, px)
+    return nk._save_image(name, px), nk._save_image(name + "_n", nk._normal_from_height(h + rub[..., 0] * 0.25, 3.0), True)
 
 
 def _shag(obj, amp, seed):
@@ -225,14 +246,14 @@ def build(out_path):
 
     canvas = mat("DyerParka", rough=0.93, tex=tex_cloth("dyer_parka", (0.245, 0.290, 0.210), (0.335, 0.380, 0.285), size=256, seed=23, threads=44), normal_strength=0.35)
     lining = mat("DyerHoodLining", rough=0.95, tex=tex_cloth("dyer_lining", (0.33, 0.28, 0.21), (0.48, 0.42, 0.32), seed=25))
-    fur = mat("DyerFur", rough=0.97, tex=_tex_fur("dyer_fur", (0.42, 0.32, 0.215), (0.66, 0.54, 0.39)), normal_strength=0.4)
+    fur = mat("DyerFur", rough=0.97, tex=_tex_fur("dyer_fur", (0.27, 0.19, 0.12), (0.74, 0.62, 0.45)), normal_strength=0.9)
     wool = mat("DyerScarf", rough=0.95, tex=tex_cloth("dyer_scarf", (0.34, 0.055, 0.050), (0.52, 0.11, 0.09), seed=27, threads=18), normal_strength=0.5)
     cap = mat("DyerWoolCap", rough=0.95, tex=tex_cloth("dyer_cap", (0.10, 0.105, 0.115), (0.19, 0.20, 0.215), seed=29, threads=20), normal_strength=0.9)
     pants = mat("DyerTrousers", rough=0.92, tex=tex_cloth("dyer_trousers", (0.150, 0.165, 0.190), (0.215, 0.23, 0.26), size=256, seed=33, threads=44))
     boot = mat("DyerBoot", rough=0.50, tex=tex_leather("dyer_boot", (0.105, 0.060, 0.038), (0.235, 0.135, 0.085)), normal_strength=0.5)
     sole = mat("DyerSole", (0.05, 0.045, 0.04), rough=0.8)
     mitten = mat("DyerMitten", rough=0.62, tex=tex_leather("dyer_mitten", (0.27, 0.165, 0.09), (0.47, 0.32, 0.19), seed=37), normal_strength=0.4)
-    leather = mat("DyerLeather", rough=0.55, tex=tex_leather("dyer_leather", (0.24, 0.15, 0.09), (0.38, 0.25, 0.15), seed=39), normal_strength=0.4)
+    leather = mat("DyerLeather", rough=0.62, tex=_tex_worn_leather("dyer_leather", (0.17, 0.095, 0.055), (0.36, 0.22, 0.12), (0.62, 0.46, 0.29)), normal_strength=0.9)
     pack = mat("DyerRucksack", rough=0.94, tex=tex_cloth("dyer_rucksack", (0.34, 0.29, 0.20), (0.50, 0.44, 0.32), size=256, seed=41, threads=36), normal_strength=0.4)
     rope = mat("DyerRope", rough=0.93, tex=tex_cloth("dyer_rope", (0.62, 0.55, 0.40), (0.80, 0.72, 0.54), seed=43, threads=24), normal_strength=0.5)
     blanket = mat("DyerBedroll", rough=0.96, tex=tex_cloth("dyer_bedroll", (0.36, 0.30, 0.25), (0.52, 0.45, 0.38), seed=45, threads=16), normal_strength=0.5)
@@ -243,7 +264,7 @@ def build(out_path):
     sclera = mat("DyerEyeWhite", (0.86, 0.84, 0.80), rough=0.35)
     iris = mat("DyerIris", (0.20, 0.13, 0.075), rough=0.3)
     mouth_line = mat("DyerMouthLine", (0.26, 0.13, 0.12), rough=0.7)
-    brass = mat("DyerBrass", (0.84, 0.67, 0.32), rough=0.28, metal=0.9)
+    brass = mat("DyerBrass", (0.92, 0.71, 0.30), rough=0.20, metal=1.0)   # v5.8: cleaner, brighter - the one polished thing he carries
     lens = mat("DyerLens", (0.80, 0.88, 0.90), rough=0.06, alpha=0.10)
     horn = mat("DyerToggle", (0.20, 0.13, 0.08), rough=0.45)
     steel = mat("DyerSteel", (0.78, 0.83, 0.88), rough=0.22, metal=0.9)
@@ -561,6 +582,13 @@ def build(out_path):
     k.cyl(0.030, 0.024, 0.040, (lp[0] + 0.030, 1.770, 0.0), brass, segs=14, rot=(0, 0, 90), bevel=0.004, name="LampHousing")
     k.cyl(0.0255, 0.0255, 0.006, (lp[0] + 0.050, 1.770, 0.0), lamp_glass, segs=14, rot=(0, 0, 90), name="LampLens")
     k.torus(0.0265, 0.004, (lp[0] + 0.050, 1.770, 0.0), brass, rot=(0, 0, 90), segs=14, tube=5, name="LampBezel")
+    # v5.8 brass accents: a cooling collar, the carbide water-valve on top, and the strap buckles at the temples
+    k.torus(0.0300, 0.0032, (lp[0] + 0.026, 1.770, 0.0), brass, rot=(0, 0, 90), segs=14, tube=4, name="LampCollar")
+    k.cyl(0.006, 0.006, 0.020, (lp[0] + 0.030, 1.804, 0.0), brass, segs=6, name="LampValveStem")
+    k.cyl(0.011, 0.011, 0.005, (lp[0] + 0.030, 1.815, 0.0), brass, segs=8, name="LampValveWheel")
+    for sa in (78.0, -78.0):
+        bp2 = _hood_pt(sa, 1.757 + 0.011 * math.cos(math.radians(sa)), 0.010)
+        k.box((0.022, 0.020, 0.008), bp2, brass, bevel=0.002, rot=(0, -sa, 0), name="LampStrapBuckle")
 
     # ---------------------------------------------------------------- belt storm-lantern
     lant = (-0.118, BELT_Y - 0.012, 0.212)
@@ -592,6 +620,13 @@ def build(out_path):
     k.cyl(0.016, 0.016, 0.004, (cx + fx * 0.090, cy, cz + fz * 0.090), lens, segs=12, rot=(0, -20, 90), name="CameraGlass")
     k.cyl(0.008, 0.030, 0.020, (cx + fx * 0.030, cy + 0.074, cz + fz * 0.030 + 0.046), steel, segs=14, rot=(0, -20, 90), name="FlashDish")
     k.cyl(0.004, 0.004, 0.044, (cx + fx * 0.016, cy + 0.058, cz + fz * 0.016 + 0.046), brass, segs=6, name="FlashStem")
+    # v5.8 brass accents: lens-board ring, the four case corners and a shutter release
+    k.torus(0.0265, 0.0032, (cx + fx * 0.066, cy, cz + fz * 0.066), brass, rot=(0, -20, 90), segs=12, tube=4, name="CameraLensRing")
+    rx_, rz_ = -fz, fx      # the case's own sideways axis
+    for sy in (-0.046, 0.046):
+        for ss in (-0.062, 0.062):
+            k.box((0.064, 0.014, 0.014), (cx + rx_ * ss, cy + sy, cz + rz_ * ss), brass, bevel=0.003, rot=(0, -20, 0), name="CameraCorner")
+    k.cyl(0.005, 0.005, 0.016, (cx + fx * 0.010 - rx_ * 0.050, cy + 0.058, cz + fz * 0.010 - rz_ * 0.050), brass, segs=6, name="ShutterRelease")
     # its strap round the neck stays on the coat
     k.group("Rig_Torso")
     k.tube([_torso_pt(a, y, 1.05, False) for (a, y) in [(40.0, 1.19), (48.0, 1.30), (66.0, 1.40), (120.0, 1.452), (180.0, 1.44), (240.0, 1.452), (306.0, 1.40), (338.0, 1.30), (6.0, 1.21)]], 0.0055, leather, segs=5, name="CameraStrap")

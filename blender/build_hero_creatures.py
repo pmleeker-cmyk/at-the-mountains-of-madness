@@ -118,12 +118,14 @@ def build_shoggoth(out_path):
     Eye clusters turn about their own centres; each pseudopod is a three-joint whip."""
     k = Kit()
     k.uv_scale = 0.9
-    slick = mat_self_lit("ShogProtoplasm", tex_iridescent("shog_protoplasm", (0.030, 0.034, 0.050), 0.42, seed=121), 0.24, 0.22, 1.3)
-    crest = mat_self_lit("ShogCrest", tex_iridescent("shog_crest", (0.055, 0.045, 0.075), 0.48, seed=127, bands=1.3), 0.30, 0.18, 1.3)
-    film = mat_self_lit("ShogBubble", tex_iridescent("shog_bubble", (0.10, 0.13, 0.16), 0.56, seed=131, bands=1.6), 0.12, 0.30, 1.6)
+    # v5.8 wet / matte separation: the heaped body is slick tar (rough 0.10), the crest above it a
+    # duller, thicker skin (0.52), so the lamp draws a hard wet highlight low and a soft one high.
+    slick = mat_self_lit("ShogProtoplasm", tex_iridescent("shog_protoplasm", (0.022, 0.025, 0.038), 0.42, seed=121), 0.10, 0.34, 1.2)
+    crest = mat_self_lit("ShogCrest", tex_iridescent("shog_crest", (0.060, 0.048, 0.080), 0.40, seed=127, bands=1.3), 0.52, 0.08, 1.2)
+    film = mat_self_lit("ShogBubble", tex_iridescent("shog_bubble", (0.10, 0.13, 0.16), 0.60, seed=131, bands=1.6), 0.06, 0.36, 1.7)
     socket = mat("ShogSocket", (0.30, 0.07, 0.08), rough=0.34)
-    eye_red = mat("ShogEye", (0.90, 0.10, 0.06), rough=0.10, emission=(1.0, 0.08, 0.04), em_strength=1.7)
-    eye_pale = mat("ShogEyePale", (0.62, 0.80, 0.36), rough=0.12, emission=(0.50, 0.85, 0.28), em_strength=1.0)
+    eye_red = mat("ShogEye", (0.95, 0.10, 0.05), rough=0.06, emission=(1.0, 0.08, 0.03), em_strength=2.6)
+    eye_pale = mat("ShogEyePale", (0.62, 0.84, 0.34), rough=0.08, emission=(0.50, 0.90, 0.26), em_strength=1.7)
     pupil = mat("ShogPupil", (0.01, 0.01, 0.015), rough=0.08)
     rng = random.Random(29)
 
@@ -245,19 +247,21 @@ def build_elder_thing(out_path):
     head_tex = tex_leather("elder_head", (0.34, 0.31, 0.17), (0.64, 0.58, 0.34), seed=143)
     head = mat("ElderHead", rough=0.72, tex=(head_tex[0], None))
     tube_y = mat("ElderEyeStalk", (0.66, 0.60, 0.36), rough=0.6)
-    iris = mat("ElderEye", (0.90, 0.14, 0.08), rough=0.10, emission=(1.0, 0.14, 0.06), em_strength=1.0)
+    iris = mat("ElderEye", (0.92, 0.14, 0.07), rough=0.08, emission=(1.0, 0.14, 0.05), em_strength=2.0)
     red = mat("ElderRedTube", (0.42, 0.17, 0.15), rough=0.6)
     tooth = mat("ElderTooth", (0.92, 0.90, 0.80), rough=0.4)
-    wing = mat("ElderWing", (0.36, 0.50, 0.49), rough=0.76)
-    wing_dark = mat("ElderWingFold", (0.24, 0.35, 0.36), rough=0.80)
+    # v5.8 crystalline iridescence: the membranes are a thin glassy film (self-lit, so the game's
+    # actor matte pass leaves their gloss alone) between matte folds and struts.
+    wing = mat_self_lit("ElderWing", tex_iridescent("elder_wing", (0.21, 0.35, 0.36), 0.26, seed=151, bands=0.8), 0.16, 0.42, 0.45)
+    wing_dark = mat("ElderWingFold", (0.16, 0.25, 0.27), rough=0.86)
     strut = mat("ElderWingStrut", (0.58, 0.63, 0.59), rough=0.66)
     arm = mat("ElderArm", (0.36, 0.41, 0.39), rough=0.7)
     foot_tex = tex_leather("elder_foot", (0.15, 0.23, 0.18), (0.34, 0.46, 0.36), seed=147)
     foot = mat("ElderFoot", rough=0.78, tex=(foot_tex[0], None))
     cilia = [
-        mat("ElderCiliaRose", (0.95, 0.45, 0.80), rough=0.4, emission=(0.95, 0.35, 0.75), em_strength=0.6),
-        mat("ElderCiliaCyan", (0.45, 0.92, 0.95), rough=0.4, emission=(0.35, 0.90, 0.95), em_strength=0.6),
-        mat("ElderCiliaGold", (0.98, 0.84, 0.40), rough=0.4, emission=(0.98, 0.80, 0.30), em_strength=0.6),
+        mat("ElderCiliaRose", (0.95, 0.45, 0.80), rough=0.3, emission=(0.95, 0.35, 0.75), em_strength=1.2),
+        mat("ElderCiliaCyan", (0.45, 0.92, 0.95), rough=0.3, emission=(0.35, 0.90, 0.95), em_strength=1.2),
+        mat("ElderCiliaGold", (0.98, 0.84, 0.40), rough=0.3, emission=(0.98, 0.80, 0.30), em_strength=1.2),
     ]
     rng = random.Random(53)
     ridge_at = [math.radians(90.0 + 72.0 * i) for i in range(5)]   # one ridge faces the camera
