@@ -65,6 +65,13 @@ var _cloth_normal_tex: ImageTexture
 var _slime_normal_tex: ImageTexture
 var _lamp_cone_mat: ShaderMaterial
 var _dyer_rim_mat: ShaderMaterial
+## Render layer used only by Dyer's own meshes (layer 11), and the stencil value that marks his pixels.
+const DYER_LIGHT_LAYER := 1 << 10
+const DYER_STENCIL_REF := 1
+const DYER_KEY_ENERGY := 3.4
+const ALL_LIGHT_LAYERS := 0xFFFFF
+## Soft front light that touches only Dyer, so his face and coat read clearly in every chapter.
+var dyer_key: OmniLight3D
 var _dyer_accent_mat: StandardMaterial3D
 var _dyer_occluded: bool = false
 var _dyer_rim_strength: float = 0.0
@@ -119,6 +126,8 @@ func _ready() -> void:
 
 	# Forward+ 3D depth + normal-buffer Mignola ink pass (only loaded on Forward+; gl_compatibility uses 2D Sobel)
 	if is_forward_plus():
+		# SMAA smooths the ink lines themselves; MSAA only smooths model edges
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 		depth_outline_quad = MeshInstance3D.new()
 		depth_outline_quad.name = "ForwardPlusDepthOutline"
 		var qm := QuadMesh.new()
@@ -168,6 +177,28 @@ func set_dyer_occluded(occluded: bool) -> void:
 
 func get_dyer_rim_strength() -> float:
 	return _dyer_rim_strength
+
+
+## Gives every opaque part of a Dyer rig a clean, sharp finish:
+##  - marks his pixels in the stencil buffer so noir_depth_outline.gdshader inks AROUND him, not over him
+##  - puts him on his own light layer, so the lamps he carries light the room without bleaching him
+##  - samples his cloth and leather with anisotropic filtering so it stays crisp at glancing angles
+func _apply_dyer_clean_finish(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.layers = DYER_LIGHT_LAYER
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+				if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				mat.stencil_reference = DYER_STENCIL_REF
+	for child in node.get_children():
+		_apply_dyer_clean_finish(child)
 
 
 func _build_dyer_rim_material() -> ShaderMaterial:
@@ -466,6 +497,7 @@ func _build_dyer() -> void:
 	_parka_joints.clear()
 	_collect_joints(dyer_parka_rig, _parka_joints)
 	_attach_dyer_warm_accent(_parka_joints, "DyerAccentScarf", false)
+	_apply_dyer_clean_finish(dyer_parka_rig)
 	dyer_mesh.add_child(dyer_parka_rig)
 
 	dyer_professor_rig = _build_professor_rig()
@@ -473,6 +505,7 @@ func _build_dyer() -> void:
 	_professor_joints.clear()
 	_collect_joints(dyer_professor_rig, _professor_joints)
 	_attach_dyer_warm_accent(_professor_joints, "ProfAccentScarf", true)
+	_apply_dyer_clean_finish(dyer_professor_rig)
 	dyer_mesh.add_child(dyer_professor_rig)
 
 	sync_player_costume()
@@ -601,6 +634,22 @@ void fragment() {
 	dyer_belt_lantern.omni_range = 6.8
 	dyer_belt_lantern.position = Vector3(-0.22, 0.95, 0.35)
 	dyer_root.add_child(dyer_belt_lantern)
+
+	# The lamps Dyer carries sit centimetres from his coat and burn it out to white. They keep lighting
+	# the room; he is lit instead by one soft portrait light that touches nothing else.
+	dyer_halo.light_cull_mask = ALL_LIGHT_LAYERS & ~DYER_LIGHT_LAYER
+	dyer_belt_lantern.light_cull_mask = ALL_LIGHT_LAYERS & ~DYER_LIGHT_LAYER
+	dyer_key = OmniLight3D.new()
+	dyer_key.name = "DyerPortraitKey"
+	dyer_key.light_color = Color(1.0, 0.95, 0.88)
+	dyer_key.light_energy = DYER_KEY_ENERGY
+	dyer_key.light_specular = 0.15
+	dyer_key.light_volumetric_fog_energy = 0.0
+	dyer_key.omni_range = 6.0
+	dyer_key.omni_attenuation = 0.8
+	dyer_key.light_cull_mask = DYER_LIGHT_LAYER
+	dyer_key.position = Vector3(1.1, 2.1, 2.2)
+	dyer_root.add_child(dyer_key)
 
 
 func _build_shoggoth() -> void:
@@ -1632,6 +1681,12 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		else:
 			dyer_rim.light_color = Color(0.84, 0.92, 0.98)
 			dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else 2.1)
+
+	if dyer_key:
+		var crouched: bool = sliding or GameState.in_low_tunnel
+		dyer_key.position = Vector3(1.1 * float(GameState.player_dir), 1.5 if crouched else 2.1, 2.2)
+		var key_mul := 0.30 if GameState.hidden_full else (0.55 if GameState.hidden else 1.0)
+		dyer_key.light_energy = DYER_KEY_ENERGY * key_mul * (0.62 if GameState.chapter == 0 else 1.0)
 
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:

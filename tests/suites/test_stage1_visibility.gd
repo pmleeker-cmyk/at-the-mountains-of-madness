@@ -53,6 +53,24 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	runner._assert(parka_has_rim and prof_has_rim and has_parka_accent and has_prof_accent,
 		"Stage 1 Silhouette & Accent: Both parka and professor rigs carry the pale rim silhouette overlay and consistent warm rust-ochre scarf accent")
 
+	# 2b. Clean finish: every opaque Dyer surface marks the stencil buffer (no ink drawn over him) and sits on
+	# his own light layer, his carried lamps skip that layer, and his portrait light touches only him
+	var finish_ok := true
+	var finish_count := 0
+	for rig in [main.actors.dyer_parka_rig, main.actors.dyer_professor_rig]:
+		for mi_n in (rig as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var fmi := mi_n as MeshInstance3D
+			finish_ok = finish_ok and fmi.layers == Actors3D.DYER_LIGHT_LAYER
+			for s in range(fmi.mesh.get_surface_count() if fmi.mesh else 0):
+				var fmat := fmi.mesh.surface_get_material(s) as BaseMaterial3D
+				if fmat != null and fmat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					finish_count += 1
+					finish_ok = finish_ok and fmat.stencil_reference == Actors3D.DYER_STENCIL_REF and fmat.stencil_flags == BaseMaterial3D.STENCIL_FLAG_WRITE
+	var lamps_ok := (main.actors.dyer_halo.light_cull_mask & Actors3D.DYER_LIGHT_LAYER) == 0 and (main.actors.dyer_belt_lantern.light_cull_mask & Actors3D.DYER_LIGHT_LAYER) == 0
+	var key_ok := main.actors.dyer_key != null and main.actors.dyer_key.light_cull_mask == Actors3D.DYER_LIGHT_LAYER
+	runner._assert(finish_ok and finish_count >= 20 and lamps_ok and key_ok,
+		"Dyer Clean Finish: %d opaque surfaces carry the no-ink stencil mark and Dyer's own light layer; carried lamps skip him and his portrait light touches only him" % finish_count)
+
 	# 3. Rim strength responds to Off / Subtle / Strong and stays readable in Stealth
 	GameState.build_expedition("81S-777", "standard")
 	main.rebuild_all()

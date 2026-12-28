@@ -160,6 +160,12 @@ void fragment() {
 	// Keep Dyer's own core silhouette and the walkable lower play-lane crisp while
 	// softening noisy ink, cross-hatching, and harsh contrast behind him.
 	float bg_quiet = 0.0;
+	// Dyer himself: hold back hatching, tone steps, dither, grain and fallback ink so his face and coat
+	// stay clean. Independent of the Highlight Dyer setting.
+	float dyer_core = 0.0;
+	if (dyer_screen_uv.x >= -0.5) {
+		dyer_core = (1.0 - smoothstep(0.070, 0.105, length((uv - dyer_screen_uv) * vec2(1.45, 0.78)))) * 0.85;
+	}
 	if (dyer_focus_strength > 0.001 && dyer_screen_uv.x >= -0.5) {
 		vec2 d_delta = (uv - dyer_screen_uv) * vec2(1.45, 0.78);
 		float d_len = length(d_delta);
@@ -211,7 +217,7 @@ void fragment() {
 		float clum = max(luma(col), 0.0001);
 		float bands = 5.0;
 		float q = (floor(clum * bands) + smoothstep(0.32, 0.68, fract(clum * bands))) / bands;
-		float stepped_lum = mix(clum, q, chiaroscuro_steps * (1.0 - bg_quiet * 0.42) * 0.52);
+		float stepped_lum = mix(clum, q, chiaroscuro_steps * (1.0 - bg_quiet * 0.42) * (1.0 - dyer_core) * 0.52);
 		col *= stepped_lum / clum;
 	}
 
@@ -228,19 +234,19 @@ void fragment() {
 		float s1 = smoothstep(0.62, 0.90, sin((hp.x + hp.y + wob) * 0.98));
 		float s2 = smoothstep(0.68, 0.92, sin((hp.x - hp.y - wob) * 0.98));
 		float hatch = clamp(s1 * mid_sh * 0.55 + s2 * deep_sh * 0.45, 0.0, 1.0);
-		float eff_hatch = hatch_strength * (1.0 - bg_quiet * 0.68);
+		float eff_hatch = hatch_strength * (1.0 - bg_quiet * 0.68) * (1.0 - dyer_core);
 		col = mix(col, ink_color, hatch * eff_hatch * 0.48);
 	}
 
 	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
-	float eff_sobel_ink = edge_strength * (1.0 - bg_quiet * 0.58);
+	float eff_sobel_ink = edge_strength * (1.0 - bg_quiet * 0.58) * (1.0 - dyer_core * 0.65);
 	col = mix(col, ink_color, clamp(edge * eff_sobel_ink, 0.0, 1.0));
 
 	// 4x4 Bayer ordered dither + 12fps 16mm silver-halide film grain
 	float bayer = bayer4(ivec2(FRAGCOORD.xy));
 	float film_t = floor(TIME * 12.0);
 	float grain = film_hash(FRAGCOORD.xy * 0.5, film_t);
-	col += vec3(bayer * dither_strength + grain * (grain_strength + sanity_strain * 0.022));
+	col += vec3(bayer * dither_strength + grain * (grain_strength + sanity_strain * 0.022)) * (1.0 - dyer_core);
 
 	// Subtle crimson/amber lens kiss when standing near a burning flare
 	if (flare_kiss > 0.001) {

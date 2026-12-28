@@ -18,8 +18,10 @@ void fragment() {
 	float ndotv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
 	float fresnel = pow(1.0 - ndotv, rim_power);
 	// Sharpen into a thin, crisp graphic-novel pale rim along Dyer's outer silhouette
-	float band = smoothstep(edge_inner, edge_outer, fresnel);
-	float alpha = clamp(band * rim_strength * 0.92, 0.0, 0.95);
+	// Widen the ramp to at least two pixels so the line never breaks into stair-steps.
+	float soft = max(fwidth(fresnel), 0.02);
+	float band = smoothstep(edge_inner + 0.16 - soft, edge_outer + 0.20 + soft, fresnel);
+	float alpha = clamp(band * rim_strength * 0.30, 0.0, 0.48);
 	if (alpha <= 0.01) {
 		discard;
 	}
