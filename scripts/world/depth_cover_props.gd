@@ -44,13 +44,20 @@ static func build(parent: Node3D, chapter: int, world_len: float) -> int:
 	sil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sil_mat.albedo_color = Color(0.022, 0.026, 0.034)
 
-	var cover_scene: PackedScene = load("res://assets/models/kit_fg_cover_basalt.glb") if ResourceLoader.exists("res://assets/models/kit_fg_cover_basalt.glb") else null
+	var cover_path := "res://assets/models/kit_fg_cover_basalt.glb"
+	if chapter == 4:
+		cover_path = "res://assets/models/kit_fg_cover_library.glb"
+	elif chapter == 5:
+		cover_path = "res://assets/models/kit_fg_cover_wharf.glb"
+	elif chapter == 6 or chapter == 8:
+		cover_path = "res://assets/models/kit_fg_cover_fieldstone.glb"
+	var cover_scene: PackedScene = load(cover_path) if ResourceLoader.exists(cover_path) else null
 	var arch_scene: PackedScene = load("res://assets/models/kit_fg_silhouette_arch.glb") if ResourceLoader.exists("res://assets/models/kit_fg_silhouette_arch.glb") else null
 
 	var count := 0
 	var x := 10.5
 	while x < world_len - 8.0:
-		if cover_scene != null and chapter not in [4, 5, 6]:
+		if cover_scene != null:
 			var cov := cover_scene.instantiate() as Node3D
 			cov.name = "FgCover_%d" % count
 			cov.position = Vector3(x, 0.0, 1.48)

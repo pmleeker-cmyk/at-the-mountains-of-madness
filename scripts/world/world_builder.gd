@@ -21,6 +21,8 @@ const MODEL_PATHS := {
 	"kit_basalt_arch": "res://assets/models/kit_basalt_arch.glb",
 	"tile_snow": "res://assets/models/tile_glacier_snow.glb",
 	"tile_flagstone": "res://assets/models/tile_cyclopean_flagstone.glb",
+	"kit_catwalk_corbel": "res://assets/models/kit_catwalk_corbel.glb",
+	"kit_catwalk_pillar": "res://assets/models/kit_catwalk_pillar.glb",
 }
 
 var _loaded_scenes: Dictionary = {}
@@ -1173,8 +1175,8 @@ func _build_platform(plat: Dictionary) -> Node3D:
 	elif String(plat.get("phase_mode", "always")) in ["lantern_solid", "shadow_solid"]:
 		var lmode := String(plat.get("phase_mode", "always"))
 		var is_lantern := lmode == "lantern_solid"
-		# Solid: a real slab (dark body, glowing rim, shimmering face). Phased out: only a drifting dashed ghost of it.
-		var base_col := Color(0.36, 0.25, 0.10, 0.92) if is_lantern else Color(0.10, 0.065, 0.19, 0.92)
+		# Solid: a real slab (dark hammered bronze/obsidian body, glowing rim, shimmering face). Phased out: drifting dashed ghost.
+		var base_col := Color(0.16, 0.11, 0.048, 0.94) if is_lantern else Color(0.085, 0.055, 0.16, 0.94)
 		var em_col := Color(0.95, 0.72, 0.28) if is_lantern else Color(0.50, 0.30, 0.92)
 		var deck := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -1182,8 +1184,8 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		var mat := StandardMaterial3D.new()
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.albedo_color = base_col
-		mat.roughness = 0.34 if is_lantern else 0.52
-		mat.metallic = 0.50 if is_lantern else 0.20
+		mat.roughness = 0.44 if is_lantern else 0.56
+		mat.metallic = 0.62 if is_lantern else 0.24
 		mat.emission_enabled = true
 		mat.emission = em_col
 		mat.emission_energy_multiplier = DUAL_SOLID_EMISSION
@@ -1261,17 +1263,30 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			lip.position = Vector3(sgn * (w * 0.5 - 0.04), -0.10, 0.56)
 			root.add_child(lip)
 
-		# Tapered five-sided corbel brackets & background support piers (z=-0.88 so ground lane stays 100% unobstructed)
+		# Sculpted five-sided corbel brackets & fluted support piers (z=-0.82 so ground lane stays 100% unobstructed)
 		var corbel_cnt := maxi(2, int(roundf(w / 2.6)) + 1)
 		for i in range(corbel_cnt):
 			var bx := lerpf(-w * 0.45, w * 0.45, float(i) / float(maxi(1, corbel_cnt - 1)))
-			var corbel := _make_prism(0.32, 0.10, 0.92, 5, stone_col.darkened(0.15), 0.86, 0.14, Color.BLACK, 0.0, _stone_normal_tex)
-			corbel.position = Vector3(bx, -0.68, -0.12)
-			root.add_child(corbel)
+			if _loaded_scenes.has("kit_catwalk_corbel"):
+				var corb := _camp_model("kit_catwalk_corbel")
+				corb.name = "CatwalkCorbel_%d" % i
+				corb.position = Vector3(bx, -0.22, -0.10)
+				root.add_child(corb)
+			else:
+				var corbel := _make_prism(0.32, 0.10, 0.92, 5, stone_col.darkened(0.15), 0.86, 0.14, Color.BLACK, 0.0, _stone_normal_tex)
+				corbel.position = Vector3(bx, -0.68, -0.12)
+				root.add_child(corbel)
 			if i == 0 or i == corbel_cnt - 1:
-				var post := _make_prism(0.22, 0.20, py, 5, stone_col.darkened(0.22), 0.88, 0.12, Color.BLACK, 0.0, _stone_normal_tex)
-				post.position = Vector3(bx, -py * 0.5, -0.82)
-				root.add_child(post)
+				if _loaded_scenes.has("kit_catwalk_pillar"):
+					var pil := _camp_model("kit_catwalk_pillar")
+					pil.name = "CatwalkPillar_%d" % i
+					pil.position = Vector3(bx, -py, -0.82)
+					pil.scale = Vector3(1.0, maxf(0.5, py - 0.18), 1.0)
+					root.add_child(pil)
+				else:
+					var post := _make_prism(0.22, 0.20, py, 5, stone_col.darkened(0.22), 0.88, 0.12, Color.BLACK, 0.0, _stone_normal_tex)
+					post.position = Vector3(bx, -py * 0.5, -0.82)
+					root.add_child(post)
 			# Low broken back-railing stubs behind Dyer's silhouette
 			var rail_stub := _make_prism(0.11, 0.08, 0.48, 5, stone_col.lightened(0.06), 0.84, 0.15)
 			rail_stub.position = Vector3(bx, 0.22, -0.68)
