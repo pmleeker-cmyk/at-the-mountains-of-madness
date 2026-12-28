@@ -31,6 +31,32 @@ func reset() -> void:
 	doors.clear()
 
 
+func serialize() -> Dictionary:
+	return {
+		"tide_state": tide_state,
+		"tide_timer": tide_timer,
+		"tide_level": tide_level,
+		"fog_horn_clock": fog_horn_clock,
+		"doors": doors.duplicate(true),
+	}
+
+
+func deserialize(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	tide_state = String(data.get("tide_state", "LOW"))
+	tide_timer = float(data.get("tide_timer", TIDE_LOW_DUR))
+	tide_level = float(data.get("tide_level", 0.0))
+	fog_horn_clock = float(data.get("fog_horn_clock", 0.0))
+	var saved_doors = data.get("doors", {})
+	if saved_doors is Dictionary:
+		for did in saved_doors.keys():
+			if doors.has(did) and saved_doors[did] is Dictionary:
+				doors[did]["bolted"] = bool(saved_doors[did].get("bolted", false))
+				doors[did]["hold_timer"] = float(saved_doors[did].get("hold_timer", 0.0))
+				doors[did]["broken"] = bool(saved_doors[did].get("broken", false))
+
+
 func add_door(door_id: String, x: float) -> void:
 	doors[door_id] = {
 		"id": door_id,

@@ -54,6 +54,7 @@ func _swing_pick() -> void:
 			if thermal_soft:
 				wall_dmg *= 2.5
 			wall_dmg *= GameState.ScholarRPGScript.mechanics_pick_mul(GameState.get_skill_rank("mechanics"))
+			wall_dmg *= 1.0 + float(GameState.get_gear_tier("ice_pick_temper") - 1) * 0.20
 			w["hp"] = float(w["hp"]) - wall_dmg
 			hit = true
 			AudioEngine.play_sfx("hit")
@@ -130,8 +131,9 @@ func _swing_pick() -> void:
 		var push := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
 		if GameState.shoggoth_stun <= 0.0:
 			var is_parry := GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lunging > 0.0
+			var temper_bonus := float(GameState.get_gear_tier("ice_pick_temper") - 1) * 0.35
 			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * (3.6 if is_parry else 2.8), 2.5, GameState.world_len - 2.5)
-			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 2.8 if is_parry else 1.25)
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, (2.8 if is_parry else 1.25) + temper_bonus)
 			GameState.shoggoth_windup = 0.0
 			GameState.shoggoth_lunging = 0.0
 			GameState.shoggoth_state = "STUNNED"
@@ -261,7 +263,8 @@ func trigger_camera_flash() -> Dictionary:
 		var p_gain := float(subj["insight"])
 		new_plate = GameState.record_photo_plate(plate_id, p_title, p_motif, p_caption)
 		if new_plate:
-			var eff_gain := p_gain * GameState.ScholarRPGScript.occultism_insight_mul(GameState.get_skill_rank("occultism"))
+			var plate_mul := 1.0 + float(GameState.get_gear_tier("silver_plate_stock") - 1) * 0.15
+			var eff_gain := p_gain * GameState.ScholarRPGScript.occultism_insight_mul(GameState.get_skill_rank("occultism")) * plate_mul
 			GameState.insight = minf(100.0, GameState.insight + eff_gain)
 			GameState.award_research_xp(GameState.ScholarRPGScript.XP_NEW_PLATE, "Plate Exposed")
 			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.45, "PLATE EXPOSED! +%d INS · +%d XP" % [roundi(eff_gain), GameState.ScholarRPGScript.XP_NEW_PLATE], Color(0.94, 0.97, 1.0))
@@ -461,11 +464,12 @@ func craft_workbench_item(recipe: String) -> bool:
 			hud.refresh()
 			return true
 		"flashbulbs":
-			if GameState.battery < 20.0 or GameState.flashbulbs >= 8:
-				GameState.toast_requested.emit("Requires at least 20% Battery (max 8 Flashbulbs).", 2.4)
+			var cap := GameState.max_flashbulbs()
+			if GameState.battery < 20.0 or GameState.flashbulbs >= cap:
+				GameState.toast_requested.emit("Requires at least 20%% Battery (max %d Flashbulbs)." % cap, 2.4)
 				return false
 			GameState.battery = maxf(5.0, GameState.battery - 15.0)
-			GameState.flashbulbs = mini(8, GameState.flashbulbs + 2)
+			GameState.flashbulbs = mini(cap, GameState.flashbulbs + 2)
 			GameState.crafts_completed += 1
 			AudioEngine.play_sfx("workbench_craft")
 			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+2 FLASHBULBS [V]", Color(0.94, 0.97, 1.0))

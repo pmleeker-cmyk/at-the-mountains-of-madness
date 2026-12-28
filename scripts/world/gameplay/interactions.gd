@@ -48,25 +48,41 @@ func _on_workbench_craft(recipe: String, title: String, is_stove: bool) -> void:
 	_open_workbench_modal(title, is_stove)
 
 
+func _on_claim_companion_supply(title: String, is_stove: bool) -> void:
+	var res := GameState.claim_companion_field_supply()
+	if bool(res.get("ok", false)):
+		AudioEngine.play_sfx("pickup")
+		GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.4, "COMPANION FIELD SATCHEL CLAIMED!", Color(0.61, 0.90, 0.93))
+	hud.refresh()
+	_open_workbench_modal(title, is_stove)
+
+
 func _open_workbench_modal(title: String, is_stove: bool) -> void:
 	var pick_status := "TEMPERED (2x breach & wider mantle)" if GameState.pick_tempered else ("Ready to temper" if GameState.has_pickaxe else "Not yet recovered")
 	var intro := "Warm kerosene heat restores core temperature and tops up your headlamp battery. Checkpoint saved.\n\n" if is_stove else "A 1931 Miskatonic field vice, brass blowtorch, and reagent tin allow on-site expedition tinkering.\n\n"
-	var inv := "Stock: %d Flares · %d Thermite · %d Flasks · %d Charges · %d Flashbulbs · %d%% Battery\nIce Pick: %s" % [
+	var inv := "Stock: %d Flares · %d Thermite · %d Flasks · %d Charges · %d/%d Flashbulbs · %d%% Battery\nIce Pick: %s" % [
 		GameState.flares,
 		GameState.thermite_flares,
 		GameState.flasks,
 		GameState.charges,
 		GameState.flashbulbs,
+		GameState.max_flashbulbs(),
 		roundi(GameState.battery),
 		pick_status,
 	]
 	var choices: Array = []
+	if GameState.equipped_companion != "none" and not GameState.companion_supply_claimed:
+		var cname := String(GameState.ScholarRPGScript.COMPANIONS.get(GameState.equipped_companion, {}).get("short", "Companion"))
+		choices.append({
+			"label": "Claim %s's Field Supply Satchel (1×/Run: +1 Flask · +Sanity · +Insight · +15 Rep)" % cname,
+			"action": _on_claim_companion_supply.bind(title, is_stove),
+		})
 	if GameState.flares >= 1 and GameState.flasks >= 1 and GameState.thermite_flares < 4:
 		choices.append({
 			"label": "Bind Cyan-White Thermite Flare (1 Flare + 1 Flask -> +1 Long-Burn Warming Flare)",
 			"action": _on_workbench_craft.bind("thermite", title, is_stove),
 		})
-	if GameState.battery >= 20.0 and GameState.flashbulbs < 8:
+	if GameState.battery >= 20.0 and GameState.flashbulbs < GameState.max_flashbulbs():
 		choices.append({
 			"label": "Charge Magnesium Flashbulbs (-15% Battery -> +2 Camera Flashbulbs [V])",
 			"action": _on_workbench_craft.bind("flashbulbs", title, is_stove),
@@ -469,7 +485,7 @@ func interact(h: Dictionary) -> void:
 				GameState.bulkheads_sealed += 1
 				var hold_txt := "DOOR BOLTED! (6s HOLD)"
 				if GameState.passes_skill_check("mechanics", 2):
-					game.innsmouth.doors[did]["hold"] = float(game.innsmouth.doors[did].get("hold", 6.0)) + 3.0
+					game.innsmouth.doors[did]["hold_timer"] = float(game.innsmouth.doors[did].get("hold_timer", 6.0)) + 3.0
 					GameState.skill_checks_passed += 1
 					GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK)
 					hold_txt = "DOOR BRACED! [MECH 2: 9s HOLD]"
@@ -511,7 +527,7 @@ func interact(h: Dictionary) -> void:
 			if not GameState.crates_looted.has(h["id"]):
 				GameState.crates_looted[h["id"]] = true
 				GameState.thermite_flares = mini(4, GameState.thermite_flares + 2)
-				GameState.flashbulbs = mini(8, GameState.flashbulbs + 2)
+				GameState.flashbulbs = mini(GameState.max_flashbulbs(), GameState.flashbulbs + 2)
 				AudioEngine.play_sfx("pickup")
 				GameState.float_text_requested.emit(float(h["x"]), 2.2, "+2 IBN-GHAZI SALT FLARES · +2 FLASHBULBS", Color(0.68, 0.95, 1.0))
 			else:
@@ -530,10 +546,11 @@ func interact(h: Dictionary) -> void:
 				AudioEngine.play_sfx("beacon")
 				var stg := int(inc["stage"])
 				var altar_txt := "COUNTER-INCANTATION %d / 3!" % stg
-				if GameState.passes_skill_check("occultism", 3):
+				if not GameState.dialogue_checks_done.has("dunwich_altar_occ3") and GameState.passes_skill_check("occultism", 3):
+					GameState.dialogue_checks_done["dunwich_altar_occ3"] = true
 					GameState.sanity = minf(100.0, GameState.sanity + 12.0)
 					GameState.skill_checks_passed += 1
-					GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK)
+					GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK, "Sentinel Hill Verse [OCC 3]")
 					altar_txt += " [OCC 3: +12 SAN]"
 				GameState.float_text_requested.emit(float(h["x"]), 2.5, altar_txt, Color(0.84, 0.68, 1.0))
 				if bool(inc.get("banished", false)):
@@ -699,11 +716,13 @@ func interact(h: Dictionary) -> void:
 				return
 			GameState.has_pickaxe = true
 			GameState.charges += 1
+			if GameState.equipped_curio in ["pabodie_drill", "black_stone_shard"] or GameState.secondary_curio in ["pabodie_drill", "black_stone_shard"] or GameState.get_gear_tier("ice_pick_temper") >= 2:
+				GameState.pick_tempered = true
 			AudioEngine.play_sfx("hit")
-			GameState.float_text_requested.emit(float(h["x"]), 2.2, "ICE PICK · +1 CHARGE", Color(0.87, 0.89, 0.87))
+			GameState.float_text_requested.emit(float(h["x"]), 2.2, "TEMPERED ICE PICK · +1 CHARGE" if GameState.pick_tempered else "ICE PICK · +1 CHARGE", Color(0.87, 0.89, 0.87))
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
-			modals.dialog.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Press [V] to fire your 1931 Flash Camera, or hold [F] / [C] to aim throws.", "Ice Pick + Mantle + Charge", [])
+			modals.dialog.open_log("WRECKED SLED · ICE PICK & DYNAMITE", "Recovered Lake's tempered steel ice pick and a bundled blasting charge.\n\nPress [X] to swing the pick. Jump [W] near elevated ledges to hook and mantle upward. Press [V] to fire your 1931 Flash Camera, or hold [F] / [C] to aim throws.", "Tempered Pick + Mantle + Charge" if GameState.pick_tempered else "Ice Pick + Mantle + Charge", [])
 		"specimen":
 			if GameState.has_specimen_notes:
 				modals.dialog.open_log("ELDER SPECIMEN", "Already cataloged in your Field Journal.", "", [])
@@ -746,7 +765,7 @@ func interact(h: Dictionary) -> void:
 			if b_idx < 0 or b_idx >= GameState.beacons.size():
 				return
 			if bool(GameState.beacons[b_idx]["lit"]):
-				if GameState.all_beacons_lit():
+				if GameState.all_beacons_lit() and GameState.chapter in [2, 4]:
 					_open_beacon_decision()
 				return
 			GameState.beacons[b_idx]["lit"] = true
@@ -766,17 +785,32 @@ func interact(h: Dictionary) -> void:
 			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.8)
 			AudioEngine.play_sfx("beacon")
 			world_builder.refresh_prop_visuals()
+			var total_b := maxi(1, GameState.beacons.size())
 			var lit_count := 0
 			for b in GameState.beacons:
 				if b["lit"]:
 					lit_count += 1
-			GameState.float_text_requested.emit(float(h["x"]), 3.0, "BEACON %d/3 LIT" % lit_count, Color(0.61, 0.90, 0.93))
-			if lit_count >= 3:
-				_open_beacon_decision()
+			var beacon_toast := "BEACON %d/%d LIT" % [lit_count, total_b]
+			if GameState.chapter == 5:
+				beacon_toast = "HARBOR LAMP LIT (%d/%d)" % [lit_count, total_b]
+			elif GameState.chapter == 7:
+				beacon_toast = "WARD-BRAZIER LIT (%d/%d)" % [lit_count, total_b]
+			elif GameState.chapter == 8:
+				beacon_toast = "WATCH-FIRE LIT (%d/%d)" % [lit_count, total_b]
+			GameState.float_text_requested.emit(float(h["x"]), 3.0, beacon_toast, Color(0.61, 0.90, 0.93))
+			if lit_count >= total_b:
+				if GameState.chapter in [2, 4]:
+					_open_beacon_decision()
+				elif GameState.chapter == 5:
+					GameState.field_thought.emit("Channel lamp lit—press east to Devil's Reef sea-wall!", 2.8)
+				elif GameState.chapter == 7:
+					GameState.field_thought.emit("Hyperborean ward-brazier blazing—continue to the Threshold of Commoriom!", 2.8)
+				elif GameState.chapter == 8:
+					GameState.field_thought.emit("Watch-Fire kindled—warmth holds back the Carpathian dark as midnight approaches.", 2.8)
 			else:
 				GameState.shoggoth_flash = 2.6
 				AudioEngine.play_tekeli_li("swarm", 0.9, GameState.shoggoth_x - GameState.player_x)
-				var rem := 3 - lit_count
+				var rem := total_b - lit_count
 				GameState.field_thought.emit("%d beacon%s left—the Shoggoth is surging faster!" % [rem, "" if rem == 1 else "s"], 2.8)
 			hud.refresh()
 		"pylon":
@@ -897,7 +931,16 @@ func _open_beacon_decision() -> void:
 			{"label": "Ascend the Western Stair to the Violet Rim (Chapter III)", "danger": true, "action": _on_ascend_violet_rim},
 		])
 	else:
-		_on_beacon_ending_watch()
+		var need := maxi(1, ceili(95.0 - GameState.insight))
+		modals.dialog.open_log(
+			"ABYSSAL PIER · ALL BEACONS LIT",
+			"Cyan fire drives the Shoggoth beneath the black tide. You can hold the beacons now to end the watch, or keep exploring the Sunless Sea—at 95%% Insight (currently %d%%, %d%% more needed) an ancient western stair rises toward Chapter III: The Violet Rim." % [roundi(GameState.insight), need],
+			"Insight %d%% / 95%% for Chapter III" % roundi(GameState.insight),
+			[
+				{"label": "Hold the Beacons & Stand Watch (Light on the Abyss)", "action": _on_beacon_ending_watch},
+				{"label": "Keep Exploring for 95%% Insight (Unlock Chapter III)", "subtle": true, "action": modals.dialog.close_log},
+			]
+		)
 
 
 func _open_autumn_casebook(title: String, body: String) -> void:
@@ -1590,6 +1633,7 @@ func _on_puzzle_solved(kind: String, h: Dictionary) -> void:
 			GameState.add_journal_note(hid, "note", "1931 MINERALOGY ASSAY", "+16 Insight", "Specific-gravity and acid-streak classification isolated a non-terrestrial metal. Flakes of it sewn into your field coat blunt whatever strikes you (-20% damage taken).")
 			GameState.float_text_requested.emit(hx, hy + 2.0, "ASSAY COMPLETE! -20% DAMAGE", Color(0.86, 0.75, 0.54))
 			modals.dialog.open_log("DEPT. OF GEOLOGY · MINERALOGY ASSAY VERIFIED", "Your specific-gravity balance and acid-streak test isolate a non-terrestrial alloy.\n\n(+16 Insight · +30% Battery · -20% Damage Taken)", "Assay Verified", [])
+	GameState.award_research_xp(GameState.ScholarRPGScript.XP_PUZZLE_SOLVE, "Apparatus Solved")
 	world_builder.refresh_prop_visuals()
 	hud.refresh()
 

@@ -278,6 +278,10 @@ func resume_saved_expedition() -> bool:
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
 	_reset_timers()
+	if GameState.chapter == 5 and not GameState.innsmouth_saved_state.is_empty():
+		innsmouth.deserialize(GameState.innsmouth_saved_state)
+	elif GameState.chapter == 6 and not GameState.dunwich_saved_state.is_empty():
+		dunwich.deserialize(GameState.dunwich_saved_state)
 	GameState.started = true
 	modals.title.hide_title()
 	modals.ending.hide_ending()
@@ -296,6 +300,10 @@ func save_and_return_to_title() -> void:
 		return
 	GameState.aim_active = false
 	GameState.aim_kind = ""
+	if GameState.chapter == 5:
+		GameState.innsmouth_saved_state = innsmouth.serialize()
+	elif GameState.chapter == 6:
+		GameState.dunwich_saved_state = dunwich.serialize()
 	GameState.save_run("Field Journal")
 	modals.journal.toggle_journal(false)
 	modals.radio.toggle_radio(false)
@@ -740,12 +748,18 @@ func step_simulation(delta: float) -> void:
 	if GameState.shoggoth_stun <= 0.0:
 		GameState.shoggoth_stun_max = 0.0
 	GameState.piping_pulse = maxf(0.0, GameState.piping_pulse - dt * 0.9)
+	GameState.innsmouth_fog_horn_active = false
 	if GameState.chapter == 5:
 		var tide := innsmouth.step(dt, GameState.player_y)
+		GameState.innsmouth_fog_horn_active = bool(tide["fog_horn_masking"])
 		if String(tide["warning"]) != "":
 			GameState.toast_requested.emit(String(tide["warning"]), 3.2)
-		if bool(tide["submerged"]):
+		if bool(tide["submerged"]) and GameState.frost_buffer_timer <= 0.0:
 			GameState.heat = maxf(0.0, GameState.heat - float(tide["heat_drain"]))
+			GameState.shake = maxf(GameState.shake, 0.10)
+			if GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 3.2
+				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "SPRING TIDE COLD!", Color(0.55, 0.88, 0.96))
 		if bool(tide["fog_horn_masking"]):
 			GameState.echo = maxf(0.0, GameState.echo - 6.0 * dt)
 		var mask_s := " · FOG-HORN MASK" if bool(tide["fog_horn_masking"]) else ""
@@ -759,12 +773,19 @@ func step_simulation(delta: float) -> void:
 				mask_s += " · DOOR %.1fs" % float(p_res["remaining"])
 		GameState.innsmouth_hud_status = "SPRING TIDE: %s (%.1fm)%s" % [String(tide["tide_state"]), float(tide["tide_level"]), mask_s]
 	elif GameState.chapter == 6:
-		var d_res := dunwich.step(dt, GameState.player_x)
+		var d_res := dunwich.step(dt, GameState.player_x, GameState.hidden_full)
 		if float(d_res["tremor"]) > 0.65 and not bool(d_res["banished"]):
 			GameState.shake = maxf(GameState.shake, float(d_res["tremor"]) * 0.18)
 		if bool(d_res.get("footstep_ripple", false)):
 			actors.spawn_debris(dunwich.entity_x, 0.2, Color(0.55, 0.48, 0.36), 7)
 			AudioEngine.play_sfx_at("impact_thwack", dunwich.entity_x - GameState.player_x, -10.0, 0.65)
+		if bool(d_res.get("shock_warn", false)):
+			AudioEngine.play_sfx_at("telegraph", dunwich.entity_x - GameState.player_x, -4.0)
+			actors.spawn_sonic_pulse(dunwich.entity_x, 1.4, Color(0.76, 0.58, 1.0, 0.90), 3.0)
+			GameState.float_text_requested.emit(dunwich.entity_x, 2.6, "UNSEEN TREMOR — DASH [SPACE]!", Color(0.84, 0.72, 1.0))
+		if bool(d_res.get("shock_hit", false)) and GameState.dash_timer <= 0.0 and GameState.player_y < 1.2:
+			actors.spawn_debris(dunwich.entity_x, 0.8, Color(0.72, 0.54, 0.96), 10)
+			GameState.take_damage(8.0, 12.0, "DUNWICH HORROR!", dunwich.entity_x)
 		var vis_s := "REVEALED (%.1fs)" % dunwich.entity_visible_timer if dunwich.is_entity_visible() else "UNSEEN"
 		GameState.dunwich_hud_status = "IBN-GHAZI: %s · ALTAR %d/3" % [vis_s, dunwich.incantation_stage]
 	elif GameState.chapter == 7:
@@ -776,15 +797,26 @@ func step_simulation(delta: float) -> void:
 	elif GameState.chapter == 8:
 		var fire_lit := GameState.beacons.size() > 0 and bool(GameState.beacons[0].get("lit", false))
 		var rate := 0.5 if fire_lit else 1.0
+		var prev_mid := GameState.stregoicavar_midnight_timer
 		GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - dt * rate)
-		# Chapter VIII (Stregoicavar) Counter-Play: lit Watch-Fire Beacon repels approaching mountain threats
-		if fire_lit and GameState.shoggoth_stun <= 0.0:
+		if fire_lit:
 			var bx := float(GameState.beacons[0].get("x", 22.0))
-			if absf(GameState.shoggoth_x - bx) < 8.5:
+			if absf(GameState.player_x - bx) < 4.8:
+				GameState.heat = minf(100.0, GameState.heat + 4.0 * dt)
+			if GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - bx) < 8.5:
 				var rep_dir := 1.0 if GameState.shoggoth_x >= bx else -1.0
 				GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 2.4)
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + rep_dir * 3.2, 2.5, GameState.world_len - 2.5)
 				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.6, "WATCH-FIRE REPULSION!", Color(1.0, 0.72, 0.34))
+		if GameState.stregoicavar_midnight_timer <= 0.0:
+			if prev_mid > 0.0:
+				AudioEngine.play_sfx("clash_roar")
+				GameState.shake = maxf(GameState.shake, 0.85)
+				GameState.toast_requested.emit("MIDNIGHT TOLLS OVER STREGOICAVAR — SHATTER THE BLACK STONE NOW!", 4.0)
+			var dread_rate := 1.8 if fire_lit else 4.2
+			GameState.sanity = maxf(0.0, GameState.sanity - dread_rate * dt)
+			GameState.shake = maxf(GameState.shake, 0.14)
+			GameState.check_vitals()
 	if GameState.chapter != 0:
 		var dw_dist := absf(dunwich.entity_x - GameState.player_x) if GameState.chapter == 6 else 99.0
 		AudioEngine.tick_expedition_ambience(dt, GameState.chapter, GameState.sanity, innsmouth.tide_level if GameState.chapter == 5 else 0.0, dw_dist, GameState.stregoicavar_midnight_timer)
