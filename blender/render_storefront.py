@@ -1065,8 +1065,8 @@ def build_scene_3():
 
 SCENE_3_CAMS = {
     "beam_main":     (47.0, -0.100, 0.03),
-    "beam_header":   (56.0, -0.170, 0.03),
-    "beam_small":    (64.0, -0.230, 0.05),
+    "beam_header":   (60.0, -0.180, 0.03),
+    "beam_small":    (84.0, -0.260, 0.06),    # second pass: much tighter, so Dyer and the beam still read at 231 px
     "beam_hero":     (40.0, 0.0, 0.0),
     "beam_vertical": (30.0, 0.0, 0.06),
     "beam_itch":     (32.0, 0.0, 0.05),
@@ -1078,7 +1078,10 @@ def finish_scene_3(name, master_path, size, with_title=True):
     h, w = a.shape[:2]
     kind = name[5:]
     seed = {"main": 31, "header": 32, "small": 33, "hero": 34, "vertical": 35, "itch": 36}[kind]
-    a = sk.glow(a, threshold=0.78, radius=h * 0.020, strength=0.26, tint=(0.62, 0.92, 1.0))
+    # graded like the game since PR #126 (shadow toe, two-ring glow, highlight shoulder), then one warm
+    # halo of its own round the camp lamp so the amber holds against all that cyan
+    a = sk.noir_grade(a, shadow_detail=0.80, bloom_threshold=0.64, bloom_radius=1.0)
+    a = sk.glow(a, threshold=0.55, radius=h * 0.030, strength=0.22, tint=(1.0, 0.62, 0.26))
     a = sk.snow_flecks(a, seed, count={"main": 120, "header": 90, "small": 40, "hero": 170, "vertical": 110, "itch": 120}[kind],
                        x_range=(0.30, 1.0) if kind in ("main", "header", "small") else (0.0, 1.0), length=0.012, slant=0.5, alpha=0.70)
     # the title's safe ground: ink at the left of the wide capsules, ink across the top of the tall ones

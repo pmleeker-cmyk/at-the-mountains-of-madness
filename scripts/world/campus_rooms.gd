@@ -458,14 +458,29 @@ static func _serif_font() -> Font:
 
 
 ## A painted signboard with gilt letters big enough to read from the walking lane.
+static var _sign_board_mat: StandardMaterial3D
+static var _sign_frame_mat: StandardMaterial3D
+
+
 static func _sign(parent: Node3D, x: float, y: float, text: String, letter_h: float = 0.20) -> Label3D:
 	var board_w := maxf(1.7, float(text.length()) * letter_h * 0.80 + 0.45)
 	var z := WALL_Z + 0.10
-	_box(parent, Vector3(board_w, letter_h + 0.26, 0.06), Vector3(x, y, z), _wood("Ebony"))
-	_box(parent, Vector3(board_w + 0.08, 0.035, 0.08), Vector3(x, y + (letter_h + 0.26) * 0.5, z), _mat("Gilt"))
-	_box(parent, Vector3(board_w + 0.08, 0.035, 0.08), Vector3(x, y - (letter_h + 0.26) * 0.5, z), _mat("Gilt"))
+	# The board is dead matte and its frame a satin brass: polished, both threw a specular wash
+	# across the lettering from some camera positions.
+	if _sign_board_mat == null:
+		_sign_board_mat = StandardMaterial3D.new()
+		_sign_board_mat.albedo_color = Color(0.036, 0.028, 0.024)
+		_sign_board_mat.roughness = 0.96
+		_sign_board_mat.metallic_specular = 0.03
+		_sign_frame_mat = _mat("Gilt").duplicate() as StandardMaterial3D
+		_sign_frame_mat.roughness = 0.62
+		_sign_frame_mat.metallic_specular = 0.30
+		_sign_frame_mat.normal_enabled = false
+	_box(parent, Vector3(board_w, letter_h + 0.26, 0.06), Vector3(x, y, z), _sign_board_mat)
+	_box(parent, Vector3(board_w + 0.08, 0.035, 0.08), Vector3(x, y + (letter_h + 0.26) * 0.5, z), _sign_frame_mat)
+	_box(parent, Vector3(board_w + 0.08, 0.035, 0.08), Vector3(x, y - (letter_h + 0.26) * 0.5, z), _sign_frame_mat)
 	for sx in [-1.0, 1.0]:
-		_box(parent, Vector3(0.035, letter_h + 0.26, 0.08), Vector3(x + sx * (board_w * 0.5 + 0.022), y, z), _mat("Gilt"))
+		_box(parent, Vector3(0.035, letter_h + 0.26, 0.08), Vector3(x + sx * (board_w * 0.5 + 0.022), y, z), _sign_frame_mat)
 	var lbl := Label3D.new()
 	lbl.name = "RoomSign"
 	lbl.set_meta("campus_part", "RoomSign")
@@ -473,9 +488,10 @@ static func _sign(parent: Node3D, x: float, y: float, text: String, letter_h: fl
 	lbl.font = _serif_font()
 	lbl.font_size = 64
 	lbl.pixel_size = letter_h / 46.0
-	lbl.modulate = Color(0.90, 0.74, 0.40)
-	lbl.outline_size = 4
-	lbl.outline_modulate = Color(0.10, 0.06, 0.03)
+	lbl.modulate = Color(0.86, 0.70, 0.37) # a shade under the glow pass's bright-pass knee, so the letters do not bloom
+	lbl.outline_size = 6
+	lbl.outline_modulate = Color(0.06, 0.035, 0.02)
+	lbl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	lbl.position = Vector3(x, y, z + 0.04)
 	parent.add_child(lbl)
 	return lbl
@@ -874,7 +890,7 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	dl.name = "BankerLampLight"
 	amb.lamp_lights.append({"light": dl, "base": 1.40, "seed": 4.0})
 	_bounce(root, Vector3(x_desk + 0.50, DESK_TOP_Y + 0.004, -1.72), Vector2(1.25, 0.80), Color(1.0, 0.74, 0.36, 0.34))
-	_bounce(root, Vector3(x_desk + 0.30, 0.0185, -2.05), Vector2(3.0, 1.55), Color(1.0, 0.66, 0.30, 0.22))
+	_bounce(root, Vector3(x_desk + 0.30, 0.0185, -2.05), Vector2(3.2, 1.65), Color(1.0, 0.64, 0.28, 0.29))
 	_halo(root, amb, lamp_pos + Vector3(0.0, 0.0, 0.22), 0.95, Color(0.40, 0.95, 0.55, 0.22))
 	_hang(root, Vector3(x_desk + 0.63, 3.05, WALL_Z + 0.05), Vector2(1.00, 0.71), "antarctica", WallArt.antarctica_map(1.55 / 1.10), _wood("Walnut"), "MapAntarctica")
 	_sconce(root, amb, x_desk - 0.42, 3.35)
@@ -1049,7 +1065,7 @@ static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 	tl.name = "ReadingLampLight"
 	amb.lamp_lights.append({"light": tl, "base": 1.40, "seed": 3.0})
 	_bounce(root, Vector3(x_table, TABLE_TOP_Y + 0.004, -1.76), Vector2(2.5, 1.0), Color(1.0, 0.74, 0.36, 0.26))
-	_bounce(root, Vector3(x_table, 0.0185, -2.0), Vector2(4.0, 1.5), Color(1.0, 0.66, 0.30, 0.20))
+	_bounce(root, Vector3(x_table, 0.0185, -2.0), Vector2(4.2, 1.6), Color(1.0, 0.64, 0.28, 0.27))
 	for sx in [-0.70, 0.70]:
 		_halo(root, amb, Vector3(x_table + sx, 1.20, -1.62), 0.95, Color(0.40, 0.95, 0.55, 0.22))
 
@@ -1112,7 +1128,7 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 	# The grand stone hearth
 	prop(root, "hearth", Vector3(x_hearth, 0.0, WALL_Z + 0.46), 0.0, Vector2(3.8, 1.4))
 	_fire(root, amb, Vector3(x_hearth, 0.26, WALL_Z + 0.50), 1.15, 2.5, 10.5)
-	_bounce(root, Vector3(x_hearth, 0.0185, WALL_Z + 1.20), Vector2(4.2, 1.7), Color(1.0, 0.52, 0.20, 0.24))
+	_bounce(root, Vector3(x_hearth, 0.0185, WALL_Z + 1.20), Vector2(4.4, 1.8), Color(1.0, 0.50, 0.19, 0.30))
 
 	# Chess and newspaper nook by the second window
 	_window(root, amb, x_chess, 1.72, 1.50, 2.60, _wood("Walnut"), true, "VelvetGreen")

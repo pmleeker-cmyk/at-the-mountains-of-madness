@@ -425,6 +425,31 @@ def glow(arr, threshold=0.80, radius=18, strength=0.35, tint=(1.0, 0.7, 0.4)):
     return arr + halo * np.array(tint, dtype=np.float32) * strength
 
 
+def noir_grade(arr, shadow_detail=0.80, bloom_threshold=0.64, bloom_radius=1.0, bloom_strength=0.34, tint=(0.80, 0.94, 1.0)):
+    """The game's own post-process grade (assets/shaders/antarctic_noir.gdshader, PR #126), in numpy,
+    so key art and screenshots sit side by side: a shadow toe that opens the darks without lifting
+    solid ink, a bright-passed two-ring glow screened over the picture, and a soft highlight shoulder.
+    Parameter names and defaults follow the shader's uniforms; bloom_radius 1.0 is about 1% of the height."""
+    from PIL import ImageFilter
+    h = arr.shape[0]
+    lum = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    # toe: most lift a little above black, none at black itself
+    toe = (shadow_detail * 0.55) * lum * np.clip(1.0 - lum / 0.45, 0, 1) ** 2
+    arr = arr * (1.0 + (toe / np.maximum(lum, 1e-4))[..., None])
+    # two-ring glow from everything above the bright-pass threshold
+    lum = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    bright = np.clip((lum - bloom_threshold) / max(1e-3, 1.0 - bloom_threshold), 0, 1)[..., None] * arr
+    r = max(1.0, h * 0.010 * bloom_radius)
+    near = _np(_img(np.clip(bright, 0, 1)).filter(ImageFilter.GaussianBlur(r)))
+    far = _np(_img(np.clip(bright, 0, 1)).filter(ImageFilter.GaussianBlur(r * 2.6)))
+    halo = np.clip((near * 0.6 + far * 0.4) * np.array(tint, dtype=np.float32) * bloom_strength, 0, 1)
+    arr = 1.0 - (1.0 - np.clip(arr, 0, 1)) * (1.0 - halo)
+    # shoulder: roll the top of the range off instead of clipping it
+    knee = 0.86
+    over = np.maximum(arr - knee, 0.0)
+    return np.minimum(arr, knee) + (1.0 - knee) * (1.0 - np.exp(-over / 0.10))
+
+
 def snow_flecks(arr, seed, count, x_range=(0.0, 1.0), length=0.012, slant=-0.55, alpha=0.85, mask=None):
     """Wind-driven snow drawn as short slanted white dashes. x_range in 0..1 of the width."""
     from PIL import Image, ImageDraw

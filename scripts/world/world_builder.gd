@@ -86,12 +86,12 @@ func _build_procedural_normals() -> void:
 	rock_noise.seed = 1931
 	rock_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	rock_noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	rock_noise.fractal_octaves = 4
+	rock_noise.fractal_octaves = 3 # v5.4 second pass: one octave fewer, so fissures read but grain does not
 	rock_noise.fractal_lacunarity = 2.1
-	rock_noise.fractal_gain = 0.55
+	rock_noise.fractal_gain = 0.46
 	rock_noise.frequency = 0.026
 	var rock_img := rock_noise.get_seamless_image(256, 256)
-	rock_img.bump_map_to_normal_map(2.6)
+	rock_img.bump_map_to_normal_map(2.2)
 	# Mipmaps: without them the relief turns to per-pixel sparkle at a distance, and the ink pass
 	# then outlines every sparkle as black stipple.
 	rock_img.generate_mipmaps(true)
@@ -105,7 +105,7 @@ func _build_procedural_normals() -> void:
 	# Broad fracture plates (about 14 across the tile), not a fine crackle: the planes read, the grain does not
 	ice_noise.frequency = 0.020
 	var ice_img := ice_noise.get_seamless_image(256, 256)
-	ice_img.bump_map_to_normal_map(2.4)
+	ice_img.bump_map_to_normal_map(1.8)
 	ice_img.generate_mipmaps(true)
 	_ice_normal_tex = ImageTexture.create_from_image(ice_img)
 
@@ -147,7 +147,7 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 					mat.normal_enabled = true
 					mat.normal_texture = normal_tex
 					# Three planes: crisp foreground relief, calmer midground, quiet backdrop
-					mat.normal_scale = 0.14 if is_flat_floor else lerpf(0.58, 0.14, recede)
+					mat.normal_scale = 0.14 if is_flat_floor else lerpf(0.46, 0.05, recede)
 					mat.uv1_triplanar = true
 					mat.uv1_world_triplanar = true
 					mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
@@ -1306,13 +1306,25 @@ static var _dual_shader: Shader
 ## Dark underside so it reads as a solid mass overhead; on ice, a pale beveled frost lip along the
 ## front edge and a brass piton with a steel ring and two pick scars at each outer corner.
 func _dress_overhead_ledge(root: Node3D, w: float, deck_h: float, front_z: float, under_col: Color, icy: bool) -> void:
-	var under := _make_box(Vector3(w - 0.08, 0.09, front_z * 2.0 - 0.10), under_col, 0.96, 0.0, Color.BLACK, 0.0, false)
-	under.position = Vector3(0.0, -deck_h - 0.035, 0.0)
+	# A thick, near-black soffit flush with the front face: from the lane the slab reads as a solid
+	# roof overhead (it is one: without the Ice Pick the player's head stops against it).
+	var under := _make_box(Vector3(w - 0.04, 0.17, front_z * 2.0 - 0.02), under_col.darkened(0.42), 0.97, 0.0, Color.BLACK, 0.0, false)
+	under.position = Vector3(0.0, -deck_h - 0.075, 0.0)
 	under.name = "LedgeUnderside"
 	root.add_child(under)
 	if not icy:
 		return
-	var lip := _make_box(Vector3(w + 0.05, 0.085, 0.085), Color(0.84, 0.93, 0.98), 0.62, 0.0, Color(0.55, 0.78, 0.92), 0.16, false)
+	# Brass corner straps on the two outer corners: the anchor cue, readable from across the bay
+	for sgn in [-1.0, 1.0]:
+		var strap := _make_box(Vector3(0.20, deck_h + 0.20, 0.035), Color(0.78, 0.58, 0.24), 0.34, 0.85, Color(0.95, 0.66, 0.24), 0.30, false)
+		strap.position = Vector3(sgn * (w * 0.5 - 0.10), -deck_h * 0.5 - 0.06, front_z + 0.012)
+		strap.name = "AnchorStrap"
+		root.add_child(strap)
+		for ry in [0.0, -deck_h - 0.10]:
+			var rivet := _make_box(Vector3(0.05, 0.05, 0.03), Color(0.74, 0.80, 0.86), 0.24, 0.95, Color.BLACK, 0.0, false)
+			rivet.position = Vector3(sgn * (w * 0.5 - 0.10), float(ry) - 0.02, front_z + 0.035)
+			root.add_child(rivet)
+	var lip := _make_box(Vector3(w + 0.05, 0.105, 0.105), Color(0.84, 0.93, 0.98), 0.62, 0.0, Color(0.55, 0.78, 0.92), 0.16, false)
 	lip.position = Vector3(0.0, -0.025, front_z)
 	lip.rotation_degrees.x = 45.0
 	lip.name = "FrostLip"
