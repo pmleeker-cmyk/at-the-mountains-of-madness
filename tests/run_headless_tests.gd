@@ -6931,3 +6931,38 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	_assert(adv_hud._advise("danger", adv_text) == adv_text, "Advice: the Always Show Key Advice setting keeps the full wording")
 	GameState.fx_full_advice = false
 	adv_hud._advice_seen.clear()
+
+	# 12. Field notes: murals and radio finds pay off at the instruments
+	var fn_pz: MythosPuzzleScreen = main.modals.puzzle
+	var fn_murals: Dictionary = GameState.murals_decoded.duplicate()
+	var fn_used: Dictionary = GameState.radio_used.duplicate()
+	var fn_insight := GameState.insight
+	GameState.insight = 0.0
+	GameState.murals_decoded.clear()
+	GameState.radio_used["lake"] = false
+	GameState.radio_used["u29"] = false
+	fn_pz.open_puzzle("zann_pipe", "field_note_pipe", func() -> void: pass)
+	var fn_hidden := 0
+	for fn_i in range(5):
+		if not fn_pz.zann_notch_visible(fn_i):
+			fn_hidden += 1
+	_assert(fn_hidden == 4 and fn_pz._status_lbl.text.contains("None yet"), "Field notes: with no murals rubbed the pipe shows no fingering and says where to look")
+	GameState.murals_decoded["fn_a"] = true
+	_assert(fn_pz.zann_notch_visible(0) and fn_pz.zann_notch_visible(1) and not fn_pz.zann_notch_visible(2), "Field notes: one mural rubbing shows the fingering for reeds 1-2")
+	GameState.murals_decoded["fn_b"] = true
+	GameState.murals_decoded["fn_c"] = true
+	_assert(fn_pz.zann_clue_reeds() == 5, "Field notes: three rubbings show every reed")
+	fn_pz.close_puzzle()
+	fn_pz.open_puzzle("gilman_sextant", "field_note_sextant", func() -> void: pass)
+	_assert(fn_pz.sextant_vernier_note(1) == "" and fn_pz._status_lbl.text.contains("None yet"), "Field notes: without Lake's relay the prism keeps its secret")
+	GameState.radio_used["lake"] = true
+	_assert(fn_pz.sextant_vernier_note(1).contains("%+d" % fn_pz.sextant_target_p) and fn_pz.sextant_vernier_note(0) == "", "Field notes: Lake's relay gives the prism mark, never the mirror's")
+	fn_pz.close_puzzle()
+	GameState.radio_used["u29"] = true
+	fn_pz.open_puzzle("u29_hydrophone", "field_note_hydro", func() -> void: pass)
+	var fn_q := int(fn_pz.hydro_target / 3) * 90
+	_assert(fn_pz._status_lbl.text.contains("%03d°" % fn_q) and not fn_pz._status_lbl.text.contains("%03d°." % (fn_pz.hydro_target * 30)) or fn_pz.hydro_target % 3 == 0, "Field notes: the U-29 band gives the carrier's quadrant, not its bearing")
+	fn_pz.close_puzzle()
+	GameState.murals_decoded = fn_murals
+	GameState.radio_used = fn_used
+	GameState.insight = fn_insight

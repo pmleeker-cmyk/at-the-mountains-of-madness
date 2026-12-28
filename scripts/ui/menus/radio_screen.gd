@@ -487,7 +487,7 @@ func update_radio_signal() -> void:
 					break
 			intel = "\n\n[INTEL DECODED:%s%s]" % [cache_line, glyph_line]
 			AudioEngine.play_sfx("beacon")
-			GameState.add_journal_note("radio_lake", "mural", "LAKE'S RELAY (%.1f kHz)" % float(GameState.radio_freqs["lake"]), "Intel", "Lake's last frequency intercepted.%s%s" % [cache_line, glyph_line])
+			GameState.add_journal_note("radio_lake", "mural", "LAKE'S RELAY (%.1f kHz)" % float(GameState.radio_freqs["lake"]), "Intel", "Lake's last frequency intercepted.%s%s He also reads off the prism mark of his survey transit: worth having if you find the instrument." % [cache_line, glyph_line])
 			GameState.state_changed.emit()
 		elif bool(GameState.radio_used["lake"]):
 			intel = "\n\n[LOGGED IN FIELD JOURNAL]"
@@ -611,7 +611,7 @@ func _tune_ghost_band(band: String, f: float) -> void:
 				GameState.insight = minf(100.0, GameState.insight + 5.0)
 				AudioEngine.play_sfx("morse_ping")
 				payoff = "U-29 CARRIER: %s · +5 Insight" % ("An Elder Beacon Pre-Charged!" if pre_lit else "+1 Flare")
-				GameState.add_journal_note("radio_u29", "mural", "SUBMARINE U-29 · 1917 (%.1f kHz)" % f, "The Temple", "Klt. von Altberg-Ehrenstein's dead 1917 hydrophone still transmits from a glowing seafloor shrine.")
+				GameState.add_journal_note("radio_u29", "mural", "SUBMARINE U-29 · 1917 (%.1f kHz)" % f, "The Temple", "Klt. von Altberg-Ehrenstein's dead 1917 hydrophone still transmits from a glowing seafloor shrine. You log the quarter its carrier comes from, for whenever you find a hydrophone to turn on it.")
 		"aurora":
 			head = "[GEOMAGNETIC AURORA · CONDENSER STATIC]"
 			quote = "...Look not to the camp stove, geologist—keep your carbide burning near the asymmetric iron box in the dark..."

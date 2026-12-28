@@ -259,6 +259,9 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 			"geology_assay":
 				_status_lbl.text += " · [INSIGHT 85+] Sample #%d shows non-terrestrial density." % (assay_target + 1)
 
+	var note := field_note(kind)
+	if note != "":
+		_status_lbl.text += "\n" + note
 	_sub_lbl.text = _instructions(kind)
 	_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
 	_rebuild_controls()
@@ -352,7 +355,47 @@ func hydro_ping_returned() -> bool:
 
 ## Whether reed `i`'s harmonic notch is engraved on its track yet.
 func zann_notch_visible(i: int) -> bool:
-	return zann_reeds[i] == zann_target[i] or GameState.has_insight_puzzle_clarity()
+	return zann_reeds[i] == zann_target[i] or i < zann_clue_reeds() or GameState.has_insight_puzzle_clarity()
+
+
+# --- Field notes: what Dyer has already found in the world pays off at the instrument ---
+
+## Reeds whose fingering the decoded murals have shown: two per mural rubbed, up to all five.
+func zann_clue_reeds() -> int:
+	return mini(5, GameState.murals_decoded.size() * 2)
+
+
+## True once Lake's relay has been logged on the radio: his log gives the transit's prism mark.
+func sextant_clue() -> bool:
+	return bool(GameState.radio_used.get("lake", false))
+
+
+## True once the U-29 ghost band has been logged: its carrier's quadrant is known.
+func hydro_clue() -> bool:
+	return bool(GameState.radio_used.get("u29", false))
+
+
+## The line under the instrument saying what Dyer's own finds tell him about it,
+## or where such a find might be made. "" for instruments with no tie to the field.
+func field_note(kind: String) -> String:
+	match kind:
+		"zann_pipe":
+			var n := zann_clue_reeds()
+			if n >= 5:
+				return "[FIELD NOTE] Your mural rubbings show the pipers' fingering for every reed."
+			if n > 0:
+				return "[FIELD NOTE] Your mural rubbings show the pipers' fingering for reeds 1-%d. More murals, more reeds." % n
+			return "[FIELD NOTE] None yet. The murals here show pipers at their reeds."
+		"gilman_sextant":
+			if sextant_clue():
+				return "[FIELD NOTE] Lake's relay read off the elder prism's mark: %+d." % sextant_target_p
+			return "[FIELD NOTE] None yet. Lake's last relay may give a transit reading."
+		"u29_hydrophone":
+			if hydro_clue():
+				var q := int(hydro_target / 3) * 90
+				return "[FIELD NOTE] The U-29's own carrier was logged between %03d° and %03d°." % [q, (q + 90) % 360]
+			return "[FIELD NOTE] None yet. A dead submarine still transmits on the ghost bands."
+	return ""
 
 
 ## 0 (sight far out) .. 1 (triangle closes at 225 degrees), for the hot/cold gauge.
@@ -367,6 +410,8 @@ func sextant_vernier_note(row: int) -> String:
 		return "set true"
 	if row == 0 and GameState.has_insight_puzzle_clarity():
 		return "true at %+d" % sextant_target_m
+	if row == 1 and sextant_clue():
+		return "Lake's mark: %+d" % sextant_target_p
 	return ""
 
 
