@@ -97,6 +97,29 @@ def KM(name):
         return mat(name, rough=0.38, metal=0.06, tex=tex_stone("kit_walnut", (0.095, 0.055, 0.032), (0.245, 0.150, 0.092), size=TEX, seed=211), normal_strength=0.85)
     if name == "LeatherBook":
         return mat(name, (0.28, 0.11, 0.09), rough=0.62, metal=0.04)
+    # --- v5.8 apparatus kits: strong rough/gloss separation so Forward+ specular and the ink pass read them ---
+    if name == "Mahogany":
+        return mat(name, rough=0.34, metal=0.04, tex=tex_stone("kit_mahogany", (0.105, 0.040, 0.026), (0.300, 0.125, 0.070), size=TEX, seed=223), normal_strength=0.7)
+    if name == "Obsidian":       # volcanic glass: near-black and slick
+        return mat(name, rough=0.16, metal=0.30, tex=tex_stone("kit_obsidian", (0.018, 0.014, 0.030), (0.085, 0.065, 0.125), size=TEX, seed=227), normal_strength=0.6)
+    if name == "Bronze":
+        return mat(name, rough=0.44, metal=0.88, tex=tex_metal("kit_bronze", (0.20, 0.13, 0.07), (0.56, 0.40, 0.22), seed=29), normal_strength=0.7)
+    if name == "Titanium":       # the Great Race's pale brushed alloy
+        return mat(name, rough=0.26, metal=0.90, tex=tex_metal("kit_titanium", (0.36, 0.41, 0.45), (0.78, 0.84, 0.88), seed=31), normal_strength=0.6)
+    if name == "CastIron":       # naval casting: dark and rough beside the polished brass
+        return mat(name, rough=0.74, metal=0.70, tex=tex_metal("kit_cast_iron", (0.035, 0.040, 0.048), (0.15, 0.165, 0.185), seed=37), normal_strength=1.0)
+    if name == "CyanGlow":
+        return mat(name, (0.30, 0.80, 0.86), rough=0.30, metal=0.0, emission=(0.42, 0.92, 0.96), em_strength=1.6)
+    if name == "VioletGlow":
+        return mat(name, (0.56, 0.32, 0.90), rough=0.24, metal=0.10, emission=(0.74, 0.44, 1.0), em_strength=1.5)
+    if name == "Glass":          # specimen vials
+        return mat(name, (0.62, 0.80, 0.80), rough=0.08, metal=0.0, emission=(0.30, 0.62, 0.58), em_strength=0.6)
+    if name == "Ore":            # the Marsh refinery's pale gold alloy
+        return mat(name, (0.80, 0.70, 0.28), rough=0.22, metal=0.90, emission=(0.54, 0.92, 0.78), em_strength=1.3)
+    if name == "RadiumDial":     # luminous instrument face: keeps the apparatus findable in the dark
+        return mat(name, (0.66, 0.92, 0.80), rough=0.40, metal=0.0, emission=(0.46, 0.95, 0.80), em_strength=1.5)
+    if name == "Ivory":          # dial faces and vernier scales
+        return mat(name, (0.80, 0.76, 0.62), rough=0.55, metal=0.0)
     return mat(name, (0.2, 0.2, 0.2), rough=0.85)
 
 
@@ -665,3 +688,210 @@ def build_stair_steps(out_path):
 
 
 
+
+
+# ---------------------------------------------------------------------------
+# v5.8 - the six apparatus kits (each one merged node, base on y = 0, front toward +z)
+# ---------------------------------------------------------------------------
+def _penta_tier(k, r_bot, r_top, h, y, material, name, turn=18.0):
+    """One five-sided tier standing with a flat face toward the camera."""
+    return k.cyl(r_bot, r_top, h, (0.0, y + h * 0.5, 0.0), material, segs=5, rot=(0.0, turn, 0.0), name=name, smooth=20.0)
+
+
+def build_apparatus_zann_pipe(out_path):
+    """Erich Zann's acoustic reed apparatus: stepped five-sided basalt plinth, walnut soundboard,
+    five graduated brass reed pipes with flared bells and cyan harmonic collars. 0.74 wide, 1.72 tall."""
+    k = Kit()
+    dark, basalt, walnut, brass, glow, iron = KM("BasaltDark"), KM("Basalt"), KM("Walnut"), KM("Brass"), KM("CyanGlow"), KM("Iron")
+    _penta_tier(k, 0.37, 0.35, 0.10, 0.00, dark, "PlinthFoot")
+    _penta_tier(k, 0.31, 0.27, 0.50, 0.10, basalt, "PlinthShaft")
+    _penta_tier(k, 0.33, 0.31, 0.07, 0.60, dark, "PlinthCap")
+    k.cyl(0.275, 0.275, 0.02, (0.0, 0.36, 0.0), brass, segs=5, rot=(0.0, 18.0, 0.0), name="PlinthBand", smooth=20.0)
+    # walnut soundboard wedge, raked back like a lectern, with a brass wind-chest rail
+    k.box((0.56, 0.06, 0.34), (0.0, 0.72, 0.01), walnut, bevel=0.012, segs=1, rot=(-10.0, 0.0, 0.0), name="Soundboard")
+    k.box((0.50, 0.07, 0.10), (0.0, 0.79, -0.02), brass, bevel=0.010, segs=1, name="WindChest")
+    k.box((0.07, 0.05, 0.05), (0.31, 0.78, -0.02), iron, bevel=0.006, segs=1, name="BellowsNipple")
+    # five graduated reed pipes: foot, body, cyan collar, flared bell
+    for i in range(5):
+        x = -0.20 + 0.10 * i
+        ln = 0.36 + 0.105 * i
+        k.cyl(0.020, 0.026, 0.05, (x, 0.845, -0.02), brass, segs=8, name="ReedFoot")
+        k.cyl(0.026, 0.024, ln, (x, 0.87 + ln * 0.5, -0.02), brass, segs=8, name="ReedPipe")
+        k.cyl(0.031, 0.031, 0.022, (x, 0.87 + ln * 0.62, -0.02), glow, segs=8, name="HarmonicCollar")
+        k.cyl(0.024, 0.046, 0.06, (x, 0.87 + ln + 0.03, -0.02), brass, segs=8, name="ReedBell")
+    # tuning slide bar tying the pipes, and two stop-knobs on the board
+    k.box((0.48, 0.018, 0.018), (0.0, 1.07, 0.012), iron, bevel=0.0, segs=1, rot=(0.0, 0.0, 12.0), name="TuningBar")
+    for sx in (-0.16, 0.16):
+        k.cyl(0.022, 0.016, 0.05, (sx, 0.765, 0.13), brass, segs=6, rot=(80.0, 0.0, 0.0), name="StopKnob")
+    return k.finish(out_path)
+
+
+def build_apparatus_gilman_sextant(out_path):
+    """Walter Gilman's sextant: brass-shod mahogany surveyor's tripod, geared vernier hub, a
+    five-sided brass arc and sighting tube. Feet 0.62 across, 1.36 tall."""
+    k = Kit()
+    wood, brass, iron, ivory, glow = KM("Mahogany"), KM("Brass"), KM("Iron"), KM("Ivory"), KM("VioletGlow")
+    head = (0.0, 0.86, 0.0)
+    for i in range(3):
+        a = math.radians(90.0 + 120.0 * i)
+        fx, fz = 0.31 * math.cos(a), 0.27 * math.sin(a)
+        sweep(k, [(fx, 0.05, fz), (fx * 0.55, 0.45, fz * 0.55), (fx * 0.12, 0.84, fz * 0.12)], 0.022, wood, segs=5, radii=[0.020, 0.024, 0.018], name="TripodLeg")
+        k.cyl(0.006, 0.024, 0.07, (fx * 1.03, 0.035, fz * 1.03), brass, segs=5, name="LegShoe")
+        k.cyl(0.027, 0.027, 0.03, (fx * 0.55, 0.45, fz * 0.55), brass, segs=6, name="LegClamp")
+    k.cyl(0.075, 0.060, 0.07, head, brass, segs=8, name="TripodHead")
+    k.cyl(0.030, 0.030, 0.14, (0.0, 0.96, 0.0), iron, segs=6, name="Pillar")
+    # geared vernier hub facing the camera, with an ivory dial
+    hub = (0.0, 1.05, 0.03)
+    k.cyl(0.085, 0.085, 0.035, hub, brass, segs=12, rot=(90.0, 0.0, 0.0), name="VernierHub")
+    for i in range(10):
+        a = math.tau * i / 10
+        k.box((0.022, 0.022, 0.03), (hub[0] + 0.092 * math.cos(a), hub[1] + 0.092 * math.sin(a), hub[2]), iron, bevel=0.0, segs=1, rot=(0.0, 0.0, math.degrees(a)), name="GearTooth")
+    k.cyl(0.055, 0.055, 0.012, (hub[0], hub[1], hub[2] + 0.022), glow, segs=10, rot=(90.0, 0.0, 0.0), name="VernierDial")
+    # the five-sided arc: an open brass pentagon frame, each limb a flat bar, corners pinned
+    R = 0.25
+    cx, cy, cz = 0.0, 1.07, 0.06
+    pts = [(cx + R * math.cos(math.radians(90 + 72 * i)), cy + R * math.sin(math.radians(90 + 72 * i))) for i in range(5)]
+    for i in range(5):
+        (xa, ya), (xb, yb) = pts[i], pts[(i + 1) % 5]
+        ln = math.hypot(xb - xa, yb - ya)
+        k.box((ln + 0.02, 0.030, 0.014), ((xa + xb) * 0.5, (ya + yb) * 0.5, cz), brass, bevel=0.0, segs=1, rot=(0.0, 0.0, math.degrees(math.atan2(yb - ya, xb - xa))), name="ArcLimb")
+        k.cyl(0.020, 0.020, 0.022, (xa, ya, cz), glow, segs=6, rot=(90.0, 0.0, 0.0), name="ArcPin")
+    # index arm from the hub to the lower limb, and the sighting tube across the top
+    k.box((0.016, 0.27, 0.010), (0.05, 0.95, cz + 0.012), iron, bevel=0.0, segs=1, rot=(0.0, 0.0, -11.0), name="IndexArm")
+    k.cyl(0.020, 0.024, 0.30, (-0.03, 1.19, cz + 0.03), brass, segs=8, rot=(0.0, 0.0, 78.0), name="SightingTube")
+    k.cyl(0.030, 0.030, 0.03, (0.115, 1.22, cz + 0.03), iron, segs=8, rot=(0.0, 0.0, 78.0), name="Eyepiece")
+    k.box((0.05, 0.06, 0.012), (-0.16, 1.14, cz + 0.03), glow, bevel=0.0, segs=1, rot=(0.0, 0.0, 12.0), name="HorizonGlass")
+    return k.finish(out_path)
+
+
+def build_apparatus_yith_scroll(out_path):
+    """Peaslee's Yithian scroll-case: a carved dark basalt cradle with riveted bronze straps holding
+    a seven-sided brushed-alloy cylinder with glowing cyan glyph bands. 0.66 wide, 0.62 tall."""
+    k = Kit()
+    dark, basalt, bronze, alloy, glow = KM("BasaltDark"), KM("Basalt"), KM("Bronze"), KM("Titanium"), KM("CyanGlow")
+    k.box((0.64, 0.10, 0.42), (0.0, 0.05, 0.04), dark, bevel=0.016, segs=1, name="CradleFoot")
+    k.box((0.52, 0.12, 0.34), (0.0, 0.16, 0.04), basalt, bevel=0.014, segs=1, name="CradleBody")
+    # two saddle cheeks with a V cut for the cylinder to lie in
+    for sx in (-0.21, 0.21):
+        k.extrude([(-0.17, 0.0), (0.17, 0.0), (0.19, 0.20), (0.10, 0.20), (0.0, 0.07), (-0.10, 0.20), (-0.19, 0.20)], 0.07, (sx, 0.22, 0.06), dark,
+                  bevel=0.006, rot=(0.0, 90.0, 0.0), name="SaddleCheek")
+    # the seven-sided cylinder lying along x
+    cyl_c = (0.0, 0.43, 0.06)
+    k.cyl(0.135, 0.135, 0.56, cyl_c, alloy, segs=7, rot=(0.0, 0.0, 90.0), name="ScrollCylinder", smooth=20.0)
+    for ex in (-0.29, 0.29):
+        k.cyl(0.150, 0.150, 0.035, (ex, cyl_c[1], cyl_c[2]), alloy, segs=7, rot=(0.0, 0.0, 90.0), name="EndCap", smooth=20.0)
+        k.cyl(0.050, 0.030, 0.03, (ex * 1.08, cyl_c[1], cyl_c[2]), glow, segs=7, rot=(0.0, 0.0, 90.0), name="EndSeal", smooth=20.0)
+    for gx in (-0.15, 0.0, 0.15):
+        k.cyl(0.141, 0.141, 0.030, (gx, cyl_c[1], cyl_c[2]), glow, segs=7, rot=(0.0, 0.0, 90.0), name="GlyphBand", smooth=20.0)
+    # riveted bronze straps over the cylinder, bolted down to the cheeks
+    for sx in (-0.075, 0.075):
+        k.torus(0.150, 0.014, (sx, cyl_c[1], cyl_c[2]), bronze, rot=(0.0, 0.0, 90.0), segs=10, tube=4, arc=200.0, name="Strap")
+        for sz in (-0.10, 0.22):
+            k.cyl(0.016, 0.012, 0.02, (sx, 0.385, sz), bronze, segs=5, name="StrapRivet")
+    k.box((0.20, 0.07, 0.014), (0.0, 0.15, 0.215), bronze, bevel=0.004, segs=1, name="CataloguePlate")
+    return k.finish(out_path)
+
+
+def build_apparatus_u29_hydrophone(out_path):
+    """U-29 hydrophone station: bolted naval cast-iron stanchion, riveted brass depth gauge, a flared
+    listening horn and a spoked brass azimuth handwheel. 0.72 wide, 1.42 tall."""
+    k = Kit()
+    cast, brass, iron, ivory, glow, dial = KM("CastIron"), KM("Brass"), KM("Iron"), KM("Ivory"), KM("CyanGlow"), KM("RadiumDial")
+    k.cyl(0.26, 0.24, 0.06, (0.0, 0.03, 0.0), cast, segs=8, name="DeckFlange")
+    for i in range(6):
+        a = math.tau * i / 6 + 0.3
+        k.cyl(0.026, 0.022, 0.035, (0.20 * math.cos(a), 0.075, 0.20 * math.sin(a)), iron, segs=6, name="FlangeBolt")
+    k.cyl(0.15, 0.11, 0.66, (0.0, 0.39, 0.0), cast, segs=8, name="Stanchion")
+    k.cyl(0.125, 0.125, 0.035, (0.0, 0.42, 0.0), brass, segs=8, name="StanchionBand")
+    k.box((0.30, 0.24, 0.24), (0.0, 0.84, 0.0), cast, bevel=0.016, segs=1, name="GearBox")
+    # riveted brass depth gauge on the gear box face
+    k.cyl(0.105, 0.105, 0.04, (-0.02, 0.86, 0.13), brass, segs=12, rot=(90.0, 0.0, 0.0), name="GaugeBezel")
+    k.cyl(0.085, 0.085, 0.012, (-0.02, 0.86, 0.153), dial, segs=12, rot=(90.0, 0.0, 0.0), name="GaugeFace")
+    k.box((0.010, 0.075, 0.006), (-0.005, 0.885, 0.162), iron, bevel=0.0, segs=1, rot=(0.0, 0.0, -28.0), name="GaugeNeedle")
+    for i in range(4):
+        a = math.tau * i / 4 + 0.78
+        k.cyl(0.010, 0.008, 0.012, (-0.02 + 0.096 * math.cos(a), 0.86 + 0.096 * math.sin(a), 0.152), iron, segs=5, rot=(90.0, 0.0, 0.0), name="GaugeRivet")
+    # the listening horn: a throat rising from the box and flaring toward the sea (frame left)
+    k.lathe([(0.0, 0.0), (0.030, 0.0), (0.034, 0.16), (0.060, 0.28), (0.130, 0.38), (0.150, 0.40), (0.0, 0.34)], (-0.10, 1.00, -0.02), brass, segs=10,
+            rot=(0.0, 0.0, 52.0), name="ListeningHorn")
+    k.cyl(0.042, 0.042, 0.03, (-0.10, 1.00, -0.02), iron, segs=8, rot=(0.0, 0.0, 52.0), name="HornCollar")
+    # spoked azimuth handwheel on the right-hand shaft
+    wc = (0.24, 0.88, 0.02)
+    k.cyl(0.028, 0.028, 0.14, (0.19, wc[1], wc[2]), iron, segs=6, rot=(0.0, 0.0, 90.0), name="WheelShaft")
+    k.torus(0.155, 0.016, wc, brass, rot=(0.0, 0.0, 90.0), segs=14, tube=5, name="WheelRim")
+    for i in range(5):
+        a = math.tau * i / 5
+        k.box((0.012, 0.15, 0.012), (wc[0], wc[1] + 0.075 * math.sin(a), wc[2] + 0.075 * math.cos(a)), brass, bevel=0.0, segs=1, rot=(-math.degrees(a) + 90.0, 0.0, 0.0), name="WheelSpoke")
+    k.cyl(0.036, 0.030, 0.04, (wc[0] + 0.01, wc[1], wc[2]), brass, segs=8, rot=(0.0, 0.0, 90.0), name="WheelBoss")
+    k.cyl(0.016, 0.016, 0.07, (wc[0] + 0.035, wc[1] + 0.155, wc[2]), ivory, segs=6, rot=(0.0, 0.0, 90.0), name="WheelGrip")
+    return k.finish(out_path)
+
+
+def build_apparatus_geology_assay(out_path):
+    """Miskatonic field assay table, 1931: mahogany table, brass analytical balance with hung pans,
+    specimen vials and a faceted ore sample. 0.84 wide, 1.12 tall."""
+    k = Kit()
+    wood, brass, iron, glass, ore, ivory = KM("Mahogany"), KM("Brass"), KM("Iron"), KM("Glass"), KM("Ore"), KM("Ivory")
+    top_y = 0.56
+    k.box((0.84, 0.045, 0.48), (0.0, top_y - 0.022, 0.02), wood, bevel=0.010, segs=1, name="TableTop")
+    k.box((0.76, 0.09, 0.40), (0.0, top_y - 0.09, 0.02), wood, bevel=0.006, segs=1, name="Apron")
+    for sx in (-0.35, 0.35):
+        for sz in (-0.15, 0.19):
+            k.cyl(0.020, 0.030, top_y - 0.13, (sx, (top_y - 0.13) * 0.5, sz), wood, segs=5, name="TableLeg")
+            k.cyl(0.024, 0.018, 0.035, (sx, 0.018, sz), brass, segs=5, name="LegFerrule")
+    k.box((0.70, 0.022, 0.022), (0.0, 0.16, 0.19), wood, bevel=0.0, segs=1, name="Stretcher")
+    k.box((0.16, 0.05, 0.012), (0.0, top_y - 0.09, 0.225), brass, bevel=0.003, segs=1, name="DrawerPull")
+    # balance: turned column, knife-edge beam, two hung pans, a pointer and ivory scale
+    k.cyl(0.075, 0.060, 0.03, (0.0, top_y + 0.015, 0.02), brass, segs=8, name="BalanceBase")
+    k.cyl(0.014, 0.012, 0.38, (0.0, top_y + 0.22, 0.02), brass, segs=6, name="BalanceColumn")
+    beam_y = top_y + 0.41
+    k.box((0.52, 0.020, 0.018), (0.0, beam_y, 0.02), brass, bevel=0.0, segs=1, rot=(0.0, 0.0, -5.0), name="BalanceBeam")
+    k.cyl(0.022, 0.006, 0.05, (0.0, beam_y + 0.02, 0.02), iron, segs=5, name="KnifeEdge")
+    k.box((0.008, 0.20, 0.006), (0.0, beam_y - 0.11, 0.034), iron, bevel=0.0, segs=1, name="Pointer")
+    k.box((0.09, 0.022, 0.006), (0.0, top_y + 0.20, 0.036), ivory, bevel=0.0, segs=1, name="PointerScale")
+    for sgn in (-1.0, 1.0):
+        ex = sgn * 0.25
+        ey = beam_y - sgn * 0.022
+        pan_y = ey - 0.20
+        for (dx, dz) in ((-0.045, 0.0), (0.045, 0.0), (0.0, 0.05)):
+            sweep(k, [(ex, ey, 0.02), (ex + dx, pan_y, 0.02 + dz)], 0.003, iron, segs=3, name="PanChain")
+        k.lathe([(0.0, 0.0), (0.060, 0.0), (0.072, 0.022), (0.066, 0.022), (0.0, 0.008)], (ex, pan_y - 0.012, 0.02), brass, segs=8, name="Pan")
+    # the faceted ore sample in the low pan, weights in the other, vials racked at the back
+    k.cyl(0.050, 0.012, 0.085, (0.25, beam_y - 0.022 - 0.17, 0.02), ore, segs=5, rot=(8.0, 20.0, -6.0), name="OreSample", smooth=10.0)
+    for i, r in enumerate((0.020, 0.015)):
+        k.cyl(r, r * 0.9, r * 1.6, (-0.265 + i * 0.035, beam_y + 0.022 - 0.20 + r * 0.8, 0.02), iron, segs=6, name="Weight")
+    k.box((0.26, 0.03, 0.06), (-0.24, top_y + 0.06, -0.14), wood, bevel=0.0, segs=1, name="VialRack")
+    for i in range(4):
+        vx = -0.33 + 0.06 * i
+        k.cyl(0.016, 0.016, 0.12, (vx, top_y + 0.07, -0.14), glass, segs=6, name="Vial")
+        k.cyl(0.012, 0.014, 0.02, (vx, top_y + 0.14, -0.14), iron, segs=5, name="VialCork")
+    k.box((0.13, 0.10, 0.012), (0.27, top_y + 0.006, 0.14), ivory, bevel=0.0, segs=1, rot=(0.0, 16.0, 0.0), name="AssayLedger")
+    return k.finish(out_path)
+
+
+def build_astral_pylon(out_path):
+    """Chapter III astral survey pylon: three-tier obsidian pentagonal dais, fluted obelisk with brass
+    and violet resonance rings, and twin curved obsidian tuning-fork horns that cradle the crystal
+    (the crystal itself stays in Godot at y = 2.48 so it can turn). Dais 1.5 across, horns to 3.0."""
+    k = Kit()
+    obs, dark, brass, glow = KM("Obsidian"), KM("BasaltDark"), KM("Brass"), KM("VioletGlow")
+    _penta_tier(k, 0.76, 0.72, 0.14, 0.00, dark, "DaisLow")
+    _penta_tier(k, 0.62, 0.58, 0.13, 0.14, obs, "DaisMid")
+    _penta_tier(k, 0.48, 0.44, 0.12, 0.27, dark, "DaisHigh")
+    k.cyl(0.455, 0.455, 0.022, (0.0, 0.40, 0.0), brass, segs=5, rot=(0.0, 18.0, 0.0), name="DaisInlay", smooth=20.0)
+    # fluted five-sided obelisk: a tapering core with a raised rib on each face
+    _penta_tier(k, 0.34, 0.19, 1.62, 0.39, obs, "ObeliskCore")
+    for i in range(5):
+        a = math.radians(90.0 + 72.0 * i + 18.0 - 90.0)
+        rb, rt = 0.300, 0.172
+        sweep(k, [(rb * math.cos(a), 0.44, rb * math.sin(a)), (rt * math.cos(a), 1.96, rt * math.sin(a))], 0.03, dark, segs=4, radii=[0.034, 0.020], name="Flute")
+    for (ry, rr, m) in ((0.78, 0.315, brass), (1.20, 0.262, glow), (1.62, 0.212, brass), (1.98, 0.196, glow)):
+        k.torus(rr, 0.022, (0.0, ry, 0.0), m, segs=10, tube=4, name="ResonanceRing")
+    _penta_tier(k, 0.24, 0.21, 0.07, 2.01, dark, "ObeliskCap")
+    # twin horns: each sweeps out, up and back in, like the tines of a tuning fork round the crystal
+    for sgn in (-1.0, 1.0):
+        pts = [(sgn * 0.10, 2.06, 0.0), (sgn * 0.30, 2.16, 0.0), (sgn * 0.42, 2.42, 0.0), (sgn * 0.40, 2.70, 0.0), (sgn * 0.27, 2.90, 0.0), (sgn * 0.15, 3.00, 0.0)]
+        sweep(k, pts, 0.05, obs, segs=5, radii=[0.075, 0.070, 0.060, 0.048, 0.034, 0.012], name="ForkHorn")
+        k.torus(0.070, 0.014, (sgn * 0.42, 2.42, 0.0), brass, rot=(0.0, 0.0, 0.0), segs=8, tube=4, name="HornBand")
+        k.cyl(0.020, 0.008, 0.07, (sgn * 0.345, 2.48, 0.0), glow, segs=5, rot=(0.0, 0.0, sgn * 90.0), name="CrystalPin")
+    return k.finish(out_path)
