@@ -29,10 +29,48 @@ func _in_swing_arc(target_x: float, reach: float = 2.85, back_pad: float = 0.65)
 	return dx >= -back_pad and dx <= reach
 
 
+func _has_swing_target() -> bool:
+	for w in GameState.ice_walls:
+		if _in_swing_arc(float(w["x"]), 2.95, 0.70):
+			return true
+	for t in actors.tendrils:
+		if _in_swing_arc(float(t["x"]), 2.85, 0.80):
+			return true
+	if (GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0) and _in_swing_arc(GameState.shoggoth_lash_x, 3.10, 0.95) and GameState.player_y >= 1.45:
+		return true
+	for ic in actors.icicles:
+		if bool(ic["falling"]) and _in_swing_arc(float(ic["x"]), 2.75, 0.80) and float(ic["y"]) < 2.8:
+			return true
+	var shog_present := GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_flash > 0.05)
+	if shog_present and _in_swing_arc(GameState.shoggoth_x, 3.25, 1.05) and GameState.player_y < 1.85:
+		return true
+	if not actors.elder_node.is_empty() and _in_swing_arc(float(actors.elder_node["x"]), 3.15, 0.90) and absf(float(actors.elder_node.get("y", 0.0)) - GameState.player_y) < 1.55:
+		return true
+	if game.mythos != null:
+		var hit_x := GameState.player_x + float(GameState.player_dir) * 1.45
+		for c in game.mythos.creatures:
+			if absf(float(c.get("x", -999.0)) - hit_x) < 2.4:
+				return true
+		if not game.mythos.stalker.is_empty() and GameState.player_y < 1.95:
+			var sx := float(game.mythos.stalker.get("x", -999.0))
+			var sdx := (sx - GameState.player_x) * float(GameState.player_dir)
+			if absf(sx - hit_x) < 2.5 or (sdx >= -0.75 and sdx <= 3.15):
+				return true
+	return false
+
+
 func _swing_pick() -> void:
 	if GameState.swing_cd > 0.0:
 		return
 	var was_still := absf(GameState.player_vx) < 0.35
+	if was_still and GameState.is_lamp_sputtering() and not _has_swing_target():
+		# Knocking the sputtering brass carbide housing while standing still steadies the flame for 3s without lunging or slashing
+		GameState.swing_cd = 0.28
+		GameState.lamp_steadied_timer = 3.0
+		AudioEngine.play_sfx("brass", -3.0, 1.15)
+		GameState.emit_echo(GameState.player_x, 8.0, 5.5)
+		GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.25, "CARBIDE STEADIED (3S) · +ECHO", Color(0.95, 0.84, 0.52))
+		return
 	GameState.swing_timer = 0.22
 	GameState.swing_cd = 0.34
 	GameState.player_vx = clampf(GameState.player_vx + float(GameState.player_dir) * 2.6, -9.5, 9.5)
@@ -185,12 +223,6 @@ func _swing_pick() -> void:
 		GameState.pulse_haptics(0.35, 0.65, 0.12)
 		GameState.shake = maxf(GameState.shake, 0.36)
 		GameState.emit_echo(hit_x, 7.0, 4.8)
-	elif was_still and GameState.is_lamp_sputtering():
-		# Knocking the sputtering brass carbide housing steadies the flame for 3s at a sharp tick of Echo
-		GameState.lamp_steadied_timer = 3.0
-		AudioEngine.play_sfx("brass", -3.0, 1.15)
-		GameState.emit_echo(GameState.player_x, 8.0, 5.5)
-		GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.25, "CARBIDE STEADIED (3S) · +ECHO", Color(0.95, 0.84, 0.52))
 
 
 const FLARE_FLASH_REACH := 6.5
@@ -216,7 +248,7 @@ func trigger_camera_flash() -> Dictionary:
 
 	var stunned_shog := false
 	var repelled_elder := false
-	var shog_vis := GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0
+	var shog_vis := GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0)
 	var dx_shog := GameState.shoggoth_x - GameState.player_x
 	if shog_vis and absf(dx_shog) <= 9.2 and (dx_shog * float(GameState.player_dir) >= -1.8):
 		stunned_shog = true
@@ -231,18 +263,7 @@ func trigger_camera_flash() -> Dictionary:
 		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.2, 2.5, GameState.world_len - 2.5)
 		AudioEngine.play_tekeli_li("swarm", 0.9, dx_shog)
 		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "FLASH-BLINDED!", Color(0.94, 0.97, 1.0))
-		if GameState.chapter in [1, 2, 3, 4]:
-			GameState.record_bestiary_encounter("shoggoth")
-		elif GameState.chapter == 5:
-			GameState.record_bestiary_encounter("deep_one")
-		elif GameState.chapter == 7:
-			GameState.record_bestiary_encounter("voormis")
-		# Chapter V (Innsmouth) Counter-Play: photophobic Deep Ones recoil violently from magnesium flash
-		if GameState.chapter == 5:
-			GameState.shoggoth_stun += 4.0
-			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.0, 2.5, GameState.world_len - 2.5)
-			GameState.insight = minf(100.0, GameState.insight + 4.0)
-			GameState.float_text_requested.emit(GameState.shoggoth_x, 3.3, "MAGNESIUM FLASH · DEEP ONES RECOIL!", Color(0.68, 0.95, 0.96))
+		GameState.record_bestiary_encounter("shoggoth")
 		# Tool synergy: a flashbulb fired beside a burning flare dazzles for far longer
 		for fl in actors.flares:
 			if absf(float(fl["x"]) - GameState.shoggoth_x) < FLARE_FLASH_REACH:
@@ -250,6 +271,36 @@ func trigger_camera_flash() -> Dictionary:
 				GameState.flare_flash_combos += 1
 				GameState.float_text_requested.emit(GameState.shoggoth_x, 3.0, "FLARE + FLASH: DAZZLED", Color(1.0, 0.82, 0.55))
 				break
+	elif GameState.chapter in [5, 7]:
+		# Chapter V Deep One & Chapter VII Voormis photophobic stun (without hijacking climax plate framing or playing Tekeli-li)
+		var stalker_x := GameState.shoggoth_x
+		if game.mythos != null and not game.mythos.stalker.is_empty():
+			var mx := float(game.mythos.stalker.get("x", GameState.shoggoth_x))
+			if absf(mx - GameState.player_x) < absf(stalker_x - GameState.player_x):
+				stalker_x = mx
+		var dx_st := stalker_x - GameState.player_x
+		if absf(dx_st) <= 9.2 and (dx_st * float(GameState.player_dir) >= -1.8):
+			stunned_shog = true
+			var push_st := 1.0 if dx_st >= 0.0 else -1.0
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 7.6 if GameState.chapter == 5 else 3.6)
+			GameState.shoggoth_windup = 0.0
+			GameState.shoggoth_lunging = 0.0
+			GameState.shoggoth_state = "STUNNED"
+			GameState.shoggoth_flash = 2.8
+			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push_st * (5.2 if GameState.chapter == 5 else 3.2), 2.5, GameState.world_len - 2.5)
+			if GameState.chapter == 5:
+				GameState.record_bestiary_encounter("deep_one")
+				GameState.insight = minf(100.0, GameState.insight + 4.0)
+				GameState.float_text_requested.emit(stalker_x, 3.0, "MAGNESIUM FLASH · DEEP ONES RECOIL!", Color(0.68, 0.95, 0.96))
+			else:
+				GameState.record_bestiary_encounter("voormis")
+				GameState.float_text_requested.emit(stalker_x, 2.6, "FLASH-BLINDED!", Color(0.94, 0.97, 1.0))
+			for fl in actors.flares:
+				if absf(float(fl["x"]) - stalker_x) < FLARE_FLASH_REACH:
+					GameState.shoggoth_stun += FLARE_FLASH_BONUS_STUN
+					GameState.flare_flash_combos += 1
+					GameState.float_text_requested.emit(stalker_x, 3.3, "FLARE + FLASH: DAZZLED", Color(1.0, 0.82, 0.55))
+					break
 
 	game.mythos.on_camera_flash()
 

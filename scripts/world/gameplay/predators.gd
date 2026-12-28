@@ -151,21 +151,31 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 			if GameState.shoggoth_windup <= 0.0:
 				GameState.shoggoth_state = "LUNGE"
 				GameState.shoggoth_lunging = 0.62
-				AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
+				if GameState.chapter in [1, 2, 3, 4]:
+					AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
+				else:
+					AudioEngine.play_sfx_at("clash_roar", GameState.shoggoth_x - GameState.player_x, -4.0)
 				GameState.shake = maxf(GameState.shake, 0.55)
 		elif GameState.shoggoth_lunging > 0.0:
 			GameState.shoggoth_state = "LUNGE"
 			GameState.shoggoth_lunging -= dt
 			var lunge_spd := (6.5 if GameState.escape_active else 5.6) * shog_mul
 			_move_shoggoth_step(signf(GameState.player_x - GameState.shoggoth_x) * lunge_spd * dt, dt)
-			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
-				GameState.take_damage(22.0, 18.0, "SHOGGOTH!", GameState.shoggoth_x)
-				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (3.0 if GameState.player_x < GameState.shoggoth_x else -3.0), 2.5, GameState.world_len - 2.5)
+			var hit_sx := float(game.mythos.stalker.get("x", GameState.shoggoth_x)) if (GameState.chapter in [5, 7] and game.mythos != null and not game.mythos.stalker.is_empty()) else GameState.shoggoth_x
+			if absf(hit_sx - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
+				if GameState.chapter == 5:
+					GameState.take_damage(22.0, 18.0, "DEEP ONE!", hit_sx)
+				elif GameState.chapter == 7:
+					GameState.take_damage(22.0, 18.0, "VOORMIS!", hit_sx)
+				else:
+					GameState.take_damage(22.0, 18.0, "SHOGGOTH!", hit_sx)
+				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (3.0 if GameState.player_x < hit_sx else -3.0), 2.5, GameState.world_len - 2.5)
 				GameState.shoggoth_lunging = 0.0
 		else:
 			GameState.shoggoth_lunge_cd -= dt
 			var hunt_prox := 8.5 * GameState.get_insight_hearing_mul()
 			var hunting := GameState.escape_active or GameState.echo >= 58.0 or (dist_p < hunt_prox and not GameState.in_low_tunnel) or lamp_spot
+			var is_shog_ch := GameState.chapter in [1, 2, 3, 4]
 			if hunting:
 				GameState.shoggoth_state = "HUNT"
 				if GameState.escape_active:
@@ -173,7 +183,7 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				var chase_spd := ((4.8 if GameState.escape_mode == "seal" else 3.5) if GameState.escape_active else (0.75 + (GameState.echo / 100.0) * 1.75)) * shog_mul
 				if dist_p > 1.3 and GameState.shoggoth_lash_windup <= 0.0:
 					_move_shoggoth_step(signf(GameState.player_x - GameState.shoggoth_x) * chase_spd * dt, dt)
-				if GameState.player_y >= 1.75 and dist_p < 4.5 and GameState.catwalk_linger_timer >= 1.35 and GameState.shoggoth_lash_cd <= 0.0 and GameState.shoggoth_lash_windup <= 0.0 and GameState.shoggoth_lash_active <= 0.0:
+				if is_shog_ch and GameState.player_y >= 1.75 and dist_p < 4.5 and GameState.catwalk_linger_timer >= 1.35 and GameState.shoggoth_lash_cd <= 0.0 and GameState.shoggoth_lash_windup <= 0.0 and GameState.shoggoth_lash_active <= 0.0:
 					GameState.shoggoth_lash_windup = 0.85 + GameState.get_insight_windup_bonus()
 					GameState.shoggoth_lash_x = GameState.player_x
 					GameState.shoggoth_lash_y = GameState.player_y
@@ -187,8 +197,13 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 					GameState.shoggoth_state = "WINDUP"
 					GameState.shoggoth_flash = 2.5
 					AudioEngine.play_sfx_at("telegraph", GameState.shoggoth_x - GameState.player_x, -5.0)
-					AudioEngine.play_tekeli_li("mimic", 1.0, GameState.shoggoth_x - GameState.player_x)
-					GameState.toast_requested.emit("SHOGGOTH COILING! Dash [SPACE], Flare [F], or Vault to Catwalk!", 2.2)
+					if is_shog_ch:
+						AudioEngine.play_tekeli_li("mimic", 1.0, GameState.shoggoth_x - GameState.player_x)
+						GameState.toast_requested.emit("SHOGGOTH COILING! Dash [SPACE], Flare [F], or Vault to Catwalk!", 2.2)
+					elif GameState.chapter == 5:
+						GameState.toast_requested.emit("DEEP ONE LUNGING! Flash [V], Dash [SPACE], or Climb to Transom!", 2.2)
+					else:
+						GameState.toast_requested.emit("VOORMIS POUNCING! Dash [SPACE], Parry [X], or Flare [F]!", 2.2)
 			elif GameState.shoggoth_investigate_timer > 0.0 and absf(GameState.shoggoth_x - GameState.shoggoth_investigate_x) > 1.2:
 				GameState.shoggoth_state = "INVESTIGATE"
 				_move_shoggoth_step(signf(GameState.shoggoth_investigate_x - GameState.shoggoth_x) * 2.4 * shog_mul * dt, dt)
@@ -200,9 +215,15 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 				if GameState.shoggoth_x > GameState.gate_x - 2.5:
 					GameState.shoggoth_patrol_dir = -1
 
-			if absf(GameState.shoggoth_x - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
-				GameState.take_damage(22.0, 18.0, "SHOGGOTH!", GameState.shoggoth_x)
-				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (2.8 if GameState.player_x < GameState.shoggoth_x else -2.8), 2.5, GameState.world_len - 2.5)
+			var contact_sx := float(game.mythos.stalker.get("x", GameState.shoggoth_x)) if (GameState.chapter in [5, 7] and game.mythos != null and not game.mythos.stalker.is_empty()) else GameState.shoggoth_x
+			if absf(contact_sx - GameState.player_x) < 1.4 and GameState.player_y < 1.85:
+				if GameState.chapter == 5:
+					GameState.take_damage(22.0, 18.0, "DEEP ONE!", contact_sx)
+				elif GameState.chapter == 7:
+					GameState.take_damage(22.0, 18.0, "VOORMIS!", contact_sx)
+				else:
+					GameState.take_damage(22.0, 18.0, "SHOGGOTH!", contact_sx)
+				GameState.shoggoth_x = clampf(GameState.shoggoth_x + (2.8 if GameState.player_x < contact_sx else -2.8), 2.5, GameState.world_len - 2.5)
 
 	# Climax victory & Chapter II Gate Descent
 	if GameState.escape_active:

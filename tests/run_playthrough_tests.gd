@@ -448,11 +448,12 @@ func _run_all() -> void:
 	_assert(main.dunwich.is_entity_visible(), "Dunwich [Ch. VI]: scattering Powder of Ibn-Ghazi exposes the invisible Dunwich Horror")
 	var altar_x := _find_hotspot_x("dunwich_altar")
 	_walk_to(altar_x, "Dunwich: ascend to Sentinel Hill Altar")
-	for _v in range(6):
+	for _v in range(180):
 		if GameState.ended:
 			break
 		if not _handle_screens():
-			_tap("interact")
+			if main.dunwich.altar_cd <= 0.0:
+				_tap("interact")
 			_step()
 	_assert(_last_ending == "dunwich_banished", "Dunwich [Ch. VI]: reaches BANISHED FROM SENTINEL HILL ending (got '%s', %s)" % [_last_ending, _where()])
 

@@ -345,14 +345,24 @@ func on_swing(hit_x: float) -> bool:
 			if skind in ["deep_one", "voormis"]:
 				var push := 1.0 if sx >= GameState.player_x else -1.0
 				if GameState.shoggoth_stun <= 0.0:
-					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.4, 2.5, GameState.world_len - 2.5)
-					GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 1.4)
+					var is_parry := GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lunging > 0.0
+					var temper_bonus := float(GameState.get_gear_tier("ice_pick_temper") - 1) * 0.35
+					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * (3.4 if is_parry else 2.4), 2.5, GameState.world_len - 2.5)
+					GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, (2.8 if is_parry else 1.4) + temper_bonus)
 					GameState.shoggoth_windup = 0.0
 					GameState.shoggoth_lunging = 0.0
 					GameState.shoggoth_state = "STUNNED"
 					AudioEngine.play_sfx("hit")
-					actors.spawn_debris(sx, 1.35, Color(0.52, 0.86, 0.84), 8)
-					GameState.float_text_requested.emit(sx, 2.4, "STAGGERED!", Color(0.68, 0.95, 0.96))
+					if is_parry:
+						GameState.invuln = maxf(GameState.invuln, 0.55)
+						GameState.sanity = minf(100.0, GameState.sanity + 5.0)
+						GameState.hit_stop = maxf(GameState.hit_stop, 0.06)
+						actors.spawn_debris(sx, 1.45, Color(1.0, 0.84, 0.44), 12)
+						actors.spawn_sonic_pulse(sx, 1.45, Color(1.0, 0.84, 0.44, 0.90), 2.8)
+						GameState.float_text_requested.emit(sx, 2.55, "PARRIED! +5 SAN", Color(1.0, 0.88, 0.48))
+					else:
+						actors.spawn_debris(sx, 1.35, Color(0.52, 0.86, 0.84), 8)
+						GameState.float_text_requested.emit(sx, 2.4, "STAGGERED!", Color(0.68, 0.95, 0.96))
 				else:
 					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 0.9, 2.5, GameState.world_len - 2.5)
 					actors.spawn_debris(sx, 1.3, Color(0.52, 0.86, 0.84), 4)
@@ -368,6 +378,17 @@ func on_swing(hit_x: float) -> bool:
 	return struck
 
 
+## Blast concussion stuns and drives back nearby patrolling Mythos creatures.
+func on_blast(cx: float, radius: float = 7.5) -> int:
+	var affected := 0
+	for c in creatures:
+		if absf(float(c.get("x", -999.0)) - cx) <= radius:
+			_retreat(c, 5.5, "BLAST-DRIVEN!")
+			actors.spawn_debris(float(c["x"]), float(c.get("y", 1.0)) + 0.6, Color(0.98, 0.74, 0.42), 8)
+			affected += 1
+	return affected
+
+
 ## True when the player is standing inside an active predator telegraph/attack zone
 ## (used to reward last-second Perfect Dash Evades).
 func is_player_in_telegraph() -> bool:
@@ -379,9 +400,11 @@ func is_player_in_telegraph() -> bool:
 			var tx := float(c.get("target_x", c.get("x", 0.0)))
 			if absf(GameState.player_x - tx) <= 2.4 or absf(GameState.player_x - float(c["x"])) <= 2.4:
 				return true
-	if GameState.shoggoth_windup > 0.0 and absf(GameState.shoggoth_x - GameState.player_x) <= 4.2:
+	if GameState.chapter in [1, 2, 3, 4, 5, 7] and GameState.shoggoth_windup > 0.0 and absf(GameState.shoggoth_x - GameState.player_x) <= 4.2:
 		return true
-	if GameState.shoggoth_lash_windup > 0.0 and absf(GameState.shoggoth_lash_x - GameState.player_x) <= 2.8:
+	if GameState.chapter in [1, 2, 3, 4] and GameState.shoggoth_lash_windup > 0.0 and absf(GameState.shoggoth_lash_x - GameState.player_x) <= 2.8:
+		return true
+	if GameState.chapter == 6 and game.dunwich != null and game.dunwich.shock_telegraph > 0.0 and absf(game.dunwich.entity_x - GameState.player_x) <= 4.5:
 		return true
 	return false
 
@@ -1008,10 +1031,11 @@ func _update_stalker(dt: float) -> void:
 
 	# a prowl of its own round the anchor, so it is never a statue even when the pursuer waits
 	var prowl := 0.0
-	if kind == "deep_one":
-		prowl = sin(t * 0.42) * 1.5 * (1.0 - stalk * 0.6)
-	elif kind == "voormis":
-		prowl = sin(t * 0.21) * 0.6 * (1.0 - stalk)
+	if not hunting:
+		if kind == "deep_one":
+			prowl = sin(t * 0.42) * 1.5 * (1.0 - stalk * 0.6)
+		elif kind == "voormis":
+			prowl = sin(t * 0.21) * 0.6 * (1.0 - stalk)
 	var x := ax + prowl
 	var last_x: float = float(stalker["last_x"])
 	var speed := 0.0 if snap else absf(x - last_x) / maxf(dt, 0.0001)

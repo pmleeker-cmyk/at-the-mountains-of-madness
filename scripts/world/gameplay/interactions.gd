@@ -542,7 +542,7 @@ func interact(h: Dictionary) -> void:
 			else:
 				GameState.toast_requested.emit("The mineral cloud drifts down the slope, drawing the unseen horror closer...", 2.4)
 		"dunwich_altar":
-			var inc := game.dunwich.advance_incantation(GameState.player_x, float(h["x"]), GameState.insight)
+			var inc := game.dunwich.advance_incantation(GameState.player_x, float(h["x"]), GameState.insight, true)
 			if bool(inc.get("ok", false)):
 				AudioEngine.play_sfx("beacon")
 				var stg := int(inc["stage"])
@@ -564,6 +564,8 @@ func interact(h: Dictionary) -> void:
 							{"label": "Seize the Whateley Grimoire Instead (The Whateley Legacy)", "danger": true, "action": _on_trigger_ch_ending.bind("dunwich_legacy", "THE WHATELEY LEGACY", "You snatch the scorched pages from the splintered altar as the hilltop storm collapses inward—carrying forbidden Dunwich formulas back to your locked desk in Arkham — %d%% Insight." % roundi(GameState.insight))},
 						]
 					)
+			elif String(inc.get("reason", "")) == "cooldown":
+				GameState.float_text_requested.emit(float(h["x"]), 2.3, "HOLDING VERSE (%.1fs)..." % float(inc.get("remaining", 1.0)), Color(0.84, 0.72, 1.0))
 			else:
 				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi first (or reach 60+ Insight) to expose the horror!", 2.8)
 		"hyperborea_seal":
@@ -591,7 +593,7 @@ func interact(h: Dictionary) -> void:
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
-			GameState.save_run("Lake's Camp Stove")
+			game.save_checkpoint(String(h.get("label", "Camp Stove")))
 			AudioEngine.play_sfx("flask")
 			AudioEngine.play_sfx("kettle_simmer", -5.5)
 			GameState.pulse_haptics(0.12, 0.08, 0.08)
@@ -607,7 +609,7 @@ func interact(h: Dictionary) -> void:
 				GameState.crates_looted[hid] = true
 				GameState.heat = minf(100.0, GameState.heat + 18.0)
 				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+18 HEAT", Color(0.72, 0.52, 0.24))
-			GameState.save_run(String(h.get("label", "Field Workbench")))
+			game.save_checkpoint(String(h.get("label", "Field Workbench")))
 			AudioEngine.play_sfx("brass")
 			hud.refresh()
 			_open_workbench_modal(String(h.get("label", "FIELD WORKBENCH")).to_upper(), false)
@@ -686,7 +688,7 @@ func interact(h: Dictionary) -> void:
 				GameState.charges += 1
 				bonus = "+1 FLARE · +1 CHARGE [C]"
 			if GameState.passes_skill_check("mechanics", 3):
-				GameState.flashbulbs = mini(8, GameState.flashbulbs + 1)
+				GameState.flashbulbs = maxi(GameState.flashbulbs, mini(GameState.max_flashbulbs(), GameState.flashbulbs + 1))
 				GameState.skill_checks_passed += 1
 				GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK)
 				bonus += " · [MECH 3] +1 FLASH"

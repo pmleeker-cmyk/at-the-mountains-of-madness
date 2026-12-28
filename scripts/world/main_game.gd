@@ -91,13 +91,21 @@ static func chapter_checkpoint_label(ch: int) -> String:
 			return "Expedition Log"
 
 
+func save_checkpoint(label: String) -> void:
+	if GameState.chapter == 5 and innsmouth != null:
+		GameState.innsmouth_saved_state = innsmouth.serialize()
+	elif GameState.chapter == 6 and dunwich != null:
+		GameState.dunwich_saved_state = dunwich.serialize()
+	GameState.save_run(label)
+
+
 func _on_chapter_entered(ch: int) -> void:
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
 	AudioEngine.play_sfx("page_turn" if ch == 0 else "chapter_chord")
 	modals.chapter_card.show_chapter_card()
 	if GameState.started and not GameState.ended:
-		GameState.save_run(chapter_checkpoint_label(ch))
+		save_checkpoint(chapter_checkpoint_label(ch))
 
 
 ## Walk through a campus door: the screen dips to black, the next room is built, and it fades back in.
@@ -636,7 +644,7 @@ func step_simulation(delta: float) -> void:
 		var is_study := GameState.chapter == 0
 		var eff_strain := 0.0 if (is_study or not GameState.fx_chromatic_aberration) else (strain if GameState.started else 0.0)
 		GameState.sync_insight_tier()
-		world_builder.sync_dual_state_platforms()
+		world_builder.sync_dual_state_platforms(false, actors.flares)
 		if absf(eff_strain - _last_fx_strain) > 0.002:
 			_last_fx_strain = eff_strain
 			smat.set_shader_parameter("sanity_strain", eff_strain)
@@ -754,21 +762,26 @@ func step_simulation(delta: float) -> void:
 	GameState.innsmouth_fog_horn_active = false
 	if GameState.chapter == 5:
 		var tide := innsmouth.step(dt, GameState.player_y)
+		var tide_exposed := not in_ruins # Indoor Gilman House Upper Floors sit above street surge
 		GameState.innsmouth_fog_horn_active = bool(tide["fog_horn_masking"])
 		if String(tide["warning"]) != "":
 			GameState.toast_requested.emit(String(tide["warning"]), 3.2)
-		if bool(tide["submerged"]) and GameState.frost_buffer_timer <= 0.0:
+		if tide_exposed and bool(tide["submerged"]) and GameState.frost_buffer_timer <= 0.0:
 			GameState.heat = maxf(0.0, GameState.heat - float(tide["heat_drain"]))
 			GameState.shake = maxf(GameState.shake, 0.10)
 			if GameState.callout_cd <= 0.0:
 				GameState.callout_cd = 3.2
 				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "SPRING TIDE COLD!", Color(0.55, 0.88, 0.96))
-		if innsmouth.tide_level >= 1.48 and GameState.player_y < 0.8 and GameState.lamp_on and not GameState.lamp_hooded:
+		if tide_exposed and innsmouth.tide_level >= 1.48 and GameState.player_y < 0.8 and GameState.lamp_on and not GameState.lamp_hooded:
 			GameState.lamp_on = false
 			AudioEngine.play_sfx("drip", -2.0, 0.72)
 			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "SURGE DOUSED LAMP — CLIMB!", Color(0.52, 0.86, 0.98))
 		var lamp_blazing := GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0
+		var prev_look := innsmouth.look_exposure
 		var look_res := innsmouth.step_look(dt, lamp_blazing, GameState.player_y)
+		if prev_look < 2.2 and innsmouth.look_exposure >= 2.2 and GameState.callout_cd <= 0.0:
+			GameState.callout_cd = 3.2
+			GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "EYES ON YOUR LAMP — HOOD OR CLIMB!", Color(0.95, 0.78, 0.44))
 		if bool(look_res.get("exposed", false)) and GameState.shoggoth_stun <= 0.0:
 			GameState.shoggoth_state = "HUNT"
 			GameState.shoggoth_investigate_x = GameState.player_x
@@ -781,6 +794,8 @@ func step_simulation(delta: float) -> void:
 		var mask_s := " · FOG-HORN MASK" if bool(tide["fog_horn_masking"]) else ""
 		if bool(look_res.get("exposed", false)):
 			mask_s += " · THE LOOK"
+		elif innsmouth.look_exposure >= 2.0:
+			mask_s += " · WATCHED"
 		if innsmouth.is_door_holding("gilman_204"):
 			var p_res := innsmouth.advance_pursuer("gilman_204", dt)
 			if bool(p_res["breached"]):
@@ -806,7 +821,7 @@ func step_simulation(delta: float) -> void:
 		if bool(d_res.get("shock_hit", false)) and GameState.dash_timer <= 0.0 and GameState.player_y < 1.2:
 			actors.spawn_debris(dunwich.entity_x, 0.8, Color(0.72, 0.54, 0.96), 10)
 			GameState.take_damage(8.0, 12.0, "DUNWICH HORROR!", dunwich.entity_x)
-		var vis_s := "REVEALED (%.1fs)" % dunwich.entity_visible_timer if dunwich.is_entity_visible() else "UNSEEN"
+		var vis_s := "REVEALED (%.1fs)" % dunwich.entity_visible_timer if dunwich.is_entity_visible() else ("DUST FLOOR (%.0fs)" % dunwich.ground_dust_timer if dunwich.ground_dust_timer > 0.0 else "UNSEEN")
 		GameState.dunwich_hud_status = "IBN-GHAZI: %s · ALTAR %d/3" % [vis_s, dunwich.incantation_stage]
 	elif GameState.chapter == 7:
 		# Chapter VII (Hyperborea) Counter-Play: burning flares project a Saturnian thermal ward against glacial cold
@@ -834,20 +849,23 @@ func step_simulation(delta: float) -> void:
 			var sheltered_by_fire := fire_lit and absf(GameState.player_x - bx) < 4.8
 			if absf(GameState.player_x - GameState.stregoicavar_shadow_x) < 3.2 and not sheltered_by_fire and GameState.armitage_ward_timer <= 0.0:
 				GameState.sanity = maxf(0.0, GameState.sanity - 2.4 * dt)
+				if GameState.callout_cd <= 0.0:
+					GameState.callout_cd = 2.6
+					GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "MONOLITH SHADOW (-SAN)!", Color(0.86, 0.42, 0.96))
 				GameState.check_vitals()
 		else:
 			if prev_mid > 0.0:
 				GameState.stregoicavar_eclipse_timer = 10.0
 				GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 10.0)
-				world_builder.sync_dual_state_platforms(true)
+				world_builder.sync_dual_state_platforms(true, actors.flares)
 				AudioEngine.play_sfx("clash_roar")
 				GameState.shake = maxf(GameState.shake, 0.85)
 				GameState.toast_requested.emit("MIDSUMMER MIDNIGHT ECLIPSE (10s) — ALL SPANS SOLID · SHATTER THE BLACK STONE!", 4.5)
 			if GameState.stregoicavar_eclipse_timer > 0.0:
 				GameState.stregoicavar_eclipse_timer = maxf(0.0, GameState.stregoicavar_eclipse_timer - dt)
 				if GameState.stregoicavar_eclipse_timer <= 0.0:
-					world_builder.sync_dual_state_platforms(true)
-			else:
+					world_builder.sync_dual_state_platforms(true, actors.flares)
+			elif GameState.armitage_ward_timer <= 0.0:
 				var dread_rate := 1.8 if fire_lit else 4.2
 				GameState.sanity = maxf(0.0, GameState.sanity - dread_rate * dt)
 				GameState.shake = maxf(GameState.shake, 0.14)
@@ -875,9 +893,4 @@ func step_simulation(delta: float) -> void:
 	survival._update_survival_and_ambience(dt, cur_zone, in_ruins, is_sea)
 
 	actors.sync_visuals(dt, moving)
-	if GameState.chapter >= 1 and GameState.lamp_on and GameState.battery > 0.0 and GameState.battery < 20.0 and actors.dyer_lamp != null and is_instance_valid(actors.dyer_lamp):
-		var t_s := Time.get_ticks_msec() * 0.001
-		var low_fac := clampf(1.0 - GameState.battery / 20.0, 0.0, 1.0)
-		var sputter := 1.0 - low_fac * (0.16 + 0.16 * maxf(0.0, sin(t_s * 27.0) * sin(t_s * 11.3)))
-		actors.dyer_lamp.light_energy *= clampf(sputter, 0.62, 1.0)
 	hud.update_dynamic(dt, actors.camera)

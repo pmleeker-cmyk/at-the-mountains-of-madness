@@ -120,6 +120,8 @@ const HAZARD_TIPS := {
 	"CELLAR MOLD!": "PHOSPHORESCENT CELLAR MOLD DRAINS WARMTH AND SANITY. Jump [W] clear, or burn it away with a Flare [F] or Charge [C].",
 	"DARKNESS STIRS!": "THE SHINING TRAPEZOHEDRON HUNTS IN TOTAL DARKNESS. Keep your Headlamp [L] lit, or banish it with a Flare [F] or Flash [V].",
 	"DUNWICH HORROR!": "THE UNSEEN HORROR SHAKES THE HILLSIDE. Dash [SPACE] clear of tremors, and dust it with Powder of Ibn-Ghazi!",
+	"DEEP ONE!": "DEEP ONES HUNT BY LAMPGLOW ALONG THE WHARF. Blind them with the Flash Camera [V], hood your lamp, or climb to upper transoms.",
+	"VOORMIS!": "VOORMIS STALK THE GLACIAL VAULTS OF COMMORIOM. Parry [X] their pounce, Dash [SPACE] clear, or drive them back with a Flare [F].",
 }
 
 ## Concise counter cues shown in the HUD Damage Attribution bar whenever damage lands.
@@ -140,6 +142,8 @@ const DAMAGE_COUNTERS := {
 	"CELLAR MOLD!": "Jump [W] or Flare [F]",
 	"DARKNESS STIRS!": "Keep Lamp [L] lit or Flash [V]",
 	"DUNWICH HORROR!": "Dash [SPACE] tremors · Dust with Powder",
+	"DEEP ONE!": "Flash [V], Hood Lamp [L], or Climb",
+	"VOORMIS!": "Parry [X], Dash [SPACE], or Flare [F]",
 }
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
@@ -327,7 +331,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"lamp_steadied_timer", "delayed_echoes", "phantom_blip_x", "phantom_blip_timer",
 		"phantom_radio_freq", "phantom_radio_text", "hyperborea_mirage_zones",
 		"stregoicavar_shadow_x", "stregoicavar_eclipse_timer", "shifted_mural_id",
-		"shifted_mural_redecoded",
+		"shifted_mural_redecoded", "_applied_background_id", "_curio_synergies_granted",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -1462,6 +1466,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	stregoicavar_eclipse_timer = 0.0
 	shifted_mural_id = ""
 	shifted_mural_redecoded = false
+	_curio_synergies_granted.clear()
 	if return_expedition_ngplus:
 		upper_caches_marked = true
 		add_journal_note("ngplus_foreshadow", "mural", "1932 RETURN EXPEDITION · ALTERED RELIEFS", "Second Expedition", "Phantom REC-4 bearings already mark upper caches across the plateau, and unfamiliar friezes of Hyperborean spires and a Hungarian black stone now crowd the Antarctic bas-reliefs.")
@@ -1933,7 +1938,7 @@ func apply_campus_preps() -> void:
 	if bool(campus_preps.get("gilman_battery", false)):
 		battery = minf(100.0, battery + 15.0)
 	if bool(campus_preps.get("darkroom_flash", false)):
-		flashbulbs = mini(8, flashbulbs + 2)
+		flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + 2))
 	apply_department_perks()
 	apply_companion_perks()
 	if bool(campus_preps.get("peaslee_glyph", false)) and gate_code.size() > 0 and known_glyphs.size() > 0 and String(known_glyphs[0]) == "":
@@ -1941,10 +1946,10 @@ func apply_campus_preps() -> void:
 	if bool(campus_preps.get("pabodie_blueprints", false)):
 		charges += 1
 	if bool(campus_preps.get("arkham_charter", false)):
-		thermite_flares = mini(4, thermite_flares + 1)
+		thermite_flares = maxi(thermite_flares, mini(4, thermite_flares + 1))
 	# Apply boons from received 1931 correspondence
 	if bool(letters_received.get("armitage_reagent", false)):
-		thermite_flares = mini(4, thermite_flares + 1)
+		thermite_flares = maxi(thermite_flares, mini(4, thermite_flares + 1))
 		insight = minf(100.0, insight + 8.0)
 	if bool(letters_received.get("wilmarth_cylinder", false)):
 		upper_caches_marked = true
@@ -1956,14 +1961,14 @@ func apply_campus_preps() -> void:
 		insight = minf(100.0, insight + 8.0)
 	if bool(letters_received.get("uscg_devils_reef", false)):
 		sonar_bonus_sec = maxf(sonar_bonus_sec, 4.0)
-		flasks = mini(4, flasks + 1)
+		flasks = maxi(flasks, mini(4, flasks + 1))
 	if bool(letters_received.get("dunwich_parish", false)):
-		flashbulbs = mini(8, flashbulbs + 2)
+		flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + 2))
 		insight = minf(100.0, insight + 6.0)
 	if bool(letters_received.get("circle_providence", false)):
 		insight = minf(100.0, insight + 8.0)
 	if bool(letters_received.get("circle_auburn", false)):
-		flasks = mini(4, flasks + 1)
+		flasks = maxi(flasks, mini(4, flasks + 1))
 	if bool(letters_received.get("circle_cross_plains", false)):
 		charges += 1
 	# Apply selected Field Kit Specializations (up to 2)
@@ -1972,13 +1977,13 @@ func apply_campus_preps() -> void:
 		sonar_bonus_sec += 3.0
 		insight = minf(100.0, insight + 10.0)
 	if bool(campus_specs.get("chemist", false)):
-		flares = mini(5, flares + 1)
-		thermite_flares = mini(4, thermite_flares + 1)
+		flares = maxi(flares, mini(5, flares + 1))
+		thermite_flares = maxi(thermite_flares, mini(4, thermite_flares + 1))
 	if bool(campus_specs.get("photographer", false)):
-		flashbulbs = mini(8, flashbulbs + 2)
+		flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + 2))
 		battery = minf(100.0, battery + 10.0)
 	if bool(campus_specs.get("mountaineer", false)):
-		flasks = mini(4, flasks + 1)
+		flasks = maxi(flasks, mini(4, flasks + 1))
 		charges += 1
 	# Apply Weird Tales Triumvirate (Lovecraft, Smith, Howard) cross-citation boons
 	for tid in WeirdTalesArchive.ENTRY_ORDER:
@@ -1989,20 +1994,20 @@ func apply_campus_preps() -> void:
 		if boon.has("insight"):
 			insight = minf(100.0, insight + float(boon["insight"]))
 		if boon.has("thermite_flares"):
-			thermite_flares = mini(4, thermite_flares + int(boon["thermite_flares"]))
+			thermite_flares = maxi(thermite_flares, mini(4, thermite_flares + int(boon["thermite_flares"])))
 		if boon.has("battery"):
 			battery = minf(100.0, battery + float(boon["battery"]))
 		if boon.has("flasks"):
-			flasks = mini(4, flasks + int(boon["flasks"]))
+			flasks = maxi(flasks, mini(4, flasks + int(boon["flasks"])))
 		if boon.has("charges"):
 			charges += int(boon["charges"])
 		if boon.has("flashbulbs"):
-			flashbulbs = mini(8, flashbulbs + int(boon["flashbulbs"]))
+			flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + int(boon["flashbulbs"])))
 	var tri := get_triumvirate_status()
 	if bool(tri["complete"]):
 		insight = minf(100.0, insight + 10.0)
-		thermite_flares = mini(4, thermite_flares + 1)
-		flasks = mini(4, flasks + 1)
+		thermite_flares = maxi(thermite_flares, mini(4, thermite_flares + 1))
+		flasks = maxi(flasks, mini(4, flasks + 1))
 		charges += 1
 	# Apply Faculty consultation boons (Phase 5)
 	if bool(faculty_spoken.get("armitage", false)):
@@ -2016,9 +2021,9 @@ func apply_campus_preps() -> void:
 		if ded.has("insight"):
 			insight = minf(100.0, insight + float(ded["insight"]))
 		if ded.has("flasks"):
-			flasks = mini(4, flasks + int(ded["flasks"]))
+			flasks = maxi(flasks, mini(4, flasks + int(ded["flasks"])))
 		if ded.has("flashbulbs"):
-			flashbulbs = mini(8, flashbulbs + int(ded["flashbulbs"]))
+			flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + int(ded["flashbulbs"])))
 	# Apply Earned Scholarly Traits (Depth Track 4)
 	for tr in get_earned_traits():
 		if String(tr["id"]) == "triumvirate_scholar":
@@ -3233,8 +3238,28 @@ func has_insight_puzzle_clarity() -> bool:
 func is_lamp_sputtering() -> bool:
 	if chapter == 0 or not lamp_on or lamp_hooded or battery <= 0.0 or lamp_steadied_timer > 0.0 or sneaking:
 		return false
-	var thresh := 50.0 if gust_state == "blowing" else 25.0
+	var thresh := 50.0 if gust_state in ["active", "blowing"] else 25.0
 	return battery < thresh
+
+
+func is_platform_solid_at(plat: Dictionary, flares_arr: Array = []) -> bool:
+	var mode := String(plat.get("phase_mode", ""))
+	if mode == "" or mode == "solid":
+		return true
+	if chapter == 8 and stregoicavar_eclipse_timer > 0.0:
+		return true
+	var lit := lamp_on and battery > 0.0
+	if not lit and not flares_arr.is_empty():
+		var px := (float(plat.get("x0", 0.0)) + float(plat.get("x1", 0.0))) * 0.5
+		for fl in flares_arr:
+			if not bool(fl.get("mirage_drop", false)) and absf(float(fl["x"]) - px) <= 4.5:
+				lit = true
+				break
+	if mode == "lantern_solid":
+		return lit
+	if mode == "shadow_solid":
+		return (not lit) or get_insight_tier() >= 2
+	return true
 
 
 func emit_echo(wx: float, amount: float, radius: float = 5.5, is_returning: bool = false) -> void:
@@ -3262,9 +3287,10 @@ func emit_echo(wx: float, amount: float, radius: float = 5.5, is_returning: bool
 	var cur_z := get_current_zone()
 	var indoor := bool(cur_z.get("indoor", false))
 	var ztype := String(cur_z.get("type", ""))
-	if chapter == 1 and not indoor and gust_state == "blowing":
+	if chapter == 1 and not indoor and gust_state in ["active", "blowing"]:
 		eff_amount *= 0.55 # Polar gale wind masks outdoor footsteps & clatter
 	elif chapter == 2:
+		eff_amount *= (1.28 if player_y < 1.0 else 0.78)
 		eff_radius *= (1.35 if player_y < 1.0 else 0.75) # Sunless sea carries sound along the pier
 	elif chapter == 5 and amount <= 8.0 and (sneaking or absf(player_vx) < 3.4):
 		eff_amount *= 0.35 # Walking quietly on Innsmouth wharf planks makes little sound
@@ -3494,22 +3520,46 @@ var companion_save_used: bool = false
 var companion_directive_used_chapters: Dictionary = {}
 var armitage_ward_timer: float = 0.0
 var scholar_background: String = "field_geologist"
+var _applied_background_id: String = ""
+var _curio_synergies_granted: Dictionary = {}
 
 
 func set_scholar_background(bg_id: String, apply_bonuses: bool = true) -> bool:
 	if not ScholarRPGScript.BACKGROUNDS.has(bg_id):
 		return false
+	var prev_id := _applied_background_id
 	scholar_background = bg_id
 	var bg: Dictionary = ScholarRPGScript.BACKGROUNDS[bg_id]
 	if apply_bonuses:
-		scholar_skills = ScholarRPGScript.default_skills()
-		var bonuses: Dictionary = bg.get("bonuses", {})
-		for sk in bonuses.keys():
-			scholar_skills[sk] = ScholarRPGScript.clamp_rank(int(scholar_skills.get(sk, 1)) + int(bonuses[sk]))
-		var dkey := String(bg.get("dept", ""))
-		var drep := int(bg.get("dept_rep", 0))
-		if dkey != "" and drep > 0 and get_dept_reputation(dkey) < drep:
-			dept_reputation[dkey] = drep
+		if prev_id != "" and prev_id != bg_id and ScholarRPGScript.BACKGROUNDS.has(prev_id):
+			var prev_bg: Dictionary = ScholarRPGScript.BACKGROUNDS[prev_id]
+			var prev_bonuses: Dictionary = prev_bg.get("bonuses", {})
+			for psk in prev_bonuses.keys():
+				scholar_skills[psk] = ScholarRPGScript.clamp_rank(int(scholar_skills.get(psk, 1)) - int(prev_bonuses[psk]))
+			var pdkey := String(prev_bg.get("dept", ""))
+			var pdrep := int(prev_bg.get("dept_rep", 0))
+			if pdkey != "" and pdrep > 0:
+				dept_reputation[pdkey] = maxi(0, get_dept_reputation(pdkey) - pdrep)
+		var need_apply := prev_id != bg_id
+		if not need_apply:
+			var chk_bonuses: Dictionary = bg.get("bonuses", {})
+			for csk in chk_bonuses.keys():
+				if int(scholar_skills.get(csk, 1)) < 1 + int(chk_bonuses[csk]):
+					need_apply = true
+					break
+			var cdkey := String(bg.get("dept", ""))
+			var cdrep := int(bg.get("dept_rep", 0))
+			if cdkey != "" and cdrep > 0 and get_dept_reputation(cdkey) < cdrep:
+				need_apply = true
+		if need_apply:
+			var bonuses: Dictionary = bg.get("bonuses", {})
+			for sk in bonuses.keys():
+				scholar_skills[sk] = ScholarRPGScript.clamp_rank(int(scholar_skills.get(sk, 1)) + int(bonuses[sk]))
+			var dkey := String(bg.get("dept", ""))
+			var drep := int(bg.get("dept_rep", 0))
+			if dkey != "" and drep > 0:
+				dept_reputation[dkey] = get_dept_reputation(dkey) + drep
+			_applied_background_id = bg_id
 	toast_requested.emit("SPECIALIZATION: %s (%s)" % [String(bg["name"]), String(bg["summary"])], 3.2)
 	state_changed.emit()
 	return true
@@ -3614,7 +3664,7 @@ func deduce_hypothesis(hyp_id: String) -> bool:
 			if ins_gain > 0.0:
 				insight = minf(100.0, insight + ins_gain)
 			if fl_gain > 0:
-				flares = mini(4, flares + fl_gain)
+				flares = maxi(flares, mini(5, flares + fl_gain))
 			add_journal_note("hyp_" + hyp_id, "mural", "HYPOTHESIS · %s" % String(h["title"]), "Caseboard Deduction", String(h["summary"]))
 			AudioEngine.play_sfx("beacon")
 			toast_requested.emit("HYPOTHESIS PROVEN: %s!" % String(h["title"]), 3.8)
@@ -3687,21 +3737,21 @@ func claim_companion_field_supply() -> Dictionary:
 	var note := ""
 	match equipped_companion:
 		"armitage":
-			flasks = mini(4, flasks + 1)
+			flasks = maxi(flasks, mini(4, flasks + 1))
 			sanity = minf(100.0, sanity + 15.0)
 			insight = minf(100.0, insight + 5.0)
 			add_dept_reputation("orne_library", 15)
 			award_research_xp(20, "Armitage Field Cache")
 			note = "DR. ARMITAGE'S SATCHEL: +1 Kerosene Flask · +15 Sanity · +5 Insight · +15 Orne Rep"
 		"pabodie":
-			charges = mini(4, charges + 1)
+			charges = maxi(charges, mini(5, charges + 1))
 			battery = minf(100.0, battery + 25.0)
 			add_dept_reputation("engineering_wing", 15)
 			award_research_xp(20, "Pabodie Field Cache")
 			note = "PROF. PABODIE'S CRATE: +1 Blasting Charge · +25% Battery · +15 Eng. Rep"
 		"wilmarth":
-			flashbulbs = mini(12, flashbulbs + 2)
-			flares = mini(4, flares + 1)
+			flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + 2))
+			flares = maxi(flares, mini(5, flares + 1))
 			add_dept_reputation("folklore_dept", 15)
 			award_research_xp(20, "Wilmarth Field Cache")
 			note = "PROF. WILMARTH'S PACK: +2 Flashbulbs · +1 Flare · +15 Folklore Rep"
@@ -3755,16 +3805,16 @@ func add_dept_reputation(dept_key: String, amount: int) -> int:
 
 func apply_department_perks() -> void:
 	if get_dept_rank("orne_library") >= 2:
-		flashbulbs = mini(8, flashbulbs + 1)
+		flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + 1))
 		insight = minf(100.0, insight + 10.0)
 	if get_dept_rank("engineering_wing") >= 1:
 		charges += 1
 	if get_dept_rank("engineering_wing") >= 2:
 		pick_tempered = true
 	if get_dept_rank("folklore_dept") >= 1:
-		flares = mini(5, flares + 1)
+		flares = maxi(flares, mini(5, flares + 1))
 	if get_dept_rank("folklore_dept") >= 2:
-		flasks = mini(4, flasks + 1)
+		flasks = maxi(flasks, mini(4, flasks + 1))
 
 
 func study_library_tome(tome_id: String) -> Dictionary:
@@ -4366,15 +4416,17 @@ func apply_equipped_curio() -> void:
 	if secondary_curio != "none" and secondary_curio != equipped_curio:
 		_apply_single_curio(secondary_curio)
 		var syn := MiskatonicCurios.get_synergy(equipped_curio, secondary_curio)
-		if not syn.is_empty():
+		var syn_key := "%s+%s" % [equipped_curio, secondary_curio] if equipped_curio < secondary_curio else "%s+%s" % [secondary_curio, equipped_curio]
+		if not syn.is_empty() and not _curio_synergies_granted.has(syn_key):
+			_curio_synergies_granted[syn_key] = true
 			if syn.has("insight"):
 				insight = minf(100.0, insight + float(syn["insight"]))
 			if syn.has("thermite_flares"):
-				thermite_flares = mini(4, thermite_flares + int(syn["thermite_flares"]))
+				thermite_flares = maxi(thermite_flares, mini(4, thermite_flares + int(syn["thermite_flares"])))
 			if syn.has("flasks"):
-				flasks = mini(4, flasks + int(syn["flasks"]))
+				flasks = maxi(flasks, mini(4, flasks + int(syn["flasks"])))
 			if syn.has("flashbulbs"):
-				flashbulbs = mini(max_flashbulbs(), flashbulbs + int(syn["flashbulbs"]))
+				flashbulbs = maxi(flashbulbs, mini(max_flashbulbs(), flashbulbs + int(syn["flashbulbs"])))
 			if syn.has("charges"):
 				charges += int(syn["charges"])
 			if syn.has("battery"):
