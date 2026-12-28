@@ -116,6 +116,8 @@ def KM(name):
         return mat(name, (0.62, 0.80, 0.80), rough=0.08, metal=0.0, emission=(0.30, 0.62, 0.58), em_strength=0.6)
     if name == "Ore":            # the Marsh refinery's pale gold alloy
         return mat(name, (0.80, 0.70, 0.28), rough=0.22, metal=0.90, emission=(0.54, 0.92, 0.78), em_strength=1.3)
+    if name == "RadiumDial":     # luminous instrument face: keeps the apparatus findable in the dark
+        return mat(name, (0.66, 0.92, 0.80), rough=0.40, metal=0.0, emission=(0.46, 0.95, 0.80), em_strength=1.5)
     if name == "Ivory":          # dial faces and vernier scales
         return mat(name, (0.80, 0.76, 0.62), rough=0.55, metal=0.0)
     return mat(name, (0.2, 0.2, 0.2), rough=0.85)
@@ -744,7 +746,7 @@ def build_apparatus_gilman_sextant(out_path):
     for i in range(10):
         a = math.tau * i / 10
         k.box((0.022, 0.022, 0.03), (hub[0] + 0.092 * math.cos(a), hub[1] + 0.092 * math.sin(a), hub[2]), iron, bevel=0.0, segs=1, rot=(0.0, 0.0, math.degrees(a)), name="GearTooth")
-    k.cyl(0.055, 0.055, 0.012, (hub[0], hub[1], hub[2] + 0.022), ivory, segs=10, rot=(90.0, 0.0, 0.0), name="VernierDial")
+    k.cyl(0.055, 0.055, 0.012, (hub[0], hub[1], hub[2] + 0.022), glow, segs=10, rot=(90.0, 0.0, 0.0), name="VernierDial")
     # the five-sided arc: an open brass pentagon frame, each limb a flat bar, corners pinned
     R = 0.25
     cx, cy, cz = 0.0, 1.07, 0.06
@@ -753,7 +755,7 @@ def build_apparatus_gilman_sextant(out_path):
         (xa, ya), (xb, yb) = pts[i], pts[(i + 1) % 5]
         ln = math.hypot(xb - xa, yb - ya)
         k.box((ln + 0.02, 0.030, 0.014), ((xa + xb) * 0.5, (ya + yb) * 0.5, cz), brass, bevel=0.0, segs=1, rot=(0.0, 0.0, math.degrees(math.atan2(yb - ya, xb - xa))), name="ArcLimb")
-        k.cyl(0.020, 0.020, 0.022, (xa, ya, cz), glow if i == 0 else iron, segs=6, rot=(90.0, 0.0, 0.0), name="ArcPin")
+        k.cyl(0.020, 0.020, 0.022, (xa, ya, cz), glow, segs=6, rot=(90.0, 0.0, 0.0), name="ArcPin")
     # index arm from the hub to the lower limb, and the sighting tube across the top
     k.box((0.016, 0.27, 0.010), (0.05, 0.95, cz + 0.012), iron, bevel=0.0, segs=1, rot=(0.0, 0.0, -11.0), name="IndexArm")
     k.cyl(0.020, 0.024, 0.30, (-0.03, 1.19, cz + 0.03), brass, segs=8, rot=(0.0, 0.0, 78.0), name="SightingTube")
@@ -794,7 +796,7 @@ def build_apparatus_u29_hydrophone(out_path):
     """U-29 hydrophone station: bolted naval cast-iron stanchion, riveted brass depth gauge, a flared
     listening horn and a spoked brass azimuth handwheel. 0.72 wide, 1.42 tall."""
     k = Kit()
-    cast, brass, iron, ivory, glow = KM("CastIron"), KM("Brass"), KM("Iron"), KM("Ivory"), KM("CyanGlow")
+    cast, brass, iron, ivory, glow, dial = KM("CastIron"), KM("Brass"), KM("Iron"), KM("Ivory"), KM("CyanGlow"), KM("RadiumDial")
     k.cyl(0.26, 0.24, 0.06, (0.0, 0.03, 0.0), cast, segs=8, name="DeckFlange")
     for i in range(6):
         a = math.tau * i / 6 + 0.3
@@ -804,8 +806,8 @@ def build_apparatus_u29_hydrophone(out_path):
     k.box((0.30, 0.24, 0.24), (0.0, 0.84, 0.0), cast, bevel=0.016, segs=1, name="GearBox")
     # riveted brass depth gauge on the gear box face
     k.cyl(0.105, 0.105, 0.04, (-0.02, 0.86, 0.13), brass, segs=12, rot=(90.0, 0.0, 0.0), name="GaugeBezel")
-    k.cyl(0.085, 0.085, 0.012, (-0.02, 0.86, 0.153), ivory, segs=12, rot=(90.0, 0.0, 0.0), name="GaugeFace")
-    k.box((0.010, 0.075, 0.006), (-0.005, 0.885, 0.162), glow, bevel=0.0, segs=1, rot=(0.0, 0.0, -28.0), name="GaugeNeedle")
+    k.cyl(0.085, 0.085, 0.012, (-0.02, 0.86, 0.153), dial, segs=12, rot=(90.0, 0.0, 0.0), name="GaugeFace")
+    k.box((0.010, 0.075, 0.006), (-0.005, 0.885, 0.162), iron, bevel=0.0, segs=1, rot=(0.0, 0.0, -28.0), name="GaugeNeedle")
     for i in range(4):
         a = math.tau * i / 4 + 0.78
         k.cyl(0.010, 0.008, 0.012, (-0.02 + 0.096 * math.cos(a), 0.86 + 0.096 * math.sin(a), 0.152), iron, segs=5, rot=(90.0, 0.0, 0.0), name="GaugeRivet")
