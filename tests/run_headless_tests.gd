@@ -3479,7 +3479,9 @@ func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
 
 	GameState.player_x = float(altar_h["x"])
 	main.interactions.interact(altar_h)
+	main.dunwich.step(1.5, GameState.player_x)
 	main.interactions.interact(altar_h)
+	main.dunwich.step(1.5, GameState.player_x)
 	main.interactions.interact(altar_h)
 	main.modals.dialog.select_log_choice(0)
 	var arch_endings2: Array = GameState.load_archive().get("endings", [])
@@ -5685,6 +5687,8 @@ func _run_v5_scholar_rpg_tests(main: Node) -> void:
 	_assert(bool(wil_dir.get("ok", false)) and GameState.upper_caches_marked and GameState.sonar_ping_timer >= 10.0, "ScholarRPG v5.2: Wilmarth Folklore Bearing marks upper caches and triggers +10s Sonar")
 
 	# 13. v5.2 Scholarly Backgrounds & Academic Ending Dossier
+	GameState.scholar_skills = rpg.default_skills()
+	GameState._applied_background_id = ""
 	GameState.dept_reputation = rpg.default_dept_reputation()
 	var bg_ok := GameState.set_scholar_background("stacks_archivist", true)
 	_assert(bg_ok and GameState.scholar_background == "stacks_archivist" and GameState.get_skill_rank("occultism") == 2 and GameState.get_skill_rank("composure") == 2 and GameState.get_dept_reputation("orne_library") >= 10, "ScholarRPG v5.2: Selecting Restricted-Stacks Archivist grants +1 Occultism, +1 Composure, and +10 Orne Library Rep")
@@ -6528,6 +6532,7 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 		main.interactions.interact(altar_hs)
 		var san_after_first := GameState.sanity
 		GameState.sanity = 60.0
+		main.dunwich.step(1.5, GameState.player_x)
 		main.interactions.interact(altar_hs)
 		_assert(san_after_first > 70.0 and GameState.sanity < 70.0, "v6.3: Sentinel Hill [OCC 3: +12 SAN] check awards bonus only once per run")
 		main.save_and_return_to_title()
@@ -7309,6 +7314,147 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.field_thought.disconnect(ng_cb)
 	GameState.return_expedition_ngplus = false
 	GameState.ngplus_term_count = 0
+
+	# -------------------------------------------------------------------------
+	# v6.8 (PR A): Gameplay Mechanics & Chapter V-VIII Audit Fixes
+	# -------------------------------------------------------------------------
+	# 1. P0-2: Dormant shoggoth_x no longer hijacks Flash Camera at Ch. VI & VIII climax altars
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = GameState.gate_x - 3.5
+	GameState.player_dir = 1
+	GameState.flashbulbs = 4
+	GameState.camera_cd = 0.0
+	GameState.photos_taken.clear()
+	var bs_cam := main.tools.trigger_camera_flash()
+	_assert(bool(bs_cam.get("fired", false)) and GameState.photos_taken.has("plate_black_stone") and not GameState.photos_taken.has("plate_shoggoth"), "v6.8 P0-2: Flash Camera at Stregoicavar summit captures plate_black_stone instead of ghost Shoggoth")
+
+	# 2. P0-4: Ch. VIII Sweeping Monolith Shadow has a visible 3D veil & post-eclipse dread honors Armitage ward
+	GameState.stregoicavar_midnight_timer = 40.0
+	main.actors.sync_visuals(0.05, false)
+	_assert(is_instance_valid(main.actors.stregoicavar_shadow_band) and main.actors.stregoicavar_shadow_band.visible, "v6.8 P0-4: Stregoicavar Sweeping Monolith Shadow renders a visible 3D band before midnight")
+	GameState.stregoicavar_midnight_timer = 0.0
+	GameState.stregoicavar_eclipse_timer = 0.0
+	GameState.armitage_ward_timer = 15.0
+	GameState.sanity = 75.0
+	main._physics_process(0.2)
+	_assert(is_equal_approx(GameState.sanity, 75.0), "v6.8 Ch. VIII: Armitage ward shields against post-eclipse midnight dread")
+	GameState.armitage_ward_timer = 0.0
+
+	# 3. P0-3 & G8: Ch. V has zero invisible Shoggoth Catwalk Lash & renders dynamic rising tide water plane outdoors only
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = 8.0 # outdoor Zone 0
+	GameState.player_y = 2.3
+	GameState.shoggoth_x = 9.0
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_lash_cd = 0.0
+	GameState.catwalk_linger_timer = 3.0
+	GameState.echo = 80.0
+	main.predators._update_shoggoth(0.1, true)
+	_assert(GameState.shoggoth_lash_windup <= 0.0 and GameState.shoggoth_lash_active <= 0.0, "v6.8 P0-3: Ch. V Innsmouth never triggers invisible Shoggoth catwalk lashes on upper transoms")
+	main.innsmouth.tide_state = "SURGE"
+	main.innsmouth.tide_timer = 5.0
+	main.innsmouth.tide_level = 1.55
+	main.actors.sync_visuals(0.05, false)
+	_assert(is_instance_valid(main.actors.innsmouth_tide_plane) and main.actors.innsmouth_tide_plane.visible, "v6.8 G8: Ch. V Spring Tide displays a dynamic rising water plane outdoors")
+	# Indoor Gilman House Zone 1 is sheltered from street surge lamp-dousing
+	GameState.player_x = GameState.ZONE_LEN + 5.0
+	GameState.player_y = 0.0
+	GameState.lamp_on = true
+	GameState.lamp_hooded = false
+	main._physics_process(0.05)
+	_assert(GameState.lamp_on, "v6.8 G8: Indoor Gilman House Upper Floors do not get lamp-doused by outdoor Spring Tide")
+
+	# 4. G7: Ch. VI Salt Flares dust Dunwich Horror, altar enforces verse cooldown, and tremor enables Perfect Evade
+	main.launch_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main.dunwich.entity_x = 18.0
+	main.dunwich.entity_visible_timer = 0.0
+	main.actors.spawn_flare(19.0, 1, 0.0, -2.0, 0.20, true)
+	main.hazards._update_charges_and_flares(0.05)
+	_assert(main.dunwich.is_entity_visible(), "v6.8 G7: Ch. VI Ibn-Ghazi Salt Flares (Thermite) dust and reveal the Dunwich Horror")
+	var altar_h: Dictionary = {}
+	for h in GameState.hotspots:
+		if String(h.get("kind", "")) == "dunwich_altar":
+			altar_h = h
+			break
+	GameState.player_x = float(altar_h["x"])
+	var v1 := main.dunwich.advance_incantation(GameState.player_x, float(altar_h["x"]), 70.0, true)
+	var v2_fast := main.dunwich.advance_incantation(GameState.player_x, float(altar_h["x"]), 70.0, true)
+	_assert(bool(v1["ok"]) and not bool(v2_fast["ok"]) and String(v2_fast.get("reason", "")) == "cooldown", "v6.8 G7: Sentinel Hill Altar enforces verse cooldown to prevent instant 0.2s E-mash")
+	main.dunwich.shock_telegraph = 0.5
+	main.dunwich.entity_x = GameState.player_x + 2.0
+	_assert(main.mythos.is_player_in_telegraph(), "v6.8 G7: Dunwich Horror shockwave telegraph triggers Perfect Dash Evade window")
+
+	# 5. G1, G2, G3, G6, P0-6 & G10: gust_state == 'active', Knock-the-Lamp zero lunge, drop-through mantle cooldown, Blasting Charge mold purge, Scholar Specialization preservation, Curio Cabinet non-farming
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.lamp_on = true
+	GameState.lamp_hooded = false
+	GameState.sneaking = false
+	GameState.lamp_steadied_timer = 0.0
+	GameState.battery = 40.0
+	GameState.gust_state = "active"
+	_assert(GameState.is_lamp_sputtering(), "v6.8 G1: Gale gust_state == 'active' raises carbide sputter threshold to 50%% battery")
+	GameState.player_x = 10.0
+	GameState.player_vx = 0.0
+	GameState.swing_cd = 0.0
+	main.tools._swing_pick()
+	_assert(GameState.lamp_steadied_timer >= 2.9 and is_equal_approx(GameState.player_vx, 0.0), "v6.8 G2: Knock-the-Lamp steadies flame cleanly without lunging Dyer forward")
+	GameState.gust_state = "calm"
+	# Drop-through mantle cooldown prevents instant re-mantle
+	var test_plat := {"id": "v68_p", "x0": 8.0, "x1": 14.0, "y": 2.2, "one_way": true}
+	GameState.platforms.append(test_plat)
+	GameState.has_pickaxe = true
+	GameState.player_x = 13.5
+	GameState.player_y = 2.2
+	GameState.player_grounded = true
+	main.player.trigger_drop_through()
+	GameState.drop_through_timer = 0.0
+	GameState.player_y = 1.7
+	_assert(not main.player.try_ledge_mantle(-1.0), "v6.8 G3: Drop-through mantle cooldown blocks immediate snap-back onto dropped platform")
+	# Blasting Charge purges mold
+	GameState.fungal_patches = [{"x": 20.0, "purged": false}]
+	main.hazards._detonate_charge(20.5, 0.0)
+	_assert(bool(GameState.fungal_patches[0]["purged"]), "v6.8 G6: Blasting Charge detonation purges nearby Cellar Mold")
+	# Scholar Specialization preserves XP-upgraded skill ranks
+	var v68_rpg = GameState.ScholarRPGScript
+	GameState.scholar_skills = v68_rpg.default_skills()
+	GameState._applied_background_id = ""
+	GameState.scholar_skills["stealth"] = 4
+	GameState.set_scholar_background("stacks_archivist", true)
+	var kept_stealth := GameState.get_skill_rank("stealth") == 4 and GameState.get_skill_rank("occultism") == 2
+	GameState.set_scholar_background("antiquarian_scout", true)
+	_assert(kept_stealth and GameState.get_skill_rank("stealth") == 5 and GameState.get_skill_rank("occultism") == 1, "v6.8 P0-6: Switching Scholar Specialization swaps background deltas cleanly without wiping XP-upgraded ranks")
+	GameState.scholar_skills = v68_rpg.default_skills()
+	GameState._applied_background_id = ""
+	# Curio Cabinet cannot farm infinite charges
+	GameState.equipped_curio = "eibon_seal"
+	GameState.secondary_curio = "black_stone_shard"
+	GameState._curio_synergies_granted.clear()
+	GameState.charges = 1
+	GameState.apply_equipped_curio()
+	var after_first_syn := GameState.charges
+	GameState.apply_equipped_curio()
+	_assert(GameState.charges == after_first_syn, "v6.8 G10: Repeated Curio Cabinet equips cannot infinitely re-grant synergy supplies")
+	# Non-shrinking flashbulb cap respects silver_plate_stock Tier III
+	GameState.gear_tiers["silver_plate_stock"] = 3
+	GameState.flashbulbs = 11
+	GameState.dept_reputation["orne_library"] = 60
+	GameState.apply_department_perks()
+	_assert(GameState.flashbulbs == 12, "v6.8 G10: Department perks respect upgraded max_flashbulbs() instead of shrinking stock to 8")
+	GameState.gear_tiers = v68_rpg.default_gear_tiers()
+	GameState.dept_reputation = v68_rpg.default_dept_reputation()
+	GameState.equipped_curio = "none"
+	GameState.secondary_curio = "none"
+
 
 
 

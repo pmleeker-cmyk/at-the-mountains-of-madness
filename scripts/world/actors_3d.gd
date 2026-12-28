@@ -30,6 +30,9 @@ var shoggoth_sonar_ring: MeshInstance3D
 var shoggoth_lash_reticle: MeshInstance3D
 var shoggoth_lash_spike: MeshInstance3D
 var shoggoth_stun_ring: MeshInstance3D
+var stregoicavar_shadow_band: MeshInstance3D
+var innsmouth_tide_plane: MeshInstance3D
+var hyperborea_mirage_nodes: Array[MeshInstance3D] = []
 
 var dynamic_root: Node3D
 
@@ -556,6 +559,40 @@ func _build_shoggoth() -> void:
 	shoggoth_stun_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shoggoth_stun_ring.visible = false
 	add_child(shoggoth_stun_ring)
+
+	# Chapter VIII: visible sweeping Monolith Shadow band (6.4m wide translucent dark violet-indigo veil)
+	stregoicavar_shadow_band = MeshInstance3D.new()
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(6.4, 7.6, 3.2)
+	var sbmat := StandardMaterial3D.new()
+	sbmat.albedo_color = Color(0.08, 0.02, 0.14, 0.44)
+	sbmat.emission_enabled = true
+	sbmat.emission = Color(0.32, 0.08, 0.48)
+	sbmat.emission_energy_multiplier = 0.65
+	sbmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sbmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sbm.material = sbmat
+	stregoicavar_shadow_band.mesh = sbm
+	stregoicavar_shadow_band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stregoicavar_shadow_band.visible = false
+	add_child(stregoicavar_shadow_band)
+
+	# Chapter V: dynamic rising Spring Tide water plane in the outdoor play lane
+	innsmouth_tide_plane = MeshInstance3D.new()
+	var tpm := BoxMesh.new()
+	tpm.size = Vector3(26.0, 0.14, 5.2)
+	var tpmat := StandardMaterial3D.new()
+	tpmat.albedo_color = Color(0.08, 0.24, 0.26, 0.62)
+	tpmat.emission_enabled = true
+	tpmat.emission = Color(0.10, 0.30, 0.34)
+	tpmat.emission_energy_multiplier = 0.45
+	tpmat.roughness = 0.18
+	tpmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tpm.material = tpmat
+	innsmouth_tide_plane.mesh = tpm
+	innsmouth_tide_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	innsmouth_tide_plane.visible = false
+	add_child(innsmouth_tide_plane)
 
 
 func rebuild_creatures() -> void:
@@ -1386,10 +1423,11 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	_lerp_joint_z(_dyer_joints, "Rig_Head", dyer_head_pitch, clampf(delta * 10.0, 0.0, 1.0))
 
 	# Headlamp real 3D SpotLight3D + soft volumetric cone mesh, pitch sweep & ominous stress flicker
+	var bat_stress := ((20.0 - GameState.battery) / 20.0) if (GameState.battery < 20.0 and GameState.lamp_steadied_timer <= 0.0) else 0.0
 	var stress := maxf(
 		maxf((GameState.echo - 65.0) / 35.0 if GameState.echo > 65.0 else 0.0,
 		(45.0 - GameState.sanity) / 45.0 if GameState.sanity < 45.0 else 0.0),
-		(20.0 - GameState.battery) / 20.0 if GameState.battery < 20.0 else 0.0
+		bat_stress
 	)
 	var lamp_mul := 1.0
 	if stress > 0.0:
@@ -1661,6 +1699,61 @@ func sync_visuals(delta: float, moving: bool) -> void:
 				st_mat.albedo_color = col
 				st_mat.emission = Color(col.r, col.g, col.b)
 				st_mat.emission_energy_multiplier = (3.8 if int(floor(_time * 16.0)) % 2 == 0 else 1.4) if ending_soon else 2.8
+
+	# Chapter VIII: sweeping Monolith Shadow visual veil
+	if is_instance_valid(stregoicavar_shadow_band):
+		var show_shadow := GameState.started and GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0
+		stregoicavar_shadow_band.visible = show_shadow
+		if show_shadow:
+			stregoicavar_shadow_band.position = Vector3(GameState.stregoicavar_shadow_x, 3.8, -0.3)
+			var sb_mat := (stregoicavar_shadow_band.mesh as BoxMesh).material as StandardMaterial3D
+			if sb_mat:
+				var in_band := absf(GameState.player_x - GameState.stregoicavar_shadow_x) < 3.2
+				sb_mat.albedo_color.a = (0.56 if in_band else 0.36) + 0.06 * sin(_time * 4.2)
+
+	# Chapter V: dynamic rising Spring Tide water plane in outdoor play lane
+	if is_instance_valid(innsmouth_tide_plane):
+		var mg := get_parent()
+		var tide_lvl := 0.0
+		if mg != null and "innsmouth" in mg and mg.innsmouth != null:
+			tide_lvl = float(mg.innsmouth.tide_level)
+		var z_in := bool(GameState.get_current_zone().get("indoor", false))
+		var show_tide := GameState.started and GameState.chapter == 5 and not z_in and tide_lvl > 0.05
+		innsmouth_tide_plane.visible = show_tide
+		if show_tide:
+			innsmouth_tide_plane.position = Vector3(GameState.player_x, tide_lvl - 0.07 + sin(_time * 2.8) * 0.03, -0.4)
+
+	# Chapter VII: shimmering Cold Mirage false-floor overlays when Heat < 60%
+	var show_mirages := GameState.started and GameState.chapter == 7 and GameState.heat < 60.0 and not GameState.hyperborea_mirage_zones.is_empty()
+	if show_mirages and hyperborea_mirage_nodes.size() != GameState.hyperborea_mirage_zones.size():
+		for old_m in hyperborea_mirage_nodes:
+			if is_instance_valid(old_m):
+				old_m.queue_free()
+		hyperborea_mirage_nodes.clear()
+		for mx in GameState.hyperborea_mirage_zones:
+			var mm := MeshInstance3D.new()
+			var mq := BoxMesh.new()
+			mq.size = Vector3(5.2, 0.05, 2.2)
+			var mmat := StandardMaterial3D.new()
+			mmat.albedo_color = Color(0.56, 0.84, 1.0, 0.34)
+			mmat.emission_enabled = true
+			mmat.emission = Color(0.42, 0.78, 1.0)
+			mmat.emission_energy_multiplier = 1.2
+			mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mq.material = mmat
+			mm.mesh = mq
+			mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mm.position = Vector3(float(mx), 0.04, 0.0)
+			add_child(mm)
+			hyperborea_mirage_nodes.append(mm)
+	for mnode in hyperborea_mirage_nodes:
+		if is_instance_valid(mnode):
+			mnode.visible = show_mirages
+			if show_mirages:
+				var mpmat := (mnode.mesh as BoxMesh).material as StandardMaterial3D
+				if mpmat:
+					mpmat.albedo_color.a = 0.24 + 0.14 * absf(sin(_time * 3.5))
 
 	# Fade 1931 Folding Bellows Camera Magnesium Flash bursts
 	for i in range(camera_flashes.size() - 1, -1, -1):

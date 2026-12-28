@@ -207,6 +207,8 @@ func _update_charges_and_flares(dt: float) -> void:
 			ch["vy"] = float(ch.get("vy", 0.0)) - 16.0 * dt
 			if float(ch["vy"]) <= 0.0:
 				for plat in GameState.platforms:
+					if not GameState.is_platform_solid_at(plat, actors.flares):
+						continue
 					var py: float = float(plat["y"])
 					if float(ch["x"]) >= float(plat["x0"]) - 0.12 and float(ch["x"]) <= float(plat["x1"]) + 0.12:
 						if prev_cy >= py - 0.04 and float(ch["y"]) <= py + 0.14:
@@ -236,6 +238,8 @@ func _update_charges_and_flares(dt: float) -> void:
 			fl["vy"] = float(fl["vy"]) - 16.0 * dt
 			if float(fl["vy"]) <= 0.0:
 				for plat in GameState.platforms:
+					if not GameState.is_platform_solid_at(plat, actors.flares):
+						continue
 					var py: float = float(plat["y"])
 					if float(fl["x"]) >= float(plat["x0"]) - 0.12 and float(fl["x"]) <= float(plat["x1"]) + 0.12:
 						if prev_fy >= py - 0.04 and float(fl["y"]) <= py + 0.14:
@@ -259,7 +263,7 @@ func _update_charges_and_flares(dt: float) -> void:
 				else:
 					fl["y"] = 0.14
 					fl["stuck"] = true
-		if bool(fl["stuck"]) and not bool(fl.get("scorched", false)):
+		if bool(fl["stuck"]) and not bool(fl.get("scorched", false)) and not bool(fl.get("mirage_drop", false)):
 			fl["scorched"] = true
 			actors.spawn_scorch_mark(float(fl["x"]), maxf(0.0, float(fl["y"]) - 0.14), 0.82 if is_thermite else 0.68)
 
@@ -273,6 +277,16 @@ func _update_charges_and_flares(dt: float) -> void:
 		var fy: float = float(fl["y"])
 		if is_thermite and absf(GameState.player_x - fx) < 3.6 and absf(GameState.player_y - fy) < 1.8:
 			GameState.heat = minf(100.0, GameState.heat + 8.5 * dt)
+
+		# Chapter VI Ibn-Ghazi Salt Flares (Thermite) dust the Dunwich Horror and ground
+		if GameState.chapter == 6 and is_thermite and game.dunwich != null and not game.dunwich.banished and not bool(fl.get("dunwich_dusted", false)):
+			if absf(game.dunwich.entity_x - fx) < 6.5:
+				fl["dunwich_dusted"] = true
+				game.dunwich.entity_visible_timer = maxf(game.dunwich.entity_visible_timer, game.dunwich.DUST_DURATION)
+				game.dunwich.ground_dust_timer = maxf(game.dunwich.ground_dust_timer, game.dunwich.DUST_DURATION)
+				GameState.record_bestiary_encounter("dunwich_horror")
+				AudioEngine.play_sfx("ibn_ghazi_shimmer")
+				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "SALT FLARE · HORROR REVEALED!", Color(0.76, 0.95, 1.0))
 
 		if fy < 1.65:
 			var purged_any := false
@@ -292,25 +306,29 @@ func _update_charges_and_flares(dt: float) -> void:
 
 		var stun_r := 5.0 if is_thermite else 4.2
 		var stun_y := 2.65 if is_thermite else 2.15
-		if absf(GameState.shoggoth_x - fx) < stun_r and fy < stun_y and GameState.shoggoth_stun <= 0.0:
-			var push := 1.0 if GameState.shoggoth_x >= fx else -1.0
-			GameState.shoggoth_stun = (3.8 if is_thermite else 2.8) if GameState.escape_active else (5.8 if is_thermite else 4.2)
-			GameState.shoggoth_windup = 0.0
-			GameState.shoggoth_lunging = 0.0
-			GameState.shoggoth_lash_windup = 0.0
-			GameState.shoggoth_lash_active = 0.0
-			GameState.shoggoth_state = "STUNNED"
-			GameState.shoggoth_flash = 3.0
-			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 6.0, 2.5, GameState.world_len - 2.5)
-			AudioEngine.play_tekeli_li("swarm", 0.95, GameState.shoggoth_x - GameState.player_x)
-			GameState.shake = maxf(GameState.shake, 0.55)
-			GameState.float_text_requested.emit(fx, 2.2, "THERMITE STUN!" if is_thermite else "STUNNED!", Color(0.68, 0.95, 1.0) if is_thermite else Color(0.95, 0.41, 0.33))
-		elif bool(fl["stuck"]) and GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - fx) < 14.5 and (absf(fx - GameState.player_x) > 3.8 or fy > 1.8):
-			GameState.shoggoth_investigate_x = fx
-			GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 4.2)
-			if not bool(fl["lured_noticed"]) and absf(GameState.shoggoth_x - fx) < 11.5:
-				fl["lured_noticed"] = true
-				GameState.float_text_requested.emit(fx, fy + 1.4, "LURED", Color(0.95, 0.72, 0.36))
+		if GameState.chapter in [1, 2, 3, 4, 5, 7]:
+			if absf(GameState.shoggoth_x - fx) < stun_r and fy < stun_y and GameState.shoggoth_stun <= 0.0:
+				var push := 1.0 if GameState.shoggoth_x >= fx else -1.0
+				GameState.shoggoth_stun = (3.8 if is_thermite else 2.8) if GameState.escape_active else (5.8 if is_thermite else 4.2)
+				GameState.shoggoth_windup = 0.0
+				GameState.shoggoth_lunging = 0.0
+				GameState.shoggoth_lash_windup = 0.0
+				GameState.shoggoth_lash_active = 0.0
+				GameState.shoggoth_state = "STUNNED"
+				GameState.shoggoth_flash = 3.0
+				GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 6.0, 2.5, GameState.world_len - 2.5)
+				if GameState.chapter in [1, 2, 3, 4]:
+					AudioEngine.play_tekeli_li("swarm", 0.95, GameState.shoggoth_x - GameState.player_x)
+				else:
+					AudioEngine.play_sfx_at("clash_roar", GameState.shoggoth_x - GameState.player_x, -5.0)
+				GameState.shake = maxf(GameState.shake, 0.55)
+				GameState.float_text_requested.emit(fx, 2.2, "THERMITE STUN!" if is_thermite else "STUNNED!", Color(0.68, 0.95, 1.0) if is_thermite else Color(0.95, 0.41, 0.33))
+			elif bool(fl["stuck"]) and GameState.shoggoth_stun <= 0.0 and absf(GameState.shoggoth_x - fx) < 14.5 and (absf(fx - GameState.player_x) > 3.8 or fy > 1.8):
+				GameState.shoggoth_investigate_x = fx
+				GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 4.2)
+				if not bool(fl["lured_noticed"]) and absf(GameState.shoggoth_x - fx) < 11.5:
+					fl["lured_noticed"] = true
+					GameState.float_text_requested.emit(fx, fy + 1.4, "LURED", Color(0.95, 0.72, 0.36))
 
 		if float(fl["timer"]) <= 0.0:
 			fnode.queue_free()
@@ -426,28 +444,49 @@ func _detonate_charge(cx: float, surf_y: float = 0.0) -> void:
 			GameState.add_journal_note("secret_cache", "note", "SECRET MASONRY CACHE", "+15 Insight", body)
 			modals.dialog.open_log("SECRET MASONRY CACHE", body, "Hidden Chamber", [])
 
+	for fp in GameState.fungal_patches:
+		if not bool(fp.get("purged", false)) and absf(float(fp["x"]) - cx) < 6.2:
+			fp["purged"] = true
+			actors.spawn_debris(float(fp["x"]), 0.4, Color(0.84, 0.92, 0.36), 10)
+			GameState.float_text_requested.emit(float(fp["x"]), 1.6, "BLAST PURGED MOLD!", Color(0.84, 0.96, 0.44))
+
 	for i in range(actors.tendrils.size() - 1, -1, -1):
 		if absf(float(actors.tendrils[i]["x"]) - cx) < 7.0:
 			(actors.tendrils[i]["node"] as Node3D).queue_free()
 			actors.tendrils.remove_at(i)
 			GameState.kills += 1
 
-	if absf(GameState.shoggoth_x - cx) < 8.8:
-		var push := 1.0 if GameState.shoggoth_x >= cx else -1.0
-		GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 8.5, 2.5, GameState.world_len - 2.5)
-		GameState.shoggoth_stun = 6.5
-		GameState.shoggoth_windup = 0.0
-		GameState.shoggoth_lunging = 0.0
-		GameState.shoggoth_lash_windup = 0.0
-		GameState.shoggoth_lash_active = 0.0
-		GameState.shoggoth_state = "STUNNED"
-		GameState.shoggoth_flash = 3.5
-		AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
-		GameState.float_text_requested.emit(GameState.shoggoth_x, 2.5, "BLAST STUNNED!", Color(1.0, 0.55, 0.40))
-	elif absf(GameState.shoggoth_x - cx) < 28.0:
-		GameState.shoggoth_investigate_x = cx
-		GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 7.5)
+	if not actors.elder_node.is_empty():
+		var ex := float(actors.elder_node.get("x", -999.0))
+		if absf(ex - cx) < 7.5:
+			actors.elder_node["retreat"] = maxf(float(actors.elder_node.get("retreat", 0.0)), 5.2)
+			actors.elder_node["drone_windup"] = 0.0
+			actors.elder_node["alert"] = 0.0
+			actors.elder_node["dir"] = 1 if ex >= cx else -1
+			AudioEngine.play_sfx("elder")
+			GameState.float_text_requested.emit(ex, 2.5, "BLAST-REPELLED!", Color(0.61, 0.90, 0.93))
+
+	if GameState.chapter in [1, 2, 3, 4, 5, 7]:
+		if absf(GameState.shoggoth_x - cx) < 8.8:
+			var push := 1.0 if GameState.shoggoth_x >= cx else -1.0
+			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 8.5, 2.5, GameState.world_len - 2.5)
+			GameState.shoggoth_stun = 6.5
+			GameState.shoggoth_windup = 0.0
+			GameState.shoggoth_lunging = 0.0
+			GameState.shoggoth_lash_windup = 0.0
+			GameState.shoggoth_lash_active = 0.0
+			GameState.shoggoth_state = "STUNNED"
+			GameState.shoggoth_flash = 3.5
+			if GameState.chapter in [1, 2, 3, 4]:
+				AudioEngine.play_tekeli_li("swarm", 1.1, GameState.shoggoth_x - GameState.player_x)
+			else:
+				AudioEngine.play_sfx_at("clash_roar", GameState.shoggoth_x - GameState.player_x, -3.0)
+			GameState.float_text_requested.emit(GameState.shoggoth_x, 2.5, "BLAST STUNNED!", Color(1.0, 0.55, 0.40))
+		elif absf(GameState.shoggoth_x - cx) < 28.0:
+			GameState.shoggoth_investigate_x = cx
+			GameState.shoggoth_investigate_timer = maxf(GameState.shoggoth_investigate_timer, 7.5)
 	if game != null and game.mythos != null:
+		game.mythos.on_blast(cx, 3.4)
 		game.mythos.on_acoustic_decoy(cx, 18.0, 6.0)
 
 	if absf(GameState.player_x - cx) < 1.65 and absf(GameState.player_y - surf_y) < 1.80:

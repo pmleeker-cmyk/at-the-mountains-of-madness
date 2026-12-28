@@ -1318,6 +1318,8 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			dress.add_child(cap)
 
 		root.set_meta("plat_id", String(plat.get("id", "")))
+		root.set_meta("x0", float(plat.get("x0", 0.0)))
+		root.set_meta("x1", float(plat.get("x1", 0.0)))
 		root.set_meta("phase_mode", lmode)
 		root.set_meta("dual_mat", mat)
 		root.set_meta("dual_trim", trim)
@@ -1821,20 +1823,30 @@ func refresh_prop_visuals() -> void:
 					pm.emission_energy_multiplier = 4.8 if att else 0.85
 
 
-func sync_dual_state_platforms(force: bool = false) -> void:
+func sync_dual_state_platforms(force: bool = false, flares_arr: Array = []) -> void:
 	var lit_flag := 1 if (GameState.lamp_on and GameState.battery > 0.0) else 0
 	var hi_insight := 1 if GameState.get_insight_tier() >= 2 else 0
 	var eclipse_open := 1 if (GameState.chapter == 8 and GameState.stregoicavar_eclipse_timer > 0.0) else 0
-	var state_key := eclipse_open * 4 + lit_flag * 2 + hi_insight
+	var flare_bits := 0
+	var p_idx := 0
+	for pnode in _platform_nodes:
+		if is_instance_valid(pnode) and pnode.has_meta("phase_mode"):
+			var px0 := float(pnode.get_meta("x0", pnode.position.x - 1.5))
+			var px1 := float(pnode.get_meta("x1", pnode.position.x + 1.5))
+			var pdict := {"phase_mode": String(pnode.get_meta("phase_mode")), "x0": px0, "x1": px1}
+			if GameState.is_platform_solid_at(pdict, flares_arr):
+				flare_bits |= (1 << (p_idx % 20))
+			p_idx += 1
+	var state_key := (flare_bits << 4) | (eclipse_open * 4 + lit_flag * 2 + hi_insight)
 	if not force and state_key == _last_dual_lantern:
 		return
 	_last_dual_lantern = state_key
-	var lantern_active := lit_flag == 1
 	for pnode in _platform_nodes:
 		if not is_instance_valid(pnode) or not pnode.has_meta("phase_mode"):
 			continue
-		var lmode := String(pnode.get_meta("phase_mode"))
-		var solid := true if eclipse_open == 1 else (lantern_active if lmode == "lantern_solid" else ((not lantern_active) or hi_insight == 1))
+		var px0 := float(pnode.get_meta("x0", pnode.position.x - 1.5))
+		var px1 := float(pnode.get_meta("x1", pnode.position.x + 1.5))
+		var solid := GameState.is_platform_solid_at({"phase_mode": String(pnode.get_meta("phase_mode")), "x0": px0, "x1": px1}, flares_arr)
 		var mat := pnode.get_meta("dual_mat") as StandardMaterial3D
 		if mat:
 			var c := mat.albedo_color

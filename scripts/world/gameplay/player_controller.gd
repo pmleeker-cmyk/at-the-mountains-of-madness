@@ -29,6 +29,7 @@ const PLAYER_HEAD_HEIGHT := 1.75 # matches Dyer's capsule height in actors_3d.gd
 
 var _step_timer: float = 0.0
 var _reach_tip_shown: bool = false # one-time "too high" note, per session
+var _mantle_block_timer: float = 0.0
 
 
 func _init(main_game: MainGame) -> void:
@@ -39,10 +40,13 @@ func reset() -> void:
 	# Called whenever a run is built, resumed or restarted.
 	_step_timer = 0.0
 	_reach_tip_shown = false
+	_mantle_block_timer = 0.0
 
 
 func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 	# Runs, jumps, mantles and collides Dyer for one frame. Returns true while he is moving on foot.
+	if _mantle_block_timer > 0.0:
+		_mantle_block_timer = maxf(0.0, _mantle_block_timer - dt)
 	GameState.current_surface = detect_surface_material(in_ruins, is_sea)
 
 	var prev_x := GameState.player_x
@@ -302,8 +306,8 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 				actors.spawn_snow_footprint(GameState.player_x, GameState.player_y, GameState.player_dir)
 			if GameState.current_surface == "tar":
 				GameState.emit_echo(GameState.player_x, 2.2 if GameState.sneaking else 3.4, 3.6)
-			elif not GameState.sneaking and in_ruins:
-				var step_echo := 2.45 if GameState.current_surface == "catwalk" else 1.8
+			elif (not GameState.sneaking and in_ruins) or GameState.chapter in [5, 8]:
+				var step_echo := 2.45 if GameState.current_surface == "catwalk" else (1.4 if GameState.sneaking else 1.8)
 				GameState.emit_echo(GameState.player_x, step_echo, 3.5 if GameState.current_surface == "catwalk" else 3.2)
 
 	# Glacial ice wall & closed basalt bulkhead player collision (ground floor level; elevated catwalks vault above!)
@@ -403,23 +407,7 @@ func detect_surface_material(in_ruins: bool, is_sea: bool) -> String:
 
 
 func is_platform_solid(plat: Dictionary) -> bool:
-	var mode := String(plat.get("phase_mode", ""))
-	if mode == "" or mode == "solid":
-		return true
-	if GameState.chapter == 8 and GameState.stregoicavar_eclipse_timer > 0.0:
-		return true
-	var lit := GameState.lamp_on and GameState.battery > 0.0
-	if not lit and actors != null:
-		var px := (float(plat.get("x0", 0.0)) + float(plat.get("x1", 0.0))) * 0.5
-		for fl in actors.flares:
-			if absf(float(fl["x"]) - px) <= 4.5:
-				lit = true
-				break
-	if mode == "lantern_solid":
-		return lit
-	if mode == "shadow_solid":
-		return (not lit) or GameState.get_insight_tier() >= 2
-	return true
+	return GameState.is_platform_solid_at(plat, actors.flares if actors != null else [])
 
 
 func _find_supporting_platform(wx: float, wy: float) -> Dictionary:
@@ -533,6 +521,7 @@ func trigger_drop_through() -> bool:
 		return false
 	GameState.drop_through_from_y = GameState.player_y
 	GameState.drop_through_timer = 0.28
+	_mantle_block_timer = 0.34
 	GameState.crouch_tap_timer = 0.0
 	GameState.player_grounded = false
 	GameState.active_platform_id = ""
@@ -545,7 +534,7 @@ func trigger_drop_through() -> bool:
 func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 	if not GameState.started or GameState.ended or GameState.is_menu_paused():
 		return false
-	if not GameState.has_pickaxe or GameState.player_grounded or GameState.mantle_timer > 0.0 or GameState.drop_through_timer > 0.0:
+	if not GameState.has_pickaxe or GameState.player_grounded or GameState.mantle_timer > 0.0 or GameState.drop_through_timer > 0.0 or _mantle_block_timer > 0.0:
 		return false
 	if GameState.player_vy > 5.6:
 		return false

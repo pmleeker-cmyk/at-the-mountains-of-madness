@@ -18,6 +18,7 @@ var incantation_stage: int = 0
 var banished: bool = false
 var shock_telegraph: float = 0.0
 var attack_cd: float = 1.8
+var altar_cd: float = 0.0
 
 
 func reset(start_x: float = 42.0) -> void:
@@ -28,6 +29,7 @@ func reset(start_x: float = 42.0) -> void:
 	banished = false
 	shock_telegraph = 0.0
 	attack_cd = 1.8
+	altar_cd = 0.0
 
 
 func serialize() -> Dictionary:
@@ -50,6 +52,7 @@ func deserialize(data: Dictionary) -> void:
 	banished = bool(data.get("banished", false))
 	shock_telegraph = 0.0
 	attack_cd = 1.8
+	altar_cd = 0.0
 
 
 func is_entity_visible() -> bool:
@@ -68,14 +71,17 @@ func dust_with_ibn_ghazi(player_x: float) -> Dictionary:
 	return {"dusted": true, "visible_for": entity_visible_timer, "ground_dusted": true}
 
 
-func advance_incantation(player_x: float, altar_x: float, insight: float = 0.0) -> Dictionary:
+func advance_incantation(player_x: float, altar_x: float, insight: float = 0.0, respect_cd: bool = false) -> Dictionary:
 	if banished:
 		return {"ok": false, "stage": incantation_stage, "banished": true}
 	if absf(player_x - altar_x) > ALTAR_REACH:
 		return {"ok": false, "stage": incantation_stage, "banished": false, "reason": "away_from_altar"}
+	if respect_cd and altar_cd > 0.0:
+		return {"ok": false, "stage": incantation_stage, "banished": false, "reason": "cooldown", "remaining": altar_cd}
 	if not is_entity_visible() and insight < 60.0:
 		return {"ok": false, "stage": incantation_stage, "banished": false, "reason": "needs_dust"}
 	incantation_stage = mini(INCANTATION_STAGES, incantation_stage + 1)
+	altar_cd = 1.4
 	shock_telegraph = 0.0
 	if incantation_stage >= INCANTATION_STAGES:
 		banished = true
@@ -94,6 +100,8 @@ func step(dt: float, player_x: float, player_hidden: bool = false) -> Dictionary
 		entity_visible_timer = maxf(0.0, entity_visible_timer - step_dt)
 	if ground_dust_timer > 0.0:
 		ground_dust_timer = maxf(0.0, ground_dust_timer - step_dt)
+	if altar_cd > 0.0:
+		altar_cd = maxf(0.0, altar_cd - step_dt)
 	attack_cd = maxf(0.0, attack_cd - step_dt)
 	# Invisible horror stalks slowly toward the player along the hillside
 	var spd := 0.85 if entity_visible_timer > 0.0 else 1.45
