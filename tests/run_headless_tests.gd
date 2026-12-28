@@ -6623,3 +6623,37 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	for li in range(late_launchers.size()):
 		(late_launchers[li] as Callable).call()
 		_assert(GameState.chapter == 5 + li and main.actors.elder_node.is_empty() and main.actors.penguin_nodes.is_empty(), "Chapter %d spawns no Antarctic Elder Thing or penguin" % (5 + li))
+
+	# 8. Radio: a band locks only once the needle rests on it, so one held sweep cannot collect every reward
+	var dw_radio: RadioScreen = main.modals.radio
+	dw_radio.toggle_radio(true)
+	for band in GameState.radio_freqs.keys():
+		GameState.radio_used[band] = false
+	for dw_v in range(880, 1081, 2):
+		dw_radio._radio_slider.value = float(dw_v)
+		dw_radio.update(1.0 / 60.0)
+	var dw_any := false
+	for band in GameState.radio_used.keys():
+		dw_any = dw_any or bool(GameState.radio_used[band])
+	_assert(not dw_any, "Radio: sweeping the whole dial without stopping locks no band")
+	dw_radio._radio_slider.value = roundf(float(GameState.radio_freqs["ship"]) * 10.0)
+	_assert(not bool(GameState.radio_used["ship"]) and dw_radio._radio_readout.text.contains("Hold the needle"), "Radio: arriving on a carrier asks for a steady needle first")
+	dw_radio.update(0.25)
+	_assert(not bool(GameState.radio_used["ship"]), "Radio: a quarter second on the carrier is not yet a lock")
+	dw_radio.update(0.25)
+	_assert(bool(GameState.radio_used["ship"]) and dw_radio._radio_readout.text.contains("ARKHAM SHIP"), "Radio: resting on the carrier locks the band")
+	dw_radio.toggle_radio(false)
+
+	# 9. Assay: the readings no longer name the mineral; the balance and the streak must be matched to a drawer card
+	var as_pz: MythosPuzzleScreen = main.modals.puzzle
+	var as_names := ["ABYSSAL", "YUGGOTH", "TOK'L", "SOAPSTONE"]
+	for as_i in range(6):
+		as_pz.open_puzzle("geology_assay", "assay_spoiler_test_%d" % as_i, func() -> void: pass)
+		as_pz.trigger_aux_action()
+		var as_txt := as_pz._status_lbl.text.to_upper()
+		var as_clean := true
+		for as_n in as_names:
+			as_clean = as_clean and not as_txt.contains(as_n)
+		var as_sg_ok := (as_pz.assay_sg >= 4.0 and as_pz.assay_sg <= 6.0) if as_pz.assay_target == 2 else (as_pz.assay_sg >= 15.0 and as_pz.assay_sg <= 18.0)
+		_assert(as_clean and as_sg_ok, "Assay %d: the acid text names no mineral and the weight (%.1f) fits its drawer card without settling gold against Tok'l" % [as_i, as_pz.assay_sg])
+		as_pz.close_puzzle()
