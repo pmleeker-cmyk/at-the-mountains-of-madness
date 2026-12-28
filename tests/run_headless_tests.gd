@@ -6617,3 +6617,9 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.gate_opened = false
 	GameState.gate_open_timer = 0.0
 	GameState.insight = v63_insight
+
+	# 7. Chapters V-VIII have left the Antarctic: no penguins or Elder Things, only the chapter's own stalker
+	var late_launchers := [main.launch_innsmouth_expedition, main.launch_dunwich_expedition, main.launch_hyperborea_expedition, main.launch_stregoicavar_expedition]
+	for li in range(late_launchers.size()):
+		(late_launchers[li] as Callable).call()
+		_assert(GameState.chapter == 5 + li and main.actors.elder_node.is_empty() and main.actors.penguin_nodes.is_empty(), "Chapter %d spawns no Antarctic Elder Thing or penguin" % (5 + li))
