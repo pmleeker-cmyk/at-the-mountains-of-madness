@@ -43,6 +43,8 @@ func set_using_controller(on: bool) -> void:
 func current_screen() -> Dictionary:
 	if ui.ending.is_showing():
 		return {"root": ui.ending.focus_root(), "focus": ui.ending.default_focus(), "closable": false}
+	if GameState.journal_open:
+		return {"root": ui.journal.focus_root(), "focus": ui.journal.default_focus(), "closable": true}
 	if ui.title.is_showing():
 		return {"root": ui.title.focus_root(), "focus": ui.title.default_focus(), "closable": false}
 	if GameState.mythos_puzzle_open:
@@ -51,8 +53,6 @@ func current_screen() -> Dictionary:
 		return {"root": ui.star_lock.focus_root(), "focus": null, "closable": true}
 	if GameState.mural_rubbing_open:
 		return {"root": ui.rubbing.focus_root(), "focus": ui.rubbing.default_focus(), "closable": true}
-	if GameState.journal_open:
-		return {"root": ui.journal.focus_root(), "focus": ui.journal.default_focus(), "closable": true}
 	if GameState.radio_open:
 		return {"root": ui.radio.focus_root(), "focus": null, "closable": true}
 	if GameState.dialogue_open:
@@ -70,6 +70,17 @@ func handle_input(event: InputEvent) -> void:
 	elif (event is InputEventKey and event.pressed) or event is InputEventMouseButton:
 		set_using_controller(false)
 
+	# Keyboard Esc on Title Screen closes Title Settings or Term Options cleanly
+	if event is InputEventKey and event.pressed and not event.echo and event.is_action_pressed("ui_cancel") and not GameState.started:
+		if GameState.journal_open:
+			ui.journal.toggle_journal(false)
+			ui.get_viewport().set_input_as_handled()
+			return
+		if ui.title.is_showing() and ui.title.is_options_open():
+			ui.title.close_options()
+			ui.get_viewport().set_input_as_handled()
+			return
+
 	if not (event is InputEventJoypadButton and event.pressed):
 		return
 	var screen := current_screen()
@@ -82,6 +93,9 @@ func handle_input(event: InputEvent) -> void:
 		JOY_BUTTON_B:
 			if bool(screen["closable"]):
 				handled = ui.close_top()
+			elif ui.title.is_showing() and ui.title.is_options_open():
+				ui.title.close_options()
+				handled = true
 		JOY_BUTTON_LEFT_SHOULDER:
 			if GameState.journal_open:
 				ui.journal.step_tab(-1)
@@ -94,9 +108,15 @@ func handle_input(event: InputEvent) -> void:
 			if GameState.mythos_puzzle_open:
 				ui.puzzle.trigger_aux_action()
 				handled = true
+			elif GameState.radio_open:
+				ui.radio._on_consult_companion()
+				handled = true
 		JOY_BUTTON_Y:
 			if GameState.star_lock_open:
 				ui.star_lock.force_star_lock()
+				handled = true
+			elif GameState.radio_open:
+				ui.radio.trigger_companion_directive_from_radio()
 				handled = true
 	if handled:
 		ui.get_viewport().set_input_as_handled()

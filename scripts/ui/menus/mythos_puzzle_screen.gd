@@ -148,8 +148,10 @@ func _instructions(kind: String) -> String:
 ## also work as mouse buttons) and the action buttons on the right, worded for
 ## the device in use.
 func _rebuild_controls() -> void:
-	var lr: String = ui.focus.hint("A · D", "◀  ▶")
-	var ud: String = ui.focus.hint("W · S", "▲  ▼")
+	var kb_lr := "%s · %s" % [GameState.key_label("move_left"), GameState.key_label("move_right")]
+	var kb_ud := "%s · %s" % [GameState.key_label("jump"), GameState.key_label("sneak")]
+	var lr: String = ui.focus.hint(kb_lr, "◀  ▶")
+	var ud: String = ui.focus.hint(kb_ud, "▲  ▼")
 	var left := func(): adjust_x(-1)
 	var right := func(): adjust_x(1)
 	var up := func(): adjust_y(1)
@@ -176,8 +178,8 @@ func _rebuild_controls() -> void:
 			aux = "ACID DROP"
 	ApparatusKit.set_hints(_ctrl_box, hints)
 	_aux_btn.visible = aux != ""
-	_aux_btn.text = "%s %s" % [aux, ui.focus.hint("[SPACE]", "[X]")]
-	_confirm_btn.text = "%s %s" % [confirm, ui.focus.hint("[E]", "[A]")]
+	_aux_btn.text = "%s %s" % [aux, ui.focus.hint("[%s]" % GameState.key_label("dash"), "[X]")]
+	_confirm_btn.text = "%s %s" % [confirm, ui.focus.hint("[%s]" % GameState.key_label("interact"), "[A]")]
 
 
 func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:

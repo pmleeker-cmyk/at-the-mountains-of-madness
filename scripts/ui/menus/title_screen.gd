@@ -153,6 +153,18 @@ func _build_title() -> void:
 	)
 	actions.add_child(_options_btn)
 
+	var settings_btn := Button.new()
+	settings_btn.name = "TitleSettingsBtn"
+	settings_btn.text = "SETTINGS & CONTROLS"
+	settings_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	settings_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(settings_btn)
+	settings_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		ui.journal.open_title_settings()
+	)
+	actions.add_child(settings_btn)
+
 	_btn_quit = Button.new()
 	_btn_quit.text = "QUIT TO DESKTOP"
 	_btn_quit.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -271,10 +283,32 @@ func refresh_hints() -> void:
 	for c in _hint_holder.get_children():
 		_hint_holder.remove_child(c)
 		c.queue_free()
-	var pairs: Array = [["A/D", "Move"], ["W", "Jump"], ["E", "Use"], ["SPACE", "Dash"], ["TAB", "Journal"]]
+	var pairs: Array = [
+		["%s/%s" % [GameState.key_label("move_left"), GameState.key_label("move_right")], "Move"],
+		[GameState.key_label("jump"), "Jump"],
+		[GameState.key_label("interact"), "Use"],
+		[GameState.key_label("dash"), "Dash"],
+		[GameState.key_label("toggle_journal"), "Journal"],
+	]
 	if ui.focus.using_controller:
-		pairs = [["STICK", "Move"], ["A", "Jump"], ["X", "Use"], ["B", "Dash"], ["BACK", "Journal"]]
+		pairs = [
+			["STICK", "Move"],
+			[GameState.pad_label("jump"), "Jump"],
+			[GameState.pad_label("interact"), "Use"],
+			[GameState.pad_label("dash"), "Dash"],
+			[GameState.pad_label("toggle_journal"), "Journal"],
+		]
 	_hint_holder.add_child(MenuStyle.hint_row(pairs))
+
+
+func is_options_open() -> bool:
+	return _options_box != null and _options_box.visible
+
+
+func close_options() -> void:
+	if _options_box and _options_box.visible:
+		_options_box.visible = false
+		sync_title_controls()
 
 
 func is_showing() -> bool:

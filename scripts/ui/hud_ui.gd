@@ -810,7 +810,8 @@ func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color
 		_pack_row.remove_child(child)
 		child.queue_free()
 
-	var flare_parts: Array = [MenuStyle.keycap(_key_name("[F]")), _pack_caption("FLARES"), _Pips.new(GameState.flares, 5, COL_FLARE_HI)]
+	var pad := GameState.using_controller
+	var flare_parts: Array = [MenuStyle.keycap(_key_name("[F]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("FLARES"), _Pips.new(GameState.flares, 5, COL_FLARE_HI)]
 	if GameState.thermite_flares > 0:
 		flare_parts.append(_Pips.new(GameState.thermite_flares, GameState.thermite_flares, COL_THERMITE))
 	_pack_group(flare_parts)
@@ -819,18 +820,18 @@ func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color
 	var lamp_col := COL_FLARE_HI if GameState.battery < 20.0 else (COL_BRASS_HI if lamp_lit else Color(MenuStyle.COL_VELLUM, 0.45))
 	_pack_group([_pack_caption("LAMP"), _Gauge.new(GameState.battery / 100.0, lamp_col)])
 
-	_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]")), _pack_caption("CAM"), _pack_value(str(GameState.flashbulbs))])
-	_pack_dash_group = _pack_group([MenuStyle.keycap(_key_name("[SPACE]")), _pack_caption("DASH")])
+	_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("CAM"), _pack_value(str(GameState.flashbulbs))])
+	_pack_dash_group = _pack_group([MenuStyle.keycap(_key_name("[SPACE]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("DASH")])
 
 	if status_count >= 0:
 		_pack_group([_pack_caption(status_name), _Pips.new(status_count, 3, status_col, true)])
 
 	if GameState.has_pickaxe:
-		_pack_group([MenuStyle.keycap(_key_name("[X]")), _pack_caption("TEMP. PICK" if GameState.pick_tempered else "PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
+		_pack_group([MenuStyle.keycap(_key_name("[X]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("TEMP. PICK" if GameState.pick_tempered else "PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
 	if GameState.flasks > 0:
-		_pack_group([MenuStyle.keycap(_key_name("[Q]")), _pack_caption("FLASK"), _pack_value(str(GameState.flasks))])
+		_pack_group([MenuStyle.keycap(_key_name("[Q]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("FLASK"), _pack_value(str(GameState.flasks))])
 	if GameState.charges > 0:
-		_pack_group([MenuStyle.keycap(_key_name("[C]")), _pack_caption("CHARGE"), _pack_value(str(GameState.charges))])
+		_pack_group([MenuStyle.keycap(_key_name("[C]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("CHARGE"), _pack_value(str(GameState.charges))])
 
 
 func _sync_vitals_bars() -> void:
@@ -863,7 +864,8 @@ func refresh() -> void:
 	_lamp_btn.visible = not in_study
 	_lamp_btn.text = GameState.key_text("LAMP HOODED" if GameState.lamp_hooded else ("LAMP [L]" if (GameState.lamp_on and GameState.battery > 0.0) else "LAMP OFF [L]"))
 	_radio_btn.text = GameState.key_text("RADIO [R]")
-	_mute_btn.text = "MUTED" if GameState.muted else "AUDIO"
+	var show_mute_key := (not GameState.using_controller) or GameState.pad_label("toggle_mute") != "?"
+	_mute_btn.text = GameState.key_text(("MUTED [M]" if GameState.muted else "AUDIO [M]") if show_mute_key else ("MUTED" if GameState.muted else "AUDIO"))
 
 	var flare_dots := ""
 	for i in range(5):

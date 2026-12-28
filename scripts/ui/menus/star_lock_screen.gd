@@ -84,12 +84,15 @@ func open_star_lock(on_unlocked: Callable, on_forced: Callable) -> void:
 func refresh_hints() -> void:
 	if _hint_btns.is_empty():
 		return
+	var lr := "%s · %s" % [GameState.key_label("move_left"), GameState.key_label("move_right")]
+	var ud := "%s · %s" % [GameState.key_label("jump"), GameState.key_label("sneak")]
+	var use_k := GameState.key_label("interact")
 	_hint_btns["back"].text = ui.focus.hint("STEP BACK [ESC]", "STEP BACK [B]")
-	_hint_btns["lock"].text = ui.focus.hint("ENGAGE SEAL [E]", "ENGAGE SEAL [A]")
-	_hint_btns["force"].text = ui.focus.hint("FORCE · +25 ECHO", "FORCE [Y] · +25 ECHO")
+	_hint_btns["lock"].text = ui.focus.hint("ENGAGE SEAL [%s]" % use_k, "ENGAGE SEAL [A]")
+	_hint_btns["force"].text = ui.focus.hint("FORCE [F] · +25 ECHO", "FORCE [Y] · +25 ECHO")
 	ApparatusKit.set_hints(_hint_box, [
-		[ui.focus.hint("A · D", "◀  ▶"), "Spin ring", func(): rotate_star_lock_ring(-1), func(): rotate_star_lock_ring(1)],
-		[ui.focus.hint("W · S", "▲  ▼"), "Change ring", func(): cycle_star_lock_ring(-1), func(): cycle_star_lock_ring(1)],
+		[ui.focus.hint(lr, "◀  ▶"), "Spin ring", func(): rotate_star_lock_ring(-1), func(): rotate_star_lock_ring(1)],
+		[ui.focus.hint(ud, "▲  ▼"), "Change ring", func(): cycle_star_lock_ring(-1), func(): cycle_star_lock_ring(1)],
 	])
 
 

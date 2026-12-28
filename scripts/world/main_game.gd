@@ -372,6 +372,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("toggle_journal"):
+		if GameState.mythos_puzzle_open or GameState.star_lock_open or GameState.mural_rubbing_open or (GameState.dialogue_open and modals.dialog.has_choices()):
+			get_viewport().set_input_as_handled()
+			return
 		player.cancel_aim()
 		modals.journal.toggle_journal()
 		get_viewport().set_input_as_handled()
@@ -383,8 +386,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.refresh()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if not modals.close_top() and GameState.aim_active:
-			player.cancel_aim()
+		if not modals.close_top():
+			if GameState.aim_active:
+				player.cancel_aim()
+			elif not GameState.ended:
+				modals.journal.open_settings_tab()
 		get_viewport().set_input_as_handled()
 		return
 
@@ -438,6 +444,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				modals.star_lock.select_star_lock_ring(skc - KEY_1)
 				get_viewport().set_input_as_handled()
 				return
+			elif skc == KEY_F:
+				modals.star_lock.force_star_lock()
+				get_viewport().set_input_as_handled()
+				return
 		return
 
 	# Interactive Charcoal Mural Rubbing controls: SPACE/E sweep, 1-5 glyph identification
@@ -465,6 +475,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 	if event.is_action_pressed("toggle_radio"):
+		if GameState.mythos_puzzle_open or GameState.star_lock_open or GameState.mural_rubbing_open or (GameState.dialogue_open and modals.dialog.has_choices()):
+			get_viewport().set_input_as_handled()
+			return
 		player.cancel_aim()
 		modals.radio.toggle_radio()
 		get_viewport().set_input_as_handled()
