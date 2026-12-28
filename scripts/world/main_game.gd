@@ -468,6 +468,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	var in_study := GameState.chapter == 0
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not in_study:
+			if GameState.aim_active:
+				player.release_aimed_throw()
+			else:
+				tools._swing_pick()
+			get_viewport().set_input_as_handled()
+			return
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and GameState.aim_active:
+			player.cancel_aim()
+			get_viewport().set_input_as_handled()
+			return
+
 	if event.is_action_pressed("throw_flare"):
 		if not in_study:
 			player.begin_aim("flare")
@@ -486,8 +500,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not GameState.in_low_tunnel and not Input.is_key_pressed(KEY_SHIFT):
 			player.trigger_jump()
 	elif event.is_action_released("jump"):
-		if GameState.player_vy > 3.2:
-			GameState.player_vy *= 0.52
+		if GameState.player_vy > 2.2:
+			GameState.player_vy *= 0.45
 	elif event.is_action_pressed("sneak"):
 		if GameState.player_grounded and GameState.player_y > 0.15 and absf(GameState.player_vx) < 3.8 and GameState.crouch_tap_timer > 0.0:
 			player.trigger_drop_through()
@@ -710,6 +724,7 @@ func step_simulation(delta: float) -> void:
 	AudioEngine.set_acoustics(in_ruins, is_sea, GameState.hidden_full, false)
 
 	GameState.invuln = maxf(0.0, GameState.invuln - dt)
+	GameState.frost_buffer_timer = maxf(0.0, GameState.frost_buffer_timer - dt)
 	GameState.dash_cd = maxf(0.0, GameState.dash_cd - dt)
 	GameState.swing_cd = maxf(0.0, GameState.swing_cd - dt)
 	GameState.swing_timer = maxf(0.0, GameState.swing_timer - dt)
@@ -719,7 +734,11 @@ func step_simulation(delta: float) -> void:
 	GameState.elder_clash_cd = maxf(0.0, GameState.elder_clash_cd - dt)
 	GameState.hurt_timer = maxf(0.0, GameState.hurt_timer - dt)
 	GameState.shoggoth_flash = maxf(0.0, GameState.shoggoth_flash - dt * 0.6)
+	if GameState.shoggoth_stun > GameState.shoggoth_stun_max:
+		GameState.shoggoth_stun_max = GameState.shoggoth_stun
 	GameState.shoggoth_stun = maxf(0.0, GameState.shoggoth_stun - dt)
+	if GameState.shoggoth_stun <= 0.0:
+		GameState.shoggoth_stun_max = 0.0
 	GameState.piping_pulse = maxf(0.0, GameState.piping_pulse - dt * 0.9)
 	if GameState.chapter == 5:
 		var tide := innsmouth.step(dt, GameState.player_y)

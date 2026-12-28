@@ -118,7 +118,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			if randf() < dt * 22.0:
 				_spawn_move_debris(GameState.player_x - float(GameState.player_dir) * 0.25, GameState.player_y + 0.08, puff_col, 1)
 		elif GameState.aim_active and GameState.player_grounded:
-			GameState.player_vx = move_toward(GameState.player_vx, 0.0, 34.0 * dt)
+			GameState.player_vx = move_toward(GameState.player_vx, 0.0, 16.0 * dt)
 		else:
 			# On campus the Professor strolls freely in X and Z; on expedition he runs in 2.5D
 			var campus := GameState.chapter == 0
@@ -167,13 +167,18 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			GameState.player_z = move_toward(GameState.player_z, 0.0, 5.5 * dt)
 			GameState.player_vz = 0.0
 
-		# Low crawl/slide arch lintel collision (blocks upright walking; allows crouch/slide underneath)
+		# Low crawl/slide arch lintel collision (blocks upright walking; auto-ducks smoothly when sprinting + crouching)
 		for tun in GameState.low_tunnels:
 			var tx0: float = float(tun["x0"])
 			var tx1: float = float(tun["x1"])
 			var clr: float = float(tun.get("clearance", 1.15))
 			if GameState.player_y < clr - 0.10 and not GameState.sneaking and GameState.slide_timer <= 0.0 and not was_in_tunnel:
-				if prev_x <= tx0 - 0.18 and GameState.player_x > tx0 - 0.22:
+				if GameState.dash_timer > 0.0 and ((prev_x <= tx0 - 0.18 and GameState.player_x > tx0 - 0.22) or (prev_x >= tx1 + 0.18 and GameState.player_x < tx1 + 0.22)):
+					# Dashing straight into a low arch converts into a clean low slide underneath!
+					GameState.dash_timer = 0.0
+					GameState.slide_timer = 0.34
+					GameState.sneaking = true
+				elif prev_x <= tx0 - 0.18 and GameState.player_x > tx0 - 0.22:
 					GameState.player_x = tx0 - 0.22
 					GameState.player_vx = minf(0.0, GameState.player_vx)
 				elif prev_x >= tx1 + 0.18 and GameState.player_x < tx1 + 0.22:
@@ -320,18 +325,20 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 					GameState.player_x = bx + 0.85
 					GameState.player_vx = maxf(0.0, GameState.player_vx)
 
-	# Alcove stealth check (can slide or crouch cleanly into darkened alcoves on ground floor)
+	# Alcove stealth check (crouching inside a hiding alcove automatically hoods the carbide headlamp!)
 	var near_alcove: Dictionary = {}
 	if GameState.player_y < 0.35:
 		for a in GameState.alcoves:
-			if absf(GameState.player_x - float(a["x"])) < 1.65:
+			if absf(GameState.player_x - float(a["x"])) < 1.75:
 				near_alcove = a
 				break
 	# 2.5D Depth Cover: stepping into deep background shadow (z <= -0.72) or foreground cover (z >= 0.72)
 	GameState.depth_cover_active = (GameState.chapter != 0 and GameState.player_grounded and GameState.player_y < 0.25 and absf(GameState.player_z) >= 0.72)
 	var deep_lane_stealth := GameState.depth_cover_active and absf(GameState.player_z) >= 0.85
-	GameState.hidden = ((not near_alcove.is_empty()) or deep_lane_stealth) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
-	GameState.hidden_full = GameState.hidden and ((not GameState.lamp_on) or GameState.battery <= 0.0)
+	var in_alcove_crouch := (not near_alcove.is_empty()) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
+	GameState.hidden = (in_alcove_crouch or (deep_lane_stealth and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)))
+	GameState.lamp_hooded = in_alcove_crouch and GameState.lamp_on and GameState.battery > 0.0
+	GameState.hidden_full = GameState.hidden and (GameState.lamp_hooded or (not GameState.lamp_on) or GameState.battery <= 0.0)
 	if GameState.hidden_full or GameState.in_low_tunnel:
 		GameState.echo = maxf(0.0, GameState.echo - 8.5 * dt)
 	return moving
@@ -640,8 +647,13 @@ func release_aimed_throw() -> bool:
 	if not GameState.aim_active:
 		return false
 	var kind := GameState.aim_kind
+	var hold_t := GameState.aim_hold_time
 	var vx := GameState.aim_vx
 	var vy := GameState.aim_vy
+	if hold_t < 0.16:
+		# Quick tap launches a crisp standard forward arc without waiting to aim
+		vx = float(GameState.player_dir) * (11.2 if kind == "flare" else 7.6)
+		vy = 5.4 if kind == "flare" else 4.5
 	GameState.aim_active = false
 	GameState.aim_kind = ""
 	GameState.aim_hold_time = 0.0
@@ -726,6 +738,9 @@ func _trigger_dash() -> void:
 		return
 	if GameState.dash_cd > 0.0:
 		return
+	var live_dir := Input.get_axis("move_left", "move_right")
+	if absf(live_dir) > 0.15:
+		GameState.player_dir = 1 if live_dir > 0.0 else -1
 	if not GameState.player_grounded:
 		if GameState.air_dash_used:
 			return

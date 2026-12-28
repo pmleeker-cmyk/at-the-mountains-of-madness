@@ -49,7 +49,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 		GameState.heat = minf(100.0, GameState.heat + 0.9 * dt)
 	elif near_stove:
 		GameState.heat = minf(100.0, GameState.heat + 20.0 * dt)
-	else:
+	elif GameState.frost_buffer_timer <= 0.0:
 		var arch: Dictionary = cur_zone.get("archetype", {})
 		var heat_mul: float = float(arch.get("heat_mul", 1.0))
 		var outdoor_mul := 1.25 if GameState.is_mutator_active("polar_night") else 1.0
@@ -70,7 +70,7 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 
 	if GameState.armitage_ward_timer > 0.0:
 		GameState.armitage_ward_timer = maxf(0.0, GameState.armitage_ward_timer - dt)
-	if GameState.lamp_on and GameState.battery > 0.0:
+	if GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0:
 		var fc_bat_mul := GameState.ScholarRPGScript.fieldcraft_drain_mul(GameState.get_skill_rank("fieldcraft"))
 		var lens_mul := 1.0 - float(GameState.get_gear_tier("condenser_lens") - 1) * 0.10
 		var eng_mul := 0.90 if GameState.get_dept_rank("engineering_wing") >= 2 else 1.0

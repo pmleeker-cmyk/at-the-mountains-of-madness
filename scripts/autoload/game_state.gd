@@ -342,14 +342,14 @@ const SAVE_EXEMPT_FIELDS := {
 		"mantle_dur", "mantle_start_x", "mantle_start_y", "mantle_target_x", "mantle_target_y",
 		"mantle_ledge_x", "in_low_tunnel", "aim_active", "aim_kind", "aim_vx", "aim_vy",
 		"aim_hold_time", "coyote_timer", "jump_buffer", "slide_timer", "land_squash",
-		"turn_skid", "air_dash_used", "sneaking", "hidden", "hidden_full", "unseen_cd",
+		"turn_skid", "air_dash_used", "sneaking", "hidden", "hidden_full", "lamp_hooded", "unseen_cd",
 		"dash_timer", "dash_cd", "dash_dir", "swing_timer", "swing_cd", "throw_timer",
-		"hurt_timer", "invuln", "hit_stop", "shake", "hit_flash", "callout_cd",
+		"hurt_timer", "invuln", "frost_buffer_timer", "hit_stop", "shake", "hit_flash", "callout_cd",
 		"camera_cd", "camera_flash_timer", "gate_input",
 	],
 	"Shoggoth behaviour of the moment; it resumes stalking from its saved position": [
 		"shoggoth_state", "shoggoth_investigate_x", "shoggoth_investigate_timer",
-		"shoggoth_windup", "shoggoth_stun", "shoggoth_flash", "shoggoth_lunge_cd",
+		"shoggoth_windup", "shoggoth_stun", "shoggoth_stun_max", "shoggoth_flash", "shoggoth_lunge_cd",
 		"shoggoth_lunging", "shoggoth_patrol_dir", "shoggoth_lash_windup",
 		"shoggoth_lash_active", "shoggoth_lash_x", "shoggoth_lash_y", "shoggoth_lash_cd",
 		"catwalk_linger_timer", "elder_clash_cd",
@@ -467,6 +467,7 @@ var air_dash_used: bool = false
 var sneaking: bool = false
 var hidden: bool = false
 var hidden_full: bool = false
+var lamp_hooded: bool = false
 var unseen_cd: float = 0.0
 var stealth_evades: int = 0
 var dash_timer: float = 0.0
@@ -477,6 +478,8 @@ var swing_cd: float = 0.0
 var throw_timer: float = 0.0
 var hurt_timer: float = 0.0
 var invuln: float = 0.0
+var frost_buffer_timer: float = 0.0
+var shoggoth_stun_max: float = 0.0
 var wind_push_vx: float = 0.0 # metres a second a whirlwind is dragging the Professor this frame
 var flare_flash_combos: int = 0 # times a flashbulb was fired beside a burning flare
 var hit_stop: float = 0.0
@@ -1283,6 +1286,7 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	sneaking = false
 	hidden = false
 	hidden_full = false
+	lamp_hooded = false
 	unseen_cd = 0.0
 	stealth_evades = 0
 	dash_timer = 0.0
@@ -1292,6 +1296,8 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	throw_timer = 0.0
 	hurt_timer = 0.0
 	invuln = 0.0
+	frost_buffer_timer = 0.0
+	shoggoth_stun_max = 0.0
 	hit_stop = 0.0
 	shake = 0.0
 	hit_flash = 0.0
@@ -3167,6 +3173,11 @@ func take_damage(h_loss: float, s_loss: float, msg: String, source_x: float = NA
 	hit_flash = 0.55
 	hit_stop = maxf(hit_stop, HURT_HIT_STOP) # the frame holds for an instant so the blow reads
 	pulse_haptics(0.55, 0.85, 0.22)
+	if not is_nan(source_x) and absf(source_x - player_x) > 0.12:
+		var push_dir := -1.0 if source_x > player_x else 1.0
+		player_vx = push_dir * 4.8
+	elif chapter != 0:
+		player_vx = float(-player_dir) * 3.6
 	AudioEngine.play_sfx("impact_thwack", -6.0)
 	var prev_heat := heat
 	var prev_san := sanity

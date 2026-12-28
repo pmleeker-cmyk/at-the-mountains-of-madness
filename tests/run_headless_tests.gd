@@ -6384,3 +6384,86 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	var deep_struck := main.mythos.on_swing(GameState.player_x + 1.45)
 	_assert(deep_struck and GameState.shoggoth_stun >= 1.0, "Ice Pick swing staggers Ch. V Deep One stalker cleanly")
 
+	# -------------------------------------------------------------------------
+	# v6.2: Controls Feel, Shoggoth Parry, Auto-Hooded Stealth & Frost Shield
+	# -------------------------------------------------------------------------
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.has_pickaxe = true
+
+	# 1. Damage knockback recoil pushes Dyer away from attacker
+	GameState.invuln = 0.0
+	GameState.player_x = GameState.ruins_start_x + 10.0
+	GameState.player_y = 0.0
+	GameState.player_vx = 0.0
+	GameState.take_damage(8.0, 4.0, "SHOGGOTH!", GameState.player_x + 3.0)
+	_assert(GameState.player_vx < -2.0, "Damage from the right applies away-from-threat knockback recoil (vx=%.2f)" % GameState.player_vx)
+
+	# 2. Shoggoth timed Ice-Pick Parry awards +5 SAN, 2.8s stun, and visible shrinking 3D stun ring
+	GameState.invuln = 0.0
+	GameState.swing_cd = 0.0
+	GameState.sanity = 70.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = GameState.player_x + 1.6
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_stun_max = 0.0
+	GameState.shoggoth_windup = 0.45
+	main.tools._swing_pick()
+	main.step_simulation(0.02)
+	_assert(GameState.shoggoth_stun >= 2.5 and GameState.sanity >= 74.5 and GameState.shoggoth_windup == 0.0, "Timed Ice Pick swing during Shoggoth windup triggers PARRY (+5 SAN, 2.8s stun)")
+	var ring_scale_full := main.actors.shoggoth_stun_ring.scale.x
+	_assert(main.actors.shoggoth_stun_ring.visible and ring_scale_full > 1.3, "Diegetic 3D enemy stun countdown ring appears over stunned Shoggoth")
+	GameState.shoggoth_stun = 0.4
+	main.actors.sync_visuals(0.05, false)
+	_assert(main.actors.shoggoth_stun_ring.scale.x < ring_scale_full, "3D stun countdown ring shrinks cleanly as stun time expires")
+	GameState.shoggoth_stun = 0.0
+
+	# 3. Auto-hooded headlamp when crouched inside a hiding alcove
+	if not GameState.alcoves.is_empty():
+		var alc_x := float(GameState.alcoves[0]["x"])
+		GameState.player_x = alc_x
+		GameState.player_y = 0.0
+		GameState.player_grounded = true
+		GameState.escape_active = false
+		GameState.lamp_on = true
+		GameState.battery = 80.0
+		Input.action_press("sneak")
+		main.player.update_movement(0.05, true, false)
+		Input.action_release("sneak")
+		_assert(GameState.lamp_hooded and GameState.hidden_full and GameState.lamp_on, "Crouching inside a hiding alcove auto-hoods the headlamp for full stealth without manual [L]")
+		main.player.update_movement(0.05, true, false)
+		_assert(not GameState.lamp_hooded and GameState.lamp_on, "Standing back up outside stealth restores headlamp automatically")
+
+	# 4. Live-direction dash reverses into held input direction
+	GameState.player_dir = 1
+	GameState.dash_cd = 0.0
+	GameState.player_grounded = true
+	Input.action_press("move_left")
+	main.player._trigger_dash()
+	Input.action_release("move_left")
+	_assert(GameState.dash_dir == -1 and GameState.player_dir == -1 and GameState.player_vx < -10.0, "Dash reads live held left/right input direction instead of dashing into danger")
+
+	# 5. Kerosene Flask [Q] grants 8s Frost Shield pausing passive cold drain + HUD HEAT ◆ badge
+	GameState.flasks = 2
+	GameState.heat = 50.0
+	GameState.player_x = 18.0
+	GameState.frost_buffer_timer = 0.0
+	main.tools._use_flask()
+	var heat_after_flask := GameState.heat
+	_assert(GameState.frost_buffer_timer >= 7.9 and heat_after_flask >= 94.0, "Kerosene Flask [Q] restores warmth and grants 8s Frost Shield")
+	main.survival._update_survival_and_ambience(0.5, GameState.get_current_zone(), false, false)
+	_assert(is_equal_approx(GameState.heat, heat_after_flask), "Active Frost Shield pauses passive outdoor cold drain")
+	main.hud.update_dynamic(0.05, main.actors.camera)
+	_assert(main.hud._heat_label.text.contains("◆"), "HUD HEAT label displays active Frost Shield ◆ badge")
+
+	# 6. Pocket-strip live cooldown dimming for Camera [V] and Dash [SPACE]
+	GameState.camera_cd = 0.8
+	GameState.dash_cd = 0.6
+	main.hud.refresh()
+	main.hud.update_dynamic(0.05, main.actors.camera)
+	_assert(is_instance_valid(main.hud._pack_camera_group) and main.hud._pack_camera_group.modulate.a < 0.5 and is_instance_valid(main.hud._pack_dash_group) and main.hud._pack_dash_group.modulate.a < 0.5, "Pocket strip dims Camera [V] and Dash [SPACE] while on cooldown")
+
+
