@@ -18,6 +18,7 @@ var _log_panel: PanelContainer
 var _log_style: StyleBoxFlat
 var _log_title: Label
 var _log_tag: Label
+var _log_body_scroll: ScrollContainer
 var _log_body: Label
 var _log_choices_box: VBoxContainer
 var _log_foot: HBoxContainer
@@ -28,6 +29,7 @@ var _base_log_title: String = ""
 
 
 var _choice_btns: Array[Button] = []
+var _choice_caps: Array[Control] = []
 var _choice_labels: Array[Label] = [] # the visible wording beside each keycap
 var _raw_tag: String = "" # as passed in, before key hints are reworded
 var _raw_body: String = ""
@@ -78,11 +80,18 @@ func _build_log_panel() -> void:
 
 	vb.add_child(MenuStyle.divider())
 
+	_log_body_scroll = ScrollContainer.new()
+	_log_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_log_body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log_body_scroll.custom_minimum_size = Vector2(CARD_WIDTH - 48.0, 56.0)
+	vb.add_child(_log_body_scroll)
+
 	_log_body = Label.new()
 	_log_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_log_body.add_theme_constant_override("line_spacing", 4)
 	MenuStyle.style_label(_log_body, "body", MenuStyle.COL_VELLUM)
-	vb.add_child(_log_body)
+	_log_body_scroll.add_child(_log_body)
 
 	_log_choices_box = VBoxContainer.new()
 	_log_choices_box.add_theme_constant_override("separation", MenuStyle.GAP_SM)
@@ -117,21 +126,31 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 	_raw_body = body
 	_log_tag.text = GameState.key_text(tag)
 	_log_tag.visible = not tag.strip_edges().is_empty()
-	_log_body.text = GameState.key_text(body)
+	var body_txt := GameState.key_text(body)
+	_log_body.text = body_txt
+	if _log_body_scroll:
+		_log_body_scroll.scroll_vertical = 0
+		# Size the scroll viewport to fit short notes tightly while capping long dossiers so 1280x720 never clips.
+		var lines := 0
+		for para in body_txt.split("\n"):
+			lines += maxi(1, ceili(float(maxi(1, para.length())) / 74.0))
+		var max_h := 200.0 if choices.size() > 0 else 280.0
+		_log_body_scroll.custom_minimum_size.y = clampf(float(lines) * 23.0 + 12.0, 44.0, max_h)
 	_log_choices = choices
 
 	for c in _log_choices_box.get_children():
 		_log_choices_box.remove_child(c)
 		c.queue_free()
 	_choice_btns.clear()
+	_choice_caps.clear()
 	_choice_labels.clear()
 
 	for idx in range(choices.size()):
 		_add_choice_row(idx)
 	_log_choices_box.visible = choices.size() > 0
-	# The foot holds the "press to close" hint, which a choice list replaces.
-	_log_hint.visible = choices.is_empty()
-	_log_foot.visible = choices.is_empty()
+	_log_hint.visible = true
+	_log_foot.visible = true
+	_log_hint.text = close_hint()
 
 	_log_panel.visible = true
 	_play_open(was_open)
@@ -198,7 +217,9 @@ func _add_choice_row(idx: int) -> void:
 	var cap := MenuStyle.keycap(str(idx + 1), cap_col)
 	cap.custom_minimum_size = Vector2(26, 0) # same width for 1-5 so labels line up
 	cap.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cap.visible = not ui.focus.using_controller
 	line.add_child(cap)
+	_choice_caps.append(cap)
 
 	var lbl := Label.new()
 	lbl.text = _choice_wording(idx)
@@ -248,11 +269,15 @@ func refresh_hints() -> void:
 		for idx in range(mini(_choice_btns.size(), _log_choices.size())):
 			if is_instance_valid(_choice_btns[idx]):
 				_choice_btns[idx].text = _choice_text(idx)
+			if idx < _choice_caps.size() and is_instance_valid(_choice_caps[idx]):
+				_choice_caps[idx].visible = not ui.focus.using_controller
 			if idx < _choice_labels.size() and is_instance_valid(_choice_labels[idx]):
 				_choice_labels[idx].text = _choice_wording(idx)
 
 
 func close_hint() -> String:
+	if GameState.dialogue_open and not _log_choices.is_empty():
+		return ui.focus.hint("1–%d / Click · Esc to close" % _log_choices.size(), "▲▼ Choose · A Select · B Close")
 	return ui.focus.hint("Press E / Enter / Esc to close", "Press A or B to close")
 
 
@@ -283,6 +308,9 @@ func close_log() -> void:
 	if not GameState.dialogue_open:
 		return
 	GameState.dialogue_open = false
+	_log_choices = []
+	if _log_hint:
+		_log_hint.text = close_hint()
 	AudioEngine.play_sfx("paper")
 	if _anim and _anim.is_valid():
 		_anim.kill()

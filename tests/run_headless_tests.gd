@@ -7455,6 +7455,95 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.equipped_curio = "none"
 	GameState.secondary_curio = "none"
 
+	# -------------------------------------------------------------------------
+	# v6.9 (PR B): Live HUD, Ch. V-VIII Presentation & Menus Audit Fixes
+	# -------------------------------------------------------------------------
+	# 1. P0-1: Live HUD updates vitals & Insight bars while standing still without manual refresh()
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.heat = 63.0
+	GameState.sanity = 48.0
+	GameState.insight = 36.0
+	main.hud.update_dynamic(0.15, main.actors.camera)
+	_assert(is_equal_approx(main.hud._heat_bar.value, 63.0) and is_equal_approx(main.hud._san_bar.value, 48.0) and main.hud._insight_row.visible and main.hud._insight_tier_label.text == "LIMINAL", "v6.9 P0-1/U3: Stationary update_dynamic syncs Heat, Sanity, and Insight tier readout live")
+
+	# 2. U1 & P0-5: Ch. V-VIII Chapter Cards, datelines, Journal Status, Star Lock Seals gating, and compact pocket strip
+	var ch5_card := main.modals.chapter_card
+	main.launch_innsmouth_expedition()
+	_assert(ch5_card._chap_title.text.contains("INNSMOUTH") and GameState.get_world_date_label().contains("INNSMOUTH") and GameState.get_chapter_location_label().contains("Innsmouth"), "v6.9 U1: Chapter V displays authentic Innsmouth chapter card, dateline, and location")
+	GameState.chapter_transition_timer = 0.0
+	ch5_card.hide_chapter_card()
+	GameState.innsmouth_hud_status = "SPRING TIDE: HIGH (1.7m) · THE LOOK"
+	main.hud.refresh()
+	_assert(main.hud._chapter_status_pill.visible and main.hud._chapter_status_label.text.contains("SPRING TIDE"), "v6.9 P0-5: Ch. V verbose status moves into _chapter_status_pill under vitals instead of widening pocket strip")
+	main.modals.journal.toggle_journal(true)
+	_assert(main.modals.journal._status_label.text.contains("SPRING TIDE") and not main.modals.journal._seals_label.visible, "v6.9 U1: Journal Status shows Ch. V progress and hides Ch. I Star Lock Seals")
+	main.modals.journal.toggle_journal(false)
+	main.launch_dunwich_expedition()
+	_assert(ch5_card._chap_title.text.contains("DUNWICH") and GameState.get_world_date_label().contains("DUNWICH"), "v6.9 U1: Chapter VI displays Dunwich Horror chapter card and dateline")
+	main.launch_hyperborea_expedition()
+	_assert(ch5_card._chap_title.text.contains("COMMORIOM") and GameState.get_world_date_label().contains("COMMORIOM"), "v6.9 U1: Chapter VII displays Commoriom chapter card and dateline")
+	main.launch_stregoicavar_expedition()
+	_assert(ch5_card._chap_title.text.contains("STREGOICAVAR") and GameState.get_world_date_label().contains("STREGOICAVAR"), "v6.9 U1: Chapter VIII displays Stregoicavar chapter card and dateline")
+	GameState.chapter_transition_timer = 0.0
+	ch5_card.hide_chapter_card()
+	GameState.stregoicavar_midnight_timer = 40.0
+	GameState.stregoicavar_shadow_x = GameState.player_x + 1.0
+	main.hud.refresh()
+	var ch8_danger := main.hud.nearest_danger()
+	_assert(main.hud._banner_label.text.contains("MONOLITH SHADOW") and String(ch8_danger.get("text", "")).contains("MONOLITH SHADOW"), "v6.9 U3: Chapter VIII Monolith Shadow triggers HUD banner and world danger tag")
+
+	# 3. U3: STEADY INSTRUMENTS suppresses HUD/Journal/Radio psychosis distortion
+	GameState.fx_steady_instruments = true
+	GameState.sanity = 12.0
+	main.hud.update_dynamic(0.05, main.actors.camera)
+	var hud_steady_ok := not main.hud._journal_btn.text.contains("IT KNOWS") and main.hud._san_label.text == "SAN"
+	main.modals.journal.toggle_journal(true)
+	var journal_steady_ok := not main.modals.psychosis._phantom_note_present
+	main.modals.journal.toggle_journal(false)
+	GameState.fx_steady_instruments = false
+	_assert(hud_steady_ok and journal_steady_ok, "v6.9 U3: STEADY INSTRUMENTS suppresses Sanity slip, IT KNOWS journal hint, and phantom journal note")
+
+	# 4. U4: Ending Screen Return to Title + NG+ gating on failure endings + default_focus
+	GameState.ended = true
+	main.modals.ending._on_ending_triggered("cold", "FROZEN IN THE DARK", "The expedition succumbed to the gale.")
+	var ng_hidden_on_fail := not main.modals.ending._ngplus_btn.visible and main.modals.ending.default_focus() == main.modals.ending._replay_btn
+	main.modals.ending._on_ending_triggered("escape", "SEALED THE PASS", "The expedition reached the surface alive.")
+	var focus_on_miskatonic := main.modals.ending._ngplus_btn.visible and main.modals.ending.default_focus() == main.modals.ending._miskatonic_btn
+	main.return_to_title_screen()
+	_assert(ng_hidden_on_fail and focus_on_miskatonic and not GameState.started and not GameState.ended and main.modals.title.is_showing(), "v6.9 U4: Ending hides NG+ on failure, focuses primary Campus button on survival, and Return to Title works cleanly")
+
+	# 5. U6: Dialog Panel scrollable body, choice footer hints, and gamepad keycap hiding
+	main.modals.focus.set_using_controller(false)
+	main.modals.dialog.open_log("LONG DOSSIER", "Line\n".repeat(40), "ARCHIVE", [{"label": "Examine Seal"}, {"label": "Step Back", "subtle": true}])
+	var kb_choice_ok := main.modals.dialog._log_foot.visible and main.modals.dialog._log_hint.text.contains("Esc") and main.modals.dialog._choice_caps.size() == 2 and main.modals.dialog._choice_caps[0].visible and main.modals.dialog._log_body_scroll.custom_minimum_size.y <= 200.0
+	main.modals.focus.set_using_controller(true)
+	main.modals.dialog.refresh_hints()
+	var pad_choice_ok := main.modals.dialog._log_hint.text.contains("Choose") and not main.modals.dialog._choice_caps[0].visible
+	main.modals.focus.set_using_controller(false)
+	main.modals.dialog.close_log()
+	_assert(kb_choice_ok and pad_choice_ok, "v6.9 U6: Choice dialogs cap scroll height, show device-aware footer hints, and hide numeric 1-N keycaps on gamepad")
+
+	# 6. U6: Gilman's Sextant mouse clicks adjust both Horizon Mirror (x) and Elder Prism (y)
+	GameState.started = true
+	GameState.ended = false
+	var v69_pz: MythosPuzzleScreen = main.modals.puzzle
+	v69_pz.open_puzzle("gilman_sextant", "v69_sextant_click", func() -> void: pass)
+	v69_pz.sextant_mirror = 0
+	v69_pz.sextant_prism = 0
+	var cw := v69_pz._canvas.size.x if v69_pz._canvas.size.x > 10.0 else v69_pz._canvas.custom_minimum_size.x
+	if v69_pz._canvas.size.x <= 10.0:
+		v69_pz._canvas.size = Vector2(cw, 260.0)
+	var sx_tx := v69_pz._canvas.size.x * 0.56
+	v69_pz._canvas._handle_click(Vector2(sx_tx + 80.0, 134.0))
+	v69_pz._canvas._handle_click(Vector2(sx_tx + 80.0, 178.0))
+	_assert(v69_pz.sextant_mirror == 1 and v69_pz.sextant_prism == 1, "v6.9 U6: Clicking Gilman's Sextant vernier chevrons adjusts both Horizon Mirror and Elder Prism")
+	v69_pz.close_puzzle()
+
+
 
 
 

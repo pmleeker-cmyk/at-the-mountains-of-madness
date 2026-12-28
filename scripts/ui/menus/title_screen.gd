@@ -330,6 +330,14 @@ func sync_title_controls() -> void:
 			var prog := "Murals %d / 3" % int(sum["murals"])
 			if ch == 0:
 				prog = "Autumn term"
+			elif ch == 8:
+				prog = "Stregoicavar · Midnight Watch"
+			elif ch == 7:
+				prog = "Commoriom · Eibon's Threshold"
+			elif ch == 6:
+				prog = "Dunwich · Sentinel Hill"
+			elif ch == 5:
+				prog = "Innsmouth · Spring Tide"
 			elif ch == 4:
 				prog = "Wards %d / 3" % int(sum["beacons"])
 			elif ch == 3:

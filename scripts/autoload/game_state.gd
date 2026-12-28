@@ -1757,6 +1757,14 @@ func get_world_date_label(ch: int = -1) -> String:
 			return "THE VIOLET RIM · FEBRUARY 1931"
 		4:
 			return "MISKATONIC UNIVERSITY · OCTOBER 1931"
+		5:
+			return "INNSMOUTH · OCTOBER 1931"
+		6:
+			return "DUNWICH VALLEY · OCTOBER 1931"
+		7:
+			return "COMMORIOM · HYPERBOREA"
+		8:
+			return "STREGOICAVAR · MIDSUMMER EVE"
 		_:
 			return "ARKHAM · 1931"
 
@@ -1774,6 +1782,14 @@ func get_chapter_location_label(ch: int = -1) -> String:
 			return "The Violet Rim"
 		4:
 			return "Miskatonic Blackout"
+		5:
+			return "Innsmouth"
+		6:
+			return "Dunwich Valley"
+		7:
+			return "Commoriom"
+		8:
+			return "Stregoicavar"
 		_:
 			return "Miskatonic"
 

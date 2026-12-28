@@ -143,13 +143,18 @@ func _build_ending() -> void:
 	ledger_head.text = "RUN LEDGER"
 	EditorialType.small_caps(ledger_head, "micro", MenuStyle.COL_BRASS, 4)
 	side.add_child(ledger_head)
+	var ledger_scroll := ScrollContainer.new()
+	ledger_scroll.custom_minimum_size = Vector2(0, 172)
+	ledger_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ledger_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side.add_child(ledger_scroll)
 	_end_ledger = VBoxContainer.new()
+	_end_ledger.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_end_ledger.add_theme_constant_override("separation", 3)
-	side.add_child(_end_ledger)
+	ledger_scroll.add_child(_end_ledger)
 
 	var push := Control.new()
-	push.custom_minimum_size = Vector2(0, MenuStyle.GAP)
-	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	push.custom_minimum_size = Vector2(0, MenuStyle.GAP_SM)
 	side.add_child(push)
 
 	_miskatonic_btn = Button.new()
@@ -187,6 +192,18 @@ func _build_ending() -> void:
 			ui._main_game().restart_expedition(true)
 	)
 	side.add_child(_new_btn)
+
+	var title_btn := Button.new()
+	title_btn.name = "ReturnTitleBtn"
+	title_btn.text = "RETURN TO TITLE"
+	title_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_subtle(title_btn)
+	title_btn.pressed.connect(func():
+		hide_ending()
+		if ui._main_game():
+			ui._main_game().return_to_title_screen()
+	)
+	side.add_child(title_btn)
 	_style_actions(false)
 
 
@@ -301,6 +318,9 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	var can_continue: bool = kind in ["escape", "sea_true", "insight"]
 	if _miskatonic_btn:
 		_miskatonic_btn.visible = can_continue
+	if _ngplus_btn:
+		var is_failure := kind in ["cold", "madness"]
+		_ngplus_btn.visible = not is_failure
 	_style_actions(can_continue)
 	var was_hidden := not _ending_overlay.visible
 	_ending_overlay.visible = true
@@ -322,7 +342,7 @@ func focus_root() -> Control:
 
 
 func default_focus() -> Control:
-	return _replay_btn
+	return _miskatonic_btn if (_miskatonic_btn != null and _miskatonic_btn.visible) else _replay_btn
 
 
 func hide_ending() -> void:
