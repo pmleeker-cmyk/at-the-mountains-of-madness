@@ -201,6 +201,26 @@ func _apply_dyer_clean_finish(node: Node) -> void:
 		_apply_dyer_clean_finish(child)
 
 
+## Marks a companion or NPC rig in the no-ink stencil buffer (so Forward+ depth ink goes AROUND
+## their silhouette instead of across their face and clothing), while leaving them on default
+## world lighting layers (without Dyer's portrait key or pale rim) so Dyer stays the clearest figure.
+static func apply_companion_clean_ink(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+				if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				mat.stencil_reference = DYER_STENCIL_REF
+	for child in node.get_children():
+		apply_companion_clean_ink(child)
+
+
 func _build_dyer_rim_material() -> ShaderMaterial:
 	var smat := ShaderMaterial.new()
 	var sh: Shader = load("res://assets/shaders/dyer_rim_silhouette.gdshader")
@@ -419,6 +439,7 @@ func build_field_companion_rig(companion_id: String) -> Node3D:
 	var rig := _load_glb(path)
 	rig.name = "FieldCompanion_%s" % companion_id
 	rig.set_meta("field_companion", companion_id)
+	apply_companion_clean_ink(rig)
 	return rig
 
 

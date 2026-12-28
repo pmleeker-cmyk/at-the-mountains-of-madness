@@ -158,3 +158,53 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	GameState.shoggoth_stun = 99.0
 	runner._assert(dyer_rect.size.x > 30.0 and prompt_ok and danger_ok and float_ok,
 		"Stage 1 HUD Clearance: Prompt, danger tag, and floating labels stay completely clear of Dyer's head/body rect (%s)" % str(dyer_rect))
+
+	# 7. Part 3 Polish: 512px parka & tweed textures, smooth 0.15s uniform light-tint cover fade, and ink-free companions
+	var parka_tex_w := 0
+	for mi_n in main.actors.dyer_parka_rig.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_n as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+				if mat != null and mat.resource_name == "DyerParka" and mat.albedo_texture != null:
+					parka_tex_w = maxi(parka_tex_w, mat.albedo_texture.get_width())
+	var tweed_tex_w := 0
+	for mi_n in main.actors.dyer_professor_rig.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_n as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+				if mat != null and mat.resource_name == "ProfTweed" and mat.albedo_texture != null:
+					tweed_tex_w = maxi(tweed_tex_w, mat.albedo_texture.get_width())
+
+	# Smooth 0.15s cover fade & uniform light tint behind Lake's Camp crate (x = 10.5)
+	main.world_builder.update_occluder_fades(Vector3(3.5, 0.0, 0.0), -1.0)
+	main.world_builder.update_occluder_fades(Vector3(10.5, 0.0, 0.0), 0.075)
+	var mid_fade_ok := false
+	var uniform_mat_ok := false
+	for e in main.world_builder._occluder_entries:
+		if float(e.get("fade_t", 0.0)) > 0.25 and float(e.get("fade_t", 0.0)) < 0.75:
+			mid_fade_ok = true
+			var fm := e.get("fade_mat") as StandardMaterial3D
+			if fm != null and fm.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_ALWAYS and fm.albedo_texture == null and fm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				uniform_mat_ok = true
+	main.world_builder.update_occluder_fades(Vector3(10.5, 0.0, 0.0), 0.20)
+	main.world_builder.update_occluder_fades(Vector3(3.5, 0.0, 0.0), 0.20)
+	var restored_ok := main.world_builder.faded_occluder_count == 0
+
+	# Companion clean ink: field companion carries stencil mark (no ink over face/clothes) while staying off Dyer's portrait light layer
+	var comp_rig := main.actors.build_field_companion_rig("armitage")
+	var comp_stencil_ok := comp_rig != null
+	var comp_surfaces := 0
+	if comp_rig != null:
+		for mi_n in comp_rig.find_children("*", "MeshInstance3D", true, false):
+			var cmi := mi_n as MeshInstance3D
+			comp_stencil_ok = comp_stencil_ok and cmi.layers != Actors3D.DYER_LIGHT_LAYER
+			for s in range(cmi.mesh.get_surface_count() if cmi.mesh else 0):
+				var cmat := cmi.mesh.surface_get_material(s) as BaseMaterial3D
+				if cmat != null and cmat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					comp_surfaces += 1
+					comp_stencil_ok = comp_stencil_ok and cmat.stencil_reference == Actors3D.DYER_STENCIL_REF and cmat.stencil_flags == BaseMaterial3D.STENCIL_FLAG_WRITE
+		comp_rig.queue_free()
+	runner._assert(parka_tex_w >= 512 and tweed_tex_w >= 512 and mid_fade_ok and uniform_mat_ok and restored_ok and comp_stencil_ok and comp_surfaces >= 5,
+		"Part 3 Dyer Polish: Parka(%dpx) & Tweed(%dpx) >=512px, smooth 0.15s uniform cover fade (mid=%s, mat=%s), and companion clean ink (%d surfaces off Dyer light layer)" % [parka_tex_w, tweed_tex_w, str(mid_fade_ok), str(uniform_mat_ok), comp_surfaces])

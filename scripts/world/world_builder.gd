@@ -568,7 +568,8 @@ func _register_occluder_subtree(node: Node3D, parent_xf: Transform3D, kind: Stri
 		"aabb": wb,
 		"meshes": meshes,
 		"orig_overrides": orig_overrides,
-		"faded_mats": [],
+		"fade_mat": null,
+		"fade_t": 0.0,
 		"faded": false,
 	})
 
@@ -626,7 +627,8 @@ func _scan_foreground_occluders(node: Node, parent_xf: Transform3D, seen_nodes: 
 						"aabb": wb,
 						"meshes": [mi],
 						"orig_overrides": [surf_orig],
-						"faded_mats": [],
+						"fade_mat": null,
+						"fade_t": 0.0,
 						"faded": false,
 					})
 					seen_nodes[mi.get_instance_id()] = true
@@ -634,40 +636,39 @@ func _scan_foreground_occluders(node: Node, parent_xf: Transform3D, seen_nodes: 
 		_scan_foreground_occluders(child, xf, seen_nodes)
 
 
-func _ensure_faded_mats(entry: Dictionary) -> void:
-	var faded_mats: Array = entry["faded_mats"]
-	if not faded_mats.is_empty():
-		return
-	var meshes: Array = entry["meshes"]
-	for i in range(meshes.size()):
-		var mi_v = meshes[i]
-		var surf_faded: Array = []
-		if is_instance_valid(mi_v) and mi_v is MeshInstance3D:
-			var mi := mi_v as MeshInstance3D
-			if mi.mesh != null:
-				for s in range(mi.mesh.get_surface_count()):
-					var active := mi.get_active_material(s)
-					var fm: StandardMaterial3D
-					if active is StandardMaterial3D:
-						fm = (active as StandardMaterial3D).duplicate() as StandardMaterial3D
-					else:
-						fm = StandardMaterial3D.new()
-						fm.albedo_color = Color(0.16, 0.19, 0.24)
-					fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					fm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-					fm.albedo_color = Color(fm.albedo_color.r, fm.albedo_color.g, fm.albedo_color.b, 0.24)
-					surf_faded.append(fm)
-		faded_mats.append(surf_faded)
+const OCCLUDER_FADE_SEC := 0.15
+const OCCLUDER_FADE_MIN_ALPHA := 0.20
+const OCCLUDER_FADE_TINT := Color(0.76, 0.80, 0.86, 1.0)
 
 
-## Fades any foreground pillar, cover prop, or blocking deck positioned between the camera and Dyer.
-## Works identically in Forward+ and gl_compatibility. Returns true if Dyer is currently occluded.
-func update_occluder_fades(player_pos: Vector3) -> bool:
+func _ensure_fade_mat(entry: Dictionary) -> StandardMaterial3D:
+	var fm: StandardMaterial3D = entry["fade_mat"] as StandardMaterial3D
+	if fm != null:
+		return fm
+	# One uniform, light-tinted material with DEPTH_DRAW_ALWAYS so overlapping internal crate boards
+	# or beams never double-blend into patchy see-through blotches across Dyer's legs.
+	fm = StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	fm.cull_mode = BaseMaterial3D.CULL_BACK
+	fm.metallic = 0.0
+	fm.roughness = 1.0
+	fm.albedo_color = Color(OCCLUDER_FADE_TINT.r, OCCLUDER_FADE_TINT.g, OCCLUDER_FADE_TINT.b, OCCLUDER_FADE_MIN_ALPHA)
+	entry["fade_mat"] = fm
+	return fm
+
+
+## Fades any foreground pillar, cover prop, or blocking deck positioned between the camera and Dyer
+## smoothly over OCCLUDER_FADE_SEC (0.15s) to one even, light tint. Works identically in Forward+
+## and gl_compatibility. Pass dt < 0 for an immediate snap (used by deterministic single-step checks).
+func update_occluder_fades(player_pos: Vector3, dt: float = -1.0) -> bool:
 	var count := 0
 	var d_min_x := player_pos.x - 0.58
 	var d_max_x := player_pos.x + 0.58
 	var d_min_y := player_pos.y + 0.08
 	var d_max_y := player_pos.y + 1.88
+	var fade_step := 1.0 if dt < 0.0 else clampf(dt / OCCLUDER_FADE_SEC, 0.0, 1.0)
 
 	for entry in _occluder_entries:
 		var root_v = entry["node"]
@@ -693,34 +694,43 @@ func update_occluder_fades(player_pos: Vector3) -> bool:
 
 		if should_fade:
 			count += 1
-		if should_fade != bool(entry["faded"]):
-			entry["faded"] = should_fade
+		var prev_t := float(entry["fade_t"])
+		var target_t := 1.0 if should_fade else 0.0
+		var next_t := move_toward(prev_t, target_t, fade_step)
+		entry["fade_t"] = next_t
+
+		var want_override := next_t > 0.001
+		var was_override := bool(entry["faded"])
+		if want_override:
+			var fm := _ensure_fade_mat(entry)
+			var smooth_t := next_t * next_t * (3.0 - 2.0 * next_t)
+			fm.albedo_color.a = lerpf(0.96, OCCLUDER_FADE_MIN_ALPHA, smooth_t)
+			if not was_override:
+				entry["faded"] = true
+				var meshes: Array = entry["meshes"]
+				for i in range(meshes.size()):
+					var mi_v = meshes[i]
+					if not is_instance_valid(mi_v) or not (mi_v is MeshInstance3D):
+						continue
+					var mi := mi_v as MeshInstance3D
+					if mi.mesh == null:
+						continue
+					for s in range(mi.mesh.get_surface_count()):
+						mi.set_surface_override_material(s, fm)
+		elif was_override:
+			entry["faded"] = false
 			var meshes: Array = entry["meshes"]
-			if should_fade:
-				_ensure_faded_mats(entry)
-				var faded_mats: Array = entry["faded_mats"]
-				for i in range(meshes.size()):
-					var mi_v = meshes[i]
-					if not is_instance_valid(mi_v) or not (mi_v is MeshInstance3D):
-						continue
-					var mi := mi_v as MeshInstance3D
-					if mi.mesh == null:
-						continue
-					var sf: Array = faded_mats[i]
-					for s in range(mini(mi.mesh.get_surface_count(), sf.size())):
-						mi.set_surface_override_material(s, sf[s])
-			else:
-				var orig_ov: Array = entry["orig_overrides"]
-				for i in range(meshes.size()):
-					var mi_v = meshes[i]
-					if not is_instance_valid(mi_v) or not (mi_v is MeshInstance3D):
-						continue
-					var mi := mi_v as MeshInstance3D
-					if mi.mesh == null:
-						continue
-					var so: Array = orig_ov[i]
-					for s in range(mini(mi.mesh.get_surface_count(), so.size())):
-						mi.set_surface_override_material(s, so[s])
+			var orig_ov: Array = entry["orig_overrides"]
+			for i in range(meshes.size()):
+				var mi_v = meshes[i]
+				if not is_instance_valid(mi_v) or not (mi_v is MeshInstance3D):
+					continue
+				var mi := mi_v as MeshInstance3D
+				if mi.mesh == null:
+					continue
+				var so: Array = orig_ov[i]
+				for s in range(mini(mi.mesh.get_surface_count(), so.size())):
+					mi.set_surface_override_material(s, so[s])
 	faded_occluder_count = count
 	return count > 0
 
@@ -1179,6 +1189,7 @@ func _build_zadok() -> Node3D:
 		return npc
 	var rig := scene.instantiate() as Node3D
 	rig.name = "Rig"
+	Actors3D.apply_companion_clean_ink(rig)
 	npc.add_child(rig)
 	npc.bind(rig, 2.3)
 	# soft contact shadow under his boots, like the Professor's

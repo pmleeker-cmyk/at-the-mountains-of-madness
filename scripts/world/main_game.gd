@@ -782,7 +782,7 @@ func step_simulation(delta: float) -> void:
 			actors.update_depth_outline_focus(dyer_uv, dyer_depth, dyer_focus)
 
 	if world_builder != null and actors != null:
-		var occ := world_builder.update_occluder_fades(Vector3(GameState.player_x, GameState.player_y, GameState.player_z)) if GameState.started else false
+		var occ := world_builder.update_occluder_fades(Vector3(GameState.player_x, GameState.player_y, GameState.player_z), dt) if GameState.started else false
 		actors.set_dyer_occluded(occ)
 
 	if not GameState.started or GameState.ended:
