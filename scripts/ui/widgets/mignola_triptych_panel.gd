@@ -12,8 +12,16 @@ func set_story(key: String) -> void:
 
 func _spot_color() -> Color:
 	match story_key:
-		"chapter_4", "miskatonic_guardian":
+		"chapter_4", "miskatonic_guardian", "dean_of_northwing":
 			return Color(0.92, 0.76, 0.42, 0.96)
+		"chapter_5", "innsmouth_escape", "innsmouth_bargain":
+			return Color(0.42, 0.88, 0.78, 0.96)
+		"chapter_6", "dunwich_banished", "dunwich_legacy":
+			return Color(0.92, 0.56, 0.34, 0.96)
+		"chapter_7", "hyperborea_threshold", "hyperborea_sleeper":
+			return Color(0.56, 0.86, 1.0, 0.96)
+		"chapter_8", "black_stone_shattered", "black_stone_vision":
+			return Color(0.96, 0.44, 0.28, 0.96)
 		"chapter_3", "insight":
 			return Color(0.78, 0.50, 1.0, 0.96)
 		"chapter_2", "sea_true":
@@ -29,8 +37,16 @@ func _spot_color() -> Color:
 
 func _sky_color() -> Color:
 	match story_key:
-		"chapter_4", "miskatonic_guardian":
+		"chapter_4", "miskatonic_guardian", "dean_of_northwing":
 			return Color(0.11, 0.08, 0.07, 1.0)
+		"chapter_5", "innsmouth_escape", "innsmouth_bargain":
+			return Color(0.04, 0.13, 0.13, 1.0)
+		"chapter_6", "dunwich_banished", "dunwich_legacy":
+			return Color(0.14, 0.07, 0.05, 1.0)
+		"chapter_7", "hyperborea_threshold", "hyperborea_sleeper":
+			return Color(0.06, 0.10, 0.17, 1.0)
+		"chapter_8", "black_stone_shattered", "black_stone_vision":
+			return Color(0.15, 0.05, 0.09, 1.0)
 		"chapter_3", "insight":
 			return Color(0.11, 0.06, 0.18, 1.0)
 		"chapter_2", "sea_true":

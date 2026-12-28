@@ -122,8 +122,8 @@ func update(delta: float) -> void:
 			ui.radio._radio_head.text = RADIO_SLIPS[_slip_variant % RADIO_SLIPS.size()]
 		else:
 			ui.radio._radio_head.text = "REC-4 · SHORTWAVE TRANSCEIVER"
-		# Phantom carrier twitch on the signal meter at low sanity
-		if tier >= 1 and ui.radio._radio_meter:
+		# Phantom carrier twitch on the signal meter at low sanity (disabled under Steady Instruments)
+		if tier >= 1 and ui.radio._radio_meter and not GameState.fx_steady_instruments:
 			var jitter := sin(_psy_time * 13.0) * sin(_psy_time * 5.7) * (3.5 * strain)
 			ui.radio._radio_meter.value = clampf(ui.radio._radio_base_strength + jitter, 4.0, 100.0)
 	elif ui.radio._radio_card:

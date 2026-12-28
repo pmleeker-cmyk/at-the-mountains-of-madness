@@ -64,6 +64,12 @@ var _san_label: Label
 var _san_delta_label: Label
 var _echo_row: HBoxContainer
 var _echo_bar: ProgressBar
+var _insight_row: HBoxContainer
+var _insight_label: Label
+var _insight_bar: ProgressBar
+var _insight_tier_label: Label
+var _chapter_status_pill: PanelContainer # Ch. V-VIII live mechanics readout under vitals (keeps pocket strip narrow)
+var _chapter_status_label: Label
 var _status_pill: PanelContainer # quiet state tag under the vitals
 var _status_pill_label: Label
 
@@ -110,6 +116,7 @@ var _directive_ready_t: float = 0.0 # seconds the directive has been ready this 
 const GATE_HOLDOUT_SEC := 11.0 # length of the gate-unsealing holdout (GameState.gate_open_timer starts here)
 const DIRECTIVE_FULL_SEC := 7.0 # how long the cue spells out the directive's name before shrinking
 var actors: Actors3D # set by MainGame; the HUD reads rising tendrils and falling ice from it
+var game = null # set by MainGame; the HUD reads Ch. V-VIII live mechanics state from it
 var _float_root: Control
 var _aim_overlay: _AimTrajectoryOverlay
 
@@ -123,6 +130,7 @@ var _hit_right_alpha: float = 0.0
 var _prev_heat_sample: float = 100.0
 var _heat_rate_smooth: float = 0.0
 var _hud_time: float = 0.0
+var _live_refresh_accum: float = 0.0
 var _float_items: Array[Dictionary] = []
 
 
@@ -137,6 +145,7 @@ func _ready() -> void:
 	GameState.float_text_requested.connect(_on_float_text)
 	GameState.damage_taken.connect(_on_damage_taken)
 	GameState.input_device_changed.connect(refresh)
+	GameState.insight_tier_changed.connect(_on_insight_tier_changed)
 
 
 ## Runs every frame, even while a menu has the game paused, so the HUD can step
@@ -350,6 +359,31 @@ func _build_top_left() -> void:
 			_echo_row = row
 			_echo_bar = bar
 			_echo_row.visible = false
+
+	_insight_row = HBoxContainer.new()
+	_insight_row.add_theme_constant_override("separation", 10)
+	_insight_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_insight_label = Label.new()
+	_insight_label.text = "INS"
+	_insight_label.custom_minimum_size = Vector2(50, 0)
+	_hud_label(_insight_label, "micro", COL_VIOLET)
+	_insight_bar = _make_bar(COL_VIOLET)
+	_insight_tier_label = Label.new()
+	_insight_tier_label.text = ""
+	_hud_label(_insight_tier_label, "micro", COL_VIOLET)
+	_insight_row.add_child(_insight_label)
+	_insight_row.add_child(_insight_bar)
+	_insight_row.add_child(_insight_tier_label)
+	_insight_row.visible = false
+	_vitals_box.add_child(_insight_row)
+
+	_chapter_status_pill = _panel(_plate(0.56, Color(MenuStyle.COL_BRASS, 0.42), 10, 3))
+	_chapter_status_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_chapter_status_pill.visible = false
+	left_col.add_child(_chapter_status_pill)
+	_chapter_status_label = Label.new()
+	_hud_label(_chapter_status_label, "micro", COL_SNOW)
+	_chapter_status_pill.add_child(_chapter_status_label)
 
 	_status_pill = _panel(_plate(0.62, Color(COL_STEALTH, 0.55), 10, 3))
 	_status_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -682,6 +716,8 @@ func _sync_layers() -> void:
 	_toast_panel.visible = toast_live and not alert_on and not covered
 	if _dmg_panel:
 		_dmg_panel.visible = (not covered) and (not on_campus) and _dmg_timer > 0.0 and _dmg_label.text != ""
+	if _chapter_status_pill:
+		_chapter_status_pill.visible = (not covered) and (not on_campus) and _chapter_status_label.text != ""
 	_status_pill.visible = (not covered) and (not on_campus) and _banner_kind == "status" and _banner_label.text != ""
 	_thought_panel.visible = _thought_timer > 0.0 and not covered
 	if _holdout_bar:
@@ -765,7 +801,8 @@ func _pack_group(parts: Array) -> HBoxContainer:
 
 
 ## Rebuilds the expedition pocket strip as pips and gauges. status_count < 0
-## means the chapter status is free text rather than a "n of 3" counter.
+## means the chapter status is free text shown in _chapter_status_pill under vitals
+## rather than widening the bottom strip.
 func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color) -> void:
 	_pack_camera_group = null
 	_pack_dash_group = null
@@ -782,20 +819,34 @@ func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color
 	var lamp_col := COL_FLARE_HI if GameState.battery < 20.0 else (COL_BRASS_HI if lamp_lit else Color(MenuStyle.COL_VELLUM, 0.45))
 	_pack_group([_pack_caption("LAMP"), _Gauge.new(GameState.battery / 100.0, lamp_col)])
 
-	_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]")), _pack_caption("CAMERA"), _pack_value(str(GameState.flashbulbs))])
+	_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]")), _pack_caption("CAM"), _pack_value(str(GameState.flashbulbs))])
 	_pack_dash_group = _pack_group([MenuStyle.keycap(_key_name("[SPACE]")), _pack_caption("DASH")])
 
 	if status_count >= 0:
 		_pack_group([_pack_caption(status_name), _Pips.new(status_count, 3, status_col, true)])
-	elif status_name != "":
-		_pack_group([_pack_caption(status_name, MenuStyle.COL_VELLUM)])
 
 	if GameState.has_pickaxe:
-		_pack_group([MenuStyle.keycap(_key_name("[X]")), _pack_caption("TEMPERED PICK" if GameState.pick_tempered else "ICE PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
+		_pack_group([MenuStyle.keycap(_key_name("[X]")), _pack_caption("TEMP. PICK" if GameState.pick_tempered else "PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
 	if GameState.flasks > 0:
 		_pack_group([MenuStyle.keycap(_key_name("[Q]")), _pack_caption("FLASK"), _pack_value(str(GameState.flasks))])
 	if GameState.charges > 0:
 		_pack_group([MenuStyle.keycap(_key_name("[C]")), _pack_caption("CHARGE"), _pack_value(str(GameState.charges))])
+
+
+func _sync_vitals_bars() -> void:
+	if not _heat_bar:
+		return
+	var in_study := GameState.chapter == 0
+	_heat_bar.value = GameState.heat
+	_san_bar.value = GameState.sanity
+	_echo_bar.value = GameState.echo
+	_echo_row.visible = (not in_study) and GameState.echo >= 5.0
+	if _insight_row and _insight_bar:
+		_insight_row.visible = (not in_study) and GameState.insight >= 1.0
+		_insight_bar.value = GameState.insight
+		if _insight_tier_label:
+			var tier := GameState.get_insight_tier()
+			_insight_tier_label.text = "AWAKENED" if tier >= 3 else ("FRACTURED" if tier == 2 else ("LIMINAL" if tier == 1 else "%d" % roundi(GameState.insight)))
 
 
 func refresh() -> void:
@@ -805,10 +856,7 @@ func refresh() -> void:
 	if _vitals_box:
 		_vitals_box.visible = not in_study
 		_vitals_panel.visible = not in_study
-	_heat_bar.value = GameState.heat
-	_san_bar.value = GameState.sanity
-	_echo_bar.value = GameState.echo
-	_echo_row.visible = (not in_study) and GameState.echo >= 5.0
+	_sync_vitals_bars()
 
 	var z := GameState.get_current_zone()
 	_zone_label.text = String(z.get("label", "LAKE'S CAMP"))
@@ -866,6 +914,9 @@ func refresh() -> void:
 	if status_count < 0:
 		status_name = obj
 
+	if _chapter_status_label:
+		_chapter_status_label.text = status_name if (not in_study and status_count < 0 and status_name != "") else ""
+
 	if in_study:
 		_pack_label.text = obj
 	else:
@@ -886,7 +937,10 @@ func refresh() -> void:
 	# are drawn as pips and gauges, rebuilt only when something changed.
 	_pack_label.visible = in_study
 	_pack_row.visible = not in_study
-	var signature := "%s|%s|%s|%s" % [_pack_label.text, GameState.lamp_on, GameState.lamp_hooded, in_study]
+	var signature := "%s|%s|%s|%s|%d|%d|%s" % [
+		_pack_label.text, GameState.lamp_on, GameState.lamp_hooded, in_study,
+		GameState.custom_keybinds.hash(), GameState.custom_joybinds.hash(), GameState.using_controller,
+	]
 	if signature != _pack_signature:
 		_pack_signature = signature
 		if not in_study:
@@ -899,6 +953,12 @@ func refresh() -> void:
 		var tool_lbl := "THERMITE FLARE [F]" if is_therm_aim else ("CRIMSON FLARE [F]" if GameState.aim_kind == "flare" else "BLASTING CHARGE [C]")
 		_banner_label.text = "AIMING %s · STEER [MOUSE / W·A·S·D / R-STICK] · RELEASE TO THROW" % tool_lbl
 		banner_col = COL_THERMITE if is_therm_aim else (COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI)
+	elif GameState.chapter == 5 and GameState.shoggoth_windup > 0.0:
+		_banner_label.text = "DEEP ONE LUNGING · DASH [SPACE], PARRY [X], FLASH [V], OR FLARE [F]!"
+		banner_col = COL_FLARE_HI
+	elif GameState.chapter == 7 and GameState.shoggoth_windup > 0.0:
+		_banner_label.text = "VOORMIS POUNCING · DASH [SPACE], PARRY [X], FLASH [V], OR FLARE [F]!"
+		banner_col = COL_FLARE_HI
 	elif GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0:
 		_banner_label.text = "SHOGGOTH LASHING CATWALK · DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!"
 		banner_col = COL_FLARE_HI
@@ -908,6 +968,19 @@ func refresh() -> void:
 	elif actors != null and not actors.elder_node.is_empty() and float(actors.elder_node.get("drone_windup", 0.0)) > 0.0:
 		_banner_label.text = "ELDER THING PIPING · DOUSE LAMP [L], FLASH [V], OR PICK [X]!"
 		banner_col = COL_CYAN
+	elif GameState.chapter == 6 and game != null and game.dunwich.shock_telegraph > 0.0 and not game.dunwich.banished:
+		_banner_label.text = "UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]!"
+		banner_col = COL_VIOLET
+	elif GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and GameState.player_x < GameState.ruins_start_x:
+		_banner_label.text = "SPRING TIDE SURGE · CLIMB TO HIGHER LEDGE!"
+		banner_col = COL_CYAN
+	elif GameState.chapter == 8 and GameState.stregoicavar_eclipse_timer > 0.0:
+		_banner_label.text = "MIDSUMMER ECLIPSE · ALL SPANS SOLID (%.1fS) — SHATTER THE BLACK STONE!" % GameState.stregoicavar_eclipse_timer
+		banner_col = COL_CYAN
+		_banner_kind = "notice"
+	elif GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0 and absf(GameState.player_x - GameState.stregoicavar_shadow_x) < 3.4:
+		_banner_label.text = "MONOLITH SHADOW · STEP CLEAR OR SEEK WATCH-FIRE!"
+		banner_col = COL_VIOLET
 	elif GameState.escape_active and GameState.escape_mode == "seal":
 		var dist := maxi(0, roundi(GameState.player_x - GameState.stove_x))
 		_banner_label.text = "COLLAPSE IN PROGRESS · FLEE TO LAKE'S CAMP (%dM)" % dist
@@ -921,7 +994,7 @@ func refresh() -> void:
 		else:
 			_banner_label.text = "THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
 			banner_col = COL_CYAN
-	elif GameState.gust_state == "active":
+	elif GameState.gust_state in ["active", "blowing"]:
 		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · SLIDE/CROUCH [S/SHIFT] OR SEEK CAIRN!"
 		banner_col = COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI
 		if GameState.sheltered_wind:
@@ -930,6 +1003,10 @@ func refresh() -> void:
 		_banner_label.text = "KATABATIC GALE RISING · TAKE COVER"
 		banner_col = COL_OCHRE
 		_banner_kind = "notice"
+	elif GameState.is_lamp_sputtering():
+		_banner_label.text = "LAMP SPUTTERING · STAND STILL + [X] TO KNOCK"
+		banner_col = COL_BRASS_HI
+		_banner_kind = "status"
 	elif GameState.in_low_tunnel:
 		_banner_label.text = "CONCEALED IN LOW ARCH CULVERT"
 		_banner_kind = "status"
@@ -976,7 +1053,7 @@ func refresh() -> void:
 		_surveyor_strip.queue_redraw()
 
 
-static func simulate_ballistic_arc(kind: String, vx: float, vy: float, steps: int = 26, step_dt: float = 0.05) -> Dictionary:
+static func simulate_ballistic_arc(kind: String, vx: float, vy: float, steps: int = 26, step_dt: float = 0.05, flares: Array = []) -> Dictionary:
 	var dir_sign := 1.0 if vx >= 0.0 else -1.0
 	if absf(vx) < 0.01:
 		dir_sign = float(GameState.player_dir)
@@ -995,6 +1072,8 @@ static func simulate_ballistic_arc(kind: String, vx: float, vy: float, steps: in
 		cur_vy -= 16.0 * step_dt
 		if cur_vy <= 0.0:
 			for plat in GameState.platforms:
+				if not GameState.is_platform_solid_at(plat, flares):
+					continue
 				var py: float = float(plat["y"])
 				var surf_y := py + 0.14
 				if x >= float(plat["x0"]) - 0.12 and x <= float(plat["x1"]) + 0.12 and prev_y >= py - 0.04 and y <= surf_y:
@@ -1021,6 +1100,12 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	_hud_time += dt
 	_advice_clock += dt
 	_advice_full_t = maxf(0.0, _advice_full_t - dt)
+	if GameState.started and not GameState.ended and not GameState.is_menu_paused():
+		_sync_vitals_bars()
+		_live_refresh_accum += dt
+		if _live_refresh_accum >= 0.12:
+			_live_refresh_accum = 0.0
+			refresh()
 	# A toast's clock only runs while it is actually on screen, so one that had
 	# to wait behind a critical alert still gets its full reading time.
 	if _toast_timer > 0.0 and not _alert_panel.visible:
@@ -1097,11 +1182,11 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		else:
 			_sanity_rect.color.a = 0.0
 	if _san_label:
-		var slip := GameState.sanity < 35.0 and fmod(_hud_time, 6.4) > 6.18
+		var slip := (not GameState.fx_steady_instruments) and GameState.sanity < 35.0 and fmod(_hud_time, 6.4) > 6.18
 		_san_label.text = ("CRACK" if GameState.sanity < 20.0 else "MIND") if slip else "SAN"
 		_san_label.add_theme_color_override("font_color", COL_FLARE_HI if (slip or GameState.sanity < 25.0) else Color(0.84, 0.79, 0.68, 0.85))
 	if _journal_btn:
-		if GameState.sanity < 20.0:
+		if (not GameState.fx_steady_instruments) and GameState.sanity < 20.0:
 			_journal_btn.text = GameState.key_text("[TAB] JOURNAL · IT KNOWS")
 			_journal_btn.add_theme_color_override("font_color", COL_FLARE_HI)
 		else:
@@ -1112,6 +1197,7 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_surveyor_strip.queue_redraw()
 	if _aim_overlay:
 		_aim_overlay.cam = cam
+		_aim_overlay.actors = actors
 		_aim_overlay.pulse_time = _hud_time
 		_aim_overlay.queue_redraw()
 
@@ -1142,7 +1228,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	var p_wy := GameState.player_y + 2.35
 	var h := GameState.get_nearest_hotspot(2.9)
 	if not h.is_empty() and not (h["id"] == "gate" and GameState.escape_active):
-		p_text = "[E] %s" % h["label"]
+		var h_lbl := String(h["label"])
+		if String(h.get("kind", "")) == "mural" and String(h["id"]) == GameState.shifted_mural_id and not GameState.shifted_mural_redecoded:
+			h_lbl += " (ALTERED RELIEF)"
+		p_text = "[E] %s" % h_lbl
 		p_wx = float(h["x"])
 		p_wy = float(h.get("y", 0.0)) + 1.85
 	else:
@@ -1238,7 +1327,7 @@ func _update_objective() -> void:
 			text += "  ·  HERE"
 		else:
 			text += "  ·  %d M %s" % [roundi(absf(gap)), "▶" if gap > 0.0 else "◀"]
-	_objective_label.text = text
+	_set_fitted_text(_objective_label, text, 500.0)
 
 
 ## The nearest thing about to hurt the player: {"text", "x", "y"}, or empty.
@@ -1312,6 +1401,39 @@ func nearest_danger() -> Dictionary:
 		elif sd < 5.5 and GameState.player_y < 1.85 and sd < best_d:
 			best_d = sd
 			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "! SHOGGOTH · PICK [X] / FLASH [V] / FLARE [F]"}
+	elif GameState.chapter in [5, 7]:
+		var cname := "DEEP ONE" if GameState.chapter == 5 else "VOORMIS"
+		var sx := GameState.shoggoth_x
+		if game != null and game.mythos != null:
+			var st: Dictionary = game.mythos.stalker
+			if not st.is_empty():
+				sx = float(st.get("x", sx))
+		var sd := absf(sx - px)
+		if GameState.shoggoth_windup > 0.0 and sd < 10.0 and sd < best_d:
+			best_d = sd
+			best = {"x": sx, "y": 2.45, "text": "! %s LUNGING · DASH [SPACE] OR PARRY [X]" % cname}
+		elif GameState.shoggoth_stun > 0.0 and sd < 6.0 and sd < best_d:
+			best_d = sd
+			best = {"x": sx, "y": 2.45, "text": "%s STUNNED · MOVE PAST" % cname, "calm": true}
+		elif sd < 5.5 and GameState.player_y < 1.85 and sd < best_d:
+			best_d = sd
+			best = {"x": sx, "y": 2.45, "text": "! %s · PICK [X] / FLASH [V] / FLARE [F]" % cname}
+		if GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and px < GameState.ruins_start_x and 2.0 < best_d:
+			best_d = 2.0
+			best = {"x": px, "y": GameState.player_y + 2.35, "text": "! SPRING TIDE SURGE · CLIMB TO LEDGE"}
+	elif GameState.chapter == 6 and game != null and not game.dunwich.banished:
+		var dd := absf(game.dunwich.entity_x - px)
+		if game.dunwich.shock_telegraph > 0.0 and dd < 10.0 and dd < best_d:
+			best_d = dd
+			best = {"x": game.dunwich.entity_x, "y": 2.6, "text": "! UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]"}
+		elif game.dunwich.is_entity_visible() and dd < 7.5 and dd < best_d:
+			best_d = dd
+			best = {"x": game.dunwich.entity_x, "y": 2.6, "text": "! DUNWICH HORROR · REACH ALTAR OR FLASH [V]"}
+	elif GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0:
+		var md := absf(GameState.stregoicavar_shadow_x - px)
+		if md < 5.0 and md < best_d:
+			best_d = md
+			best = {"x": GameState.stregoicavar_shadow_x, "y": 2.6, "text": "! MONOLITH SHADOW · STEP CLEAR OR SEEK FIRE"}
 	return best
 
 
@@ -1341,14 +1463,31 @@ func _update_danger_tag(cam: Camera3D) -> void:
 		clampf(sp.y - 30.0, TAG_TOP, view.y - TAG_BOTTOM - 30.0))
 
 
-## Keeps the danger tag clear of the interaction prompt when both are showing.
+## Keeps the danger tag clear of the interaction prompt when both are showing,
+## without ever pushing the danger tag above TAG_TOP into the top HUD.
 func _keep_tags_apart() -> void:
 	if not (_danger_panel.visible and _prompt_panel.visible):
 		return
 	var a := Rect2(_danger_panel.position, _danger_panel.size).grow(12.0)
 	var b := Rect2(_prompt_panel.position, _prompt_panel.size)
 	if a.intersects(b):
-		_danger_panel.position.y = _prompt_panel.position.y - _danger_panel.size.y - 12.0
+		var above_y := _prompt_panel.position.y - _danger_panel.size.y - 12.0
+		if above_y >= TAG_TOP:
+			_danger_panel.position.y = above_y
+		else:
+			var view_h := get_viewport_rect().size.y
+			_danger_panel.position.y = clampf(_prompt_panel.position.y + _prompt_panel.size.y + 12.0, TAG_TOP, maxf(TAG_TOP, view_h - TAG_BOTTOM - _danger_panel.size.y))
+
+
+func _on_insight_tier_changed(new_tier: int, old_tier: int) -> void:
+	if GameState.chapter == 0 or new_tier <= old_tier:
+		return
+	if new_tier == 1:
+		_on_toast("INSIGHT LIMINAL (30+) · GIFT: +0.35s Windups · COST: Earlier Whispers", 4.2)
+	elif new_tier == 2:
+		_on_toast("INSIGHT FRACTURED (60+) · GIFT: Secret Caches Marked · COST: +25% Stalker Senses", 4.2)
+	elif new_tier >= 3:
+		_on_toast("INSIGHT AWAKENED (85+) · GIFT: Apparatus Clarity · COST: Reality Thins", 4.2)
 
 
 func _on_toast(msg: String, duration: float) -> void:
@@ -1437,6 +1576,14 @@ class _SurveyorStrip extends Control:
 		# Thin antique brass hairline (the dark plate behind it belongs to the HUD)
 		draw_line(Vector2(0.0, cy), Vector2(w, cy), Color(0.72, 0.58, 0.34, 0.52), 1.0)
 
+		# Ch. VIII Sweeping Monolith Shadow band on Surveyor Strip
+		if GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0:
+			var sh_c := clampf(GameState.stregoicavar_shadow_x * inv, 0.0, 1.0) * w
+			var sh_hw := clampf(3.2 * inv * w, 8.0, 32.0)
+			var sh_pulse := 0.28 + 0.14 * sin(pulse_time * 4.5)
+			draw_rect(Rect2(Vector2(sh_c - sh_hw, cy - 6.0), Vector2(sh_hw * 2.0, 12.0)), Color(0.62, 0.24, 0.78, sh_pulse), true)
+			draw_line(Vector2(sh_c, cy - 7.0), Vector2(sh_c, cy + 7.0), Color(0.84, 0.42, 0.96, 0.85), 1.5)
+
 		# Elevated catwalks, sky-bridges & glacial shelves (subtle upper spans above main line)
 		for plat in GameState.platforms:
 			if float(plat.get("y", 0.0)) >= 1.8:
@@ -1484,9 +1631,15 @@ class _SurveyorStrip extends Control:
 			if GameState.upper_caches_marked and k in ["upper_flare", "upper_charge", "elder_tablet"] and not GameState.crates_looted.has(h["id"]):
 				draw_circle(Vector2(hx, cy - 5.2), 2.2, Color(0.96, 0.78, 0.36, 0.92))
 			if k == "mural":
+				var shifted := String(h["id"]) == GameState.shifted_mural_id and not GameState.shifted_mural_redecoded
 				var done := GameState.murals_decoded.has(h["id"])
 				var pts := PackedVector2Array([Vector2(hx, cy - 4.0), Vector2(hx + 3.5, cy), Vector2(hx, cy + 4.0), Vector2(hx - 3.5, cy)])
-				draw_colored_polygon(pts, Color(0.61, 0.90, 0.93, 0.95) if done else Color(0.32, 0.58, 0.66, 0.55))
+				if shifted:
+					var sp := 0.65 + 0.35 * sin(pulse_time * 6.0)
+					draw_circle(Vector2(hx, cy), 5.0 + sp * 1.5, Color(0.80, 0.44, 1.0, 0.25 * sp))
+					draw_colored_polygon(pts, Color(0.86, 0.52, 1.0, 1.0))
+				else:
+					draw_colored_polygon(pts, Color(0.61, 0.90, 0.93, 0.95) if done else Color(0.32, 0.58, 0.66, 0.55))
 			elif k == "beacon":
 				var b_idx: int = int(h.get("beacon_idx", -1))
 				var lit := b_idx >= 0 and b_idx < GameState.beacons.size() and bool(GameState.beacons[b_idx]["lit"])
@@ -1592,12 +1745,14 @@ class _Gauge extends Control:
 
 class _AimTrajectoryOverlay extends Control:
 	var cam: Camera3D = null
+	var actors: Actors3D = null
 	var pulse_time: float = 0.0
 
 	func _draw() -> void:
 		if not GameState.started or GameState.ended or GameState.is_menu_paused() or not GameState.aim_active or cam == null:
 			return
-		var arc := HudUI.simulate_ballistic_arc(GameState.aim_kind, GameState.aim_vx, GameState.aim_vy, 28, 0.048)
+		var live_flares: Array = actors.flares if actors != null else []
+		var arc := HudUI.simulate_ballistic_arc(GameState.aim_kind, GameState.aim_vx, GameState.aim_vy, 28, 0.048, live_flares)
 		var pts: PackedVector2Array = arc["points"]
 		if pts.size() < 2:
 			return

@@ -64,7 +64,13 @@ func _handle_click(pos: Vector2) -> void:
 				AudioEngine.play_zann_chord([step], step == screen.zann_target[slot])
 				queue_redraw()
 		"gilman_sextant":
-			screen.adjust_x(1 if pos.x >= w * 0.5 else -1)
+			var tx := w * 0.56
+			if pos.x >= tx and pos.y >= 156.0:
+				screen.adjust_y(1 if pos.x >= tx + 47.0 else -1)
+			elif pos.x >= tx and pos.y >= 110.0:
+				screen.adjust_x(1 if pos.x >= tx + 47.0 else -1)
+			else:
+				screen.adjust_x(1 if pos.x >= w * 0.28 else -1)
 		"yith_scroll":
 			var row := clampi(int((pos.y - STRIP_TOP) / STRIP_STEP), 0, 2)
 			screen.yith_selected = row
@@ -243,10 +249,18 @@ func _draw_sextant(w: float, h: float) -> void:
 	for i in range(2):
 		var y := 134.0 + float(i) * 44.0
 		_caption(Vector2(tx, y - 16.0), String(rows[i][0]))
-		ApparatusKit.draw_text(self, Vector2(tx, y + 6.0), ("%+d" % int(rows[i][1])) if int(rows[i][1]) != 0 else "0", MenuStyle.FS_HEADER, sig.lightened(0.15) if matched else MenuStyle.COL_VELLUM, 60.0)
+		var minus_rect := Rect2(Vector2(tx, y - 10.0), Vector2(22.0, 22.0))
+		var plus_rect := Rect2(Vector2(tx + 72.0, y - 10.0), Vector2(22.0, 22.0))
+		draw_rect(minus_rect, ApparatusKit.PLATE_BG, true)
+		draw_rect(minus_rect, MenuStyle.COL_BRASS_DIM, false, 1.0)
+		ApparatusKit.draw_text(self, Vector2(tx, y + 6.0), "◀", MenuStyle.FS_CAPTION, MenuStyle.COL_BRASS_HI, 22.0, HORIZONTAL_ALIGNMENT_CENTER)
+		ApparatusKit.draw_text(self, Vector2(tx + 24.0, y + 6.0), ("%+d" % int(rows[i][1])) if int(rows[i][1]) != 0 else "0", MenuStyle.FS_HEADER, sig.lightened(0.15) if matched else MenuStyle.COL_VELLUM, 46.0, HORIZONTAL_ALIGNMENT_CENTER)
+		draw_rect(plus_rect, ApparatusKit.PLATE_BG, true)
+		draw_rect(plus_rect, MenuStyle.COL_BRASS_DIM, false, 1.0)
+		ApparatusKit.draw_text(self, Vector2(tx + 72.0, y + 6.0), "▶", MenuStyle.FS_CAPTION, MenuStyle.COL_BRASS_HI, 22.0, HORIZONTAL_ALIGNMENT_CENTER)
 		var note := screen.sextant_vernier_note(i)
 		if note != "":
-			ApparatusKit.draw_text(self, Vector2(tx + 60.0, y + 4.0), note, MenuStyle.FS_CAPTION, sig, tw - 60.0)
+			ApparatusKit.draw_text(self, Vector2(tx + 100.0, y + 4.0), note, MenuStyle.FS_CAPTION, sig, maxf(40.0, tw - 100.0))
 
 
 ## Three metal strips of wave-script. Each locks (verdigris) when its crest

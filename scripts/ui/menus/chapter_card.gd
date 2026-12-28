@@ -52,6 +52,38 @@ const CARDS := {
 		"tint": Color(0.05, 0.04, 0.035, 0.95),
 		"story": "chapter_4",
 	},
+	5: {
+		"numeral": "CHAPTER V",
+		"eyebrow": "ESSEX COUNTY COAST · OCTOBER 1931",
+		"title": "THE SHADOW OVER INNSMOUTH",
+		"sub": "Rotting wharves, rising spring tides, and salt-wet eyes watching every blaze of your carbide lamp.",
+		"tint": Color(0.02, 0.055, 0.06, 0.95),
+		"story": "chapter_5",
+	},
+	6: {
+		"numeral": "CHAPTER VI",
+		"eyebrow": "NORTH-CENTRAL MASSACHUSETTS · OCTOBER 1931",
+		"title": "THE DUNWICH HORROR",
+		"sub": "An unseen giant shakes the autumn hillside—coat the dust with the Powder of Ibn-Ghazi and recite Armitage's verses at Sentinel Hill.",
+		"tint": Color(0.06, 0.032, 0.025, 0.95),
+		"story": "chapter_6",
+	},
+	7: {
+		"numeral": "CHAPTER VII",
+		"eyebrow": "PRE-GLACIAL HYPERBOREA · BOOK OF EIBON",
+		"title": "THE THRESHOLD OF COMMORIOM",
+		"sub": "Beneath the blue glacier and white mirages of Mount Voormithadreth, seal Eibon's Saturnian arch before the sleeper stirs.",
+		"tint": Color(0.025, 0.042, 0.068, 0.95),
+		"story": "chapter_7",
+	},
+	8: {
+		"numeral": "CHAPTER VIII",
+		"eyebrow": "MIDSUMMER EVE · HUNGARIAN MOUNTAINS",
+		"title": "THE BLACK STONE OF STREGOICAVAR",
+		"sub": "Kindle the ridge watch-fire, evade the monolith's sweeping shadow, and split von Junzt's northern seam before midnight.",
+		"tint": Color(0.062, 0.024, 0.042, 0.95),
+		"story": "chapter_8",
+	},
 }
 
 var ui: ModalsUI
@@ -60,6 +92,7 @@ var _chap_numeral: Label
 var _chap_eyebrow: Label
 var _chap_title: Label
 var _chap_sub: Label
+var _chap_skip_hint: Label
 var _chap_triptych: MignolaTriptychPanel
 var _anim: Tween
 
@@ -73,10 +106,16 @@ func _build_chapter_card() -> void:
 	_chapter_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_chapter_card.color = Color(0.02, 0.05, 0.065, 0.94)
 	_chapter_card.visible = false
+	_chapter_card.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and GameState.chapter_transition_timer < 2.2:
+			GameState.chapter_transition_timer = 0.0
+			hide_chapter_card()
+	)
 	ui.add_child(_chapter_card)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chapter_card.add_child(center)
 	var vb := VBoxContainer.new()
 	vb.custom_minimum_size = Vector2(COLUMN_WIDTH, 0)
@@ -127,6 +166,12 @@ func _build_chapter_card() -> void:
 	MenuStyle.style_label(_chap_sub, "body", Color(MenuStyle.COL_VELLUM, 0.82))
 	_chap_sub.add_theme_font_override("font", EditorialType.serif(false))
 	vb.add_child(_chap_sub)
+
+	_chap_skip_hint = Label.new()
+	_chap_skip_hint.text = "Press Space / Click to continue"
+	_chap_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	MenuStyle.style_label(_chap_skip_hint, "micro", Color(MenuStyle.COL_VELLUM_DIM, 0.65))
+	vb.add_child(_chap_skip_hint)
 
 
 func _rule() -> Control:

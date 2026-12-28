@@ -36,6 +36,7 @@ func _ready() -> void:
 	GameState.campus_room_entered.connect(_on_campus_room_entered)
 	actors.creatures_rebuilt.connect(mythos.rebuild)
 	hud.actors = actors
+	hud.game = self
 	# The Study is only the backdrop of the title screen here: no run has begun,
 	# so nothing may be saved over the player's checkpoint and no play input runs.
 	GameState.enter_miskatonic_campus(true)
@@ -322,6 +323,23 @@ func save_and_return_to_title() -> void:
 	modals.puzzle.close_puzzle()
 	modals.dialog.close_log()
 	GameState.started = false
+	hud.set_gameplay_visible(false)
+	modals.title.show_title()
+
+
+func return_to_title_screen() -> void:
+	GameState.aim_active = false
+	GameState.aim_kind = ""
+	modals.ending.hide_ending()
+	modals.chapter_card.hide_chapter_card()
+	modals.journal.toggle_journal(false)
+	modals.radio.toggle_radio(false)
+	modals.rubbing.close_mural_rubbing()
+	modals.star_lock.close_star_lock()
+	modals.puzzle.close_puzzle()
+	modals.dialog.close_log()
+	GameState.started = false
+	GameState.ended = false
 	hud.set_gameplay_visible(false)
 	modals.title.show_title()
 

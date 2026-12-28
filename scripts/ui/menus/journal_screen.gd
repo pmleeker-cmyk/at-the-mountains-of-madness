@@ -813,6 +813,7 @@ func _refresh_caseboard() -> void:
 	_case_vbox.add_child(head_row)
 	var map_canvas: Control = CaseboardMapCanvasScript.new()
 	map_canvas.call("refresh_from_state")
+	map_canvas.call("select_node", _caseboard_selected_pin)
 	map_canvas.connect("node_selected", _on_caseboard_pin_selected)
 	_case_vbox.add_child(map_canvas)
 	if GameState.chapter == 0:
@@ -980,6 +981,14 @@ func _refresh_journal_content() -> void:
 	var obj := "Murals: %d / 3" % GameState.murals_decoded.size()
 	if GameState.chapter == 0:
 		obj = "Autumn Term · Campus Leads"
+	elif GameState.chapter == 8:
+		obj = "Stregoicavar · Midnight Watch (%.0fs)" % maxf(0.0, GameState.stregoicavar_midnight_timer)
+	elif GameState.chapter == 7:
+		obj = "Commoriom · Eibon Threshold"
+	elif GameState.chapter == 6:
+		obj = GameState.dunwich_hud_status
+	elif GameState.chapter == 5:
+		obj = GameState.innsmouth_hud_status
 	elif GameState.chapter == 4:
 		obj = "Campus Wards: %d / 3" % lit_b
 	elif GameState.chapter == 3:
@@ -1030,9 +1039,9 @@ func _refresh_journal_content() -> void:
 		var g: String = GameState.known_glyphs[i]
 		s_parts.append("%s  %s" % [rom[i], g if g != "" else "???"])
 	_seals_label.text = "STAR LOCK SEALS      " + "   ·   ".join(s_parts)
-	# The star lock belongs to the expedition; the campus page stays bare.
-	_seals_label.visible = GameState.chapter != 0
-	_seals_rule.visible = GameState.chapter != 0
+	# Star Lock seals belong to Chapter I's Antarctic vault only.
+	_seals_label.visible = GameState.chapter == 1
+	_seals_rule.visible = GameState.chapter == 1
 
 	if _outline_slider and _outline_label:
 		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
@@ -1064,7 +1073,7 @@ func _refresh_journal_content() -> void:
 
 	# At Tier 2–3 Sanity, inject a subtle phantom entry written "in your own handwriting"
 	var tier := ui.psychosis.get_psychosis_tier()
-	ui.psychosis._phantom_note_present = tier >= 2
+	ui.psychosis._phantom_note_present = tier >= 2 and not GameState.fx_steady_instruments
 	if ui.psychosis._phantom_note_present:
 		var pp := PanelContainer.new()
 		pp.add_theme_stylebox_override("panel", _inner_card(MenuStyle.COL_CRIMSON, Color(0.10, 0.04, 0.04, 0.92)))
@@ -1193,32 +1202,41 @@ func _refresh_scholar() -> void:
 	_scholar_vbox.add_child(MenuStyle.divider())
 
 	# 0. 1931 Academic Specialization (selectable in Campus Hub, badge in field)
-	var bg_row := HBoxContainer.new()
-	bg_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bg_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	var bg_col := VBoxContainer.new()
+	bg_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bg_col.add_theme_constant_override("separation", MenuStyle.GAP_SM)
 	var bg_lbl := Label.new()
 	var cur_bg: Dictionary = rpg.BACKGROUNDS.get(GameState.scholar_background, rpg.BACKGROUNDS["field_geologist"])
-	bg_lbl.text = "SPECIALIZATION: %s (%s)" % [String(cur_bg["name"]), String(cur_bg["summary"])]
+	bg_lbl.text = "SPECIALIZATION: %s — %s" % [String(cur_bg["name"]), String(cur_bg["summary"])]
+	bg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bg_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	MenuStyle.style_label(bg_lbl, "caption", MenuStyle.COL_VELLUM)
-	bg_row.add_child(bg_lbl)
+	bg_col.add_child(bg_lbl)
 	if GameState.chapter == 0:
+		var bg_btns := HBoxContainer.new()
+		bg_btns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bg_btns.add_theme_constant_override("separation", MenuStyle.GAP_SM)
 		for bg_id in rpg.BACKGROUND_ORDER:
 			var binfo: Dictionary = rpg.BACKGROUNDS[bg_id]
 			var bbtn := Button.new()
-			var is_cur: bool = (GameState.scholar_background == bg_id)
-			bbtn.text = ("[ACTIVE] " if is_cur else "") + String(binfo["name"]).split(" ")[0]
+			var is_cur: bool = (GameState.scholar_background == bg_id and GameState._applied_background_id == bg_id)
+			bbtn.text = ("✓ " if is_cur else "") + String(binfo["name"])
+			bbtn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+			bbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bbtn.disabled = is_cur
 			if is_cur:
 				MenuStyle.style_button_subtle(bbtn)
 			else:
 				MenuStyle.style_button(bbtn)
+			var cap_bg: String = String(bg_id)
 			bbtn.pressed.connect(func():
-				if GameState.set_scholar_background(bg_id, true):
+				if GameState.set_scholar_background(cap_bg, true):
+					AudioEngine.play_sfx("brass")
 					_refresh_journal_content()
 			)
-			bg_row.add_child(bbtn)
-	_scholar_vbox.add_child(bg_row)
+			bg_btns.add_child(bbtn)
+		bg_col.add_child(bg_btns)
+	_scholar_vbox.add_child(bg_col)
 	_scholar_vbox.add_child(MenuStyle.divider())
 
 	# 1. Five Miskatonic Scholar Skills
