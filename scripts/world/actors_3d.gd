@@ -606,7 +606,8 @@ func _spawn_chapter_creatures() -> void:
 		_spawn_penguin(GameState.ZONE_LEN + 8.4, GameState.ZONE_LEN + 5.2, GameState.ZONE_LEN * 2.0 - 2.0, rng)
 		_spawn_penguin(GameState.ZONE_LEN * 3.0 + 5.4, GameState.ZONE_LEN * 3.0 + 1.8, GameState.world_len - 5.2, rng)
 		_spawn_elder_thing(GameState.ZONE_LEN * 2.0 + 8.2, GameState.ZONE_LEN + 6.5, GameState.world_len - 5.2)
-	else:
+	elif GameState.chapter in [3, 4]:
+		# Chapters V-VIII leave the Antarctic: no penguins or Elder Things there, only the chapter's own stalker
 		_spawn_penguin(GameState.ZONE_LEN + 9.2, GameState.ZONE_LEN + 5.5, GameState.ZONE_LEN * 2.0 - 2.0, rng)
 		_spawn_elder_thing(GameState.ZONE_LEN * 2.0 + 6.8, GameState.ZONE_LEN + 4.0, GameState.world_len - 4.5)
 
