@@ -39,11 +39,13 @@ def build_deep_one(out_path):
     a white belly, and long webbed claws. About 1.65 m as it stoops."""
     k = Kit()
     k.uv_scale = 3.0
-    scale = mat("DeepOneScale", rough=0.36, tex=tex_leather("deep_one_scale", (0.070, 0.105, 0.085), (0.26, 0.33, 0.27), seed=201), normal_strength=1.5)
-    belly = mat("DeepOneBelly", rough=0.42, tex=tex_leather("deep_one_belly", (0.42, 0.46, 0.40), (0.72, 0.76, 0.68), seed=203), normal_strength=0.7)
-    fin = mat("DeepOneFin", rough=0.40, tex=tex_leather("deep_one_fin", (0.035, 0.075, 0.080), (0.13, 0.24, 0.23), seed=205), normal_strength=0.9)
-    gill = mat("DeepOneGill", (0.36, 0.060, 0.070), rough=0.45)
-    eye = mat("DeepOneEye", (0.66, 0.74, 0.52), rough=0.12, emission=(0.60, 0.78, 0.50), em_strength=1.1)
+    # v5.8 wet / matte separation: back and fins are slick as tar straight out of the harbour
+    # (rough 0.14-0.16, a touch metallic for a hard highlight); the pale belly stays soft and matte.
+    scale = mat("DeepOneScale", rough=0.14, metal=0.22, tex=tex_leather("deep_one_scale", (0.050, 0.080, 0.066), (0.22, 0.30, 0.24), seed=201), normal_strength=1.7)
+    belly = mat("DeepOneBelly", rough=0.62, tex=tex_leather("deep_one_belly", (0.42, 0.46, 0.40), (0.72, 0.76, 0.68), seed=203), normal_strength=0.7)
+    fin = mat("DeepOneFin", rough=0.16, metal=0.18, tex=tex_leather("deep_one_fin", (0.030, 0.070, 0.078), (0.13, 0.26, 0.25), seed=205), normal_strength=1.0)
+    gill = mat("DeepOneGill", (0.52, 0.070, 0.080), rough=0.22, emission=(0.60, 0.06, 0.07), em_strength=0.5)
+    eye = mat("DeepOneEye", (0.70, 0.80, 0.50), rough=0.06, emission=(0.62, 0.84, 0.46), em_strength=2.2)
     pupil = mat("DeepOnePupil", (0.012, 0.014, 0.012), rough=0.2)
     claw = mat("DeepOneClaw", (0.085, 0.080, 0.060), rough=0.40)
     tooth = mat("DeepOneTooth", (0.80, 0.80, 0.66), rough=0.35)
@@ -166,11 +168,13 @@ def build_dunwich_horror(out_path):
     The jelly is translucent on purpose: Godot fades the whole thing in and out with the dust."""
     k = Kit()
     k.uv_scale = 1.2
-    jelly = mat("DunwichJelly", rough=0.30, tex=tex_stone("dunwich_jelly", (0.20, 0.17, 0.25), (0.50, 0.46, 0.58), seed=211), normal_strength=0.9, alpha=0.62)
-    hide = mat("DunwichHide", rough=0.55, tex=tex_leather("dunwich_hide", (0.105, 0.085, 0.125), (0.31, 0.26, 0.35), seed=213), normal_strength=1.2)
-    vein = mat("DunwichVein", (0.56, 0.22, 0.86), rough=0.35, emission=(0.62, 0.24, 1.0), em_strength=1.8)
-    face = mat("DunwichFace", rough=0.55, tex=tex_leather("dunwich_face", (0.50, 0.44, 0.42), (0.80, 0.74, 0.70), seed=215), normal_strength=0.6)
-    eye = mat("DunwichEye", (0.96, 0.62, 0.70), rough=0.12, emission=(1.0, 0.42, 0.56), em_strength=2.2)
+    # v5.8 wet / matte separation: glistening jelly (rough 0.12) over a dry, ropy hide (0.78),
+    # with the veins and eyes burning harder through both.
+    jelly = mat("DunwichJelly", rough=0.12, tex=tex_stone("dunwich_jelly", (0.20, 0.17, 0.25), (0.50, 0.46, 0.58), seed=211), normal_strength=0.9, alpha=0.62)
+    hide = mat("DunwichHide", rough=0.78, tex=tex_leather("dunwich_hide", (0.090, 0.072, 0.110), (0.30, 0.25, 0.34), seed=213), normal_strength=1.5)
+    vein = mat("DunwichVein", (0.56, 0.22, 0.86), rough=0.25, emission=(0.62, 0.24, 1.0), em_strength=2.8)
+    face = mat("DunwichFace", rough=0.66, tex=tex_leather("dunwich_face", (0.50, 0.44, 0.42), (0.80, 0.74, 0.70), seed=215), normal_strength=0.6)
+    eye = mat("DunwichEye", (0.96, 0.62, 0.70), rough=0.06, emission=(1.0, 0.40, 0.54), em_strength=3.4)
     pupil = mat("DunwichPupil", (0.02, 0.0, 0.03), rough=0.2)
     maw = mat("DunwichMaw", (0.22, 0.030, 0.090), rough=0.42)
     tooth = mat("DunwichTooth", (0.82, 0.78, 0.66), rough=0.4)

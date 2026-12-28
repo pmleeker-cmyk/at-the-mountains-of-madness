@@ -146,6 +146,13 @@ GENERATED = {
     "kit_bulkhead_lever.glb": ("build_expedition_kits", "build_bulkhead_lever"),
     "kit_sea_beacon.glb": ("build_expedition_kits", "build_sea_beacon"),
     "kit_stair_steps.glb": ("build_expedition_kits", "build_stair_steps"),
+    # v5.8 apparatus kits
+    "kit_apparatus_zann_pipe.glb": ("build_expedition_kits", "build_apparatus_zann_pipe"),
+    "kit_apparatus_gilman_sextant.glb": ("build_expedition_kits", "build_apparatus_gilman_sextant"),
+    "kit_apparatus_yith_scroll.glb": ("build_expedition_kits", "build_apparatus_yith_scroll"),
+    "kit_apparatus_u29_hydrophone.glb": ("build_expedition_kits", "build_apparatus_u29_hydrophone"),
+    "kit_apparatus_geology_assay.glb": ("build_expedition_kits", "build_apparatus_geology_assay"),
+    "kit_astral_pylon.glb": ("build_expedition_kits", "build_astral_pylon"),
 }
 
 
