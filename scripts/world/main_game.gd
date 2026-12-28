@@ -628,7 +628,7 @@ func step_simulation(delta: float) -> void:
 			# Forward+ balance (v5.8, tuned on desktop Vulkan): its softer, fog-lit shadows take a firmer
 			# tonal step and a heavier hatch before they read as inked; gl_compatibility keeps 0.28 / 0.26.
 			smat.set_shader_parameter("chiaroscuro_steps", 0.0 if is_study else ((0.36 if use_3d_ink else 0.28) * ink_fac))
-			smat.set_shader_parameter("hatch_strength", 0.0 if is_study else ((0.50 if use_3d_ink else 0.26) * ink_fac))
+			smat.set_shader_parameter("hatch_strength", 0.0 if (is_study or not GameState.fx_cross_hatch) else ((0.50 if use_3d_ink else 0.26) * ink_fac))
 			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
 			smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
 			smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)

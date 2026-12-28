@@ -292,7 +292,7 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "brightness", "equipped_curio", "custom_keybinds", "custom_joybinds",
-		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration",
+		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch",
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
@@ -594,6 +594,9 @@ func set_storage_dir(dir: String) -> void:
 	muted = false
 	difficulty = "standard"
 	outline_scale = 1.0
+	brightness = 1.0
+	fx_haptics = true
+	fx_cross_hatch = true
 	for act in _default_input_events.keys():
 		if InputMap.has_action(act):
 			InputMap.action_erase_events(act)
@@ -3768,8 +3771,40 @@ func trigger_ending(kind: String, title: String, body: String) -> void:
 var fx_screen_shake: bool = true
 var fx_camera_roll_lock: bool = false
 var fx_chromatic_aberration: bool = true
+var fx_haptics: bool = true
+var fx_cross_hatch: bool = true
 var _last_insight_tier: int = 0
 const INSIGHT_TIER_NAMES := ["Grounded", "Liminal", "Fractured", "Awakened"]
+
+
+func pulse_haptics(weak: float, strong: float, duration: float = 0.12) -> void:
+	if not fx_haptics or Input.get_connected_joypads().is_empty():
+		return
+	Input.start_joy_vibration(0, clampf(weak, 0.0, 1.0), clampf(strong, 0.0, 1.0), clampf(duration, 0.02, 0.45))
+
+
+func trigger_hit_stop(duration: float) -> void:
+	if not fx_screen_shake:
+		return
+	hit_stop = maxf(hit_stop, clampf(duration, 0.0, 0.06))
+
+
+func compute_run_commendations(ending_kind: String = "") -> Array[String]:
+	var honors: Array[String] = []
+	var survived := ending_kind not in ["cold", "madness"]
+	if photos_taken.size() >= 3:
+		honors.append("PICKMAN'S DARKROOM")
+	if murals_decoded.size() >= 3:
+		honors.append("MURAL EPIGRAPHER")
+	if mantles_performed >= 4:
+		honors.append("ALPINE MOUNTAINEER")
+	if survived and sanity >= 75.0:
+		honors.append("STEADY NERVE")
+	if insight >= 70.0:
+		honors.append("ARCANE SCHOLAR")
+	if survived and battery >= 50.0:
+		honors.append("CONSERVED CARBIDE")
+	return honors
 
 
 func sync_insight_tier() -> int:
@@ -3794,6 +3829,8 @@ func load_settings() -> void:
 		fx_screen_shake = bool(cfg.get_value("video", "fx_screen_shake", true))
 		fx_camera_roll_lock = bool(cfg.get_value("video", "fx_camera_roll_lock", false))
 		fx_chromatic_aberration = bool(cfg.get_value("video", "fx_chromatic_aberration", true))
+		fx_haptics = bool(cfg.get_value("input", "fx_haptics", true))
+		fx_cross_hatch = bool(cfg.get_value("video", "fx_cross_hatch", true))
 		var ec := String(cfg.get_value("game", "equipped_curio", "none"))
 		if MiskatonicCurios.CATALOG.has(ec):
 			equipped_curio = ec
@@ -3820,6 +3857,8 @@ func save_settings() -> void:
 	cfg.set_value("video", "fx_screen_shake", fx_screen_shake)
 	cfg.set_value("video", "fx_camera_roll_lock", fx_camera_roll_lock)
 	cfg.set_value("video", "fx_chromatic_aberration", fx_chromatic_aberration)
+	cfg.set_value("input", "fx_haptics", fx_haptics)
+	cfg.set_value("video", "fx_cross_hatch", fx_cross_hatch)
 	for act in custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(custom_keybinds[act]))
 	for act in custom_joybinds.keys():

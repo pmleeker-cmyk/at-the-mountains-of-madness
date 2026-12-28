@@ -30,6 +30,8 @@ var _brightness_label: Label
 var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
+var _fx_haptics_check: CheckBox
+var _fx_hatch_check: CheckBox
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
 var _listening_action: String = ""
@@ -436,6 +438,32 @@ func _build_journal() -> void:
 		GameState.save_settings()
 	)
 	fx_row.add_child(_fx_chrom_check)
+
+	var fx_row2 := HBoxContainer.new()
+	fx_row2.add_theme_constant_override("separation", 14)
+	ctrl_tab.add_child(fx_row2)
+
+	_fx_hatch_check = CheckBox.new()
+	_fx_hatch_check.text = "INK CROSS-HATCHING"
+	_fx_hatch_check.button_pressed = GameState.fx_cross_hatch
+	MenuStyle.style_checkbox(_fx_hatch_check)
+	_fx_hatch_check.toggled.connect(func(v: bool):
+		GameState.fx_cross_hatch = v
+		GameState.save_settings()
+	)
+	fx_row2.add_child(_fx_hatch_check)
+
+	_fx_haptics_check = CheckBox.new()
+	_fx_haptics_check.text = "GAMEPAD HAPTICS"
+	_fx_haptics_check.button_pressed = GameState.fx_haptics
+	MenuStyle.style_checkbox(_fx_haptics_check)
+	_fx_haptics_check.toggled.connect(func(v: bool):
+		GameState.fx_haptics = v
+		GameState.save_settings()
+		if v:
+			GameState.pulse_haptics(0.20, 0.25, 0.08)
+	)
+	fx_row2.add_child(_fx_haptics_check)
 
 	var btn_bar := HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
@@ -992,6 +1020,10 @@ func _refresh_journal_content() -> void:
 		_fx_roll_check.set_pressed_no_signal(GameState.fx_camera_roll_lock)
 	if _fx_chrom_check:
 		_fx_chrom_check.set_pressed_no_signal(GameState.fx_chromatic_aberration)
+	if _fx_hatch_check:
+		_fx_hatch_check.set_pressed_no_signal(GameState.fx_cross_hatch)
+	if _fx_haptics_check:
+		_fx_haptics_check.set_pressed_no_signal(GameState.fx_haptics)
 	_refresh_rebind_buttons()
 
 	_refresh_caseboard()

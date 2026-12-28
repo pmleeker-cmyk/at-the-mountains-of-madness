@@ -202,6 +202,10 @@ func set_acoustics(in_ruins: bool, is_sea: bool, hidden_full: bool, paused: bool
 		_target_cutoff = 950.0
 	elif hidden_full:
 		_target_cutoff = 460.0
+	elif GameState.in_low_tunnel:
+		_target_cutoff = 1180.0
+	elif GameState.depth_cover_active:
+		_target_cutoff = 1750.0
 	elif in_ruins:
 		_target_cutoff = 2900.0
 	else:
@@ -429,6 +433,22 @@ func play_surface_footstep(surface: String, sneaking: bool = false, in_ruins: bo
 			key = "step_flag"
 			vol = -14.5 if sneaking else -9.0
 			pitch = randf_range(0.94, 1.08)
+		"wharf":
+			key = "step_wharf"
+			vol = -13.5 if sneaking else -7.0
+			pitch = randf_range(0.88, 1.06)
+		"leaves":
+			key = "step_leaves"
+			vol = -15.0 if sneaking else -8.2
+			pitch = randf_range(0.92, 1.12)
+		"obsidian":
+			key = "step_obsidian"
+			vol = -13.0 if sneaking else -6.8
+			pitch = randf_range(0.96, 1.14)
+		"shale":
+			key = "step_shale"
+			vol = -14.0 if sneaking else -7.4
+			pitch = randf_range(0.90, 1.10)
 		_:
 			key = "step_sea" if is_sea else ("step_stone" if in_ruins else "step_snow")
 	play_sfx(key, vol, pitch)
@@ -590,6 +610,43 @@ func _synthesize_bank() -> void:
 	_mix_into(cw_st, _gen_tone(0.14, 102.0, 48.0, "sine", 0.46))
 	_mix_into(cw_st, _gen_tone(0.09, 235.0, 145.0, "tri", 0.24))
 	_sfx_streams["step_catwalk"] = _make_wav(cw_st)
+
+	# Chapter V-VIII procedural surface footsteps (Innsmouth wet wharf, Dunwich dry leaves, Commoriom obsidian, Stregoicavar shale)
+	var wharf_st := _gen_filtered_noise(0.13, 0.26, 0.44, true)
+	_mix_into(wharf_st, _gen_tone(0.12, 132.0, 74.0, "sine", 0.38))
+	_mix_into(wharf_st, _gen_tone(0.06, 310.0, 190.0, "tri", 0.16), 0.015)
+	_sfx_streams["step_wharf"] = _make_wav(wharf_st)
+
+	var leaves_st := _gen_filtered_noise(0.15, 0.56, 0.48, true)
+	_mix_into(leaves_st, _gen_filtered_noise(0.08, 0.78, 0.28, true), 0.03)
+	_sfx_streams["step_leaves"] = _make_wav(leaves_st)
+
+	var obs_st := _gen_filtered_noise(0.09, 0.48, 0.38, true)
+	_mix_into(obs_st, _gen_tone(0.07, 1180.0, 740.0, "tri", 0.22))
+	_mix_into(obs_st, _gen_tone(0.08, 175.0, 86.0, "sine", 0.26))
+	_sfx_streams["step_obsidian"] = _make_wav(obs_st)
+
+	var shale_st := _gen_filtered_noise(0.14, 0.42, 0.46, true)
+	_mix_into(shale_st, _gen_tone(0.05, 520.0, 290.0, "tri", 0.18), 0.02)
+	_mix_into(shale_st, _gen_filtered_noise(0.06, 0.62, 0.26, true), 0.05)
+	_sfx_streams["step_shale"] = _make_wav(shale_st)
+
+	# Sculpted hero-prop foley: potbelly stove kettle simmer, bulkhead counterweight lever clank, ice-pick ledge bite
+	var kettle := _blank(0.55)
+	_mix_into(kettle, _gen_filtered_noise(0.48, 0.72, 0.18, true), 0.02)
+	_mix_into(kettle, _gen_tone(0.32, 1680.0, 1740.0, "sine", 0.07), 0.06)
+	_sfx_streams["kettle_simmer"] = _make_wav(kettle)
+
+	var lever := _blank(0.34)
+	_mix_into(lever, _gen_tone(0.06, 480.0, 210.0, "square", 0.28), 0.0)
+	_mix_into(lever, _gen_tone(0.18, 128.0, 58.0, "sine", 0.42), 0.04)
+	_mix_into(lever, _gen_filtered_noise(0.16, 0.22, 0.34, true), 0.06)
+	_sfx_streams["lever_clank"] = _make_wav(lever)
+
+	var mantle := _blank(0.18)
+	_mix_into(mantle, _gen_tone(0.045, 1620.0, 920.0, "tri", 0.30), 0.0)
+	_mix_into(mantle, _gen_filtered_noise(0.11, 0.58, 0.34, true), 0.015)
+	_sfx_streams["mantle_pick"] = _make_wav(mantle)
 
 	# 1931 Bellows Flash Camera, Workbench Tinkering, Vertical Catwalk Lash, Elder Flight & Clash
 	var cflash := PackedFloat32Array()

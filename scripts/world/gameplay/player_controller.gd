@@ -379,6 +379,15 @@ func detect_surface_material(in_ruins: bool, is_sea: bool) -> String:
 			return "ice"
 	if is_sea:
 		return "sea"
+	match GameState.chapter:
+		3, 7:
+			return "obsidian"
+		5:
+			return "wharf"
+		6:
+			return "leaves"
+		8:
+			return "shale"
 	if not in_ruins:
 		return "snow"
 	return "basalt"
@@ -529,8 +538,8 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 		return false
 	if GameState.player_vy > 5.6:
 		return false
-	var reach_x := 1.24 if GameState.pick_tempered else 0.92
-	var reach_y := 1.30 if GameState.pick_tempered else 1.05
+	var reach_x := 1.32 if GameState.pick_tempered else 1.02
+	var reach_y := 1.36 if GameState.pick_tempered else 1.12
 	for plat in GameState.platforms:
 		if not is_platform_solid(plat):
 			continue
@@ -567,6 +576,8 @@ func try_ledge_mantle(move_dir: float = 0.0) -> bool:
 		GameState.dash_timer = 0.0
 		GameState.mantles_performed += 1
 		AudioEngine.play_sfx("pick_hook")
+		AudioEngine.play_sfx("mantle_pick", -4.5, randf_range(0.94, 1.08))
+		GameState.pulse_haptics(0.28, 0.45, 0.10)
 		actors.spawn_mantle_sparks(ledge_x, py)
 		GameState.emit_echo(ledge_x, 2.5, 3.0)
 		GameState.float_text_requested.emit(ledge_x, py + 0.65, "MANTLE!", Color(0.86, 0.90, 0.94))
