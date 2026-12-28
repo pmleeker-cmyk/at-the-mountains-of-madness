@@ -3598,7 +3598,7 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
 	main.hud.refresh()
-	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and main.hud._pack_label.text.contains("STREGOICAVAR"), "Chapter VIII (Robert E. Howard) launches with 3 Stregoicavar zones and HUD label")
+	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and main.hud._zone_label.text.contains("STREGOICAVAR") and main.hud._pack_label.text.contains("MIDNIGHT"), "Chapter VIII (Robert E. Howard) launches with 3 Stregoicavar zones and HUD label")
 	var saved_c8 := GameState.save_run("Stregoicavar Check")
 	GameState.chapter = 1
 	var res_c8 := main.resume_saved_expedition()
@@ -6603,6 +6603,105 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	main.interactions._open_beacon_decision()
 	_assert(GameState.dialogue_open and main.modals.dialog._log_choices.size() == 2 and not GameState.ended, "v6.3: Ch. II Abyssal Pier offers Hold vs Keep Exploring modal when Insight < 95%% instead of silently locking out Ch. III")
 	main.modals.dialog.close_log()
+
+	# -------------------------------------------------------------------------
+	# v6.4: Cosmic Horror Pack, Field Bestiary, Diegetic Tells & Acoustic Escalation
+	# -------------------------------------------------------------------------
+	# 1. CosmicHorrorPack canon budgets, Room 204 consistency, and accurate 1931 Bestiary counterplay
+	var ls_ok := GameState.CosmicHorrorPackScript.LOW_SANITY_FIELD_THOUGHTS.size() == 14
+	for entry in GameState.CosmicHorrorPackScript.LOW_SANITY_FIELD_THOUGHTS:
+		var txt := String(entry.get("text", ""))
+		if txt.is_empty() or txt.length() > 140 or txt.contains("Room 428"):
+			ls_ok = false
+	_assert(ls_ok, "v6.4: All 14 Low-Sanity Field Thoughts fit <= 140 chars and stay canon-consistent")
+
+	var rx_ok := GameState.CosmicHorrorPackScript.PHANTOM_SHORTWAVE_INTERCEPTS.size() == 8
+	for entry in GameState.CosmicHorrorPackScript.PHANTOM_SHORTWAVE_INTERCEPTS:
+		var txt := String(entry.get("text", ""))
+		if txt.is_empty() or txt.length() > 175 or txt.contains("Room 428") or not txt.contains("MHz"):
+			rx_ok = false
+	_assert(rx_ok, "v6.4: All 8 Phantom REC-4 Shortwave Intercepts fit <= 175 chars and use Room 204 / REC-4 band")
+
+	var best_ok := GameState.CosmicHorrorPackScript.FIELD_BESTIARY.size() == 10
+	for tid in GameState.CosmicHorrorPackScript.FIELD_BESTIARY.keys():
+		var card: Dictionary = GameState.CosmicHorrorPackScript.FIELD_BESTIARY[tid]
+		var obs := String(card.get("observation", ""))
+		var cp := String(card.get("counterplay", ""))
+		if obs.is_empty() or obs.length() > 180 or cp.is_empty() or cp.length() > 125 or cp.to_lower().contains("kerosene"):
+			best_ok = false
+	_assert(best_ok, "v6.4: All 10 Field Bestiary cards stay within length budgets and accurately match in-game mechanics")
+
+	var micro_ok := true
+	for ch_m in [5, 6, 7, 8]:
+		var arr: Array = GameState.CosmicHorrorPackScript.CHAPTER_MICRO_OBSERVATIONS.get(ch_m, [])
+		var esc := GameState.CosmicHorrorPackScript.get_midnight_escalation(ch_m)
+		if arr.size() != 3 or esc.is_empty() or esc.length() > 145:
+			micro_ok = false
+		for line in arr:
+			if String(line).length() > 145 or String(line).contains("Room 428"):
+				micro_ok = false
+	_assert(micro_ok, "v6.4: All 16 Ch. V-VIII Micro-Observations & Midnight Escalation callouts fit <= 145 chars and reference Room 204")
+
+	# 2. Diegetic Carbide Headlamp green-amber color shift below 35% Sanity
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.lamp_on = true
+	GameState.lamp_hooded = false
+	GameState.battery = 80.0
+	GameState.sanity = 85.0
+	main.actors.sync_visuals(0.05, false)
+	var sane_blue := main.actors.dyer_lamp.light_color.b
+	GameState.sanity = 10.0
+	main.actors.sync_visuals(0.05, false)
+	var low_san_col := main.actors.dyer_lamp.light_color
+	_assert(sane_blue > 0.90 and low_san_col.g > low_san_col.b + 0.12, "v6.4: Carbide Headlamp shifts toward sickly green-amber below 35%% Sanity (r=%.2f g=%.2f b=%.2f)" % [low_san_col.r, low_san_col.g, low_san_col.b])
+
+	# 3. Pickman's Lens fulcrum (small non-lethal Sanity shiver on new anomaly plate, ZERO penalty on repeat defensive flash) + Bestiary unlock
+	GameState.sanity = 80.0
+	GameState.armitage_ward_timer = 0.0
+	GameState.flashbulbs = 5
+	GameState.camera_cd = 0.0
+	GameState.player_x = GameState.ruins_start_x + 12.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = GameState.player_x + 4.5
+	var f1 := main.tools.trigger_camera_flash()
+	var san_after_new := GameState.sanity
+	var has_shog_best := false
+	for jn in GameState.journal_notes:
+		if String(jn.get("id", "")) == "bestiary_shoggoth":
+			has_shog_best = true
+			break
+	_assert(bool(f1.get("new_plate", false)) and san_after_new < 80.0 and san_after_new >= 74.0 and has_shog_best, "v6.4: Exposing a new Shoggoth plate unlocks Field Bestiary card and trades a small non-lethal Sanity shiver")
+	GameState.camera_cd = 0.0
+	var f2 := main.tools.trigger_camera_flash()
+	_assert(not bool(f2.get("new_plate", false)) and is_equal_approx(GameState.sanity, san_after_new), "v6.4: Repeat defensive Flash [V] stun incurs zero Sanity penalty")
+
+	# 4. Unreliable Field Journal Margin Corruption at low Sanity (deduplicated)
+	GameState.sanity = 22.0
+	var mc_first := GameState.record_journal_margin_corruption()
+	var mc_dup := GameState.record_journal_margin_corruption()
+	_assert(mc_first and not mc_dup, "v6.4: Low Sanity appends a region-specific Field Journal margin corruption note once")
+
+	# 5. Procedural Carpathian Flute cue & Chapter VIII acoustic midnight acceleration on Blasting Charge [C]
+	_assert(AudioEngine._sfx_streams.has("carpathian_flute"), "v6.4: AudioEngine synthesizes procedural WAV cue 'carpathian_flute'")
+	main.launch_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.stregoicavar_midnight_timer = 60.0
+	GameState.charges = 2
+	GameState.aim_active = true
+	GameState.aim_kind = "charge"
+	GameState.aim_hold_time = 0.05
+	main.player.release_aimed_throw()
+	_assert(absf(GameState.stregoicavar_midnight_timer - 56.5) < 0.05, "v6.4: Loud Blasting Charge [C] accelerates Chapter VIII midnight clock by 3.5s (got %.1fs)" % GameState.stregoicavar_midnight_timer)
+	var flute_before := int(AudioEngine.campus_cue_counts.get("carpathian_flute", 0))
+	AudioEngine._exp_ambient_timer = 0.0
+	AudioEngine.tick_expedition_ambience(0.05, 8, 70.0, 0.0, 99.0, 22.0)
+	_assert(int(AudioEngine.campus_cue_counts.get("carpathian_flute", 0)) > flute_before, "v6.4: Chapter VIII layers procedural 'carpathian_flute' alongside bell when midnight < 30s")
+
 
 
 

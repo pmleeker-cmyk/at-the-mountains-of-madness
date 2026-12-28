@@ -10,6 +10,11 @@ var _next_drip: float = 2.4
 var _next_groan: float = 7.0
 var _next_crackle: float = 0.8
 var _insight_sense_cd: float = 0.0
+var _low_sanity_thought_cd: float = 12.0
+var _phantom_radio_cd: float = 18.0
+var _low_sanity_idx: int = 0
+var _phantom_radio_idx: int = 0
+var _escalation_emitted: Dictionary = {}
 
 
 func _init(main_game: MainGame) -> void:
@@ -23,6 +28,11 @@ func reset() -> void:
 	_next_groan = 7.0
 	_next_crackle = 0.8
 	_insight_sense_cd = 0.0
+	_low_sanity_thought_cd = 12.0
+	_phantom_radio_cd = 18.0
+	_low_sanity_idx = 0
+	_phantom_radio_idx = 0
+	_escalation_emitted.clear()
 
 
 func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bool, is_sea: bool) -> void:
@@ -81,15 +91,62 @@ func _update_survival_and_ambience(dt: float, cur_zone: Dictionary, in_ruins: bo
 			GameState.lamp_on = false
 	GameState.echo = maxf(0.0, GameState.echo - 2.2 * dt)
 
-	# First-entry solo hall archetype observation
+	# First-entry zone observation (Chapters V-VIII use curated cosmic horror micro-observations)
 	var arch_d: Dictionary = cur_zone.get("archetype", {})
+	var z_idx: int = int(cur_zone.get("index", 0))
 	if not arch_d.is_empty():
-		var z_idx: int = int(cur_zone["index"])
 		if not GameState.visited_zones.has(z_idx):
 			GameState.visited_zones[z_idx] = true
 			if not GameState.hidden_full and GameState.callout_cd <= 0.0:
+				var micro := GameState.CosmicHorrorPackScript.get_micro_observation(GameState.chapter, z_idx)
+				var line := micro if micro != "" else String(arch_d.get("note", ""))
+				if line != "":
+					GameState.callout_cd = 5.5
+					GameState.field_thought.emit(line, 3.6 if micro != "" else 3.0)
+
+	# Chapter V-VIII Midnight Escalation callouts (once per chapter peak)
+	if GameState.chapter in [5, 6, 7, 8] and not _escalation_emitted.has(GameState.chapter):
+		var peak := false
+		match GameState.chapter:
+			5:
+				peak = game.innsmouth != null and game.innsmouth.tide_level >= 1.4
+			6:
+				peak = game.dunwich != null and game.dunwich.incantation_stage >= 2
+			7:
+				peak = z_idx >= 2
+			8:
+				peak = GameState.stregoicavar_midnight_timer <= 0.0
+		if peak:
+			_escalation_emitted[GameState.chapter] = true
+			var esc_line := GameState.CosmicHorrorPackScript.get_midnight_escalation(GameState.chapter)
+			if esc_line != "":
+				GameState.callout_cd = maxf(GameState.callout_cd, 4.5)
+				GameState.field_thought.emit(esc_line, 4.2)
+
+	# Low-Sanity Hallucinations (< 35% Sanity) & Unreliable Field Journal Margin Notes
+	if GameState.sanity < 35.0 or GameState.insight >= 75.0:
+		GameState.record_journal_margin_corruption()
+	if GameState.sanity < 35.0:
+		_low_sanity_thought_cd = maxf(0.0, _low_sanity_thought_cd - dt)
+		if _low_sanity_thought_cd <= 0.0 and not GameState.hidden_full and GameState.callout_cd <= 0.0:
+			var hall := GameState.CosmicHorrorPackScript.pick_low_sanity_thought(GameState.chapter, _low_sanity_idx)
+			_low_sanity_idx += 1
+			_low_sanity_thought_cd = randf_range(24.0, 34.0)
+			if hall != "":
 				GameState.callout_cd = 5.5
-				GameState.field_thought.emit(String(arch_d.get("note", "")), 3.0)
+				GameState.field_thought.emit(hall, 4.0)
+
+	# Diegetic Holstered REC-4 Static Bleed (Insight >= 75% or Sanity < 40%)
+	if GameState.insight >= 75.0 or GameState.sanity < 40.0:
+		_phantom_radio_cd = maxf(0.0, _phantom_radio_cd - dt)
+		if _phantom_radio_cd <= 0.0 and not GameState.hidden_full and GameState.callout_cd <= 0.0:
+			var intercept := GameState.CosmicHorrorPackScript.pick_phantom_intercept(GameState.chapter, _phantom_radio_idx)
+			_phantom_radio_idx += 1
+			_phantom_radio_cd = randf_range(30.0, 44.0)
+			if intercept != "":
+				AudioEngine.play_sfx("radio_tune", -14.0, 0.88)
+				GameState.callout_cd = 6.0
+				GameState.field_thought.emit(intercept, 4.4)
 
 	# Insight >= 60 Sixth Sense: Subsurface Resonance near unlooted secret walls
 	if _insight_sense_cd > 0.0:

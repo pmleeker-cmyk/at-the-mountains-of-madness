@@ -272,6 +272,14 @@ func _stun(c: Dictionary, seconds: float, label: String) -> void:
 	GameState.float_text_requested.emit(float(c["x"]), float(c["y"]) + 1.6, label, Color(0.94, 0.97, 1.0))
 
 
+const BESTIARY_KIND_MAP := {
+	"polyp": "flying_polyp",
+	"migo": "mi_go",
+	"nightgaunt": "night_gaunt",
+	"jenkin": "brown_jenkin",
+}
+
+
 ## A magnesium flashbulb went off. Returns how many creatures it affected.
 func on_camera_flash() -> int:
 	var hit := 0
@@ -281,9 +289,11 @@ func on_camera_flash() -> int:
 		if absf(dx) > FLASH_REACH or dx * float(GameState.player_dir) < -1.8:
 			continue
 		hit += 1
+		var ckind := String(c["kind"])
+		GameState.record_bestiary_encounter(String(BESTIARY_KIND_MAP.get(ckind, ckind)))
 		var st := String(c.get("state", "PATROL"))
 		var overload := lamp_lit and (st == "WINDUP" or st == "STRIKE")
-		if String(c["kind"]) == "polyp":
+		if ckind == "polyp":
 			_retreat(c, 10.0 if overload else 7.0, "PHOTOCHEMICAL OVERLOAD! +5 INS" if overload else "DISPERSED")
 			c["vis"] = 1.0 # the flash shows the whole of it for an instant
 		else:
@@ -305,11 +315,13 @@ func on_swing(hit_x: float) -> bool:
 		var in_reach := absf(cx - hit_x) < 2.2 or (dx_dir >= -0.65 and dx_dir <= 2.95)
 		if kind == "polyp":
 			if in_reach and absf(float(c["y"]) - GameState.player_y) < 2.4:
+				GameState.record_bestiary_encounter("flying_polyp")
 				c["vis"] = maxf(float(c.get("vis", 0.14)), 0.72)
 				actors.spawn_sonic_pulse(cx, float(c["y"]) + 0.55, Color(0.62, 0.88, 1.0, 0.85), 2.1)
 				GameState.float_text_requested.emit(cx, float(c["y"]) + 1.45, "INTANGIBLE · FLASH [V]!", Color(0.72, 0.92, 1.0))
 			continue # there is nothing solid to strike
 		if in_reach and absf(float(c["y"]) - GameState.player_y) < 1.95:
+			GameState.record_bestiary_encounter(String(BESTIARY_KIND_MAP.get(kind, kind)))
 			var st := String(c.get("state", "PATROL"))
 			if st == "WINDUP" or st == "STRIKE":
 				_retreat(c, 7.5, "DEFLECTED! +5 SAN")

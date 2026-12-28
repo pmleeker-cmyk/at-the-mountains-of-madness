@@ -674,6 +674,8 @@ func release_aimed_throw() -> bool:
 		GameState.shake = maxf(GameState.shake, 0.35)
 		AudioEngine.play_sfx("flare")
 		GameState.emit_echo(GameState.player_x, 12.0, 7.5)
+		if GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0:
+			GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - 1.5)
 		hud.refresh()
 		return true
 	elif kind == "charge":
@@ -686,6 +688,9 @@ func release_aimed_throw() -> bool:
 		actors.spawn_charge(cx, vx, vy, GameState.player_y + 1.25)
 		AudioEngine.play_sfx("brass")
 		GameState.float_text_requested.emit(cx, GameState.player_y + 1.5, "FUSE LIT — CLEAR OUT!", Color(1.0, 0.60, 0.41))
+		if GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0:
+			GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - 3.5)
+			GameState.field_thought.emit("The charge echoes across the Hungarian valley—midnight draws nearer.", 2.8)
 		hud.refresh()
 		return true
 	return false

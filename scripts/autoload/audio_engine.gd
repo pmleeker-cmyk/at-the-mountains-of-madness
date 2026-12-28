@@ -1176,6 +1176,14 @@ func _synthesize_expedition_extras() -> void:
 	_mix_into(glac, _gen_tone(1.3, 440.0, 446.0, "tri", 0.09), 0.12)
 	_sfx_streams["commoriom_resonance"] = _make_wav(glac)
 
+	# Stregoicavar (Ch. VIII) thin maddening Carpathian flute overtones near midnight
+	var flute := PackedFloat32Array()
+	flute.resize(int(1.65 * SAMPLE_RATE))
+	_mix_into(flute, _gen_tone(0.65, 659.0, 698.0, "sine", 0.11), 0.0)
+	_mix_into(flute, _gen_tone(0.55, 784.0, 740.0, "tri", 0.08), 0.55)
+	_mix_into(flute, _gen_tone(0.50, 988.0, 932.0, "sine", 0.06), 1.05)
+	_sfx_streams["carpathian_flute"] = _make_wav(flute)
+
 
 func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level: float = 0.0, dunwich_dist: float = 99.0, midnight_timer: float = 120.0) -> String:
 	if chapter == 0 or GameState.muted:
@@ -1232,11 +1240,14 @@ func tick_expedition_ambience(dt: float, chapter: int, sanity: float, tide_level
 				_exp_ambient_timer = 6.2
 				played = "commoriom_resonance"
 			8:
-				# Stregoicavar distant iron bell tolls as midnight approaches (< 45s)
+				# Stregoicavar distant iron bell (< 45s) layered with thin Carpathian flutes (< 30s)
 				if midnight_timer < 45.0:
 					play_sfx("stregoicavar_bell", -10.0, 0.98)
 					campus_cue_counts["stregoicavar_bell"] = int(campus_cue_counts.get("stregoicavar_bell", 0)) + 1
 					played = "stregoicavar_bell"
+					if midnight_timer < 30.0:
+						play_sfx("carpathian_flute", -12.0, randf_range(0.96, 1.05))
+						campus_cue_counts["carpathian_flute"] = int(campus_cue_counts.get("carpathian_flute", 0)) + 1
 				_exp_ambient_timer = 6.5
 			_:
 				_exp_ambient_timer = 5.0
