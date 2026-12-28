@@ -31,6 +31,10 @@ const EDGE := 16.0
 const MSG_MAX_W := 640.0
 ## How solid the dark plates behind HUD text are (1.0 = fully opaque).
 const PLATE_ALPHA := 0.80
+## HUD type sizes. Larger than the menu scale: the HUD is read at a glance, often from a sofa.
+const HUD_FS_TEXT := 14 # messages, prompts, objective, pocket strip values
+const HUD_FS_LABEL := 12 # the small engraved captions (HEAT / SAN / ECHO, pocket strip names)
+const COL_HUD_QUIET := Color("efe6d2", 0.86) # resting colour of HUD captions and corner buttons
 ## Floating world tags stay below the top-centre stack and above the subtitle line.
 const TAG_TOP := 128.0
 const TAG_BOTTOM := 150.0
@@ -159,6 +163,12 @@ func _plate(alpha: float = PLATE_ALPHA, border_col: Color = Color(MenuStyle.COL_
 	return sb
 
 
+## Styles a HUD label on the HUD's own type scale ("micro" captions, everything else text size).
+func _hud_label(lbl: Label, role: String, col: Color) -> void:
+	lbl.add_theme_font_size_override("font_size", HUD_FS_LABEL if role == "micro" else HUD_FS_TEXT)
+	lbl.add_theme_color_override("font_color", COL_HUD_QUIET if col == MenuStyle.COL_VELLUM_DIM else col)
+
+
 func _panel(style: StyleBox) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", style)
@@ -172,8 +182,8 @@ func _quiet_button(text: String) -> Button:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.text = text
 	btn.flat = true
-	btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-	btn.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
+	btn.add_theme_font_size_override("font_size", HUD_FS_TEXT)
+	btn.add_theme_color_override("font_color", COL_HUD_QUIET)
 	btn.add_theme_color_override("font_hover_color", MenuStyle.COL_BRASS_HI)
 	btn.add_theme_color_override("font_pressed_color", MenuStyle.COL_BRASS)
 	var empty := StyleBoxEmpty.new()
@@ -286,7 +296,7 @@ func _build_top_left() -> void:
 		var lbl := Label.new()
 		lbl.text = spec[0]
 		lbl.custom_minimum_size = Vector2(50, 0)
-		MenuStyle.style_label(lbl, "micro", COL_FLARE_HI if spec[0] == "ECHO" else MenuStyle.COL_VELLUM_DIM)
+		_hud_label(lbl, "micro", COL_FLARE_HI if spec[0] == "ECHO" else MenuStyle.COL_VELLUM_DIM)
 		var bar := _make_bar(spec[1])
 		row.add_child(lbl)
 		row.add_child(bar)
@@ -294,7 +304,7 @@ func _build_top_left() -> void:
 			var d_lbl := Label.new()
 			d_lbl.text = ""
 			d_lbl.visible = false
-			MenuStyle.style_label(d_lbl, "micro", COL_FLARE_HI)
+			_hud_label(d_lbl, "micro", COL_FLARE_HI)
 			row.add_child(d_lbl)
 			if spec[0] == "HEAT":
 				_heat_delta_label = d_lbl
@@ -317,7 +327,7 @@ func _build_top_left() -> void:
 	_status_pill.visible = false
 	left_col.add_child(_status_pill)
 	_status_pill_label = Label.new()
-	MenuStyle.style_label(_status_pill_label, "micro", COL_STEALTH)
+	_hud_label(_status_pill_label, "micro", COL_STEALTH)
 	_status_pill.add_child(_status_pill_label)
 
 	# Companion Field Directive: one small brass tag, only while the directive is unspent
@@ -326,7 +336,7 @@ func _build_top_left() -> void:
 	_directive_pill.visible = false
 	left_col.add_child(_directive_pill)
 	_directive_label = Label.new()
-	MenuStyle.style_label(_directive_label, "micro", COL_BRASS_HI)
+	_hud_label(_directive_label, "micro", COL_BRASS_HI)
 	_directive_pill.add_child(_directive_label)
 
 
@@ -354,7 +364,7 @@ func _build_top_right() -> void:
 	_zone_label = Label.new()
 	_zone_label.text = "LAKE'S CAMP"
 	_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_zone_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_zone_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_zone_label.add_theme_color_override("font_color", COL_SNOW)
 	zone_box.add_child(_zone_label)
 
@@ -421,7 +431,7 @@ func _build_top_centre() -> void:
 	# What to do next, always on screen, under the strip whose gold pointer shows where
 	_objective_label = Label.new()
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_objective_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_objective_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_objective_label.add_theme_color_override("font_color", COL_BRASS_HI)
 	goal_box.add_child(_objective_label)
 
@@ -432,7 +442,7 @@ func _build_top_centre() -> void:
 	top_col.add_child(_alert_panel)
 	_banner_label = Label.new()
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_banner_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_alert_panel.add_child(_banner_label)
 
 	# Gate holdout countdown: a thin strip directly under the alert, filling as the seal gives way
@@ -460,7 +470,7 @@ func _build_top_centre() -> void:
 	top_col.add_child(_toast_panel)
 	_toast_label = Label.new()
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_toast_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_toast_label.add_theme_color_override("font_color", COL_SNOW)
 	_toast_panel.add_child(_toast_label)
 
@@ -471,7 +481,7 @@ func _build_top_centre() -> void:
 	top_col.add_child(_dmg_panel)
 	_dmg_label = Label.new()
 	_dmg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dmg_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_dmg_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_dmg_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.82))
 	_dmg_panel.add_child(_dmg_label)
 
@@ -502,7 +512,7 @@ func _build_bottom() -> void:
 
 	_pack_label = Label.new()
 	_pack_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	MenuStyle.style_label(_pack_label, "caption", MenuStyle.COL_VELLUM)
+	_hud_label(_pack_label, "caption", MenuStyle.COL_VELLUM)
 	pack_box.add_child(_pack_label)
 
 	_pack_row = HBoxContainer.new()
@@ -550,7 +560,7 @@ func _build_bottom() -> void:
 	sub_col.add_child(_thought_panel)
 	_thought_label = Label.new()
 	_thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_thought_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_thought_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_thought_label.add_theme_color_override("font_color", COL_SNOW)
 	_thought_panel.add_child(_thought_label)
 
@@ -569,7 +579,7 @@ func _build_world_tags() -> void:
 	_prompt_key = MenuStyle.keycap("E")
 	prompt_row.add_child(_prompt_key)
 	_prompt_label = Label.new()
-	_prompt_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_prompt_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_prompt_label.add_theme_color_override("font_color", COL_SNOW)
 	prompt_row.add_child(_prompt_label)
 
@@ -581,7 +591,7 @@ func _build_world_tags() -> void:
 	_danger_panel.visible = false
 	_hud_root.add_child(_danger_panel)
 	_danger_label = Label.new()
-	_danger_label.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	_danger_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_danger_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.80))
 	_danger_panel.add_child(_danger_label)
 
@@ -688,7 +698,7 @@ func _pack_caption(text: String, col: Color = MenuStyle.COL_VELLUM_DIM) -> Label
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	MenuStyle.style_label(lbl, "micro", col)
+	_hud_label(lbl, "micro", col)
 	return lbl
 
 
@@ -697,7 +707,7 @@ func _pack_value(text: String, col: Color = MenuStyle.COL_VELLUM) -> Label:
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	MenuStyle.style_label(lbl, "caption", col)
+	_hud_label(lbl, "caption", col)
 	return lbl
 
 
@@ -799,7 +809,7 @@ func refresh() -> void:
 		var mail_suffix := ("  ·  ✉ %d MAIL READY" % ready_n) if ready_n > 0 else ""
 		obj = "%s  ·  MISKATONIC UNIVERSITY%s" % [GameState.get_campus_date_label(), mail_suffix]
 	elif GameState.chapter == 8:
-		obj = "THE BLACK STONE · STREGOICAVAR · MIDNIGHT %ds" % ceili(GameState.stregoicavar_midnight_timer)
+		obj = "MIDNIGHT WATCH" # the goal line carries the live countdown; a second, slower-refreshing copy here disagreed with it
 		status_count = -1
 	elif GameState.chapter == 7:
 		obj = "EIBON THRESHOLD · COMMORIOM"
@@ -1043,7 +1053,7 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 			_heat_label.add_theme_color_override("font_color", COL_CYAN)
 		else:
 			_heat_label.text = "HEAT"
-			_heat_label.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
+			_heat_label.add_theme_color_override("font_color", COL_HUD_QUIET)
 	if _sanity_rect:
 		if GameState.sanity < 45.0:
 			var strain := clampf((45.0 - GameState.sanity) / 45.0, 0.0, 1.0)
@@ -1320,7 +1330,7 @@ func _on_field_thought(msg: String, duration: float) -> void:
 func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:
 	var lbl := Label.new()
 	lbl.text = GameState.key_text(txt)
-	lbl.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	lbl.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.04, 0.95))
 	lbl.add_theme_constant_override("outline_size", 3)
