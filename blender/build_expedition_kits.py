@@ -494,3 +494,174 @@ def build_catwalk_pillar(out_path):
     return k.finish(out_path)
 
 
+# ---------------------------------------------------------------------------
+# 14. 1931 Cast-Iron Potbelly Antarctic Expedition Stove (base at y=0)
+# ---------------------------------------------------------------------------
+def build_camp_stove(out_path):
+    k = Kit()
+    iron = KM("Iron")
+    dark = KM("BasaltDark")
+    brass = KM("Brass")
+
+    # Heavy circular hearth base plate & 4 flared cast-iron claw feet (y=0..0.14)
+    k.cyl(0.42, 0.40, 0.04, (0.0, 0.02, 0.0), dark, segs=10, name="HearthPlate")
+    for i in range(4):
+        ang = math.radians(45.0 + i * 90.0)
+        k.box((0.08, 0.13, 0.12), (0.28 * math.cos(ang), 0.09, 0.28 * math.sin(ang)), iron, bevel=0.010, rot=(0.0, -45.0 - i * 90.0, 14.0), name=f"StoveFoot_{i}")
+
+    # Lower ash-box cylinder, bulging ribbed potbelly firebox, & flanged cooktop (y=0.14..0.84)
+    k.cyl(0.32, 0.34, 0.18, (0.0, 0.23, 0.0), iron, segs=10, name="AshBase")
+    k.cyl(0.36, 0.38, 0.26, (0.0, 0.44, 0.0), iron, segs=10, name="BellyLower")
+    k.cyl(0.38, 0.30, 0.22, (0.0, 0.67, 0.0), iron, segs=10, name="BellyUpper")
+    # Decorative cast-iron heat-radiating belly ribs
+    for ry in (0.31, 0.56, 0.77):
+        r_rad = 0.395 if ry == 0.56 else 0.345
+        k.cyl(r_rad, r_rad, 0.032, (0.0, ry, 0.0), brass if ry == 0.56 else dark, segs=10, name="BellyRing")
+    k.cyl(0.34, 0.32, 0.055, (0.0, 0.805, 0.0), iron, segs=10, name="CooktopRim")
+
+    # Front cast-iron firebox doorframe (leaves open window around y=0.42, z=+0.34 for glowing ember core)
+    k.box((0.36, 0.045, 0.07), (0.0, 0.54, 0.34), iron, bevel=0.006, name="FireboxTop")
+    k.box((0.36, 0.045, 0.07), (0.0, 0.30, 0.34), iron, bevel=0.006, name="FireboxBot")
+    for sx in (-0.16, 0.16):
+        k.box((0.05, 0.28, 0.07), (sx, 0.42, 0.34), iron, bevel=0.006, name="FireboxJamb")
+    # Vertical iron grate bars across the open firebox window + brass latch handle
+    for gx in (-0.07, 0.0, 0.07):
+        k.box((0.020, 0.22, 0.025), (gx, 0.42, 0.365), dark, bevel=0.003, name="FireboxGrateBar")
+    k.box((0.06, 0.04, 0.05), (0.19, 0.42, 0.37), brass, bevel=0.005, name="DoorLatch")
+
+    # Brass expedition tea kettle resting on the cooktop (+x side)
+    k.cyl(0.115, 0.095, 0.13, (0.13, 0.895, 0.05), brass, segs=10, name="KettleBody")
+    k.cyl(0.065, 0.055, 0.035, (0.13, 0.975, 0.05), iron, segs=8, name="KettleLid")
+
+    # Tall riveted stovepipe flue with damper collar & chimney cap (-x rear side, y=0.80..2.18)
+    k.cyl(0.105, 0.090, 0.12, (-0.09, 0.86, -0.06), iron, segs=10, name="FlueCollar")
+    k.cyl(0.082, 0.076, 1.24, (-0.09, 1.50, -0.06), iron, segs=10, name="FluePipe")
+    for fy in (1.15, 1.62, 2.02):
+        k.cyl(0.092, 0.092, 0.035, (-0.09, fy, -0.06), brass if fy == 1.15 else dark, segs=10, name="FlueBand")
+    k.cyl(0.14, 0.04, 0.09, (-0.09, 2.15, -0.06), iron, segs=8, name="FlueCap")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 15. Carved Cyclopean Mural Architrave Frame (open center at z=-1.26)
+# ---------------------------------------------------------------------------
+def build_mural_frame(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    brass = KM("Brass")
+
+    # Stepped carved altar sill at bottom (y=0.32..0.56)
+    k.box((2.52, 0.22, 0.34), (0.0, 0.43, 0.0), dark, bevel=0.018, name="MuralSillBase")
+    k.box((2.32, 0.10, 0.28), (0.0, 0.56, 0.02), basalt, bevel=0.014, name="MuralSillCap")
+
+    # Flanking fluted five-sided basalt jamb piers (x=+/-1.14, y=0.56..3.12)
+    for sx in (-1.14, 1.14):
+        k.box((0.24, 2.58, 0.26), (sx, 1.84, 0.0), basalt, bevel=0.018, name="MuralJamb")
+        k.box((0.30, 0.14, 0.32), (sx, 3.08, 0.02), dark, bevel=0.014, name="MuralJambCap")
+        # Brass surveyor mounting clasps along the outer edge
+        for cy in (1.15, 2.52):
+            k.box((0.28, 0.08, 0.29), (sx, cy, 0.01), brass, bevel=0.006, name="MuralClasp")
+
+    # Stepped pentagonal architrave crown lintel & central Elder keystone boss (y=3.14..3.42)
+    k.box((2.56, 0.20, 0.30), (0.0, 3.20, 0.02), basalt, bevel=0.018, name="MuralLintel")
+    k.box((2.70, 0.11, 0.36), (0.0, 3.35, 0.04), dark, bevel=0.016, name="MuralCornice")
+    k.cyl(0.18, 0.14, 0.10, (0.0, 3.22, 0.16), dark, segs=5, rot=(90.0, 0.0, 18.0), name="MuralKeystone")
+    k.cyl(0.075, 0.060, 0.12, (0.0, 3.22, 0.17), brass, segs=5, rot=(90.0, 0.0, 54.0), name="MuralKeySeal")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 16. Bulkhead Counterweight Lever Pedestal (base at y=0, LeverArm pivots y=1.08)
+# ---------------------------------------------------------------------------
+def build_bulkhead_lever(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    iron = KM("Iron")
+    brass = KM("Brass")
+
+    # Stepped pentagonal stone anchor plinth (y=0..0.72)
+    k.cyl(0.38, 0.34, 0.16, (0.0, 0.08, 0.0), dark, segs=5, name="LeverPlinthBase")
+    k.cyl(0.30, 0.24, 0.56, (0.0, 0.44, 0.0), basalt, segs=5, name="LeverPedestal")
+    k.cyl(0.28, 0.26, 0.08, (0.0, 0.74, 0.0), dark, segs=5, name="LeverCap")
+
+    # Heavy cast-iron notched gear quadrant housing & brass bearing axle (y=0.78..1.04)
+    k.box((0.46, 0.22, 0.26), (0.0, 0.88, 0.02), iron, bevel=0.014, name="GearHousing")
+    for sx in (-0.22, 0.22):
+        k.cyl(0.12, 0.12, 0.05, (sx, 0.94, 0.02), brass, segs=8, rot=(0.0, 0.0, 90.0), name="AxleFlange")
+    # Slotted brass quadrant arch flanking the lever throw
+    k.box((0.50, 0.06, 0.06), (0.0, 0.99, 0.13), brass, bevel=0.008, name="QuadrantFront")
+    k.box((0.50, 0.06, 0.06), (0.0, 0.99, -0.09), brass, bevel=0.008, name="QuadrantRear")
+    # Front riveted brass instruction plate
+    k.box((0.22, 0.14, 0.03), (0.0, 0.52, 0.25), brass, bevel=0.005, name="LeverPlaque")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 17. Chapter II Subterranean Sea Elder Beacon Obelisk (base y=0, crystal y=3.35)
+# ---------------------------------------------------------------------------
+def build_sea_beacon(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    brass = KM("Brass")
+    ice = KM("GlacialIce")
+
+    # Three-tiered cyclopean pentagonal dais (y=0..0.52)
+    k.cyl(0.84, 0.76, 0.18, (0.0, 0.09, 0.0), dark, segs=5, name="BeaconDais0")
+    k.cyl(0.68, 0.58, 0.20, (0.0, 0.28, 0.0), basalt, segs=5, name="BeaconDais1")
+    k.cyl(0.54, 0.48, 0.16, (0.0, 0.46, 0.0), dark, segs=5, name="BeaconDais2")
+
+    # Tapered five-sided obsidian obelisk shaft with 5 fluted corner buttresses (y=0.52..2.92)
+    k.cyl(0.42, 0.21, 2.40, (0.0, 1.72, 0.0), dark, segs=5, name="BeaconShaft")
+    for i in range(5):
+        ang = i * math.tau / 5.0
+        bx = 0.30 * math.cos(ang)
+        bz = 0.30 * math.sin(ang)
+        k.box((0.085, 2.24, 0.085), (bx, 1.66, bz), basalt, bevel=0.010, rot=(0.0, math.degrees(-ang), 0.0), name=f"BeaconButtress_{i}")
+
+    # Twin recessed brass & glacial-cyan containment rings around the obelisk waist
+    for ry, rad in ((1.22, 0.38), (2.18, 0.30), (2.86, 0.26)):
+        k.cyl(rad, rad, 0.055, (0.0, ry, 0.0), brass if ry != 2.18 else ice, segs=5, name="BeaconRing")
+
+    # Five angled obsidian & brass cradle prongs embracing the floating beacon crystal (y=2.90..3.42)
+    for i in range(5):
+        ang = i * math.tau / 5.0 + math.radians(36.0)
+        px = 0.32 * math.cos(ang)
+        pz = 0.32 * math.sin(ang)
+        k.box((0.075, 0.58, 0.075), (px, 3.16, pz), basalt, bevel=0.010, rot=(math.degrees(0.28 * math.sin(ang)), math.degrees(-ang), math.degrees(-0.28 * math.cos(ang))), name=f"BeaconProng_{i}")
+
+    return k.finish(out_path)
+
+
+# ---------------------------------------------------------------------------
+# 18. Crumbling Five-Sided Basalt Masonry Stair Steps (unit 1.0 x 1.0 x 0.84, y=0..1)
+# ---------------------------------------------------------------------------
+def build_stair_steps(out_path):
+    k = Kit()
+    basalt = KM("Basalt")
+    dark = KM("BasaltDark")
+    rng = random.Random(257)
+
+    # Three stepped overlapping dressed basalt treads (unit span x=-0.5..+0.5, y=0..1.0)
+    treads = 3
+    for i in range(treads):
+        frac = (i + 1) / float(treads)
+        sx = -0.5 + (i + 0.5) / float(treads)
+        tw = 1.0 / float(treads) + 0.04
+        # Recessed dark mortar riser body
+        k.box((tw - 0.02, frac - 0.06, 0.74), (sx, (frac - 0.06) * 0.5, 0.0), dark, bevel=0.008, name=f"StairRiser_{i}")
+        # Overhanging beveled flagstone tread nosing
+        k.box((tw + 0.02, 0.075, 0.84), (sx, frac - 0.038, 0.02), basalt, bevel=0.014, rot=(0.0, 0.0, rng.uniform(-1.0, 1.0)), name=f"StairTread_{i}")
+        # Corner rubble detail along the lower rear cheek
+        if i < 2:
+            stone(k, (sx - 0.08, frac * 0.35, 0.36), (0.14, 0.14, 0.14), dark, rng, tilt=10.0, name=f"StairRubble_{i}")
+
+    return k.finish(out_path)
+
+
+

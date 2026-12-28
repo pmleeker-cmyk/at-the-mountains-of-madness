@@ -23,6 +23,11 @@ const MODEL_PATHS := {
 	"tile_flagstone": "res://assets/models/tile_cyclopean_flagstone.glb",
 	"kit_catwalk_corbel": "res://assets/models/kit_catwalk_corbel.glb",
 	"kit_catwalk_pillar": "res://assets/models/kit_catwalk_pillar.glb",
+	"kit_camp_stove": "res://assets/models/kit_camp_stove.glb",
+	"kit_mural_frame": "res://assets/models/kit_mural_frame.glb",
+	"kit_bulkhead_lever": "res://assets/models/kit_bulkhead_lever.glb",
+	"kit_sea_beacon": "res://assets/models/kit_sea_beacon.glb",
+	"kit_stair_steps": "res://assets/models/kit_stair_steps.glb",
 }
 
 var _loaded_scenes: Dictionary = {}
@@ -573,14 +578,19 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 
 	match kind:
 		"stove":
-			var stove := _make_prism(0.34, 0.28, 0.76, 6, Color(0.11, 0.10, 0.10), 0.58, 0.78, Color.BLACK, 0.0, _stone_normal_tex)
-			stove.position = Vector3(0.0, 0.38, 0.0)
-			root.add_child(stove)
-			var pipe := _make_prism(0.08, 0.07, 1.35, 6, Color(0.09, 0.09, 0.10), 0.55, 0.82)
-			pipe.position = Vector3(-0.08, 1.38, -0.06)
-			root.add_child(pipe)
-			var ember := _make_box(Vector3(0.32, 0.18, 0.22), Color(1.0, 0.52, 0.14), 0.35, 0.0, Color(1.0, 0.48, 0.12), 3.6, false)
-			ember.position = Vector3(0.0, 0.42, 0.14)
+			if _loaded_scenes.has("kit_camp_stove"):
+				var stove_m := _camp_model("kit_camp_stove")
+				stove_m.name = "CampStove"
+				root.add_child(stove_m)
+			else:
+				var stove := _make_prism(0.34, 0.28, 0.76, 6, Color(0.11, 0.10, 0.10), 0.58, 0.78, Color.BLACK, 0.0, _stone_normal_tex)
+				stove.position = Vector3(0.0, 0.38, 0.0)
+				root.add_child(stove)
+				var pipe := _make_prism(0.08, 0.07, 1.35, 6, Color(0.09, 0.09, 0.10), 0.55, 0.82)
+				pipe.position = Vector3(-0.08, 1.38, -0.06)
+				root.add_child(pipe)
+			var ember := _make_box(Vector3(0.28, 0.18, 0.10), Color(1.0, 0.52, 0.14), 0.35, 0.0, Color(1.0, 0.48, 0.12), 3.6, false)
+			ember.position = Vector3(0.0, 0.42, 0.31)
 			root.add_child(ember)
 			var light := OmniLight3D.new()
 			light.light_color = Color(1.0, 0.62, 0.24)
@@ -733,22 +743,28 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			tl.position = Vector3(0.0, 0.72, 0.38)
 			root.add_child(tl)
 		"mural":
-			# Recessed open obsidian frame so Blender's sculpted 5-pointed star reliefs remain visible
-			var bar_color := Color(0.08, 0.10, 0.12)
-			var top_bar := _make_box(Vector3(2.35, 0.18, 0.22), bar_color, 0.84)
-			top_bar.position = Vector3(0.0, 3.18, -1.26)
-			root.add_child(top_bar)
-			var bot_bar := _make_box(Vector3(2.35, 0.24, 0.28), bar_color, 0.84)
-			bot_bar.position = Vector3(0.0, 0.45, -1.24)
-			root.add_child(bot_bar)
-			var left_bar := _make_box(Vector3(0.18, 2.75, 0.22), bar_color, 0.84)
-			left_bar.position = Vector3(-1.12, 1.82, -1.26)
-			root.add_child(left_bar)
-			var right_bar := _make_box(Vector3(0.18, 2.75, 0.22), bar_color, 0.84)
-			right_bar.position = Vector3(1.12, 1.82, -1.26)
-			root.add_child(right_bar)
+			# Sculpted open five-sided obsidian architrave so Blender's carved star reliefs remain visible
+			if _loaded_scenes.has("kit_mural_frame"):
+				var mf := _camp_model("kit_mural_frame")
+				mf.name = "MuralFrame"
+				mf.position = Vector3(0.0, 0.0, -1.26)
+				root.add_child(mf)
+			else:
+				var bar_color := Color(0.08, 0.10, 0.12)
+				var top_bar := _make_box(Vector3(2.35, 0.18, 0.22), bar_color, 0.84)
+				top_bar.position = Vector3(0.0, 3.18, -1.26)
+				root.add_child(top_bar)
+				var bot_bar := _make_box(Vector3(2.35, 0.24, 0.28), bar_color, 0.84)
+				bot_bar.position = Vector3(0.0, 0.45, -1.24)
+				root.add_child(bot_bar)
+				var left_bar := _make_box(Vector3(0.18, 2.75, 0.22), bar_color, 0.84)
+				left_bar.position = Vector3(-1.12, 1.82, -1.26)
+				root.add_child(left_bar)
+				var right_bar := _make_box(Vector3(0.18, 2.75, 0.22), bar_color, 0.84)
+				right_bar.position = Vector3(1.12, 1.82, -1.26)
+				root.add_child(right_bar)
 			var glyph_bar := _make_box(Vector3(1.15, 0.08, 0.10), Color(0.32, 0.72, 0.80), 0.35, 0.2, Color(0.38, 0.82, 0.90), 1.3, false)
-			glyph_bar.position = Vector3(0.0, 0.56, -1.12)
+			glyph_bar.position = Vector3(0.0, 0.62, -1.12)
 			glyph_bar.name = "Relief"
 			root.add_child(glyph_bar)
 			var ml := OmniLight3D.new()
@@ -767,12 +783,18 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			root.add_child(_gate_light)
 		"beacon":
 			# Five-fold Elder Thing obsidian obelisk & angular bipyramidal crystal
-			var plinth := _make_prism(0.76, 0.58, 0.42, 5, Color(0.06, 0.08, 0.10), 0.82, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
-			plinth.position = Vector3(0.0, 0.21, -0.35)
-			root.add_child(plinth)
-			var obelisk := _make_prism(0.46, 0.22, 2.75, 5, Color(0.08, 0.11, 0.14), 0.76, 0.30, Color.BLACK, 0.0, _stone_normal_tex)
-			obelisk.position = Vector3(0.0, 1.65, -0.35)
-			root.add_child(obelisk)
+			if _loaded_scenes.has("kit_sea_beacon"):
+				var bm_node := _camp_model("kit_sea_beacon")
+				bm_node.name = "SeaBeaconObelisk"
+				bm_node.position = Vector3(0.0, 0.0, -0.35)
+				root.add_child(bm_node)
+			else:
+				var plinth := _make_prism(0.76, 0.58, 0.42, 5, Color(0.06, 0.08, 0.10), 0.82, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
+				plinth.position = Vector3(0.0, 0.21, -0.35)
+				root.add_child(plinth)
+				var obelisk := _make_prism(0.46, 0.22, 2.75, 5, Color(0.08, 0.11, 0.14), 0.76, 0.30, Color.BLACK, 0.0, _stone_normal_tex)
+				obelisk.position = Vector3(0.0, 1.65, -0.35)
+				root.add_child(obelisk)
 			var crystal := MeshInstance3D.new()
 			var sm := SphereMesh.new()
 			sm.radius = 0.36
@@ -802,9 +824,15 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 		"innsmouth_zadok":
 			root.add_child(_build_zadok())
 		"bulkhead_lever":
-			var base := _make_prism(0.32, 0.22, 0.95, 5, Color(0.09, 0.11, 0.13), 0.84, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
-			base.position = Vector3(0.0, 0.48, -0.35)
-			root.add_child(base)
+			if _loaded_scenes.has("kit_bulkhead_lever"):
+				var lev_base := _camp_model("kit_bulkhead_lever")
+				lev_base.name = "LeverPedestal"
+				lev_base.position = Vector3(0.0, 0.0, -0.35)
+				root.add_child(lev_base)
+			else:
+				var base := _make_prism(0.32, 0.22, 0.95, 5, Color(0.09, 0.11, 0.13), 0.84, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
+				base.position = Vector3(0.0, 0.48, -0.35)
+				root.add_child(base)
 			var arm := _make_box(Vector3(0.08, 0.85, 0.08), Color(0.76, 0.56, 0.24), 0.34, 0.86, Color(0.92, 0.62, 0.22), 0.9, false)
 			arm.position = Vector3(0.0, 1.08, -0.30)
 			arm.rotation_degrees.z = 28.0
@@ -947,6 +975,13 @@ func _build_violet_rim_bay(cx: float, z_idx: int) -> Node3D:
 	causeway.position = Vector3(0.0, -0.18, -0.65)
 	root.add_child(causeway)
 
+	if _loaded_scenes.has("tile_flagstone"):
+		for ft_i in range(2):
+			var ft := _camp_model("tile_flagstone")
+			ft.name = "RimFlagstone_%d" % ft_i
+			ft.position = Vector3(-4.0 + float(ft_i) * 8.0, 0.0, 0.0)
+			root.add_child(ft)
+
 	var curb := _make_box(Vector3(GameState.ZONE_LEN + 0.40, 0.24, 0.42), obs_dark, 0.78, 0.24)
 	curb.position = Vector3(0.0, 0.12, -2.85)
 	root.add_child(curb)
@@ -960,10 +995,18 @@ func _build_violet_rim_bay(cx: float, z_idx: int) -> Node3D:
 	for p_i in range(pillar_offsets.size()):
 		var px: float = pillar_offsets[p_i]
 		var ph: float = 2.9 + float(((z_idx + p_i) * 3) % 4) * 0.82
-		var col := _make_prism(0.48, 0.36, ph, 5, obs_dark, 0.84, 0.20, Color.BLACK, 0.0, _stone_normal_tex)
-		col.position = Vector3(px, ph * 0.5, -2.75)
-		col.rotation_degrees.y = float(p_i * 36 + z_idx * 18)
-		root.add_child(col)
+		if _loaded_scenes.has("kit_catwalk_pillar"):
+			var col_m := _camp_model("kit_catwalk_pillar")
+			col_m.name = "RimPillar_%d" % p_i
+			col_m.position = Vector3(px, 0.0, -2.75)
+			col_m.scale = Vector3(1.55, ph, 1.55)
+			col_m.rotation_degrees.y = float(p_i * 36 + z_idx * 18)
+			root.add_child(col_m)
+		else:
+			var col := _make_prism(0.48, 0.36, ph, 5, obs_dark, 0.84, 0.20, Color.BLACK, 0.0, _stone_normal_tex)
+			col.position = Vector3(px, ph * 0.5, -2.75)
+			col.rotation_degrees.y = float(p_i * 36 + z_idx * 18)
+			root.add_child(col)
 
 		var shard := _make_prism(0.32, 0.06, 0.95, 5, obs, 0.80, 0.22, Color.BLACK, 0.0, _stone_normal_tex)
 		shard.position = Vector3(px + 0.08, ph + 0.28, -2.75)
@@ -1157,17 +1200,25 @@ func _build_platform(plat: Dictionary) -> Node3D:
 			_dress_low_step(root, w, py, 0.76, true)
 	elif kind == "stair_step":
 		# Crumbling stepped five-sided basalt masonry treads leading up to upper catwalks
-		var treads := 3
-		for t_i in range(treads):
-			var frac := float(t_i + 1) / float(treads)
-			var step_h := py * frac
-			var step_w := w / float(treads) + 0.14
-			var sx := -w * 0.5 + (float(t_i) + 0.5) * (w / float(treads))
-			# The treads stand behind the walking lane: the step is a ledge to jump
-			# onto, not a block, so nothing solid-looking is walked through.
-			var blk := _make_box(Vector3(step_w, step_h, 0.80), Color(0.09, 0.11, 0.14), 0.86, 0.12)
-			blk.position = Vector3(sx, -py + step_h * 0.5, -0.47)
-			root.add_child(blk)
+		if _loaded_scenes.has("kit_stair_steps"):
+			var st := _camp_model("kit_stair_steps")
+			st.name = "StairSteps"
+			# Stands behind the walking lane so nothing solid-looking is walked through
+			st.position = Vector3(0.0, -py, -0.47)
+			st.scale = Vector3(w, py, 1.0)
+			root.add_child(st)
+		else:
+			var treads := 3
+			for t_i in range(treads):
+				var frac := float(t_i + 1) / float(treads)
+				var step_h := py * frac
+				var step_w := w / float(treads) + 0.14
+				var sx := -w * 0.5 + (float(t_i) + 0.5) * (w / float(treads))
+				# The treads stand behind the walking lane: the step is a ledge to jump
+				# onto, not a block, so nothing solid-looking is walked through.
+				var blk := _make_box(Vector3(step_w, step_h, 0.80), Color(0.09, 0.11, 0.14), 0.86, 0.12)
+				blk.position = Vector3(sx, -py + step_h * 0.5, -0.47)
+				root.add_child(blk)
 		var trim := _make_box(Vector3(w + 0.06, 0.07, 0.10), Color(0.58, 0.44, 0.22), 0.40, 0.78, Color(0.72, 0.54, 0.24), 0.45, false)
 		trim.position = Vector3(0.0, -0.04, -0.03)
 		root.add_child(trim)
