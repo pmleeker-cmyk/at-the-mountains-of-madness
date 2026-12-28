@@ -72,7 +72,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 	var was_in_tunnel := _is_inside_low_tunnel(prev_x, GameState.player_y)
 	if GameState.chapter == 0:
 		# In Chapter 0, S / Down walks forward in 3D depth; Shift / Left-Stick click toggles slow browse stroll.
-		GameState.sneaking = Input.is_key_pressed(KEY_SHIFT) or _any_joy_button_pressed(JOY_BUTTON_LEFT_STICK)
+		GameState.sneaking = Input.is_physical_key_pressed(KEY_SHIFT) or _any_joy_button_pressed(JOY_BUTTON_LEFT_STICK)
 	else:
 		GameState.sneaking = Input.is_action_pressed("sneak") or was_in_tunnel
 	var puff_col := Color(0.66, 0.78, 0.86) if not in_ruins else Color(0.24, 0.27, 0.30)
@@ -371,11 +371,23 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 	return moving
 
 
+func _action_non_shift_key_pressed(action: String) -> bool:
+	if not InputMap.has_action(action):
+		return false
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			var kev := ev as InputEventKey
+			var kc: Key = kev.physical_keycode if kev.physical_keycode != KEY_NONE else kev.keycode
+			if kc != KEY_NONE and kc != KEY_SHIFT and Input.is_physical_key_pressed(kc):
+				return true
+	return false
+
+
 func get_campus_depth_input() -> float:
 	var z_in := 0.0
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+	if Input.is_action_pressed("depth_up") or _action_non_shift_key_pressed("jump"):
 		z_in -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+	if Input.is_action_pressed("depth_down") or _action_non_shift_key_pressed("sneak"):
 		z_in += 1.0
 	var joy_y := _first_joy_axis(JOY_AXIS_LEFT_Y, 0.18)
 	if absf(joy_y) > 0.18:
@@ -384,12 +396,13 @@ func get_campus_depth_input() -> float:
 
 
 func get_expedition_depth_input() -> float:
-	# 2.5D expedition depth steering: I / K keys, Shift + W / S (crouch into cover), or Gamepad Left Stick Y
+	# 2.5D expedition depth steering: rebindable depth_up / depth_down (default I / K),
+	# Shift + jump/sneak keys, or Gamepad Left Stick Y.
 	var z_in := 0.0
-	var shift_held := Input.is_key_pressed(KEY_SHIFT)
-	if Input.is_key_pressed(KEY_I) or (shift_held and (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))):
+	var shift_held := Input.is_physical_key_pressed(KEY_SHIFT)
+	if Input.is_action_pressed("depth_up") or (shift_held and _action_non_shift_key_pressed("jump")):
 		z_in -= 1.0
-	if Input.is_key_pressed(KEY_K) or (shift_held and (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))):
+	if Input.is_action_pressed("depth_down") or (shift_held and _action_non_shift_key_pressed("sneak")):
 		z_in += 1.0
 	var joy_y := _first_joy_axis(JOY_AXIS_LEFT_Y, 0.22)
 	if absf(joy_y) > 0.22:

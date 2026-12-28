@@ -43,6 +43,8 @@ var _rebind_status_lbl: Label
 var _listening_action: String = ""
 var _archive_label: Label
 var _base_journal_head: String = "FIELD JOURNAL"
+## When opened from the Title Screen, lock the journal strictly to Settings & Controls.
+var _title_settings_mode: bool = false
 ## The status page as it is drawn: rows of heading and value.
 var _status_rows: GridContainer
 var _seals_rule: Control
@@ -120,29 +122,42 @@ func _get_action_joy_code(action: String) -> int:
 func _apply_joy_rebind(code: int) -> void:
 	var target_act := _listening_action
 	var old_code := _get_action_joy_code(target_act)
+	var clash_lbl := GameState.find_joy_conflict(target_act, code)
 	var clash_act := ""
-	var clash_lbl := ""
-	for item in GameState.REBINDABLE_ACTIONS:
-		var other: String = String(item["action"])
-		if other == target_act:
-			continue
-		if _get_action_joy_code(other) == code:
-			clash_act = other
-			clash_lbl = String(item["label"])
-			break
+	if clash_lbl != "":
+		for item in GameState.REBINDABLE_ACTIONS:
+			var other: String = String(item["action"])
+			if other == target_act:
+				continue
+			if _get_action_joy_code(other) == code:
+				clash_act = other
+				break
+	# If the target action has no existing gamepad button to swap back, refuse the clash
+	# so one gamepad button can never trigger two actions at once.
+	if clash_act != "" and old_code < 0:
+		AudioEngine.play_sfx("lamp_off", -6.0)
+		if _rebind_status_lbl:
+			_rebind_status_lbl.text = "[%s] is already used by '%s'  ·  press a free button  ·  [START / BACK] cancels" % [
+				GameState.joy_code_label(code),
+				clash_lbl.to_upper(),
+			]
+			_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
+		return
 	GameState.rebind_action_joy_button(target_act, code, true)
 	if clash_act != "" and old_code >= 0:
 		GameState.rebind_action_joy_button(clash_act, old_code, true)
 	AudioEngine.play_sfx("brass")
 	_listening_action = ""
 	_refresh_rebind_buttons()
+	# Refresh HUD/menu hints before setting the swap confirmation so it is not overwritten.
+	_notify_bindings_changed()
 	if clash_act != "" and _rebind_status_lbl:
-		_rebind_status_lbl.text = "SWAPPED [%s] WITH '%s'%s" % [
+		_rebind_status_lbl.text = "SWAPPED [%s] WITH '%s' (NOW [%s])" % [
 			GameState.joy_code_label(code),
 			clash_lbl.to_upper(),
-			(" (NOW [%s])" % GameState.joy_code_label(old_code)) if old_code >= 0 else "",
+			GameState.joy_code_label(old_code),
 		]
-	_notify_bindings_changed()
+		_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VERDIGRIS)
 
 
 func is_listening_for_rebind() -> bool:
@@ -157,6 +172,8 @@ func refresh_hints() -> void:
 
 
 func close_label() -> String:
+	if _title_settings_mode:
+		return ui.focus.hint("CLOSE [ESC]", "CLOSE [B]")
 	return ui.focus.hint("CLOSE [%s]" % GameState.key_label("toggle_journal"), "CLOSE [B] · TABS [LB/RB]")
 
 
@@ -165,10 +182,14 @@ func focus_root() -> Control:
 
 
 func default_focus() -> Control:
+	if _title_settings_mode:
+		return _vol_slider if _vol_slider else _journal_close_btn
 	return _tab_container.get_tab_bar() if _tab_container else null
 
 
 func step_tab(direction: int) -> void:
+	if _title_settings_mode:
+		return
 	if _tab_container:
 		_tab_container.current_tab = posmod(_tab_container.current_tab + direction, _tab_container.get_tab_count())
 		AudioEngine.play_sfx("paper", -8.0)
@@ -203,7 +224,10 @@ func _find_scroll(node: Node) -> ScrollContainer:
 
 func select_journal_tab(tab_idx: int) -> void:
 	if _tab_container:
-		_tab_container.current_tab = clampi(tab_idx, 0, _tab_container.get_tab_count() - 1)
+		if _title_settings_mode:
+			_tab_container.current_tab = CONTROLS_TAB
+		else:
+			_tab_container.current_tab = clampi(tab_idx, 0, _tab_container.get_tab_count() - 1)
 
 
 func get_displayed_plate_count() -> int:
@@ -758,6 +782,11 @@ func toggle_journal(force = null) -> void:
 		AudioEngine.play_sfx("paper")
 		if next and ui.psychosis.get_psychosis_tier() >= 2:
 			AudioEngine.play_sfx("pipe_beckon", -22.0, 0.94)
+	_title_settings_mode = false
+	if _tab_container:
+		_tab_container.tabs_visible = true
+	if _archive_label:
+		_archive_label.visible = true
 	if not next:
 		_listening_action = ""
 	GameState.journal_open = next
@@ -782,9 +811,14 @@ func open_settings_tab() -> void:
 
 
 func open_title_settings() -> void:
+	_title_settings_mode = true
 	_listening_action = ""
 	GameState.journal_open = true
 	_journal_overlay.visible = true
+	if _tab_container:
+		_tab_container.tabs_visible = false
+	if _archive_label:
+		_archive_label.visible = false
 	select_journal_tab(CONTROLS_TAB)
 	_refresh_journal_content()
 
@@ -823,7 +857,7 @@ func get_caseboard_map_summary() -> Dictionary:
 func depart_from_caseboard_pin(pin_id: String = "") -> bool:
 	var target := pin_id if pin_id != "" else _caseboard_selected_pin
 	var mg := ui._main_game()
-	if mg == null or GameState.chapter != 0:
+	if mg == null or GameState.chapter != 0 or not GameState.started:
 		return false
 	toggle_journal(false)
 	match target:
@@ -1034,7 +1068,47 @@ func _refresh_caseboard() -> void:
 	_case_vbox.add_child(atlas_panel)
 
 
+func _refresh_settings_controls() -> void:
+	if _vol_slider and _vol_label:
+		_vol_slider.set_value_no_signal(GameState.volume * 100.0)
+		_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)
+	if _fs_btn:
+		_fs_btn.text = "WINDOWED" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "FULLSCREEN"
+	if _save_return_btn:
+		_save_return_btn.visible = (not _title_settings_mode) and GameState.started and not GameState.ended
+	if _outline_slider and _outline_label:
+		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
+		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
+	if _brightness_slider and _brightness_label:
+		_brightness_slider.set_value_no_signal(GameState.brightness * 100.0)
+		_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
+	if _fx_shake_check:
+		_fx_shake_check.set_pressed_no_signal(GameState.fx_screen_shake)
+	if _fx_roll_check:
+		_fx_roll_check.set_pressed_no_signal(GameState.fx_camera_roll_lock)
+	if _fx_chrom_check:
+		_fx_chrom_check.set_pressed_no_signal(GameState.fx_chromatic_aberration)
+	if _fx_hatch_check:
+		_fx_hatch_check.set_pressed_no_signal(GameState.fx_cross_hatch)
+	if _fx_haptics_check:
+		_fx_haptics_check.set_pressed_no_signal(GameState.fx_haptics)
+	if _fx_advice_check:
+		_fx_advice_check.set_pressed_no_signal(GameState.fx_full_advice)
+	if _fx_steady_check:
+		_fx_steady_check.set_pressed_no_signal(GameState.fx_steady_instruments)
+	_refresh_rebind_buttons()
+
+
 func _refresh_journal_content() -> void:
+	if _journal_close_btn:
+		_journal_close_btn.text = close_label()
+	if _title_settings_mode:
+		_base_journal_head = "SETTINGS & CONTROLS"
+		_journal_head.text = _base_journal_head
+		if _tab_container:
+			_tab_container.current_tab = CONTROLS_TAB
+		_refresh_settings_controls()
+		return
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	var mut_lbls := GameState.get_active_mutator_labels()
 	var mut_tag := (" · " + " + ".join(mut_lbls)) if not mut_lbls.is_empty() else ""
@@ -1114,34 +1188,7 @@ func _refresh_journal_content() -> void:
 	_seals_label.visible = GameState.chapter == 1
 	_seals_rule.visible = GameState.chapter == 1
 
-	if _vol_slider and _vol_label:
-		_vol_slider.set_value_no_signal(GameState.volume * 100.0)
-		_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)
-	if _fs_btn:
-		_fs_btn.text = "WINDOWED" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "FULLSCREEN"
-	if _save_return_btn:
-		_save_return_btn.visible = GameState.started and not GameState.ended
-	if _outline_slider and _outline_label:
-		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
-		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
-	if _brightness_slider and _brightness_label:
-		_brightness_slider.set_value_no_signal(GameState.brightness * 100.0)
-		_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
-	if _fx_shake_check:
-		_fx_shake_check.set_pressed_no_signal(GameState.fx_screen_shake)
-	if _fx_roll_check:
-		_fx_roll_check.set_pressed_no_signal(GameState.fx_camera_roll_lock)
-	if _fx_chrom_check:
-		_fx_chrom_check.set_pressed_no_signal(GameState.fx_chromatic_aberration)
-	if _fx_hatch_check:
-		_fx_hatch_check.set_pressed_no_signal(GameState.fx_cross_hatch)
-	if _fx_haptics_check:
-		_fx_haptics_check.set_pressed_no_signal(GameState.fx_haptics)
-	if _fx_advice_check:
-		_fx_advice_check.set_pressed_no_signal(GameState.fx_full_advice)
-	if _fx_steady_check:
-		_fx_steady_check.set_pressed_no_signal(GameState.fx_steady_instruments)
-	_refresh_rebind_buttons()
+	_refresh_settings_controls()
 
 	_refresh_caseboard()
 	_refresh_scholar()

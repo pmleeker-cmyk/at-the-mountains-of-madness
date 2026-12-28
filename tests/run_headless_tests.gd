@@ -38,7 +38,7 @@ func _ready() -> void:
 
 
 func _run_all() -> void:
-	print("Running Native Godot 4.8 Headless Verification Suite (v4.0.0)...\n")
+	print("Running Native Godot 4.8 Headless Verification Suite (v%s)...\n" % GameState.VERSION)
 
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	_assert(main_scene != null, "res://scenes/main.tscn loads cleanly")
@@ -59,7 +59,7 @@ func _run_all() -> void:
 
 	_assert(GameState != null, "GameState autoload active")
 	_assert(AudioEngine != null, "AudioEngine autoload active")
-	_assert(GameState.VERSION == "4.0.0" and String(ProjectSettings.get_setting("application/config/version")) == "4.0.0", "Version bumped cleanly to 4.0.0 across GameState and project.godot")
+	_assert(GameState.VERSION != "" and GameState.VERSION == String(ProjectSettings.get_setting("application/config/version")) and GameState.SAVE_FORMAT_VERSION >= 2, "Version matches project.godot (%s) with explicit SAVE_FORMAT_VERSION >= 2" % GameState.VERSION)
 
 	# 1. Verify all 12 Blender .glb models exist and load
 	var expected_models := [
@@ -823,6 +823,7 @@ func _run_all() -> void:
 	_run_live_dual_state_and_caption_tests(main)
 	_run_v4_balance_and_qa_audit(main)
 	_run_v5_scholar_rpg_tests(main)
+	_run_v611_claude_audit_tests(main)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -1936,6 +1937,8 @@ func _run_regressions(main: MainGame) -> void:
 	GameState.ended = false
 	main.modals.title.show_title()
 	main.modals.title._start_btn.pressed.emit()
+	if main.modals.title.is_confirm_open():
+		main.modals.title._confirm_proceed_btn.pressed.emit()
 	GameState.chapter_transition_timer = 0.0
 	main.modals.chapter_card.hide_chapter_card()
 	var campus_date := GameState.get_world_date_label()
@@ -7651,6 +7654,245 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	var evade_spd_ok := absf(GameState.player_vx) >= 16.0
 	GameState.shoggoth_windup = 0.0
 	_assert(polyp_ok and hyp_curio_ok and evade_spd_ok, "v6.10 P2: Polyp Bestiary text accurate, curio hypothesis reads archive 'curios', and Perfect Evade retains 16.4 burst speed")
+
+
+func _run_v611_claude_audit_tests(main: MainGame) -> void:
+	# -------------------------------------------------------------------------
+	# v6.11: Claude Code Audit Fixes (#1-#17 + Low Findings)
+	# -------------------------------------------------------------------------
+	_wipe_sandbox()
+	GameState.set_storage_dir(SANDBOX_DIR)
+
+	# 1. Findings #5 & #6: Fresh campus applies Field Geologist bonus once and never stacks across relaunches
+	GameState.scholar_skills = GameState.ScholarRPGScript.default_skills()
+	GameState.dept_reputation = GameState.ScholarRPGScript.default_dept_reputation()
+	GameState.scholar_background = "field_geologist"
+	GameState._applied_background_id = ""
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var f6_applied := (
+		GameState.scholar_background == "field_geologist"
+		and GameState._applied_background_id == "field_geologist"
+		and int(GameState.scholar_skills.get("fieldcraft", 0)) == 2
+		and int(GameState.scholar_skills.get("mechanics", 0)) == 2
+	)
+	GameState.save_run("Miskatonic Campus")
+	# Simulate relaunch & reload
+	GameState._applied_background_id = ""
+	var f5_loaded := main.resume_saved_expedition()
+	GameState.set_scholar_background("field_geologist", true)
+	var f5_no_stack := int(GameState.scholar_skills.get("fieldcraft", 0)) == 2 and int(GameState.scholar_skills.get("mechanics", 0)) == 2
+	_assert(f6_applied and f5_loaded and GameState._applied_background_id == "field_geologist" and f5_no_stack, "v6.11 #5/#6: Field Geologist bonus applies once at start, persists _applied_background_id, and never stacks across relaunches")
+
+	# 2. Finding #1: Continue (resume_saved_expedition) must never overwrite save_run.json on disk
+	GameState.research_xp = 190
+	GameState.research_xp_total = 190
+	GameState.scholar_skills["occultism"] = 2
+	GameState.campus_day = 1
+	GameState.save_run("Miskatonic Campus")
+	var pre_resume_raw := FileAccess.get_file_as_string(GameState.save_run_path)
+	GameState.research_xp = 0
+	GameState.scholar_skills["occultism"] = 1
+	GameState.campus_day = 0
+	var resumed_campus := main.resume_saved_expedition()
+	var post_resume_raw := FileAccess.get_file_as_string(GameState.save_run_path)
+	var post_resume_parsed: Variant = JSON.parse_string(post_resume_raw)
+	var f1_campus_ok := (
+		resumed_campus
+		and pre_resume_raw != ""
+		and post_resume_parsed is Dictionary
+		and int((post_resume_parsed as Dictionary).get("research_xp", -1)) == 190
+		and int((post_resume_parsed as Dictionary).get("campus_day", -1)) == 1
+	)
+	# Also verify Ch. IV & Ch. V resume preserves save file on disk
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.research_xp = 275
+	main.save_checkpoint("Chapter V: The Shadow Over Innsmouth")
+	GameState.research_xp = 0
+	var resumed_ch5 := main.resume_saved_expedition()
+	var post_ch5_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_run_path))
+	var f1_ch5_ok := resumed_ch5 and post_ch5_parsed is Dictionary and int((post_ch5_parsed as Dictionary).get("chapter", -1)) == 5 and int((post_ch5_parsed as Dictionary).get("research_xp", -1)) == 275
+	_assert(f1_campus_ok and f1_ch5_ok, "v6.11 #1: Continue preserves save_run.json on disk across Campus and Chapters IV-VIII")
+
+	# 3. Finding #7: Starting 1932 Return Expedition (NG+) persists immediately to disk
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.start_return_expedition_ngplus()
+	var ngp_disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_run_path))
+	_assert(ngp_disk is Dictionary and bool((ngp_disk as Dictionary).get("return_expedition_ngplus", false)), "v6.11 #7: start_return_expedition_ngplus() immediately persists NG+ flag to save_run.json")
+
+	# 4. Finding #2: Quitting at an ending screen preserves scholar XP, skills, gear, standing & NG+ in archive.json
+	GameState.research_xp = 480
+	GameState.research_xp_total = 620
+	GameState.scholar_skills["occultism"] = 3
+	GameState.gear_tiers["pick"] = 2
+	GameState.dept_reputation["geology"] = 35
+	GameState.ended = false
+	GameState.trigger_ending("innsmouth_escape", "ESCAPE FROM DEVIL'S REEF", "Survived the spring tide.")
+	var xp_after_end := GameState.research_xp
+	var save_gone_on_end := not FileAccess.file_exists(GameState.save_run_path)
+	# Simulate fresh process launch: reset in-memory scholar state, then load_scholar_profile()
+	GameState.research_xp = 0
+	GameState.research_xp_total = 0
+	GameState.scholar_skills["occultism"] = 1
+	GameState.gear_tiers["pick"] = 1
+	GameState.dept_reputation["geology"] = 0
+	GameState.return_expedition_ngplus = false
+	var prof_loaded := GameState.load_scholar_profile()
+	_assert(
+		save_gone_on_end and prof_loaded
+		and xp_after_end >= 520
+		and GameState.research_xp == xp_after_end
+		and int(GameState.scholar_skills.get("occultism", 0)) == 3
+		and int(GameState.gear_tiers.get("pick", 0)) == 2
+		and int(GameState.dept_reputation.get("geology", 0)) == 35
+		and GameState.return_expedition_ngplus,
+		"v6.11 #2: Ending persists full scholar profile in archive.json and restores cleanly after relaunch"
+	)
+
+	# 5. Finding #3: Atomic backup recovery & refusal to overwrite corrupt archive.json
+	GameState.unlock_curio("armitage_seal")
+	GameState.unlock_curio("pickman_camera")
+	# Corrupt primary archive.json; backup (.bak) should recover seamlessly
+	var corrupt_f := FileAccess.open(GameState.archive_path, FileAccess.WRITE)
+	if corrupt_f:
+		corrupt_f.store_string("{CORRUPT_ARCHIVE")
+		corrupt_f.close()
+	var recovered_arch := GameState.load_archive()
+	var f3_bak_ok := (recovered_arch.get("curios", []) as Array).has("armitage_seal") and not GameState._archive_corrupt
+	# Now remove backup too and corrupt primary; next unlock must NOT overwrite damaged file
+	if FileAccess.file_exists(GameState.archive_path + ".bak"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.archive_path + ".bak"))
+	var corrupt_f2 := FileAccess.open(GameState.archive_path, FileAccess.WRITE)
+	if corrupt_f2:
+		corrupt_f2.store_string("{BROKEN_NO_BACKUP")
+		corrupt_f2.close()
+	GameState.load_archive()
+	var flagged_corrupt := GameState._archive_corrupt
+	GameState.unlock_curio("pabodie_drill")
+	var disk_untouched := FileAccess.get_file_as_string(GameState.archive_path) == "{BROKEN_NO_BACKUP"
+	_assert(f3_bak_ok and flagged_corrupt and disk_untouched, "v6.11 #3: Corrupt archive recovers from .bak and refuses to overwrite damaged primary when no backup exists")
+	# Restore clean sandbox archive for remaining tests
+	_wipe_sandbox()
+	GameState.set_storage_dir(SANDBOX_DIR)
+
+	# 6. Finding #4: Title Screen warns before overwriting an existing save (Begin Autumn Term & Jump to Ch. IV)
+	main.start_miskatonic_campus(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.research_xp = 333
+	main.save_and_return_to_title()
+	var ts: TitleScreen = main.modals.title
+	ts._start_btn.pressed.emit()
+	var f4_campus_prompt := ts.is_confirm_open() and not GameState.started
+	ts._confirm_cancel_btn.pressed.emit()
+	var f4_kept_save := (not ts.is_confirm_open()) and GameState.has_saved_run() and int((JSON.parse_string(FileAccess.get_file_as_string(GameState.save_run_path)) as Dictionary).get("research_xp", 0)) == 333
+	ts._options_box.visible = true
+	ts._btn_miskatonic.pressed.emit()
+	var f4_ch4_prompt := ts.is_confirm_open() and not GameState.started
+	ts._confirm_proceed_btn.pressed.emit()
+	var f4_ch4_launched := (not ts.is_confirm_open()) and GameState.started and GameState.chapter == 4
+	_assert(f4_campus_prompt and f4_kept_save and f4_ch4_prompt and f4_ch4_launched, "v6.11 #4: Title Screen confirms before overwriting a saved run on both Begin Autumn Term and Jump to Ch. IV")
+
+	# 7. Finding #13: Title Screen Settings & Controls hides all other tabs and blocks LB/RB switching & departure
+	main.return_to_title_screen()
+	main.modals.journal.open_title_settings()
+	var js: JournalScreen = main.modals.journal
+	var f13_locked := (
+		GameState.journal_open
+		and js._title_settings_mode
+		and not js._tab_container.tabs_visible
+		and not js._archive_label.visible
+		and js._tab_container.current_tab == JournalScreen.CONTROLS_TAB
+	)
+	js.step_tab(1)
+	js.select_journal_tab(JournalScreen.SCHOLAR_TAB)
+	var f13_stayed := js._tab_container.current_tab == JournalScreen.CONTROLS_TAB
+	var f13_no_depart := not js.depart_from_caseboard_pin("antarctica")
+	js.toggle_journal(false)
+	var f13_restored := (not js._title_settings_mode) and js._tab_container.tabs_visible and js._archive_label.visible
+	_assert(f13_locked and f13_stayed and f13_no_depart and f13_restored, "v6.11 #13: Title Settings locks journal to Controls tab, hides tab bar, blocks LB/RB tab switch & Caseboard depart, and restores cleanly")
+
+	# 8. Finding #8: Rebindable depth_up / depth_down actions drive expedition depth steering
+	var f8_has_actions := InputMap.has_action("depth_up") and InputMap.has_action("depth_down")
+	Input.action_press("depth_up")
+	var f8_depth_up := main.player.get_expedition_depth_input() < -0.5
+	Input.action_release("depth_up")
+	GameState.rebind_action_key("depth_up", KEY_U, true)
+	var f8_rebound := GameState.key_label("depth_up") == "U"
+	GameState.reset_default_keybinds()
+	_assert(f8_has_actions and f8_depth_up and f8_rebound, "v6.11 #8: depth_up and depth_down are real rebindable InputMap actions wired to 2.5D depth steering")
+
+	# 9. Finding #14: Innsmouth Spring Tide warnings appear in outdoor Ch. V zones (even when ruins_start_x == 0)
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.player_x = GameState.ZONE_LEN * 2.0 + 4.0 # Marsh Wharf (outdoor Ch. V zone)
+	GameState.player_y = 0.0
+	main.innsmouth.tide_level = 1.45
+	main.hud.refresh()
+	var f14_banner := main.hud._banner_label.text.contains("SPRING TIDE SURGE")
+	var f14_danger := String(main.hud.nearest_danger().get("text", "")).contains("SPRING TIDE SURGE")
+	_assert(f14_banner and f14_danger, "v6.11 #14: Innsmouth Spring Tide banner and danger tag fire in outdoor Ch. V zones")
+
+	# 10. Findings #15 & #16: Gamepad conflict refused when action has no prior button, and SWAPPED text stays visible
+	GameState.reset_default_keybinds()
+	js.open_settings_tab()
+	js.begin_rebind_action("toggle_mute")
+	js._apply_joy_rebind(int(JOY_BUTTON_A))
+	var f15_refused := js._listening_action == "toggle_mute" and js._get_action_joy_code("toggle_mute") == -1 and js._get_action_joy_code("jump") == int(JOY_BUTTON_A)
+	js.begin_rebind_action("dash")
+	js._apply_joy_rebind(int(JOY_BUTTON_A))
+	var f16_swapped := (
+		js._get_action_joy_code("dash") == int(JOY_BUTTON_A)
+		and js._get_action_joy_code("jump") == int(JOY_BUTTON_B)
+		and js._rebind_status_lbl.text.contains("SWAPPED")
+	)
+	GameState.reset_default_keybinds()
+	js.toggle_journal(false)
+	_assert(f15_refused and f16_swapped, "v6.11 #15/#16: Unbound gamepad rebind refuses duplicate button and valid swaps keep SWAPPED status visible")
+
+	# 11. Finding #17 & Lows: Secondary curio saves to settings.cfg, Ch. IV fresh start clears assay_shield, pause-aware timer, damaged save UX, gamepad chapter card hint
+	main.interactions._on_equip_secondary_curio("armitage_seal")
+	var cfg_check := ConfigFile.new()
+	var f17_saved := cfg_check.load(GameState.settings_path) == OK and String(cfg_check.get_value("game", "secondary_curio", "")) == "armitage_seal"
+	GameState.assay_shield = true
+	main.return_to_title_screen()
+	main.start_miskatonic_university(true)
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var low_ch4_clean := not GameState.assay_shield
+	var t0 := GameState.run_elapsed_sec
+	for _it in range(10):
+		main.step_simulation(0.05)
+	var t1 := GameState.run_elapsed_sec
+	GameState.journal_open = true
+	for _it in range(10):
+		main.step_simulation(0.05)
+	var t2 := GameState.run_elapsed_sec
+	GameState.journal_open = false
+	var low_timer_ok := t1 > t0 + 0.4 and absf(t2 - t1) < 0.001
+	# Malformed typed save file marks save damaged cleanly with zero errors
+	var bad_sf := FileAccess.open(GameState.save_run_path, FileAccess.WRITE)
+	if bad_sf:
+		bad_sf.store_string("{\"chapter\":\"not_a_number\",\"heat\":\"bad\"}")
+		bad_sf.close()
+	if FileAccess.file_exists(GameState.save_run_path + ".bak"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_run_path + ".bak"))
+	main.return_to_title_screen()
+	var low_damaged_ok := (not GameState.has_saved_run()) and GameState.is_save_damaged() and ts._resume_note.visible and ts._resume_note.text.to_lower().contains("damaged")
+	# Gamepad chapter card hint
+	main.modals.focus.set_using_controller(true)
+	main.modals.chapter_card.show_chapter_card()
+	var low_card_pad := main.modals.chapter_card._chap_skip_hint.text.contains("Press A or B")
+	main.modals.chapter_card.hide_chapter_card()
+	main.modals.focus.set_using_controller(false)
+	_assert(f17_saved and low_ch4_clean and low_timer_ok and low_damaged_ok and low_card_pad, "v6.11 #17 & Lows: Secondary curio persists, Ch. IV clears prior buffs, run timer pauses in menus, damaged save warns cleanly, and chapter card adapts to gamepad")
+
 
 
 

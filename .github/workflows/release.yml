@@ -10,10 +10,12 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   GODOT_VERSION: "4.8-stable"
+  GODOT_LINUX_SHA256: "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893"
+  GODOT_TEMPLATES_SHA256: "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78"
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
@@ -33,6 +35,7 @@ jobs:
         run: |
           mkdir -p "$HOME/.local/godot"
           curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          echo "${GODOT_LINUX_SHA256}  /tmp/godot.zip" | sha256sum -c -
           unzip -q /tmp/godot.zip -d "$HOME/.local/godot"
           chmod +x "$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
 
@@ -94,9 +97,11 @@ jobs:
         run: |
           mkdir -p "$HOME/.local/godot" "$HOME/.local/share/godot/export_templates/4.8.stable"
           curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          echo "${GODOT_LINUX_SHA256}  /tmp/godot.zip" | sha256sum -c -
           unzip -q /tmp/godot.zip -d "$HOME/.local/godot"
           chmod +x "$HOME/.local/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
           curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.zip
+          echo "${GODOT_TEMPLATES_SHA256}  /tmp/templates.zip" | sha256sum -c -
           unzip -q /tmp/templates.zip -d /tmp/templates_extract
           mv /tmp/templates_extract/templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
 
@@ -131,6 +136,8 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: export
+    permissions:
+      contents: write
     # Only publish when every platform exported; a failed export must not ship a partial release.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -141,7 +148,8 @@ jobs:
           path: artifacts
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        # Pinned to v2 commit SHA for supply-chain integrity.
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
           generate_release_notes: true
           files: |

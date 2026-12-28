@@ -70,10 +70,14 @@ func handle_input(event: InputEvent) -> void:
 	elif (event is InputEventKey and event.pressed) or event is InputEventMouseButton:
 		set_using_controller(false)
 
-	# Keyboard Esc on Title Screen closes Title Settings or Term Options cleanly
+	# Keyboard Esc on Title Screen closes Title Settings, Overwrite Confirm, or Term Options cleanly
 	if event is InputEventKey and event.pressed and not event.echo and event.is_action_pressed("ui_cancel") and not GameState.started:
 		if GameState.journal_open:
 			ui.journal.toggle_journal(false)
+			ui.get_viewport().set_input_as_handled()
+			return
+		if ui.title.is_showing() and ui.title.is_confirm_open():
+			ui.title.close_confirm()
 			ui.get_viewport().set_input_as_handled()
 			return
 		if ui.title.is_showing() and ui.title.is_options_open():
@@ -93,6 +97,9 @@ func handle_input(event: InputEvent) -> void:
 		JOY_BUTTON_B:
 			if bool(screen["closable"]):
 				handled = ui.close_top()
+			elif ui.title.is_showing() and ui.title.is_confirm_open():
+				ui.title.close_confirm()
+				handled = true
 			elif ui.title.is_showing() and ui.title.is_options_open():
 				ui.title.close_options()
 				handled = true

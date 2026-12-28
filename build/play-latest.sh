@@ -44,7 +44,7 @@ migrate_legacy_saves() {
   local new_dir="${base_dir}/Notes from the Northwing"
   if [[ -d "${old_dir}" ]]; then
     mkdir -p "${new_dir}"
-    for fname in save_run.json archive.json settings.json; do
+    for fname in save_run.json archive.json settings.cfg; do
       if [[ -f "${old_dir}/${fname}" && ! -f "${new_dir}/${fname}" ]]; then
         cp "${old_dir}/${fname}" "${new_dir}/${fname}" || true
       fi

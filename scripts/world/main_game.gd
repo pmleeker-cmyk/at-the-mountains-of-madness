@@ -164,6 +164,7 @@ func _on_state_changed() -> void:
 func start_expedition() -> void:
 	GameState.started = true
 	GameState.run_start_msec = Time.get_ticks_msec()
+	GameState.run_elapsed_sec = 0.0
 	modals.title.hide_title()
 	modals.ending.hide_ending()
 	hud.set_gameplay_visible(true)
@@ -198,7 +199,9 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 		GameState.weird_tales_read.clear()
 		GameState.faculty_spoken.clear()
 		GameState.campus_gramophone_on = false
+		GameState.ensure_default_background_applied()
 		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+		GameState.run_elapsed_sec = 0.0
 	modals.title.hide_title()
 	modals.ending.hide_ending()
 	modals.dialog.close_log()
@@ -228,6 +231,7 @@ func launch_innsmouth_expedition() -> void:
 	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	GameState.enter_innsmouth_expedition()
 	GameState.run_start_msec = Time.get_ticks_msec()
+	GameState.run_elapsed_sec = 0.0
 	rebuild_all()
 	hud.refresh()
 
@@ -241,6 +245,7 @@ func launch_dunwich_expedition() -> void:
 	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	GameState.enter_dunwich_expedition()
 	GameState.run_start_msec = Time.get_ticks_msec()
+	GameState.run_elapsed_sec = 0.0
 	rebuild_all()
 	hud.refresh()
 
@@ -254,6 +259,7 @@ func launch_hyperborea_expedition() -> void:
 	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	GameState.enter_hyperborea_expedition()
 	GameState.run_start_msec = Time.get_ticks_msec()
+	GameState.run_elapsed_sec = 0.0
 	rebuild_all()
 	hud.refresh()
 
@@ -267,17 +273,24 @@ func launch_stregoicavar_expedition() -> void:
 	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	GameState.enter_stregoicavar_expedition()
 	GameState.run_start_msec = Time.get_ticks_msec()
+	GameState.run_elapsed_sec = 0.0
 	rebuild_all()
 	hud.refresh()
 
 
-func start_miskatonic_university() -> void:
+func start_miskatonic_university(fresh_run: bool = false) -> void:
+	if fresh_run or not GameState.started or GameState.ended:
+		GameState.is_daily_dispatch = false
+		GameState.ensure_default_background_applied()
+		GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
+		GameState.run_elapsed_sec = 0.0
 	modals.title.hide_title()
 	modals.ending.hide_ending()
 	modals.dialog.close_log()
 	hud.set_gameplay_visible(true)
 	GameState.started = true
 	GameState.ended = false
+	GameState.run_start_msec = Time.get_ticks_msec()
 	GameState.enter_miskatonic_university()
 	hud.refresh()
 
@@ -547,7 +560,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 			hud.refresh()
 	elif event.is_action_pressed("jump"):
-		if not GameState.in_low_tunnel and not Input.is_key_pressed(KEY_SHIFT):
+		if not GameState.in_low_tunnel and not Input.is_physical_key_pressed(KEY_SHIFT):
 			player.trigger_jump()
 	elif event.is_action_released("jump"):
 		if GameState.player_vy > 2.2:
@@ -771,6 +784,7 @@ func step_simulation(delta: float) -> void:
 		actors.sync_visuals(dt, false)
 		return
 
+	GameState.run_elapsed_sec += dt
 	AudioEngine.set_acoustics(in_ruins, is_sea, GameState.hidden_full, false)
 
 	GameState.invuln = maxf(0.0, GameState.invuln - dt)

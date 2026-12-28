@@ -66,7 +66,7 @@ Categories=Game;ActionGame;AdventureGame;
 Keywords=Lovecraft;Horror;Antarctica;Godot;
 StartupNotify=true
 StartupWMClass=At the Mountains of Madness
-X-AppImage-Version=4.0.0
+X-AppImage-Version=6.11.0
 EOF
 
 cp "${APPDIR}/mountains-of-madness.desktop" "${APPDIR}/usr/share/applications/mountains-of-madness.desktop"
@@ -94,8 +94,11 @@ if command -v appimagetool >/dev/null 2>&1; then
   APPIMAGETOOL="$(command -v appimagetool)"
 else
   APPIMAGETOOL="${WORK_ROOT}/appimagetool-x86_64.AppImage"
-  curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+  APPIMAGETOOL_VERSION="1.9.1"
+  APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+  curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage" \
     -o "${APPIMAGETOOL}"
+  echo "${APPIMAGETOOL_SHA256}  ${APPIMAGETOOL}" | sha256sum -c -
   chmod +x "${APPIMAGETOOL}"
 fi
 

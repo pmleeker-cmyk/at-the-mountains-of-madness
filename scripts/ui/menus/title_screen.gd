@@ -19,6 +19,11 @@ var _options_panel: PanelContainer
 var _btn_miskatonic: Button
 var _btn_quit: Button
 var _hint_holder: MarginContainer
+var _confirm_panel: PanelContainer
+var _confirm_body: Label
+var _confirm_proceed_btn: Button
+var _confirm_cancel_btn: Button
+var _pending_new_action: String = ""
 
 ## Width of the title column on the left of the screen.
 const COLUMN_W := 400.0
@@ -135,9 +140,7 @@ func _build_title() -> void:
 	_start_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
 	_start_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		GameState.is_daily_dispatch = false
-		if ui._main_game():
-			ui._main_game().start_miskatonic_campus(true)
+		_request_new_action("campus")
 	)
 	actions.add_child(_start_btn)
 
@@ -148,6 +151,9 @@ func _build_title() -> void:
 	MenuStyle.style_button(_options_btn)
 	_options_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
+		if _confirm_panel:
+			_confirm_panel.visible = false
+			_pending_new_action = ""
 		_options_box.visible = not _options_box.visible
 		sync_title_controls()
 	)
@@ -254,10 +260,61 @@ func _build_title() -> void:
 	MenuStyle.style_button(_btn_miskatonic)
 	_btn_miskatonic.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		if ui._main_game():
-			ui._main_game().start_miskatonic_university()
+		_request_new_action("miskatonic")
 	)
 	_options_box.add_child(_btn_miskatonic)
+
+	# --- Overwrite confirmation card: protects an existing saved journey from accidental replacement ---
+	_confirm_panel = PanelContainer.new()
+	_confirm_panel.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_FLARE_HI))
+	_confirm_panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	_confirm_panel.custom_minimum_size = Vector2(392, 0)
+	_confirm_panel.visible = false
+	row.add_child(_confirm_panel)
+
+	var confirm_vb := VBoxContainer.new()
+	confirm_vb.add_theme_constant_override("separation", MenuStyle.GAP)
+	_confirm_panel.add_child(confirm_vb)
+
+	var confirm_head := Label.new()
+	confirm_head.text = "REPLACE SAVED JOURNEY?"
+	MenuStyle.style_label(confirm_head, "header", MenuStyle.COL_FLARE_HI)
+	confirm_vb.add_child(confirm_head)
+	confirm_vb.add_child(MenuStyle.divider(MenuStyle.COL_FLARE_HI))
+
+	_confirm_body = Label.new()
+	_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_body.custom_minimum_size = Vector2(344, 0)
+	MenuStyle.style_label(_confirm_body, "body", MenuStyle.COL_VELLUM)
+	confirm_vb.add_child(_confirm_body)
+
+	var confirm_btns := HBoxContainer.new()
+	confirm_btns.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	confirm_vb.add_child(confirm_btns)
+
+	_confirm_cancel_btn = Button.new()
+	_confirm_cancel_btn.text = "KEEP SAVE"
+	_confirm_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_cancel_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_primary(_confirm_cancel_btn)
+	_confirm_cancel_btn.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -4.0)
+		close_confirm()
+	)
+	confirm_btns.add_child(_confirm_cancel_btn)
+
+	_confirm_proceed_btn = Button.new()
+	_confirm_proceed_btn.text = "OVERWRITE & BEGIN"
+	_confirm_proceed_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_proceed_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(_confirm_proceed_btn, true)
+	_confirm_proceed_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		var act := _pending_new_action
+		close_confirm()
+		_execute_new_action(act)
+	)
+	confirm_btns.add_child(_confirm_proceed_btn)
 
 	# --- Control hints: one compact row at the foot of the screen ---
 	_hint_holder = MarginContainer.new()
@@ -275,6 +332,46 @@ func _section_label(text: String) -> Label:
 	lbl.text = text
 	MenuStyle.style_label(lbl, "micro", MenuStyle.COL_BRASS)
 	return lbl
+
+
+func _request_new_action(action: String) -> void:
+	if GameState.has_saved_run():
+		_pending_new_action = action
+		if _options_box:
+			_options_box.visible = false
+		var sum := GameState.get_saved_run_summary()
+		var loc := GameState.get_chapter_location_label(int(sum.get("chapter", 0)))
+		if _confirm_body:
+			_confirm_body.text = "A saved journey is recorded at %s.\n\nStarting a new term will replace that checkpoint. Your archived endings, plates, curios, and scholar profile remain safe." % loc
+		if _confirm_proceed_btn:
+			_confirm_proceed_btn.text = "OVERWRITE & BEGIN" if action == "campus" else "OVERWRITE & JUMP TO CH. IV"
+		if _confirm_panel:
+			_confirm_panel.visible = true
+		sync_title_controls()
+		return
+	_execute_new_action(action)
+
+
+func _execute_new_action(action: String) -> void:
+	var mg := ui._main_game()
+	if mg == null:
+		return
+	if action == "miskatonic":
+		mg.start_miskatonic_university(true)
+	else:
+		GameState.is_daily_dispatch = false
+		mg.start_miskatonic_campus(true)
+
+
+func is_confirm_open() -> bool:
+	return _confirm_panel != null and _confirm_panel.visible
+
+
+func close_confirm() -> void:
+	_pending_new_action = ""
+	if _confirm_panel:
+		_confirm_panel.visible = false
+	sync_title_controls()
 
 
 func refresh_hints() -> void:
@@ -320,6 +417,8 @@ func focus_root() -> Control:
 
 
 func default_focus() -> Control:
+	if is_confirm_open() and _confirm_cancel_btn:
+		return _confirm_cancel_btn
 	return _btn_resume if _btn_resume and _btn_resume.visible else _start_btn
 
 
@@ -381,6 +480,12 @@ func sync_title_controls() -> void:
 			_btn_resume.text = "CONTINUE · %s" % loc_lbl
 			_btn_resume.visible = true
 			_resume_note.text = "Saved journey · %s" % prog
+			_resume_note.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
+			_resume_note.visible = true
+		elif GameState.is_save_damaged():
+			_btn_resume.visible = false
+			_resume_note.text = "Saved journey file is damaged — begin a new term to reset."
+			_resume_note.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 			_resume_note.visible = true
 		else:
 			_btn_resume.visible = false
@@ -405,10 +510,16 @@ func _style_choice(btn: Button, chosen: bool) -> void:
 
 func show_title() -> void:
 	if _title_overlay:
+		if _confirm_panel:
+			_confirm_panel.visible = false
+		_pending_new_action = ""
 		sync_title_controls()
 		_title_overlay.visible = true
 
 
 func hide_title() -> void:
+	if _confirm_panel:
+		_confirm_panel.visible = false
+	_pending_new_action = ""
 	if _title_overlay:
 		_title_overlay.visible = false
