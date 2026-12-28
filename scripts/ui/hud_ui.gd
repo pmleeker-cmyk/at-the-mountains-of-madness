@@ -809,7 +809,7 @@ func refresh() -> void:
 		var mail_suffix := ("  ·  ✉ %d MAIL READY" % ready_n) if ready_n > 0 else ""
 		obj = "%s  ·  MISKATONIC UNIVERSITY%s" % [GameState.get_campus_date_label(), mail_suffix]
 	elif GameState.chapter == 8:
-		obj = "THE BLACK STONE · STREGOICAVAR · MIDNIGHT %ds" % ceili(GameState.stregoicavar_midnight_timer)
+		obj = "MIDNIGHT WATCH" # the goal line carries the live countdown; a second, slower-refreshing copy here disagreed with it
 		status_count = -1
 	elif GameState.chapter == 7:
 		obj = "EIBON THRESHOLD · COMMORIOM"
