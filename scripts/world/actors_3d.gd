@@ -947,6 +947,34 @@ func spawn_phantom_prints(wx: float, wy: float, dir: int) -> void:
 				(oldest["node"] as Node3D).queue_free()
 
 
+func spawn_dunwich_footprint(wx: float, wy: float) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.44 # barrel-wide unseen hoofprint
+	cm.bottom_radius = 0.48
+	cm.height = 0.025
+	cm.radial_segments = 10
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72, 0.88, 0.96, 0.78)
+	mat.emission_enabled = true
+	mat.emission = Color(0.62, 0.86, 0.98)
+	mat.emission_energy_multiplier = 1.4
+	mat.roughness = 0.85
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cm.material = mat
+	mi.mesh = cm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(wx, wy + 0.018, 0.12)
+	dynamic_root.add_child(mi)
+	snow_footprints.append({"node": mi, "x": wx, "y": wy, "dunwich_dust": true})
+	if snow_footprints.size() > 96:
+		var oldest: Dictionary = snow_footprints.pop_front()
+		if is_instance_valid(oldest["node"]):
+			(oldest["node"] as Node3D).queue_free()
+
+
 func spawn_scorch_mark(wx: float, wy: float, radius: float = 0.72) -> void:
 	if not is_instance_valid(dynamic_root):
 		return

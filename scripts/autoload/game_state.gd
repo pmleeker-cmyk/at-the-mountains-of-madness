@@ -325,7 +325,9 @@ const SAVE_EXEMPT_FIELDS := {
 		"started", "ended", "chapter_transition_timer", "using_controller", "hazard_tips_seen", "campus_gramophone_on",
 		"wind_push_vx", "depth_cover_active", "_last_insight_tier", "innsmouth_fog_horn_active",
 		"lamp_steadied_timer", "delayed_echoes", "phantom_blip_x", "phantom_blip_timer",
-		"phantom_radio_freq", "phantom_radio_text",
+		"phantom_radio_freq", "phantom_radio_text", "hyperborea_mirage_zones",
+		"stregoicavar_shadow_x", "stregoicavar_eclipse_timer", "shifted_mural_id",
+		"shifted_mural_redecoded",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -561,6 +563,11 @@ var phantom_blip_x: float = -1.0
 var phantom_blip_timer: float = 0.0
 var phantom_radio_freq: float = -1.0
 var phantom_radio_text: String = ""
+var hyperborea_mirage_zones: Array = []
+var stregoicavar_shadow_x: float = 28.0
+var stregoicavar_eclipse_timer: float = 0.0
+var shifted_mural_id: String = ""
+var shifted_mural_redecoded: bool = false
 var campus_gramophone_on: bool = false # the Faculty Lounge gramophone is playing
 var elder_pacified: bool = false # reed pipe: Elder Things no longer attack
 var assay_shield: bool = false # mineral assay: 20% less damage taken
@@ -1406,7 +1413,6 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	known_glyphs = ["", "", ""]
 	gate_input.clear()
 	gate_unlocked = false
-	return_expedition_ngplus = false
 
 	shoggoth_x = gate_x - 6.5
 	shoggoth_state = "STALK"
@@ -1451,6 +1457,14 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	phantom_blip_timer = 0.0
 	phantom_radio_freq = -1.0
 	phantom_radio_text = ""
+	hyperborea_mirage_zones.clear()
+	stregoicavar_shadow_x = 28.0
+	stregoicavar_eclipse_timer = 0.0
+	shifted_mural_id = ""
+	shifted_mural_redecoded = false
+	if return_expedition_ngplus:
+		upper_caches_marked = true
+		add_journal_note("ngplus_foreshadow", "mural", "1932 RETURN EXPEDITION · ALTERED RELIEFS", "Second Expedition", "Phantom REC-4 bearings already mark upper caches across the plateau, and unfamiliar friezes of Hyperborean spires and a Hungarian black stone now crowd the Antarctic bas-reliefs.")
 	apply_equipped_curio()
 	run_start_msec = Time.get_ticks_msec()
 
@@ -3005,6 +3019,7 @@ func enter_hyperborea_expedition() -> void:
 	has_pickaxe = true
 	started = true
 	ended = false
+	hyperborea_mirage_zones = [18.5, 34.5]
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note("chapter_7_hyperborea", "mural", "CHAPTER VII · THE GLACIAL THRESHOLD OF COMMORIOM", "Clark Ashton Smith", "Guided by the Auburn correspondence and the Book of Eibon, you descend into the pre-glacial vaults of Commoriom to seal the threshold beneath Mount Voormithadreth.")
@@ -3108,6 +3123,8 @@ func enter_stregoicavar_expedition() -> void:
 	started = true
 	ended = false
 	stregoicavar_midnight_timer = 90.0
+	stregoicavar_shadow_x = 28.0
+	stregoicavar_eclipse_timer = 0.0
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note("chapter_8_stregoicavar", "mural", "CHAPTER VIII · THE BLACK STONE OF STREGOICAVAR", "Robert E. Howard", "Following the Cross Plains correspondence and Friedrich von Junzt's Unausprechlichen Kulten, you ascend the twilight ridge of Stregoicavar to shatter the Black Stone before midnight.")
@@ -3535,6 +3552,8 @@ func start_return_expedition_ngplus() -> Dictionary:
 	hypotheses_solved.clear()
 	commissions_completed.clear()
 	dialogue_checks_done.clear()
+	upper_caches_marked = true
+	add_journal_note("ngplus_foreshadow", "mural", "1932 RETURN EXPEDITION · ALTERED RELIEFS", "Second Expedition", "Phantom REC-4 bearings already mark upper caches across the plateau, and unfamiliar friezes of Hyperborean spires and a Hungarian black stone now crowd the Antarctic bas-reliefs.")
 	toast_requested.emit("1932 RETURN EXPEDITION (TERM %d) — SKILLS, GEAR & STANDING CARRIED OVER!" % ngplus_term_count, 4.2)
 	state_changed.emit()
 	return {

@@ -999,7 +999,7 @@ func _update_stalker(dt: float) -> void:
 	var k := 1.0 if snap else clampf(dt * 6.0, 0.0, 1.0)
 	var ax := stalker_anchor_x(kind)
 	var dist := absf(ax - GameState.player_x)
-	var stunned := kind in ["deep_one", "voormis"] and GameState.shoggoth_stun > 0.0
+	var stunned := (kind in ["deep_one", "voormis"] and GameState.shoggoth_stun > 0.0) or (kind == "black_stone_entity" and GameState.stregoicavar_eclipse_timer > 0.0)
 	var hunting := kind in ["deep_one", "voormis"] and GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"]
 	var want_stalk := 0.0 if stunned else (1.0 if (hunting or dist < STALKER_STALK_REACH) else 0.0)
 	var stalk: float = lerpf(float(stalker["stalk"]), want_stalk, 1.0 if snap else clampf(dt * 2.5, 0.0, 1.0))

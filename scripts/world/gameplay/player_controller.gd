@@ -127,6 +127,8 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 				max_spd = CAMPUS_STROLL_SPEED if GameState.sneaking else CAMPUS_WALK_SPEED
 			if GameState.current_surface == "tar":
 				max_spd *= 0.74
+			if GameState.chapter == 5 and game.innsmouth != null and game.innsmouth.is_flooding_ground(GameState.player_y):
+				max_spd *= 0.72
 			var can_depth := campus or (GameState.player_grounded and GameState.player_y < 0.25 and not was_in_tunnel)
 			var inp_vec := Vector2(move_dir if absf(move_dir) > 0.12 else 0.0, move_z if (can_depth and absf(move_z) > 0.12) else 0.0)
 			if inp_vec.length() > 1.0:
@@ -403,6 +405,8 @@ func detect_surface_material(in_ruins: bool, is_sea: bool) -> String:
 func is_platform_solid(plat: Dictionary) -> bool:
 	var mode := String(plat.get("phase_mode", ""))
 	if mode == "" or mode == "solid":
+		return true
+	if GameState.chapter == 8 and GameState.stregoicavar_eclipse_timer > 0.0:
 		return true
 	var lit := GameState.lamp_on and GameState.battery > 0.0
 	if not lit and actors != null:

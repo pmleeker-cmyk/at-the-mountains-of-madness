@@ -243,8 +243,22 @@ func _update_charges_and_flares(dt: float) -> void:
 							fl["stuck"] = true
 							break
 			if not bool(fl["stuck"]) and float(fl["y"]) <= 0.14:
-				fl["y"] = 0.14
-				fl["stuck"] = true
+				var mirage_hit := false
+				if GameState.chapter == 7 and GameState.heat < 60.0:
+					for mx in GameState.hyperborea_mirage_zones:
+						if absf(float(fl["x"]) - float(mx)) <= 2.6:
+							mirage_hit = true
+							break
+				if mirage_hit:
+					fl["y"] = -1.2
+					fl["stuck"] = true
+					fl["mirage_drop"] = true
+					fl["timer"] = minf(float(fl["timer"]), 0.45)
+					AudioEngine.play_sfx("ice_creak", -4.0)
+					GameState.float_text_requested.emit(float(fl["x"]), 1.8, "COLD MIRAGE — NO FLOOR!", Color(0.68, 0.90, 1.0))
+				else:
+					fl["y"] = 0.14
+					fl["stuck"] = true
 		if bool(fl["stuck"]) and not bool(fl.get("scorched", false)):
 			fl["scorched"] = true
 			actors.spawn_scorch_mark(float(fl["x"]), maxf(0.0, float(fl["y"]) - 0.14), 0.82 if is_thermite else 0.68)

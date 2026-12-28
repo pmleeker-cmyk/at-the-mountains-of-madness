@@ -1756,9 +1756,14 @@ func refresh_prop_visuals() -> void:
 				sg.visible = not GameState.has_specimen_notes
 		elif kind == "mural":
 			var ml := node.get_node_or_null("MuralLight") as OmniLight3D
+			var relief := node.get_node_or_null("Relief") as Node3D
+			var shifted := hid == GameState.shifted_mural_id and GameState.shifted_mural_id != ""
+			if relief:
+				relief.rotation_degrees.z = 7.5 if shifted else 0.0
 			if ml:
 				var decoded := GameState.murals_decoded.has(hid)
-				ml.light_energy = 2.2 if decoded else 0.72
+				ml.light_energy = 2.6 if shifted else (2.2 if decoded else 0.72)
+				ml.light_color = Color(0.74, 0.52, 1.0) if shifted else Color(0.64, 0.88, 0.96)
 		elif kind == "bulkhead_lever":
 			var bh_idx: int = int(h.get("bulkhead_idx", -1))
 			if bh_idx >= 0 and bh_idx < GameState.bulkheads.size():
@@ -1819,7 +1824,8 @@ func refresh_prop_visuals() -> void:
 func sync_dual_state_platforms(force: bool = false) -> void:
 	var lit_flag := 1 if (GameState.lamp_on and GameState.battery > 0.0) else 0
 	var hi_insight := 1 if GameState.get_insight_tier() >= 2 else 0
-	var state_key := lit_flag * 2 + hi_insight
+	var eclipse_open := 1 if (GameState.chapter == 8 and GameState.stregoicavar_eclipse_timer > 0.0) else 0
+	var state_key := eclipse_open * 4 + lit_flag * 2 + hi_insight
 	if not force and state_key == _last_dual_lantern:
 		return
 	_last_dual_lantern = state_key
@@ -1828,7 +1834,7 @@ func sync_dual_state_platforms(force: bool = false) -> void:
 		if not is_instance_valid(pnode) or not pnode.has_meta("phase_mode"):
 			continue
 		var lmode := String(pnode.get_meta("phase_mode"))
-		var solid := lantern_active if lmode == "lantern_solid" else ((not lantern_active) or hi_insight == 1)
+		var solid := true if eclipse_open == 1 else (lantern_active if lmode == "lantern_solid" else ((not lantern_active) or hi_insight == 1))
 		var mat := pnode.get_meta("dual_mat") as StandardMaterial3D
 		if mat:
 			var c := mat.albedo_color
