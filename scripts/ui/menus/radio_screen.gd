@@ -36,6 +36,7 @@ const TUNE_RAMP_START := 0.20 # seconds held before the dial starts to speed up
 const TUNE_RAMP_END := 0.90 # seconds held at which it reaches full sweep
 const CATCH_STRENGTH := 65.0 # signal strength above which the carrier starts to brake the dial
 const CATCH_MIN_SPEED := 0.40 # share of the sweep speed left at the very peak
+const LOCK_DWELL_SEC := 0.45 # how long the needle must rest on a carrier before the band locks
 ## The three expedition bands, in the order of their tags under the scale.
 const QUICK_BANDS: Array[String] = ["ship", "lake", "abyss"]
 ## What the sunless-sea band hears in the later chapters, in place of the Shoggoth.
@@ -48,6 +49,7 @@ const ABYSS_THREATS := {
 
 var _last_chirp_ms: int = 0 # when the last heterodyne chirp was played
 var _cycle_was_down: bool = false # band-cycle key edge detection
+var _dwell_t: float = 0.0 # seconds the needle has rested since it last moved
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -118,6 +120,7 @@ func _build_radio() -> void:
 	for box in ["slider", "grabber_area", "grabber_area_highlight"]:
 		_radio_slider.add_theme_stylebox_override(box, StyleBoxEmpty.new())
 	_radio_slider.value_changed.connect(func(_v: float):
+		_dwell_t = 0.0 # a moving needle locks nothing: sweeping past a carrier is not tuning it
 		update_radio_signal()
 		_sweep_chirp())
 	_radio_scale.add_child(_radio_slider)
@@ -271,6 +274,11 @@ func update(delta: float) -> void:
 	if GameState.radio_open:
 		drive_dial(Input.get_axis("move_left", "move_right"), delta)
 		_poll_band_cycle()
+		# The needle at rest on a carrier: after a moment the band locks
+		if _dwell_t < LOCK_DWELL_SEC:
+			_dwell_t += delta
+			if _dwell_t >= LOCK_DWELL_SEC and _radio_base_strength >= 91.0:
+				update_radio_signal()
 
 
 ## W / S (or LB / RB) hop between the bands already logged. Polled here because
@@ -411,6 +419,7 @@ func static_level_for(prox: float) -> float:
 func set_radio_frequency_khz(khz: float) -> void:
 	if _radio_slider:
 		_radio_slider.value = roundf(khz * 10.0)
+		_dwell_t = LOCK_DWELL_SEC # set straight onto the frequency (quick-tune): no settling needed
 		update_radio_signal()
 
 
@@ -425,7 +434,8 @@ func update_radio_signal() -> void:
 		if d < best:
 			best = d
 			best_band = String(band)
-	var locked_band := best_band if best <= 0.4 else ""
+	var on_carrier := best <= 0.4
+	var locked_band := best_band if on_carrier and _dwell_t >= LOCK_DWELL_SEC else ""
 	# Chapter 0: the field set is still crated in Arkham. No Antarctic band fires from the campus.
 	if GameState.chapter == 0:
 		_radio_base_strength = 4.0
@@ -504,6 +514,8 @@ func update_radio_signal() -> void:
 		_tune_ghost_band(locked_band, f)
 	else:
 		var static_msg := "[STATIC] Nothing but hiss between the bands."
+		if on_carrier:
+			static_msg = "[CARRIER] A voice is coming up under the hiss. Hold the needle steady..."
 		if ui.psychosis.get_psychosis_tier() >= 2:
 			static_msg = "[STATIC] ...faint five-note breathing between the bands..."
 		_radio_readout.text = static_msg

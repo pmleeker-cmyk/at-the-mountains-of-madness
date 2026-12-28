@@ -35,6 +35,10 @@ const HYDRO_EAR_SHADOW := 0.85 # how much the hull shadows the ear-tube turned a
 var assay_selected: int = 0  # 0..2
 var assay_target: int = 1    # 0=Abyssal Gold, 1=Yuggoth Tok'l, 2=Elder Soapstone
 var assay_reagent_tested: bool = false
+var assay_sg: float = 16.4   # the balance reading; gold and Tok'l overlap, so the acid streak must settle it
+
+## What each drawer's label card says its mineral weighs and how it streaks.
+const ASSAY_KEYS: Array[String] = ["SG 15-22 · GREEN-GOLD", "SG 12-18 · VIOLET-BLACK", "SG 4-6 · NO REACTION"]
 
 var _hydro_return_paid: bool = false # the first returned ping's Echo relief, once per opening
 var _anim_t: float = 0.0
@@ -136,7 +140,7 @@ func _instructions(kind: String) -> String:
 		"u29_hydrophone":
 			return "Centre the carrier between both ear-tubes, send a Morse ping, then lock."
 		"geology_assay":
-			return "Drop the acid, read the reaction, then classify the specimen."
+			return "Weigh it, drop the acid, then match both readings to a drawer card."
 	return ""
 
 
@@ -237,6 +241,8 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 			_head_lbl.text = "MISKATONIC MINERALOGY ASSAY"
 			assay_target = rng.randi_range(0, 2)
 			assay_selected = (assay_target + 1) % 3
+			# Gold and Tok'l both weigh in between 15 and 18, so the balance alone cannot tell them apart
+			assay_sg = snappedf(rng.randf_range(4.6, 5.4) if assay_target == 2 else rng.randf_range(15.4, 17.6), 0.1)
 			assay_reagent_tested = false
 			_status_lbl.text = "A wrong classification costs +8 Echo."
 
@@ -405,9 +411,9 @@ func trigger_aux_action() -> void:
 		assay_reagent_tested = true
 		AudioEngine.play_sfx("ammonia_hiss", -6.0)
 		var hints := [
-			"REAGENT BUBBLES GREEN-GOLD · SG 21.4 — Deep One Abyssal Gold.",
-			"REAGENT SPARKS VIOLET-BLACK · SG 14.8 — Yuggoth Tok'l alloy.",
-			"REAGENT INERT · FIVE-FOLD CLEAVAGE · SG 4.9 — Elder soapstone.",
+			"THE REAGENT BUBBLES GREEN-GOLD on the streak plate.",
+			"THE REAGENT SPARKS VIOLET-BLACK on the streak plate.",
+			"THE REAGENT LIES INERT: no reaction on the streak plate.",
 		]
 		_status_lbl.text = hints[assay_target]
 		_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)

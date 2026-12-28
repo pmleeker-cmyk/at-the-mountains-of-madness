@@ -348,7 +348,6 @@ func _draw_hydrophone(w: float, h: float) -> void:
 ## classification drawers; the one in hand is rimmed in bright brass.
 func _draw_assay(w: float, h: float) -> void:
 	var sig := ApparatusKit.COL_SIGNAL
-	var sg_vals := ["21.4 g/cm³ · ultra-dense", "14.8 g/cm³ · magnetic", "4.9 g/cm³ · pentagonal"]
 	var streak_cols := [Color(0.42, 0.78, 0.50), Color(0.66, 0.40, 0.82), Color(0.62, 0.84, 0.88)]
 	var labels := ["ABYSSAL GOLD", "YUGGOTH TOK'L", "ELDER SOAPSTONE"]
 	var tested: bool = screen.assay_reagent_tested
@@ -367,7 +366,7 @@ func _draw_assay(w: float, h: float) -> void:
 	var tw := plate.end.x - tx - 14.0
 	var mid_y := plate.position.y + plate.size.y * 0.5
 	_caption(Vector2(tx, mid_y - 28.0), "SPECIFIC GRAVITY")
-	ApparatusKit.draw_text(self, Vector2(tx, mid_y - 8.0), sg_vals[screen.assay_target], MenuStyle.FS_BODY, MenuStyle.COL_VELLUM, tw)
+	ApparatusKit.draw_text(self, Vector2(tx, mid_y - 8.0), "%.1f g/cm³" % screen.assay_sg, MenuStyle.FS_BODY, MenuStyle.COL_VELLUM, tw)
 	_caption(Vector2(tx, mid_y + 16.0), "ACID REAGENT")
 	ApparatusKit.draw_text(self, Vector2(tx, mid_y + 36.0), "Reacted — read the streak" if tested else "Untested", MenuStyle.FS_BODY, sig.lightened(0.15) if tested else MenuStyle.COL_VELLUM_DIM, tw)
 
@@ -376,5 +375,5 @@ func _draw_assay(w: float, h: float) -> void:
 		var br := _assay_tile(i)
 		draw_rect(br, Color(MenuStyle.COL_BRASS, 0.14) if sel else ApparatusKit.PLATE_BG, true)
 		draw_rect(br, MenuStyle.COL_BRASS_HI if sel else MenuStyle.COL_BRASS_DIM, false, 2.0 if sel else 1.0)
-		_caption(br.position + Vector2(12.0, 22.0), "SPECIMEN CLASS %d" % (i + 1), MenuStyle.COL_BRASS_HI if sel else MenuStyle.COL_BRASS, br.size.x - 24.0)
+		_caption(br.position + Vector2(12.0, 22.0), "%d · %s" % [i + 1, MythosPuzzleScreen.ASSAY_KEYS[i]], MenuStyle.COL_BRASS_HI if sel else MenuStyle.COL_BRASS, br.size.x - 24.0)
 		ApparatusKit.draw_text(self, br.position + Vector2(12.0, 46.0), labels[i], MenuStyle.FS_BODY, MenuStyle.COL_VELLUM if sel else MenuStyle.COL_VELLUM_DIM, br.size.x - 24.0)
