@@ -1,12 +1,12 @@
-# Notes from the Northwing — Press Kit (v5.2.0)
+# Notes from the Northwing — Press Kit (v6.0.0)
 
 ## Fact Sheet
 
 - **Title:** Notes from the Northwing
-- **Version:** v5.2.0
+- **Version:** v6.0.0 (Forward+ Graphic Novel Edition)
 - **Genre:** 2.5D Atmospheric Stealth-Survival Horror / Dark Academia Investigative Action-RPG
-- **Engine:** Godot 4.8 (Native 3D/2.5D `Node3D`, 70+ custom Blender `.glb` assets, 100% procedural WAV audio)
-- **Platforms:** Windows, Linux, macOS (Keyboard/Mouse & Full Gamepad Support)
+- **Engine:** Godot 4.8 (Vulkan Forward+ with `gl_compatibility` fallback, 95+ custom Blender `.glb` assets, 100% procedural WAV audio)
+- **Platforms:** Windows, Linux, macOS (Keyboard/Mouse & Full Gamepad + Haptics Support)
 - **Release Window:** 2026 (itch.io / Steam)
 - **Developer:** Paul Leeker (Independent Developer & Author)
 - **Canon:** Strictly adapted from the 1931 *Weird Tales* Triumvirate — H. P. Lovecraft, Clark Ashton Smith, and Robert E. Howard.
@@ -17,17 +17,18 @@
 
 *Autumn Term, 1931. Some footnotes should never be followed into the field.*
 
-*Notes from the Northwing* is a Mignola-inspired chiaroscuro 2.5D investigative action-RPG and stealth-survival horror game set across Miskatonic University and eight global expeditions. Build your 1931 scholar across five academic disciplines, recruit Dr. Armitage, Prof. Pabodie, or Prof. Wilmarth on shortwave, slip between ink-drenched depth lanes, photograph fifteen impossible anomalies with Pickman's Lens, prove red-string hypotheses on the Caseboard, and steer your career toward one of fifteen *Arkham Advertiser* front-page endings—or carry your build into a harder *1932 Return Expedition (NG+)*.
+*Notes from the Northwing* is a Mignola-inspired chiaroscuro 2.5D investigative action-RPG and stealth-survival horror game set across Miskatonic University and eight global expeditions. Build your 1931 scholar across five academic disciplines, recruit Dr. Armitage, Prof. Pabodie, or Prof. Wilmarth on shortwave, slip between ink-drenched depth lanes rendered in Vulkan Forward+ with hand-wobbled pen-and-ink cross-hatching, photograph fifteen impossible anomalies with Pickman's Lens, prove red-string hypotheses on the Caseboard, and steer your career toward one of fifteen *Arkham Advertiser* front-page endings—or carry your build into a harder *1932 Return Expedition (NG+)*.
 
 ---
 
 ## Key Features
 
+- **Forward+ Mignola Graphic Novel Visuals & 95+ Blender PBR Assets:** Desktop Vulkan Forward+ rendering with one-sided 3D depth+normal ink outlines (`720p`–`4K`), SSAO, SSIL, Volumetric Fog, stepped chiaroscuro, wobbly pen-and-ink shadow cross-hatching, and bespoke sculpted architecture, cover, and 1931 apparatus props across all 9 chapters.
 - **9 Playable Chapters Across the 1931 Triumvirate Canon:** Explore the 3D Miskatonic Campus Hub (Northwing Study, Orne Memorial Library, Faculty Lounge) before launching into Antarctica (Ch. I–III), the Miskatonic Blackout (Ch. IV), Innsmouth (Ch. V), Dunwich (Ch. VI), Smith's frozen Commoriom (Ch. VII), and Howard's Black Stone of Stregoicavar (Ch. VIII).
 - **Full 1931 Scholarly RPG Progression:** Level 5 academic skills (*Occultism*, *Fieldcraft*, *Stealth*, *Mechanics*, *Composure*), choose a starting Specialization, upgrade 4 tiers of expedition apparatus, earn Reputation across 3 Miskatonic Departments, study 5 Orne Library tomes, and unlock active 1×/chapter Shortwave Companion Directives.
-- **Pickman's Lens & Playable Red-String Caseboard:** Expose 15 archival photographic plates, link clues into 5 Scholarly Hypotheses, pair physical Dual-Curio Synergies in the Northwing Vitrine, and track branching leads toward 15 distinct endings plus *1932 Return Expedition (NG+)*.
-- **100% Procedural Synthesized Audio:** Zero stock sound libraries—every blizzard squall, Shepard-tone dread loop, Innsmouth tide swell, and dynamic 72-to-144 BPM Stregoicavar midnight drum ramp is generated procedurally in real time.
-- **Built-In Accessibility & Input Parity:** Full Keyboard/Mouse and Gamepad support plus persisted toggles for screen shake, camera roll lock, and chromatic aberration.
+- **Pickman's Lens, Animated Caseboard & Archival Field Honors:** Expose 15 archival photographic plates, link clues into 5 Scholarly Hypotheses, pair physical Dual-Curio Synergies in the Northwing Vitrine, earn post-run Miskatonic Field Honors, and track branching leads toward 15 distinct endings plus *1932 Return Expedition (NG+)*.
+- **100% Procedural Synthesized Audio & Tactile Feel:** Zero stock sound libraries—chapter-specific surface footsteps, interactive prop foley, stealth cover muffling, Shepard-tone dread, and a dynamic 72-to-144 BPM Stregoicavar midnight drum ramp, paired with gamepad haptics and micro-hitstop.
+- **Built-In Accessibility & Input Parity:** Full Keyboard/Mouse and Gamepad support plus persisted controls for Brightness (`50%–160%`), Ink Outlines, Ink Cross-Hatching, Gamepad Haptics, Screen Shake, Camera Roll Lock, and Chromatic Aberration.
 
 ---
 
