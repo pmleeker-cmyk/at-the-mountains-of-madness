@@ -28,12 +28,19 @@ var yith_target: Array[int] = [3, 0, 4]
 
 var hydro_bearing: int = 2   # 0..11 (30 deg steps)
 var hydro_target: int = 7
-var hydro_pinged: bool = false
+var hydro_pinged: bool = false # a Morse ping has been sent at the bearing the needle stands on now
+
+const HYDRO_EAR_SHADOW := 0.85 # how much the hull shadows the ear-tube turned away from the carrier
 
 var assay_selected: int = 0  # 0..2
 var assay_target: int = 1    # 0=Abyssal Gold, 1=Yuggoth Tok'l, 2=Elder Soapstone
 var assay_reagent_tested: bool = false
+var assay_sg: float = 16.4   # the balance reading; gold and Tok'l overlap, so the acid streak must settle it
 
+## What each drawer's label card says its mineral weighs and how it streaks.
+const ASSAY_KEYS: Array[String] = ["SG 15-22 · GREEN-GOLD", "SG 12-18 · VIOLET-BLACK", "SG 4-6 · NO REACTION"]
+
+var _hydro_return_paid: bool = false # the first returned ping's Echo relief, once per opening
 var _anim_t: float = 0.0
 var _shock_t: float = 0.0
 
@@ -125,15 +132,15 @@ func update(delta: float, strain: float, tier: int, tilt_rad: float, whisper: St
 func _instructions(kind: String) -> String:
 	match kind:
 		"zann_pipe":
-			return "Slide each reed collar onto its marked notch, then sound the chord."
+			return "Tune each reed until its beat dies and it chimes true, then sound the chord."
 		"gilman_sextant":
 			return "Warp mirror and prism until the sighted triangle sums to 225°."
 		"yith_scroll":
 			return "Shift the three strips until every crest meets the centre hairline."
 		"u29_hydrophone":
-			return "Turn the bearing until both ear-tubes peak, ping, then lock."
+			return "Centre the carrier between both ear-tubes, send a Morse ping, then lock."
 		"geology_assay":
-			return "Drop the acid, read the reaction, then classify the specimen."
+			return "Weigh it, drop the acid, then match both readings to a drawer card."
 	return ""
 
 
@@ -228,11 +235,14 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 			hydro_target = rng.randi_range(0, 11)
 			hydro_bearing = (hydro_target + 5) % 12
 			hydro_pinged = false
+			_hydro_return_paid = false
 			_status_lbl.text = "A false bearing costs +12 Echo."
 		"geology_assay":
 			_head_lbl.text = "MISKATONIC MINERALOGY ASSAY"
 			assay_target = rng.randi_range(0, 2)
 			assay_selected = (assay_target + 1) % 3
+			# Gold and Tok'l both weigh in between 15 and 18, so the balance alone cannot tell them apart
+			assay_sg = snappedf(rng.randf_range(4.6, 5.4) if assay_target == 2 else rng.randf_range(15.4, 17.6), 0.1)
 			assay_reagent_tested = false
 			_status_lbl.text = "A wrong classification costs +8 Echo."
 
@@ -241,7 +251,7 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 			"zann_pipe":
 				_status_lbl.text += " · [INSIGHT 85+] Reed 1 resonates at notch %d." % (int(zann_target[0]) + 1)
 			"gilman_sextant":
-				_status_lbl.text += " · [INSIGHT 85+] Mirror vernier locks at %+d." % sextant_target_m
+				_status_lbl.text += " · [INSIGHT 85+] The horizon mirror shows its true mark."
 			"yith_scroll":
 				_status_lbl.text += " · [INSIGHT 85+] Strip 1 phase-locks at %d." % (int(yith_target[0]) + 1)
 			"u29_hydrophone":
@@ -296,12 +306,68 @@ func adjust_x(step: int) -> void:
 			yith_offsets[yith_selected] = posmod(yith_offsets[yith_selected] + step, 5)
 			AudioEngine.play_sfx("dial_turn", -4.0)
 		"u29_hydrophone":
-			hydro_bearing = posmod(hydro_bearing + step, 12)
-			AudioEngine.play_sfx("dial_turn", -5.0)
+			set_hydro_bearing(hydro_bearing + step)
 		"geology_assay":
 			assay_selected = posmod(assay_selected + step, 3)
 			AudioEngine.play_sfx("brass", -5.0)
 	_canvas.queue_redraw()
+
+
+## Turns the hydrophone to a bearing (0..11, 30 degree steps). A ping belongs to
+## the bearing it was sent on, so turning away from it puts the key lamp out.
+func set_hydro_bearing(bearing: int) -> void:
+	var next := posmod(bearing, 12)
+	if next != hydro_bearing:
+		hydro_pinged = false
+	hydro_bearing = next
+	# The carrier's hum rises as the needle swings onto it
+	var ears := get_hydro_ear_levels()
+	AudioEngine.play_sfx("dial_turn", lerpf(-9.0, -3.0, minf(ears[0], ears[1])), lerpf(0.86, 1.14, (ears[0] + ears[1]) * 0.5))
+	if _canvas:
+		_canvas.queue_redraw()
+
+
+## Signed angle from the needle to the carrier, in radians (-PI..PI). Positive
+## means the carrier lies clockwise of the needle, to starboard.
+func get_hydro_delta() -> float:
+	return wrapf(float(hydro_target - hydro_bearing) * (TAU / 12.0), -PI, PI)
+
+
+## [port, starboard] ear-tube levels, 0..1. Overall loudness falls away from the
+## carrier; the tube on the far side is shadowed in proportion to sin(delta), so
+## the two read level only dead ahead (both full) or dead astern (both faint).
+func get_hydro_ear_levels() -> Array[float]:
+	var d := get_hydro_delta()
+	var overall := clampf((1.0 + cos(d)) * 0.5, 0.08, 1.0)
+	var balance := sin(d) # > 0: carrier to starboard
+	var port := overall * (1.0 - maxf(0.0, balance) * HYDRO_EAR_SHADOW)
+	var starboard := overall * (1.0 - maxf(0.0, -balance) * HYDRO_EAR_SHADOW)
+	return [clampf(port, 0.04, 1.0), clampf(starboard, 0.04, 1.0)]
+
+
+## True once a ping has been sent on the carrier's own bearing and come back.
+func hydro_ping_returned() -> bool:
+	return hydro_pinged and hydro_bearing == hydro_target
+
+
+## Whether reed `i`'s harmonic notch is engraved on its track yet.
+func zann_notch_visible(i: int) -> bool:
+	return zann_reeds[i] == zann_target[i] or GameState.has_insight_puzzle_clarity()
+
+
+## 0 (sight far out) .. 1 (triangle closes at 225 degrees), for the hot/cold gauge.
+func get_sextant_convergence() -> float:
+	return clampf(1.0 - float(225 - get_sextant_angle_sum()) / 90.0, 0.0, 1.0)
+
+
+## The small note beside a vernier (0 = horizon mirror, 1 = elder prism). Never
+## says where a vernier belongs, except the mirror's at Insight 85+.
+func sextant_vernier_note(row: int) -> String:
+	if sextant_mirror == sextant_target_m and sextant_prism == sextant_target_p:
+		return "set true"
+	if row == 0 and GameState.has_insight_puzzle_clarity():
+		return "true at %+d" % sextant_target_m
+	return ""
 
 
 func adjust_y(step: int) -> void:
@@ -329,15 +395,25 @@ func trigger_aux_action() -> void:
 	if active_kind == "u29_hydrophone":
 		hydro_pinged = true
 		AudioEngine.play_sfx("morse_ping")
-		_status_lbl.text = "MORSE PING SENT · %03d° — lock when both ear-tubes peak." % (hydro_bearing * 30)
-		_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
+		if hydro_bearing == hydro_target:
+			# The reward for pinging on the carrier: the hull answers, and the answer steadies the nerves
+			AudioEngine.play_sfx("sonar", -8.0, 1.12)
+			if not _hydro_return_paid:
+				_hydro_return_paid = true
+				GameState.echo = maxf(0.0, GameState.echo - 6.0)
+				GameState.state_changed.emit()
+			_status_lbl.text = "PING RETURNED · %03d° — the hull answers (-6 Echo). Lock the bearing." % (hydro_bearing * 30)
+			_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
+		else:
+			_status_lbl.text = "PING SENT · %03d° — nothing comes back. Level the ear-tubes first." % (hydro_bearing * 30)
+			_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
 	elif active_kind == "geology_assay":
 		assay_reagent_tested = true
 		AudioEngine.play_sfx("ammonia_hiss", -6.0)
 		var hints := [
-			"REAGENT BUBBLES GREEN-GOLD · SG 21.4 — Deep One Abyssal Gold.",
-			"REAGENT SPARKS VIOLET-BLACK · SG 14.8 — Yuggoth Tok'l alloy.",
-			"REAGENT INERT · FIVE-FOLD CLEAVAGE · SG 4.9 — Elder soapstone.",
+			"THE REAGENT BUBBLES GREEN-GOLD on the streak plate.",
+			"THE REAGENT SPARKS VIOLET-BLACK on the streak plate.",
+			"THE REAGENT LIES INERT: no reaction on the streak plate.",
 		]
 		_status_lbl.text = hints[assay_target]
 		_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_SIGNAL)
@@ -400,6 +476,13 @@ func submit_attempt() -> bool:
 			echo_cost = 10.0
 			fail_msg = "OUT OF PHASE — the metal strips clatter (+10 Echo)"
 		"u29_hydrophone":
+			if hydro_bearing == hydro_target and not hydro_pinged:
+				# Right bearing, but unproven: no penalty, the lock simply will not take without a ping
+				AudioEngine.play_sfx("brass", -4.0)
+				_status_lbl.text = "THE LOCK WILL NOT TAKE — key a Morse ping on this bearing first."
+				_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+				_canvas.queue_redraw()
+				return false
 			ok = (hydro_bearing == hydro_target)
 			echo_cost = 12.0
 			fail_msg = "BEARING %03d° OFF-CARRIER — feedback howls (+12 Echo)" % (hydro_bearing * 30)
