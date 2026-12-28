@@ -331,7 +331,7 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
-		"volume", "muted", "outline_scale", "brightness", "equipped_curio", "custom_keybinds", "custom_joybinds",
+		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
 		"_default_input_events", "_storage_dir", "active_save_slot", "settings_path", "archive_path", "save_run_path",
 	],
@@ -384,12 +384,15 @@ const SAVE_EXEMPT_FIELDS := {
 	],
 }
 
+const DYER_HIGHLIGHT_MODES: Array[String] = ["off", "subtle", "strong"]
+
 # Persistent settings & accessibility
 var volume: float = 0.8
 var muted: bool = false
 var difficulty: String = "standard"
 var outline_scale: float = 1.0
 var brightness: float = 1.0
+var dyer_highlight: String = "subtle"
 var equipped_curio: String = "none"
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
@@ -695,6 +698,7 @@ func set_storage_dir(dir: String) -> void:
 	difficulty = "standard"
 	outline_scale = 1.0
 	brightness = 1.0
+	dyer_highlight = "subtle"
 	fx_haptics = true
 	fx_cross_hatch = true
 	fx_full_advice = false
@@ -946,6 +950,25 @@ func set_brightness(val: float) -> void:
 	brightness = clampf(val, 0.5, 1.6)
 	save_settings()
 	state_changed.emit()
+
+
+func set_dyer_highlight(mode: String) -> void:
+	var norm := mode.strip_edges().to_lower()
+	if not DYER_HIGHLIGHT_MODES.has(norm):
+		norm = "subtle"
+	dyer_highlight = norm
+	save_settings()
+	state_changed.emit()
+
+
+func get_dyer_highlight_factor() -> float:
+	match dyer_highlight:
+		"off":
+			return 0.0
+		"strong":
+			return 1.55
+		_:
+			return 1.0
 
 
 func set_mutator(m_key: String, active: bool) -> void:

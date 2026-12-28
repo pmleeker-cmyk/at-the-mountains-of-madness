@@ -35,6 +35,9 @@ uniform float use_depth_outlines : hint_range(0.0, 1.0) = 0.0;
 // Mignola graphic-novel tonal compression & woodcut shadow cross-hatching (0.0 in Campus)
 uniform float chiaroscuro_steps : hint_range(0.0, 1.0) = 0.0;
 uniform float hatch_strength : hint_range(0.0, 1.0) = 0.0;
+// Stage 1: quiet ink, hatching, and contrast behind Dyer while keeping walkable lane crisp
+uniform vec2 dyer_screen_uv = vec2(-10.0, -10.0);
+uniform float dyer_focus_strength : hint_range(0.0, 1.6) = 1.0;
 
 float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
@@ -153,6 +156,21 @@ void fragment() {
 		col = 1.0 - (1.0 - col) * (1.0 - clamp(glow, 0.0, 1.0));
 	}
 
+	// Stage 1: figure-ground separation behind Dyer and in distant upper backdrop.
+	// Keep Dyer's own core silhouette and the walkable lower play-lane crisp while
+	// softening noisy ink, cross-hatching, and harsh contrast behind him.
+	float bg_quiet = 0.0;
+	if (dyer_focus_strength > 0.001 && dyer_screen_uv.x >= -0.5) {
+		vec2 d_delta = (uv - dyer_screen_uv) * vec2(1.45, 0.78);
+		float d_len = length(d_delta);
+		// Ring directly around/behind Dyer (leaves his immediate inner silhouette untouched)
+		float ring = smoothstep(0.045, 0.095, d_len) * (1.0 - smoothstep(0.20, 0.44, d_len));
+		// Upper background band (distant walls, cliffs, vaults; walkable floor uv.y > 0.66 stays crisp)
+		float upper_bg = smoothstep(0.66, 0.24, uv.y);
+		float play_floor_protect = 1.0 - smoothstep(0.62, 0.72, uv.y);
+		bg_quiet = clamp((ring * 0.72 + upper_bg * 0.34) * play_floor_protect * clamp(dyer_focus_strength, 0.0, 1.5), 0.0, 0.85);
+	}
+
 	// 1931 silver-gelatin bleach-bypass chiaroscuro grade (preserves warm amber, crimson, & cyan)
 	float lum = luma(col);
 	vec3 bleach = mix(vec3(lum), col, 0.84);
@@ -161,7 +179,8 @@ void fragment() {
 		1.0 - 2.0 * (1.0 - bleach) * (1.0 - vec3(lum)),
 		step(0.5, lum)
 	);
-	col = mix(col, overlay_col, contrast_boost);
+	float eff_contrast = contrast_boost * (1.0 - bg_quiet * 0.55);
+	col = mix(col, overlay_col, eff_contrast);
 
 	// Shadow toe: true black stays black, but the values just above it are spread apart so dark
 	// stone keeps its planes instead of merging into one flat mass.
@@ -192,7 +211,7 @@ void fragment() {
 		float clum = max(luma(col), 0.0001);
 		float bands = 5.0;
 		float q = (floor(clum * bands) + smoothstep(0.32, 0.68, fract(clum * bands))) / bands;
-		float stepped_lum = mix(clum, q, chiaroscuro_steps * 0.52);
+		float stepped_lum = mix(clum, q, chiaroscuro_steps * (1.0 - bg_quiet * 0.42) * 0.52);
 		col *= stepped_lum / clum;
 	}
 
@@ -209,11 +228,13 @@ void fragment() {
 		float s1 = smoothstep(0.62, 0.90, sin((hp.x + hp.y + wob) * 0.98));
 		float s2 = smoothstep(0.68, 0.92, sin((hp.x - hp.y - wob) * 0.98));
 		float hatch = clamp(s1 * mid_sh * 0.55 + s2 * deep_sh * 0.45, 0.0, 1.0);
-		col = mix(col, ink_color, hatch * hatch_strength * 0.48);
+		float eff_hatch = hatch_strength * (1.0 - bg_quiet * 0.68);
+		col = mix(col, ink_color, hatch * eff_hatch * 0.48);
 	}
 
 	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
-	col = mix(col, ink_color, clamp(edge * edge_strength, 0.0, 1.0));
+	float eff_sobel_ink = edge_strength * (1.0 - bg_quiet * 0.58);
+	col = mix(col, ink_color, clamp(edge * eff_sobel_ink, 0.0, 1.0));
 
 	// 4x4 Bayer ordered dither + 12fps 16mm silver-halide film grain
 	float bayer = bayer4(ivec2(FRAGCOORD.xy));

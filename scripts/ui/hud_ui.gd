@@ -1203,7 +1203,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_aim_overlay.pulse_time = _hud_time
 		_aim_overlay.queue_redraw()
 
-	# Update floating 3D->2D world texts
+	var dyer_rect := get_dyer_screen_rect(cam)
+	var view := get_viewport_rect().size
+
+	# Update floating 3D->2D world texts (kept clear of Dyer's head and body)
 	for i in range(_float_items.size() - 1, -1, -1):
 		var it := _float_items[i]
 		it["life"] = float(it["life"]) - dt
@@ -1214,11 +1217,14 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 			_float_items.remove_at(i)
 		elif cam:
 			var p2 := cam.unproject_position(Vector3(float(it["wx"]), float(it["wy"]), 0.2))
-			lbl.position = p2 - lbl.size * 0.5
+			var fsz := lbl.get_combined_minimum_size()
+			var fpos := p2 - fsz * 0.5
+			fpos = _push_clear_of_dyer(fpos, fsz, dyer_rect, view, float(it["wx"]) - GameState.player_x)
+			lbl.position = fpos
 			lbl.modulate.a = clampf(float(it["life"]) * 1.4, 0.0, 1.0)
 
 	_update_objective()
-	_update_danger_tag(cam)
+	_update_danger_tag(cam, dyer_rect)
 
 	# Diegetic interaction prompt projected over the nearest 3D object
 	if not GameState.started or GameState.is_menu_paused() or GameState.ended or not cam or GameState.aim_active:
@@ -1227,7 +1233,7 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 
 	var p_text := ""
 	var p_wx := GameState.player_x
-	var p_wy := GameState.player_y + 2.35
+	var p_wy := GameState.player_y + 2.45
 	var h := GameState.get_nearest_hotspot(2.9)
 	if not h.is_empty() and not (h["id"] == "gate" and GameState.escape_active):
 		var h_lbl := String(h["label"])
@@ -1235,14 +1241,14 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 			h_lbl += " (ALTERED RELIEF)"
 		p_text = "[E] %s" % h_lbl
 		p_wx = float(h["x"])
-		p_wy = float(h.get("y", 0.0)) + 1.85
+		p_wy = float(h.get("y", 0.0)) + 2.28
 	else:
 		var near_iw := false
 		for iw in GameState.ice_walls:
 			if absf(float(iw["x"]) - GameState.player_x) < 2.8 and GameState.player_y < 1.5:
 				p_text = "[C] Blast Ice Wall · [X] Chip" if GameState.charges > 0 else "[X] Chip Ice Wall"
 				p_wx = float(iw["x"])
-				p_wy = 2.35
+				p_wy = 2.45
 				near_iw = true
 				break
 		if not near_iw and GameState.player_y < 0.5 and not GameState.in_low_tunnel:
@@ -1252,7 +1258,7 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 				if absf(GameState.player_x - tx0) < 1.65 or absf(GameState.player_x - tx1) < 1.65:
 					p_text = "[S / SHIFT] Crouch-Slide Under Arch"
 					p_wx = (tx0 + tx1) * 0.5
-					p_wy = 1.65
+					p_wy = 2.25
 					near_iw = true
 					break
 		if not near_iw and GameState.has_pickaxe and GameState.player_grounded and GameState.player_y < 0.4:
@@ -1280,7 +1286,7 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 				if absf(float(a["x"]) - GameState.player_x) < 1.65:
 					p_text = "[S/SHIFT + L] Hide in Shadow"
 					p_wx = float(a["x"])
-					p_wy = 2.35
+					p_wy = 2.45
 					break
 
 	if p_text == "":
@@ -1289,11 +1295,13 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_set_prompt_text(GameState.key_text(p_text))
 		_prompt_panel.visible = true
 		var screen_pos := cam.unproject_position(Vector3(p_wx, p_wy, 0.0))
-		_prompt_panel.position = Vector2(
-			clampf(screen_pos.x - _prompt_panel.size.x * 0.5, EDGE, get_viewport_rect().size.x - _prompt_panel.size.x - EDGE),
-			clampf(screen_pos.y - 38.0, TAG_TOP, get_viewport_rect().size.y - TAG_BOTTOM)
+		var psz := _prompt_panel.get_combined_minimum_size().max(_prompt_panel.size)
+		var raw_pos := Vector2(
+			clampf(screen_pos.x - psz.x * 0.5, EDGE, view.x - psz.x - EDGE),
+			clampf(screen_pos.y - 38.0, TAG_TOP, view.y - TAG_BOTTOM - psz.y)
 		)
-	_keep_tags_apart()
+		_prompt_panel.position = _push_clear_of_dyer(raw_pos, psz, dyer_rect, view, p_wx - GameState.player_x)
+	_keep_tags_apart(dyer_rect)
 
 
 ## Splits "[E] Open Crate" into a keycap (E) and the words after it, and shrinks
@@ -1439,7 +1447,58 @@ func nearest_danger() -> Dictionary:
 	return best
 
 
-func _update_danger_tag(cam: Camera3D) -> void:
+## Projected screen-space bounding box around Dyer's head and body (with generous breathing
+## room) so no prompt, danger warning, or floating label ever obscures his silhouette.
+func get_dyer_screen_rect(cam: Camera3D) -> Rect2:
+	if cam == null or not GameState.started:
+		return Rect2()
+	var feet_w := Vector3(GameState.player_x, GameState.player_y - 0.05, GameState.player_z)
+	var head_w := Vector3(GameState.player_x, GameState.player_y + 2.08, GameState.player_z)
+	if cam.is_position_behind(feet_w) and cam.is_position_behind(head_w):
+		return Rect2()
+	var left_w := Vector3(GameState.player_x - 0.56, GameState.player_y + 1.0, GameState.player_z)
+	var right_w := Vector3(GameState.player_x + 0.56, GameState.player_y + 1.0, GameState.player_z)
+	var p_feet := cam.unproject_position(feet_w)
+	var p_head := cam.unproject_position(head_w)
+	var p_left := cam.unproject_position(left_w)
+	var p_right := cam.unproject_position(right_w)
+	var min_x := minf(minf(p_left.x, p_right.x), minf(p_feet.x, p_head.x)) - 16.0
+	var max_x := maxf(maxf(p_left.x, p_right.x), maxf(p_feet.x, p_head.x)) + 16.0
+	var min_y := minf(p_head.y, p_feet.y) - 22.0
+	var max_y := maxf(p_head.y, p_feet.y) + 8.0
+	return Rect2(Vector2(min_x, min_y), Vector2(maxf(48.0, max_x - min_x), maxf(84.0, max_y - min_y)))
+
+
+## Shifts a HUD tag out of Dyer's screen-space silhouette rectangle while keeping it inside
+## safe viewport bounds (preferring cleanly above his head, otherwise beside him).
+func _push_clear_of_dyer(pos: Vector2, sz: Vector2, dyer_rect: Rect2, view: Vector2, prefer_dx: float = 0.0) -> Vector2:
+	var max_x := maxf(EDGE, view.x - sz.x - EDGE)
+	var max_y := maxf(TAG_TOP, view.y - TAG_BOTTOM - sz.y)
+	var out := Vector2(clampf(pos.x, EDGE, max_x), clampf(pos.y, TAG_TOP, max_y))
+	if dyer_rect.size.x <= 0.0 or not Rect2(out, sz).intersects(dyer_rect):
+		return out
+	# 1. Preferred: cleanly above Dyer's head with breathing room
+	var above_y := dyer_rect.position.y - sz.y - 10.0
+	if above_y >= TAG_TOP:
+		return Vector2(out.x, above_y)
+	# 2. Otherwise step to the clear side of Dyer (preferring the side of the object/threat)
+	var right_x := dyer_rect.end.x + 12.0
+	var left_x := dyer_rect.position.x - sz.x - 12.0
+	var can_right := right_x <= max_x
+	var can_left := left_x >= EDGE
+	if can_right and can_left:
+		var go_right := prefer_dx >= 0.0 if absf(prefer_dx) > 0.15 else (view.x - dyer_rect.end.x >= dyer_rect.position.x)
+		out.x = right_x if go_right else left_x
+	elif can_right:
+		out.x = right_x
+	elif can_left:
+		out.x = left_x
+	else:
+		out.y = TAG_TOP
+	return out
+
+
+func _update_danger_tag(cam: Camera3D, dyer_rect: Rect2 = Rect2()) -> void:
 	var danger := {}
 	if GameState.started and not GameState.ended and not GameState.is_menu_paused() and cam:
 		danger = nearest_danger()
@@ -1460,25 +1519,31 @@ func _update_danger_tag(cam: Camera3D) -> void:
 	_danger_panel.visible = true
 	var sp := cam.unproject_position(Vector3(float(danger["x"]), float(danger["y"]), 0.0))
 	var view := get_viewport_rect().size
-	_danger_panel.position = Vector2(
-		clampf(sp.x - _danger_panel.size.x * 0.5, EDGE, view.x - _danger_panel.size.x - EDGE),
-		clampf(sp.y - 30.0, TAG_TOP, view.y - TAG_BOTTOM - 30.0))
+	var dsz := _danger_panel.get_combined_minimum_size().max(_danger_panel.size)
+	var raw_pos := Vector2(
+		clampf(sp.x - dsz.x * 0.5, EDGE, view.x - dsz.x - EDGE),
+		clampf(sp.y - 34.0, TAG_TOP, view.y - TAG_BOTTOM - dsz.y))
+	_danger_panel.position = _push_clear_of_dyer(raw_pos, dsz, dyer_rect, view, float(danger["x"]) - GameState.player_x)
 
 
-## Keeps the danger tag clear of the interaction prompt when both are showing,
-## without ever pushing the danger tag above TAG_TOP into the top HUD.
-func _keep_tags_apart() -> void:
+## Keeps the danger tag clear of the interaction prompt AND Dyer's silhouette when both are
+## showing, without ever pushing either tag above TAG_TOP into the top HUD.
+func _keep_tags_apart(dyer_rect: Rect2 = Rect2()) -> void:
 	if not (_danger_panel.visible and _prompt_panel.visible):
 		return
-	var a := Rect2(_danger_panel.position, _danger_panel.size).grow(12.0)
-	var b := Rect2(_prompt_panel.position, _prompt_panel.size)
+	var view := get_viewport_rect().size
+	var dsz := _danger_panel.get_combined_minimum_size().max(_danger_panel.size)
+	var psz := _prompt_panel.get_combined_minimum_size().max(_prompt_panel.size)
+	var a := Rect2(_danger_panel.position, dsz).grow(12.0)
+	var b := Rect2(_prompt_panel.position, psz)
 	if a.intersects(b):
-		var above_y := _prompt_panel.position.y - _danger_panel.size.y - 12.0
+		var above_y := _prompt_panel.position.y - dsz.y - 12.0
 		if above_y >= TAG_TOP:
 			_danger_panel.position.y = above_y
 		else:
-			var view_h := get_viewport_rect().size.y
-			_danger_panel.position.y = clampf(_prompt_panel.position.y + _prompt_panel.size.y + 12.0, TAG_TOP, maxf(TAG_TOP, view_h - TAG_BOTTOM - _danger_panel.size.y))
+			var below_y := clampf(_prompt_panel.position.y + psz.y + 12.0, TAG_TOP, maxf(TAG_TOP, view.y - TAG_BOTTOM - dsz.y))
+			_danger_panel.position.y = below_y
+		_danger_panel.position = _push_clear_of_dyer(_danger_panel.position, dsz, dyer_rect, view, 1.0)
 
 
 func _on_insight_tier_changed(new_tier: int, old_tier: int) -> void:

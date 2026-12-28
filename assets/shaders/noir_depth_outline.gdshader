@@ -11,12 +11,17 @@ uniform sampler2D norm_rough_tex : hint_normal_roughness_texture, repeat_disable
 uniform float outline_strength : hint_range(0.0, 1.5) = 0.84;
 uniform float depth_threshold : hint_range(0.05, 1.5) = 0.34;
 uniform float normal_threshold : hint_range(0.15, 1.2) = 0.52;
-uniform float depth_fade_start : hint_range(5.0, 40.0) = 16.0;
-uniform float depth_fade_end : hint_range(15.0, 80.0) = 42.0;
+uniform float depth_fade_start : hint_range(5.0, 40.0) = 12.2;
+uniform float depth_fade_end : hint_range(15.0, 80.0) = 25.5;
 // Line weight in pixels at 720p. It scales with the viewport height, so the ink is the same
 // weight on a 1440p or 4K desktop instead of thinning to a hair.
 uniform float ink_width : hint_range(0.5, 3.0) = 1.5;
 uniform vec3 ink_color : source_color = vec3(0.008, 0.012, 0.018);
+// Stage 1: soften distracting ink on background surfaces behind Dyer while keeping
+// Dyer and the walkable/interactive lane razor-crisp.
+uniform vec2 dyer_screen_uv = vec2(-10.0, -10.0);
+uniform float dyer_depth : hint_range(2.0, 40.0) = 11.4;
+uniform float dyer_focus_strength : hint_range(0.0, 1.6) = 1.0;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -73,7 +78,18 @@ void fragment() {
 
 	// Distance fade: crisp ink in foreground/play lane, quiet atmospheric background
 	float dist_fade = 1.0 - smoothstep(depth_fade_start, depth_fade_end, dc);
-	float edge = max(depth_edge, normal_edge * 0.78) * dist_fade;
+
+	// Reduce ink clutter on background surfaces strictly behind Dyer's plane
+	float bg_quiet = 1.0;
+	if (dyer_focus_strength > 0.001 && dyer_screen_uv.x >= -0.5) {
+		float behind_dyer = smoothstep(dyer_depth + 0.35, dyer_depth + 1.85, dc);
+		vec2 d_delta = (uv - dyer_screen_uv) * vec2(1.55, 0.82);
+		float halo = 1.0 - smoothstep(0.06, 0.36, length(d_delta));
+		float cut = clamp(behind_dyer * (0.28 + 0.46 * halo) * clamp(dyer_focus_strength, 0.0, 1.5), 0.0, 0.80);
+		bg_quiet = 1.0 - cut;
+	}
+
+	float edge = max(depth_edge, normal_edge * 0.78) * dist_fade * bg_quiet;
 	float alpha = clamp(edge * outline_strength, 0.0, 0.96);
 
 	if (alpha <= 0.01) {
