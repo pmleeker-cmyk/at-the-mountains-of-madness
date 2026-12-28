@@ -29,6 +29,7 @@ var shoggoth_glow: OmniLight3D
 var shoggoth_sonar_ring: MeshInstance3D
 var shoggoth_lash_reticle: MeshInstance3D
 var shoggoth_lash_spike: MeshInstance3D
+var shoggoth_stun_ring: MeshInstance3D
 
 var dynamic_root: Node3D
 
@@ -535,6 +536,26 @@ func _build_shoggoth() -> void:
 	shoggoth_lash_spike.mesh = lcyl
 	shoggoth_lash_spike.visible = false
 	add_child(shoggoth_lash_spike)
+
+	# Diegetic 3D enemy stun countdown floor ring (shrinks as stun expires)
+	shoggoth_stun_ring = MeshInstance3D.new()
+	var storus := TorusMesh.new()
+	storus.inner_radius = 0.84
+	storus.outer_radius = 1.0
+	storus.rings = 16
+	storus.ring_segments = 6
+	var stmat := StandardMaterial3D.new()
+	stmat.albedo_color = Color(0.95, 0.80, 0.36, 0.82)
+	stmat.emission_enabled = true
+	stmat.emission = Color(1.0, 0.82, 0.38)
+	stmat.emission_energy_multiplier = 3.2
+	stmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	storus.material = stmat
+	shoggoth_stun_ring.mesh = storus
+	shoggoth_stun_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shoggoth_stun_ring.visible = false
+	add_child(shoggoth_stun_ring)
 
 
 func rebuild_creatures() -> void:
@@ -1321,8 +1342,13 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			lamp_mul = maxf(0.18, 1.0 - stress * 0.82)
 		else:
 			lamp_mul = 0.86 + sin(_time * 19.0) * 0.14 * stress
-	var lamp_active := GameState.chapter != 0 and GameState.lamp_on and GameState.battery > 0.0
-	var emergency_filament := GameState.chapter != 0 and GameState.lamp_on and GameState.battery <= 0.0
+	var lamp_active := GameState.chapter != 0 and GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0
+	var emergency_filament := GameState.chapter != 0 and GameState.lamp_on and not GameState.lamp_hooded and GameState.battery <= 0.0
+	if is_instance_valid(dyer_mesh):
+		if GameState.chapter != 0 and GameState.invuln > 0.0 and GameState.hurt_timer > 0.0 and not GameState.is_menu_paused():
+			dyer_mesh.visible = (int(floor(_time * 20.0)) % 2 == 0)
+		else:
+			dyer_mesh.visible = true
 	dyer_lamp.visible = lamp_active or emergency_filament
 	dyer_lamp.light_energy = (14.0 * lamp_mul) if lamp_active else (14.0 * 0.15)
 	if dyer_lamp_cone:
@@ -1349,7 +1375,12 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_halo.light_energy = (2.2 * lamp_mul) if lamp_active else (0.38 if GameState.hidden_full else 0.85)
 	if dyer_rim:
 		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else 1.55 + bob * 0.4, -0.58)
-		dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else 2.1)
+		if GameState.hurt_timer > 0.0 and GameState.chapter != 0:
+			dyer_rim.light_color = Color(1.0, 0.28, 0.22)
+			dyer_rim.light_energy = 3.6
+		else:
+			dyer_rim.light_color = Color(0.84, 0.92, 0.98)
+			dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else 2.1)
 
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:
@@ -1542,6 +1573,23 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if shoggoth_sonar_ring.visible:
 		var pulse_s := 0.85 + fmod(_time * (4.0 if GameState.shoggoth_windup > 0.0 else 2.2), 1.4)
 		shoggoth_sonar_ring.scale = Vector3(pulse_s, pulse_s, pulse_s)
+
+	if is_instance_valid(shoggoth_stun_ring):
+		var show_stun := GameState.started and GameState.chapter != 0 and GameState.shoggoth_stun > 0.0 and (show_shog or GameState.chapter in [5, 7])
+		shoggoth_stun_ring.visible = show_stun
+		if show_stun:
+			var s_max := maxf(1.25, GameState.shoggoth_stun_max)
+			var s_frac := clampf(GameState.shoggoth_stun / s_max, 0.0, 1.0)
+			var s_rad := lerpf(0.45, 1.85, s_frac)
+			shoggoth_stun_ring.position = Vector3(GameState.shoggoth_x, 0.08, 0.05)
+			shoggoth_stun_ring.scale = Vector3(s_rad, 1.0, s_rad)
+			var st_mat := (shoggoth_stun_ring.mesh as TorusMesh).material as StandardMaterial3D
+			if st_mat:
+				var ending_soon := GameState.shoggoth_stun < 0.75
+				var col := Color(0.98, 0.36, 0.24, 0.88) if ending_soon else Color(0.96, 0.82, 0.38, 0.82)
+				st_mat.albedo_color = col
+				st_mat.emission = Color(col.r, col.g, col.b)
+				st_mat.emission_energy_multiplier = (3.8 if int(floor(_time * 16.0)) % 2 == 0 else 1.4) if ending_soon else 2.8
 
 	# Fade 1931 Folding Bellows Camera Magnesium Flash bursts
 	for i in range(camera_flashes.size() - 1, -1, -1):

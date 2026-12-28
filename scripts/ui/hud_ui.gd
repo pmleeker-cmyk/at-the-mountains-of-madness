@@ -69,6 +69,8 @@ var _bottom_bar: HBoxContainer
 var _pack_panel: PanelContainer
 var _pack_label: Label # full pocket text; shown as-is on campus, drawn as pips on expeditions
 var _pack_row: HBoxContainer # the pip / gauge version of the pocket text
+var _pack_camera_group: Control
+var _pack_dash_group: Control
 var _pack_signature: String = ""
 var _alert_panel: PanelContainer
 var _banner_label: Label # current banner text; on screen only while it is an urgent alert
@@ -639,7 +641,7 @@ func _key_name(hint: String) -> String:
 
 ## One group in the pocket strip: parts sit close together, groups sit apart
 ## with a thin brass rule between them.
-func _pack_group(parts: Array) -> void:
+func _pack_group(parts: Array) -> HBoxContainer:
 	if _pack_row.get_child_count() > 0:
 		var rule := ColorRect.new()
 		rule.color = Color(MenuStyle.COL_BRASS, 0.30)
@@ -653,25 +655,29 @@ func _pack_group(parts: Array) -> void:
 	for part in parts:
 		group.add_child(part)
 	_pack_row.add_child(group)
+	return group
 
 
 ## Rebuilds the expedition pocket strip as pips and gauges. status_count < 0
 ## means the chapter status is free text rather than a "n of 3" counter.
 func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color) -> void:
+	_pack_camera_group = null
+	_pack_dash_group = null
 	for child in _pack_row.get_children():
 		_pack_row.remove_child(child)
 		child.queue_free()
 
-	var flare_parts: Array = [_pack_caption("FLARES"), _Pips.new(GameState.flares, 5, COL_FLARE_HI)]
+	var flare_parts: Array = [MenuStyle.keycap(_key_name("[F]")), _pack_caption("FLARES"), _Pips.new(GameState.flares, 5, COL_FLARE_HI)]
 	if GameState.thermite_flares > 0:
 		flare_parts.append(_Pips.new(GameState.thermite_flares, GameState.thermite_flares, COL_THERMITE))
 	_pack_group(flare_parts)
 
-	var lamp_lit := GameState.lamp_on and GameState.battery > 0.0
+	var lamp_lit := GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0
 	var lamp_col := COL_FLARE_HI if GameState.battery < 20.0 else (COL_BRASS_HI if lamp_lit else Color(MenuStyle.COL_VELLUM, 0.45))
 	_pack_group([_pack_caption("LAMP"), _Gauge.new(GameState.battery / 100.0, lamp_col)])
 
-	_pack_group([MenuStyle.keycap(_key_name("[V]")), _pack_caption("CAMERA"), _pack_value(str(GameState.flashbulbs))])
+	_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]")), _pack_caption("CAMERA"), _pack_value(str(GameState.flashbulbs))])
+	_pack_dash_group = _pack_group([MenuStyle.keycap(_key_name("[SPACE]")), _pack_caption("DASH")])
 
 	if status_count >= 0:
 		_pack_group([_pack_caption(status_name), _Pips.new(status_count, 3, status_col, true)])
@@ -679,7 +685,7 @@ func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color
 		_pack_group([_pack_caption(status_name, MenuStyle.COL_VELLUM)])
 
 	if GameState.has_pickaxe:
-		_pack_group([_pack_caption("TEMPERED PICK" if GameState.pick_tempered else "ICE PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
+		_pack_group([MenuStyle.keycap(_key_name("[X]")), _pack_caption("TEMPERED PICK" if GameState.pick_tempered else "ICE PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
 	if GameState.flasks > 0:
 		_pack_group([MenuStyle.keycap(_key_name("[Q]")), _pack_caption("FLASK"), _pack_value(str(GameState.flasks))])
 	if GameState.charges > 0:
@@ -701,7 +707,7 @@ func refresh() -> void:
 	var z := GameState.get_current_zone()
 	_zone_label.text = String(z.get("label", "LAKE'S CAMP"))
 	_lamp_btn.visible = not in_study
-	_lamp_btn.text = GameState.key_text("LAMP [L]" if (GameState.lamp_on and GameState.battery > 0.0) else "LAMP OFF [L]")
+	_lamp_btn.text = GameState.key_text("LAMP HOODED" if GameState.lamp_hooded else ("LAMP [L]" if (GameState.lamp_on and GameState.battery > 0.0) else "LAMP OFF [L]"))
 	_radio_btn.text = GameState.key_text("RADIO [R]")
 	_mute_btn.text = "MUTED" if GameState.muted else "AUDIO"
 
@@ -774,7 +780,7 @@ func refresh() -> void:
 	# are drawn as pips and gauges, rebuilt only when something changed.
 	_pack_label.visible = in_study
 	_pack_row.visible = not in_study
-	var signature := "%s|%s|%s" % [_pack_label.text, GameState.lamp_on, in_study]
+	var signature := "%s|%s|%s|%s" % [_pack_label.text, GameState.lamp_on, GameState.lamp_hooded, in_study]
 	if signature != _pack_signature:
 		_pack_signature = signature
 		if not in_study:
@@ -791,7 +797,7 @@ func refresh() -> void:
 		_banner_label.text = "SHOGGOTH LASHING CATWALK · DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!"
 		banner_col = COL_FLARE_HI
 	elif GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE], FLASH [V], OR FLARE [F]!"
+		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE], PARRY [X], FLASH [V], OR FLARE [F]!"
 		banner_col = COL_FLARE_HI
 	elif actors != null and not actors.elder_node.is_empty() and float(actors.elder_node.get("drone_windup", 0.0)) > 0.0:
 		_banner_label.text = "ELDER THING PIPING · DOUSE LAMP [L], FLASH [V], OR PICK [X]!"
@@ -822,13 +828,17 @@ func refresh() -> void:
 		_banner_label.text = "CONCEALED IN LOW ARCH CULVERT"
 		_banner_kind = "status"
 	elif GameState.hidden_full:
-		_banner_label.text = "HIDDEN IN SHADOW"
+		_banner_label.text = "CONCEALED · LAMP HOODED" if GameState.lamp_hooded else "HIDDEN IN SHADOW"
 		_banner_kind = "status"
 	elif GameState.hidden:
 		_banner_label.text = "KILL HEADLAMP [L] TO HIDE"
 		_banner_kind = "status"
 	elif GameState.depth_cover_active:
 		_banner_label.text = "DEPTH COVER (-35% ECHO)"
+		_banner_kind = "status"
+	elif GameState.frost_buffer_timer > 0.0:
+		_banner_label.text = "FROST SHIELD · %dS" % ceili(GameState.frost_buffer_timer)
+		banner_col = COL_BRASS_HI
 		_banner_kind = "status"
 	elif GameState.chapter == 0 and GameState.chapter_transition_timer <= 0.0:
 		_banner_label.text = "MISKATONIC CAMPUS · ARKHAM, OCTOBER 1931"
@@ -915,6 +925,11 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	_hit_right_alpha = maxf(0.0, _hit_right_alpha - dt * 1.15)
 	_sync_layers()
 
+	if is_instance_valid(_pack_camera_group):
+		_pack_camera_group.modulate.a = 0.40 if (GameState.camera_cd > 0.0 or GameState.flashbulbs <= 0) else 1.0
+	if is_instance_valid(_pack_dash_group):
+		_pack_dash_group.modulate.a = 0.38 if GameState.dash_cd > 0.0 else 1.0
+
 	_damage_rect.color.a = clampf(GameState.hit_flash * 0.65, 0.0, 0.45)
 	if _hit_edge_left:
 		_hit_edge_left.color.a = clampf(_hit_left_alpha, 0.0, 0.55)
@@ -925,7 +940,8 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		var h_fg := _heat_bar.get_theme_stylebox("fill") as StyleBoxFlat
 		if h_fg:
 			var hf := clampf((_heat_flash_timer - 1.15) / 0.45, 0.0, 1.0)
-			h_fg.bg_color = COL_OCHRE.lerp(Color(1.0, 0.34, 0.28), hf)
+			var base_hcol := COL_BRASS_HI if GameState.frost_buffer_timer > 0.0 else COL_OCHRE
+			h_fg.bg_color = base_hcol.lerp(Color(1.0, 0.34, 0.28), hf)
 	if _heat_delta_label:
 		_heat_delta_label.visible = _heat_flash_timer > 0.0 and _heat_delta_label.text != ""
 		_heat_delta_label.modulate.a = clampf(_heat_flash_timer * 1.4, 0.0, 1.0)
@@ -943,8 +959,11 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		if _heat_flash_timer <= 0.0 and absf(h_rate) < 35.0:
 			_heat_rate_smooth = lerpf(_heat_rate_smooth, h_rate, clampf(dt * 4.0, 0.0, 1.0))
 		if _heat_flash_timer > 1.1:
-			_heat_label.text = "HEAT"
+			_heat_label.text = "HEAT ◆" if GameState.frost_buffer_timer > 0.0 else "HEAT"
 			_heat_label.add_theme_color_override("font_color", COL_FLARE_HI)
+		elif GameState.frost_buffer_timer > 0.0:
+			_heat_label.text = "HEAT ◆"
+			_heat_label.add_theme_color_override("font_color", COL_BRASS_HI)
 		elif _heat_rate_smooth > 0.45:
 			_heat_label.text = "HEAT ▲"
 			_heat_label.add_theme_color_override("font_color", COL_BRASS_HI)

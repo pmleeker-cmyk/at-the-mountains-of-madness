@@ -72,7 +72,8 @@ func _update_weather_and_hazards(dt: float, _cur_zone: Dictionary, in_ruins: boo
 			GameState.sheltered_wind = sheltered
 			if not sheltered and GameState.dash_timer <= 0.0:
 				GameState.player_x = clampf(GameState.player_x - 2.35 * dt, 1.5, GameState.world_len - 1.5)
-				GameState.heat = maxf(0.0, GameState.heat - 3.8 * float(diff["heat_drain"]) * dt)
+				if GameState.frost_buffer_timer <= 0.0:
+					GameState.heat = maxf(0.0, GameState.heat - 3.8 * float(diff["heat_drain"]) * dt)
 				GameState.shake = maxf(GameState.shake, 0.12)
 			if GameState.gust_timer <= 0.0:
 				GameState.gust_state = "calm"
