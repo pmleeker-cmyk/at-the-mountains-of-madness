@@ -117,7 +117,7 @@ func refresh_hints() -> void:
 	if _back_btn:
 		_back_btn.text = ui.focus.hint("STEP BACK [ESC]", "STEP BACK [B]")
 	if _sweep_btn:
-		_sweep_btn.text = ui.focus.hint("SWEEP CHARCOAL [SPACE]", "SWEEP CHARCOAL [A]")
+		_sweep_btn.text = ui.focus.hint("SWEEP CHARCOAL [%s]" % GameState.key_label("dash"), "SWEEP CHARCOAL [A]")
 	var pad: bool = ui.focus.using_controller
 	for i in range(_glyph_btns.size()):
 		var g_name: String = String(GameState.SEAL_GLYPHS[i])

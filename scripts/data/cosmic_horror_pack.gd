@@ -131,7 +131,7 @@ const FIELD_BESTIARY: Dictionary = {
 	"flying_polyp": {
 		"name": "FLYING POLYP",
 		"observation": "Half-material wind horror from pre-human basalt vaults; bends air currents into whistling gales and vanishes between breaths like heat shimmer.",
-		"counterplay": "Intangible to Ice Pick [X]. Stay crouched behind cover as its wind-wake passes, or disrupt it with Flash [V] / Flare [F].",
+		"counterplay": "Intangible to Ice Pick [X] and fire. Shelter behind a closed bulkhead, or scatter it with Flash Camera [V].",
 	},
 	"night_gaunt": {
 		"name": "NIGHT-GAUNT",

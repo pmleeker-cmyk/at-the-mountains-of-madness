@@ -616,7 +616,8 @@ func _update_polyp(c: Dictionary, dt: float) -> void:
 			var mark := c["mark"] as MeshInstance3D
 			mark.visible = true
 			mark.position = Vector3(float(c["x"]), 0.04, 0.15)
-			var k := 1.0 - float(c["timer"]) / float(WINDUP["polyp"])
+			var polyp_dur := maxf(0.1, float(WINDUP["polyp"]) + GameState.get_insight_windup_bonus())
+			var k := clampf(1.0 - float(c["timer"]) / polyp_dur, 0.0, 1.0)
 			mark.scale = Vector3(0.6 + 1.6 * k, 1.0, 0.6 * (0.6 + 1.6 * k))
 			if float(c["timer"]) <= 0.0:
 				c["state"] = "STRIKE"
@@ -796,7 +797,8 @@ func _sync(c: Dictionary, dt: float) -> void:
 		node.rotation.y = lerp_angle(node.rotation.y, face, clampf(dt * 9.0, 0.0, 1.0))
 	var warn := 0.0
 	if state == "WINDUP":
-		warn = 1.0 - float(c["timer"]) / float(WINDUP[kind])
+		var w_dur := maxf(0.1, float(WINDUP[kind]) + GameState.get_insight_windup_bonus())
+		warn = clampf(1.0 - float(c["timer"]) / w_dur, 0.0, 1.0)
 	elif state == "STRIKE":
 		warn = 1.0
 	var light := c["light"] as OmniLight3D

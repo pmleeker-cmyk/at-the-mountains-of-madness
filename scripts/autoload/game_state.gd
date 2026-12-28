@@ -89,6 +89,7 @@ const KEY_HINT_ACTIONS := {
 	"[V]": ["camera_snap"],
 	"[R]": ["toggle_radio"],
 	"[TAB]": ["toggle_journal"],
+	"[M]": ["toggle_mute"],
 	"[SPACE]": ["dash"],
 	"[W]": ["jump"],
 	"[SHIFT]": ["sneak"],
@@ -161,6 +162,7 @@ const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "camera_snap", "label": "1931 Flash Camera"},
 	{"action": "toggle_radio", "label": "Radio Receiver"},
 	{"action": "toggle_journal", "label": "Field Journal"},
+	{"action": "toggle_mute", "label": "Mute Audio"},
 ]
 
 # Extra shortwave bands hidden on the dial, beside Arkham, Lake and the Abyss.
@@ -710,6 +712,27 @@ func find_key_conflict(action: String, physical_kc: Key) -> String:
 			continue
 		for ev in InputMap.action_get_events(other):
 			if ev is InputEventKey and _event_keycode(ev as InputEventKey) == physical_kc:
+				return String(item["label"])
+	return ""
+
+
+func joy_code_label(code: int) -> String:
+	if code >= JOY_TRIGGER_BASE:
+		return String(JOY_TRIGGER_NAMES.get(code - JOY_TRIGGER_BASE, "TRIG %d" % (code - JOY_TRIGGER_BASE)))
+	return String(JOY_BUTTON_NAMES.get(code, "PAD %d" % code))
+
+
+func find_joy_conflict(action: String, code: int) -> String:
+	# Label of another rebindable action that already uses this controller button or trigger, or "".
+	for item in REBINDABLE_ACTIONS:
+		var other: String = String(item["action"])
+		if other == action or not InputMap.has_action(other):
+			continue
+		for ev in InputMap.action_get_events(other):
+			if code >= JOY_TRIGGER_BASE:
+				if _is_trigger_event(ev) and (JOY_TRIGGER_BASE + int((ev as InputEventJoypadMotion).axis)) == code:
+					return String(item["label"])
+			elif ev is InputEventJoypadButton and int((ev as InputEventJoypadButton).button_index) == code:
 				return String(item["label"])
 	return ""
 
@@ -3643,7 +3666,7 @@ func has_hypothesis_clue(clue_spec: String) -> bool:
 		"tome":
 			return tomes_studied.has(parts[1])
 		"curio":
-			return (load_archive().get("curios_unlocked", []) as Array).has(parts[1])
+			return (load_archive().get("curios", []) as Array).has(parts[1])
 		"skill":
 			return parts.size() >= 3 and get_skill_rank(parts[1]) >= int(parts[2])
 		"insight":
@@ -4095,6 +4118,9 @@ func load_settings() -> void:
 		var ec := String(cfg.get_value("game", "equipped_curio", "none"))
 		if MiskatonicCurios.CATALOG.has(ec):
 			equipped_curio = ec
+		var sc := String(cfg.get_value("game", "secondary_curio", "none"))
+		if MiskatonicCurios.CATALOG.has(sc):
+			secondary_curio = sc
 		if cfg.has_section("keybinds"):
 			for act in cfg.get_section_keys("keybinds"):
 				var kc := int(cfg.get_value("keybinds", act, 0))
@@ -4113,6 +4139,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "muted", muted)
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("game", "equipped_curio", equipped_curio)
+	cfg.set_value("game", "secondary_curio", secondary_curio)
 	cfg.set_value("video", "outline_scale", outline_scale)
 	cfg.set_value("video", "brightness", brightness)
 	cfg.set_value("video", "fx_screen_shake", fx_screen_shake)

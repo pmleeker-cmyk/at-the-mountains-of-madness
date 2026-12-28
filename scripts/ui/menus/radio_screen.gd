@@ -229,10 +229,12 @@ func _refresh_companion_controls() -> void:
 	var comp: Dictionary = GameState.ScholarRPGScript.COMPANIONS[comp_id]
 	var cname := String(comp.get("name", comp_id.to_upper()))
 	var dname := String(comp.get("directive_name", "FIELD DIRECTIVE"))
-	_companion_consult_btn.text = "CALL %s" % cname
+	var consult_badge := " [X]" if ui.focus.using_controller else ""
+	var dir_badge := " [Y]" if ui.focus.using_controller else ""
+	_companion_consult_btn.text = "CALL %s%s" % [cname, consult_badge]
 	var ready := GameState.can_trigger_companion_directive()
 	_companion_directive_btn.disabled = not ready
-	_companion_directive_btn.text = "%s (1X/CH)" % dname if ready else "%s [SPENT]" % dname
+	_companion_directive_btn.text = ("%s%s (1X/CH)" % [dname, dir_badge]) if ready else "%s [SPENT]" % dname
 
 
 func _on_consult_companion() -> void:
@@ -258,11 +260,14 @@ func trigger_companion_directive_from_radio() -> Dictionary:
 func refresh_hints() -> void:
 	if _radio_close_btn:
 		_radio_close_btn.text = ui.focus.hint("CLOSE [ESC]", "CLOSE [B]")
+	_refresh_companion_controls()
 	if _hint_box:
+		var lr := "%s · %s" % [GameState.key_label("move_left"), GameState.key_label("move_right")]
+		var ud := "%s · %s" % [GameState.key_label("jump"), GameState.key_label("sneak")]
 		ApparatusKit.set_hints(_hint_box, [
-			[ui.focus.hint("A · D", "◀  ▶"), "Tune the dial", func(): _nudge_dial(-1), func(): _nudge_dial(1)],
+			[ui.focus.hint(lr, "◀  ▶"), "Tune the dial", func(): _nudge_dial(-1), func(): _nudge_dial(1)],
 			[ui.focus.hint("DRAG", "HOLD"), ui.focus.hint("Sweep the scale", "Sweep faster")],
-			[ui.focus.hint("W · S", "LB · RB"), "Logged bands", func(): cycle_logged_band(-1), func(): cycle_logged_band(1)],
+			[ui.focus.hint(ud, "LB · RB"), "Logged bands", func(): cycle_logged_band(1), func(): cycle_logged_band(-1)],
 		])
 	if GameState.radio_open:
 		update_radio_signal()

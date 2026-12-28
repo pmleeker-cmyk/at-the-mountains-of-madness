@@ -13,12 +13,14 @@ var _journal_close_btn: Button
 var _journal_whisper: Label
 var _tab_container: TabContainer
 var _case_vbox: VBoxContainer
+const CONTROLS_TAB := 3
 const CASEBOARD_TAB := 4
 var _scholar_vbox: VBoxContainer
 const SCHOLAR_TAB := 5
 var _status_label: Label
 var _seals_label: Label
 var _notes_vbox: VBoxContainer
+var _notes_filter: String = "all" # "all", "bestiary", "mural"
 var _plates_summary_lbl: Label
 var _plates_vbox: VBoxContainer
 var _vol_slider: HSlider
@@ -34,6 +36,8 @@ var _fx_haptics_check: CheckBox
 var _fx_advice_check: CheckBox
 var _fx_steady_check: CheckBox
 var _fx_hatch_check: CheckBox
+var _fs_btn: Button
+var _save_return_btn: Button
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
 var _listening_action: String = ""
@@ -50,6 +54,13 @@ const REBIND_IDLE_TEXT := "KEY & GAMEPAD BINDINGS  ·  select one to change it"
 
 func _init(modals_ui: ModalsUI) -> void:
 	ui = modals_ui
+
+
+func _notify_bindings_changed() -> void:
+	ui.refresh_hints()
+	var mg := ui._main_game()
+	if mg and mg.hud:
+		mg.hud.refresh()
 
 
 func handle_input(event: InputEvent) -> void:
@@ -76,23 +87,62 @@ func handle_input(event: InputEvent) -> void:
 			AudioEngine.play_sfx("brass")
 			_listening_action = ""
 			_refresh_rebind_buttons()
+			_notify_bindings_changed()
 			ui.get_viewport().set_input_as_handled()
 			return
 	elif event is InputEventJoypadButton and event.pressed:
 		var jev := event as InputEventJoypadButton
-		GameState.rebind_action_joy_button(_listening_action, jev.button_index, true)
-		AudioEngine.play_sfx("brass")
-		_listening_action = ""
-		_refresh_rebind_buttons()
+		if jev.button_index == JOY_BUTTON_START or jev.button_index == JOY_BUTTON_BACK:
+			_listening_action = ""
+			_refresh_rebind_buttons()
+			ui.get_viewport().set_input_as_handled()
+			return
+		_apply_joy_rebind(int(jev.button_index))
 		ui.get_viewport().set_input_as_handled()
 		return
 	elif GameState._is_trigger_event(event) and (event as InputEventJoypadMotion).axis_value >= 0.6:
-		GameState.rebind_action_joy_button(_listening_action, GameState.JOY_TRIGGER_BASE + int((event as InputEventJoypadMotion).axis), true)
-		AudioEngine.play_sfx("brass")
-		_listening_action = ""
-		_refresh_rebind_buttons()
+		var tcode := GameState.JOY_TRIGGER_BASE + int((event as InputEventJoypadMotion).axis)
+		_apply_joy_rebind(tcode)
 		ui.get_viewport().set_input_as_handled()
 		return
+
+
+func _get_action_joy_code(action: String) -> int:
+	if InputMap.has_action(action):
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton:
+				return int((ev as InputEventJoypadButton).button_index)
+			if GameState._is_trigger_event(ev):
+				return GameState.JOY_TRIGGER_BASE + int((ev as InputEventJoypadMotion).axis)
+	return -1
+
+
+func _apply_joy_rebind(code: int) -> void:
+	var target_act := _listening_action
+	var old_code := _get_action_joy_code(target_act)
+	var clash_act := ""
+	var clash_lbl := ""
+	for item in GameState.REBINDABLE_ACTIONS:
+		var other: String = String(item["action"])
+		if other == target_act:
+			continue
+		if _get_action_joy_code(other) == code:
+			clash_act = other
+			clash_lbl = String(item["label"])
+			break
+	GameState.rebind_action_joy_button(target_act, code, true)
+	if clash_act != "" and old_code >= 0:
+		GameState.rebind_action_joy_button(clash_act, old_code, true)
+	AudioEngine.play_sfx("brass")
+	_listening_action = ""
+	_refresh_rebind_buttons()
+	if clash_act != "" and _rebind_status_lbl:
+		_rebind_status_lbl.text = "SWAPPED [%s] WITH '%s'%s" % [
+			GameState.joy_code_label(code),
+			clash_lbl.to_upper(),
+			(" (NOW [%s])" % GameState.joy_code_label(old_code)) if old_code >= 0 else "",
+		]
+	_notify_bindings_changed()
 
 
 func is_listening_for_rebind() -> bool:
@@ -107,7 +157,7 @@ func refresh_hints() -> void:
 
 
 func close_label() -> String:
-	return ui.focus.hint("CLOSE [TAB]", "CLOSE [B] · TABS [LB/RB]")
+	return ui.focus.hint("CLOSE [%s]" % GameState.key_label("toggle_journal"), "CLOSE [B] · TABS [LB/RB]")
 
 
 func focus_root() -> Control:
@@ -183,7 +233,8 @@ func _refresh_rebind_buttons() -> void:
 			_trim_button(btn)
 	if _rebind_status_lbl:
 		if _listening_action != "":
-			_rebind_status_lbl.text = "LISTENING FOR '%s'  ·  press a key, pad button or trigger  ·  [ESC] cancels" % _listening_action.to_upper()
+			var cancel_cue := "[START / BACK] cancels" if ui.focus.using_controller else "[ESC] cancels"
+			_rebind_status_lbl.text = "LISTENING FOR '%s'  ·  press a key, pad button or trigger  ·  %s" % [_listening_action.to_upper(), cancel_cue]
 			_rebind_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 		else:
 			_rebind_status_lbl.text = REBIND_IDLE_TEXT
@@ -336,6 +387,7 @@ func _build_journal() -> void:
 	_vol_slider.custom_minimum_size = Vector2(130, 20)
 	_vol_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_vol_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	MenuStyle.style_focus(_vol_slider)
 	_vol_slider.value_changed.connect(func(v: float):
 		GameState.volume = clampf(v / 100.0, 0.0, 1.0)
 		GameState.save_settings()
@@ -366,6 +418,7 @@ func _build_journal() -> void:
 	_outline_slider.custom_minimum_size = Vector2(136, 20)
 	_outline_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_outline_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	MenuStyle.style_focus(_outline_slider)
 	_outline_slider.value_changed.connect(func(v: float):
 		GameState.set_outline_scale(v / 100.0)
 		_outline_label.text = "%d%%" % roundi(v)
@@ -495,15 +548,17 @@ func _build_journal() -> void:
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
 	ctrl_tab.add_child(btn_bar)
 
-	var fs_btn := Button.new()
-	fs_btn.text = "FULLSCREEN"
-	fs_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-	MenuStyle.style_button(fs_btn)
-	fs_btn.pressed.connect(func():
+	_fs_btn = Button.new()
+	_fs_btn.text = "WINDOWED" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "FULLSCREEN"
+	_fs_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(_fs_btn)
+	_fs_btn.pressed.connect(func():
 		var mode := DisplayServer.window_get_mode()
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		var to_fs := mode != DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if to_fs else DisplayServer.WINDOW_MODE_WINDOWED)
+		_fs_btn.text = "WINDOWED" if to_fs else "FULLSCREEN"
 	)
-	btn_bar.add_child(fs_btn)
+	btn_bar.add_child(_fs_btn)
 
 	var reset_binds_btn := Button.new()
 	reset_binds_btn.text = "RESET DEFAULT BINDS"
@@ -514,6 +569,7 @@ func _build_journal() -> void:
 		AudioEngine.play_sfx("brass")
 		GameState.reset_default_keybinds()
 		_refresh_rebind_buttons()
+		_notify_bindings_changed()
 	)
 	btn_bar.add_child(reset_binds_btn)
 
@@ -521,15 +577,15 @@ func _build_journal() -> void:
 	bar_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_bar.add_child(bar_gap)
 
-	var save_btn := Button.new()
-	save_btn.text = "SAVE & RETURN TO TITLE"
-	save_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-	MenuStyle.style_button(save_btn)
-	save_btn.pressed.connect(func():
+	_save_return_btn = Button.new()
+	_save_return_btn.text = "SAVE & RETURN TO TITLE"
+	_save_return_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(_save_return_btn)
+	_save_return_btn.pressed.connect(func():
 		if ui._main_game():
 			ui._main_game().save_and_return_to_title()
 	)
-	btn_bar.add_child(save_btn)
+	btn_bar.add_child(_save_return_btn)
 
 	ctrl_tab.add_child(MenuStyle.divider())
 
@@ -695,9 +751,9 @@ func _add_status_row(heading: String, value: String) -> void:
 
 
 func toggle_journal(force = null) -> void:
-	if not GameState.started or GameState.ended:
-		return
 	var next: bool = (not GameState.journal_open) if force == null else bool(force)
+	if next and (not GameState.started or GameState.ended):
+		return
 	if next != GameState.journal_open:
 		AudioEngine.play_sfx("paper")
 		if next and ui.psychosis.get_psychosis_tier() >= 2:
@@ -716,6 +772,21 @@ func toggle_journal(force = null) -> void:
 		if GameState.chapter == 0 and force == null:
 			_tab_container.current_tab = CASEBOARD_TAB
 		_refresh_journal_content()
+
+
+func open_settings_tab() -> void:
+	if not GameState.started or GameState.ended:
+		return
+	toggle_journal(true)
+	select_journal_tab(CONTROLS_TAB)
+
+
+func open_title_settings() -> void:
+	_listening_action = ""
+	GameState.journal_open = true
+	_journal_overlay.visible = true
+	select_journal_tab(CONTROLS_TAB)
+	_refresh_journal_content()
 
 
 ## The parchment map at the head of the Caseboard, once the Caseboard has been filled in.
@@ -1043,6 +1114,13 @@ func _refresh_journal_content() -> void:
 	_seals_label.visible = GameState.chapter == 1
 	_seals_rule.visible = GameState.chapter == 1
 
+	if _vol_slider and _vol_label:
+		_vol_slider.set_value_no_signal(GameState.volume * 100.0)
+		_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)
+	if _fs_btn:
+		_fs_btn.text = "WINDOWED" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "FULLSCREEN"
+	if _save_return_btn:
+		_save_return_btn.visible = GameState.started and not GameState.ended
 	if _outline_slider and _outline_label:
 		_outline_slider.set_value_no_signal(GameState.outline_scale * 100.0)
 		_outline_label.text = "%d%%" % roundi(GameState.outline_scale * 100.0)
@@ -1071,10 +1149,41 @@ func _refresh_journal_content() -> void:
 	for c in _notes_vbox.get_children():
 		c.queue_free()
 
+	# Field Notes filter & Bestiary catalog counter
+	var bestiary_total: int = GameState.CosmicHorrorPackScript.FIELD_BESTIARY.size()
+	var bestiary_found: int = 0
+	for jn in GameState.journal_notes:
+		if String(jn.get("kind", "")) == "bestiary" or String(jn.get("id", "")).begins_with("bestiary_"):
+			bestiary_found += 1
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	var filter_specs := [
+		["all", "ALL NOTES (%d)" % GameState.journal_notes.size()],
+		["bestiary", "BESTIARY (%d / %d)" % [bestiary_found, bestiary_total]],
+		["mural", "MURALS"],
+	]
+	for fspec in filter_specs:
+		var fid: String = String(fspec[0])
+		var fbtn := Button.new()
+		fbtn.text = String(fspec[1])
+		fbtn.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
+		if _notes_filter == fid:
+			MenuStyle.style_button_primary(fbtn)
+		else:
+			MenuStyle.style_button_subtle(fbtn)
+		_trim_button(fbtn)
+		fbtn.pressed.connect(func():
+			_notes_filter = fid
+			AudioEngine.play_sfx("paper", -8.0)
+			_refresh_journal_content()
+		)
+		filter_row.add_child(fbtn)
+	_notes_vbox.add_child(filter_row)
+
 	# At Tier 2–3 Sanity, inject a subtle phantom entry written "in your own handwriting"
 	var tier := ui.psychosis.get_psychosis_tier()
 	ui.psychosis._phantom_note_present = tier >= 2 and not GameState.fx_steady_instruments
-	if ui.psychosis._phantom_note_present:
+	if ui.psychosis._phantom_note_present and _notes_filter == "all":
 		var pp := PanelContainer.new()
 		pp.add_theme_stylebox_override("panel", _inner_card(MenuStyle.COL_CRIMSON, Color(0.10, 0.04, 0.04, 0.92)))
 		var pvb := VBoxContainer.new()
@@ -1092,13 +1201,30 @@ func _refresh_journal_content() -> void:
 		pvb.add_child(pb)
 		_notes_vbox.add_child(pp)
 
-	if GameState.journal_notes.is_empty() and not ui.psychosis._phantom_note_present:
+	var filtered_notes: Array = []
+	for n in GameState.journal_notes:
+		var nk := String(n.get("kind", ""))
+		var nid := String(n.get("id", ""))
+		if _notes_filter == "all":
+			filtered_notes.append(n)
+		elif _notes_filter == "bestiary" and (nk == "bestiary" or nid.begins_with("bestiary_")):
+			filtered_notes.append(n)
+		elif _notes_filter == "mural" and nk == "mural":
+			filtered_notes.append(n)
+
+	if filtered_notes.is_empty() and not (ui.psychosis._phantom_note_present and _notes_filter == "all"):
 		var empty := Label.new()
-		empty.text = "No expedition notes or mural transcriptions recorded yet."
+		if _notes_filter == "bestiary":
+			empty.text = "No Mythos threats cataloged yet (%d / %d). Encounter or photograph entities to record counterplay notes." % [bestiary_found, bestiary_total]
+		elif _notes_filter == "mural":
+			empty.text = "No Elder mural transcriptions recorded yet."
+		else:
+			empty.text = "No expedition notes or mural transcriptions recorded yet."
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		MenuStyle.style_label(empty, "body", MenuStyle.COL_VELLUM_DIM)
 		_notes_vbox.add_child(empty)
 	else:
-		for n in GameState.journal_notes:
+		for n in filtered_notes:
 			var p := PanelContainer.new()
 			var nkind := String(n["kind"])
 			var bcol := MenuStyle.COL_VERDIGRIS if nkind == "mural" else (MenuStyle.COL_VELLUM_DIM if nkind == "photo" else MenuStyle.COL_BRASS)

@@ -30,10 +30,26 @@ const PLAYER_HEAD_HEIGHT := 1.75 # matches Dyer's capsule height in actors_3d.gd
 var _step_timer: float = 0.0
 var _reach_tip_shown: bool = false # one-time "too high" note, per session
 var _mantle_block_timer: float = 0.0
+var _dash_speed: float = 15.2
 
 
 func _init(main_game: MainGame) -> void:
 	game = main_game
+
+
+func _any_joy_button_pressed(btn: JoyButton) -> bool:
+	for pad_id in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(pad_id, btn):
+			return true
+	return false
+
+
+func _first_joy_axis(axis: JoyAxis, deadzone: float = 0.0) -> float:
+	for pad_id in Input.get_connected_joypads():
+		var val := Input.get_joy_axis(pad_id, axis)
+		if absf(val) >= deadzone:
+			return val
+	return 0.0
 
 
 func reset() -> void:
@@ -41,6 +57,7 @@ func reset() -> void:
 	_step_timer = 0.0
 	_reach_tip_shown = false
 	_mantle_block_timer = 0.0
+	_dash_speed = 15.2
 
 
 func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
@@ -55,7 +72,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 	var was_in_tunnel := _is_inside_low_tunnel(prev_x, GameState.player_y)
 	if GameState.chapter == 0:
 		# In Chapter 0, S / Down walks forward in 3D depth; Shift / Left-Stick click toggles slow browse stroll.
-		GameState.sneaking = Input.is_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
+		GameState.sneaking = Input.is_key_pressed(KEY_SHIFT) or _any_joy_button_pressed(JOY_BUTTON_LEFT_STICK)
 	else:
 		GameState.sneaking = Input.is_action_pressed("sneak") or was_in_tunnel
 	var puff_col := Color(0.66, 0.78, 0.86) if not in_ruins else Color(0.24, 0.27, 0.30)
@@ -85,11 +102,15 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		# Aimed Flare / Blasting Charge trajectory steering (Mouse, Keyboard W/A/S/D, or Twin-Stick Right Analog)
 		if GameState.aim_active:
 			GameState.aim_hold_time += dt
-			var rs_x := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
-			var rs_y := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
-			if Vector2(rs_x, rs_y).length() > 0.24:
-				GameState.aim_vx = clampf(rs_x * 15.0, -15.5, 15.5)
-				GameState.aim_vy = clampf(-rs_y * 12.2 + 3.6, -2.5, 14.2)
+			var rs_vec := Vector2.ZERO
+			for pad_id in Input.get_connected_joypads():
+				var rv := Vector2(Input.get_joy_axis(pad_id, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad_id, JOY_AXIS_RIGHT_Y))
+				if rv.length() > 0.24:
+					rs_vec = rv
+					break
+			if rs_vec.length() > 0.24:
+				GameState.aim_vx = clampf(rs_vec.x * 15.0, -15.5, 15.5)
+				GameState.aim_vy = clampf(-rs_vec.y * 12.2 + 3.6, -2.5, 14.2)
 				if absf(GameState.aim_vx) > 0.35:
 					GameState.player_dir = 1 if GameState.aim_vx >= 0.0 else -1
 			else:
@@ -112,7 +133,7 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 		# Horizontal momentum, snow/stone/tar traction, dash, and athletic crouch-slide
 		if GameState.dash_timer > 0.0:
 			GameState.dash_timer = maxf(0.0, GameState.dash_timer - dt)
-			GameState.player_vx = float(GameState.dash_dir) * 15.2
+			GameState.player_vx = float(GameState.dash_dir) * _dash_speed
 			if randf() < dt * 24.0:
 				_spawn_move_debris(GameState.player_x - float(GameState.dash_dir) * 0.35, GameState.player_y + 0.12, puff_col, 1)
 		elif GameState.slide_timer > 0.0:
@@ -356,7 +377,7 @@ func get_campus_depth_input() -> float:
 		z_in -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		z_in += 1.0
-	var joy_y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
+	var joy_y := _first_joy_axis(JOY_AXIS_LEFT_Y, 0.18)
 	if absf(joy_y) > 0.18:
 		z_in = clampf(z_in + joy_y, -1.0, 1.0)
 	return z_in
@@ -370,7 +391,7 @@ func get_expedition_depth_input() -> float:
 		z_in -= 1.0
 	if Input.is_key_pressed(KEY_K) or (shift_held and (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))):
 		z_in += 1.0
-	var joy_y := Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
+	var joy_y := _first_joy_axis(JOY_AXIS_LEFT_Y, 0.22)
 	if absf(joy_y) > 0.22:
 		z_in = clampf(z_in + joy_y, -1.0, 1.0)
 	return z_in
@@ -749,7 +770,8 @@ func _trigger_dash() -> void:
 	GameState.dash_dir = GameState.player_dir
 	GameState.dash_timer = 0.20
 	GameState.dash_cd = 0.35 if perfect_evade else 0.85
-	GameState.player_vx = float(GameState.dash_dir) * (16.4 if perfect_evade else 15.2)
+	_dash_speed = 16.4 if perfect_evade else 15.2
+	GameState.player_vx = float(GameState.dash_dir) * _dash_speed
 	GameState.invuln = maxf(GameState.invuln, 0.42 if perfect_evade else 0.26)
 	if not perfect_evade:
 		GameState.heat = maxf(0.0, GameState.heat - 1.6)

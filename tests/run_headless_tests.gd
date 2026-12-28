@@ -7543,6 +7543,116 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	_assert(v69_pz.sextant_mirror == 1 and v69_pz.sextant_prism == 1, "v6.9 U6: Clicking Gilman's Sextant vernier chevrons adjusts both Horizon Mirror and Elder Prism")
 	v69_pz.close_puzzle()
 
+	# -------------------------------------------------------------------------
+	# v6.10 (PR C): Controls, Gamepad Parity, Modal Guardrails & P2 Polish
+	# -------------------------------------------------------------------------
+	# 1. P0-7: Radio Companion gamepad shortcuts ([X] Consult, [Y] Directive) & button badges
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	var v610_comp := GameState.equipped_companion
+	GameState.equipped_companion = "armitage"
+	GameState.companion_directive_used_chapters.clear()
+	main.modals.focus.set_using_controller(true)
+	main.modals.radio.toggle_radio(true)
+	var badge_ok := main.modals.radio._companion_consult_btn.text.contains("[X]") and main.modals.radio._companion_directive_btn.text.contains("[Y]")
+	var pad_x_ev := InputEventJoypadButton.new()
+	pad_x_ev.button_index = JOY_BUTTON_X
+	pad_x_ev.pressed = true
+	main.modals.focus.handle_input(pad_x_ev)
+	var consult_ok := main.modals.radio._radio_readout.text.contains("SHORTWAVE RELAY")
+	var pad_y_ev := InputEventJoypadButton.new()
+	pad_y_ev.button_index = JOY_BUTTON_Y
+	pad_y_ev.pressed = true
+	main.modals.focus.handle_input(pad_y_ev)
+	var directive_ok := not GameState.can_trigger_companion_directive()
+	main.modals.radio.toggle_radio(false)
+	GameState.equipped_companion = v610_comp
+	_assert(badge_ok and consult_ok and directive_ok, "v6.10 P0-7: Radio Companion supports gamepad [X] Consult and [Y] Field Directive with controller badges")
+
+	# 2. P0-7: Gamepad rebind conflict auto-swap & START cancel
+	main.modals.journal.toggle_journal(true)
+	main.modals.journal.begin_rebind_action("dash")
+	var pad_start_cancel := InputEventJoypadButton.new()
+	pad_start_cancel.button_index = JOY_BUTTON_START
+	pad_start_cancel.pressed = true
+	main.modals.journal.handle_input(pad_start_cancel)
+	var joy_cancel_ok := not main.modals.journal.is_listening_for_rebind() and GameState.pad_label("dash") == "B"
+	main.modals.journal.begin_rebind_action("dash")
+	var pad_a_swap := InputEventJoypadButton.new()
+	pad_a_swap.button_index = JOY_BUTTON_A # currently jump -> should swap cleanly so jump gets B
+	pad_a_swap.pressed = true
+	main.modals.journal.handle_input(pad_a_swap)
+	var joy_swap_ok := not main.modals.journal.is_listening_for_rebind() and GameState.pad_label("dash") == "A" and GameState.pad_label("jump") == "B" and GameState.find_joy_conflict("dash", JOY_BUTTON_A) == ""
+	GameState.reset_default_keybinds()
+	main.modals.focus.set_using_controller(false)
+	main.modals.journal.toggle_journal(false)
+	_assert(joy_cancel_ok and joy_swap_ok, "v6.10 P0-7: Gamepad rebinding cancels cleanly with START and swaps conflicting buttons with zero duplicates")
+
+	# 3. U7 & P2: Dynamic custom keybind hints & rebindable toggle_mute
+	GameState.rebind_action_key("toggle_journal", KEY_J, false)
+	GameState.rebind_action_key("toggle_mute", KEY_U, false)
+	main.modals.refresh_hints()
+	main.hud.refresh()
+	var rebind_hints_ok := main.modals.journal.close_label().contains("[J]") and main.hud._mute_btn.text.contains("[U]")
+	GameState.reset_default_keybinds()
+	main.modals.refresh_hints()
+	main.hud.refresh()
+	_assert(rebind_hints_ok and main.modals.journal.close_label().contains("[TAB]") and main.hud._mute_btn.text.contains("[M]"), "v6.10 U7: Rebinding updates Journal/HUD hints immediately and toggle_mute is rebindable")
+
+	# 4. U8: Gameplay Esc opens Journal Controls, TAB/R blocked during puzzles, Star Lock [F] forces lock
+	main._unhandled_input(_press("ui_cancel"))
+	var esc_pause_ok := GameState.journal_open and main.modals.journal._tab_container.current_tab == main.modals.journal.CONTROLS_TAB
+	main._unhandled_input(_press("ui_cancel"))
+	var esc_close_ok := not GameState.journal_open
+	var sl_forced := [false]
+	main.modals.star_lock.open_star_lock(func() -> void: pass, func() -> void: sl_forced[0] = true)
+	main._unhandled_input(_press("toggle_journal"))
+	main._unhandled_input(_press("toggle_radio"))
+	var modal_guard_ok := GameState.star_lock_open and not GameState.journal_open and not GameState.radio_open
+	var key_f := InputEventKey.new()
+	key_f.keycode = KEY_F
+	key_f.pressed = true
+	main._unhandled_input(key_f)
+	_assert(esc_pause_ok and esc_close_ok and modal_guard_ok and sl_forced[0] and not GameState.star_lock_open, "v6.10 U8: Esc opens Controls tab, TAB/R cannot abort Star Lock, and keyboard [F] triggers Star Lock FORCE")
+
+	# 5. U8 & P2: Title Settings & Term Options Esc close
+	main.return_to_title_screen()
+	main.modals.title._options_box.visible = true
+	main.modals.title.sync_title_controls()
+	var esc_key := InputEventKey.new()
+	esc_key.keycode = KEY_ESCAPE
+	esc_key.pressed = true
+	main.modals.focus.handle_input(esc_key)
+	var title_opt_esc := not main.modals.title.is_options_open()
+	main.modals.journal.open_title_settings()
+	var title_set_open := GameState.journal_open and not main.modals.journal._save_return_btn.visible
+	main.modals.focus.handle_input(esc_key)
+	var title_set_esc := not GameState.journal_open
+	_assert(title_opt_esc and title_set_open and title_set_esc, "v6.10 U8/P2: Title Settings opens cleanly with Save-Return hidden and Esc closes both Term Options and Title Settings")
+
+	# 6. P2 Polish: Polyp Bestiary fix, curio hypothesis key fix, Perfect Evade speed retention
+	var polyp_txt := String(GameState.CosmicHorrorPackScript.FIELD_BESTIARY["flying_polyp"]["counterplay"])
+	var polyp_ok := not polyp_txt.contains("Flare") and polyp_txt.contains("Flash Camera")
+	GameState.unlock_curio("eibon_seal")
+	var hyp_curio_ok := GameState.has_hypothesis_clue("curio:eibon_seal")
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.shoggoth_windup = 0.5
+	GameState.shoggoth_x = GameState.player_x + 2.5
+	GameState.dash_cd = 0.0
+	main.player._trigger_dash()
+	main.player.update_movement(0.05, false, false)
+	var evade_spd_ok := absf(GameState.player_vx) >= 16.0
+	GameState.shoggoth_windup = 0.0
+	_assert(polyp_ok and hyp_curio_ok and evade_spd_ok, "v6.10 P2: Polyp Bestiary text accurate, curio hypothesis reads archive 'curios', and Perfect Evade retains 16.4 burst speed")
+
+
 
 
 
