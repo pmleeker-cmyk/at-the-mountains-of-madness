@@ -24,11 +24,13 @@ var _confirm_body: Label
 var _confirm_proceed_btn: Button
 var _confirm_cancel_btn: Button
 var _pending_new_action: String = ""
+var _slot_btns: Array[Button] = []
 
 ## Width of the title column on the left of the screen.
 const COLUMN_W := 400.0
 ## Gap between the screen edge and the title column.
 const EDGE := 72
+const SLOT_ROMAN: Array[String] = ["I", "II", "III"]
 
 
 func _init(modals_ui: ModalsUI) -> void:
@@ -114,6 +116,28 @@ func _build_title() -> void:
 	actions.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	actions.custom_minimum_size = Vector2(300, 0)
 	vbox.add_child(actions)
+
+	# Compact 3-slot journey selector (Slot I / II / III)
+	var slot_row := HBoxContainer.new()
+	slot_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	actions.add_child(slot_row)
+	_slot_btns.clear()
+	for s_idx in range(1, GameState.SAVE_SLOT_COUNT + 1):
+		var sb := Button.new()
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
+		sb.clip_text = true
+		var captured_slot: int = s_idx
+		sb.pressed.connect(func():
+			AudioEngine.play_sfx("paper", -6.0)
+			if _confirm_panel:
+				_confirm_panel.visible = false
+				_pending_new_action = ""
+			GameState.set_active_save_slot(captured_slot, true)
+			sync_title_controls()
+		)
+		slot_row.add_child(sb)
+		_slot_btns.append(sb)
 
 	_btn_resume = Button.new()
 	_btn_resume.text = "CONTINUE"
@@ -334,6 +358,25 @@ func _section_label(text: String) -> Label:
 	return lbl
 
 
+func _slot_roman(slot_idx: int) -> String:
+	var idx := clampi(slot_idx, 1, SLOT_ROMAN.size()) - 1
+	return SLOT_ROMAN[idx]
+
+
+func _slot_short_tag(slot_idx: int) -> String:
+	var sum := GameState.get_save_slot_summary(slot_idx)
+	if not sum.is_empty():
+		var ch := int(sum.get("chapter", 0))
+		if ch == 0:
+			return "CAMPUS"
+		var romans: Array[String] = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+		var r: String = romans[ch] if (ch >= 1 and ch < romans.size()) else str(ch)
+		return "CH. %s" % r
+	if GameState.is_slot_damaged(slot_idx):
+		return "DAMAGED"
+	return "EMPTY"
+
+
 func _request_new_action(action: String) -> void:
 	if GameState.has_saved_run():
 		_pending_new_action = action
@@ -341,8 +384,9 @@ func _request_new_action(action: String) -> void:
 			_options_box.visible = false
 		var sum := GameState.get_saved_run_summary()
 		var loc := GameState.get_chapter_location_label(int(sum.get("chapter", 0)))
+		var slot_r := _slot_roman(GameState.active_save_slot)
 		if _confirm_body:
-			_confirm_body.text = "A saved journey is recorded at %s.\n\nStarting a new term will replace that checkpoint. Your archived endings, plates, curios, and scholar profile remain safe." % loc
+			_confirm_body.text = "Slot %s holds a saved journey at %s.\n\nStarting a new term will replace Slot %s (or pick another slot above). Archived endings, plates, curios, and your scholar profile remain safe." % [slot_r, loc, slot_r]
 		if _confirm_proceed_btn:
 			_confirm_proceed_btn.text = "OVERWRITE & BEGIN" if action == "campus" else "OVERWRITE & JUMP TO CH. IV"
 		if _confirm_panel:
@@ -423,6 +467,17 @@ func default_focus() -> Control:
 
 
 func sync_title_controls() -> void:
+	for i in range(_slot_btns.size()):
+		var slot_idx := i + 1
+		var sb: Button = _slot_btns[i]
+		var tag := _slot_short_tag(slot_idx)
+		sb.text = "%s · %s" % [_slot_roman(slot_idx), tag]
+		var s_sum := GameState.get_save_slot_summary(slot_idx)
+		sb.tooltip_text = "Journey Slot %s: %s" % [
+			_slot_roman(slot_idx),
+			GameState.get_chapter_location_label(int(s_sum["chapter"])) if not s_sum.is_empty() else ("Damaged save" if tag == "DAMAGED" else "Empty"),
+		]
+		_style_choice(sb, GameState.active_save_slot == slot_idx)
 	if _btn_std and _btn_hard:
 		_style_choice(_btn_std, GameState.difficulty == "standard")
 		_style_choice(_btn_hard, GameState.difficulty == "hard")
@@ -457,6 +512,7 @@ func sync_title_controls() -> void:
 			_mutator_hint_lbl.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 	if _btn_resume:
 		var sum := GameState.get_saved_run_summary()
+		var slot_r := _slot_roman(GameState.active_save_slot)
 		if not sum.is_empty():
 			var ch := int(sum["chapter"])
 			var loc_lbl := GameState.get_chapter_location_label(ch).to_upper()
@@ -479,12 +535,12 @@ func sync_title_controls() -> void:
 				prog = "Beacons %d / 3" % int(sum["beacons"])
 			_btn_resume.text = "CONTINUE · %s" % loc_lbl
 			_btn_resume.visible = true
-			_resume_note.text = "Saved journey · %s" % prog
+			_resume_note.text = "Slot %s · %s" % [slot_r, prog]
 			_resume_note.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
 			_resume_note.visible = true
 		elif GameState.is_save_damaged():
 			_btn_resume.visible = false
-			_resume_note.text = "Saved journey file is damaged — begin a new term to reset."
+			_resume_note.text = "Slot %s save file is damaged — begin a new term to reset." % slot_r
 			_resume_note.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 			_resume_note.visible = true
 		else:

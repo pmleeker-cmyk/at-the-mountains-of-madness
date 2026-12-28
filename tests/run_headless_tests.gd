@@ -824,6 +824,7 @@ func _run_all() -> void:
 	_run_v4_balance_and_qa_audit(main)
 	_run_v5_scholar_rpg_tests(main)
 	_run_v611_claude_audit_tests(main)
+	TestV612PerfAndSaves.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()

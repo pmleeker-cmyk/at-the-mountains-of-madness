@@ -48,14 +48,24 @@ var _strego_drum_timer: float = 0.83
 var _shepard_player: AudioStreamPlayer
 var _target_shepard_db: float = -80.0
 const CRITICAL_SFX_KEYS := ["jump", "land", "dash", "telegraph", "hit", "impact_thwack", "swing", "explosion", "camera_flash"]
-## How many of each ambient cue have played (read by the headless tests).
+const AUDIO_CACHE_VERSION := 1
+var audio_cache_path: String = "user://audio_bank_cache_v1.bin"
+var loaded_from_cache: bool = false
+var last_bank_load_ms: float = 0.0
 var campus_cue_counts: Dictionary = {}
 var last_spatial_pan: float = 0.0
 
 
 func _ready() -> void:
 	_setup_bus_effects()
-	_synthesize_bank()
+	var t0 := Time.get_ticks_usec()
+	if _load_audio_cache(audio_cache_path):
+		loaded_from_cache = true
+	else:
+		loaded_from_cache = false
+		_synthesize_bank()
+		_save_audio_cache(audio_cache_path)
+	last_bank_load_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 	_wind_player = AudioStreamPlayer.new()
 	_wind_player.bus = "Ambience"
@@ -485,13 +495,91 @@ func play_tekeli_li(variant: String = "mimic", intensity: float = 1.0, dx: float
 	play_sfx_at(key, dx, linear_to_db(maxf(0.05, atten * 0.72)), randf_range(0.97, 1.03), 400.0)
 
 
+func _save_audio_cache(path: String) -> bool:
+	if _sfx_streams.is_empty():
+		return false
+	var entries := {}
+	for key in _sfx_streams.keys():
+		var wav := _sfx_streams[key] as AudioStreamWAV
+		if wav == null:
+			continue
+		entries[String(key)] = {
+			"data": wav.data,
+			"loop": wav.loop_mode == AudioStreamWAV.LOOP_FORWARD,
+			"loop_end": wav.loop_end,
+		}
+	var payload := {
+		"version": AUDIO_CACHE_VERSION,
+		"sample_rate": SAMPLE_RATE,
+		"streams": entries,
+	}
+	var tmp_path := path + ".tmp"
+	var f := FileAccess.open_compressed(tmp_path, FileAccess.WRITE, FileAccess.COMPRESSION_FASTLZ)
+	if not f:
+		return false
+	f.store_var(payload, false)
+	f.flush()
+	f.close()
+	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
+	var abs_dst := ProjectSettings.globalize_path(path)
+	var err := DirAccess.rename_absolute(abs_tmp, abs_dst)
+	if err != OK:
+		if FileAccess.file_exists(tmp_path):
+			DirAccess.remove_absolute(abs_tmp)
+		return false
+	return true
+
+
+func _load_audio_cache(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_FASTLZ)
+	if not f:
+		return false
+	var payload: Variant = f.get_var(false)
+	f.close()
+	if typeof(payload) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = payload
+	if int(d.get("version", -1)) != AUDIO_CACHE_VERSION or int(d.get("sample_rate", -1)) != SAMPLE_RATE:
+		return false
+	var raw_streams: Variant = d.get("streams", null)
+	if typeof(raw_streams) != TYPE_DICTIONARY:
+		return false
+	var entries: Dictionary = raw_streams
+	# Require core anchors so a partial or outdated cache always falls back cleanly.
+	for req in ["wind_loop", "static_loop", "shepard_loop", "amb_rain", "carbide_sputter", "carpathian_flute", "ibn_ghazi_shimmer"]:
+		if not entries.has(req):
+			return false
+	var rebuilt := {}
+	for key in entries.keys():
+		var item: Variant = entries[key]
+		if typeof(item) != TYPE_DICTIONARY:
+			return false
+		var idict: Dictionary = item
+		var raw_bytes: Variant = idict.get("data", null)
+		if typeof(raw_bytes) != TYPE_PACKED_BYTE_ARRAY:
+			return false
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = SAMPLE_RATE
+		wav.stereo = false
+		wav.data = raw_bytes as PackedByteArray
+		if bool(idict.get("loop", false)):
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = int(idict.get("loop_end", wav.data.size() / 2))
+		rebuilt[String(key)] = wav
+	_sfx_streams = rebuilt
+	return true
+
+
 func _make_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
+	var n := samples.size()
 	var bytes := PackedByteArray()
-	bytes.resize(samples.size() * 2)
-	for i in range(samples.size()):
-		var v := clampi(int(samples[i] * 32767.0), -32768, 32767)
-		bytes[i * 2] = v & 0xFF
-		bytes[i * 2 + 1] = (v >> 8) & 0xFF
+	bytes.resize(n * 2)
+	for i in range(n):
+		bytes.encode_s16(i * 2, clampi(int(samples[i] * 32767.0), -32768, 32767))
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = SAMPLE_RATE
@@ -500,7 +588,7 @@ func _make_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWA
 	if loop:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
-		wav.loop_end = samples.size()
+		wav.loop_end = n
 	return wav
 
 

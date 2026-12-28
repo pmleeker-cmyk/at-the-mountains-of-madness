@@ -176,15 +176,6 @@ func start_expedition() -> void:
 	hud.refresh()
 
 
-func start_daily_dispatch() -> void:
-	GameState.return_expedition_ngplus = false
-	GameState.is_daily_dispatch = true
-	var d_seed := GameState.daily_seed_code()
-	GameState.build_expedition(d_seed, GameState.difficulty)
-	rebuild_all()
-	start_expedition()
-
-
 func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 	if roll_fresh_world:
 		GameState.return_expedition_ngplus = false

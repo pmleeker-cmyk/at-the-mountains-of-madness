@@ -1,4 +1,4 @@
-# Notes from the Northwing *(v6.11.0 — Forward+ Graphic Novel Edition)*
+# Notes from the Northwing *(v6.12.0 — Forward+ Graphic Novel Edition)*
 
 A **100% native desktop 2.5D/3D Dark Academia & Lovecraftian Cosmic Horror Investigative Action-RPG** built in **Godot 4.8 (Vulkan Forward+ with `gl_compatibility` fallback)** using 95+ custom 3D **Blender** hero rigs, modular PBR architecture kits, faculty NPCs, relics, tomes, and environments, true 3D depth+normal Mignola ink-outline & pen-and-ink cross-hatching rendering, volumetric fog/SSAO/SSIL, woodcut triptych story cards, a 1931 Folding Bellows Flash Camera, 2.5D depth-lane stealth, multi-tier vertical platforming & Ice-Pick ledge mantling, zero external audio assets (100% procedural WAV synthesis), full rebindable keyboard + mouse + twin-stick gamepad controls with haptics, and standalone Linux (`.AppImage` + `.tar.gz`), macOS (`.dmg` + `.zip`), and Windows (`.zip`) executables *(zero browser, zero Electron)*.
 
@@ -6,13 +6,13 @@ Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study,
 
 ---
 
-## Key v6.11.0 Forward+ Graphic Novel & Scholarly Action-RPG Features
+## Key v6.12.0 Forward+ Graphic Novel & Scholarly Action-RPG Features
 
 - **Forward+ Graphic Novel Visual Pipeline:** True 3D depth+normal-buffer Mignola outlines (`720p`–`4K` resolution-independent ink weight), SSAO, SSIL, Volumetric Fog, stepped chiaroscuro lighting, wobbly pen-and-ink shadow cross-hatching, three-point Dyer visibility lighting, and 24+ newly sculpted Blender PBR modular architecture, foreground cover, and 1931 apparatus kits across all 8 chapters.
 - **5 Miskatonic Scholar Skills, 3 Specializations & Gear Upgrades:** Level *Occultism*, *Fieldcraft*, *Stealth*, *Mechanics*, and *Composure* (Ranks 1–5) with Research XP, pick a 1931 Academic Specialization (*Field Geologist*, *Restricted-Stacks Archivist*, *Antiquarian Scout*), upgrade 4 expedition apparatus tiers, and pass live skill checks across dialogue and Chapters I–VIII.
 - **Field Companions, Shortwave Directives & Department Standing:** Assign **Dr. Armitage**, **Prof. Pabodie**, or **Prof. Wilmarth** for passive perks, 1×/run emergency rescues, 24 chapter-specific shortwave callouts, and 1×/chapter active Field Directives via the Shortwave Radio (`R`); earn Reputation across 3 Miskatonic Departments to unlock 6 tiered perks and official 1931 Commendation Letters.
 - **Playable Caseboard Deductions, Orne Tomes, Field Honors & 1932 Return Expedition (NG+):** Study 5 physical Orne Library tomes, link clues on the animated Red-String Caseboard to prove 5 cross-chapter **Scholarly Hypotheses**, earn post-run Miskatonic **Field Honors**, and carry your RPG build into a higher-stakes **1932 Return Expedition (NG+)**.
-- **9 Playable Chapters, 15 Endings & 100% Procedural Audio with Haptics:** Full Miskatonic Campus hub (Ch. 0) plus 8 expeditions spanning H. P. Lovecraft, Clark Ashton Smith, and Robert E. Howard—featuring 2.5D depth-lane stealth with acoustic muffling, chapter-specific procedural surface footsteps and hero-prop foley, gamepad haptics, and persistent Brightness, Ink Cross-Hatching, and comfort settings.
+- **9 Playable Chapters, 15 Endings & 100% Procedural Audio with Haptics:** Full Miskatonic Campus hub (Ch. 0) plus 8 expeditions spanning H. P. Lovecraft, Clark Ashton Smith, and Robert E. Howard—featuring 2.5D depth-lane stealth with acoustic muffling, chapter-specific procedural surface footsteps and hero-prop foley, gamepad haptics, 3 journey save slots, cached startup audio, 120/144 Hz visual smoothing, and persistent Brightness, Ink Cross-Hatching, and comfort settings.
 
 ---
 
@@ -56,8 +56,8 @@ Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study,
 ## Project Layout
 
 ```text
-project.godot                     # Godot 4.8 project (v6.11.0), autoloads, InputMap
-export_presets.cfg                # Native Linux, Windows (.exe), and macOS presets (6.11.0)
+project.godot                     # Godot 4.8 project (v6.12.0), autoloads, InputMap
+export_presets.cfg                # Native Linux, Windows (.exe), and macOS presets (6.12.0)
 build/
   install-desktop-entry.sh        # One-command Linux .desktop launcher installer
   package-appimage.sh             # Single-file Linux x86_64 AppImage builder

@@ -66,7 +66,7 @@ Categories=Game;ActionGame;AdventureGame;
 Keywords=Lovecraft;Horror;Antarctica;Godot;
 StartupNotify=true
 StartupWMClass=At the Mountains of Madness
-X-AppImage-Version=6.11.0
+X-AppImage-Version=6.12.0
 EOF
 
 cp "${APPDIR}/mountains-of-madness.desktop" "${APPDIR}/usr/share/applications/mountains-of-madness.desktop"

@@ -83,6 +83,19 @@ const ELDER_WING_RAISE := 0.96 # radians the whole fan lifts from its folded pla
 const ELDER_WING_FAN := 0.366 # further radians between one rib and the next when the fan is open
 var _shog_heave: float = 0.0
 var _breath_phase: float = 0.0
+var _interp_ready: bool = false
+var _prev_dyer_pos: Vector3 = Vector3.ZERO
+var _curr_dyer_pos: Vector3 = Vector3.ZERO
+var _prev_cam_pos: Vector3 = Vector3(6.2, 2.55, 11.4)
+var _curr_cam_pos: Vector3 = Vector3(6.2, 2.55, 11.4)
+var _prev_cam_fov: float = 38.0
+var _curr_cam_fov: float = 38.0
+var _prev_cam_roll: float = 0.0
+var _curr_cam_roll: float = 0.0
+var _prev_shog_pos: Vector3 = Vector3.ZERO
+var _curr_shog_pos: Vector3 = Vector3.ZERO
+var _dyer_z_sim: float = 0.0
+var _shog_z_sim: float = 0.05
 
 
 func _ready() -> void:
@@ -98,6 +111,7 @@ func _ready() -> void:
 	camera.rotation_degrees = Vector3(-6.0, 0.0, 0.0)
 	camera.current = true
 	add_child(camera)
+	set_process(true)
 
 	# Forward+ 3D depth + normal-buffer Mignola ink pass (only loaded on Forward+; gl_compatibility uses 2D Sobel)
 	if is_forward_plus():
@@ -613,6 +627,7 @@ func rebuild_creatures() -> void:
 	slash_arcs.clear()
 	sonic_pulses.clear()
 	_last_shog_trail_x = -999.0
+	reset_render_interpolation()
 	sync_player_costume()
 	_spawn_chapter_creatures()
 	creatures_rebuilt.emit()
@@ -1234,9 +1249,10 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	# Prof. Dyer 3D transform: vertical jump/catwalk height, velocity lean, squash-and-stretch, & articulated joints
 	var target_yaw := 0.0 if GameState.player_dir >= 0 else PI
 	var target_z := GameState.player_z if (GameState.chapter == 0 or not GameState.hidden) else (GameState.player_z if absf(GameState.player_z) >= 0.72 else -1.15)
+	_dyer_z_sim = lerpf(_dyer_z_sim, target_z, clampf(delta * 14.0, 0.0, 1.0)) if _interp_ready else target_z
 	dyer_root.position.x = GameState.player_x
 	dyer_root.position.y = GameState.player_y
-	dyer_root.position.z = lerpf(dyer_root.position.z, target_z, clampf(delta * 14.0, 0.0, 1.0))
+	dyer_root.position.z = _dyer_z_sim
 	var is_professor := GameState.chapter in [0, 4]
 	var interacting := _interact_timer > 0.0
 	_interact_timer = maxf(0.0, _interact_timer - delta)
@@ -1588,7 +1604,8 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	# Articulated tracking crimson eye-clusters & reaching pseudopods orienting toward Dyer
 	var tracking_dyer := (not GameState.hidden_full) and (GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"] or GameState.escape_active or lashing)
 	var shog_target_z := clampf(GameState.player_z * 0.55, -0.9, 0.9) if tracking_dyer else -0.25
-	shoggoth_root.position.z = lerpf(shoggoth_root.position.z, shog_target_z, clampf(delta * (4.5 if tracking_dyer else 1.8), 0.0, 1.0))
+	_shog_z_sim = lerpf(_shog_z_sim, shog_target_z, clampf(delta * (4.5 if tracking_dyer else 1.8), 0.0, 1.0)) if _interp_ready else shog_target_z
+	shoggoth_root.position.z = _shog_z_sim
 	var dx_dyer := GameState.player_x - GameState.shoggoth_x
 	var dy_dyer := (GameState.player_y + 1.15) - 1.45
 	var target_eye_yaw := 0.0
@@ -1920,15 +1937,65 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var do_shake := GameState.fx_screen_shake and GameState.shake > 0.01
 	var sx := (randf() - 0.5) * GameState.shake * 0.45 if do_shake else 0.0
 	var sy := (randf() - 0.5) * GameState.shake * 0.32 if do_shake else 0.0
-	camera.position = Vector3(_cam_x + sx, _cam_y + sy, _cam_z)
+	var new_cam_pos := Vector3(_cam_x + sx, _cam_y + sy, _cam_z)
+	var new_dyer_pos := dyer_root.position
+	var new_shog_pos := shoggoth_root.position
+	var teleported := (not _interp_ready) or _curr_dyer_pos.distance_to(new_dyer_pos) > 3.5 or _curr_cam_pos.distance_to(new_cam_pos) > 4.0
+	if teleported:
+		_prev_dyer_pos = new_dyer_pos
+		_prev_cam_pos = new_cam_pos
+		_prev_cam_fov = _cam_fov
+		_prev_cam_roll = _cam_roll
+		_prev_shog_pos = new_shog_pos
+		_interp_ready = true
+	else:
+		_prev_dyer_pos = _curr_dyer_pos
+		_prev_cam_pos = _curr_cam_pos
+		_prev_cam_fov = _curr_cam_fov
+		_prev_cam_roll = _curr_cam_roll
+		_prev_shog_pos = _curr_shog_pos
+	_curr_dyer_pos = new_dyer_pos
+	_curr_cam_pos = new_cam_pos
+	_curr_cam_fov = _cam_fov
+	_curr_cam_roll = _cam_roll
+	_curr_shog_pos = new_shog_pos
+
+	camera.position = new_cam_pos
 	camera.fov = _cam_fov
 	camera.rotation_degrees = Vector3(-6.0, 0.0, _cam_roll)
+
+
+func _process(_delta: float) -> void:
+	if _interp_ready:
+		apply_render_interpolation(Engine.get_physics_interpolation_fraction())
+
+
+func apply_render_interpolation(alpha: float) -> void:
+	if not _interp_ready:
+		return
+	var t := clampf(alpha, 0.0, 1.0)
+	if is_instance_valid(dyer_root):
+		var dp := _prev_dyer_pos.lerp(_curr_dyer_pos, t)
+		dyer_root.position = dp
+		if campus_contact_shadow and is_instance_valid(campus_contact_shadow) and campus_contact_shadow.visible:
+			campus_contact_shadow.position = Vector3(dp.x, CAMPUS_SHADOW_Y, dp.z)
+	if is_instance_valid(camera):
+		camera.position = _prev_cam_pos.lerp(_curr_cam_pos, t)
+		camera.fov = lerpf(_prev_cam_fov, _curr_cam_fov, t)
+		camera.rotation_degrees = Vector3(-6.0, 0.0, lerpf(_prev_cam_roll, _curr_cam_roll, t))
+	if is_instance_valid(shoggoth_root):
+		shoggoth_root.position = _prev_shog_pos.lerp(_curr_shog_pos, t)
+
+
+func reset_render_interpolation() -> void:
+	_interp_ready = false
 
 
 ## Put the camera straight onto the Professor (used when a door leads to another room).
 func snap_camera() -> void:
 	_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.15, 7.2, maxf(7.2, GameState.world_len - 7.2))
 	_cam_y = 2.55
+	reset_render_interpolation()
 	if is_instance_valid(camera):
 		camera.position = Vector3(_cam_x, _cam_y, _cam_z)
 
