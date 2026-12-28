@@ -310,6 +310,8 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 		_add_ledger_row("Field honors", " · ".join(honors))
 	if bool(dossier.get("deans_commendation", false)):
 		_add_ledger_row("Dean's commendation", "1932 Return Term %d (NG+)" % int(dossier.get("ngplus_term", 1)))
+	if kind in ["cold", "madness"]:
+		_add_ledger_row("Scholar profile", "XP, skills & gear endure at Miskatonic")
 
 	_end_title.text = title
 	_end_body.text = body
