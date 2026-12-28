@@ -6907,3 +6907,27 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	_assert(GameState.dialogue_checks_done.has("companion_field_supply") and GameState.dialogue_open, "Claiming the companion's field supply marks it claimed and returns to the workbench")
 	main.modals.dialog.close_log()
 	GameState.equipped_companion = wb_comp
+
+	# 11. HUD warnings teach, then trust: full key advice for the first encounters, then the threat's name alone
+	var adv_hud: HudUI = main.hud
+	adv_hud._advice_seen.clear()
+	adv_hud._advice_last_t.clear()
+	adv_hud._advice_head.clear()
+	adv_hud._advice_full_t = 0.0
+	GameState.fx_full_advice = false
+	var adv_text := "! TENDRIL · SLASH [X] OR STEP AWAY"
+	var adv_out := ""
+	for adv_i in range(adv_hud.ADVICE_TEACH_COUNT):
+		adv_out = adv_hud._advise("danger", adv_text)
+		adv_hud._advise("danger", "")
+		adv_hud._advice_clock += adv_hud.ADVICE_REENCOUNTER_SEC + 1.0
+	_assert(adv_out == adv_text, "Advice: the first %d encounters spell out the keys" % adv_hud.ADVICE_TEACH_COUNT)
+	_assert(adv_hud._advise("danger", adv_text) == "! TENDRIL", "Advice: after that the warning shows only the threat's name")
+	_assert(adv_hud._advise("danger", "! STEAM ERUPTING · WAIT") == "! STEAM ERUPTING · WAIT", "Advice: wording that names no key is never trimmed")
+	adv_hud._on_damage_taken(4.0, 0.0, "TENDRIL!", NAN)
+	_assert(adv_hud._advise("danger", adv_text) == adv_text, "Advice: taking damage brings the full wording back")
+	adv_hud._advice_full_t = 0.0
+	GameState.fx_full_advice = true
+	_assert(adv_hud._advise("danger", adv_text) == adv_text, "Advice: the Always Show Key Advice setting keeps the full wording")
+	GameState.fx_full_advice = false
+	adv_hud._advice_seen.clear()

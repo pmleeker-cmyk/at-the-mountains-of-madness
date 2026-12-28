@@ -318,7 +318,7 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "brightness", "equipped_curio", "custom_keybinds", "custom_joybinds",
-		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch",
+		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice",
 		"_default_input_events", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
@@ -629,6 +629,7 @@ func set_storage_dir(dir: String) -> void:
 	brightness = 1.0
 	fx_haptics = true
 	fx_cross_hatch = true
+	fx_full_advice = false
 	for act in _default_input_events.keys():
 		if InputMap.has_action(act):
 			InputMap.action_erase_events(act)
@@ -3878,6 +3879,7 @@ var fx_screen_shake: bool = true
 var fx_camera_roll_lock: bool = false
 var fx_chromatic_aberration: bool = true
 var fx_haptics: bool = true
+var fx_full_advice: bool = false # true: HUD warnings always spell out the counter keys
 var fx_cross_hatch: bool = true
 var _last_insight_tier: int = 0
 const INSIGHT_TIER_NAMES := ["Grounded", "Liminal", "Fractured", "Awakened"]
@@ -3937,6 +3939,7 @@ func load_settings() -> void:
 		fx_chromatic_aberration = bool(cfg.get_value("video", "fx_chromatic_aberration", true))
 		fx_haptics = bool(cfg.get_value("input", "fx_haptics", true))
 		fx_cross_hatch = bool(cfg.get_value("video", "fx_cross_hatch", true))
+		fx_full_advice = bool(cfg.get_value("game", "fx_full_advice", false))
 		var ec := String(cfg.get_value("game", "equipped_curio", "none"))
 		if MiskatonicCurios.CATALOG.has(ec):
 			equipped_curio = ec
@@ -3964,6 +3967,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "fx_camera_roll_lock", fx_camera_roll_lock)
 	cfg.set_value("video", "fx_chromatic_aberration", fx_chromatic_aberration)
 	cfg.set_value("input", "fx_haptics", fx_haptics)
+	cfg.set_value("game", "fx_full_advice", fx_full_advice)
 	cfg.set_value("video", "fx_cross_hatch", fx_cross_hatch)
 	for act in custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(custom_keybinds[act]))
