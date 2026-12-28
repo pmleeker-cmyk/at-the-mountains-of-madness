@@ -246,7 +246,7 @@ func _draw_sextant(w: float, h: float) -> void:
 		ApparatusKit.draw_text(self, Vector2(tx, y + 6.0), ("%+d" % int(rows[i][1])) if int(rows[i][1]) != 0 else "0", MenuStyle.FS_HEADER, sig.lightened(0.15) if matched else MenuStyle.COL_VELLUM, 60.0)
 		var note := screen.sextant_vernier_note(i)
 		if note != "":
-			ApparatusKit.draw_text(self, Vector2(tx + 60.0, y + 4.0), note, MenuStyle.FS_CAPTION, sig if matched or i == 0 else MenuStyle.COL_VELLUM_DIM, tw - 60.0)
+			ApparatusKit.draw_text(self, Vector2(tx + 60.0, y + 4.0), note, MenuStyle.FS_CAPTION, sig, tw - 60.0)
 
 
 ## Three metal strips of wave-script. Each locks (verdigris) when its crest
