@@ -300,9 +300,16 @@ func on_swing(hit_x: float) -> bool:
 	var struck := false
 	for c in creatures:
 		var kind := String(c["kind"])
+		var cx := float(c["x"])
+		var dx_dir := (cx - GameState.player_x) * float(GameState.player_dir)
+		var in_reach := absf(cx - hit_x) < 2.2 or (dx_dir >= -0.65 and dx_dir <= 2.95)
 		if kind == "polyp":
+			if in_reach and absf(float(c["y"]) - GameState.player_y) < 2.4:
+				c["vis"] = maxf(float(c.get("vis", 0.14)), 0.72)
+				actors.spawn_sonic_pulse(cx, float(c["y"]) + 0.55, Color(0.62, 0.88, 1.0, 0.85), 2.1)
+				GameState.float_text_requested.emit(cx, float(c["y"]) + 1.45, "INTANGIBLE · FLASH [V]!", Color(0.72, 0.92, 1.0))
 			continue # there is nothing solid to strike
-		if absf(float(c["x"]) - hit_x) < 2.2 and absf(float(c["y"]) - GameState.player_y) < 1.95:
+		if in_reach and absf(float(c["y"]) - GameState.player_y) < 1.95:
 			var st := String(c.get("state", "PATROL"))
 			if st == "WINDUP" or st == "STRIKE":
 				_retreat(c, 7.5, "DEFLECTED! +5 SAN")
@@ -310,10 +317,42 @@ func on_swing(hit_x: float) -> bool:
 				GameState.sanity = minf(100.0, GameState.sanity + 5.0)
 				GameState.kills += 1
 				GameState.hit_stop = maxf(GameState.hit_stop, 0.055)
-				actors.spawn_debris(float(c["x"]), float(c["y"]) + 0.9, Color(0.98, 0.88, 0.62), 10)
+				actors.spawn_debris(cx, float(c["y"]) + 0.9, Color(0.98, 0.88, 0.62), 10)
 			else:
 				_retreat(c, 5.0, "DRIVEN OFF")
+				actors.spawn_debris(cx, float(c["y"]) + 0.9, Color(0.84, 0.92, 0.96), 6)
 			struck = true
+
+	# Chapters V-VIII featured stalkers (Deep One, Voormis, Dunwich Horror)
+	if not stalker.is_empty() and GameState.player_y < 1.95:
+		var skind := String(stalker.get("kind", ""))
+		var sx := float(stalker.get("x", -999.0))
+		var sdx_dir := (sx - GameState.player_x) * float(GameState.player_dir)
+		var s_in_reach := absf(sx - hit_x) < 2.5 or (sdx_dir >= -0.75 and sdx_dir <= 3.15)
+		if s_in_reach:
+			if skind in ["deep_one", "voormis"]:
+				var push := 1.0 if sx >= GameState.player_x else -1.0
+				if GameState.shoggoth_stun <= 0.0:
+					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.4, 2.5, GameState.world_len - 2.5)
+					GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 1.4)
+					GameState.shoggoth_windup = 0.0
+					GameState.shoggoth_lunging = 0.0
+					GameState.shoggoth_state = "STUNNED"
+					AudioEngine.play_sfx("hit")
+					actors.spawn_debris(sx, 1.35, Color(0.52, 0.86, 0.84), 8)
+					GameState.float_text_requested.emit(sx, 2.4, "STAGGERED!", Color(0.68, 0.95, 0.96))
+				else:
+					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 0.9, 2.5, GameState.world_len - 2.5)
+					actors.spawn_debris(sx, 1.3, Color(0.52, 0.86, 0.84), 4)
+					GameState.float_text_requested.emit(sx, 2.4, "STUNNED — MOVE PAST!", Color(0.95, 0.82, 0.44))
+				struck = true
+			elif skind == "dunwich_horror":
+				if float(stalker.get("vis", 0.0)) < 0.25:
+					actors.spawn_sonic_pulse(sx, 1.4, Color(0.78, 0.68, 1.0, 0.78), 2.0)
+					GameState.float_text_requested.emit(sx, 2.3, "UNSEEN · DUST WITH POWDER!", Color(0.84, 0.76, 1.0))
+				else:
+					actors.spawn_debris(sx, 1.5, Color(0.84, 0.78, 0.96), 6)
+					GameState.float_text_requested.emit(sx, 2.3, "BANISH AT ALTAR!", Color(0.92, 0.82, 1.0))
 	return struck
 
 
@@ -501,7 +540,7 @@ func _update_migo(c: Dictionary, dt: float) -> void:
 				var ducked := GameState.sneaking or GameState.slide_timer > 0.0 or GameState.dash_timer > 0.0
 				if absf(GameState.player_x - float(c["target_x"])) < 1.05 and absf(GameState.player_y - float(c["target_y"])) < 1.2 and not ducked:
 					var before := GameState.heat
-					GameState.take_damage(5.0, 9.0, "MI-GO CLAWS!")
+					GameState.take_damage(5.0, 9.0, "MI-GO CLAWS!", float(c["x"]))
 					if GameState.heat < before:
 						GameState.battery = maxf(0.0, GameState.battery - MIGO_BATTERY_SNIP)
 						GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.7, "BATTERY CELL SNIPPED", Color(0.62, 1.0, 0.78))
@@ -560,7 +599,7 @@ func _update_polyp(c: Dictionary, dt: float) -> void:
 				GameState.wind_push_vx = signf(d) * pull
 				c["x"] = clampf(float(c["x"]) - signf(d) * 1.6 * dt, float(c["min_x"]) - 3.0, float(c["max_x"]) + 3.0)
 				if absf(d) < 1.15 and GameState.player_y < 2.6 and GameState.dash_timer <= 0.0:
-					GameState.take_damage(9.0, 7.0, "WIND-RENT!")
+					GameState.take_damage(9.0, 7.0, "WIND-RENT!", float(c["x"]))
 					GameState.wind_push_vx = 0.0
 					_safe_shift(-signf(d) * 3.2 if d != 0.0 else -3.2)
 					_retreat(c, 2.5)
@@ -621,7 +660,7 @@ func _update_nightgaunt(c: Dictionary, dt: float) -> void:
 				var clear := GameState.dash_timer > 0.0 or GameState.slide_timer > 0.0 or GameState.hidden
 				if absf(GameState.player_x - float(c["target_x"])) < 1.0 and absf(GameState.player_y - float(c["target_y"])) < 1.2 and not clear:
 					var before := GameState.sanity
-					GameState.take_damage(5.0, 9.0, "SNATCHED!")
+					GameState.take_damage(5.0, 9.0, "SNATCHED!", float(c["x"]))
 					if GameState.sanity < before:
 						# carried off and dropped back the way he came
 						_safe_shift(-float(GameState.player_dir) * SNATCH_CARRY)
@@ -689,7 +728,7 @@ func _update_jenkin(c: Dictionary, dt: float) -> void:
 			if not bool(c["resolved"]) and absf(float(c["x"]) - GameState.player_x) < 0.75:
 				c["resolved"] = true
 				if GameState.player_y < 0.55 and GameState.dash_timer <= 0.0:
-					GameState.take_damage(3.0, 8.0, "JENKIN'S BITE!")
+					GameState.take_damage(3.0, 8.0, "JENKIN'S BITE!", float(c["x"]))
 				else:
 					GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "CLEARED IT", Color(0.62, 0.78, 0.85))
 			if float(c["timer"]) <= 0.0:

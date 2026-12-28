@@ -6281,3 +6281,106 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	var cold_honors := GameState.compute_run_commendations("cold")
 	_assert(esc_honors.has("PICKMAN'S DARKROOM") and esc_honors.has("MURAL EPIGRAPHER") and esc_honors.has("STEADY NERVE") and esc_honors.has("CONSERVED CARBIDE"), "Survival endings award matching Miskatonic archival commendations")
 	_assert(not cold_honors.has("STEADY NERVE") and not cold_honors.has("CONSERVED CARBIDE"), "Exposure/Madness endings withhold survival-only commendations")
+
+	# -------------------------------------------------------------------------
+	# v6.1: Combat Clarity, Melee Hitbox, Elder Telegraph & Damage Attribution
+	# -------------------------------------------------------------------------
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	main.start_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	GameState.has_pickaxe = true
+	GameState.player_x = GameState.ruins_start_x + 8.0
+	GameState.player_y = 0.0
+	GameState.player_dir = 1
+
+	# 1. Sweeping melee hitbox catches point-blank targets and ignores enemies far behind
+	_assert(main.tools._in_swing_arc(GameState.player_x + 0.1), "Melee swing arc hits point-blank target right in front of Dyer")
+	_assert(main.tools._in_swing_arc(GameState.player_x + 2.6), "Melee swing arc reaches target at 2.6m ahead")
+	_assert(not main.tools._in_swing_arc(GameState.player_x - 2.0), "Melee swing arc does not hit enemies 2.0m behind Dyer")
+
+	# 2. Visible 3D slash arc spawns on [X] swing and expires cleanly
+	GameState.swing_cd = 0.0
+	GameState.shoggoth_x = GameState.player_x + 1.4
+	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_windup = 0.5
+	main.tools._swing_pick()
+	_assert(main.actors.slash_arcs.size() >= 1, "Swinging Ice Pick spawns visible 3D crescent slash arc")
+	_assert(GameState.shoggoth_stun >= 1.0 and GameState.shoggoth_windup == 0.0 and GameState.shoggoth_x > GameState.player_x + 3.0, "Ice Pick hit pushes back Shoggoth, cancels windup, and applies stagger stun")
+	main.actors.sync_visuals(0.25, false)
+	_assert(main.actors.slash_arcs.is_empty(), "3D slash arc fades and frees cleanly after its lifetime")
+
+	# 3. Elder Thing sonic piping telegraphs for ~0.85s before damaging and cancels on Lamp Off [L]
+	if not main.actors.elder_node.is_empty():
+		var et_v61: Dictionary = main.actors.elder_node
+		GameState.invuln = 0.0
+		GameState.sanity = 100.0
+		GameState.heat = 100.0
+		GameState.lamp_on = true
+		GameState.battery = 100.0
+		GameState.hidden_full = false
+		GameState.in_low_tunnel = false
+		GameState.elder_pacified = false
+		GameState.player_x = float(et_v61["min_x"]) + 2.0
+		GameState.player_y = 0.0
+		GameState.player_dir = 1
+		et_v61["x"] = GameState.player_x + 4.5
+		et_v61["y"] = 0.0
+		et_v61["retreat"] = 0.0
+		et_v61["drone_cd"] = 0.0
+		et_v61["drone_windup"] = 0.0
+		et_v61["alert"] = 0.0
+		main.predators._update_creatures(0.05)
+		_assert(float(et_v61.get("drone_windup", 0.0)) > 0.5 and GameState.sanity == 100.0, "Elder Thing telegraphs sonic piping instead of dealing instant zero-warning damage")
+		var et_tag := main.hud.nearest_danger()
+		_assert(String(et_tag.get("text", "")).contains("ELDER PIPING"), "HUD world danger tag warns of Elder Thing piping with counter")
+		# Dousing lamp cancels the piping cleanly with zero sanity loss
+		GameState.lamp_on = false
+		main.predators._update_creatures(0.05)
+		_assert(float(et_v61.get("drone_windup", 0.0)) == 0.0 and GameState.sanity == 100.0, "Dousing headlamp [L] mid-telegraph cancels Elder Thing piping with zero damage")
+		# Leaving lamp on through the full telegraph fires ELDER DRONE damage
+		GameState.lamp_on = true
+		et_v61["x"] = GameState.player_x + 4.5
+		et_v61["y"] = 0.0
+		for _step in range(25):
+			et_v61["x"] = GameState.player_x + 4.5
+			et_v61["y"] = 0.0
+			main.predators._update_creatures(0.05)
+		_assert(GameState.sanity < 100.0 and main.hud.last_damage_attribution.contains("ELDER DRONE"), "Completing Elder Thing piping telegraph lands attributed ELDER DRONE damage")
+
+	# 4. Every HAZARD_TIPS key has a concise counter cue in DAMAGE_COUNTERS
+	var counters_ok := true
+	for h_key in GameState.HAZARD_TIPS.keys():
+		if not GameState.DAMAGE_COUNTERS.has(h_key):
+			counters_ok = false
+	_assert(counters_ok, "Every damage source in HAZARD_TIPS has a matching concise HUD counter in DAMAGE_COUNTERS")
+
+	# 5. Damage Attribution signal, HUD pill, bar delta labels, and directional hit edge glow
+	var dmg_events: Array = []
+	var catch_dmg := func(hl: float, sl: float, m: String, sx: float):
+		dmg_events.append({"h": hl, "s": sl, "msg": m, "sx": sx})
+	GameState.damage_taken.connect(catch_dmg)
+	GameState.invuln = 0.0
+	GameState.heat = 90.0
+	GameState.sanity = 80.0
+	GameState.take_damage(10.0, 8.0, "SHOGGOTH!", GameState.player_x + 4.0)
+	GameState.damage_taken.disconnect(catch_dmg)
+	_assert(dmg_events.size() == 1 and absf(float(dmg_events[0]["h"]) - 10.0) < 0.1 and absf(float(dmg_events[0]["s"]) - 8.0) < 0.1, "GameState.damage_taken emits exact vital losses and source_x")
+	_assert(main.hud.last_damage_attribution.contains("SHOGGOTH! ▶") and main.hud.last_damage_attribution.contains("-10 HEAT") and main.hud.last_damage_attribution.contains("-8 SAN"), "HUD Damage Attribution names directional source, exact -HEAT/-SAN, and counter: %s" % main.hud.last_damage_attribution)
+	_assert(main.hud._heat_delta_label.text == "-10" and main.hud._san_delta_label.text == "-8" and main.hud._hit_right_alpha > 0.3, "HUD bar delta readouts and right directional hit glow activate on hit from the right")
+
+	# 6. Ch. V Deep One stalker can be staggered with Ice Pick [X]
+	main.launch_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main.modals.chapter_card.hide_chapter_card()
+	main._process(0.05)
+	GameState.player_x = 20.0
+	GameState.player_y = 0.0
+	GameState.player_dir = 1
+	GameState.shoggoth_x = 21.8
+	GameState.shoggoth_stun = 0.0
+	main.mythos.update(0.0)
+	var deep_struck := main.mythos.on_swing(GameState.player_x + 1.45)
+	_assert(deep_struck and GameState.shoggoth_stun >= 1.0, "Ice Pick swing staggers Ch. V Deep One stalker cleanly")
+

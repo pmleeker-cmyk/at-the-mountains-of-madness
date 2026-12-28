@@ -44,6 +44,8 @@ var camera_flashes: Array[Dictionary] = []
 var snow_footprints: Array[Dictionary] = []
 var scorch_marks: Array[Dictionary] = []
 var shoggoth_trails: Array[Dictionary] = []
+var slash_arcs: Array[Dictionary] = []
+var sonic_pulses: Array[Dictionary] = []
 
 var shoggoth_eye_yaw: float = 0.0
 var shoggoth_eye_pitch: float = 0.0
@@ -550,6 +552,8 @@ func rebuild_creatures() -> void:
 	snow_footprints.clear()
 	scorch_marks.clear()
 	shoggoth_trails.clear()
+	slash_arcs.clear()
+	sonic_pulses.clear()
 	_last_shog_trail_x = -999.0
 	sync_player_costume()
 	_spawn_chapter_creatures()
@@ -641,6 +645,7 @@ func _spawn_elder_thing(x: float, min_x: float, max_x: float) -> void:
 		"alert": 0.0,
 		"retreat": 0.0,
 		"drone_cd": 0.0,
+		"drone_windup": 0.0,
 		"wing_phase": 0.0,
 		"clash_timer": 0.0,
 	}
@@ -999,6 +1004,85 @@ func spawn_mantle_sparks(wx: float, wy: float) -> void:
 		})
 
 
+func spawn_pick_slash(wx: float, wy: float, dir: int, has_pick: bool = true, tempered: bool = false) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	var root := Node3D.new()
+	root.position = Vector3(wx, wy + 1.18, 0.34)
+	# Use yaw rotation instead of negative scale so winding stays valid on all renderers
+	root.rotation.y = 0.0 if dir >= 0 else PI
+	var mat := StandardMaterial3D.new()
+	var col := Color(1.0, 0.84, 0.44, 0.92) if tempered else (Color(0.84, 0.96, 1.0, 0.92) if has_pick else Color(0.86, 0.84, 0.78, 0.65))
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = Color(col.r, col.g, col.b)
+	mat.emission_energy_multiplier = 3.2 if tempered else (2.6 if has_pick else 1.4)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var rad := 1.72 if has_pick else 1.25
+	var seg_count := 6
+	for i in range(seg_count):
+		var frac := float(i) / float(seg_count - 1)
+		var ang := lerpf(1.02, -0.78, frac)
+		var seg := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		var thick := lerpf(0.055, 0.145, sin(frac * PI)) * (1.15 if has_pick else 0.75)
+		bm.size = Vector3(0.54 if has_pick else 0.38, thick, 0.04)
+		bm.material = mat
+		seg.mesh = bm
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		seg.position = Vector3(cos(ang) * rad, sin(ang) * rad * 0.78, 0.0)
+		seg.rotation.z = ang - PI * 0.5
+		root.add_child(seg)
+	dynamic_root.add_child(root)
+	slash_arcs.append({
+		"node": root,
+		"mat": mat,
+		"life": 0.18,
+		"max_life": 0.18,
+		"base_alpha": col.a,
+		"start_roll": 0.35,
+		"end_roll": -0.32,
+	})
+
+
+func spawn_sonic_pulse(wx: float, wy: float, col: Color = Color(0.48, 0.92, 0.98, 0.85), max_radius: float = 2.6) -> void:
+	if not is_instance_valid(dynamic_root):
+		return
+	if sonic_pulses.size() >= 8:
+		return
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.86
+	tm.outer_radius = 1.0
+	tm.rings = 14
+	tm.ring_segments = 6
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = Color(col.r, col.g, col.b)
+	mat.emission_energy_multiplier = 3.0
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.material = mat
+	mi.mesh = tm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(wx, wy, 0.25)
+	# Stand the ring upright in XY plane so the player reads it head-on in side-view
+	mi.rotation_degrees.x = 90.0
+	mi.scale = Vector3(0.32, 0.32, 0.32)
+	dynamic_root.add_child(mi)
+	sonic_pulses.append({
+		"node": mi,
+		"mat": mat,
+		"life": 0.52,
+		"max_life": 0.52,
+		"max_radius": max_radius,
+		"base_alpha": col.a,
+	})
+
+
 func _lerp_joint_z(joints: Dictionary, key: String, target_rad: float, rate: float) -> void:
 	if joints.has(key) and is_instance_valid(joints[key]):
 		var j := joints[key] as Node3D
@@ -1306,8 +1390,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var et_y: float = float(elder_node.get("y", 0.0))
 		var et_alert: float = float(elder_node.get("alert", 0.0))
 		var et_clash: float = float(elder_node.get("clash_timer", 0.0))
-		var flying := et_y > 0.12 or et_alert > 0.30 or et_clash > 0.0
-		var wing_rate := 14.5 if et_clash > 0.0 else (10.8 if flying else 2.2)
+		var et_windup: float = float(elder_node.get("drone_windup", 0.0))
+		var flying := et_y > 0.12 or et_alert > 0.30 or et_clash > 0.0 or et_windup > 0.0
+		var wing_rate := 16.0 if et_windup > 0.0 else (14.5 if et_clash > 0.0 else (10.8 if flying else 2.2))
 		var w_phase: float = float(elder_node.get("wing_phase", 0.0)) + delta * wing_rate
 		elder_node["wing_phase"] = w_phase
 		var hover_bob := sin(w_phase) * (0.11 if flying else 0.02)
@@ -1321,9 +1406,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			_lerp_joint_y(ej, "Rig_WingRight", -flap_y, clampf(delta * 18.0, 0.0, 1.0))
 			_lerp_joint_z(ej, "Rig_WingLeft", flap_z, clampf(delta * 16.0, 0.0, 1.0))
 			_lerp_joint_z(ej, "Rig_WingRight", -flap_z, clampf(delta * 16.0, 0.0, 1.0))
-			var star_pitch := sin(_time * 2.4) * 0.15 + (0.28 if et_clash > 0.0 else (0.16 if et_alert > 0.2 else 0.0))
+			var star_pitch := sin(_time * 2.4) * 0.15 + (0.34 if et_windup > 0.0 else (0.28 if et_clash > 0.0 else (0.16 if et_alert > 0.2 else 0.0)))
 			_lerp_joint_z(ej, "Rig_HeadStar", star_pitch, clampf(delta * 10.0, 0.0, 1.0))
-			_lerp_joint_y(ej, "Rig_HeadStar", _time * (1.8 if et_clash > 0.0 else 0.45), clampf(delta * 6.0, 0.0, 1.0))
+			_lerp_joint_y(ej, "Rig_HeadStar", _time * (3.6 if et_windup > 0.0 else (1.8 if et_clash > 0.0 else 0.45)), clampf(delta * 6.0, 0.0, 1.0))
 			var tent_sway := -0.32 if flying else sin(_time * 1.8) * 0.08
 			_lerp_joint_z(ej, "Rig_Tentacles", tent_sway, clampf(delta * 10.0, 0.0, 1.0))
 			# Fan wings: folded down the flanks at rest; in flight each rib swings up and apart
@@ -1335,8 +1420,12 @@ func sync_visuals(delta: float, moving: bool) -> void:
 				_lerp_joint_z(ej, "Rig_WingRightRib_%d" % r_i, rib_turn, 1.0)
 		if elder_node.has("glow") and is_instance_valid(elder_node["glow"]):
 			var eg := elder_node["glow"] as OmniLight3D
-			eg.light_color = Color(0.76, 0.44, 1.0) if et_clash > 0.0 else Color(0.42, 0.88, 0.94)
-			eg.light_energy = 3.6 if et_clash > 0.0 else (1.75 if flying else 0.85)
+			if et_windup > 0.0:
+				eg.light_color = Color(0.95, 0.42, 0.42).lerp(Color(0.45, 0.95, 1.0), 0.5 + 0.5 * sin(_time * 28.0))
+				eg.light_energy = 4.2 + absf(sin(_time * 32.0)) * 2.2
+			else:
+				eg.light_color = Color(0.76, 0.44, 1.0) if et_clash > 0.0 else Color(0.42, 0.88, 0.94)
+				eg.light_energy = 3.6 if et_clash > 0.0 else (1.75 if flying else 0.85)
 
 	# Living Shoggoth: protoplasmic breathing, tracking crimson eye-clusters, & reaching pseudopod pivots
 	var lashing := GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0
@@ -1538,6 +1627,41 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var mat := (rn.mesh as TorusMesh).material as StandardMaterial3D
 		if mat:
 			mat.albedo_color.a = (1.0 - prog) * 0.72
+
+	# Update 3D Ice-Pick melee crescent slash arcs
+	for i in range(slash_arcs.size() - 1, -1, -1):
+		var sa: Dictionary = slash_arcs[i]
+		sa["life"] = float(sa["life"]) - delta
+		var sn: Node3D = sa["node"]
+		if float(sa["life"]) <= 0.0 or not is_instance_valid(sn):
+			if is_instance_valid(sn):
+				sn.queue_free()
+			slash_arcs.remove_at(i)
+			continue
+		var prog := 1.0 - (float(sa["life"]) / maxf(0.01, float(sa["max_life"])))
+		sn.rotation.z = lerpf(float(sa["start_roll"]), float(sa["end_roll"]), prog)
+		var sc := lerpf(0.86, 1.12, prog)
+		sn.scale = Vector3(sc, sc, 1.0)
+		var smat: StandardMaterial3D = sa["mat"]
+		if smat:
+			smat.albedo_color.a = (1.0 - prog) * float(sa["base_alpha"])
+
+	# Update upright 3D sonic/spectral telegraph rings (Elder Thing piping, Flying Polyp ripple)
+	for i in range(sonic_pulses.size() - 1, -1, -1):
+		var sp: Dictionary = sonic_pulses[i]
+		sp["life"] = float(sp["life"]) - delta
+		var pn: MeshInstance3D = sp["node"]
+		if float(sp["life"]) <= 0.0 or not is_instance_valid(pn):
+			if is_instance_valid(pn):
+				pn.queue_free()
+			sonic_pulses.remove_at(i)
+			continue
+		var prog := 1.0 - (float(sp["life"]) / maxf(0.01, float(sp["max_life"])))
+		var rad := lerpf(0.32, float(sp["max_radius"]), prog)
+		pn.scale = Vector3(rad, rad, rad)
+		var pmat: StandardMaterial3D = sp["mat"]
+		if pmat:
+			pmat.albedo_color.a = (1.0 - prog) * float(sp["base_alpha"])
 
 	# Dynamic kinetic camera: velocity look-ahead, catwalk/jump vertical framing, aiming zoom, FOV punch & roll
 	var target_cam_x: float
