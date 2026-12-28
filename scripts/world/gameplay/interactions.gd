@@ -536,6 +536,7 @@ func interact(h: Dictionary) -> void:
 			var d_res := game.dunwich.dust_with_ibn_ghazi(GameState.player_x)
 			AudioEngine.play_sfx("ibn_ghazi_shimmer")
 			if bool(d_res.get("dusted", false)):
+				GameState.record_bestiary_encounter("dunwich_horror")
 				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "IBN-GHAZI DUSTED! HORROR REVEALED!", Color(0.76, 0.95, 1.0))
 				GameState.toast_requested.emit("The Dunwich Horror stands revealed in glowing mineral dust — recite the Counter-Incantation at the Altar!", 3.2)
 			else:

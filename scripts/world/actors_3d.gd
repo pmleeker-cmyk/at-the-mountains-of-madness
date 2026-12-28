@@ -1350,12 +1350,20 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			dyer_mesh.visible = (int(floor(_time * 20.0)) % 2 == 0)
 		else:
 			dyer_mesh.visible = true
+	var san_dread := clampf((35.0 - GameState.sanity) / 35.0, 0.0, 1.0) if GameState.chapter != 0 else 0.0
+	var low_san_flicker := 1.0
+	if san_dread > 0.02:
+		low_san_flicker = 1.0 - san_dread * (0.14 + 0.10 * sin(_time * 17.0 + sin(_time * 7.3)))
+	var lamp_tint := Color(0.95, 0.97, 1.0).lerp(Color(0.74, 0.92, 0.62), san_dread * 0.85)
+	var cone_tint := Color(0.78, 0.91, 1.0).lerp(Color(0.66, 0.88, 0.56), san_dread * 0.85)
 	dyer_lamp.visible = lamp_active or emergency_filament
-	dyer_lamp.light_energy = (14.0 * lamp_mul) if lamp_active else (14.0 * 0.15)
+	dyer_lamp.light_color = lamp_tint
+	dyer_lamp.light_energy = (14.0 * lamp_mul * low_san_flicker) if lamp_active else (14.0 * 0.15)
 	if dyer_lamp_cone:
 		dyer_lamp_cone.visible = lamp_active or emergency_filament
 		if _lamp_cone_mat:
-			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.265 * lamp_mul) if lamp_active else (0.265 * 0.15))
+			_lamp_cone_mat.set_shader_parameter("beam_color", cone_tint)
+			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.265 * lamp_mul * low_san_flicker) if lamp_active else (0.265 * 0.15))
 	if dyer_lamp_lens:
 		dyer_lamp_lens.visible = lamp_active or emergency_filament
 		var l_mat := (dyer_lamp_lens.mesh as SphereMesh).material as StandardMaterial3D
