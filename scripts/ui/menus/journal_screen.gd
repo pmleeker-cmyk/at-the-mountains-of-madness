@@ -31,6 +31,7 @@ var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
 var _fx_haptics_check: CheckBox
+var _fx_advice_check: CheckBox
 var _fx_hatch_check: CheckBox
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
@@ -464,6 +465,17 @@ func _build_journal() -> void:
 			GameState.pulse_haptics(0.20, 0.25, 0.08)
 	)
 	fx_row2.add_child(_fx_haptics_check)
+
+	_fx_advice_check = CheckBox.new()
+	_fx_advice_check.text = "ALWAYS SHOW KEY ADVICE"
+	_fx_advice_check.tooltip_text = "Off: a warning spells out its counter keys the first few times, then shows only the threat's name."
+	_fx_advice_check.button_pressed = GameState.fx_full_advice
+	MenuStyle.style_checkbox(_fx_advice_check)
+	_fx_advice_check.toggled.connect(func(v: bool):
+		GameState.fx_full_advice = v
+		GameState.save_settings()
+	)
+	fx_row2.add_child(_fx_advice_check)
 
 	var btn_bar := HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
@@ -1024,6 +1036,8 @@ func _refresh_journal_content() -> void:
 		_fx_hatch_check.set_pressed_no_signal(GameState.fx_cross_hatch)
 	if _fx_haptics_check:
 		_fx_haptics_check.set_pressed_no_signal(GameState.fx_haptics)
+	if _fx_advice_check:
+		_fx_advice_check.set_pressed_no_signal(GameState.fx_full_advice)
 	_refresh_rebind_buttons()
 
 	_refresh_caseboard()

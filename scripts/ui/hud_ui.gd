@@ -34,6 +34,16 @@ const PLATE_ALPHA := 0.80
 ## HUD type sizes. Larger than the menu scale: the HUD is read at a glance, often from a sofa.
 const HUD_FS_TEXT := 14 # messages, prompts, objective, pocket strip values
 const HUD_FS_LABEL := 12 # the small engraved captions (HEAT / SAN / ECHO, pocket strip names)
+## Warnings teach, then trust: a warning spells out its counter keys for its first few
+## encounters, then shows only the threat's name. Taking damage brings the keys back for a while.
+const ADVICE_TEACH_COUNT := 3 # encounters that get the full wording
+const ADVICE_REENCOUNTER_SEC := 8.0 # gap before the same warning counts as a new encounter
+const ADVICE_AFTER_HIT_SEC := 20.0 # full wording returns for this long after any damage
+var _advice_seen: Dictionary = {} # warning name -> encounters so far (this session)
+var _advice_last_t: Dictionary = {} # warning name -> clock time it was last on screen
+var _advice_head: Dictionary = {} # channel ("banner" / "danger") -> warning name showing now
+var _advice_clock: float = 0.0
+var _advice_full_t: float = 0.0
 const COL_HUD_QUIET := Color("efe6d2", 0.86) # resting colour of HUD captions and corner buttons
 ## Floating world tags stay below the top-centre stack and above the subtitle line.
 const TAG_TOP := 128.0
@@ -167,6 +177,25 @@ func _plate(alpha: float = PLATE_ALPHA, border_col: Color = Color(MenuStyle.COL_
 func _hud_label(lbl: Label, role: String, col: Color) -> void:
 	lbl.add_theme_font_size_override("font_size", HUD_FS_LABEL if role == "micro" else HUD_FS_TEXT)
 	lbl.add_theme_color_override("font_color", COL_HUD_QUIET if col == MenuStyle.COL_VELLUM_DIM else col)
+
+
+## Passes a warning through the teach-then-trust rule. `text` is "NAME · what to press";
+## returns it whole while it is still being taught, and only NAME after that. Call with ""
+## when the channel shows no warning, so its next appearance counts as a new encounter.
+func _advise(channel: String, text: String) -> String:
+	var cut := text.find(" · ")
+	var head := text.substr(0, cut) if cut > 0 else text
+	var teaches := cut > 0 and text.substr(cut).contains("[") # only wording that names a key is ever trimmed
+	if head != String(_advice_head.get(channel, "")):
+		_advice_head[channel] = head
+		if teaches and _advice_clock - float(_advice_last_t.get(head, -INF)) > ADVICE_REENCOUNTER_SEC:
+			_advice_seen[head] = int(_advice_seen.get(head, 0)) + 1
+	if not teaches:
+		return text
+	_advice_last_t[head] = _advice_clock
+	if GameState.fx_full_advice or _advice_full_t > 0.0 or int(_advice_seen.get(head, 0)) <= ADVICE_TEACH_COUNT:
+		return text
+	return head
 
 
 func _panel(style: StyleBox) -> PanelContainer:
@@ -932,6 +961,10 @@ func refresh() -> void:
 	else:
 		_banner_label.text = ""
 		_banner_kind = ""
+	if _banner_kind == "critical" and not GameState.aim_active:
+		_banner_label.text = _advise("banner", _banner_label.text)
+	else:
+		_advise("banner", "")
 	# "ambient" lines only repeat the zone name and the pocket-strip counter, so
 	# they are kept as text but never drawn. "status" lines go to the quiet tag.
 	_set_fitted_text(_banner_label, GameState.key_text(_banner_label.text))
@@ -986,6 +1019,8 @@ static func simulate_ballistic_arc(kind: String, vx: float, vy: float, steps: in
 
 func update_dynamic(dt: float, cam: Camera3D) -> void:
 	_hud_time += dt
+	_advice_clock += dt
+	_advice_full_t = maxf(0.0, _advice_full_t - dt)
 	# A toast's clock only runs while it is actually on screen, so one that had
 	# to wait behind a critical alert still gets its full reading time.
 	if _toast_timer > 0.0 and not _alert_panel.visible:
@@ -1285,9 +1320,10 @@ func _update_danger_tag(cam: Camera3D) -> void:
 	if GameState.started and not GameState.ended and not GameState.is_menu_paused() and cam:
 		danger = nearest_danger()
 	if danger.is_empty():
+		_advise("danger", "")
 		_danger_panel.visible = false
 		return
-	var danger_text := GameState.key_text(String(danger["text"]))
+	var danger_text := GameState.key_text(_advise("danger", String(danger["text"])))
 	if _danger_label.text != danger_text:
 		_danger_label.text = danger_text
 		_danger_panel.reset_size()
@@ -1339,6 +1375,7 @@ func _on_float_text(wx: float, wy: float, txt: String, col: Color) -> void:
 
 
 func _on_damage_taken(h_loss: float, s_loss: float, msg: String, source_x: float) -> void:
+	_advice_full_t = ADVICE_AFTER_HIT_SEC
 	var dir_prefix := ""
 	var dir_suffix := ""
 	if not is_nan(source_x):
