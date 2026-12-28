@@ -333,6 +333,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
+		"guide_mode", "guide_completed", "guide_step", "guide_hud_unlocked",
 		"_default_input_events", "_storage_dir", "active_save_slot", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
@@ -343,6 +344,8 @@ const SAVE_EXEMPT_FIELDS := {
 		"stregoicavar_shadow_x", "stregoicavar_eclipse_timer", "shifted_mural_id",
 		"shifted_mural_redecoded", "_curio_synergies_granted", "_loading_run",
 		"_archive_corrupt", "_save_corrupt",
+		"guide_stuck_timer", "guide_hint_shown", "_guide_origin_x", "_guide_lamp_toggled",
+		"_guide_pick_swung", "_guide_flare_thrown", "_guide_stove_used", "_guide_journal_opened",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -393,6 +396,19 @@ var difficulty: String = "standard"
 var outline_scale: float = 1.0
 var brightness: float = 1.0
 var dyer_highlight: String = "subtle"
+# Stage 2: Guided Opening progress (stored in settings.cfg, never in a save slot)
+var guide_mode: String = "guided" # "guided" | "free" ("I know the way")
+var guide_completed: bool = false
+var guide_step: String = "campus_move"
+var guide_hud_unlocked: Dictionary = {}
+var guide_stuck_timer: float = 0.0
+var guide_hint_shown: bool = false
+var _guide_origin_x: float = NAN
+var _guide_lamp_toggled: bool = false
+var _guide_pick_swung: bool = false
+var _guide_flare_thrown: bool = false
+var _guide_stove_used: bool = false
+var _guide_journal_opened: bool = false
 var equipped_curio: String = "none"
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
@@ -699,6 +715,18 @@ func set_storage_dir(dir: String) -> void:
 	outline_scale = 1.0
 	brightness = 1.0
 	dyer_highlight = "subtle"
+	guide_mode = "guided"
+	guide_completed = false
+	guide_step = "campus_move"
+	guide_hud_unlocked = {}
+	guide_stuck_timer = 0.0
+	guide_hint_shown = false
+	_guide_origin_x = NAN
+	_guide_lamp_toggled = false
+	_guide_pick_swung = false
+	_guide_flare_thrown = false
+	_guide_stove_used = false
+	_guide_journal_opened = false
 	fx_haptics = true
 	fx_cross_hatch = true
 	fx_full_advice = false
@@ -969,6 +997,221 @@ func get_dyer_highlight_factor() -> float:
 			return 1.55
 		_:
 			return 1.0
+
+
+## --- Stage 2: Guided Opening (persisted in settings.cfg, never in a save slot) ---
+func is_guided_active() -> bool:
+	return (not guide_completed) and guide_mode == "guided" and guide_step != "done"
+
+
+func is_guide_safe_threat() -> bool:
+	return is_guided_active() and chapter == 1 and GuidedOpening.is_safe_threat_step(guide_step)
+
+
+func is_hud_revealed(key: String) -> bool:
+	return GuidedOpening.is_hud_item_visible(self, key)
+
+
+func set_guide_mode(mode: String, persist: bool = true) -> void:
+	var norm := mode.strip_edges().to_lower()
+	guide_mode = "free" if norm in ["free", "skip", "off"] else "guided"
+	if guide_mode == "free":
+		guide_completed = true
+		guide_step = "done"
+		guide_hud_unlocked["pack_all"] = true
+	else:
+		guide_completed = false
+		if guide_step == "done" or not GuidedOpening.STEP_ORDER.has(guide_step):
+			guide_step = "ant_stove" if chapter == 1 else "campus_move"
+		guide_hud_unlocked = GuidedOpening.unlocks_through(guide_step)
+	guide_stuck_timer = 0.0
+	guide_hint_shown = false
+	if persist:
+		save_settings()
+	state_changed.emit()
+
+
+func skip_guided_opening() -> void:
+	guide_completed = true
+	guide_mode = "free"
+	guide_step = "done"
+	guide_hud_unlocked["pack_all"] = true
+	guide_stuck_timer = 0.0
+	guide_hint_shown = false
+	save_settings()
+	state_changed.emit()
+
+
+func replay_guided_opening() -> void:
+	guide_completed = false
+	guide_mode = "guided"
+	guide_step = "ant_stove" if (started and chapter == 1) else "campus_move"
+	guide_hud_unlocked = GuidedOpening.unlocks_through(guide_step)
+	guide_stuck_timer = 0.0
+	guide_hint_shown = false
+	_guide_origin_x = player_x if started else NAN
+	_guide_lamp_toggled = false
+	_guide_pick_swung = false
+	_guide_flare_thrown = false
+	_guide_stove_used = false
+	_guide_journal_opened = false
+	save_settings()
+	state_changed.emit()
+
+
+func advance_guide_to_step(step_id: String, persist: bool = true) -> void:
+	var target := step_id if GuidedOpening.STEP_ORDER.has(step_id) else "done"
+	guide_step = target
+	guide_stuck_timer = 0.0
+	guide_hint_shown = false
+	_guide_origin_x = player_x
+	if target == "done":
+		guide_completed = true
+		guide_hud_unlocked["pack_all"] = true
+	else:
+		for k in GuidedOpening.unlocks_through(target).keys():
+			guide_hud_unlocked[k] = true
+	if persist:
+		save_settings()
+	state_changed.emit()
+
+
+func notify_guide_action(action: String) -> void:
+	if not is_guided_active():
+		return
+	match action:
+		"journal_open":
+			_guide_journal_opened = true
+			if guide_step == "campus_journal":
+				advance_guide_to_step("campus_library_clue")
+		"stove":
+			_guide_stove_used = true
+			if guide_step == "ant_stove":
+				advance_guide_to_step("ant_thin_ice")
+		"thin_ice":
+			if guide_step == "ant_thin_ice":
+				advance_guide_to_step("ant_ice_pick")
+		"pick_swing":
+			if has_pickaxe:
+				_guide_pick_swung = true
+				if guide_step == "ant_ice_pick":
+					advance_guide_to_step("ant_mural")
+		"mural_decoded":
+			if guide_step == "ant_mural":
+				advance_guide_to_step("ant_lamp_sanity")
+		"lamp_toggle":
+			if guide_step == "ant_lamp_sanity":
+				_guide_lamp_toggled = true
+				advance_guide_to_step("ant_noise_hide")
+		"flare_throw":
+			if guide_step == "ant_flare":
+				_guide_flare_thrown = true
+				advance_guide_to_step("done")
+
+
+func get_active_guide_prompt() -> Dictionary:
+	if not is_guided_active() or not started or ended:
+		return {}
+	var def := GuidedOpening.get_step_def(guide_step)
+	if def.is_empty():
+		return {}
+	if int(def.get("chapter", -1)) != chapter:
+		return {}
+	return {
+		"step": guide_step,
+		"text": key_text(String(def["text"])),
+		"hint": "Dyer: \"%s\"" % String(def["hint"]),
+		"show_hint": guide_hint_shown,
+	}
+
+
+func tick_guided_opening(dt: float) -> void:
+	if not is_guided_active() or not started or ended:
+		return
+	# When entering Antarctica from campus (or resuming in Antarctica), ensure step starts at ant_stove
+	if chapter == 1 and GuidedOpening.step_index(guide_step) < GuidedOpening.step_index("ant_stove"):
+		advance_guide_to_step("ant_stove")
+		return
+	var def := GuidedOpening.get_step_def(guide_step)
+	if def.is_empty() or int(def.get("chapter", -1)) != chapter:
+		return
+	if is_nan(_guide_origin_x):
+		_guide_origin_x = player_x
+
+	# Action-based completion checks (never cleared on a timer!)
+	match guide_step:
+		"campus_move":
+			if absf(player_x - _guide_origin_x) >= 1.8 or campus_room != "study":
+				advance_guide_to_step("campus_telegram")
+				return
+		"campus_telegram":
+			if has_campus_clue("telegram_read"):
+				advance_guide_to_step("campus_journal")
+				return
+		"campus_journal":
+			if journal_open or _guide_journal_opened:
+				advance_guide_to_step("campus_library_clue")
+				return
+		"campus_library_clue":
+			if has_required_library_clue():
+				advance_guide_to_step("campus_depart")
+				return
+		"campus_depart":
+			if chapter == 1:
+				advance_guide_to_step("ant_stove")
+				return
+		"ant_stove":
+			if _guide_stove_used:
+				advance_guide_to_step("ant_thin_ice")
+				return
+		"ant_thin_ice":
+			var near_cr := false
+			var past_cr := false
+			if not crevasses.is_empty():
+				var crx := float(crevasses[0]["x"])
+				near_cr = absf(player_x - crx) < 4.5
+				past_cr = player_x > crx + 1.8
+			else:
+				near_cr = player_x > stove_x + 4.5
+				past_cr = player_x > stove_x + 16.0
+			if (near_cr and (not player_grounded or sneaking)) or past_cr:
+				advance_guide_to_step("ant_ice_pick")
+				return
+		"ant_ice_pick":
+			if has_pickaxe and (_guide_pick_swung or swing_timer > 0.0):
+				advance_guide_to_step("ant_mural")
+				return
+		"ant_mural":
+			if murals_decoded.size() >= 1:
+				advance_guide_to_step("ant_lamp_sanity")
+				return
+		"ant_lamp_sanity":
+			if _guide_lamp_toggled:
+				advance_guide_to_step("ant_noise_hide")
+				return
+		"ant_noise_hide":
+			if hidden_full:
+				advance_guide_to_step("ant_flare")
+				return
+		"ant_flare":
+			if _guide_flare_thrown:
+				advance_guide_to_step("done")
+				return
+
+	# Stuck hint timer: ticks only during active play (pauses when menus are open)
+	if not is_menu_paused():
+		guide_stuck_timer += dt
+		if not guide_hint_shown and guide_stuck_timer >= GuidedOpening.STUCK_HINT_SEC:
+			guide_hint_shown = true
+			state_changed.emit()
+
+
+func has_required_library_clue() -> bool:
+	return has_campus_clue("call_slip") or bool(campus_preps.get("armitage_folio", false)) or bool(campus_preps.get("peaslee_glyph", false))
+
+
+func is_campus_departure_ready() -> bool:
+	return has_campus_clue("telegram_read") and has_required_library_clue()
 
 
 func set_mutator(m_key: String, active: bool) -> void:
@@ -2344,23 +2587,24 @@ func enter_campus_room(room: String, from_room: String = "") -> void:
 
 
 ## The hotspot kind and room where the next open campus lead continues, or {} when every lead is closed.
+## Only the telegram and one Orne Library clue are required before departing; all others are marked optional with their reward.
 func next_campus_lead() -> Dictionary:
 	if not has_campus_clue("telegram_read"):
-		return {"room": "study", "kind": "lead_antarctica", "text": "Read Prof. Lake's telegram beside the shortwave set"}
+		return {"room": "study", "kind": "lead_antarctica", "text": "Read Prof. Lake's telegram beside the shortwave set", "optional": false, "reward": ""}
 	if not bool(campus_preps.get("armitage_folio", false)):
 		if not has_campus_clue("call_slip"):
-			return {"room": "library", "kind": "campus_card_catalog", "text": "Look up Lake's five-pointed fossils in the Orne Library card catalogue"}
+			return {"room": "library", "kind": "campus_card_catalog", "text": "Look up Lake's five-pointed fossils in the Orne Library card catalogue", "optional": false, "reward": ""}
 		if not has_campus_clue("cage_key"):
-			return {"room": "library", "kind": "campus_armitage_lectern", "text": "Show the call slip at Dr. Armitage's lectern"}
-		return {"room": "library", "kind": "campus_restricted_cage", "text": "Unlock the Restricted Stacks cage with Armitage's key"}
+			return {"room": "library", "kind": "campus_armitage_lectern", "text": "Show the call slip at Dr. Armitage's lectern", "optional": true, "reward": "+12 Insight on departure"}
+		return {"room": "library", "kind": "campus_restricted_cage", "text": "Unlock the Restricted Stacks cage with Armitage's key", "optional": true, "reward": "+12 Insight on departure"}
 	if not bool(campus_preps.get("peaslee_glyph", false)):
-		return {"room": "library", "kind": "campus_peaslee_archive", "text": "Study Peaslee's archive at the library reading table"}
+		return {"room": "library", "kind": "campus_peaslee_archive", "text": "Study Peaslee's archive at the library reading table", "optional": true, "reward": "First Gate glyph known"}
 	if not (bool(campus_preps.get("wilmarth_notes", false)) and bool(campus_preps.get("pabodie_blueprints", false)) and bool(campus_preps.get("arkham_charter", false))):
-		return {"room": "lounge", "kind": "campus_dispatches", "text": "Read your colleagues' dispatches in the Faculty Lounge"}
+		return {"room": "lounge", "kind": "campus_dispatches", "text": "Read your colleagues' dispatches in the Faculty Lounge", "optional": true, "reward": "Upper caches marked, +1 Charge & +1 Thermite Flare"}
 	if not bool(campus_preps.get("faculty_kit", false)):
-		return {"room": "study", "kind": "campus_faculty_hearth", "text": "Collect Dyer and Pabodie's field pack by the Study fireplace"}
+		return {"room": "study", "kind": "campus_faculty_hearth", "text": "Collect Dyer and Pabodie's field pack by the Study fireplace", "optional": true, "reward": "+1 Kerosene Flask & +1 Flare"}
 	if not bool(campus_preps.get("gilman_battery", false)):
-		return {"room": "study", "kind": "campus_noticeboard", "text": "Check the Study pinboard for the Gazette and camera kit"}
+		return {"room": "study", "kind": "campus_noticeboard", "text": "Check the Study pinboard for the Gazette and camera kit", "optional": true, "reward": "+15% Headlamp Battery & +2 Flashbulbs"}
 	return {}
 
 
@@ -2385,23 +2629,26 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	var board: Array[Dictionary] = []
 	board.append({
 		"title": "LAKE'S SILENCE", "room": "Professor's Study",
+		"optional": false, "reward": "",
 		"summary": "The Ross Island wireless went dead mid-sentence. The S.S. Arkham waits at Pier 4.",
 		"steps": [
 			{"text": "Read Prof. Lake's last telegram at the shortwave set", "done": has_campus_clue("telegram_read")},
-			{"text": "Depart from the Study door when your preparations are packed", "done": false, "open_ended": true},
+			{"text": "Depart from the Study door when ready", "done": false, "open_ended": true},
 		],
 	})
 	board.append({
 		"title": "THE RESTRICTED STACKS", "room": "Orne Memorial Library",
-		"summary": "Lake's five-pointed fossils match something Dr. Armitage keeps under lock and key.",
+		"optional": false, "reward": "Full chain gives +12 Insight on departure",
+		"summary": "Check one library clue (the brass card catalogue) before departing. Following Armitage's key to the cage is optional.",
 		"steps": [
-			{"text": "Find the reference in the brass card catalogue", "done": has_campus_clue("call_slip")},
-			{"text": "Present the call slip at Dr. Armitage's lectern", "done": has_campus_clue("cage_key")},
-			{"text": "Unlock the cage and consult the Pnakotic folio", "done": bool(p.get("armitage_folio", false))},
+			{"text": "Find the reference in the brass card catalogue (Required)", "done": has_campus_clue("call_slip")},
+			{"text": "Optional: Present the call slip at Dr. Armitage's lectern", "done": has_campus_clue("cage_key")},
+			{"text": "Optional: Unlock the cage and consult the Pnakotic folio (+12 Insight)", "done": bool(p.get("armitage_folio", false))},
 		],
 	})
 	board.append({
 		"title": "PEASLEE'S ARCHIVE", "room": "Orne Memorial Library",
+		"optional": true, "reward": "Gives: first Gate glyph already known on departure",
 		"summary": "Prof. Peaslee's Australian rubbings show the same curvilinear script as Lake's sketches.",
 		"steps": [
 			{"text": "Compare the rubbings at the reading table", "done": bool(p.get("peaslee_glyph", false))},
@@ -2409,23 +2656,26 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	})
 	board.append({
 		"title": "COLLEAGUES' DISPATCHES", "room": "Faculty Lounge",
+		"optional": true, "reward": "Gives: +1 Blasting Charge, +1 Thermite Flare & Upper Caches Marked",
 		"summary": "Three colleagues left papers for you by the Chesterfield.",
 		"steps": [
-			{"text": "Pabodie's drill blueprints", "done": bool(p.get("pabodie_blueprints", false))},
-			{"text": "Wilmarth's Vermont notes", "done": bool(p.get("wilmarth_notes", false))},
-			{"text": "The S.S. Arkham charter", "done": bool(p.get("arkham_charter", false))},
+			{"text": "Pabodie's drill blueprints (+1 Blasting Charge)", "done": bool(p.get("pabodie_blueprints", false))},
+			{"text": "Wilmarth's Vermont notes (Upper Caches Marked)", "done": bool(p.get("wilmarth_notes", false))},
+			{"text": "The S.S. Arkham charter (+1 Thermite Flare)", "done": bool(p.get("arkham_charter", false))},
 		],
 	})
 	board.append({
 		"title": "FIELD PROVISIONS", "room": "Professor's Study",
+		"optional": true, "reward": "Gives: +1 Kerosene Flask, +1 Flare, +15% Lamp Battery & +2 Flashbulbs",
 		"summary": "What you can carry south from your own study.",
 		"steps": [
-			{"text": "Dyer & Pabodie's pack by the fireplace", "done": bool(p.get("faculty_kit", false))},
-			{"text": "Gazette lead, dry-cell and flashbulbs at the pinboard", "done": bool(p.get("gilman_battery", false))},
+			{"text": "Dyer & Pabodie's pack by the fireplace (+1 Flask & +1 Flare)", "done": bool(p.get("faculty_kit", false))},
+			{"text": "Gazette lead, dry-cell and flashbulbs at the pinboard (+15% Lamp & +2 Flashbulbs)", "done": bool(p.get("gilman_battery", false))},
 		],
 	})
 	board.append({
 		"title": "THE HUMMING CRATE", "room": "Professor's Study",
+		"optional": true, "reward": "Opens Chapter IV: Arkham Blackout directly",
 		"summary": "A Ross Island specimen crate thrums at 38 Hz beside your door. Opening it will not be quiet.",
 		"steps": [
 			{"text": "Examine the crate", "done": has_campus_clue("crate_inspected")},
@@ -2449,6 +2699,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 		corr_steps.append({"text": txt, "done": is_done})
 	board.append({
 		"title": "CORRESPONDENCE & RECORDS", "room": "Study Oak Desk · " + get_campus_date_label(),
+		"optional": true, "reward": "Gives: research boons, dossier clues & cross-citation bonuses",
 		"summary": "Write formal Miskatonic inquiries at your oak desk, pass time by the hearth, and collect replies in your mail tray.",
 		"steps": corr_steps,
 	})
@@ -3539,7 +3790,11 @@ func current_objective() -> Dictionary:
 		var lead := next_campus_lead()
 		if lead.is_empty():
 			return {"text": "Preparations packed — depart from the Study door, or examine the Humming Crate", "x": campus_lead_x("study", "campus_gate")}
-		return {"text": String(lead["text"]), "x": campus_lead_x(String(lead["room"]), String(lead["kind"]))}
+		var lead_txt := String(lead["text"])
+		if bool(lead.get("optional", false)):
+			var rew := String(lead.get("reward", ""))
+			lead_txt = "Optional preparation: %s%s" % [lead_txt, (" (%s)" % rew) if rew != "" else ""]
+		return {"text": lead_txt, "x": campus_lead_x(String(lead["room"]), String(lead["kind"]))}
 	if chapter == 1:
 		if not has_pickaxe:
 			return {"text": "Find the Ice Pick at the wrecked sled", "x": _objective_x("sled")}

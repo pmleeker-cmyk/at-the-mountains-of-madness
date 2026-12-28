@@ -593,6 +593,7 @@ func interact(h: Dictionary) -> void:
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
+			GameState.notify_guide_action("stove")
 			game.save_checkpoint(String(h.get("label", "Camp Stove")))
 			AudioEngine.play_sfx("flask")
 			AudioEngine.play_sfx("kettle_simmer", -5.5)
@@ -894,6 +895,7 @@ func _complete_mural_decode(h: Dictionary) -> void:
 	var glyph: String = String(h["glyph"])
 	GameState.murals_decoded[hid] = true
 	GameState.known_glyphs[m_idx] = glyph
+	GameState.notify_guide_action("mural_decoded")
 	var occ_rank := GameState.get_skill_rank("occultism")
 	var occ_ins_mul := GameState.ScholarRPGScript.occultism_insight_mul(occ_rank)
 	GameState.insight = minf(100.0, GameState.insight + 28.0 * occ_ins_mul)
@@ -960,21 +962,69 @@ func _open_beacon_decision() -> void:
 		)
 
 
+func _confirm_later_departure(dest_name: String, launch_cb: Callable) -> void:
+	var skip_and_go := func() -> void:
+		GameState.skip_guided_opening()
+		launch_cb.call()
+	modals.dialog.open_log(
+		"RECOMMENDED FOR LATER",
+		"The Guided Opening begins in Antarctica (Chapter I), where core survival tools are introduced one by one.\n\nDeparting for %s now will skip the guided opening." % dest_name,
+		"Guided Opening",
+		[
+			{"label": "Board S.S. Arkham — Antarctica (Ch. I · Start here)", "action": _on_depart_antarctica},
+			{"label": "Skip Guide & Depart for %s" % dest_name, "danger": true, "action": skip_and_go},
+			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
+		]
+	)
+
+
 func _open_autumn_casebook(title: String, body: String) -> void:
+	var guided := GameState.is_guided_active()
+	if guided and not GameState.is_campus_departure_ready():
+		var missing: Array[String] = []
+		if not GameState.has_campus_clue("telegram_read"):
+			missing.append("• Read Prof. Lake's Antarctic telegram beside the shortwave in your Study")
+		if not GameState.has_required_library_clue():
+			missing.append("• Inspect one clue in Orne Library (brass card catalogue, Armitage's folio, or Peaslee's glyph)")
+		var req_body := "Before boarding the S.S. Arkham, finish your opening leads:\n\n%s\n\nAll other campus errands are optional preparation." % "\n".join(missing)
+		var skip_and_ant := func() -> void:
+			GameState.skip_guided_opening()
+			_on_depart_antarctica()
+		modals.dialog.open_log(
+			title,
+			req_body,
+			"Guided Opening · Required Campus Leads",
+			[
+				{"label": "Keep Exploring Miskatonic Campus", "action": modals.dialog.close_log},
+				{"label": "Skip Guide & Depart for Antarctica Now (Ch. I)", "subtle": true, "action": skip_and_ant},
+			]
+		)
+		return
 	var full_body := body + "\n\n" + GameState.get_campus_prep_summary()
 	var inns := GameState.get_innsmouth_dossier_status()
 	var inns_lbl := "Board Newburyport–Innsmouth Motor Coach (Ch. V · DOSSIER VERIFIED)" if bool(inns["unlocked"]) else "Board Newburyport–Innsmouth Motor Coach (Ch. V · Coastal Lead)"
+	var ant_lbl := "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I · Start here)" if guided else "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I)"
+	var ch4_lbl := "Investigate the Humming Crate — Arkham Blackout (Ch. IV · Later)" if guided else "Investigate the Humming Crate — Arkham Blackout (Ch. IV)"
+	var ch5_lbl := (inns_lbl + " · Later") if guided else inns_lbl
+	var ch6_lbl := "Drive North to Dunwich Valley — Sentinel Hill (Ch. VI · Later)" if guided else "Drive North to Dunwich Valley — Sentinel Hill (Ch. VI)"
+	var ch7_lbl := "Glacial Threshold of Commoriom — Book of Eibon (Ch. VII · Later)" if guided else "Glacial Threshold of Commoriom — Book of Eibon (Ch. VII · C. A. Smith)"
+	var ch8_lbl := "The Black Stone of Stregoicavar — Nameless Cults (Ch. VIII · Later)" if guided else "The Black Stone of Stregoicavar — Nameless Cults (Ch. VIII · R. E. Howard)"
+	var act_ch4: Callable = _confirm_later_departure.bind("Arkham Blackout (Ch. IV)", _on_depart_arkham_blackout) if guided else _on_depart_arkham_blackout
+	var act_ch5: Callable = _confirm_later_departure.bind("Innsmouth (Ch. V)", _on_depart_innsmouth) if guided else _on_depart_innsmouth
+	var act_ch6: Callable = _confirm_later_departure.bind("Dunwich Valley (Ch. VI)", _on_depart_dunwich) if guided else _on_depart_dunwich
+	var act_ch7: Callable = _confirm_later_departure.bind("Commoriom (Ch. VII)", _on_depart_hyperborea) if guided else _on_depart_hyperborea
+	var act_ch8: Callable = _confirm_later_departure.bind("Stregoicavar (Ch. VIII)", _on_depart_stregoicavar) if guided else _on_depart_stregoicavar
 	modals.dialog.open_log(
 		title,
 		full_body,
 		"Autumn Term · " + GameState.get_campus_date_label(),
 		[
-			{"label": "Board S.S. Arkham — Antarctic Relief Expedition (Ch. I)", "action": _on_depart_antarctica},
-			{"label": "Investigate the Humming Crate — Arkham Blackout (Ch. IV)", "danger": true, "action": _on_depart_arkham_blackout},
-			{"label": inns_lbl, "action": _on_depart_innsmouth},
-			{"label": "Drive North to Dunwich Valley — Sentinel Hill (Ch. VI)", "action": _on_depart_dunwich},
-			{"label": "Glacial Threshold of Commoriom — Book of Eibon (Ch. VII · C. A. Smith)", "action": _on_depart_hyperborea},
-			{"label": "The Black Stone of Stregoicavar — Nameless Cults (Ch. VIII · R. E. Howard)", "action": _on_depart_stregoicavar},
+			{"label": ant_lbl, "action": _on_depart_antarctica},
+			{"label": ch4_lbl, "danger": true, "action": act_ch4},
+			{"label": ch5_lbl, "action": act_ch5},
+			{"label": ch6_lbl, "action": act_ch6},
+			{"label": ch7_lbl, "action": act_ch7},
+			{"label": ch8_lbl, "action": act_ch8},
 			{"label": "Keep Exploring Miskatonic Campus", "subtle": true, "action": modals.dialog.close_log},
 		]
 	)

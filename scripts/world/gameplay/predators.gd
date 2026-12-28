@@ -100,6 +100,49 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 		GameState.shoggoth_lunging = 0.0
 		GameState.shoggoth_lash_windup = 0.0
 		GameState.shoggoth_lash_active = 0.0
+	elif GameState.is_guide_safe_threat() and not GameState.escape_active:
+		# Safe practice encounter during Guided Opening (hide in alcove -> throw flare):
+		# keeps the Shoggoth visibly stalking near Dyer with real tension, but suppresses
+		# windups, lunges, catwalk lashes, and contact damage until the flare step finishes or is skipped.
+		GameState.shoggoth_windup = 0.0
+		GameState.shoggoth_lunging = 0.0
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
+		if in_ruins or GameState.player_x > GameState.ruins_start_x - 8.0:
+			GameState.shoggoth_flash = maxf(GameState.shoggoth_flash, 0.45)
+			if GameState.hidden_full:
+				GameState.shoggoth_state = "STALK"
+				_move_shoggoth_step(float(GameState.shoggoth_patrol_dir) * 2.1 * dt, dt)
+				var min_pat := GameState.ruins_start_x + 2.0
+				var max_pat := minf(GameState.gate_x - 2.5, maxf(min_pat + 8.0, GameState.player_x + 11.0))
+				if GameState.shoggoth_x < min_pat:
+					GameState.shoggoth_patrol_dir = 1
+				elif GameState.shoggoth_x > max_pat:
+					GameState.shoggoth_patrol_dir = -1
+				if absf(GameState.shoggoth_x - GameState.player_x) < 3.6:
+					_heartbeat_timer -= dt
+					if _heartbeat_timer <= 0.0:
+						_heartbeat_timer = 0.72
+						AudioEngine.play_sfx("heartbeat")
+					if GameState.unseen_cd <= 0.0 and absf(GameState.shoggoth_x - GameState.player_x) < 1.65:
+						GameState.unseen_cd = 5.5
+						GameState.stealth_evades += 1
+						GameState.echo = maxf(0.0, GameState.echo - 18.0)
+						GameState.float_text_requested.emit(GameState.player_x, 2.3, "UNSEEN", Color(0.62, 0.78, 0.85))
+			else:
+				GameState.shoggoth_state = "STALK"
+				var side := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
+				var target_x := clampf(GameState.player_x + side * 5.8, GameState.ruins_start_x + 2.0, GameState.gate_x - 2.5)
+				var delta_x := target_x - GameState.shoggoth_x
+				if absf(delta_x) > 0.65:
+					_move_shoggoth_step(signf(delta_x) * minf(absf(delta_x), 3.4 * dt), dt)
+				if absf(GameState.shoggoth_x - GameState.player_x) < 3.8:
+					GameState.shoggoth_x = clampf(GameState.player_x + side * 3.8, GameState.ruins_start_x + 2.0, GameState.gate_x - 2.5)
+				if absf(GameState.shoggoth_x - GameState.player_x) < 6.4:
+					_heartbeat_timer -= dt
+					if _heartbeat_timer <= 0.0:
+						_heartbeat_timer = 0.85
+						AudioEngine.play_sfx("heartbeat")
 	elif in_ruins or GameState.escape_active:
 		# Vertical Catwalk Lash telegraphed strike & impact resolution
 		if GameState.shoggoth_lash_windup > 0.0:

@@ -101,9 +101,23 @@ static func migrate_legacy_user_data(storage_dir: String) -> void:
 			DirAccess.copy_absolute(src, dst)
 
 
+static func has_existing_player_history(storage_dir: String) -> bool:
+	if FileAccess.file_exists(join_dir(storage_dir, "archive.json")):
+		return true
+	for slot_idx in range(1, SAVE_SLOT_COUNT + 1):
+		if FileAccess.file_exists(slot_path(storage_dir, slot_idx)):
+			return true
+	return false
+
+
 static func load_settings(gs: Node) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(gs.settings_path) != OK:
+		if has_existing_player_history(gs._storage_dir):
+			gs.guide_completed = true
+			gs.guide_mode = "free"
+			gs.guide_step = "done"
+			gs.guide_hud_unlocked = {"pack_all": true}
 		return
 	gs.volume = clampf(float(cfg.get_value("audio", "volume", 0.8)), 0.0, 1.0)
 	gs.muted = bool(cfg.get_value("audio", "muted", false))
@@ -127,6 +141,25 @@ static func load_settings(gs: Node) -> void:
 	gs.fx_cross_hatch = bool(cfg.get_value("video", "fx_cross_hatch", true))
 	gs.fx_full_advice = bool(cfg.get_value("game", "fx_full_advice", false))
 	gs.fx_steady_instruments = bool(cfg.get_value("game", "fx_steady_instruments", false))
+	if cfg.has_section_key("guide", "completed"):
+		gs.guide_completed = bool(cfg.get_value("guide", "completed", false))
+		var gm := String(cfg.get_value("guide", "mode", "guided")).to_lower()
+		gs.guide_mode = gm if gm in ["guided", "free"] else "guided"
+		var gstep := String(cfg.get_value("guide", "step", "done" if gs.guide_completed else "campus_move"))
+		gs.guide_step = gstep if GuidedOpening.STEP_ORDER.has(gstep) else ("done" if gs.guide_completed else "campus_move")
+		var raw_unlock := String(cfg.get_value("guide", "hud_unlocked", ""))
+		gs.guide_hud_unlocked = GuidedOpening.unlocks_through(gs.guide_step)
+		for tok in raw_unlock.split(",", false):
+			var k := String(tok).strip_edges()
+			if k != "":
+				gs.guide_hud_unlocked[k] = true
+		if gs.guide_completed:
+			gs.guide_hud_unlocked["pack_all"] = true
+	elif has_existing_player_history(gs._storage_dir):
+		gs.guide_completed = true
+		gs.guide_mode = "free"
+		gs.guide_step = "done"
+		gs.guide_hud_unlocked = {"pack_all": true}
 	var ec := String(cfg.get_value("game", "equipped_curio", "none"))
 	if MiskatonicCurios.CATALOG.has(ec):
 		gs.equipped_curio = ec
@@ -163,6 +196,14 @@ static func save_settings(gs: Node) -> void:
 	cfg.set_value("game", "fx_full_advice", gs.fx_full_advice)
 	cfg.set_value("game", "fx_steady_instruments", gs.fx_steady_instruments)
 	cfg.set_value("video", "fx_cross_hatch", gs.fx_cross_hatch)
+	cfg.set_value("guide", "completed", gs.guide_completed)
+	cfg.set_value("guide", "mode", gs.guide_mode)
+	cfg.set_value("guide", "step", gs.guide_step)
+	var unlocked_keys: PackedStringArray = []
+	for k in gs.guide_hud_unlocked.keys():
+		if bool(gs.guide_hud_unlocked[k]):
+			unlocked_keys.append(String(k))
+	cfg.set_value("guide", "hud_unlocked", ",".join(unlocked_keys))
 	for act in gs.custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(gs.custom_keybinds[act]))
 	for act in gs.custom_joybinds.keys():

@@ -701,6 +701,12 @@ func release_aimed_throw() -> bool:
 		GameState.shake = maxf(GameState.shake, 0.35)
 		AudioEngine.play_sfx("flare")
 		GameState.emit_echo(GameState.player_x, 12.0, 7.5)
+		var completing_safe_flare := GameState.is_guide_safe_threat() and GameState.guide_step == "ant_flare"
+		GameState.notify_guide_action("flare_throw")
+		if completing_safe_flare and absf(GameState.shoggoth_x - GameState.player_x) < 16.0:
+			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 3.6)
+			GameState.shoggoth_state = "STUNNED"
+			GameState.shoggoth_flash = maxf(GameState.shoggoth_flash, 2.6)
 		if GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0:
 			GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - 1.5)
 		hud.refresh()

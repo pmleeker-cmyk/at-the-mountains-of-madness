@@ -56,9 +56,11 @@ var _sanity_rect: ColorRect
 
 var _vitals_panel: PanelContainer
 var _vitals_box: VBoxContainer
+var _heat_row: HBoxContainer
 var _heat_bar: ProgressBar
 var _heat_label: Label
 var _heat_delta_label: Label
+var _san_row: HBoxContainer
 var _san_bar: ProgressBar
 var _san_label: Label
 var _san_delta_label: Label
@@ -95,6 +97,10 @@ var _pack_signature: String = ""
 var _alert_panel: PanelContainer
 var _banner_label: Label # current banner text; on screen only while it is an urgent alert
 var _banner_kind: String = "" # "critical", "notice", "status", "ambient" or ""
+var _guide_panel: PanelContainer
+var _guide_label: Label
+var _guide_hint_label: Label
+var _guide_skip_btn: Button
 var _surveyor_strip: _SurveyorStrip
 var _thought_panel: PanelContainer
 var _thought_label: Label
@@ -350,9 +356,11 @@ func _build_top_left() -> void:
 				_san_delta_label = d_lbl
 		_vitals_box.add_child(row)
 		if spec[0] == "HEAT":
+			_heat_row = row
 			_heat_bar = bar
 			_heat_label = lbl
 		elif spec[0] == "SAN":
+			_san_row = row
 			_san_bar = bar
 			_san_label = lbl
 		else:
@@ -442,6 +450,7 @@ func _build_top_right() -> void:
 		if GameState.is_menu_paused() or GameState.ended:
 			return
 		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
+		GameState.notify_guide_action("lamp_toggle")
 		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 		refresh()
 	)
@@ -497,6 +506,45 @@ func _build_top_centre() -> void:
 	_objective_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
 	_objective_label.add_theme_color_override("font_color", COL_BRASS_HI)
 	goal_box.add_child(_objective_label)
+
+	# Guided Opening strip: one short action-cleared instruction + optional 20s Dyer hint + Skip
+	_guide_panel = _panel(_plate(0.84, Color(MenuStyle.COL_BRASS_HI, 0.68), 14, 6))
+	_guide_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_guide_panel.visible = false
+	top_col.add_child(_guide_panel)
+	var guide_box := VBoxContainer.new()
+	guide_box.add_theme_constant_override("separation", 4)
+	guide_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_guide_panel.add_child(guide_box)
+	var guide_row := HBoxContainer.new()
+	guide_row.add_theme_constant_override("separation", 10)
+	guide_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	guide_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	guide_box.add_child(guide_row)
+	var guide_tag := Label.new()
+	guide_tag.text = "GUIDE"
+	_hud_label(guide_tag, "micro", COL_BRASS_HI)
+	guide_row.add_child(guide_tag)
+	_guide_label = Label.new()
+	_guide_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_guide_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
+	_guide_label.add_theme_color_override("font_color", COL_SNOW)
+	guide_row.add_child(_guide_label)
+	_guide_skip_btn = _quiet_button("SKIP")
+	_guide_skip_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_guide_skip_btn.add_theme_font_size_override("font_size", HUD_FS_LABEL)
+	_guide_skip_btn.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM_DIM, 0.85))
+	_guide_skip_btn.pressed.connect(func():
+		GameState.skip_guided_opening()
+		refresh()
+	)
+	guide_row.add_child(_guide_skip_btn)
+	_guide_hint_label = Label.new()
+	_guide_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_guide_hint_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
+	_guide_hint_label.add_theme_color_override("font_color", Color(0.92, 0.84, 0.64))
+	_guide_hint_label.visible = false
+	guide_box.add_child(_guide_hint_label)
 
 	# Urgent alert (climax / weather / windup / aiming)
 	_alert_panel = _panel(_plate(0.86, COL_FLARE_HI, 16, 5))
@@ -714,6 +762,20 @@ func _sync_layers() -> void:
 		and (_banner_kind == "critical" or (_banner_kind == "notice" and not toast_live))
 	_alert_panel.visible = alert_on
 	_toast_panel.visible = toast_live and not alert_on and not covered
+	if _guide_panel:
+		var gp := GameState.get_active_guide_prompt()
+		var show_guide := (not covered) and (not alert_on) and (not gp.is_empty())
+		_guide_panel.visible = show_guide
+		if show_guide:
+			var gtxt := String(gp.get("text", ""))
+			if _guide_label.text != gtxt:
+				_set_fitted_text(_guide_label, gtxt, MSG_MAX_W)
+			var show_hint := bool(gp.get("show_hint", false))
+			_guide_hint_label.visible = show_hint
+			if show_hint:
+				var htxt := String(gp.get("hint", ""))
+				if _guide_hint_label.text != htxt:
+					_set_fitted_text(_guide_hint_label, htxt, MSG_MAX_W)
 	if _dmg_panel:
 		_dmg_panel.visible = (not covered) and (not on_campus) and _dmg_timer > 0.0 and _dmg_label.text != ""
 	if _chapter_status_pill:
@@ -811,22 +873,26 @@ func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color
 		child.queue_free()
 
 	var pad := GameState.using_controller
-	var flare_parts: Array = [MenuStyle.keycap(_key_name("[F]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("FLARES"), _Pips.new(GameState.flares, 5, COL_FLARE_HI)]
-	if GameState.thermite_flares > 0:
-		flare_parts.append(_Pips.new(GameState.thermite_flares, GameState.thermite_flares, COL_THERMITE))
-	_pack_group(flare_parts)
+	if GameState.is_hud_revealed("flares"):
+		var flare_parts: Array = [MenuStyle.keycap(_key_name("[F]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("FLARES"), _Pips.new(GameState.flares, 5, COL_FLARE_HI)]
+		if GameState.thermite_flares > 0:
+			flare_parts.append(_Pips.new(GameState.thermite_flares, GameState.thermite_flares, COL_THERMITE))
+		_pack_group(flare_parts)
 
-	var lamp_lit := GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0
-	var lamp_col := COL_FLARE_HI if GameState.battery < 20.0 else (COL_BRASS_HI if lamp_lit else Color(MenuStyle.COL_VELLUM, 0.45))
-	_pack_group([_pack_caption("LAMP"), _Gauge.new(GameState.battery / 100.0, lamp_col)])
+	if GameState.is_hud_revealed("lamp"):
+		var lamp_lit := GameState.lamp_on and not GameState.lamp_hooded and GameState.battery > 0.0
+		var lamp_col := COL_FLARE_HI if GameState.battery < 20.0 else (COL_BRASS_HI if lamp_lit else Color(MenuStyle.COL_VELLUM, 0.45))
+		_pack_group([_pack_caption("LAMP"), _Gauge.new(GameState.battery / 100.0, lamp_col)])
 
-	_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("CAM"), _pack_value(str(GameState.flashbulbs))])
-	_pack_dash_group = _pack_group([MenuStyle.keycap(_key_name("[SPACE]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("DASH")])
+	if GameState.is_hud_revealed("pack_all"):
+		_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("CAM"), _pack_value(str(GameState.flashbulbs))])
+	if GameState.is_hud_revealed("dash"):
+		_pack_dash_group = _pack_group([MenuStyle.keycap(_key_name("[SPACE]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("DASH")])
 
-	if status_count >= 0:
+	if status_count >= 0 and GameState.is_hud_revealed("murals"):
 		_pack_group([_pack_caption(status_name), _Pips.new(status_count, 3, status_col, true)])
 
-	if GameState.has_pickaxe:
+	if GameState.has_pickaxe and GameState.is_hud_revealed("ice_pick"):
 		_pack_group([MenuStyle.keycap(_key_name("[X]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("TEMP. PICK" if GameState.pick_tempered else "PICK", COL_BRASS_HI if GameState.pick_tempered else MenuStyle.COL_VELLUM_DIM)])
 	if GameState.flasks > 0:
 		_pack_group([MenuStyle.keycap(_key_name("[Q]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("FLASK"), _pack_value(str(GameState.flasks))])
@@ -841,31 +907,43 @@ func _sync_vitals_bars() -> void:
 	_heat_bar.value = GameState.heat
 	_san_bar.value = GameState.sanity
 	_echo_bar.value = GameState.echo
-	_echo_row.visible = (not in_study) and GameState.echo >= 5.0
+	var show_heat := (not in_study) and GameState.is_hud_revealed("heat")
+	var show_san := (not in_study) and GameState.is_hud_revealed("sanity")
+	var show_echo := (not in_study) and GameState.echo >= 5.0 and GameState.is_hud_revealed("echo")
+	if _heat_row:
+		_heat_row.visible = show_heat
+	if _san_row:
+		_san_row.visible = show_san
+	_echo_row.visible = show_echo
+	var show_ins := (not in_study) and GameState.insight >= 1.0 and GameState.is_hud_revealed("murals")
 	if _insight_row and _insight_bar:
-		_insight_row.visible = (not in_study) and GameState.insight >= 1.0
+		_insight_row.visible = show_ins
 		_insight_bar.value = GameState.insight
 		if _insight_tier_label:
 			var tier := GameState.get_insight_tier()
 			_insight_tier_label.text = "AWAKENED" if tier >= 3 else ("FRACTURED" if tier == 2 else ("LIMINAL" if tier == 1 else "%d" % roundi(GameState.insight)))
+	if _vitals_box and _vitals_panel:
+		var any_vital := show_heat or show_san or show_echo or show_ins
+		_vitals_box.visible = any_vital
+		_vitals_panel.visible = any_vital
 
 
 func refresh() -> void:
 	if not _heat_bar:
 		return
 	var in_study := GameState.chapter == 0
-	if _vitals_box:
-		_vitals_box.visible = not in_study
-		_vitals_panel.visible = not in_study
 	_sync_vitals_bars()
 
 	var z := GameState.get_current_zone()
 	_zone_label.text = String(z.get("label", "LAKE'S CAMP"))
-	_lamp_btn.visible = not in_study
+	_lamp_btn.visible = (not in_study) and GameState.is_hud_revealed("lamp")
 	_lamp_btn.text = GameState.key_text("LAMP HOODED" if GameState.lamp_hooded else ("LAMP [L]" if (GameState.lamp_on and GameState.battery > 0.0) else "LAMP OFF [L]"))
+	_radio_btn.visible = GameState.is_hud_revealed("pack_all")
 	_radio_btn.text = GameState.key_text("RADIO [R]")
 	var show_mute_key := (not GameState.using_controller) or GameState.pad_label("toggle_mute") != "?"
 	_mute_btn.text = GameState.key_text(("MUTED [M]" if GameState.muted else "AUDIO [M]") if show_mute_key else ("MUTED" if GameState.muted else "AUDIO"))
+	if _journal_btn:
+		_journal_btn.visible = GameState.is_hud_revealed("journal")
 
 	var flare_dots := ""
 	for i in range(5):
@@ -939,14 +1017,18 @@ func refresh() -> void:
 	# are drawn as pips and gauges, rebuilt only when something changed.
 	_pack_label.visible = in_study
 	_pack_row.visible = not in_study
-	var signature := "%s|%s|%s|%s|%d|%d|%s" % [
+	var signature := "%s|%s|%s|%s|%d|%d|%s|%s|%s|%s|%d|%s|%s" % [
 		_pack_label.text, GameState.lamp_on, GameState.lamp_hooded, in_study,
 		GameState.custom_keybinds.hash(), GameState.custom_joybinds.hash(), GameState.using_controller,
+		GameState.guide_step, GameState.guide_completed, GameState.guide_mode, GameState.guide_hud_unlocked.hash(),
+		GameState.battery < 28.0, GameState.shoggoth_windup > 0.0,
 	]
 	if signature != _pack_signature:
 		_pack_signature = signature
 		if not in_study:
 			_rebuild_pack_row(status_name, status_count, status_col)
+	if _pack_panel:
+		_pack_panel.visible = in_study or _pack_row.get_child_count() > 0
 
 	var banner_col: Color = COL_BRASS_HI
 	_banner_kind = "critical"

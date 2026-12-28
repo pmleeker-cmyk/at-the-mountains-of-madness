@@ -7,7 +7,7 @@ signal node_selected(node_id: String)
 
 var _nodes: Array[Dictionary] = []
 var _strings: Array[Dictionary] = []
-var _selected_id: String = "miskatonic"
+var _selected_id: String = "antarctica"
 var _twine_reveal: float = 1.0
 var _twine_tween: Tween
 
@@ -237,12 +237,18 @@ func _draw() -> void:
 	# Pinned index cards
 	var selected_title := ""
 	var selected_note := ""
+	var guide_on := GameState.is_guided_active()
 	for n in _nodes:
 		var nid := String(n["id"])
 		var st := String(n["state"])
 		var is_sel := nid == _selected_id
+		var badge := ""
+		if nid == "antarctica" and (guide_on or st != "cleared"):
+			badge = "START HERE"
+		elif guide_on and nid != "antarctica":
+			badge = "LATER"
 		if is_sel:
-			selected_title = "%s  ·  %s" % [String(n["title"]), st.to_upper()]
+			selected_title = "%s  ·  %s" % [String(n["title"]), badge if badge != "" else st.to_upper()]
 			selected_note = String(n["note"])
 		var cr := _card_rect(nid)
 		var known := st != "unexplored"
@@ -258,6 +264,15 @@ func _draw() -> void:
 		var ink := Color(0.10, 0.07, 0.05) if known else Color(0.13, 0.09, 0.06, 0.92)
 		draw_string(font, Vector2(cr.position.x + 8.0, cr.position.y + 21.0), String(n["title"]), HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 16.0, 13, ink)
 		draw_string(font, Vector2(cr.position.x + 8.0, cr.position.y + 39.0), String(n["sub"]), HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 16.0, 10, Color(ink, 0.8))
+
+		# Stage 2: START HERE tag on Antarctica / LATER tag on other destinations while guided
+		if badge != "":
+			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 10.0
+			var br := Rect2(cr.end.x - bw - 4.0, cr.position.y - 8.0, bw, 15.0)
+			var is_start := badge == "START HERE"
+			draw_rect(br, MenuStyle.COL_BRASS_HI if is_start else Color(0.16, 0.13, 0.10, 0.94), true)
+			draw_rect(br, Color(0.08, 0.06, 0.04, 0.9) if is_start else Color(MenuStyle.COL_BRASS, 0.55), false, 1.0)
+			draw_string(font, Vector2(br.position.x + 5.0, br.position.y + 11.0), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.08, 0.06, 0.04) if is_start else MenuStyle.COL_VELLUM_DIM)
 
 		# Pushpin at the top centre: gold when cleared, red when live, grey when unknown
 		var pin := Vector2(cr.get_center().x, cr.position.y + 4.0)

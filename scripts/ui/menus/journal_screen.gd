@@ -30,6 +30,9 @@ var _outline_label: Label
 var _brightness_slider: HSlider
 var _brightness_label: Label
 var _highlight_btns: Dictionary = {}
+var _guide_status_lbl: Label
+var _guide_replay_btn: Button
+var _guide_skip_btn: Button
 var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
@@ -509,6 +512,41 @@ func _build_journal() -> void:
 		_highlight_btns[m_key] = hbtn
 	_refresh_highlight_buttons()
 
+	var guide_row := HBoxContainer.new()
+	guide_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	guide_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ctrl_tab.add_child(guide_row)
+	var g_lbl := Label.new()
+	g_lbl.text = "GUIDED OPENING"
+	MenuStyle.style_label(g_lbl, "caption", MenuStyle.COL_BRASS_HI)
+	guide_row.add_child(g_lbl)
+	_guide_status_lbl = Label.new()
+	_guide_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuStyle.style_label(_guide_status_lbl, "caption", MenuStyle.COL_VELLUM_DIM)
+	guide_row.add_child(_guide_status_lbl)
+	_guide_replay_btn = Button.new()
+	_guide_replay_btn.text = "REPLAY GUIDE"
+	_guide_replay_btn.custom_minimum_size = Vector2(118, 28)
+	_guide_replay_btn.focus_mode = Control.FOCUS_ALL
+	MenuStyle.style_button(_guide_replay_btn)
+	_guide_replay_btn.pressed.connect(func():
+		AudioEngine.play_sfx("paper")
+		GameState.replay_guided_opening()
+		_refresh_settings_controls()
+	)
+	guide_row.add_child(_guide_replay_btn)
+	_guide_skip_btn = Button.new()
+	_guide_skip_btn.text = "SKIP GUIDE"
+	_guide_skip_btn.custom_minimum_size = Vector2(104, 28)
+	_guide_skip_btn.focus_mode = Control.FOCUS_ALL
+	MenuStyle.style_button_subtle(_guide_skip_btn)
+	_guide_skip_btn.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -4.0)
+		GameState.skip_guided_opening()
+		_refresh_settings_controls()
+	)
+	guide_row.add_child(_guide_skip_btn)
+
 	var fx_grid := GridContainer.new()
 	fx_grid.columns = 3
 	fx_grid.add_theme_constant_override("h_separation", 16)
@@ -825,6 +863,10 @@ func toggle_journal(force = null) -> void:
 		# On campus the journal opens at the Caseboard: that is what the Professor is working from
 		if GameState.chapter == 0 and force == null:
 			_tab_container.current_tab = CASEBOARD_TAB
+		if GameState.is_guided_active():
+			_caseboard_selected_pin = "antarctica"
+			_caseboard_confirm_pin = ""
+		GameState.notify_guide_action("journal_open")
 		_refresh_journal_content()
 
 
@@ -868,8 +910,10 @@ func get_caseboard_text() -> String:
 
 
 const CaseboardMapCanvasScript := preload("res://scripts/ui/menus/caseboard_map_canvas.gd")
-var _caseboard_selected_pin: String = "miskatonic"
+var _caseboard_selected_pin: String = "antarctica"
 var _caseboard_depart_btn: Button = null
+var _caseboard_confirm_panel: PanelContainer = null
+var _caseboard_confirm_pin: String = ""
 
 
 func get_caseboard_map_summary() -> Dictionary:
@@ -879,11 +923,24 @@ func get_caseboard_map_summary() -> Dictionary:
 	return {}
 
 
-func depart_from_caseboard_pin(pin_id: String = "") -> bool:
+func is_caseboard_confirm_open() -> bool:
+	return _caseboard_confirm_panel != null and is_instance_valid(_caseboard_confirm_panel) and _caseboard_confirm_panel.visible
+
+
+func depart_from_caseboard_pin(pin_id: String = "", confirmed: bool = false) -> bool:
 	var target := pin_id if pin_id != "" else _caseboard_selected_pin
 	var mg := ui._main_game()
 	if mg == null or GameState.chapter != 0 or not GameState.started:
 		return false
+	# Stage 2: While guided opening is active, non-Antarctica ("Later") destinations ask for confirmation
+	if GameState.is_guided_active() and target != "antarctica":
+		if not confirmed:
+			_caseboard_selected_pin = target
+			_caseboard_confirm_pin = target
+			_refresh_caseboard()
+			return false
+		GameState.skip_guided_opening()
+	_caseboard_confirm_pin = ""
 	toggle_journal(false)
 	match target:
 		"antarctica":
@@ -905,14 +962,19 @@ func depart_from_caseboard_pin(pin_id: String = "") -> bool:
 
 func _on_caseboard_pin_selected(pin_id: String) -> void:
 	_caseboard_selected_pin = pin_id
+	if _caseboard_confirm_pin != "" and _caseboard_confirm_pin != pin_id:
+		_caseboard_confirm_pin = ""
+		if _caseboard_confirm_panel != null and is_instance_valid(_caseboard_confirm_panel):
+			_caseboard_confirm_panel.visible = false
 	if _caseboard_depart_btn != null and is_instance_valid(_caseboard_depart_btn):
+		var guide_on := GameState.is_guided_active()
 		var labels := {
-			"miskatonic": "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)",
-			"antarctica": "DEPART FOR ANTARCTICA (CH. I · ROSS ICE BARRIER)",
-			"innsmouth": "DEPART FOR INNSMOUTH (CH. V · DEVIL'S REEF)",
-			"dunwich": "DEPART FOR DUNWICH (CH. VI · SENTINEL HILL)",
-			"hyperborea": "DEPART FOR COMMORIOM (CH. VII · C. A. SMITH)",
-			"stregoicavar": "DEPART FOR STREGOICAVAR (CH. VIII · R. E. HOWARD)",
+			"antarctica": "DEPART FOR ANTARCTICA (CH. I · START HERE)" if guide_on else "DEPART FOR ANTARCTICA (CH. I · ROSS ICE BARRIER)",
+			"miskatonic": "BEGIN CAMPUS BLACKOUT (CH. IV · LATER)" if guide_on else "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)",
+			"innsmouth": "DEPART FOR INNSMOUTH (CH. V · LATER)" if guide_on else "DEPART FOR INNSMOUTH (CH. V · DEVIL'S REEF)",
+			"dunwich": "DEPART FOR DUNWICH (CH. VI · LATER)" if guide_on else "DEPART FOR DUNWICH (CH. VI · SENTINEL HILL)",
+			"hyperborea": "DEPART FOR COMMORIOM (CH. VII · LATER)" if guide_on else "DEPART FOR COMMORIOM (CH. VII · C. A. SMITH)",
+			"stregoicavar": "DEPART FOR STREGOICAVAR (CH. VIII · LATER)" if guide_on else "DEPART FOR STREGOICAVAR (CH. VIII · R. E. HOWARD)",
 		}
 		_caseboard_depart_btn.text = String(labels.get(pin_id, "DEPART ON EXPEDITION"))
 
@@ -922,6 +984,7 @@ func _refresh_caseboard() -> void:
 		_case_vbox.remove_child(c)
 		c.queue_free()
 	_caseboard_depart_btn = null
+	_caseboard_confirm_panel = null
 	var board := GameState.get_campus_caseboard()
 	var closed := 0
 	for lead in board:
@@ -949,19 +1012,69 @@ func _refresh_caseboard() -> void:
 	if GameState.chapter == 0:
 		# The one main action of the page sits directly under the board it belongs to.
 		_caseboard_depart_btn = Button.new()
-		_caseboard_depart_btn.text = "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)"
+		_caseboard_depart_btn.text = "DEPART FOR ANTARCTICA (CH. I · START HERE)"
 		_caseboard_depart_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
 		MenuStyle.style_button_primary(_caseboard_depart_btn)
 		_caseboard_depart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_caseboard_depart_btn.pressed.connect(func(): depart_from_caseboard_pin(_caseboard_selected_pin))
 		_case_vbox.add_child(_caseboard_depart_btn)
 		_on_caseboard_pin_selected(_caseboard_selected_pin)
+
+		# Stage 2: confirmation card when choosing a "Later" destination while Guided Opening is active
+		if _caseboard_confirm_pin != "" and GameState.is_guided_active():
+			var pin_names := {
+				"miskatonic": "Arkham Blackout (Ch. IV)",
+				"innsmouth": "Innsmouth (Ch. V)",
+				"dunwich": "Dunwich (Ch. VI)",
+				"hyperborea": "Commoriom (Ch. VII)",
+				"stregoicavar": "Stregoicavar (Ch. VIII)",
+			}
+			_caseboard_confirm_panel = PanelContainer.new()
+			_caseboard_confirm_panel.add_theme_stylebox_override("panel", _inner_card(MenuStyle.COL_FLARE_HI))
+			_caseboard_confirm_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var cf_vb := VBoxContainer.new()
+			cf_vb.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+			_caseboard_confirm_panel.add_child(cf_vb)
+			var cf_lbl := Label.new()
+			cf_lbl.text = "Antarctica (Ch. I) is the recommended guided start. Depart for %s anyway?" % String(pin_names.get(_caseboard_confirm_pin, _caseboard_confirm_pin.capitalize()))
+			cf_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			MenuStyle.style_label(cf_lbl, "body", MenuStyle.COL_VELLUM)
+			cf_vb.add_child(cf_lbl)
+			var cf_row := HBoxContainer.new()
+			cf_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+			cf_vb.add_child(cf_row)
+			var btn_ant := Button.new()
+			btn_ant.text = "SELECT ANTARCTICA (START HERE)"
+			btn_ant.focus_mode = Control.FOCUS_ALL
+			MenuStyle.style_button_primary(btn_ant)
+			btn_ant.pressed.connect(func():
+				_caseboard_confirm_pin = ""
+				_caseboard_selected_pin = "antarctica"
+				_refresh_caseboard()
+			)
+			cf_row.add_child(btn_ant)
+			var btn_go := Button.new()
+			btn_go.text = "DEPART ANYWAY"
+			btn_go.focus_mode = Control.FOCUS_ALL
+			MenuStyle.style_button(btn_go, true)
+			var cap_pin := _caseboard_confirm_pin
+			btn_go.pressed.connect(func(): depart_from_caseboard_pin(cap_pin, true))
+			cf_row.add_child(btn_go)
+			_case_vbox.add_child(_caseboard_confirm_panel)
+
 		var next := GameState.next_campus_lead()
 		var next_row := HBoxContainer.new()
 		next_row.add_theme_constant_override("separation", MenuStyle.GAP)
-		next_row.add_child(MenuStyle.pill("NEXT", MenuStyle.COL_BRASS_HI))
+		var ready_depart := GameState.is_campus_departure_ready()
+		next_row.add_child(MenuStyle.pill("READY" if ready_depart else "NEXT", MenuStyle.COL_VERDIGRIS if ready_depart else MenuStyle.COL_BRASS_HI))
 		var nl := Label.new()
-		nl.text = String(next["text"]) if not next.is_empty() else "Every lead is closed. Depart from the Study door when you are ready."
+		if next.is_empty():
+			nl.text = "Every lead is closed. Depart from the Study door when you are ready."
+		elif ready_depart and bool(next.get("optional", false)):
+			var rew := String(next.get("reward", ""))
+			nl.text = "Ready to depart for Antarctica! Optional preparation: %s%s" % [String(next["text"]), (" (%s)" % rew) if rew != "" else ""]
+		else:
+			nl.text = String(next["text"])
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		MenuStyle.style_label(nl, "body", MenuStyle.COL_VELLUM)
@@ -983,6 +1096,7 @@ func _refresh_caseboard() -> void:
 	_case_vbox.add_child(grid)
 	for lead in board:
 		var status := String(lead["status"])
+		var is_opt := bool(lead.get("optional", false))
 		var col := MenuStyle.COL_VERDIGRIS if status == "CLOSED" else (MenuStyle.COL_BRASS_HI if status == "IN HAND" else MenuStyle.COL_BRASS)
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -991,7 +1105,8 @@ func _refresh_caseboard() -> void:
 		cv.add_theme_constant_override("separation", 4)
 		card.add_child(cv)
 		var th := Label.new()
-		th.text = "%s   [%s]" % [String(lead["title"]), status]
+		var opt_tag := "  ·  OPTIONAL PREPARATION" if is_opt else ""
+		th.text = "%s   [%s]%s" % [String(lead["title"]), status, opt_tag]
 		th.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		th.custom_minimum_size.x = 240.0
 		MenuStyle.style_label(th, "caption", col)
@@ -1000,6 +1115,14 @@ func _refresh_caseboard() -> void:
 		rm.text = String(lead["room"])
 		MenuStyle.style_label(rm, "micro", MenuStyle.COL_VELLUM_DIM)
 		cv.add_child(rm)
+		var rew_txt := String(lead.get("reward", ""))
+		if rew_txt != "":
+			var rwl := Label.new()
+			rwl.text = rew_txt
+			rwl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			rwl.custom_minimum_size.x = 240.0
+			MenuStyle.style_label(rwl, "micro", MenuStyle.COL_BRASS_HI)
+			cv.add_child(rwl)
 		var sm := Label.new()
 		sm.text = String(lead["summary"])
 		sm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1119,6 +1242,17 @@ func _refresh_settings_controls() -> void:
 		_brightness_slider.set_value_no_signal(GameState.brightness * 100.0)
 		_brightness_label.text = "%d%%" % roundi(GameState.brightness * 100.0)
 	_refresh_highlight_buttons()
+	if _guide_status_lbl:
+		if GameState.is_guided_active():
+			_guide_status_lbl.text = "Active"
+			_guide_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+		else:
+			_guide_status_lbl.text = "Completed"
+			_guide_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
+	if _guide_skip_btn:
+		_guide_skip_btn.visible = GameState.is_guided_active()
+	if _guide_replay_btn:
+		_guide_replay_btn.text = "RESTART GUIDE" if GameState.is_guided_active() else "REPLAY GUIDE"
 	if _fx_shake_check:
 		_fx_shake_check.set_pressed_no_signal(GameState.fx_screen_shake)
 	if _fx_roll_check:

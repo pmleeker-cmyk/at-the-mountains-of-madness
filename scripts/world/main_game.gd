@@ -163,6 +163,7 @@ func _on_state_changed() -> void:
 
 func start_expedition() -> void:
 	GameState.started = true
+	GameState._guide_origin_x = GameState.player_x
 	GameState.run_start_msec = Time.get_ticks_msec()
 	GameState.run_elapsed_sec = 0.0
 	modals.title.hide_title()
@@ -201,6 +202,7 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 	GameState.ended = false
 	GameState.run_start_msec = Time.get_ticks_msec()
 	GameState.enter_miskatonic_campus()
+	GameState._guide_origin_x = GameState.player_x
 	hud.refresh()
 
 
@@ -548,6 +550,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_lamp"):
 		if not in_study:
 			GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
+			GameState.notify_guide_action("lamp_toggle")
 			AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
 			hud.refresh()
 	elif event.is_action_pressed("jump"):
@@ -948,6 +951,7 @@ func step_simulation(delta: float) -> void:
 	predators._update_creatures(dt)
 	mythos.update(dt)
 	survival._update_survival_and_ambience(dt, cur_zone, in_ruins, is_sea)
+	GameState.tick_guided_opening(dt)
 
 	actors.sync_visuals(dt, moving)
 	hud.update_dynamic(dt, actors.camera)

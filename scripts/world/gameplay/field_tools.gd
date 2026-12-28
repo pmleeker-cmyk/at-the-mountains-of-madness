@@ -73,6 +73,7 @@ func _swing_pick() -> void:
 		return
 	GameState.swing_timer = 0.22
 	GameState.swing_cd = 0.34
+	GameState.notify_guide_action("pick_swing")
 	GameState.player_vx = clampf(GameState.player_vx + float(GameState.player_dir) * 2.6, -9.5, 9.5)
 	AudioEngine.play_sfx("swing")
 	actors.spawn_pick_slash(GameState.player_x, GameState.player_y, GameState.player_dir, GameState.has_pickaxe, GameState.pick_tempered)

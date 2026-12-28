@@ -25,6 +25,9 @@ var _confirm_proceed_btn: Button
 var _confirm_cancel_btn: Button
 var _pending_new_action: String = ""
 var _slot_btns: Array[Button] = []
+var _btn_guide_on: Button
+var _btn_guide_off: Button
+var _guide_note: Label
 
 ## Width of the title column on the left of the screen.
 const COLUMN_W := 400.0
@@ -167,6 +170,35 @@ func _build_title() -> void:
 		_request_new_action("campus")
 	)
 	actions.add_child(_start_btn)
+
+	# Stage 2: Opening mode choice ("Guided" default for a first game vs "I know the way")
+	var guide_row := HBoxContainer.new()
+	guide_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	actions.add_child(guide_row)
+	_btn_guide_on = Button.new()
+	_btn_guide_on.text = "GUIDED"
+	_btn_guide_on.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_guide_on.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
+	_btn_guide_on.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -6.0)
+		GameState.set_guide_mode("guided")
+		sync_title_controls()
+	)
+	guide_row.add_child(_btn_guide_on)
+	_btn_guide_off = Button.new()
+	_btn_guide_off.text = "I KNOW THE WAY"
+	_btn_guide_off.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_guide_off.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
+	_btn_guide_off.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -6.0)
+		GameState.set_guide_mode("free")
+		sync_title_controls()
+	)
+	guide_row.add_child(_btn_guide_off)
+
+	_guide_note = Label.new()
+	MenuStyle.style_label(_guide_note, "micro", MenuStyle.COL_VELLUM_DIM)
+	actions.add_child(_guide_note)
 
 	# Difficulty, harder rules and the chapter jump stay folded away until asked for.
 	_options_btn = Button.new()
@@ -481,6 +513,12 @@ func sync_title_controls() -> void:
 	if _btn_std and _btn_hard:
 		_style_choice(_btn_std, GameState.difficulty == "standard")
 		_style_choice(_btn_hard, GameState.difficulty == "hard")
+	if _btn_guide_on and _btn_guide_off:
+		var guided_on := GameState.is_guided_active()
+		_style_choice(_btn_guide_on, guided_on)
+		_style_choice(_btn_guide_off, not guided_on)
+	if _guide_note:
+		_guide_note.text = "Guided opening · learn as you go (skip anytime)" if GameState.is_guided_active() else "I know the way · full HUD, no guided prompts"
 	var active_descs: Array[String] = []
 	for m_key in ["polar_night", "shattered_mind", "blood_echo"]:
 		var active := GameState.is_mutator_active(m_key)
