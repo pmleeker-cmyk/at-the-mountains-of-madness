@@ -135,6 +135,7 @@ func rotate_star_lock_ring(delta_step: int) -> void:
 		return
 	_star_dial.spin_selected(delta_step)
 	AudioEngine.play_sfx("dial_turn")
+	GameState.pulse_haptics(0.08, 0.04, 0.03)
 	_refresh_star_lock_labels()
 
 
@@ -166,6 +167,7 @@ func engage_star_lock() -> bool:
 		close_star_lock()
 		AudioEngine.play_sfx("dial_lock")
 		AudioEngine.play_sfx("beacon")
+		GameState.pulse_haptics(0.35, 0.55, 0.18)
 		if cb.is_valid():
 			cb.call()
 		return true
@@ -174,6 +176,7 @@ func engage_star_lock() -> bool:
 	_star_dial.trigger_mismatch_shock()
 	AudioEngine.play_sfx("damage")
 	AudioEngine.play_sfx("stone")
+	GameState.pulse_haptics(0.45, 0.65, 0.16)
 	GameState.emit_echo(GameState.gate_x, 16.0, 9.0)
 	_star_status_lbl.text = "MISALIGNED · %s · %s · %s — the star-wheels grind (+16 Echo)" % [aligned[0], aligned[1], aligned[2]]
 	_star_status_lbl.add_theme_color_override("font_color", ApparatusKit.COL_STRAIN)

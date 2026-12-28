@@ -288,6 +288,9 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	if String(dossier["companion_name"]) != "Solo Fieldwork":
 		_add_ledger_row("Field companion", String(dossier["companion_name"]))
 	_add_ledger_row("Scholarly record", "%d XP · %d/6 Comm." % [int(dossier["research_xp_total"]), int(dossier["commissions_done"])])
+	var honors := GameState.compute_run_commendations(kind)
+	if not honors.is_empty():
+		_add_ledger_row("Field honors", " · ".join(honors))
 	if bool(dossier.get("deans_commendation", false)):
 		_add_ledger_row("Dean's commendation", "1932 Return Term %d (NG+)" % int(dossier.get("ngplus_term", 1)))
 

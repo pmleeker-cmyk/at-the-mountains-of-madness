@@ -575,7 +575,12 @@ func interact(h: Dictionary) -> void:
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
 			GameState.save_run("Lake's Camp Stove")
 			AudioEngine.play_sfx("flask")
+			AudioEngine.play_sfx("kettle_simmer", -5.5)
+			GameState.pulse_haptics(0.12, 0.08, 0.08)
 			GameState.float_text_requested.emit(GameState.player_x, 2.3, "+HEAT · +BAT · SAVED", Color(0.72, 0.52, 0.24))
+			if GameState.callout_cd <= 0.0:
+				GameState.callout_cd = 4.0
+				GameState.field_thought.emit("Cast-iron belly still radiating heat—brass kettle singing against the polar chill.", 2.6)
 			hud.refresh()
 			_open_workbench_modal("LAKE'S CAMP · STOVE & WORKBENCH", true)
 		"workbench":
@@ -812,7 +817,10 @@ func interact(h: Dictionary) -> void:
 			bh["timer"] = 11.0
 			bh["hp"] = 3.0
 			GameState.bulkheads_sealed += 1
+			AudioEngine.play_sfx("lever_clank", -2.5)
 			AudioEngine.play_sfx("stone")
+			GameState.trigger_hit_stop(0.030)
+			GameState.pulse_haptics(0.35, 0.65, 0.16)
 			GameState.shake = maxf(GameState.shake, 0.42)
 			GameState.emit_echo(float(bh["x"]), 10.0, 6.5)
 			actors.spawn_debris(float(bh["x"]), 0.6, Color(0.14, 0.17, 0.20), 8)

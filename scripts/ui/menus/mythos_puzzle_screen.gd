@@ -284,6 +284,7 @@ func select_slot(idx: int) -> void:
 func adjust_x(step: int) -> void:
 	if not GameState.mythos_puzzle_open:
 		return
+	GameState.pulse_haptics(0.08, 0.04, 0.03)
 	match active_kind:
 		"zann_pipe":
 			zann_selected = posmod(zann_selected + step, 5)
@@ -306,6 +307,7 @@ func adjust_x(step: int) -> void:
 func adjust_y(step: int) -> void:
 	if not GameState.mythos_puzzle_open:
 		return
+	GameState.pulse_haptics(0.08, 0.04, 0.03)
 	match active_kind:
 		"zann_pipe":
 			zann_reeds[zann_selected] = clampi(zann_reeds[zann_selected] + step, 0, 4)
@@ -421,6 +423,7 @@ func submit_attempt() -> bool:
 	close_puzzle()
 	AudioEngine.play_sfx("dial_lock")
 	AudioEngine.play_sfx("beacon")
+	GameState.pulse_haptics(0.30, 0.48, 0.16)
 	if cb.is_valid():
 		cb.call()
 	return true

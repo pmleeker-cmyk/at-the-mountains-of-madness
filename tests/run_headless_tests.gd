@@ -6198,3 +6198,86 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 	main._process(0.05)
 	_assert(main.mythos.stalker.is_empty(), "No creature follows the Professor back to the campus")
+
+	# -------------------------------------------------------------------------
+	# v5.9: GLB Winding Hygiene, Chapter Surface Foley, Settings & Commendations
+	# -------------------------------------------------------------------------
+	for mk in WorldBuilder3D.MODEL_PATHS.keys():
+		var mpath := String(WorldBuilder3D.MODEL_PATHS[mk])
+		_assert(ResourceLoader.exists(mpath), "WorldBuilder3D MODEL_PATHS['%s'] resolves an existing GLB (%s)" % [mk, mpath])
+	for fg_path in [
+		"res://assets/models/kit_fg_cover_basalt.glb",
+		"res://assets/models/kit_fg_cover_library.glb",
+		"res://assets/models/kit_fg_cover_wharf.glb",
+		"res://assets/models/kit_fg_cover_fieldstone.glb",
+		"res://assets/models/kit_fg_silhouette_arch.glb",
+	]:
+		_assert(ResourceLoader.exists(fg_path), "DepthCoverProps sculpted GLB exists on disk: %s" % fg_path)
+
+	# Guard against negative X scale on modular ground tiles and foreground cover GLBs (breaks OpenGL3 normals)
+	var neg_scale_hits := 0
+	GameState.build_expedition("81S-777", "standard")
+	main.rebuild_all()
+	for z_child in main.world_builder._zone_root.get_children():
+		if z_child is Node3D and (z_child.name.begins_with("GroundTile_") or z_child.name.begins_with("RimFlagstone_")):
+			if (z_child as Node3D).scale.x < 0.0:
+				neg_scale_hits += 1
+	for ch_check in [1, 4, 5, 6, 7, 8]:
+		var tmp_cov := Node3D.new()
+		DepthCoverProps.build(tmp_cov, ch_check, 64.0)
+		var dc := tmp_cov.get_node_or_null("DepthCoverProps")
+		if dc:
+			for cnode in dc.get_children():
+				if cnode is Node3D and (cnode as Node3D).scale.x < 0.0:
+					neg_scale_hits += 1
+		tmp_cov.free()
+	_assert(neg_scale_hits == 0, "Zero ground tile or foreground cover GLB instances use negative X scaling (OpenGL3 normal safety)")
+
+	# Chapter-specific procedural surface footsteps, hero-prop foley & stealth acoustic muffling
+	for foley_key in ["step_wharf", "step_leaves", "step_obsidian", "step_shale", "kettle_simmer", "lever_clank", "mantle_pick"]:
+		_assert(AudioEngine._sfx_streams.has(foley_key), "AudioEngine synthesizes procedural WAV key '%s'" % foley_key)
+	var surf_expect := {3: "obsidian", 5: "wharf", 6: "leaves", 7: "obsidian", 8: "shale"}
+	var keep_ch := GameState.chapter
+	var keep_py := GameState.player_y
+	GameState.player_y = 0.0
+	for ch_num in surf_expect.keys():
+		GameState.chapter = int(ch_num)
+		_assert(main.player.detect_surface_material(true, false) == String(surf_expect[ch_num]), "Chapter %d ground surface resolves to '%s'" % [int(ch_num), String(surf_expect[ch_num])])
+	GameState.chapter = 1
+	GameState.in_low_tunnel = true
+	GameState.depth_cover_active = false
+	AudioEngine.set_acoustics(true, false, false, false)
+	var tunnel_cut := AudioEngine._target_cutoff
+	GameState.in_low_tunnel = false
+	GameState.depth_cover_active = true
+	AudioEngine.set_acoustics(true, false, false, false)
+	var cover_cut := AudioEngine._target_cutoff
+	GameState.depth_cover_active = false
+	AudioEngine.set_acoustics(true, false, false, false)
+	var open_cut := AudioEngine._target_cutoff
+	_assert(tunnel_cut < cover_cut and cover_cut < open_cut, "AudioEngine muffles cutoff progressively in low tunnels (%.0f) and depth cover (%.0f) vs open ruins (%.0f)" % [tunnel_cut, cover_cut, open_cut])
+	GameState.chapter = keep_ch
+	GameState.player_y = keep_py
+
+	# Settings persistence for fx_haptics & fx_cross_hatch + archival run commendations
+	GameState.fx_haptics = false
+	GameState.fx_cross_hatch = false
+	GameState.save_settings()
+	GameState.fx_haptics = true
+	GameState.fx_cross_hatch = true
+	GameState.load_settings()
+	_assert(not GameState.fx_haptics and not GameState.fx_cross_hatch, "fx_haptics and fx_cross_hatch persist cleanly through settings.cfg")
+	GameState.fx_haptics = true
+	GameState.fx_cross_hatch = true
+	GameState.save_settings()
+
+	GameState.photos_taken = {"a": true, "b": true, "c": true}
+	GameState.murals_decoded = {"m1": true, "m2": true, "m3": true}
+	GameState.mantles_performed = 5
+	GameState.sanity = 85.0
+	GameState.insight = 75.0
+	GameState.battery = 65.0
+	var esc_honors := GameState.compute_run_commendations("escape")
+	var cold_honors := GameState.compute_run_commendations("cold")
+	_assert(esc_honors.has("PICKMAN'S DARKROOM") and esc_honors.has("MURAL EPIGRAPHER") and esc_honors.has("STEADY NERVE") and esc_honors.has("CONSERVED CARBIDE"), "Survival endings award matching Miskatonic archival commendations")
+	_assert(not cold_honors.has("STEADY NERVE") and not cold_honors.has("CONSERVED CARBIDE"), "Exposure/Madness endings withhold survival-only commendations")

@@ -135,7 +135,8 @@ func _swing_pick() -> void:
 
 	if hit:
 		AudioEngine.play_sfx("impact_thwack", -4.0, randf_range(0.95, 1.1))
-		GameState.hit_stop = 0.038
+		GameState.trigger_hit_stop(0.038)
+		GameState.pulse_haptics(0.35, 0.65, 0.12)
 		GameState.shake = maxf(GameState.shake, 0.36)
 		GameState.emit_echo(hit_x, 7.0, 4.8)
 
@@ -156,6 +157,7 @@ func trigger_camera_flash() -> Dictionary:
 	GameState.camera_cd = 1.10
 	GameState.camera_flash_timer = 0.48
 	GameState.shake = maxf(GameState.shake, 0.32)
+	GameState.pulse_haptics(0.45, 0.55, 0.14)
 	AudioEngine.play_sfx("camera_flash")
 	actors.spawn_camera_flash(GameState.player_x, GameState.player_y, GameState.player_dir)
 	GameState.emit_echo(GameState.player_x, 18.0, 8.6)

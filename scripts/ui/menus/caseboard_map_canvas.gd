@@ -8,10 +8,13 @@ signal node_selected(node_id: String)
 var _nodes: Array[Dictionary] = []
 var _strings: Array[Dictionary] = []
 var _selected_id: String = "miskatonic"
+var _twine_reveal: float = 1.0
+var _twine_tween: Tween
 
 
 func select_node(nid: String) -> void:
 	_selected_id = nid
+	GameState.pulse_haptics(0.08, 0.04, 0.03)
 	node_selected.emit(nid)
 	queue_redraw()
 
@@ -117,6 +120,17 @@ func refresh_from_state() -> void:
 		_strings.append({"from": "antarctica", "to": "hyperborea", "gold": true})
 		_strings.append({"from": "hyperborea", "to": "stregoicavar", "gold": true})
 		_strings.append({"from": "stregoicavar", "to": "antarctica", "gold": true})
+	if is_inside_tree() and is_visible_in_tree() and not _strings.is_empty():
+		if _twine_tween and _twine_tween.is_valid():
+			_twine_tween.kill()
+		_twine_reveal = 0.0
+		_twine_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_twine_tween.tween_method(func(v: float):
+			_twine_reveal = v
+			queue_redraw()
+		, 0.0, 1.0, 0.44).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		_twine_reveal = 1.0
 	queue_redraw()
 
 
@@ -202,17 +216,23 @@ func _draw() -> void:
 
 	var board_rect := _board_rect()
 
-	# Red string between linked places (gold once a place is cleared)
-	for s in _strings:
+	# Red string between linked places (gold once a place is cleared), animated smoothly on reveal
+	for s_idx in range(_strings.size()):
+		var s: Dictionary = _strings[s_idx]
 		var p0 := _node_screen_pos(String(s["from"]), board_rect)
 		var p1 := _node_screen_pos(String(s["to"]), board_rect)
 		# strings run from pin to pin, and the pins sit at the top of each card
 		p0.y -= CARD.y * 0.5 - 4.0
 		p1.y -= CARD.y * 0.5 - 4.0
+		var stagger := float(s_idx) * 0.08
+		var seg_t := clampf((_twine_reveal - stagger) / maxf(0.18, 1.0 - stagger), 0.0, 1.0)
+		if seg_t <= 0.001:
+			continue
+		var p_end := p0.lerp(p1, seg_t)
 		var is_gold := bool(s.get("gold", false))
 		var col := Color(0.90, 0.72, 0.30, 0.95) if is_gold else Color(0.80, 0.16, 0.14, 0.95)
-		draw_line(p0 + Vector2(1.5, 2.5), p1 + Vector2(1.5, 2.5), Color(0.05, 0.03, 0.02, 0.5), 3.0, true)
-		draw_line(p0, p1, col, 2.0, true)
+		draw_line(p0 + Vector2(1.5, 2.5), p_end + Vector2(1.5, 2.5), Color(0.05, 0.03, 0.02, 0.5), 3.0, true)
+		draw_line(p0, p_end, col, 2.0, true)
 
 	# Pinned index cards
 	var selected_title := ""
