@@ -124,24 +124,29 @@ def tex_wood(name, dark, light, size=256, seed=3, grain=38.0):
 
 
 def tex_tweed(name, dark, light, size=256, seed=11):
-    """Herringbone tweed weave with flecks."""
+    """Herringbone tweed weave with clean, broad woven bands (scales cleanly to 512 px without fine noise)."""
     yy, xx = np.mgrid[0:size, 0:size]
-    band = (xx // 16) % 2
-    diag = np.where(band == 0, (xx + yy) % 8, (xx - yy) % 8)
-    weave = (diag < 4).astype(float)
-    fleck = (np.random.default_rng(seed).random((size, size)) > 0.93).astype(float)
-    soft = _fbm(size, seed, 3, 8)
-    h = np.clip(weave * 0.55 + soft * 0.35 + fleck * 0.35, 0, 1)
-    return _save_image(name, _tint(h, dark, light)), _save_image(name + "_n", _normal_from_height(weave * 0.6 + soft * 0.4, 1.6), True)
+    band_w = max(16, size // 16)
+    period = max(8, size // 32)
+    band = (xx // band_w) % 2
+    diag = np.where(band == 0, (xx + yy) % period, (xx - yy) % period)
+    # Soft anti-aliased chevron edge so 512 px reads as crisp woven cloth rather than noisy shimmer
+    t = diag / float(period)
+    weave = np.clip(np.sin(t * math.tau) * 0.5 + 0.5, 0.0, 1.0)
+    slub = _tile_noise(size, 24, seed + 5)
+    soft = _fbm(size, seed, 3, 4)
+    h = np.clip(weave * 0.42 + soft * 0.44 + slub * 0.14, 0, 1)
+    return _save_image(name, _tint(h, dark, light)), _save_image(name + "_n", _normal_from_height(weave * 0.55 + soft * 0.45, 1.25), True)
 
 
 def tex_cloth(name, dark, light, size=128, seed=21, threads=32):
-    """Plain fine woven cloth (shirt, flannel, velvet nap)."""
+    """Plain woven cloth with broad tonal folds and clean low-frequency grain."""
     yy, xx = np.mgrid[0:size, 0:size]
     weave = (np.sin(xx * math.tau * threads / size) * np.sin(yy * math.tau * threads / size)) * 0.5 + 0.5
-    soft = _fbm(size, seed, 3, 6)
-    h = np.clip(weave * 0.35 + soft * 0.65, 0, 1)
-    return _save_image(name, _tint(h, dark, light)), _save_image(name + "_n", _normal_from_height(weave, 0.8), True)
+    broad = _fbm(size, seed, 3, 4)
+    panel = _tile_noise(size, 12, seed + 7)
+    h = np.clip(weave * 0.22 + broad * 0.58 + panel * 0.20, 0, 1)
+    return _save_image(name, _tint(h, dark, light)), _save_image(name + "_n", _normal_from_height(weave * 0.45 + broad * 0.55, 0.75), True)
 
 
 def tex_leather(name, dark, light, size=256, seed=31):

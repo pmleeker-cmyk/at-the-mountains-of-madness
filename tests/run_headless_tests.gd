@@ -55,6 +55,7 @@ func _run_all() -> void:
 	# sandbox folder, so running the tests never touches real saves or progress.
 	_wipe_sandbox()
 	GameState.set_storage_dir(SANDBOX_DIR)
+	GameState.skip_tutorial(false)
 	_assert(GameState.save_run_path.begins_with(SANDBOX_DIR) and GameState.archive_path.begins_with(SANDBOX_DIR) and GameState.settings_path.begins_with(SANDBOX_DIR), "Test suite writes saves, archive and settings to a sandbox folder, not real progress")
 
 	_assert(GameState != null, "GameState autoload active")
@@ -826,6 +827,8 @@ func _run_all() -> void:
 	_run_v611_claude_audit_tests(main)
 	TestV612PerfAndSaves.run(self, main, SANDBOX_DIR)
 	TestStage1Visibility.run(self, main, SANDBOX_DIR)
+	TestPart5GuidedOpening.run(self, main, SANDBOX_DIR)
+	TestV7PolishAndTrim.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()

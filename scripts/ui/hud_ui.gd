@@ -56,9 +56,11 @@ var _sanity_rect: ColorRect
 
 var _vitals_panel: PanelContainer
 var _vitals_box: VBoxContainer
+var _heat_row: HBoxContainer
 var _heat_bar: ProgressBar
 var _heat_label: Label
 var _heat_delta_label: Label
+var _san_row: HBoxContainer
 var _san_bar: ProgressBar
 var _san_label: Label
 var _san_delta_label: Label
@@ -80,6 +82,7 @@ var _dmg_label: Label
 var last_damage_attribution: String = ""
 
 var _zone_label: Label
+var _zone_actions: HBoxContainer
 var _lamp_btn: Button
 var _radio_btn: Button
 var _mute_btn: Button
@@ -98,6 +101,9 @@ var _banner_kind: String = "" # "critical", "notice", "status", "ambient" or ""
 var _surveyor_strip: _SurveyorStrip
 var _thought_panel: PanelContainer
 var _thought_label: Label
+var _tutorial_panel: PanelContainer
+var _tutorial_label: Label
+var _tutorial_skip_btn: Button
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _prompt_panel: PanelContainer
@@ -115,6 +121,8 @@ var _directive_ready_t: float = 0.0 # seconds the directive has been ready this 
 
 const GATE_HOLDOUT_SEC := 11.0 # length of the gate-unsealing holdout (GameState.gate_open_timer starts here)
 const DIRECTIVE_FULL_SEC := 7.0 # how long the cue spells out the directive's name before shrinking
+const VITAL_IDLE_FADE_SEC := 3.0 # seconds a full, steady meter waits before fading quietly into the corner
+const VITAL_IDLE_ALPHA := 0.28 # resting opacity of a full, unchanged meter
 var actors: Actors3D # set by MainGame; the HUD reads rising tendrils and falling ice from it
 var game = null # set by MainGame; the HUD reads Ch. V-VIII live mechanics state from it
 var _float_root: Control
@@ -125,6 +133,10 @@ var _thought_timer: float = 0.0
 var _dmg_timer: float = 0.0
 var _heat_flash_timer: float = 0.0
 var _san_flash_timer: float = 0.0
+var _heat_idle_t: float = 0.0
+var _san_idle_t: float = 0.0
+var _last_heat_track: float = 100.0
+var _last_san_track: float = 100.0
 var _hit_left_alpha: float = 0.0
 var _hit_right_alpha: float = 0.0
 var _prev_heat_sample: float = 100.0
@@ -350,9 +362,11 @@ func _build_top_left() -> void:
 				_san_delta_label = d_lbl
 		_vitals_box.add_child(row)
 		if spec[0] == "HEAT":
+			_heat_row = row
 			_heat_bar = bar
 			_heat_label = lbl
 		elif spec[0] == "SAN":
+			_san_row = row
 			_san_bar = bar
 			_san_label = lbl
 		else:
@@ -403,7 +417,7 @@ func _build_top_left() -> void:
 	_directive_pill.add_child(_directive_label)
 
 
-## Top right: where you are, and the three quick buttons, on one plate.
+## Top right: quiet zone nameplate only (quick-action clutter trimmed; keybinds still live).
 func _build_top_right() -> void:
 	var right_col := VBoxContainer.new()
 	right_col.anchor_left = 1.0
@@ -416,7 +430,7 @@ func _build_top_right() -> void:
 	right_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(right_col)
 
-	var zone_panel := _panel(_plate(0.42, Color(MenuStyle.COL_BRASS, 0.0), 12, 6))
+	var zone_panel := _panel(_plate(0.28, Color(MenuStyle.COL_BRASS, 0.0), 12, 5))
 	zone_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	right_col.add_child(zone_panel)
 	var zone_box := VBoxContainer.new()
@@ -428,14 +442,16 @@ func _build_top_right() -> void:
 	_zone_label.text = "LAKE'S CAMP"
 	_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_zone_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
-	_zone_label.add_theme_color_override("font_color", COL_SNOW)
+	_zone_label.add_theme_color_override("font_color", COL_HUD_QUIET)
 	zone_box.add_child(_zone_label)
 
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_END
-	actions.add_theme_constant_override("separation", MenuStyle.GAP)
-	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	zone_box.add_child(actions)
+	# Keep quick buttons wired in the tree for rebind/test hooks, but hide the noisy corner strip
+	_zone_actions = HBoxContainer.new()
+	_zone_actions.alignment = BoxContainer.ALIGNMENT_END
+	_zone_actions.add_theme_constant_override("separation", MenuStyle.GAP)
+	_zone_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zone_actions.visible = false
+	zone_box.add_child(_zone_actions)
 
 	_lamp_btn = _quiet_button("LAMP [L]")
 	_lamp_btn.pressed.connect(func():
@@ -443,9 +459,10 @@ func _build_top_right() -> void:
 			return
 		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
 		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
+		GameState.note_tutorial_lamp()
 		refresh()
 	)
-	actions.add_child(_lamp_btn)
+	_zone_actions.add_child(_lamp_btn)
 
 	_radio_btn = _quiet_button("RADIO [R]")
 	_radio_btn.pressed.connect(func():
@@ -453,7 +470,7 @@ func _build_top_right() -> void:
 		if m:
 			m.radio.toggle_radio()
 	)
-	actions.add_child(_radio_btn)
+	_zone_actions.add_child(_radio_btn)
 
 	_mute_btn = _quiet_button("AUDIO")
 	_mute_btn.pressed.connect(func():
@@ -462,7 +479,7 @@ func _build_top_right() -> void:
 		AudioEngine.apply_volume_settings()
 		refresh()
 	)
-	actions.add_child(_mute_btn)
+	_zone_actions.add_child(_mute_btn)
 
 
 ## Top centre: the brass bearing strip with the goal line on one plate, and
@@ -477,7 +494,7 @@ func _build_top_centre() -> void:
 	top_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(top_col)
 
-	var goal_plate := _panel(_plate(0.46, Color(MenuStyle.COL_BRASS, 0.14), 14, 6))
+	var goal_plate := _panel(_plate(0.36, Color(MenuStyle.COL_BRASS, 0.10), 14, 5))
 	goal_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	top_col.add_child(goal_plate)
 	var goal_box := VBoxContainer.new()
@@ -564,8 +581,8 @@ func _build_bottom() -> void:
 	_bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_bottom_bar)
 
-	# Bottom-left pocket strip (frameless so the scene stays open)
-	_pack_panel = _panel(_plate(0.42, Color(MenuStyle.COL_BRASS, 0.0), 12, 4))
+	# Bottom-left pocket strip (quiet, frameless, zero visual clutter)
+	_pack_panel = _panel(_plate(0.28, Color(MenuStyle.COL_BRASS, 0.0), 10, 4))
 	_pack_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_pack_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_bottom_bar.add_child(_pack_panel)
@@ -579,7 +596,7 @@ func _build_bottom() -> void:
 	pack_box.add_child(_pack_label)
 
 	_pack_row = HBoxContainer.new()
-	_pack_row.add_theme_constant_override("separation", MenuStyle.GAP)
+	_pack_row.add_theme_constant_override("separation", 14)
 	_pack_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pack_box.add_child(_pack_row)
 
@@ -627,6 +644,32 @@ func _build_bottom() -> void:
 	_thought_label.add_theme_color_override("font_color", COL_SNOW)
 	_thought_panel.add_child(_thought_label)
 
+	# Part 5 Guided Opening prompt: one short sentence in Dyer's voice + clickable Skip button
+	_tutorial_panel = _panel(_plate(0.84, Color(MenuStyle.COL_BRASS, 0.58), 14, 6))
+	_tutorial_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_tutorial_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tutorial_panel.visible = false
+	sub_col.add_child(_tutorial_panel)
+	var tut_row := HBoxContainer.new()
+	tut_row.add_theme_constant_override("separation", 14)
+	tut_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tut_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_panel.add_child(tut_row)
+	_tutorial_label = Label.new()
+	_tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
+	_tutorial_label.add_theme_color_override("font_color", COL_SNOW)
+	tut_row.add_child(_tutorial_label)
+	_tutorial_skip_btn = _quiet_button("SKIP")
+	_tutorial_skip_btn.name = "TutorialSkipBtn"
+	_tutorial_skip_btn.add_theme_color_override("font_color", COL_BRASS_HI)
+	_tutorial_skip_btn.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -6.0)
+		GameState.skip_tutorial(true)
+		refresh()
+	)
+	tut_row.add_child(_tutorial_skip_btn)
+
 
 ## The small tags that float over things in the world: the brass "[E] ..."
 ## prompt and the red danger warning.
@@ -670,6 +713,16 @@ func set_gameplay_visible(vis: bool) -> void:
 	_dmg_timer = 0.0
 	_heat_flash_timer = 0.0
 	_san_flash_timer = 0.0
+	_heat_idle_t = 0.0
+	_san_idle_t = 0.0
+	_last_heat_track = GameState.heat
+	_last_san_track = GameState.sanity
+	if _heat_row:
+		_heat_row.modulate.a = 1.0
+	if _san_row:
+		_san_row.modulate.a = 1.0
+	if _vitals_panel:
+		_vitals_panel.modulate.a = 1.0
 	_hit_left_alpha = 0.0
 	_hit_right_alpha = 0.0
 	_prev_heat_sample = GameState.heat
@@ -679,6 +732,8 @@ func set_gameplay_visible(vis: bool) -> void:
 		_thought_panel.visible = false
 		_prompt_panel.visible = false
 		_danger_panel.visible = false
+	if _tutorial_panel:
+		_tutorial_panel.visible = false
 	if _dmg_panel:
 		_dmg_panel.visible = false
 	if _heat_delta_label:
@@ -719,7 +774,15 @@ func _sync_layers() -> void:
 	if _chapter_status_pill:
 		_chapter_status_pill.visible = (not covered) and (not on_campus) and _chapter_status_label.text != ""
 	_status_pill.visible = (not covered) and (not on_campus) and _banner_kind == "status" and _banner_label.text != ""
-	_thought_panel.visible = _thought_timer > 0.0 and not covered
+	var tut_prompt := GameState.get_tutorial_prompt()
+	var show_tut := (not covered) and tut_prompt != ""
+	if _tutorial_panel:
+		_tutorial_panel.visible = show_tut
+		if show_tut:
+			var full_tut := "DYER: \"%s\"" % tut_prompt
+			if _tutorial_label.text != full_tut:
+				_set_fitted_text(_tutorial_label, full_tut, 660.0)
+	_thought_panel.visible = _thought_timer > 0.0 and not covered and not show_tut
 	if _holdout_bar:
 		_holdout_bar.visible = (not covered) and gate_holdout_active()
 		if _holdout_bar.visible:
@@ -781,18 +844,10 @@ func _key_name(hint: String) -> String:
 	return GameState.key_text(hint).trim_prefix("[").trim_suffix("]")
 
 
-## One group in the pocket strip: parts sit close together, groups sit apart
-## with a thin brass rule between them.
+## One group in the pocket strip: clean open spacing instead of noisy vertical divider pipes.
 func _pack_group(parts: Array) -> HBoxContainer:
-	if _pack_row.get_child_count() > 0:
-		var rule := ColorRect.new()
-		rule.color = Color(MenuStyle.COL_BRASS, 0.30)
-		rule.custom_minimum_size = Vector2(1, 12)
-		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_pack_row.add_child(rule)
 	var group := HBoxContainer.new()
-	group.add_theme_constant_override("separation", 7)
+	group.add_theme_constant_override("separation", 6)
 	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for part in parts:
 		group.add_child(part)
@@ -821,9 +876,12 @@ func _rebuild_pack_row(status_name: String, status_count: int, status_col: Color
 	_pack_group([_pack_caption("LAMP"), _Gauge.new(GameState.battery / 100.0, lamp_col)])
 
 	_pack_camera_group = _pack_group([MenuStyle.keycap(_key_name("[V]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("CAM"), _pack_value(str(GameState.flashbulbs))])
+	_pack_camera_group.visible = GameState.flashbulbs > 0 or GameState.camera_cd > 0.0
 	_pack_dash_group = _pack_group([MenuStyle.keycap(_key_name("[SPACE]"), MenuStyle.COL_BRASS_HI, pad), _pack_caption("DASH")])
 
-	if status_count >= 0:
+	# Hide zero-progress Chapter I mural pips while still at Lake's Camp / Glacier so the strip stays spare
+	var show_status_pips := status_count >= 0 and (status_count > 0 or GameState.chapter != 1 or GameState.player_x >= GameState.ruins_start_x - 10.0)
+	if show_status_pips:
 		_pack_group([_pack_caption(status_name), _Pips.new(status_count, 3, status_col, true)])
 
 	if GameState.has_pickaxe:
@@ -939,8 +997,10 @@ func refresh() -> void:
 	# are drawn as pips and gauges, rebuilt only when something changed.
 	_pack_label.visible = in_study
 	_pack_row.visible = not in_study
-	var signature := "%s|%s|%s|%s|%d|%d|%s" % [
-		_pack_label.text, GameState.lamp_on, GameState.lamp_hooded, in_study,
+	var near_ruins := GameState.chapter != 1 or GameState.player_x >= GameState.ruins_start_x - 10.0
+	var cam_shown := GameState.flashbulbs > 0 or GameState.camera_cd > 0.0
+	var signature := "%s|%s|%s|%s|%s|%s|%d|%d|%s" % [
+		_pack_label.text, GameState.lamp_on, GameState.lamp_hooded, in_study, near_ruins, cam_shown,
 		GameState.custom_keybinds.hash(), GameState.custom_joybinds.hash(), GameState.using_controller,
 	]
 	if signature != _pack_signature:
@@ -952,23 +1012,23 @@ func refresh() -> void:
 	_banner_kind = "critical"
 	if GameState.aim_active:
 		var is_therm_aim := GameState.aim_kind == "flare" and GameState.thermite_flares > 0
-		var tool_lbl := "THERMITE FLARE [F]" if is_therm_aim else ("CRIMSON FLARE [F]" if GameState.aim_kind == "flare" else "BLASTING CHARGE [C]")
-		_banner_label.text = "AIMING %s · STEER [MOUSE / W·A·S·D / R-STICK] · RELEASE TO THROW" % tool_lbl
+		var tool_lbl := "THERMITE [F]" if is_therm_aim else ("FLARE [F]" if GameState.aim_kind == "flare" else "CHARGE [C]")
+		_banner_label.text = "AIMING %s · RELEASE TO THROW" % tool_lbl
 		banner_col = COL_THERMITE if is_therm_aim else (COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI)
 	elif GameState.chapter == 5 and GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "DEEP ONE LUNGING · DASH [SPACE], PARRY [X], FLASH [V], OR FLARE [F]!"
+		_banner_label.text = "DEEP ONE LUNGING · DASH [SPACE] OR FLARE [F]"
 		banner_col = COL_FLARE_HI
 	elif GameState.chapter == 7 and GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "VOORMIS POUNCING · DASH [SPACE], PARRY [X], FLASH [V], OR FLARE [F]!"
+		_banner_label.text = "VOORMIS POUNCING · DASH [SPACE] OR FLARE [F]"
 		banner_col = COL_FLARE_HI
 	elif GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0:
-		_banner_label.text = "SHOGGOTH LASHING CATWALK · DASH [SPACE], DROP [S+SPACE], FLASH [V], OR PICK [X]!"
+		_banner_label.text = "SHOGGOTH LASHING · DASH [SPACE] OR DROP [S+SPACE]"
 		banner_col = COL_FLARE_HI
 	elif GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE], PARRY [X], FLASH [V], OR FLARE [F]!"
+		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE] OR FLARE [F]"
 		banner_col = COL_FLARE_HI
 	elif actors != null and not actors.elder_node.is_empty() and float(actors.elder_node.get("drone_windup", 0.0)) > 0.0:
-		_banner_label.text = "ELDER THING PIPING · DOUSE LAMP [L], FLASH [V], OR PICK [X]!"
+		_banner_label.text = "ELDER PIPING · DOUSE [L] OR FLASH [V]"
 		banner_col = COL_CYAN
 	elif GameState.chapter == 6 and game != null and game.dunwich.shock_telegraph > 0.0 and not game.dunwich.banished:
 		_banner_label.text = "UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]!"
@@ -997,7 +1057,7 @@ func refresh() -> void:
 			_banner_label.text = "THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
 			banner_col = COL_CYAN
 	elif GameState.gust_state in ["active", "blowing"]:
-		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · SLIDE/CROUCH [S/SHIFT] OR SEEK CAIRN!"
+		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · CROUCH [S/SHIFT] OR CAIRN"
 		banner_col = COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI
 		if GameState.sheltered_wind:
 			_banner_kind = "notice"
@@ -1128,10 +1188,33 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_directive_ready_t = 0.0 # spent, or a new chapter not begun: spell it out again next time
 	_sync_layers()
 
+	# Quiet HUD: fade full, unchanged Heat/Sanity meters into the corner and snap them back the instant they drop or matter
+	if GameState.started and not GameState.is_menu_paused() and GameState.chapter > 0:
+		var heat_busy := absf(GameState.heat - _last_heat_track) > 0.12 or GameState.heat < 92.0 or _heat_flash_timer > 0.0 or GameState.frost_buffer_timer > 0.0 or GameState.gust_intensity > 0.15
+		_heat_idle_t = 0.0 if heat_busy else (_heat_idle_t + dt)
+		_last_heat_track = GameState.heat
+		var san_busy := absf(GameState.sanity - _last_san_track) > 0.12 or GameState.sanity < 92.0 or _san_flash_timer > 0.0
+		_san_idle_t = 0.0 if san_busy else (_san_idle_t + dt)
+		_last_san_track = GameState.sanity
+		var h_target := VITAL_IDLE_ALPHA if _heat_idle_t >= VITAL_IDLE_FADE_SEC else 1.0
+		var s_target := VITAL_IDLE_ALPHA if _san_idle_t >= VITAL_IDLE_FADE_SEC else 1.0
+		if _heat_row:
+			_heat_row.modulate.a = 1.0 if heat_busy else lerpf(_heat_row.modulate.a, h_target, clampf(dt * 3.0, 0.0, 1.0))
+		if _san_row:
+			_san_row.modulate.a = 1.0 if san_busy else lerpf(_san_row.modulate.a, s_target, clampf(dt * 3.0, 0.0, 1.0))
+		if _vitals_panel:
+			var all_quiet := (not heat_busy) and (not san_busy) and _heat_idle_t >= VITAL_IDLE_FADE_SEC and _san_idle_t >= VITAL_IDLE_FADE_SEC and (not _echo_row.visible) and (not _insight_row.visible)
+			var p_target := 0.36 if all_quiet else 1.0
+			_vitals_panel.modulate.a = 1.0 if not all_quiet else lerpf(_vitals_panel.modulate.a, p_target, clampf(dt * 3.0, 0.0, 1.0))
+
 	if is_instance_valid(_pack_camera_group):
+		_pack_camera_group.visible = GameState.flashbulbs > 0 or GameState.camera_cd > 0.0
 		_pack_camera_group.modulate.a = 0.40 if (GameState.camera_cd > 0.0 or GameState.flashbulbs <= 0) else 1.0
 	if is_instance_valid(_pack_dash_group):
-		_pack_dash_group.modulate.a = 0.38 if GameState.dash_cd > 0.0 else 1.0
+		_pack_dash_group.modulate.a = 0.36 if GameState.dash_cd > 0.0 else 0.62
+	if _pack_panel:
+		var pack_active := GameState.chapter == 0 or GameState.aim_active or GameState.battery < 25.0 or GameState.flares <= 1 or GameState.dash_cd > 0.0 or GameState.camera_cd > 0.0
+		_pack_panel.modulate.a = 1.0 if pack_active else 0.78
 
 	_damage_rect.color.a = clampf(GameState.hit_flash * 0.65, 0.0, 0.45)
 	if _hit_edge_left:

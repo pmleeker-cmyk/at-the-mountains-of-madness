@@ -359,6 +359,7 @@ static func _faculty(parent: Node3D, who: String, pos: Vector3, yaw_deg: float =
 		return npc
 	var rig := scene.instantiate() as Node3D
 	rig.name = "Rig"
+	Actors3D.apply_companion_clean_ink(rig)
 	npc.add_child(rig)
 	npc.bind(rig, pos.x * 1.3 + 0.7)
 	_contact_shadow(parent, Vector3(pos.x, 0.0, pos.z + 0.04), Vector2(0.52, 0.42), 0.0)

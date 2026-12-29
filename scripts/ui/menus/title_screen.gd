@@ -25,6 +25,9 @@ var _confirm_proceed_btn: Button
 var _confirm_cancel_btn: Button
 var _pending_new_action: String = ""
 var _slot_btns: Array[Button] = []
+var _tutorial_row: HBoxContainer
+var _btn_tut_guided: Button
+var _btn_tut_skip: Button
 
 ## Width of the title column on the left of the screen.
 const COLUMN_W := 400.0
@@ -167,6 +170,35 @@ func _build_title() -> void:
 		_request_new_action("campus")
 	)
 	actions.add_child(_start_btn)
+
+	# Part 5: Offer Guided Opening / Skip at the start (returning players skip by default)
+	_tutorial_row = HBoxContainer.new()
+	_tutorial_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	actions.add_child(_tutorial_row)
+
+	_btn_tut_guided = Button.new()
+	_btn_tut_guided.name = "TitleTutorialGuidedBtn"
+	_btn_tut_guided.text = "GUIDED OPENING"
+	_btn_tut_guided.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_tut_guided.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
+	_btn_tut_guided.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -6.0)
+		GameState.replay_tutorial(true)
+		sync_title_controls()
+	)
+	_tutorial_row.add_child(_btn_tut_guided)
+
+	_btn_tut_skip = Button.new()
+	_btn_tut_skip.name = "TitleTutorialSkipBtn"
+	_btn_tut_skip.text = "SKIP TUTORIAL"
+	_btn_tut_skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_tut_skip.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
+	_btn_tut_skip.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -6.0)
+		GameState.skip_tutorial(true)
+		sync_title_controls()
+	)
+	_tutorial_row.add_child(_btn_tut_skip)
 
 	# Difficulty, harder rules and the chapter jump stay folded away until asked for.
 	_options_btn = Button.new()
@@ -481,6 +513,10 @@ func sync_title_controls() -> void:
 	if _btn_std and _btn_hard:
 		_style_choice(_btn_std, GameState.difficulty == "standard")
 		_style_choice(_btn_hard, GameState.difficulty == "hard")
+	if _btn_tut_guided and _btn_tut_skip:
+		var guided_on := GameState.is_tutorial_active()
+		_style_choice(_btn_tut_guided, guided_on)
+		_style_choice(_btn_tut_skip, not guided_on)
 	var active_descs: Array[String] = []
 	for m_key in ["polar_night", "shattered_mind", "blood_echo"]:
 		var active := GameState.is_mutator_active(m_key)

@@ -30,6 +30,7 @@ var _outline_label: Label
 var _brightness_slider: HSlider
 var _brightness_label: Label
 var _highlight_btns: Dictionary = {}
+var _text_scale_btns: Dictionary = {}
 var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
@@ -38,6 +39,7 @@ var _fx_advice_check: CheckBox
 var _fx_steady_check: CheckBox
 var _fx_hatch_check: CheckBox
 var _fs_btn: Button
+var _replay_tutorial_btn: Button
 var _save_return_btn: Button
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
@@ -509,6 +511,33 @@ func _build_journal() -> void:
 		_highlight_btns[m_key] = hbtn
 	_refresh_highlight_buttons()
 
+	var ts_gap := Control.new()
+	ts_gap.custom_minimum_size = Vector2(18, 0)
+	hl_row.add_child(ts_gap)
+	var tsl := Label.new()
+	tsl.text = "TEXT SIZE"
+	MenuStyle.style_label(tsl, "caption", MenuStyle.COL_BRASS_HI)
+	hl_row.add_child(tsl)
+	_text_scale_btns.clear()
+	for scale_pair in [[1.0, "100%"], [1.25, "125%"], [1.5, "150%"]]:
+		var s_val: float = float(scale_pair[0])
+		var s_lbl: String = String(scale_pair[1])
+		var tbtn := Button.new()
+		tbtn.text = s_lbl
+		tbtn.custom_minimum_size = Vector2(62, 28)
+		tbtn.focus_mode = Control.FOCUS_ALL
+		tbtn.pressed.connect(func():
+			GameState.set_ui_text_scale(s_val)
+			_refresh_text_scale_buttons()
+			var mg := ui._main_game()
+			if mg != null:
+				MenuStyle.apply_text_scale(mg.hud, GameState.ui_text_scale)
+				MenuStyle.apply_text_scale(mg.modals, GameState.ui_text_scale)
+		)
+		hl_row.add_child(tbtn)
+		_text_scale_btns[s_lbl] = tbtn
+	_refresh_text_scale_buttons()
+
 	var fx_grid := GridContainer.new()
 	fx_grid.columns = 3
 	fx_grid.add_theme_constant_override("h_separation", 16)
@@ -621,6 +650,23 @@ func _build_journal() -> void:
 		_notify_bindings_changed()
 	)
 	btn_bar.add_child(reset_binds_btn)
+
+	_replay_tutorial_btn = Button.new()
+	_replay_tutorial_btn.name = "ReplayTutorialBtn"
+	_replay_tutorial_btn.text = "REPLAY TUTORIAL"
+	_replay_tutorial_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(_replay_tutorial_btn)
+	_replay_tutorial_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		GameState.replay_tutorial(true)
+		if ui.title:
+			ui.title.sync_title_controls()
+		var mg := ui._main_game()
+		if mg and mg.hud:
+			mg.hud.refresh()
+		GameState.toast_requested.emit("Tutorial reset — guided prompts will appear as needed.", 3.2)
+	)
+	btn_bar.add_child(_replay_tutorial_btn)
 
 	var bar_gap := Control.new()
 	bar_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -817,6 +863,7 @@ func toggle_journal(force = null) -> void:
 	GameState.journal_open = next
 	_journal_overlay.visible = next
 	if next:
+		GameState.note_tutorial_journal()
 		ui.radio.toggle_radio(false)
 		ui.rubbing.close_mural_rubbing()
 		ui.star_lock.close_star_lock()
@@ -1104,7 +1151,21 @@ func _refresh_highlight_buttons() -> void:
 			MenuStyle.style_button_subtle(hbtn)
 
 
+func _refresh_text_scale_buttons() -> void:
+	var active_lbl := "150%" if absf(GameState.ui_text_scale - 1.5) < 0.05 else ("125%" if absf(GameState.ui_text_scale - 1.25) < 0.05 else "100%")
+	for s_lbl in _text_scale_btns.keys():
+		var tbtn: Button = _text_scale_btns[s_lbl]
+		if not is_instance_valid(tbtn):
+			continue
+		if String(s_lbl) == active_lbl:
+			MenuStyle.style_button_primary(tbtn)
+		else:
+			MenuStyle.style_button_subtle(tbtn)
+
+
 func _refresh_settings_controls() -> void:
+	_refresh_highlight_buttons()
+	_refresh_text_scale_buttons()
 	if _vol_slider and _vol_label:
 		_vol_slider.set_value_no_signal(GameState.volume * 100.0)
 		_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)

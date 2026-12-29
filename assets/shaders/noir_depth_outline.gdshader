@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_disabled;
+// Dyer's materials write 1 to the stencil buffer. Skipping those pixels keeps ink lines off his face
+// and coat; the outline around him stays, because it is drawn on the pixels just behind him.
+stencil_mode read, compare_not_equal, 1;
 
 // Forward+ 3D depth + normal-buffer Mignola ink outline pass.
 // Inks real 3D silhouettes and sharp architectural creases only — never floor

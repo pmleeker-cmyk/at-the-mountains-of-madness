@@ -29,7 +29,9 @@ var shoggoth_glow: OmniLight3D
 var shoggoth_sonar_ring: MeshInstance3D
 var shoggoth_lash_reticle: MeshInstance3D
 var shoggoth_lash_spike: MeshInstance3D
+var shoggoth_lunge_telegraph: MeshInstance3D
 var shoggoth_stun_ring: MeshInstance3D
+var elder_pipe_ring: MeshInstance3D
 var stregoicavar_shadow_band: MeshInstance3D
 var innsmouth_tide_plane: MeshInstance3D
 var hyperborea_mirage_nodes: Array[MeshInstance3D] = []
@@ -65,6 +67,13 @@ var _cloth_normal_tex: ImageTexture
 var _slime_normal_tex: ImageTexture
 var _lamp_cone_mat: ShaderMaterial
 var _dyer_rim_mat: ShaderMaterial
+## Render layer used only by Dyer's own meshes (layer 11), and the stencil value that marks his pixels.
+const DYER_LIGHT_LAYER := 1 << 10
+const DYER_STENCIL_REF := 1
+const DYER_KEY_ENERGY := 3.4
+const ALL_LIGHT_LAYERS := 0xFFFFF
+## Soft front light that touches only Dyer, so his face and coat read clearly in every chapter.
+var dyer_key: OmniLight3D
 var _dyer_accent_mat: StandardMaterial3D
 var _dyer_occluded: bool = false
 var _dyer_rim_strength: float = 0.0
@@ -119,6 +128,8 @@ func _ready() -> void:
 
 	# Forward+ 3D depth + normal-buffer Mignola ink pass (only loaded on Forward+; gl_compatibility uses 2D Sobel)
 	if is_forward_plus():
+		# SMAA smooths the ink lines themselves; MSAA only smooths model edges
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 		depth_outline_quad = MeshInstance3D.new()
 		depth_outline_quad.name = "ForwardPlusDepthOutline"
 		var qm := QuadMesh.new()
@@ -168,6 +179,48 @@ func set_dyer_occluded(occluded: bool) -> void:
 
 func get_dyer_rim_strength() -> float:
 	return _dyer_rim_strength
+
+
+## Gives every opaque part of a Dyer rig a clean, sharp finish:
+##  - marks his pixels in the stencil buffer so noir_depth_outline.gdshader inks AROUND him, not over him
+##  - puts him on his own light layer, so the lamps he carries light the room without bleaching him
+##  - samples his cloth and leather with anisotropic filtering so it stays crisp at glancing angles
+func _apply_dyer_clean_finish(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.layers = DYER_LIGHT_LAYER
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+				if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				mat.stencil_reference = DYER_STENCIL_REF
+	for child in node.get_children():
+		_apply_dyer_clean_finish(child)
+
+
+## Marks a companion or NPC rig in the no-ink stencil buffer (so Forward+ depth ink goes AROUND
+## their silhouette instead of across their face and clothing), while leaving them on default
+## world lighting layers (without Dyer's portrait key or pale rim) so Dyer stays the clearest figure.
+static func apply_companion_clean_ink(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+				if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				mat.stencil_reference = DYER_STENCIL_REF
+	for child in node.get_children():
+		apply_companion_clean_ink(child)
 
 
 func _build_dyer_rim_material() -> ShaderMaterial:
@@ -388,6 +441,7 @@ func build_field_companion_rig(companion_id: String) -> Node3D:
 	var rig := _load_glb(path)
 	rig.name = "FieldCompanion_%s" % companion_id
 	rig.set_meta("field_companion", companion_id)
+	apply_companion_clean_ink(rig)
 	return rig
 
 
@@ -466,6 +520,7 @@ func _build_dyer() -> void:
 	_parka_joints.clear()
 	_collect_joints(dyer_parka_rig, _parka_joints)
 	_attach_dyer_warm_accent(_parka_joints, "DyerAccentScarf", false)
+	_apply_dyer_clean_finish(dyer_parka_rig)
 	dyer_mesh.add_child(dyer_parka_rig)
 
 	dyer_professor_rig = _build_professor_rig()
@@ -473,6 +528,7 @@ func _build_dyer() -> void:
 	_professor_joints.clear()
 	_collect_joints(dyer_professor_rig, _professor_joints)
 	_attach_dyer_warm_accent(_professor_joints, "ProfAccentScarf", true)
+	_apply_dyer_clean_finish(dyer_professor_rig)
 	dyer_mesh.add_child(dyer_professor_rig)
 
 	sync_player_costume()
@@ -602,6 +658,22 @@ void fragment() {
 	dyer_belt_lantern.position = Vector3(-0.22, 0.95, 0.35)
 	dyer_root.add_child(dyer_belt_lantern)
 
+	# The lamps Dyer carries sit centimetres from his coat and burn it out to white. They keep lighting
+	# the room; he is lit instead by one soft portrait light that touches nothing else.
+	dyer_halo.light_cull_mask = ALL_LIGHT_LAYERS & ~DYER_LIGHT_LAYER
+	dyer_belt_lantern.light_cull_mask = ALL_LIGHT_LAYERS & ~DYER_LIGHT_LAYER
+	dyer_key = OmniLight3D.new()
+	dyer_key.name = "DyerPortraitKey"
+	dyer_key.light_color = Color(1.0, 0.95, 0.88)
+	dyer_key.light_energy = DYER_KEY_ENERGY
+	dyer_key.light_specular = 0.15
+	dyer_key.light_volumetric_fog_energy = 0.0
+	dyer_key.omni_range = 6.0
+	dyer_key.omni_attenuation = 0.8
+	dyer_key.light_cull_mask = DYER_LIGHT_LAYER
+	dyer_key.position = Vector3(1.1, 2.1, 2.2)
+	dyer_root.add_child(dyer_key)
+
 
 func _build_shoggoth() -> void:
 	shoggoth_root = Node3D.new()
@@ -699,6 +771,44 @@ func _build_shoggoth() -> void:
 	shoggoth_stun_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shoggoth_stun_ring.visible = false
 	add_child(shoggoth_stun_ring)
+
+	# Diegetic 3D ground strike-lane telegraph showing exact Shoggoth lunge path during windup
+	shoggoth_lunge_telegraph = MeshInstance3D.new()
+	var lplane := BoxMesh.new()
+	lplane.size = Vector3(4.6, 0.05, 1.35)
+	var ltmat := StandardMaterial3D.new()
+	ltmat.albedo_color = Color(0.95, 0.16, 0.12, 0.42)
+	ltmat.emission_enabled = true
+	ltmat.emission = Color(1.0, 0.22, 0.14)
+	ltmat.emission_energy_multiplier = 3.2
+	ltmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ltmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lplane.material = ltmat
+	shoggoth_lunge_telegraph.mesh = lplane
+	shoggoth_lunge_telegraph.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shoggoth_lunge_telegraph.visible = false
+	add_child(shoggoth_lunge_telegraph)
+
+	# Diegetic 3D Elder Thing concentric cyan-verdigris acoustic piping ring
+	elder_pipe_ring = MeshInstance3D.new()
+	var eptorus := TorusMesh.new()
+	eptorus.inner_radius = 1.05
+	eptorus.outer_radius = 1.24
+	eptorus.rings = 18
+	eptorus.ring_segments = 6
+	var epmat := StandardMaterial3D.new()
+	epmat.albedo_color = Color(0.45, 0.94, 0.96, 0.72)
+	epmat.emission_enabled = true
+	epmat.emission = Color(0.48, 0.96, 1.0)
+	epmat.emission_energy_multiplier = 3.4
+	epmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	epmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	eptorus.material = epmat
+	elder_pipe_ring.mesh = eptorus
+	elder_pipe_ring.rotation_degrees.x = 90.0
+	elder_pipe_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elder_pipe_ring.visible = false
+	add_child(elder_pipe_ring)
 
 	# Chapter VIII: visible sweeping Monolith Shadow band (6.4m wide translucent dark violet-indigo veil)
 	stregoicavar_shadow_band = MeshInstance3D.new()
@@ -1633,6 +1743,12 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			dyer_rim.light_color = Color(0.84, 0.92, 0.98)
 			dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else 2.1)
 
+	if dyer_key:
+		var crouched: bool = sliding or GameState.in_low_tunnel
+		dyer_key.position = Vector3(1.1 * float(GameState.player_dir), 1.5 if crouched else 2.1, 2.2)
+		var key_mul := 0.30 if GameState.hidden_full else (0.55 if GameState.hidden else 1.0)
+		dyer_key.light_energy = DYER_KEY_ENERGY * key_mul * (0.62 if GameState.chapter == 0 else 1.0)
+
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:
 		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if (sliding or GameState.in_low_tunnel) else 0.96 + bob * 0.5, 0.36)
@@ -1742,24 +1858,75 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			else:
 				eg.light_color = Color(0.76, 0.44, 1.0) if et_clash > 0.0 else Color(0.42, 0.88, 0.94)
 				eg.light_energy = 3.6 if et_clash > 0.0 else (1.75 if flying else 0.85)
+		# Physical forward pitch toward Dyer during sonic piping windup + expanding 3D acoustic ring
+		var et_dir := 1.0 if GameState.player_x >= float(elder_node["x"]) else -1.0
+		var target_et_tilt := -et_dir * 0.24 if et_windup > 0.0 else 0.0
+		et_n.rotation.z = lerpf(et_n.rotation.z, target_et_tilt, clampf(delta * 10.0, 0.0, 1.0))
+		if elder_pipe_ring:
+			elder_pipe_ring.visible = et_windup > 0.0
+			if et_windup > 0.0:
+				var pulse_p := fposmod(_time * 2.8, 1.0)
+				var sc_ep := 0.55 + pulse_p * 2.45
+				elder_pipe_ring.position = Vector3(float(elder_node["x"]), et_y + hover_bob + 1.35, 0.15)
+				elder_pipe_ring.scale = Vector3(sc_ep, sc_ep, sc_ep)
+				var ep_mat := (elder_pipe_ring.mesh as TorusMesh).material as StandardMaterial3D
+				if ep_mat:
+					ep_mat.albedo_color.a = clampf((1.0 - pulse_p) * 0.82, 0.08, 0.82)
+	elif elder_pipe_ring:
+		elder_pipe_ring.visible = false
 
-	# Living Shoggoth: protoplasmic breathing, tracking crimson eye-clusters, & reaching pseudopod pivots
+	# Living Shoggoth: protoplasmic breathing, physical coil/lunge/stagger, tracking eyes & reaching pseudopods
 	var lashing := GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0
 	var show_shog := GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or GameState.player_x > GameState.ruins_start_x - 10.0 or GameState.shoggoth_flash > 0.05 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0 or lashing)
 	shoggoth_root.visible = show_shog
 	shoggoth_root.position = Vector3(GameState.shoggoth_x, 0.0, 0.05)
+	var shog_dir := 1.0 if GameState.player_x >= GameState.shoggoth_x else -1.0
 	if GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0:
-		var w_jitter := sin(_time * 48.0) * 0.06
-		shoggoth_mesh.scale = Vector3(0.92 + w_jitter, 0.86 - w_jitter * 0.5, 1.14)
-		shoggoth_glow.light_energy = 8.5 + sin(_time * 36.0) * 2.0
+		# Unmistakable physical coil-back and crimson swell before erupting
+		var w_jitter := sin(_time * 48.0) * 0.07
+		shoggoth_mesh.scale = Vector3(0.86 + w_jitter, 1.02 - w_jitter * 0.4, 1.18)
+		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, -shog_dir * 0.46, clampf(delta * 12.0, 0.0, 1.0))
+		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, shog_dir * 0.24, clampf(delta * 12.0, 0.0, 1.0))
+		shoggoth_glow.light_color = Color(1.0, 0.16, 0.10)
+		shoggoth_glow.light_energy = 9.5 + sin(_time * 40.0) * 2.4
+	elif GameState.shoggoth_state == "LUNGE":
+		# Violent forward stretch and low predatory lean
+		shoggoth_mesh.scale = Vector3(1.24, 0.68, 1.02)
+		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, shog_dir * 0.36, clampf(delta * 18.0, 0.0, 1.0))
+		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, -shog_dir * 0.20, clampf(delta * 18.0, 0.0, 1.0))
+		shoggoth_glow.light_color = Color(1.0, 0.26, 0.14)
+		shoggoth_glow.light_energy = 8.2
+	elif GameState.shoggoth_stun > 0.0:
+		# Flattened staggered recoil with amber-stun shudder
+		var st_shudder := sin(_time * 32.0) * 0.05
+		shoggoth_mesh.scale = Vector3(1.18 + st_shudder, 0.56 - st_shudder * 0.5, 1.14)
+		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, -shog_dir * 0.25, clampf(delta * 10.0, 0.0, 1.0))
+		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, shog_dir * 0.12, clampf(delta * 10.0, 0.0, 1.0))
+		shoggoth_glow.light_color = Color(0.96, 0.62, 0.24)
+		shoggoth_glow.light_energy = 5.4
 	else:
-		var rate := 14.0 if GameState.shoggoth_stun > 0.0 else (6.5 if GameState.shoggoth_state == "HUNT" else 3.4)
+		var rate := 6.5 if GameState.shoggoth_state == "HUNT" else 3.4
 		shoggoth_mesh.scale = Vector3(
 			1.06 + sin(_time * rate) * 0.06,
 			0.78 + cos(_time * rate * 0.85) * 0.04,
 			1.06
 		)
-		shoggoth_glow.light_energy = 5.6 if (GameState.shoggoth_stun > 0.0 or GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state in ["HUNT", "LUNGE"] or lashing) else 2.4
+		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+		shoggoth_glow.light_color = Color(0.96, 0.22, 0.14)
+		shoggoth_glow.light_energy = 5.6 if (GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state == "HUNT" or lashing) else 2.4
+
+	if shoggoth_lunge_telegraph:
+		var show_tele := show_shog and GameState.shoggoth_windup > 0.0
+		shoggoth_lunge_telegraph.visible = show_tele
+		if show_tele:
+			var charge_t := clampf(1.0 - GameState.shoggoth_windup / 0.65, 0.15, 1.0)
+			var lane_len := 1.8 + charge_t * 3.6
+			shoggoth_lunge_telegraph.position = Vector3(GameState.shoggoth_x + shog_dir * (0.9 + lane_len * 0.5), 0.05, _shog_z_sim)
+			shoggoth_lunge_telegraph.scale = Vector3(lane_len / 4.6, 1.0, 0.85 + 0.25 * absf(sin(_time * 24.0)))
+			var lt_mat := (shoggoth_lunge_telegraph.mesh as BoxMesh).material as StandardMaterial3D
+			if lt_mat:
+				lt_mat.albedo_color.a = 0.28 + charge_t * 0.44
 
 	# Articulated tracking crimson eye-clusters & reaching pseudopods orienting toward Dyer
 	var tracking_dyer := (not GameState.hidden_full) and (GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"] or GameState.escape_active or lashing)

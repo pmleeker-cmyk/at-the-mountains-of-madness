@@ -101,9 +101,23 @@ static func migrate_legacy_user_data(storage_dir: String) -> void:
 			DirAccess.copy_absolute(src, dst)
 
 
+static func has_returning_player_data(storage_dir: String) -> bool:
+	if FileAccess.file_exists(join_dir(storage_dir, "archive.json")):
+		return true
+	for s_idx in range(1, SAVE_SLOT_COUNT + 1):
+		if FileAccess.file_exists(slot_path(storage_dir, s_idx)):
+			return true
+	return false
+
+
 static func load_settings(gs: Node) -> void:
+	var returning := has_returning_player_data(gs._storage_dir)
 	var cfg := ConfigFile.new()
 	if cfg.load(gs.settings_path) != OK:
+		gs.tutorial_status = "skipped" if returning else "active"
+		gs.tutorial_step = "done" if returning else "move"
+		gs.tutorial_move_dist = 0.0
+		gs.tutorial_sneak_dist = 0.0
 		return
 	gs.volume = clampf(float(cfg.get_value("audio", "volume", 0.8)), 0.0, 1.0)
 	gs.muted = bool(cfg.get_value("audio", "muted", false))
@@ -120,6 +134,13 @@ static func load_settings(gs: Node) -> void:
 		gs.dyer_highlight = dh
 	else:
 		gs.dyer_highlight = "subtle"
+	var ts_val := float(cfg.get_value("video", "ui_text_scale", 1.0))
+	if absf(ts_val - 1.5) < 0.05:
+		gs.ui_text_scale = 1.5
+	elif absf(ts_val - 1.25) < 0.05:
+		gs.ui_text_scale = 1.25
+	else:
+		gs.ui_text_scale = 1.0
 	gs.fx_screen_shake = bool(cfg.get_value("video", "fx_screen_shake", true))
 	gs.fx_camera_roll_lock = bool(cfg.get_value("video", "fx_camera_roll_lock", false))
 	gs.fx_chromatic_aberration = bool(cfg.get_value("video", "fx_chromatic_aberration", true))
@@ -133,6 +154,22 @@ static func load_settings(gs: Node) -> void:
 	var sc := String(cfg.get_value("game", "secondary_curio", "none"))
 	if MiskatonicCurios.CATALOG.has(sc):
 		gs.secondary_curio = sc
+	if cfg.has_section("tutorial"):
+		var t_status := String(cfg.get_value("tutorial", "status", "skipped" if returning else "active"))
+		if not (t_status in ["active", "completed", "skipped"]):
+			t_status = "skipped" if returning else "active"
+		var t_step := String(cfg.get_value("tutorial", "step", "done" if t_status != "active" else "move"))
+		if not GuidedOpening.is_valid_step(t_step):
+			t_step = "done" if t_status != "active" else "move"
+		if t_status == "active" and t_step == "done":
+			t_status = "completed"
+		gs.tutorial_status = t_status
+		gs.tutorial_step = t_step
+	else:
+		gs.tutorial_status = "skipped" if returning else "active"
+		gs.tutorial_step = "done" if returning else "move"
+	gs.tutorial_move_dist = 0.0
+	gs.tutorial_sneak_dist = 0.0
 	if cfg.has_section("keybinds"):
 		for act in cfg.get_section_keys("keybinds"):
 			var kc := int(cfg.get_value("keybinds", act, 0))
@@ -156,6 +193,7 @@ static func save_settings(gs: Node) -> void:
 	cfg.set_value("video", "outline_scale", gs.outline_scale)
 	cfg.set_value("video", "brightness", gs.brightness)
 	cfg.set_value("video", "dyer_highlight", gs.dyer_highlight)
+	cfg.set_value("video", "ui_text_scale", gs.ui_text_scale)
 	cfg.set_value("video", "fx_screen_shake", gs.fx_screen_shake)
 	cfg.set_value("video", "fx_camera_roll_lock", gs.fx_camera_roll_lock)
 	cfg.set_value("video", "fx_chromatic_aberration", gs.fx_chromatic_aberration)
@@ -163,6 +201,8 @@ static func save_settings(gs: Node) -> void:
 	cfg.set_value("game", "fx_full_advice", gs.fx_full_advice)
 	cfg.set_value("game", "fx_steady_instruments", gs.fx_steady_instruments)
 	cfg.set_value("video", "fx_cross_hatch", gs.fx_cross_hatch)
+	cfg.set_value("tutorial", "status", gs.tutorial_status)
+	cfg.set_value("tutorial", "step", gs.tutorial_step)
 	for act in gs.custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(gs.custom_keybinds[act]))
 	for act in gs.custom_joybinds.keys():
@@ -244,6 +284,7 @@ static func save_run(gs: Node, checkpoint_label: String = "Expedition Log") -> b
 	var ok := write_json_atomic(gs.save_run_path, snap)
 	if ok:
 		gs._save_corrupt = false
+		gs.save_scholar_profile()
 	return ok
 
 
@@ -291,6 +332,9 @@ static func load_saved_run(gs: Node) -> bool:
 	for field in gs.RUN_SAVE_FIELDS.keys():
 		if d.has(field):
 			gs._load_run_field(field, d[field], gs.RUN_SAVE_FIELDS[field])
+	# 2b. Once a shared scholar profile exists in archive.json, it overrides any older
+	# scholar fields inside a run save so loading an older slot never rolls back XP, skills, or gear.
+	gs.load_scholar_profile()
 	for flag in gs.WORLD_SAVE_FLAGS:
 		var objs: Array = gs.get(String(flag["list"]))
 		var saved_flags = d.get(String(flag["save_as"]), [])

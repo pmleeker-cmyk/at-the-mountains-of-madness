@@ -104,24 +104,25 @@ def _head_ring(y, front, back, half_w, cx, taper, sides=20):
 def build(out_path):
     k = Kit()
 
-    tweed = mat("ProfTweed", rough=0.92, tex=tex_tweed("prof_tweed", (0.17, 0.125, 0.095), (0.33, 0.265, 0.20)), normal_strength=0.8)
-    vest = mat("ProfWaistcoat", rough=0.86, tex=tex_cloth("prof_vest", (0.105, 0.125, 0.10), (0.19, 0.215, 0.17)))
-    shirt = mat("ProfShirt", rough=0.78, tex=tex_cloth("prof_shirt", (0.70, 0.67, 0.60), (0.84, 0.82, 0.76), threads=48))
-    tie = mat("ProfTie", rough=0.70, tex=tex_cloth("prof_tie", (0.27, 0.055, 0.065), (0.42, 0.10, 0.10), threads=40))
-    flannel = mat("ProfTrousers", rough=0.90, tex=tex_cloth("prof_flannel", (0.135, 0.14, 0.155), (0.235, 0.24, 0.26)))
+    tweed = mat("ProfTweed", rough=0.92, tex=tex_tweed("prof_tweed", (0.17, 0.125, 0.095), (0.33, 0.265, 0.20), size=512), normal_strength=0.65)
+    vest = mat("ProfWaistcoat", rough=0.86, tex=tex_cloth("prof_vest", (0.105, 0.125, 0.10), (0.19, 0.215, 0.17), size=256, threads=20))
+    shirt = mat("ProfShirt", rough=0.78, tex=tex_cloth("prof_shirt", (0.70, 0.67, 0.60), (0.84, 0.82, 0.76), threads=36))
+    tie = mat("ProfTie", rough=0.70, tex=tex_cloth("prof_tie", (0.27, 0.055, 0.065), (0.42, 0.10, 0.10), threads=28))
+    flannel = mat("ProfTrousers", rough=0.90, tex=tex_cloth("prof_flannel", (0.135, 0.14, 0.155), (0.235, 0.24, 0.26), size=256, threads=20))
     shoe = mat("ProfOxford", rough=0.36, tex=tex_leather("prof_oxford", (0.13, 0.065, 0.04), (0.27, 0.14, 0.085)), normal_strength=0.35)
     sole = mat("ProfSole", (0.05, 0.04, 0.035), rough=0.7)
     leather = mat("ProfSatchel", rough=0.55, tex=tex_leather("prof_satchel", (0.20, 0.115, 0.065), (0.36, 0.22, 0.125)))
-    skin = mat("ProfSkin", (0.74, 0.55, 0.44), rough=0.62)
-    lip = mat("ProfLip", (0.62, 0.40, 0.36), rough=0.6)
+    skin = mat("ProfSkin", (0.62, 0.43, 0.34), rough=0.76)
+    lip = mat("ProfLip", (0.38, 0.19, 0.17), rough=0.68)
+    brow_hair = mat("ProfBrow", (0.04, 0.025, 0.018), rough=0.62)
     hair = mat("ProfHair", rough=0.46, tex=tex_hair("prof_hair", (0.095, 0.062, 0.042), (0.19, 0.13, 0.088)), normal_strength=0.45)
     brass = mat("ProfBrass", (0.84, 0.67, 0.32), rough=0.26, metal=0.9)
-    lens = mat("ProfLens", (0.80, 0.88, 0.90), rough=0.06, alpha=0.10)
-    eye = mat("ProfEye", (0.03, 0.025, 0.02), rough=0.2)
-    sclera = mat("ProfEyeWhite", (0.86, 0.84, 0.80), rough=0.35)
-    iris = mat("ProfIris", (0.20, 0.13, 0.075), rough=0.3)
-    ear_in = mat("ProfEarHollow", (0.56, 0.38, 0.30), rough=0.7)
-    mouth_line = mat("ProfMouthLine", (0.26, 0.13, 0.12), rough=0.7)
+    lens = mat("ProfLens", (0.80, 0.88, 0.90), rough=0.06, alpha=0.08)
+    eye = mat("ProfEye", (0.012, 0.010, 0.010), rough=0.18)
+    sclera = mat("ProfEyeWhite", (0.96, 0.95, 0.92), rough=0.30)
+    iris = mat("ProfIris", (0.06, 0.038, 0.022), rough=0.24)
+    ear_in = mat("ProfEarHollow", (0.44, 0.28, 0.22), rough=0.74)
+    mouth_line = mat("ProfMouthLine", (0.09, 0.032, 0.030), rough=0.70)
     horn = mat("ProfButton", (0.16, 0.11, 0.07), rough=0.4)
     steel = mat("ProfSteel", (0.76, 0.80, 0.84), rough=0.3, metal=0.85)
 
@@ -296,23 +297,24 @@ def build(out_path):
     k.loft(nose, skin, "Nose", smooth=80.0, closed=False, cap_start=False, cap_end=False)
     # brow ridge over the eyes, cheekbones and chin give the face planes for light to catch
     k.sphere(0.03, (0.078, 1.677, 0.0), skin, scale=(0.62, 0.30, 2.1), segs=12, rings=6, name="Brow")
-    # eyes: white, dark iris and pupil, with a lid over the top
+    # eyes: white, dark iris and pupil, with a crisp upper lash and sculpted lids
     for sz in (1.0, -1.0):
-        ez = 0.033 * sz
-        k.sphere(0.0125, (0.088, 1.655, ez), sclera, scale=(0.72, 0.74, 1.12), segs=12, rings=8, name="EyeWhite")
-        k.sphere(0.0066, (0.0955, 1.655, ez), iris, scale=(0.5, 1.0, 1.0), segs=10, rings=6, name="Iris")
-        k.sphere(0.0034, (0.0978, 1.655, ez), eye, scale=(0.5, 1.0, 1.0), segs=8, rings=5, name="Pupil")
-        k.sphere(0.0138, (0.0865, 1.6595, ez), skin, scale=(0.74, 0.52, 1.10), segs=12, rings=6, name="EyeLid")
-        k.sphere(0.012, (0.086, 1.646, ez), skin, scale=(0.66, 0.30, 1.06), segs=10, rings=5, name="LowerLid")
-        k.tube([(0.100, 1.6755, 0.016 * sz), (0.104, 1.6805, 0.032 * sz), (0.097, 1.6775, 0.051 * sz)], 0.0036, hair, segs=5, radii=[0.0032, 0.0030, 0.0016], name="Eyebrow")
+        ez = 0.036 * sz
+        k.sphere(0.0155, (0.090, 1.655, ez), sclera, scale=(0.80, 0.82, 1.24), segs=12, rings=8, name="EyeWhite")
+        k.sphere(0.0098, (0.0975, 1.655, ez + 0.004 * sz), iris, scale=(0.65, 1.0, 1.05), segs=10, rings=6, name="Iris")
+        k.sphere(0.0062, (0.1005, 1.655, ez + 0.005 * sz), eye, scale=(0.65, 1.0, 1.05), segs=8, rings=5, name="Pupil")
+        k.sphere(0.0148, (0.0885, 1.6615, ez), skin, scale=(0.74, 0.44, 1.16), segs=12, rings=6, name="EyeLid")
+        k.tube([(0.098, 1.6625, 0.020 * sz), (0.1025, 1.6645, 0.036 * sz), (0.091, 1.6605, 0.056 * sz)], 0.0036, eye, segs=5, name="EyeLash")
+        k.sphere(0.012, (0.0875, 1.6445, ez), skin, scale=(0.66, 0.26, 1.08), segs=10, rings=5, name="LowerLid")
+        k.tube([(0.102, 1.6765, 0.014 * sz), (0.107, 1.6825, 0.034 * sz), (0.096, 1.6795, 0.056 * sz), (0.082, 1.6745, 0.066 * sz)], 0.0066, brow_hair, segs=6, radii=[0.0064, 0.0066, 0.0054, 0.0034], name="Eyebrow")
         # ear: rim, hollow and lobe
         k.sphere(0.030, (-0.006, 1.633, 0.082 * sz), skin, scale=(0.60, 1.0, 0.26), segs=12, rings=7, rot=(0, -14 * sz, -8), name="Ear")
         k.sphere(0.017, (-0.001, 1.635, 0.0868 * sz), ear_in, scale=(0.60, 1.0, 0.16), segs=8, rings=5, rot=(0, -14 * sz, -8), name="EarHollow")
         k.sphere(0.011, (-0.002, 1.605, 0.081 * sz), skin, scale=(0.8, 1.0, 0.5), segs=8, rings=5, name="EarLobe")
-    # mouth: upper and lower lip with a dark line between
-    k.sphere(0.02, (0.094, 1.5745, 0.0), lip, scale=(0.46, 0.20, 1.22), segs=12, rings=5, name="UpperLip")
-    k.sphere(0.02, (0.092, 1.5665, 0.0), lip, scale=(0.46, 0.26, 1.05), segs=12, rings=5, name="LowerLip")
-    k.box((0.008, 0.0024, 0.044), (0.0985, 1.5708, 0.0), mouth_line, bevel=0.001, name="MouthLine")
+    # mouth: upper and lower lip with a crisp curved dark line wrapping cleanly to the profile corner
+    k.sphere(0.022, (0.0965, 1.5760, 0.0), lip, scale=(0.52, 0.25, 1.32), segs=12, rings=5, name="UpperLip")
+    k.sphere(0.022, (0.0945, 1.5655, 0.0), lip, scale=(0.52, 0.30, 1.18), segs=12, rings=5, name="LowerLip")
+    k.tube([(0.080, 1.5712, -0.036), (0.097, 1.5712, -0.018), (0.1035, 1.5715, 0.0), (0.097, 1.5712, 0.018), (0.080, 1.5712, 0.036)], 0.0042, mouth_line, segs=6, radii=[0.0032, 0.0042, 0.0044, 0.0042, 0.0032], name="MouthLine")
 
     # neat side-parted 1930s hair in layers: short back and sides, a fuller top, and a swept fringe
     k.uv_scale = 14.0
