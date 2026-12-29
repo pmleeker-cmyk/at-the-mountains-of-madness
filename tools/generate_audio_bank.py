@@ -581,6 +581,245 @@ def build_all() -> None:
     sn = modal_body(0.55, [(880.0, 0.78, 5.5), (1760.0, 0.24, 8.5)], 3.0)
     save_wav("sonar", hall_reverb(sn, 0.48, 0.82), 0.76)
 
+    # 39. Miskatonic Campus foley & ambience (14 cues including lazy-loaded 1931 gramophone waltz)
+    ct = modal_body(0.08, [(1860.0, 0.65, 95.0), (3120.0, 0.40, 125.0)], 2.0)
+    ct += fft_band(RNG.standard_normal(len(ct)), 2200.0, 6800.0) * np.exp(-np.linspace(0, 18, len(ct))) * 0.25
+    save_wav("clock_tick", ct, 0.72)
+
+    ctk = modal_body(0.09, [(1420.0, 0.70, 88.0), (2480.0, 0.36, 118.0)], 2.0)
+    ctk += fft_band(RNG.standard_normal(len(ctk)), 1700.0, 5600.0) * np.exp(-np.linspace(0, 16, len(ctk))) * 0.24
+    save_wav("clock_tock", ctk, 0.72)
+
+    n = int(SR * 0.16)
+    t = np.linspace(0, 0.16, n, endpoint=False)
+    fpop = fft_band(RNG.standard_normal(n), 950.0, 7200.0) * np.exp(-t * 62.0)
+    fpop += np.sin(2 * np.pi * (240.0 * np.exp(-t * 28.0) + 90.0) * t) * np.exp(-t * 44.0) * 0.55
+    save_wav("fire_pop", hall_reverb(fpop, 0.16, 0.20), 0.76)
+
+    n = int(SR * 2.60)
+    t = np.linspace(0, 2.60, n, endpoint=False)
+    tenv = (np.clip(t / 0.28, 0.0, 1.0) ** 1.3) * np.exp(-np.maximum(0.0, t - 0.24) * 1.35)
+    tenv *= 1.0 + 0.32 * np.sin(2 * np.pi * 2.4 * t) + 0.18 * np.sin(2 * np.pi * 6.1 * t)
+    tfar = fft_band(brown_noise(n), 28.0, 195.0, 2.0) * tenv + fft_band(pink_noise(n), 180.0, 620.0) * tenv * 0.18
+    save_wav("thunder_far", hall_reverb(tfar, 0.34, 0.72), 0.78)
+
+    n = int(SR * 0.92)
+    t = np.linspace(0, 0.92, n, endpoint=False)
+    cenv = np.sin(np.pi * t / 0.92) ** 1.25
+    pulses = 0.45 + 0.55 * (np.abs(np.sin(2 * np.pi * (14.0 - 7.5 * t) * t)) ** 4.0)
+    cf = 175.0 + 85.0 * (t / 0.92) + 18.0 * np.sin(2 * np.pi * 7.2 * t)
+    cph = 2 * np.pi * np.cumsum(cf) / SR
+    creak = (np.sin(cph) + 0.50 * np.sin(2 * cph + 0.4) + 0.28 * np.sin(3.04 * cph)) * cenv * pulses
+    creak = fft_band(creak, 140.0, 1650.0) + modal_body(0.92, [(124.0, 0.25, 4.0), (268.0, 0.20, 6.0)], 4.0) * cenv
+    save_wav("timber_creak", hall_reverb(creak, 0.28, 0.40), 0.74)
+
+    n = int(SR * 0.46)
+    t = np.linspace(0, 0.46, n, endpoint=False)
+    scrape = fft_band(pink_noise(n), 280.0, 2400.0) * np.sin(np.pi * t / 0.46) * 0.58
+    dstop = np.roll(modal_body(0.46, [(165.0, 0.70, 28.0), (390.0, 0.42, 42.0)], 4.0), int(0.28 * SR))
+    dstop[:int(0.28 * SR)] = 0.0
+    dpull = modal_body(0.46, [(920.0, 0.34, 48.0), (2180.0, 0.20, 66.0)], 2.0) * 0.55
+    save_wav("card_drawer", hall_reverb(scrape + dstop + dpull, 0.16, 0.20), 0.76)
+
+    lt = modal_body(0.18, [(420.0, 0.58, 36.0), (1240.0, 0.46, 52.0), (2680.0, 0.28, 72.0)], 2.5)
+    lt2 = np.roll(modal_body(0.18, [(310.0, 0.48, 34.0), (880.0, 0.35, 50.0)], 2.0), int(0.055 * SR))
+    lt2[:int(0.055 * SR)] = 0.0
+    save_wav("latch", hall_reverb(lt + lt2, 0.18, 0.22), 0.76)
+
+    n = int(SR * 0.58)
+    gr = np.zeros(n)
+    for off_t, g_amp in [(0.0, 0.85), (0.14, 0.62), (0.31, 0.45)]:
+        i0 = int(off_t * SR)
+        seg = modal_body(0.22, [(145.0, 0.62, 18.0), (412.0, 0.48, 24.0), (1180.0, 0.36, 36.0), (2420.0, 0.20, 52.0)], 4.0) * g_amp
+        end = min(n, i0 + len(seg))
+        gr[i0:end] += seg[:end - i0]
+    save_wav("gate_rattle", hall_reverb(gr, 0.34, 0.46), 0.78)
+
+    tea = modal_body(0.36, [(2180.0, 0.65, 11.0), (4420.0, 0.42, 16.0), (6380.0, 0.24, 24.0)], 1.5)
+    tea2 = np.roll(modal_body(0.36, [(2340.0, 0.48, 12.0), (4760.0, 0.28, 18.0)], 1.5), int(0.09 * SR))
+    tea2[:int(0.09 * SR)] = 0.0
+    save_wav("tea_clink", hall_reverb(tea + tea2, 0.22, 0.30), 0.72)
+
+    n = int(SR * 0.26)
+    t = np.linspace(0, 0.26, n, endpoint=False)
+    nd_thump = modal_body(0.26, [(260.0, 0.42, 34.0), (1850.0, 0.36, 65.0)], 2.0)
+    nd_hiss = fft_band(pink_noise(n), 1400.0, 6800.0) * np.clip(t / 0.06, 0.0, 1.0) * 0.28
+    nd_pops = ((RNG.random(n) > 0.996).astype(np.float64) * RNG.standard_normal(n)) * 0.75
+    save_wav("needle_drop", nd_thump + nd_hiss + fft_band(nd_pops, 1200.0, 8200.0), 0.74)
+
+    n = int(SR * 0.16)
+    t = np.linspace(0, 0.16, n, endpoint=False)
+    rug = fft_band(brown_noise(n), 55.0, 420.0) * np.exp(-t * 28.0) * 0.85
+    rug += fft_band(pink_noise(n), 320.0, 1500.0) * np.exp(-((t - 0.03) / 0.025) ** 2) * 0.32
+    save_wav("step_rug", rug, 0.72)
+
+    wd = modal_body(0.18, [(148.0, 0.72, 34.0), (312.0, 0.46, 48.0), (740.0, 0.20, 72.0)], 4.0)
+    wd += fft_band(pink_noise(len(wd)), 400.0, 2600.0) * np.exp(-np.linspace(0, 16, len(wd))) * 0.22
+    save_wav("step_wood", hall_reverb(wd, 0.18, 0.24), 0.76)
+
+    fl = modal_body(0.18, [(210.0, 0.56, 44.0), (880.0, 0.40, 58.0), (1920.0, 0.26, 78.0)], 3.0)
+    fl += fft_band(pink_noise(len(fl)), 1200.0, 5800.0) * np.exp(-np.linspace(0, 18, len(fl))) * 0.26
+    save_wav("step_flag", hall_reverb(fl, 0.28, 0.34), 0.76)
+
+    # Seamless 12.0s 1931 horn-filtered acoustic A-minor waltz (Faculty Lounge gramophone, lazy-loaded!)
+    beat = 0.50
+    bars = 8
+    total_g = beat * 3.0 * bars
+    ng = int(SR * total_g)
+    gbuf = np.zeros(ng, dtype=np.float64)
+    mel = [
+        (0.0, 2.0, 440.0), (2.0, 1.0, 523.25),
+        (3.0, 2.0, 659.25), (5.0, 1.0, 587.33),
+        (6.0, 1.0, 523.25), (7.0, 1.0, 493.88), (8.0, 1.0, 440.0),
+        (9.0, 3.0, 415.30),
+        (12.0, 2.0, 349.23), (14.0, 1.0, 440.0),
+        (15.0, 2.0, 523.25), (17.0, 1.0, 493.88),
+        (18.0, 1.0, 440.0), (19.0, 1.0, 415.30), (20.0, 1.0, 493.88),
+        (21.0, 3.0, 440.0),
+    ]
+    bass = [110.0, 110.0, 146.83, 164.81, 87.31, 130.81, 164.81, 110.0]
+    chords = [
+        (261.63, 329.63), (261.63, 329.63), (293.66, 349.23), (246.94, 329.63),
+        (261.63, 349.23), (261.63, 329.63), (246.94, 329.63), (261.63, 329.63),
+    ]
+    for st_b, ln_b, freq in mel:
+        i0 = int(st_b * beat * SR)
+        ln = int(ln_b * beat * 0.96 * SR)
+        tg = np.linspace(0.0, ln / SR, ln, endpoint=False)
+        wow = 1.0 + 0.004 * np.sin(2 * np.pi * 0.55 * (i0 / SR + tg))
+        vib = 1.0 + 0.006 * np.sin(2 * np.pi * 5.6 * tg)
+        ph = 2 * np.pi * np.cumsum(freq * wow * vib) / SR
+        env = np.clip(tg / 0.055, 0.0, 1.0) * (np.clip((ln / SR - tg) / (ln / SR), 0.0, 1.0) ** 0.55)
+        gbuf[i0:i0 + ln] += (0.72 * np.sin(ph) + 0.24 * np.sin(2 * ph) + 0.10 * np.sin(3 * ph)) * env * 0.34
+    for b_idx in range(bars):
+        t0 = b_idx * 3.0 * beat
+        i0 = int(t0 * SR)
+        bln = int(beat * 0.90 * SR)
+        tb = np.linspace(0.0, bln / SR, bln, endpoint=False)
+        gbuf[i0:i0 + bln] += (0.75 * np.sin(2 * np.pi * bass[b_idx] * 2.0 * tb) + 0.22 * np.sin(4 * np.pi * bass[b_idx] * 2.0 * tb)) * np.exp(-tb * 4.5) * 0.22
+        for k_beat in (1.0, 2.0):
+            c0 = int((t0 + k_beat * beat) * SR)
+            cln = int(beat * 0.55 * SR)
+            tc = np.linspace(0.0, cln / SR, cln, endpoint=False)
+            cenv_g = np.exp(-tc * 6.2) * np.clip(tc / 0.015, 0.0, 1.0)
+            for cf_g in chords[b_idx]:
+                gbuf[c0:c0 + cln] += np.sin(2 * np.pi * cf_g * tc) * cenv_g * 0.095
+    # 1931 acoustic horn bandpass + shellac hiss & subtle crackle
+    horn = fft_band(gbuf, 340.0, 2650.0, 2.0)
+    shellac = fft_band(pink_noise(ng), 900.0, 4800.0) * 0.045
+    crk_mask = (RNG.random(ng) > 0.99935).astype(np.float64)
+    crk = fft_band(crk_mask * RNG.standard_normal(ng), 1400.0, 6200.0) * 0.16
+    save_wav("amb_gramophone", seamless_loop(horn + shellac + crk, 0.35), 0.72)
+
+    # 40. Lovecraftian "Tekeli-li!" multi-voice alien piping (3 cues)
+    def build_piping(notes, total_dur):
+        np_n = int(SR * total_dur)
+        out_p = np.zeros(np_n, dtype=np.float64)
+        for st_t, f0, f1, dur_n, amp_n in notes:
+            i0 = int(st_t * SR)
+            ln = min(np_n - i0, int(dur_n * SR))
+            if ln <= 0:
+                continue
+            tn = np.linspace(0.0, ln / SR, ln, endpoint=False)
+            f_curve = f0 + (f1 - f0) * (tn / (ln / SR))
+            vib_p = 1.0 + 0.012 * np.sin(2 * np.pi * 5.8 * tn)
+            ph1 = 2 * np.pi * np.cumsum(f_curve * vib_p) / SR
+            ph2 = 2 * np.pi * np.cumsum(f_curve * 1.498 * vib_p) / SR
+            env_p = np.clip(tn / min(0.08, dur_n * 0.25), 0.0, 1.0) * np.clip((ln / SR - tn) / min(0.14, dur_n * 0.30), 0.0, 1.0)
+            breath = fft_band(pink_noise(ln), max(400.0, f0 * 0.8), 3800.0) * 0.18
+            out_p[i0:i0 + ln] += (0.62 * np.sin(ph1) + 0.28 * np.sin(2 * ph1 + 0.4) + 0.22 * np.sin(ph2) + breath) * env_p * amp_n
+        return hall_reverb(fft_band(out_p, 180.0, 4400.0), 0.48, 0.90)
+
+    save_wav("pipe_beckon", build_piping([
+        (0.0, 440.0, 466.0, 0.48, 0.34),
+        (0.48, 554.0, 523.0, 0.56, 0.34),
+        (1.0, 622.0, 587.0, 0.48, 0.32),
+        (1.48, 493.0, 415.0, 0.85, 0.36),
+    ], 2.40), 0.74)
+
+    save_wav("pipe_mimic", build_piping([
+        (0.0, 740.0, 690.0, 0.16, 0.38),
+        (0.18, 660.0, 610.0, 0.18, 0.38),
+        (0.37, 587.0, 495.0, 0.34, 0.40),
+        (0.72, 523.0, 392.0, 0.42, 0.40),
+        (1.14, 415.0, 290.0, 0.62, 0.42),
+    ], 1.85), 0.76)
+
+    save_wav("pipe_swarm", build_piping([
+        (0.0, 523.0, 325.0, 1.15, 0.28),
+        (0.08, 554.0, 344.0, 1.15, 0.28),
+        (0.16, 659.0, 408.0, 1.15, 0.28),
+        (0.24, 740.0, 458.0, 1.15, 0.26),
+        (0.32, 415.0, 258.0, 1.15, 0.28),
+    ], 1.55), 0.76)
+
+    # 41. Apparatus, puzzle, and environmental foley (13 cues)
+    n = int(SR * 1.25)
+    t = np.linspace(0, 1.25, n, endpoint=False)
+    m_env = (np.clip(t / 0.12, 0.0, 1.0) ** 1.2) * np.exp(-t * 2.1)
+    mthun = fft_band(brown_noise(n), 28.0, 210.0) * m_env * 0.90 + np.sin(2 * np.pi * np.cumsum(76.0 - 48.0 * (t / 1.25)) / SR) * m_env * 0.45
+    save_wav("mirage_thunder", hall_reverb(mthun, 0.42, 0.85), 0.82)
+
+    n = int(SR * 0.34)
+    t = np.linspace(0, 0.34, n, endpoint=False)
+    zap = fft_band(RNG.standard_normal(n), 1800.0, 9600.0) * np.exp(-t * 18.0) * (0.65 + 0.35 * np.sin(2 * np.pi * 60.0 * t))
+    zap += np.sin(2 * np.pi * (120.0 + 480.0 * np.exp(-t * 14.0)) * t) * np.exp(-t * 12.0) * 0.42
+    save_wav("crookes_zap", hall_reverb(zap, 0.20, 0.24), 0.80)
+
+    n = int(SR * 0.56)
+    t = np.linspace(0, 0.56, n, endpoint=False)
+    mb_f = 152.0 + 36.0 * np.sin(2 * np.pi * 7.5 * t)
+    mb_ph = 2 * np.pi * np.cumsum(mb_f) / SR
+    mb = sum((1.0 / k) * np.sin(k * mb_ph) for k in range(1, 9)) * (0.5 + 0.5 * np.sin(2 * np.pi * 24.0 * t))
+    mb = fft_band(mb, 220.0, 2800.0) * (np.sin(np.pi * t / 0.56) ** 0.75)
+    save_wav("migo_buzz", hall_reverb(mb, 0.22, 0.28), 0.74)
+
+    n = int(SR * 0.16)
+    t = np.linspace(0, 0.16, n, endpoint=False)
+    mping = np.sin(2 * np.pi * (780.0 - 10.0 * t / 0.16) * t) * np.clip(t / 0.008, 0.0, 1.0) * np.clip((0.16 - t) / 0.025, 0.0, 1.0)
+    save_wav("morse_ping", hall_reverb(mping, 0.18, 0.22), 0.74)
+
+    n = int(SR * 0.52)
+    t = np.linspace(0, 0.52, n, endpoint=False)
+    ah = fft_band(pink_noise(n), 2100.0, 10200.0) * np.clip(t / 0.04, 0.0, 1.0) * np.exp(-t * 3.8)
+    save_wav("ammonia_hiss", hall_reverb(ah, 0.16, 0.20), 0.74)
+
+    phk = modal_body(0.20, [(1120.0, 0.62, 42.0), (2460.0, 0.44, 58.0), (4120.0, 0.24, 76.0)], 2.5)
+    save_wav("pick_hook", hall_reverb(phk, 0.20, 0.24), 0.78)
+
+    dtn = modal_body(0.08, [(640.0, 0.60, 72.0), (1480.0, 0.36, 98.0)], 1.5)
+    save_wav("dial_turn", dtn, 0.74)
+
+    dlk = modal_body(0.26, [(220.0, 0.68, 22.0), (540.0, 0.54, 28.0), (1320.0, 0.42, 40.0), (2840.0, 0.22, 58.0)], 2.5)
+    save_wav("dial_lock", hall_reverb(dlk, 0.24, 0.32), 0.80)
+
+    n = int(SR * 0.14)
+    t = np.linspace(0, 0.14, n, endpoint=False)
+    df = 920.0 + 780.0 * (1.0 - np.exp(-t * 28.0))
+    drip = np.sin(2 * np.pi * np.cumsum(df) / SR) * np.clip(t / 0.004, 0.0, 1.0) * np.exp(-t * 28.0)
+    save_wav("drip", hall_reverb(drip, 0.38, 0.48), 0.72)
+
+    n = int(SR * 0.09)
+    t = np.linspace(0, 0.09, n, endpoint=False)
+    crk_sfx = fft_band(RNG.standard_normal(n), 1800.0, 8800.0) * np.exp(-t * 72.0)
+    save_wav("crackle", crk_sfx, 0.72)
+
+    n = int(SR * 1.45)
+    t = np.linspace(0, 1.45, n, endpoint=False)
+    gl_env = np.sin(np.pi * t / 1.45) ** 1.15
+    gl = bowed_string(1.45, 58.0, 3.2, 22.0, 0.75) * 0.85 + fft_band(brown_noise(n), 32.0, 160.0) * gl_env * 0.60
+    save_wav("glacier", hall_reverb(gl, 0.44, 0.85), 0.78)
+
+    stn = modal_body(0.28, [(96.0, 0.76, 20.0), (218.0, 0.50, 28.0), (490.0, 0.24, 42.0)], 5.0)
+    stn += fft_band(brown_noise(len(stn)), 60.0, 480.0) * np.exp(-np.linspace(0, 12, len(stn))) * 0.40
+    save_wav("stone", hall_reverb(stn, 0.32, 0.40), 0.80)
+
+    n = int(SR * 0.22)
+    t = np.linspace(0, 0.22, n, endpoint=False)
+    tar = fft_band(brown_noise(n), 65.0, 520.0) * np.exp(-t * 16.0) * 0.80
+    tar += fft_band(pink_noise(n), 900.0, 3600.0) * np.exp(-((t - 0.08) / 0.025) ** 2) * 0.46
+    save_wav("step_tar", hall_reverb(tar, 0.18, 0.24), 0.74)
+
     print(f"Generated {len([f for f in os.listdir(OUT_DIR) if f.endswith('.wav')])} WAV files in {OUT_DIR}")
 
 

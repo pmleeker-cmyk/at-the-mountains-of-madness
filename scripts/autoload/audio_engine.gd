@@ -60,14 +60,20 @@ const AUTHORED_AUDIO_KEYS := [
 	"wind_loop", "static_loop", "shepard_loop", "amb_rain", "amb_fire", "amb_hum",
 	"step_snow", "step_stone", "step_ice", "step_catwalk",
 	"step_wharf", "step_leaves", "step_obsidian", "step_shale", "step_sea",
+	"step_rug", "step_wood", "step_flag", "step_tar",
 	"swing", "hit", "impact_thwack", "damage", "dash",
 	"flare", "explosion", "camera_flash",
 	"telegraph", "lash_warn", "clash_roar", "elder", "elder_wing",
-	"polyp_whistle", "migo_drone", "nightgaunt_wing", "jenkin_titter", "jenkin_skitter", "penguin",
+	"polyp_whistle", "migo_drone", "migo_buzz", "nightgaunt_wing", "jenkin_titter", "jenkin_skitter", "penguin",
+	"pipe_beckon", "pipe_mimic", "pipe_swarm",
 	"kettle_simmer", "flask", "heartbeat", "heartbeat_pulse", "lamp_on", "lamp_off", "carbide_sputter",
 	"carpathian_flute", "ibn_ghazi_shimmer", "commoriom_resonance", "stregoicavar_bell", "stregoicavar_drum",
-	"whippoorwill", "surf_swell", "gust_whoosh", "ice_creak",
+	"whippoorwill", "surf_swell", "gust_whoosh", "ice_creak", "mirage_thunder",
+	"clock_tick", "clock_tock", "fire_pop", "thunder_far", "timber_creak",
+	"card_drawer", "latch", "gate_rattle", "tea_clink", "needle_drop",
 	"radio_tune", "lever_clank", "mantle_pick", "workbench_craft", "sonar",
+	"crookes_zap", "morse_ping", "ammonia_hiss", "pick_hook", "dial_turn", "dial_lock",
+	"drip", "crackle", "glacier", "stone",
 	"paper", "page_turn", "brass", "chapter_chord", "beacon", "door_open",
 ]
 const AUTHORED_LOOP_KEYS := ["wind_loop", "static_loop", "shepard_loop", "amb_rain", "amb_fire", "amb_hum"]
@@ -306,7 +312,16 @@ func get_campus_room() -> String:
 func set_gramophone(on: bool) -> void:
 	_gramophone_on = on
 	if on and not _sfx_streams.has("amb_gramophone"):
-		_sfx_streams["amb_gramophone"] = _gen_gramophone_record()
+		var gram_path := "res://assets/audio/amb_gramophone.wav"
+		var loaded_gram: AudioStreamWAV = null
+		if ResourceLoader.exists(gram_path):
+			var res := load(gram_path)
+			if res is AudioStreamWAV:
+				loaded_gram = (res as AudioStreamWAV).duplicate() as AudioStreamWAV
+				loaded_gram.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				loaded_gram.loop_begin = 0
+				loaded_gram.loop_end = loaded_gram.data.size() / (4 if loaded_gram.stereo else 2)
+		_sfx_streams["amb_gramophone"] = loaded_gram if loaded_gram != null else _gen_gramophone_record()
 		(_campus_players["gramophone"] as AudioStreamPlayer).stream = _sfx_streams["amb_gramophone"]
 	if on:
 		play_sfx_at("needle_drop", CAMPUS_GRAMOPHONE_X - _campus_listener_x, -10.0)
