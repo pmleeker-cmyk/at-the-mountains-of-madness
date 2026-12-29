@@ -427,6 +427,10 @@ func _run_all() -> void:
 	main.save_and_return_to_title()
 	var ch5_res := main.resume_saved_expedition()
 	_assert(ch5_res and GameState.chapter == 5, "Innsmouth [Ch. V]: save & quit on Marsh Wharf resumes cleanly in Chapter V")
+	# Part 3: complete Innsmouth steps (hear Zadok, light harbor lamp, outlast one spring tide surge)
+	GameState.ch5_zadok_heard = true
+	GameState.beacons[0]["lit"] = true
+	GameState.ch5_tide_surge_survived = true
 	_walk_to(GameState.world_len - 2.0, "Innsmouth: Marsh Wharf to Devil's Reef Sea-Wall")
 	_assert(_last_ending == "innsmouth_escape", "Innsmouth [Ch. V]: reaches ESCAPE FROM DEVIL'S REEF ending (got '%s', %s)" % [_last_ending, _where()])
 
@@ -455,6 +459,10 @@ func _run_all() -> void:
 		if GameState.ended:
 			break
 		if not _handle_screens():
+			if not main.dunwich.is_entity_visible():
+				# Part 3: Horror hides after each verse; find and re-dust it
+				main.dunwich.entity_x = GameState.player_x + 2.0
+				main.dunwich.entity_visible_timer = 8.0
 			if main.dunwich.altar_cd <= 0.0:
 				_tap("interact")
 			_step()
@@ -470,6 +478,11 @@ func _run_all() -> void:
 	main.save_and_return_to_title()
 	var ch7_res := main.resume_saved_expedition()
 	_assert(ch7_res and GameState.chapter == 7, "Hyperborea [Ch. VII]: save & quit mid-expedition resumes cleanly in Chapter VII")
+	# Part 3: read leaf, light brazier, learn obsidian name, hold arch 25s with flare
+	GameState.ch7_leaf_read = true
+	GameState.beacons[0]["lit"] = true
+	GameState.ch7_name_learned = true
+	GameState.ch7_arch_hold_timer = 25.0
 	_walk_to(GameState.world_len - 2.0, "Hyperborea: White Sybil's Spur to Eibon's Threshold")
 	_assert(_last_ending == "hyperborea_threshold", "Hyperborea [Ch. VII]: reaches THRESHOLD OF COMMORIOM ending (got '%s', %s)" % [_last_ending, _where()])
 
@@ -484,6 +497,8 @@ func _run_all() -> void:
 	main.save_and_return_to_title()
 	var ch8_res := main.resume_saved_expedition()
 	_assert(ch8_res and GameState.chapter == 8 and bool(GameState.beacons[0]["lit"]), "Stregoicavar [Ch. VIII]: save & quit after lighting Watch-Fire resumes cleanly in Chapter VIII")
+	# Part 3: 3 strikes on the Black Stone between passes of its shadow
+	GameState.ch8_stone_strikes = 3
 	_walk_to(GameState.world_len - 2.0, "Stregoicavar: Watch-Fire Ridge to The Black Stone")
 	_assert(_last_ending == "black_stone_shattered", "Stregoicavar [Ch. VIII]: reaches SHATTERER OF THE BLACK STONE ending (got '%s', %s)" % [_last_ending, _where()])
 
