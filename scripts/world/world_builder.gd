@@ -542,13 +542,13 @@ func _apply_part5_visual_polish() -> void:
 				var mat := (mi.get_surface_override_material(s) if mi.get_surface_override_material(s) != null else mi.mesh.surface_get_material(s)) as StandardMaterial3D
 				if mat == null:
 					continue
-				var is_neon_cyan := mat.emission_enabled and mat.emission.b > 0.65 and mat.emission.g > 0.60 and mat.emission.r < 0.55 and mat.emission_energy_multiplier >= 0.85
-				if is_neon_cyan and ("spire" in nlow or "slit" in nlow or "strip" in nlow or "window" in nlow or "bay" in nlow or "wall" in nlow or "tower" in nlow):
+				var is_neon_cyan := mat.emission_enabled and mat.emission.b > 0.65 and mat.emission.g > 0.60 and mat.emission.r < 0.55 and mat.emission_energy_multiplier >= 0.50
+				if is_neon_cyan and not ("lens" in nlow or "lamp" in nlow or "orb" in nlow or "beacon" in nlow):
 					var ice := mat.duplicate() as StandardMaterial3D
 					ice.emission_enabled = false
-					ice.albedo_color = Color(0.56, 0.72, 0.84)
-					ice.roughness = 0.58
-					ice.metallic = 0.05
+					ice.albedo_color = Color(0.54, 0.70, 0.82)
+					ice.roughness = 0.62
+					ice.metallic = 0.04
 					mi.set_surface_override_material(s, ice)
 				elif "plane" in nlow or "fuselage" in nlow or "dornier" in nlow or "wing" in nlow:
 					var pm := mat.duplicate() as StandardMaterial3D

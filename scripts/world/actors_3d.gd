@@ -920,19 +920,19 @@ func _spawn_penguin(x: float, min_x: float, max_x: float, rng: RandomNumberGener
 		if pmi.mesh == null:
 			continue
 		for s in range(pmi.mesh.get_surface_count()):
-			var sm := pmi.mesh.surface_get_material(s) as StandardMaterial3D
+			var sm := (pmi.get_surface_override_material(s) if pmi.get_surface_override_material(s) != null else pmi.mesh.surface_get_material(s)) as StandardMaterial3D
 			if sm == null:
 				continue
 			var dup := sm.duplicate() as StandardMaterial3D
 			dup.emission_enabled = false
-			dup.roughness = 0.92
+			dup.roughness = 0.94
 			dup.metallic = 0.0
-			dup.metallic_specular = 0.10
+			dup.metallic_specular = 0.08
 			var col := dup.albedo_color
-			if col.get_luminance() > 0.65:
-				dup.albedo_color = Color(0.68, 0.72, 0.76) # muted bone-grey pale belly
-			elif col.get_luminance() < 0.25:
-				dup.albedo_color = Color(0.20, 0.25, 0.31) # matte slate back/wings for silhouette
+			if col.get_luminance() > 0.52:
+				dup.albedo_color = Color(0.56, 0.62, 0.68) # muted blind pale bone-grey
+			elif col.get_luminance() < 0.28:
+				dup.albedo_color = Color(0.16, 0.20, 0.26) # dark slate wings/back for silhouette
 			pmi.set_surface_override_material(s, dup)
 	var p_joints: Dictionary = {}
 	_collect_joints(m, p_joints)

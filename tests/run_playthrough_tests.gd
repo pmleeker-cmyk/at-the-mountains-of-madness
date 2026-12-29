@@ -386,19 +386,21 @@ func _run_all() -> void:
 				ok = ok and _walk_to(float(GameState.survey_pylons[2]["x"]), l3 + ": pylon 3")
 				_assert(_last_ending == "insight", "%s: reaches the BEYOND THE MOUNTAINS ending (got '%s', %s)" % [l3, _last_ending, _where()])
 
-	# 4. Freeze: real Heat drain, out on the glacier away from the stove
+	# 4. Freeze: real Heat drain, out on the glacier away from the stove (under Permadeath)
+	GameState.set_mutator("permadeath", true)
 	await _new_run("81S-777", false, true)
 	_walk_to(22.0, "Frozen: walk out onto the glacier")
 	_wait_until(func(): return false, 9000, "Frozen: wait for the cold")
 	_assert(_last_ending == "cold", "Frozen: Heat running out away from the stove reaches FROZEN IN SILENCE (got '%s', %s)" % [_last_ending, _where()])
 
-	# 5. Madness: real Sanity drain on a Shattered Mind run
+	# 5. Madness: real Sanity drain on a Shattered Mind run (under Permadeath)
 	GameState.set_mutator("shattered_mind", true)
 	await _new_run("81S-777", true, false)
 	_gate_choice = 0
 	_walk_to(GameState.gate_x, "Madness: camp to gate")
 	_assert(_last_ending == "madness", "Madness: Sanity running out on a Shattered Mind run reaches THE FINAL WHISPER (got '%s', %s)" % [_last_ending, _where()])
 	GameState.set_mutator("shattered_mind", false)
+	GameState.set_mutator("permadeath", false)
 
 	# 6. Miskatonic University (Chapter IV): bot walks all 5 Arkham zones, engages all 3 Campus Wards, saves/resumes, and seals the Well
 	await _new_run("81S-777", true, true)
