@@ -12,7 +12,7 @@ Antigravity's current job is in `docs/handoff/ANTIGRAVITY_NEXT.md` on the `rpg` 
 
 ## Who does what
 
-- **Paul** decides. Only he approves a merge.
+- **Paul** decides. He has given Claude the power to approve story drafts and to merge finished jobs into `rpg`. Anything that goes into `main` still needs Paul.
 - **Antigravity** builds the game.
 - **Gemini** writes the story in Google Drive.
 - **Claude** reviews pull requests and drafts, puts approved story text into `data/rpg/`, and writes the next job.
