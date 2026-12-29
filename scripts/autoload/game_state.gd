@@ -336,7 +336,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "ui_text_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
-		"tutorial_status", "tutorial_step",
+		"tutorial_status", "tutorial_step", "tutorial_steps_done",
 		"_default_input_events", "_storage_dir", "active_save_slot", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
@@ -348,6 +348,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"shifted_mural_redecoded", "_curio_synergies_granted", "_loading_run",
 		"_archive_corrupt", "_save_corrupt",
 		"tutorial_move_dist", "tutorial_sneak_dist", "tutorial_protect_toast_cd",
+		"tutorial_ruins_time", "tutorial_flare_gifted",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -399,11 +400,15 @@ var outline_scale: float = 1.0
 var brightness: float = 1.0
 var dyer_highlight: String = "subtle"
 var ui_text_scale: float = 1.0 # 1.0 (100%), 1.25 (125%), or 1.5 (150%)
+const TUTORIAL_RUINS_PROTECT_MAX_SEC := 180.0
 var tutorial_status: String = "active" # "active", "completed", "skipped" (stored in settings.cfg)
 var tutorial_step: String = "move"
+var tutorial_steps_done: Array[String] = []
 var tutorial_move_dist: float = 0.0
 var tutorial_sneak_dist: float = 0.0
 var tutorial_protect_toast_cd: float = 0.0
+var tutorial_ruins_time: float = 0.0
+var tutorial_flare_gifted: bool = false
 var equipped_curio: String = "none"
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
@@ -717,6 +722,8 @@ func set_storage_dir(dir: String) -> void:
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
 	tutorial_protect_toast_cd = 0.0
+	tutorial_ruins_time = 0.0
+	tutorial_flare_gifted = false
 	fx_haptics = true
 	fx_cross_hatch = true
 	fx_full_advice = false
@@ -3582,8 +3589,26 @@ func is_tutorial_active() -> bool:
 	return tutorial_status == "active" and tutorial_step != "done"
 
 
+func is_tutorial_step_done(step_id: String) -> bool:
+	if tutorial_steps_done.has(step_id):
+		return true
+	return tutorial_status != "active" or tutorial_step == "done"
+
+
 func is_tutorial_death_protected() -> bool:
-	return is_tutorial_active()
+	return chapter == 1 and is_tutorial_active() and tutorial_ruins_time < TUTORIAL_RUINS_PROTECT_MAX_SEC
+
+
+func is_shoggoth_held_back() -> bool:
+	return chapter == 1 and is_tutorial_death_protected() and not is_tutorial_step_done("hiding") and not escape_active
+
+
+func ensure_tutorial_flare() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "flares" and flares <= 0 and not tutorial_flare_gifted:
+		flares = 1
+		tutorial_flare_gifted = true
+		toast_requested.emit("You find a spare magnesium flare in your parka pocket.", 3.5)
+		state_changed.emit()
 
 
 func get_tutorial_prompt() -> String:
@@ -3595,6 +3620,7 @@ func get_tutorial_prompt() -> String:
 func skip_tutorial(persist: bool = true) -> void:
 	tutorial_status = "skipped"
 	tutorial_step = "done"
+	tutorial_steps_done.clear()
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
 	if persist:
@@ -3605,9 +3631,15 @@ func skip_tutorial(persist: bool = true) -> void:
 func replay_tutorial(persist: bool = true) -> void:
 	tutorial_status = "active"
 	tutorial_step = "jump" if (started and chapter == 1) else "move"
+	tutorial_steps_done.clear()
+	if tutorial_step == "jump":
+		for sid in ["move", "use", "journal"]:
+			tutorial_steps_done.append(sid)
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
 	tutorial_protect_toast_cd = 0.0
+	tutorial_ruins_time = 0.0
+	tutorial_flare_gifted = false
 	if persist:
 		save_settings()
 	state_changed.emit()
@@ -3617,82 +3649,106 @@ func set_tutorial_step(step_id: String, persist: bool = true) -> void:
 	if not GuidedOpening.is_valid_step(step_id):
 		return
 	tutorial_step = step_id
+	tutorial_steps_done.clear()
 	if step_id == "done":
 		tutorial_status = "completed"
+		for sid in GuidedOpening.STEP_ORDER:
+			if sid != "done":
+				tutorial_steps_done.append(sid)
 	else:
 		tutorial_status = "active"
+		var target_idx := GuidedOpening.step_index(step_id)
+		for i in range(target_idx):
+			var sid_prev: String = GuidedOpening.STEP_ORDER[i]
+			if sid_prev != "done":
+				tutorial_steps_done.append(sid_prev)
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
+	tutorial_flare_gifted = false
 	if persist:
 		save_settings()
 	state_changed.emit()
 
 
+func _advance_tutorial_cursor() -> void:
+	for sid in GuidedOpening.STEP_ORDER:
+		if sid == "done":
+			tutorial_step = "done"
+			tutorial_status = "completed"
+			return
+		if not tutorial_steps_done.has(sid):
+			tutorial_step = sid
+			return
+
+
 func complete_tutorial_step(step_id: String) -> bool:
-	if not is_tutorial_active() or tutorial_step != step_id:
+	if not is_tutorial_active() or not GuidedOpening.is_valid_step(step_id) or step_id == "done":
 		return false
-	var nxt := GuidedOpening.next_step(step_id)
-	tutorial_step = nxt
-	tutorial_move_dist = 0.0
-	tutorial_sneak_dist = 0.0
-	if nxt == "done":
-		tutorial_status = "completed"
+	if tutorial_steps_done.has(step_id):
+		return false
+	tutorial_steps_done.append(step_id)
+	if step_id == "move":
+		tutorial_move_dist = 0.0
+	elif step_id == "noise":
+		tutorial_sneak_dist = 0.0
+	_advance_tutorial_cursor()
+	ensure_tutorial_flare()
 	save_settings()
 	state_changed.emit()
 	return true
 
 
 func note_tutorial_move(dx: float) -> void:
-	if is_tutorial_active() and chapter == 0 and tutorial_step == "move":
+	if is_tutorial_active() and chapter == 0 and not tutorial_steps_done.has("move"):
 		tutorial_move_dist += absf(dx)
 		if tutorial_move_dist >= 1.2:
 			complete_tutorial_step("move")
 
 
 func note_tutorial_use() -> void:
-	if is_tutorial_active() and chapter == 0 and tutorial_step == "use":
+	if is_tutorial_active() and chapter == 0 and not tutorial_steps_done.has("use"):
 		complete_tutorial_step("use")
 
 
 func note_tutorial_journal() -> void:
-	if is_tutorial_active() and chapter == 0 and tutorial_step == "journal":
+	if is_tutorial_active() and chapter == 0 and not tutorial_steps_done.has("journal"):
 		complete_tutorial_step("journal")
 
 
 func note_tutorial_jump() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "jump":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("jump"):
 		complete_tutorial_step("jump")
 
 
 func note_tutorial_dash() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "dash":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("dash"):
 		complete_tutorial_step("dash")
 
 
 func note_tutorial_lamp() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "lamp":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("lamp"):
 		complete_tutorial_step("lamp")
 
 
 func note_tutorial_warmth_sanity() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "warmth_sanity":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("warmth_sanity"):
 		complete_tutorial_step("warmth_sanity")
 
 
 func note_tutorial_noise(dx: float) -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "noise" and sneaking:
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("noise") and sneaking:
 		tutorial_sneak_dist += absf(dx)
 		if tutorial_sneak_dist >= 0.55:
 			complete_tutorial_step("noise")
 
 
 func note_tutorial_hiding() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "hiding" and hidden_full:
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("hiding") and hidden_full:
 		complete_tutorial_step("hiding")
 
 
 func note_tutorial_flare() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "flares":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("flares"):
 		complete_tutorial_step("flares")
 
 

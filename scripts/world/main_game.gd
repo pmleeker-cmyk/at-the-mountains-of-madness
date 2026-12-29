@@ -951,6 +951,9 @@ func step_simulation(delta: float) -> void:
 	GameState.drop_through_timer = maxf(0.0, GameState.drop_through_timer - dt)
 	GameState.crouch_tap_timer = maxf(0.0, GameState.crouch_tap_timer - dt)
 	GameState.tutorial_protect_toast_cd = maxf(0.0, GameState.tutorial_protect_toast_cd - dt)
+	if GameState.chapter == 1 and GameState.is_tutorial_active() and in_ruins:
+		GameState.tutorial_ruins_time += dt
+	GameState.ensure_tutorial_flare()
 
 	var prev_px := GameState.player_x
 	var moving := player.update_movement(dt, in_ruins, is_sea)

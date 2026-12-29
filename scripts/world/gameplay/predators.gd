@@ -100,6 +100,17 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 		GameState.shoggoth_lunging = 0.0
 		GameState.shoggoth_lash_windup = 0.0
 		GameState.shoggoth_lash_active = 0.0
+	elif GameState.is_shoggoth_held_back():
+		GameState.shoggoth_windup = 0.0
+		GameState.shoggoth_lunging = 0.0
+		GameState.shoggoth_lash_windup = 0.0
+		GameState.shoggoth_lash_active = 0.0
+		GameState.shoggoth_state = "STALK"
+		_move_shoggoth_step(float(GameState.shoggoth_patrol_dir) * 1.4 * float(diff["shog_speed_mul"]) * dt, dt)
+		if GameState.shoggoth_x < GameState.ruins_start_x + 4.5:
+			GameState.shoggoth_patrol_dir = 1
+		if GameState.shoggoth_x > GameState.gate_x - 2.5:
+			GameState.shoggoth_patrol_dir = -1
 	elif in_ruins or GameState.escape_active:
 		# Vertical Catwalk Lash telegraphed strike & impact resolution
 		if GameState.shoggoth_lash_windup > 0.0:
