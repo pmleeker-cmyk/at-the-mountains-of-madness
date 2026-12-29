@@ -986,10 +986,52 @@ func _spawn_stalker(kind: String) -> void:
 	var x := stalker_anchor_x(kind)
 	root.position = Vector3(x, 0.0, float(STALKER_Z[kind]))
 	actors.dynamic_root.add_child(root)
+
+	# Bespoke diegetic 3D ground/air telegraph meshes per chapter stalker (readable without any HUD banner)
+	var tele_lane := MeshInstance3D.new()
+	tele_lane.name = "StalkerTelegraphLane"
+	var lbox := BoxMesh.new()
+	lbox.size = Vector3(4.2, 0.045, 1.45 if kind == "dunwich_horror" else 1.08)
+	var lmat := StandardMaterial3D.new()
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.albedo_color = Color(tint.r, tint.g, tint.b, 0.42)
+	lmat.emission_enabled = true
+	lmat.emission = tint
+	lmat.emission_energy_multiplier = 3.0
+	lbox.material = lmat
+	tele_lane.mesh = lbox
+	tele_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tele_lane.visible = false
+	actors.dynamic_root.add_child(tele_lane)
+
+	var tele_ring := MeshInstance3D.new()
+	tele_ring.name = "StalkerTelegraphRing"
+	var rtor := TorusMesh.new()
+	rtor.inner_radius = 0.88
+	rtor.outer_radius = 1.12
+	rtor.rings = 20
+	rtor.ring_segments = 6
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.albedo_color = Color(tint.r, tint.g, tint.b, 0.66)
+	rmat.emission_enabled = true
+	rmat.emission = tint
+	rmat.emission_energy_multiplier = 3.2
+	rtor.material = rmat
+	tele_ring.mesh = rtor
+	if kind == "black_stone_entity":
+		tele_ring.rotation_degrees.x = 90.0
+	tele_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tele_ring.visible = false
+	actors.dynamic_root.add_child(tele_ring)
+
 	stalker = {
 		"kind": kind, "node": root, "mesh": mesh, "joints": joints, "mats": mats, "rim": rim, "fill": fill, "halo": hm,
+		"tele_lane": tele_lane, "tele_lane_mat": lmat, "tele_ring": tele_ring, "tele_ring_mat": rmat,
 		"x": x, "last_x": x, "dir": -1, "stalk": 0.0, "walk": 0.0, "gait": 0.0, "vis": 0.0 if kind == "dunwich_horror" else 1.0,
-		"rise": 0.0, "state": "IDLE",
+		"rise": 0.0, "state": "IDLE", "telegraphing": false,
 	}
 	_update_stalker(0.0)
 
@@ -1025,11 +1067,22 @@ func _update_stalker(dt: float) -> void:
 	var ax := stalker_anchor_x(kind)
 	var dist := absf(ax - GameState.player_x)
 	var stunned := (kind in ["deep_one", "voormis"] and GameState.shoggoth_stun > 0.0) or (kind == "black_stone_entity" and GameState.stregoicavar_eclipse_timer > 0.0)
-	var hunting := kind in ["deep_one", "voormis"] and GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"]
+	var winding_up := false
+	var lunging := false
+	if kind in ["deep_one", "voormis"]:
+		winding_up = GameState.shoggoth_windup > 0.0
+		lunging = GameState.shoggoth_state == "LUNGE"
+	elif kind == "dunwich_horror" and game.dunwich != null and not game.dunwich.banished:
+		winding_up = game.dunwich.shock_telegraph > 0.0
+	elif kind == "black_stone_entity" and GameState.stregoicavar_midnight_timer > 0.0 and not stunned:
+		winding_up = absf(GameState.player_x - GameState.stregoicavar_shadow_x) < 4.8 or GameState.stregoicavar_midnight_timer < 25.0
+	stalker["telegraphing"] = winding_up
+
+	var hunting := (kind in ["deep_one", "voormis"] and GameState.shoggoth_state in ["HUNT", "WINDUP", "LUNGE"]) or winding_up
 	var want_stalk := 0.0 if stunned else (1.0 if (hunting or dist < STALKER_STALK_REACH) else 0.0)
 	var stalk: float = lerpf(float(stalker["stalk"]), want_stalk, 1.0 if snap else clampf(dt * 2.5, 0.0, 1.0))
 	stalker["stalk"] = stalk
-	stalker["state"] = "RECOIL" if stunned else ("STALK" if want_stalk > 0.5 else "IDLE")
+	stalker["state"] = "RECOIL" if stunned else ("WINDUP" if winding_up else ("STALK" if want_stalk > 0.5 else "IDLE"))
 
 	# a prowl of its own round the anchor, so it is never a statue even when the pursuer waits
 	var prowl := 0.0
@@ -1050,11 +1103,12 @@ func _update_stalker(dt: float) -> void:
 
 	# facing: toward Dyer when stalking, otherwise the way it walks
 	if kind != "black_stone_entity":
-		if stalk > 0.4 or stunned:
+		if stalk > 0.4 or stunned or winding_up:
 			stalker["dir"] = 1 if GameState.player_x >= x else -1
 		elif absf(x - last_x) > 0.0005:
 			stalker["dir"] = 1 if x > last_x else -1
 	var dir: int = int(stalker["dir"])
+	var dir_f := float(dir)
 	var face := 0.0 if dir >= 0 else PI
 	if kind == "black_stone_entity":
 		face = -0.95 # squatting beside the monolith, turned out toward the path
@@ -1088,57 +1142,110 @@ func _update_stalker(dt: float) -> void:
 				sm.emission = DUST_GLITTER
 				sm.emission_energy_multiplier = (0.30 + 0.14 * sin(t * 9.0 + sm.albedo_color.r * 20.0)) * vis
 	var rim := stalker["rim"] as OmniLight3D
-	rim.light_energy = (2.6 + stalk * 1.6 + (2.0 if stunned else 0.0)) * vis
+	rim.light_energy = (2.6 + stalk * 1.6 + (2.4 if winding_up else 0.0) + (2.0 if stunned else 0.0)) * vis
 	var halo := stalker["halo"] as StandardMaterial3D
-	(stalker["fill"] as OmniLight3D).light_energy = (1.1 + stalk * 0.5) * vis
-	halo.albedo_color.a = (0.30 + stalk * 0.16) * vis
+	(stalker["fill"] as OmniLight3D).light_energy = (1.1 + stalk * 0.5 + (0.9 if winding_up else 0.0)) * vis
+	halo.albedo_color.a = (0.30 + stalk * 0.16 + (0.24 if winding_up else 0.0)) * vis
+
+	# Update diegetic 3D physical telegraphs in the walking lane
+	var tele_lane := stalker.get("tele_lane", null) as MeshInstance3D
+	var tele_lane_mat := stalker.get("tele_lane_mat", null) as StandardMaterial3D
+	var tele_ring := stalker.get("tele_ring", null) as MeshInstance3D
+	var tele_ring_mat := stalker.get("tele_ring_mat", null) as StandardMaterial3D
+	if is_instance_valid(tele_lane) and is_instance_valid(tele_ring):
+		if kind in ["deep_one", "voormis"]:
+			tele_lane.visible = winding_up
+			tele_ring.visible = winding_up
+			if winding_up:
+				var charge_p := clampf(1.0 - GameState.shoggoth_windup / 0.65, 0.18, 1.0)
+				var span := 1.8 + charge_p * 3.4
+				tele_lane.position = Vector3(x + dir_f * (0.75 + span * 0.5), 0.045, 0.0)
+				tele_lane.scale = Vector3(span / 4.2, 1.0, (0.95 + 0.25 * absf(sin(t * 20.0))) if kind == "deep_one" else (0.72 + charge_p * 0.25))
+				tele_lane_mat.albedo_color.a = 0.26 + charge_p * 0.42
+				var r_sc := 0.55 + fposmod(t * 3.2, 1.0) * 1.15
+				tele_ring.position = Vector3(x, 0.05, 0.0)
+				tele_ring.scale = Vector3(r_sc, 1.0, r_sc)
+				tele_ring_mat.albedo_color.a = clampf((1.8 - r_sc) * 0.52, 0.10, 0.72)
+		elif kind == "dunwich_horror":
+			# Barrel-wide hoofprint tremor lane + expanding ground shockwave ring (always visible on pasture floor even when Horror is unseen!)
+			tele_lane.visible = winding_up
+			tele_ring.visible = winding_up
+			if winding_up:
+				var sh_p := clampf(1.0 - game.dunwich.shock_telegraph / 0.85, 0.15, 1.0)
+				var h_span := 2.4 + sh_p * 4.6
+				tele_lane.position = Vector3(ax + dir_f * (h_span * 0.45), 0.04, 0.0)
+				tele_lane.scale = Vector3(h_span / 4.2, 1.0, 1.15)
+				tele_lane_mat.albedo_color.a = 0.24 + sh_p * 0.44
+				var wave_r := 0.75 + sh_p * 3.6
+				tele_ring.position = Vector3(ax, 0.06, 0.0)
+				tele_ring.scale = Vector3(wave_r, 1.0, wave_r * 0.65)
+				tele_ring_mat.albedo_color.a = clampf((1.0 - sh_p * 0.65) * 0.78, 0.16, 0.78)
+		elif kind == "black_stone_entity":
+			tele_lane.visible = false
+			var show_psychic := (winding_up or float(stalker["rise"]) > 0.22) and not stunned and GameState.stregoicavar_midnight_timer > 0.0
+			tele_ring.visible = show_psychic
+			if show_psychic:
+				var rate_b := 2.6 if winding_up else 1.25
+				var cyc := fposmod(t * rate_b, 1.0)
+				var p_rad := 0.75 + cyc * (3.2 if winding_up else 2.0)
+				tele_ring.position = Vector3(x, maxf(0.55, y + 1.45), -0.45)
+				tele_ring.scale = Vector3(p_rad, p_rad, p_rad)
+				tele_ring_mat.albedo_color.a = clampf((1.0 - cyc) * (0.76 if winding_up else 0.42), 0.06, 0.78)
 
 	var breath := sin(t * 1.5)
 	var mesh := stalker["mesh"] as Node3D
 	var base: float = float(STALKER_SCALE[kind])
 	match kind:
 		"deep_one":
-			mesh.scale = Vector3(base, base * (1.0 + breath * 0.012), base)
-			# stoops lower and reaches as it stalks; throws its arms across its eyes when the bulb goes
-			mesh.rotation.z = lerpf(mesh.rotation.z, -0.16 * stalk + (0.30 if stunned else 0.0), k)
+			var crouch_y := -0.26 if winding_up else (0.28 if lunging else 0.0)
+			mesh.position.y = lerpf(mesh.position.y, crouch_y, clampf(dt * 12.0, 0.0, 1.0) if not snap else 1.0)
+			mesh.scale = Vector3(base * (1.10 if winding_up else 1.0), base * ((0.82 if winding_up else 1.0) + breath * 0.012), base)
+			# Coils low into amphibian frog-crouch before leaping; throws arms across eyes when flashbulb stuns
+			var target_pitch := -0.38 if winding_up else (0.24 if lunging else (-0.16 * stalk + (0.30 if stunned else 0.0)))
+			mesh.rotation.z = lerpf(mesh.rotation.z, target_pitch, k * 1.8)
 			var swing := sin(gait * 2.2) * 0.42 * walk
-			_sj_rot("Rig_LegNear", Vector3(0.0, 0.0, swing), k * 2.0)
-			_sj_rot("Rig_LegFar", Vector3(0.0, 0.0, -swing), k * 2.0)
-			var reach := 0.55 * stalk
+			_sj_rot("Rig_LegNear", Vector3(0.0, 0.0, -0.55 if winding_up else swing), k * 2.0)
+			_sj_rot("Rig_LegFar", Vector3(0.0, 0.0, -0.45 if winding_up else -swing), k * 2.0)
+			var reach := -0.62 if winding_up else (1.15 if lunging else 0.55 * stalk)
 			var cover := 1.7 if stunned else 0.0
-			_sj_rot("Rig_ArmNear", Vector3(-0.10 * stalk, 0.0, reach + cover - swing * 0.5 + sin(t * 1.1) * 0.05), k)
-			_sj_rot("Rig_ArmFar", Vector3(0.10 * stalk, 0.0, reach * 0.7 + cover + swing * 0.5 + sin(t * 1.1 + 1.0) * 0.05), k)
-			_sj_rot("Rig_Head", Vector3(sin(t * 0.7) * 0.10 * (1.0 - stalk), sin(t * 0.5) * 0.22 * (1.0 - stalk), 0.10 * stalk - (0.35 if stunned else 0.0)), k)
-			# the gills work all the time; the jaw drops as it closes in
-			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.05 + 0.04 * sin(t * 3.1) + 0.30 * stalk)), k * 1.5)
+			_sj_rot("Rig_ArmNear", Vector3(-0.10 * stalk, 0.0, reach + cover - swing * 0.5 + sin(t * 1.1) * 0.05), k * 1.6)
+			_sj_rot("Rig_ArmFar", Vector3(0.10 * stalk, 0.0, reach * 0.8 + cover + swing * 0.5 + sin(t * 1.1 + 1.0) * 0.05), k * 1.6)
+			_sj_rot("Rig_Head", Vector3(sin(t * 0.7) * 0.10 * (1.0 - stalk), sin(t * 0.5) * 0.22 * (1.0 - stalk), (0.24 if winding_up else 0.10 * stalk) - (0.35 if stunned else 0.0)), k)
+			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.05 + 0.04 * sin(t * 3.1) + (0.48 if winding_up else 0.30 * stalk))), k * 1.8)
 		"voormis":
-			mesh.scale = Vector3(base, base * (1.0 + breath * 0.014), base)
-			mesh.rotation.z = lerpf(mesh.rotation.z, -0.12 * stalk + (0.22 if stunned else 0.0), k)
+			var vcrouch_y := -0.22 if winding_up else (0.18 if lunging else 0.0)
+			mesh.position.y = lerpf(mesh.position.y, vcrouch_y, clampf(dt * 12.0, 0.0, 1.0) if not snap else 1.0)
+			mesh.scale = Vector3(base, base * ((0.85 if winding_up else 1.0) + breath * 0.014), base)
+			var vpitch := -0.28 if winding_up else (0.20 if lunging else (-0.12 * stalk + (0.22 if stunned else 0.0)))
+			mesh.rotation.z = lerpf(mesh.rotation.z, vpitch, k * 1.8)
 			var vswing := sin(gait * 2.0) * 0.34 * walk
 			_sj_rot("Rig_LegNear", Vector3(0.0, 0.0, vswing), k * 2.0)
 			_sj_rot("Rig_LegFar", Vector3(0.0, 0.0, -vswing), k * 2.0)
-			# the spear stands grounded on watch, and comes down to the level when it has seen him
-			_sj_rot("Rig_ArmNear", Vector3(0.0, 0.0, -0.95 * stalk + sin(t * 0.8) * 0.02), k)
+			# Cocks bone-spear far back on windup, thrusts level on lunge
+			var spear_ang := -1.38 if winding_up else (0.42 if lunging else (-0.95 * stalk + sin(t * 0.8) * 0.02))
+			_sj_rot("Rig_ArmNear", Vector3(0.0, 0.0, spear_ang), k * 1.8)
 			_sj_rot("Rig_ArmFar", Vector3(0.0, 0.0, 0.35 * stalk + vswing * 0.6 + sin(t * 0.9) * 0.05), k)
 			_sj_rot("Rig_Head", Vector3(0.0, sin(t * 0.33) * 0.45 * (1.0 - stalk), 0.12 * stalk + sin(t * 1.5) * 0.02), k)
-			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.03 + 0.26 * stalk + 0.03 * sin(t * 2.6))), k * 1.5)
+			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.03 + (0.44 if winding_up else 0.26 * stalk) + 0.03 * sin(t * 2.6))), k * 1.5)
 		"dunwich_horror":
-			mesh.scale = Vector3(base * (1.0 + breath * 0.02), base * (1.0 - breath * 0.015), base * (1.0 + sin(t * 1.5 + 1.2) * 0.02))
-			_sj_rot("Rig_Upper", Vector3(sin(t * 0.6) * 0.05, 0.0, sin(t * 0.45) * 0.06 - 0.06 * stalk), k)
+			var rear_swell := 0.08 if winding_up else 0.0
+			mesh.scale = Vector3(base * (1.0 + breath * 0.02 + rear_swell), base * (1.0 - breath * 0.015 + rear_swell * 1.2), base * (1.0 + sin(t * 1.5 + 1.2) * 0.02))
+			_sj_rot("Rig_Upper", Vector3(sin(t * 0.6) * 0.05, 0.0, 0.26 if winding_up else (sin(t * 0.45) * 0.06 - 0.06 * stalk)), k * 1.6)
 			_sj_rot("Rig_Face", Vector3(sin(t * 0.8) * 0.08, sin(t * 0.37) * 0.30 * (1.0 - stalk), -0.16 * stalk), k)
 			for i in range(6):
 				var ph := float(i) * 1.7
-				# each limb gropes on its own; they all reach for him together when he is near
-				_sj_rot("Rig_Limb_%d" % i, Vector3(sin(t * 0.9 + ph) * 0.16, sin(t * 0.7 + ph * 1.3) * 0.22, sin(t * 1.1 + ph) * 0.20 - 0.22 * stalk), k)
+				var slam_lift := 0.52 if winding_up else (-0.22 * stalk)
+				_sj_rot("Rig_Limb_%d" % i, Vector3(sin(t * 0.9 + ph) * 0.16, sin(t * 0.7 + ph * 1.3) * 0.22, sin(t * 1.1 + ph) * 0.20 + slam_lift), k * 1.6)
 		"black_stone_entity":
 			var rise_now: float = float(stalker["rise"])
-			mesh.scale = Vector3.ONE * base
-			# the throat fills and empties; faster, and the mouth wider, as the hour comes on
-			var pulse := 0.5 + 0.5 * sin(t * (1.6 + rise_now * 2.2))
+			var eclipse_squash := 0.76 if stunned else 1.0
+			mesh.scale = Vector3(base * (1.12 if stunned else 1.0), base * eclipse_squash, base)
+			# Throat swells faster when psychic pulse threatens Dyer; shudders during Midsummer Eclipse
+			var pulse := 0.5 + 0.5 * sin(t * (4.8 if winding_up else (1.6 + rise_now * 2.2)))
 			var throat := _sj("Rig_Throat")
 			if throat:
-				throat.scale = Vector3.ONE * (0.92 + pulse * (0.14 + rise_now * 0.10))
-			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.04 + rise_now * 0.30 + pulse * 0.05 + stalk * 0.10)), k)
-			_sj_rot("Rig_Head", Vector3(0.0, sin(t * 0.3) * 0.16 + 0.30 * stalk, sin(t * 0.8) * 0.03 + 0.10 * rise_now), k)
-			_sj_rot("Rig_ArmNear", Vector3(0.0, 0.0, sin(t * 0.7) * 0.04 + 0.10 * stalk), k)
-			_sj_rot("Rig_ArmFar", Vector3(0.0, 0.0, sin(t * 0.7 + 2.0) * 0.04), k)
+				throat.scale = Vector3.ONE * (0.92 + pulse * (0.24 if winding_up else (0.14 + rise_now * 0.10)))
+			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.04 + rise_now * 0.30 + pulse * (0.16 if winding_up else 0.05) + stalk * 0.10)), k)
+			_sj_rot("Rig_Head", Vector3(0.0, sin(t * (14.0 if stunned else 0.3)) * (0.22 if stunned else 0.16) + 0.30 * stalk, sin(t * 0.8) * 0.03 + 0.10 * rise_now), k)
+			_sj_rot("Rig_ArmNear", Vector3(0.0, 0.0, sin(t * 0.7) * 0.04 + (0.34 if winding_up else 0.10 * stalk)), k)
+			_sj_rot("Rig_ArmFar", Vector3(0.0, 0.0, sin(t * 0.7 + 2.0) * 0.04 + (0.28 if winding_up else 0.0)), k)
