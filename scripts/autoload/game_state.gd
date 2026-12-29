@@ -241,6 +241,13 @@ const RUN_SAVE_FIELDS := {
 	# Where Dyer is
 	"player_x": {},
 	"checkpoint_x": {},
+	"ch5_zadok_heard": {},
+	"ch5_tide_surge_survived": {},
+	"ch7_leaf_read": {},
+	"ch7_name_learned": {},
+	"ch7_arch_hold_timer": {"min": 0.0, "max": 25.0},
+	"ch8_stone_strikes": {"min": 0, "max": 3},
+	"ch8_shadow_passed_since_strike": {},
 	"player_y": {"min": 0.0},
 	"player_z": {"min": EXPEDITION_Z_MIN, "max": CAMPUS_Z_MAX},
 	"player_dir": {},
@@ -487,6 +494,13 @@ const EXPEDITION_Z_MAX := 1.35
 var depth_cover_active: bool = false
 var player_x: float = 6.2
 var checkpoint_x: float = -1.0
+var ch5_zadok_heard: bool = false
+var ch5_tide_surge_survived: bool = false
+var ch7_leaf_read: bool = false
+var ch7_name_learned: bool = false
+var ch7_arch_hold_timer: float = 0.0
+var ch8_stone_strikes: int = 0
+var ch8_shadow_passed_since_strike: bool = true
 var player_y: float = 0.0
 var player_z: float = 0.0
 var player_vx: float = 0.0
@@ -2957,6 +2971,9 @@ func enter_innsmouth_expedition(for_load: bool = false) -> void:
 	shoggoth_x = world_len - 5.0
 	shoggoth_state = "STALK"
 	shoggoth_stun = 3.0
+	if not for_load:
+		ch5_zadok_heard = false
+		ch5_tide_surge_survived = false
 	shoggoth_windup = 0.0
 	shoggoth_lunging = 0.0
 	shoggoth_lash_windup = 0.0
@@ -3206,6 +3223,10 @@ func enter_hyperborea_expedition(for_load: bool = false) -> void:
 	shoggoth_x = world_len - 4.5
 	shoggoth_state = "STALK"
 	shoggoth_stun = 4.0
+	if not for_load:
+		ch7_leaf_read = false
+		ch7_name_learned = false
+		ch7_arch_hold_timer = 0.0
 	heat = maxf(heat, 94.0)
 	sanity = maxf(sanity, 78.0)
 	echo = 0.0
@@ -3320,6 +3341,9 @@ func enter_stregoicavar_expedition(for_load: bool = false) -> void:
 	stregoicavar_midnight_timer = 90.0
 	stregoicavar_shadow_x = 28.0
 	stregoicavar_eclipse_timer = 0.0
+	if not for_load:
+		ch8_stone_strikes = 0
+		ch8_shadow_passed_since_strike = true
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note("chapter_8_stregoicavar", "mural", "CHAPTER VIII · THE BLACK STONE OF STREGOICAVAR", "Robert E. Howard", "Following the Cross Plains correspondence and Friedrich von Junzt's Unausprechlichen Kulten, you ascend the twilight ridge of Stregoicavar to shatter the Black Stone before midnight.")
@@ -3855,18 +3879,47 @@ func current_objective() -> Dictionary:
 			return {"text": "Engage the Campus Wards (%d of %d)" % [ward_n, beacons.size()], "x": _objective_x("beacon")}
 		return {"text": "Return to a Campus Ward and seal the Well", "x": _objective_x("beacon")}
 	if chapter == 5:
-		return {"text": "Escape Innsmouth & Signal Devil's Reef", "x": _objective_x("innsmouth_extract")}
+		if not ch5_zadok_heard:
+			return {"text": "Speak with Old Zadok Allen on the wharf", "x": _objective_x("innsmouth_zadok")}
+		if not all_beacons_lit():
+			return {"text": "Light the Harbor Channel Lamp", "x": _objective_x("beacon")}
+		if not ch5_tide_surge_survived:
+			return {"text": "Outlast one spring tide surge on high ground", "x": -1.0}
+		return {"text": "Signal the Coast Guard Cutter at Devil's Reef", "x": _objective_x("innsmouth_extract")}
 	if chapter == 6:
-		return {"text": "Dust the Horror & Recite 3 Verses on Sentinel Hill", "x": _objective_x("dunwich_altar")}
+		return {"text": "Dust the Horror, then recite the next verse at the altar", "x": _objective_x("dunwich_altar")}
 	if chapter == 7:
-		return {"text": "Cross Commoriom & Seal Eibon's Threshold", "x": _objective_x("hyperborea_seal")}
+		if not ch7_leaf_read:
+			return {"text": "Read Eibon's Commoriom leaf", "x": _objective_x_by_id("hyp_eibon_leaf")}
+		if not all_beacons_lit():
+			return {"text": "Light the Hyperborean ward-brazier", "x": _objective_x("beacon")}
+		if not ch7_name_learned:
+			return {"text": "Learn the name from the obsidian rubbing", "x": _objective_x_by_id("hyp_obsidian_rubbing")}
+		if ch7_arch_hold_timer < 25.0:
+			if flares <= 0 and ch7_arch_hold_timer <= 0.0:
+				return {"text": "Recover a flare for Eibon's arch", "x": _objective_x("upper_flare")}
+			return {"text": "Hold the arch with a flare (%ds/25s)" % floori(ch7_arch_hold_timer), "x": _objective_x("hyperborea_seal")}
+		return {"text": "Seal Eibon's Polar Threshold", "x": _objective_x("hyperborea_seal")}
 	if chapter == 8:
-		return {"text": "Shatter the Black Stone at Summit (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
+		if ch8_stone_strikes < 3:
+			if not ch8_shadow_passed_since_strike:
+				return {"text": "Wait for the shadow to pass (%d/3)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
+			if absf(stregoicavar_shadow_x - gate_x) <= 4.5:
+				return {"text": "Wait for the shadow to clear (%d/3)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
+			return {"text": "Strike the Black Stone (%d/3 · %ds)" % [ch8_stone_strikes, ceili(stregoicavar_midnight_timer)], "x": _objective_x("black_stone_altar")}
+		return {"text": "Decide the Black Stone's fate (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
 	var att_n := 0
 	for p in survey_pylons:
 		if bool(p["attuned"]):
 			att_n += 1
 	return {"text": "Attune the Astral Pylons (%d of %d)" % [att_n, survey_pylons.size()], "x": _objective_x("pylon")}
+
+
+func _objective_x_by_id(hid: String) -> float:
+	for h in hotspots:
+		if String(h.get("id", "")) == hid:
+			return float(h.get("x", -1.0))
+	return -1.0
 
 
 ## Where the nearest thing of this kind that still needs doing is, or -1.0.

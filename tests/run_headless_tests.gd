@@ -828,6 +828,7 @@ func _run_all() -> void:
 	TestV612PerfAndSaves.run(self, main, SANDBOX_DIR)
 	TestStage1Visibility.run(self, main, SANDBOX_DIR)
 	TestPart5GuidedOpening.run(self, main, SANDBOX_DIR)
+	preload("res://tests/suites/test_part3_ch5_8_gating.gd").run(self, main, SANDBOX_DIR)
 	TestV7PolishAndTrim.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
@@ -3452,7 +3453,10 @@ func _run_phase6_innsmouth_expedition_tests(main: MainGame) -> void:
 	var res_c5 := main.resume_saved_expedition()
 	_assert(saved_c5 and res_c5 and GameState.chapter == 5 and GameState.zones.size() == 4, "Save and resume restores Chapter V Innsmouth Expedition cleanly")
 
-	# 4. Reaching Devil's Reef signal lamp triggers ESCAPE FROM DEVIL'S REEF ending
+	# 4. Reaching Devil's Reef signal lamp triggers ESCAPE FROM DEVIL'S REEF ending (after Ch. V steps)
+	GameState.ch5_zadok_heard = true
+	GameState.beacons[0]["lit"] = true
+	GameState.ch5_tide_surge_survived = true
 	main.interactions.interact(ext_h)
 	main.modals.dialog.select_log_choice(0)
 	var arch_endings: Array = GameState.load_archive().get("endings", [])
@@ -3474,7 +3478,7 @@ func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
 	var res_c6 := main.resume_saved_expedition()
 	_assert(saved_c6 and res_c6 and GameState.chapter == 6 and GameState.zones.size() == 4, "Save and resume restores Chapter VI Dunwich Expedition cleanly")
 
-	# 3. Powder of Ibn-Ghazi reveals the invisible horror, enabling 3-stage Sentinel Hill Counter-Incantation
+	# 3. Powder of Ibn-Ghazi reveals the invisible horror, enabling 3-stage Sentinel Hill Counter-Incantation (re-dusting after each verse)
 	var dust_h: Dictionary = {}
 	var altar_h: Dictionary = {}
 	for h in GameState.hotspots:
@@ -3490,8 +3494,10 @@ func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
 	GameState.player_x = float(altar_h["x"])
 	main.interactions.interact(altar_h)
 	main.dunwich.step(1.5, GameState.player_x)
+	main.dunwich.entity_visible_timer = 8.0
 	main.interactions.interact(altar_h)
 	main.dunwich.step(1.5, GameState.player_x)
+	main.dunwich.entity_visible_timer = 8.0
 	main.interactions.interact(altar_h)
 	main.modals.dialog.select_log_choice(0)
 	var arch_endings2: Array = GameState.load_archive().get("endings", [])
@@ -3597,6 +3603,10 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	GameState.chapter = 1
 	var res_c7 := main.resume_saved_expedition()
 	_assert(saved_c7 and res_c7 and GameState.chapter == 7, "Save and resume restores Chapter VII Hyperborea Expedition")
+	GameState.ch7_leaf_read = true
+	GameState.beacons[0]["lit"] = true
+	GameState.ch7_name_learned = true
+	GameState.ch7_arch_hold_timer = 25.0
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "hyperborea_seal":
 			main.interactions.interact(h)
@@ -3615,6 +3625,7 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	GameState.chapter = 1
 	var res_c8 := main.resume_saved_expedition()
 	_assert(saved_c8 and res_c8 and GameState.chapter == 8, "Save and resume restores Chapter VIII Stregoicavar Expedition")
+	GameState.ch8_stone_strikes = 3
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "black_stone_altar":
 			main.interactions.interact(h)
@@ -3676,6 +3687,8 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.innsmouth.bolt_door("gilman_204")
 	main._process(0.1)
 	_assert(GameState.innsmouth_hud_status.contains("DOOR "), "Bolted Gilman House door ticks live pursuer countdown on the Innsmouth HUD")
+	GameState.beacons[0]["lit"] = true
+	GameState.ch5_tide_surge_survived = true
 	main.interactions.interact(ext_h)
 	main.modals.dialog.select_log_choice(1) # Esoteric Bargain
 	_assert(GameState.ended and (GameState.load_archive()["endings"] as Array).has("innsmouth_bargain"), "Choosing choice 1 at Devil's Reef triggers THE ESOTERIC BARGAIN alternate ending")
@@ -3692,6 +3705,7 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main._process(0.5)
 	var drop_lit := t_before - GameState.stregoicavar_midnight_timer
 	_assert(drop_lit < drop_unlit * 0.75, "Lighting the Stregoicavar Watch-Fire Beacon halves the Midnight Bell countdown rate")
+	GameState.ch8_stone_strikes = 3
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "black_stone_altar":
 			main.interactions.interact(h)
@@ -3843,7 +3857,7 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 
 	# 11. Polish Track 1: Chapter V-VIII Goal Banners, Depth Cover HUD Badge & Archive Endings Total
 	var goals_ok := true
-	for pair in [[main.launch_innsmouth_expedition, "Devil's Reef"], [main.launch_dunwich_expedition, "Sentinel Hill"], [main.launch_hyperborea_expedition, "Eibon's Threshold"], [main.launch_stregoicavar_expedition, "Black Stone"]]:
+	for pair in [[main.launch_innsmouth_expedition, "Zadok"], [main.launch_dunwich_expedition, "Horror"], [main.launch_hyperborea_expedition, "Eibon"], [main.launch_stregoicavar_expedition, "Black Stone"]]:
 		(pair[0] as Callable).call()
 		GameState.chapter_transition_timer = 0.0
 		main.modals.chapter_card.hide_chapter_card()
@@ -6546,6 +6560,7 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 		var san_after_first := GameState.sanity
 		GameState.sanity = 60.0
 		main.dunwich.step(1.5, GameState.player_x)
+		main.dunwich.entity_visible_timer = 8.0
 		main.interactions.interact(altar_hs)
 		_assert(san_after_first > 70.0 and GameState.sanity < 70.0, "v6.3: Sentinel Hill [OCC 3: +12 SAN] check awards bonus only once per run")
 		main.save_and_return_to_title()

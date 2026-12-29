@@ -507,6 +507,7 @@ func interact(h: Dictionary) -> void:
 			var z_key := "ng_plus_1932" if GameState.return_expedition_ngplus else GameState.scholar_background
 			var z_react := String(GameState.ScholarRPGScript.ZADOK_SPEC_LINES.get(z_key, ""))
 			var z_body := "Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"%s\"\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\"" % z_react if z_react != "" else "Huddled behind the tarred pilings, ninety-six-year-old Zadok Allen grips your sleeve with trembling fingers:\n\n\"Git out o' Innsmouth afore the high water takes the sea-wall, stranger! They're swimmin' in from Devil's Reef tonight—an' if ye signal the cutter, don't look down into the black swell!\""
+			GameState.ch5_zadok_heard = true
 			modals.dialog.open_log(
 				"OLD ZADOK ALLEN · ESOTERIC ORDER WHARF",
 				z_body,
@@ -514,6 +515,15 @@ func interact(h: Dictionary) -> void:
 				z_choices
 			)
 		"innsmouth_extract":
+			if not GameState.ch5_zadok_heard:
+				GameState.toast_requested.emit("Speak with Old Zadok Allen by the wharf pilings first.", 2.8)
+				return
+			if not GameState.all_beacons_lit():
+				GameState.toast_requested.emit("Light the Harbor Channel Lamp before signaling the cutter.", 2.8)
+				return
+			if not GameState.ch5_tide_surge_survived:
+				GameState.toast_requested.emit("Outlast one spring tide surge on high ground — then the cutter comes.", 3.0)
+				return
 			AudioEngine.play_sfx("beacon")
 			modals.dialog.open_log(
 				"DEVIL'S REEF SEA-WALL · THE CHOICE AT HIGH WATER",
@@ -555,6 +565,8 @@ func interact(h: Dictionary) -> void:
 					GameState.award_research_xp(GameState.ScholarRPGScript.XP_SKILL_CHECK, "Sentinel Hill Verse [OCC 3]")
 					altar_txt += " [OCC 3: +12 SAN]"
 				GameState.float_text_requested.emit(float(h["x"]), 2.5, altar_txt, Color(0.84, 0.68, 1.0))
+				if stg < 3:
+					GameState.toast_requested.emit("The Horror slips back into the hillside — find and dust it again!", 3.0)
 				if bool(inc.get("banished", false)):
 					modals.dialog.open_log(
 						"SENTINEL HILL ALTAR · THE THIRD VERSE",
@@ -568,8 +580,24 @@ func interact(h: Dictionary) -> void:
 			elif String(inc.get("reason", "")) == "cooldown":
 				GameState.float_text_requested.emit(float(h["x"]), 2.3, "HOLDING VERSE (%.1fs)..." % float(inc.get("remaining", 1.0)), Color(0.84, 0.72, 1.0))
 			else:
-				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi first (or reach 60+ Insight) to expose the horror!", 2.8)
+				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi on the Horror first to expose it!", 2.8)
 		"hyperborea_seal":
+			if not GameState.ch7_leaf_read:
+				GameState.toast_requested.emit("Read Eibon's Commoriom leaf before approaching the arch.", 2.8)
+				return
+			if not GameState.all_beacons_lit():
+				GameState.toast_requested.emit("Kindle the Hyperborean ward-brazier first.", 2.8)
+				return
+			if not GameState.ch7_name_learned:
+				GameState.toast_requested.emit("Learn the name from the obsidian rubbing first.", 2.8)
+				return
+			if GameState.ch7_arch_hold_timer < 25.0:
+				var left := ceili(25.0 - GameState.ch7_arch_hold_timer)
+				if GameState.flares <= 0 and GameState.ch7_arch_hold_timer <= 0.0:
+					GameState.toast_requested.emit("Bring a flare to Eibon's arch and hold it there for 25s.", 3.0)
+				else:
+					GameState.toast_requested.emit("Hold at Eibon's arch with your flare — %ds remaining." % left, 2.4)
+				return
 			AudioEngine.play_sfx("beacon")
 			modals.dialog.open_log(
 				"MOUNT VOORMITHADRETH · EIBON'S THRESHOLD",
@@ -581,6 +609,21 @@ func interact(h: Dictionary) -> void:
 				]
 			)
 		"black_stone_altar":
+			if GameState.ch8_stone_strikes < 3:
+				if absf(GameState.stregoicavar_shadow_x - GameState.gate_x) <= 4.5:
+					GameState.toast_requested.emit("The monolith's shadow shields the seam — wait for it to pass!", 2.4)
+					return
+				if not GameState.ch8_shadow_passed_since_strike:
+					GameState.toast_requested.emit("Wait for the shadow's next pass before striking again.", 2.4)
+					return
+				GameState.ch8_stone_strikes += 1
+				GameState.ch8_shadow_passed_since_strike = false
+				AudioEngine.play_sfx("hit" if GameState.ch8_stone_strikes < 3 else "explosion")
+				GameState.shake = maxf(GameState.shake, 0.45 if GameState.ch8_stone_strikes < 3 else 0.78)
+				GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAM STRIKE %d / 3!" % GameState.ch8_stone_strikes, Color(1.0, 0.78, 0.36))
+				if GameState.ch8_stone_strikes < 3:
+					GameState.toast_requested.emit("Strike %d of 3 landed — wait for the shadow to sweep past again." % GameState.ch8_stone_strikes, 2.8)
+					return
 			AudioEngine.play_sfx("explosion")
 			modals.dialog.open_log(
 				"THE BLACK STONE OF STREGOICAVAR · MIDNIGHT",
@@ -655,6 +698,10 @@ func interact(h: Dictionary) -> void:
 			world_builder.refresh_prop_visuals()
 			hud.refresh()
 		"elder_tablet":
+			if hid == "hyp_eibon_leaf":
+				GameState.ch7_leaf_read = true
+			elif hid == "hyp_obsidian_rubbing":
+				GameState.ch7_name_learned = true
 			var t_title: String = String(h.get("title", "STAR-ETCHED BASALT TABLET"))
 			var t_text: String = String(h.get("text", "Incised star-diagrams record elevated five-sided galleries above the shoggoth hauling-pits."))
 			if GameState.chapter in [5, 6, 7, 8]:

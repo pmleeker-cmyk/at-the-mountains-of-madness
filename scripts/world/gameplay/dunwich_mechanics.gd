@@ -78,7 +78,7 @@ func advance_incantation(player_x: float, altar_x: float, insight: float = 0.0, 
 		return {"ok": false, "stage": incantation_stage, "banished": false, "reason": "away_from_altar"}
 	if respect_cd and altar_cd > 0.0:
 		return {"ok": false, "stage": incantation_stage, "banished": false, "reason": "cooldown", "remaining": altar_cd}
-	if not is_entity_visible() and insight < 60.0:
+	if not is_entity_visible():
 		return {"ok": false, "stage": incantation_stage, "banished": false, "reason": "needs_dust"}
 	incantation_stage = mini(INCANTATION_STAGES, incantation_stage + 1)
 	altar_cd = 1.4
@@ -86,6 +86,11 @@ func advance_incantation(player_x: float, altar_x: float, insight: float = 0.0, 
 	if incantation_stage >= INCANTATION_STAGES:
 		banished = true
 		entity_visible_timer = 0.0
+	else:
+		# Horror slips back out of sight after each verse and must be found and dusted again
+		entity_visible_timer = 0.0
+		ground_dust_timer = 0.0
+		entity_x = maxf(6.0, altar_x - 14.0 - float(incantation_stage) * 8.0)
 	return {"ok": true, "stage": incantation_stage, "banished": banished}
 
 

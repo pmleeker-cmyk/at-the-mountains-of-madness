@@ -832,7 +832,11 @@ func step_simulation(delta: float) -> void:
 	GameState.piping_pulse = maxf(0.0, GameState.piping_pulse - dt * 0.9)
 	GameState.innsmouth_fog_horn_active = false
 	if GameState.chapter == 5:
+		var prev_tide_state := innsmouth.tide_state
 		var tide := innsmouth.step(dt, GameState.player_y)
+		if prev_tide_state == "SURGE" and String(tide["tide_state"]) != "SURGE" and not GameState.ch5_tide_surge_survived:
+			GameState.ch5_tide_surge_survived = true
+			GameState.toast_requested.emit("You outlasted the spring tide surge — signal the Coast Guard cutter!", 3.2)
 		var tide_exposed := not in_ruins # Indoor Gilman House Upper Floors sit above street surge
 		GameState.innsmouth_fog_horn_active = bool(tide["fog_horn_masking"])
 		if String(tide["warning"]) != "":
@@ -896,10 +900,19 @@ func step_simulation(delta: float) -> void:
 		GameState.dunwich_hud_status = "IBN-GHAZI: %s · ALTAR %d/3" % [vis_s, dunwich.incantation_stage]
 	elif GameState.chapter == 7:
 		# Chapter VII (Hyperborea) Counter-Play: burning flares project a Saturnian thermal ward against glacial cold
+		var flare_at_arch := false
 		for fl in actors.flares:
 			if absf(float(fl["x"]) - GameState.player_x) < 4.5:
 				GameState.heat = minf(100.0, GameState.heat + 5.5 * dt)
-				break
+			if absf(float(fl["x"]) - GameState.gate_x) < 5.5:
+				flare_at_arch = true
+		var ready_for_arch := GameState.ch7_leaf_read and GameState.all_beacons_lit() and GameState.ch7_name_learned
+		if ready_for_arch and absf(GameState.player_x - GameState.gate_x) <= 4.2 and (flare_at_arch or GameState.flares > 0):
+			var prev_hold := GameState.ch7_arch_hold_timer
+			GameState.ch7_arch_hold_timer = minf(25.0, GameState.ch7_arch_hold_timer + dt)
+			if prev_hold < 25.0 and GameState.ch7_arch_hold_timer >= 25.0:
+				AudioEngine.play_sfx("beacon")
+				GameState.toast_requested.emit("Eibon's arch is ready — seal the Polar Threshold!", 3.2)
 	elif GameState.chapter == 8:
 		var fire_lit := GameState.beacons.size() > 0 and bool(GameState.beacons[0].get("lit", false))
 		var rate := 0.5 if fire_lit else 1.0
@@ -917,6 +930,8 @@ func step_simulation(delta: float) -> void:
 		if GameState.stregoicavar_midnight_timer > 0.0:
 			# Sweeping Monolith Shadow: drains Sanity inside the shadow band, zero outside before midnight
 			GameState.stregoicavar_shadow_x = 14.0 + 0.5 * (GameState.world_len - 22.0) * (1.0 + sin(GameState.stregoicavar_midnight_timer * 0.28))
+			if absf(GameState.stregoicavar_shadow_x - GameState.gate_x) <= 4.5:
+				GameState.ch8_shadow_passed_since_strike = true
 			var sheltered_by_fire := fire_lit and absf(GameState.player_x - bx) < 4.8
 			if absf(GameState.player_x - GameState.stregoicavar_shadow_x) < 3.2 and not sheltered_by_fire and GameState.armitage_ward_timer <= 0.0:
 				GameState.sanity = maxf(0.0, GameState.sanity - 2.4 * dt)
