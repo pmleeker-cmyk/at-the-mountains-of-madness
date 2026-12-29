@@ -2414,6 +2414,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	var board: Array[Dictionary] = []
 	board.append({
 		"title": "LAKE'S SILENCE", "room": "Professor's Study",
+		"prep_tag": "START HERE · Primary Antarctic Lead",
 		"summary": "The Ross Island wireless went dead mid-sentence. The S.S. Arkham waits at Pier 4.",
 		"steps": [
 			{"text": "Read Prof. Lake's last telegram at the shortwave set", "done": has_campus_clue("telegram_read")},
@@ -2422,6 +2423,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	})
 	board.append({
 		"title": "THE RESTRICTED STACKS", "room": "Orne Memorial Library",
+		"prep_tag": "OPTIONAL PREP · +12 Insight (+10 Cross-Check)",
 		"summary": "Lake's five-pointed fossils match something Dr. Armitage keeps under lock and key.",
 		"steps": [
 			{"text": "Find the reference in the brass card catalogue", "done": has_campus_clue("call_slip")},
@@ -2431,6 +2433,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	})
 	board.append({
 		"title": "PEASLEE'S ARCHIVE", "room": "Orne Memorial Library",
+		"prep_tag": "OPTIONAL PREP · Reveals First Gate Glyph",
 		"summary": "Prof. Peaslee's Australian rubbings show the same curvilinear script as Lake's sketches.",
 		"steps": [
 			{"text": "Compare the rubbings at the reading table", "done": bool(p.get("peaslee_glyph", false))},
@@ -2438,6 +2441,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	})
 	board.append({
 		"title": "COLLEAGUES' DISPATCHES", "room": "Faculty Lounge",
+		"prep_tag": "OPTIONAL PREP · +1 Charge, +1 Thermite, Marks Caches",
 		"summary": "Three colleagues left papers for you by the Chesterfield.",
 		"steps": [
 			{"text": "Pabodie's drill blueprints", "done": bool(p.get("pabodie_blueprints", false))},
@@ -2447,6 +2451,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	})
 	board.append({
 		"title": "FIELD PROVISIONS", "room": "Professor's Study",
+		"prep_tag": "OPTIONAL PREP · +1 Flask, +1 Flare, +15% Lamp, +2 Bulbs",
 		"summary": "What you can carry south from your own study.",
 		"steps": [
 			{"text": "Dyer & Pabodie's pack by the fireplace", "done": bool(p.get("faculty_kit", false))},
@@ -2455,6 +2460,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 	})
 	board.append({
 		"title": "THE HUMMING CRATE", "room": "Professor's Study",
+		"prep_tag": "OPTIONAL PREP · Ross Island Specimen Clue",
 		"summary": "A Ross Island specimen crate thrums at 38 Hz beside your door. Opening it will not be quiet.",
 		"steps": [
 			{"text": "Examine the crate", "done": has_campus_clue("crate_inspected")},
@@ -2478,6 +2484,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 		corr_steps.append({"text": txt, "done": is_done})
 	board.append({
 		"title": "CORRESPONDENCE & RECORDS", "room": "Study Oak Desk · " + get_campus_date_label(),
+		"prep_tag": "OPTIONAL PREP · Faculty Replies & Field Boons",
 		"summary": "Write formal Miskatonic inquiries at your oak desk, pass time by the hearth, and collect replies in your mail tray.",
 		"steps": corr_steps,
 	})
@@ -2486,6 +2493,7 @@ func get_campus_caseboard() -> Array[Dictionary]:
 		board.append({
 			"title": "THE INNSMOUTH COACH · COASTAL DOSSIER",
 			"room": "Orne Library & Faculty Lounge",
+			"prep_tag": "OPTIONAL LEAD · Unlocks Innsmouth Route (Ch. V)",
 			"summary": "Corroborate coastal records to unlock the Newburyport-Innsmouth motor coach route (Expedition #5).",
 			"steps": [
 				{"text": "Pull Orne Card Catalogue Drawer #19 (1846 Harbor Survey)", "done": bool(innsmouth["catalog"])},
