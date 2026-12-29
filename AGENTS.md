@@ -4,7 +4,11 @@ This is a Godot 4.8 (GDScript) game. The `rpg` branch is turning it into a detec
 
 ## Where to find your job
 
-Antigravity's current job is in `docs/handoff/ANTIGRAVITY_NEXT.md` on the `rpg` branch. Do that job only. If its status is WAITING, or a pull request for that job is already open, stop and say so.
+Antigravity's current job is in `docs/handoff/ANTIGRAVITY_NEXT.md` on the `rpg` branch. Do that job only.
+
+- **READY:** do the job. If its pull request is already open, stop and say so.
+- **CHANGES NEEDED:** make the listed changes on the open pull request's branch.
+- **WAITING:** stop and say so.
 
 ## Who does what
 
