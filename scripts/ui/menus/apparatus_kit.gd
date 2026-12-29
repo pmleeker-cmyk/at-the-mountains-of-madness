@@ -116,6 +116,19 @@ static func build_case(host: Control, title: String, subtitle: String) -> Dictio
 	}
 
 
+## Scales an instrument case card cleanly for 100% / 125% / 150% UI text
+## while clamping width inside smaller viewports such as 1280x720.
+static func apply_responsive_scale(card: PanelContainer) -> void:
+	if card == null:
+		return
+	var vp := card.get_viewport_rect().size
+	if vp.x <= 0.0:
+		vp = Vector2(1280.0, 720.0)
+	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
+	card.custom_minimum_size.x = minf(maxf(480.0, vp.x - 48.0), CARD_W * (1.0 + (s - 1.0) * 0.36))
+	MenuStyle.apply_text_scale(card, s)
+
+
 static func _draw_screws(on: Control, style: StyleBoxFlat) -> void:
 	var inset := 10.0
 	var mx := style.content_margin_left - inset

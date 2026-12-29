@@ -205,6 +205,12 @@ func show_chapter_card() -> void:
 	_chap_eyebrow.text = card["eyebrow"]
 	_chap_title.text = card["title"]
 	_chap_sub.text = card["sub"]
+	var vp := ui.get_viewport_rect().size if ui else Vector2(1280.0, 720.0)
+	if vp.x <= 0.0:
+		vp = Vector2(1280.0, 720.0)
+	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
+	_chap_sub.custom_minimum_size.x = minf(vp.x - 96.0, minf(680.0, 520.0 * (1.0 + (s - 1.0) * 0.55)))
+	MenuStyle.apply_text_scale(_chapter_card, s)
 	refresh_hints()
 	if _chap_triptych:
 		_chap_triptych.set_story(card["story"])

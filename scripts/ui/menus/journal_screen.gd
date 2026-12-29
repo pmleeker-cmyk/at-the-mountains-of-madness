@@ -43,6 +43,8 @@ var _replay_tutorial_btn: Button
 var _save_return_btn: Button
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
+var _fx_grid: GridContainer
+var _bind_grid: GridContainer
 var _listening_action: String = ""
 var _archive_label: Label
 var _base_journal_head: String = "FIELD JOURNAL"
@@ -529,6 +531,7 @@ func _build_journal() -> void:
 		tbtn.pressed.connect(func():
 			GameState.set_ui_text_scale(s_val)
 			_refresh_text_scale_buttons()
+			_apply_responsive_scale()
 			var mg := ui._main_game()
 			if mg != null:
 				MenuStyle.apply_text_scale(mg.hud, GameState.ui_text_scale)
@@ -538,11 +541,11 @@ func _build_journal() -> void:
 		_text_scale_btns[s_lbl] = tbtn
 	_refresh_text_scale_buttons()
 
-	var fx_grid := GridContainer.new()
-	fx_grid.columns = 3
-	fx_grid.add_theme_constant_override("h_separation", 16)
-	fx_grid.add_theme_constant_override("v_separation", 6)
-	ctrl_tab.add_child(fx_grid)
+	_fx_grid = GridContainer.new()
+	_fx_grid.columns = 3
+	_fx_grid.add_theme_constant_override("h_separation", 16)
+	_fx_grid.add_theme_constant_override("v_separation", 6)
+	ctrl_tab.add_child(_fx_grid)
 
 	_fx_shake_check = CheckBox.new()
 	_fx_shake_check.text = "SCREEN SHAKE"
@@ -552,7 +555,7 @@ func _build_journal() -> void:
 		GameState.fx_screen_shake = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_shake_check)
+	_fx_grid.add_child(_fx_shake_check)
 
 	_fx_roll_check = CheckBox.new()
 	_fx_roll_check.text = "LOCK CAMERA ROLL"
@@ -562,7 +565,7 @@ func _build_journal() -> void:
 		GameState.fx_camera_roll_lock = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_roll_check)
+	_fx_grid.add_child(_fx_roll_check)
 
 	_fx_chrom_check = CheckBox.new()
 	_fx_chrom_check.text = "CHROMATIC ABERRATION"
@@ -572,7 +575,7 @@ func _build_journal() -> void:
 		GameState.fx_chromatic_aberration = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_chrom_check)
+	_fx_grid.add_child(_fx_chrom_check)
 
 	_fx_hatch_check = CheckBox.new()
 	_fx_hatch_check.text = "INK CROSS-HATCHING"
@@ -582,7 +585,7 @@ func _build_journal() -> void:
 		GameState.fx_cross_hatch = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_hatch_check)
+	_fx_grid.add_child(_fx_hatch_check)
 
 	_fx_haptics_check = CheckBox.new()
 	_fx_haptics_check.text = "GAMEPAD HAPTICS"
@@ -594,7 +597,7 @@ func _build_journal() -> void:
 		if v:
 			GameState.pulse_haptics(0.20, 0.25, 0.08)
 	)
-	fx_grid.add_child(_fx_haptics_check)
+	_fx_grid.add_child(_fx_haptics_check)
 
 	_fx_advice_check = CheckBox.new()
 	_fx_advice_check.text = "ALWAYS SHOW KEY ADVICE"
@@ -605,7 +608,7 @@ func _build_journal() -> void:
 		GameState.fx_full_advice = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_advice_check)
+	_fx_grid.add_child(_fx_advice_check)
 
 	_fx_steady_check = CheckBox.new()
 	_fx_steady_check.text = "STEADY INSTRUMENTS"
@@ -620,7 +623,7 @@ func _build_journal() -> void:
 			GameState.phantom_radio_freq = -1.0
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_steady_check)
+	_fx_grid.add_child(_fx_steady_check)
 
 	var btn_bar := HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
@@ -689,12 +692,12 @@ func _build_journal() -> void:
 	MenuStyle.style_label(_rebind_status_lbl, "caption", MenuStyle.COL_BRASS_HI)
 	ctrl_tab.add_child(_rebind_status_lbl)
 
-	var bind_grid := GridContainer.new()
-	bind_grid.columns = 2
-	bind_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bind_grid.add_theme_constant_override("h_separation", MenuStyle.PAD + 12)
-	bind_grid.add_theme_constant_override("v_separation", MenuStyle.GAP_SM)
-	ctrl_tab.add_child(bind_grid)
+	_bind_grid = GridContainer.new()
+	_bind_grid.columns = 2
+	_bind_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bind_grid.add_theme_constant_override("h_separation", MenuStyle.PAD + 12)
+	_bind_grid.add_theme_constant_override("v_separation", MenuStyle.GAP_SM)
+	ctrl_tab.add_child(_bind_grid)
 
 	_rebind_btns.clear()
 	for item in GameState.REBINDABLE_ACTIONS:
@@ -710,9 +713,9 @@ func _build_journal() -> void:
 		cell.add_child(al)
 
 		var rb := Button.new()
-		rb.custom_minimum_size = Vector2(190, 28)
+		rb.custom_minimum_size = Vector2(204, 30)
 		rb.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-		rb.clip_text = true
+		rb.clip_text = false
 		rb.text = GameState.get_action_binding_label(act)
 		MenuStyle.style_button(rb)
 		_trim_button(rb)
@@ -720,7 +723,7 @@ func _build_journal() -> void:
 		rb.pressed.connect(func(): begin_rebind_action(captured_act))
 		cell.add_child(rb)
 		_rebind_btns[act] = rb
-		bind_grid.add_child(cell)
+		_bind_grid.add_child(cell)
 
 	var stick_note := Label.new()
 	stick_note.text = "Aiming: hold Flare or Charge, steer with the mouse, W/A/S/D or the right stick, release to throw."
@@ -915,8 +918,14 @@ func get_caseboard_text() -> String:
 
 
 const CaseboardMapCanvasScript := preload("res://scripts/ui/menus/caseboard_map_canvas.gd")
-var _caseboard_selected_pin: String = "miskatonic"
+var _caseboard_selected_pin: String = "antarctica"
+var _caseboard_confirm_pin: String = ""
 var _caseboard_depart_btn: Button = null
+
+
+func _is_antarctica_cleared() -> bool:
+	var endings: Array = GameState.load_archive().get("endings", [])
+	return endings.has("escape") or endings.has("sea_true") or endings.has("insight")
 
 
 func get_caseboard_map_summary() -> Dictionary:
@@ -931,6 +940,7 @@ func depart_from_caseboard_pin(pin_id: String = "") -> bool:
 	var mg := ui._main_game()
 	if mg == null or GameState.chapter != 0 or not GameState.started:
 		return false
+	_caseboard_confirm_pin = ""
 	toggle_journal(false)
 	match target:
 		"antarctica":
@@ -950,16 +960,31 @@ func depart_from_caseboard_pin(pin_id: String = "") -> bool:
 	return true
 
 
+func _on_caseboard_depart_pressed() -> void:
+	if _caseboard_selected_pin != "antarctica" and not _is_antarctica_cleared() and _caseboard_confirm_pin != _caseboard_selected_pin:
+		_caseboard_confirm_pin = _caseboard_selected_pin
+		AudioEngine.play_sfx("paper", -5.0)
+		if _caseboard_depart_btn != null and is_instance_valid(_caseboard_depart_btn):
+			_caseboard_depart_btn.text = "RECOMMENDED AFTER ANTARCTICA (CH. I) · CLICK AGAIN TO DEPART EARLY"
+		return
+	depart_from_caseboard_pin(_caseboard_selected_pin)
+
+
 func _on_caseboard_pin_selected(pin_id: String) -> void:
+	if _caseboard_selected_pin != pin_id:
+		_caseboard_confirm_pin = ""
 	_caseboard_selected_pin = pin_id
 	if _caseboard_depart_btn != null and is_instance_valid(_caseboard_depart_btn):
+		var ant_done := _is_antarctica_cleared()
+		var ant_lbl := "DEPART FOR ANTARCTICA (CH. I · ROSS ICE BARRIER)" if ant_done else "DEPART FOR ANTARCTICA (CH. I · START HERE)"
+		var later_suffix := "" if ant_done else " · LATER"
 		var labels := {
-			"miskatonic": "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)",
-			"antarctica": "DEPART FOR ANTARCTICA (CH. I · ROSS ICE BARRIER)",
-			"innsmouth": "DEPART FOR INNSMOUTH (CH. V · DEVIL'S REEF)",
-			"dunwich": "DEPART FOR DUNWICH (CH. VI · SENTINEL HILL)",
-			"hyperborea": "DEPART FOR COMMORIOM (CH. VII · C. A. SMITH)",
-			"stregoicavar": "DEPART FOR STREGOICAVAR (CH. VIII · R. E. HOWARD)",
+			"antarctica": ant_lbl,
+			"miskatonic": "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC%s)" % later_suffix,
+			"innsmouth": "DEPART FOR INNSMOUTH (CH. V · DEVIL'S REEF%s)" % later_suffix,
+			"dunwich": "DEPART FOR DUNWICH (CH. VI · SENTINEL HILL%s)" % later_suffix,
+			"hyperborea": "DEPART FOR COMMORIOM (CH. VII · C. A. SMITH%s)" % later_suffix,
+			"stregoicavar": "DEPART FOR STREGOICAVAR (CH. VIII · R. E. HOWARD%s)" % later_suffix,
 		}
 		_caseboard_depart_btn.text = String(labels.get(pin_id, "DEPART ON EXPEDITION"))
 
@@ -969,6 +994,9 @@ func _refresh_caseboard() -> void:
 		_case_vbox.remove_child(c)
 		c.queue_free()
 	_caseboard_depart_btn = null
+	_caseboard_confirm_pin = ""
+	if _caseboard_selected_pin == "":
+		_caseboard_selected_pin = "antarctica"
 	var board := GameState.get_campus_caseboard()
 	var closed := 0
 	for lead in board:
@@ -996,11 +1024,11 @@ func _refresh_caseboard() -> void:
 	if GameState.chapter == 0:
 		# The one main action of the page sits directly under the board it belongs to.
 		_caseboard_depart_btn = Button.new()
-		_caseboard_depart_btn.text = "BEGIN CAMPUS BLACKOUT (CH. IV · MISKATONIC)"
+		_caseboard_depart_btn.text = "DEPART FOR ANTARCTICA (CH. I · START HERE)"
 		_caseboard_depart_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
 		MenuStyle.style_button_primary(_caseboard_depart_btn)
 		_caseboard_depart_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_caseboard_depart_btn.pressed.connect(func(): depart_from_caseboard_pin(_caseboard_selected_pin))
+		_caseboard_depart_btn.pressed.connect(_on_caseboard_depart_pressed)
 		_case_vbox.add_child(_caseboard_depart_btn)
 		_on_caseboard_pin_selected(_caseboard_selected_pin)
 		var next := GameState.next_campus_lead()
@@ -1008,7 +1036,7 @@ func _refresh_caseboard() -> void:
 		next_row.add_theme_constant_override("separation", MenuStyle.GAP)
 		next_row.add_child(MenuStyle.pill("NEXT", MenuStyle.COL_BRASS_HI))
 		var nl := Label.new()
-		nl.text = String(next["text"]) if not next.is_empty() else "Every lead is closed. Depart from the Study door when you are ready."
+		nl.text = String(next["text"]) if not next.is_empty() else "Every lead is closed. Depart for Antarctica when you are ready."
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		MenuStyle.style_label(nl, "body", MenuStyle.COL_VELLUM)
@@ -1043,6 +1071,13 @@ func _refresh_caseboard() -> void:
 		th.custom_minimum_size.x = 240.0
 		MenuStyle.style_label(th, "caption", col)
 		cv.add_child(th)
+		var prep_tag := String(lead.get("prep_tag", ""))
+		if prep_tag != "":
+			var pt := Label.new()
+			pt.text = "◆ " + prep_tag
+			pt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			MenuStyle.style_label(pt, "micro", MenuStyle.COL_BRASS_HI if prep_tag.begins_with("START") else MenuStyle.COL_VERDIGRIS)
+			cv.add_child(pt)
 		var rm := Label.new()
 		rm.text = String(lead["room"])
 		MenuStyle.style_label(rm, "micro", MenuStyle.COL_VELLUM_DIM)
@@ -1206,6 +1241,7 @@ func _refresh_journal_content() -> void:
 		if _tab_container:
 			_tab_container.current_tab = CONTROLS_TAB
 		_refresh_settings_controls()
+		_apply_responsive_scale()
 		return
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	var mut_lbls := GameState.get_active_mutator_labels()
@@ -1455,6 +1491,27 @@ func _refresh_journal_content() -> void:
 	_archive_label.text = "ARCHIVE      Endings %d / %d   ·   Plates %d / %d   ·   Cleared %d   ·   Severed %d   ·   Best %s" % [
 		(arch["endings"] as Array).size(), GameState.ENDINGS_TOTAL, plates.size(), GameState.PLATES_TOTAL, int(arch["cleared"]), int(arch["kills"]), best_txt
 	]
+	_apply_responsive_scale()
+
+
+func _apply_responsive_scale() -> void:
+	if _journal_card == null or not is_instance_valid(_journal_card):
+		return
+	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
+	if _fx_grid and is_instance_valid(_fx_grid):
+		_fx_grid.columns = 2 if s >= 1.35 else 3
+	if _bind_grid and is_instance_valid(_bind_grid):
+		_bind_grid.columns = 1 if s >= 1.35 else 2
+	var vp := ui.get_viewport_rect().size if (ui != null and ui.is_inside_tree()) else Vector2(1280, 720)
+	if vp.x > 100.0 and vp.y > 100.0:
+		var target_w := minf(vp.x - 48.0, CARD_SIZE.x * lerpf(1.0, 1.24, (s - 1.0) * 2.0))
+		var target_h := minf(vp.y - 36.0, CARD_SIZE.y * lerpf(1.0, 1.18, (s - 1.0) * 2.0))
+		_journal_card.custom_minimum_size = Vector2(maxf(CARD_SIZE.x, target_w), maxf(CARD_SIZE.y, target_h))
+	if not _title_settings_mode and _journal_head != null:
+		if s >= 1.35:
+			_base_journal_head = "FIELD JOURNAL · %s" % GameState.get_world_date_label()
+			_journal_head.text = _base_journal_head
+	MenuStyle.apply_text_scale(_journal_card, s)
 
 
 func _refresh_scholar() -> void:

@@ -7,7 +7,8 @@ signal node_selected(node_id: String)
 
 var _nodes: Array[Dictionary] = []
 var _strings: Array[Dictionary] = []
-var _selected_id: String = "miskatonic"
+var _selected_id: String = "antarctica"
+var _ant_cleared: bool = false
 var _twine_reveal: float = 1.0
 var _twine_tween: Tween
 
@@ -47,6 +48,7 @@ func refresh_from_state() -> void:
 	var wt_read: int = GameState.weird_tales_read.size()
 
 	var ant_clear := endings.has("escape") or endings.has("sea_true") or endings.has("insight")
+	_ant_cleared = ant_clear
 	var misk_clear := endings.has("miskatonic_guardian")
 	var inn_clear := endings.has("innsmouth_escape") or endings.has("innsmouth_bargain")
 	var dun_clear := endings.has("dunwich_banished") or endings.has("dunwich_legacy")
@@ -58,22 +60,25 @@ func refresh_from_state() -> void:
 	var hyp_clue := wt_read >= 1 or GameState.has_campus_clue("eibon_marginalia") or hyp_clear
 	var str_clue := wt_read >= 1 or GameState.has_campus_clue("von_junzt_notes") or str_clear
 
+	# Order puts Antarctica first so keyboard/gamepad left-right stepping starts at Chapter I
 	_nodes = [
-		{
-			"id": "miskatonic",
-			"title": "MISKATONIC",
-			"sub": "Arkham · Ch. 0 & IV",
-			"pos": Vector2(0.50, 0.52),
-			"state": "cleared" if misk_clear else "active",
-			"note": "Northwing Study, Orne Library & Faculty Lounge — hub of the 1931 investigation.",
-		},
 		{
 			"id": "antarctica",
 			"title": "ANTARCTICA",
 			"sub": "Ch. I–III · Lovecraft",
 			"pos": Vector2(0.18, 0.76),
 			"state": "cleared" if ant_clear else "active",
+			"badge": "CLEARED" if ant_clear else "START HERE",
 			"note": "Lake's Camp, the Subterranean Sea & the Violet Rim beyond the polar peaks.",
+		},
+		{
+			"id": "miskatonic",
+			"title": "MISKATONIC",
+			"sub": "Arkham · Ch. 0 & IV",
+			"pos": Vector2(0.50, 0.52),
+			"state": "cleared" if misk_clear else "active",
+			"badge": "CLEARED" if misk_clear else ("" if ant_clear else "LATER"),
+			"note": "Northwing Study, Orne Library & Faculty Lounge — hub of the 1931 investigation.",
 		},
 		{
 			"id": "dunwich",
@@ -81,7 +86,17 @@ func refresh_from_state() -> void:
 			"sub": "Ch. VI · Lovecraft",
 			"pos": Vector2(0.20, 0.24),
 			"state": "cleared" if dun_clear else ("active" if dun_clue else "unexplored"),
+			"badge": "CLEARED" if dun_clear else ("" if ant_clear else "LATER"),
 			"note": "Whateley Farmhouse, Cold Spring Glen & Sentinel Hill Stone Altar.",
+		},
+		{
+			"id": "stregoicavar",
+			"title": "STREGOICAVAR",
+			"sub": "Ch. VIII · R. E. Howard",
+			"pos": Vector2(0.50, 0.16),
+			"state": "cleared" if str_clear else ("active" if str_clue else "unexplored"),
+			"badge": "CLEARED" if str_clear else ("" if ant_clear else "LATER"),
+			"note": "Hungarian Watch-Fire Ridge & the octagonal Black Stone before midnight.",
 		},
 		{
 			"id": "innsmouth",
@@ -89,6 +104,7 @@ func refresh_from_state() -> void:
 			"sub": "Ch. V · Lovecraft",
 			"pos": Vector2(0.80, 0.24),
 			"state": "cleared" if inn_clear else ("active" if inn_clue else "unexplored"),
+			"badge": "CLEARED" if inn_clear else ("" if ant_clear else "LATER"),
 			"note": "Gilman House, Old Zadok Allen's Wharf & Devil's Reef at high tide.",
 		},
 		{
@@ -97,15 +113,8 @@ func refresh_from_state() -> void:
 			"sub": "Ch. VII · C. A. Smith",
 			"pos": Vector2(0.82, 0.76),
 			"state": "cleared" if hyp_clear else ("active" if hyp_clue else "unexplored"),
+			"badge": "CLEARED" if hyp_clear else ("" if ant_clear else "LATER"),
 			"note": "Glacial Rim of Commoriom & Eibon's Threshold beneath Mount Voormithadreth.",
-		},
-		{
-			"id": "stregoicavar",
-			"title": "STREGOICAVAR",
-			"sub": "Ch. VIII · R. E. Howard",
-			"pos": Vector2(0.50, 0.16),
-			"state": "cleared" if str_clear else ("active" if str_clue else "unexplored"),
-			"note": "Hungarian Watch-Fire Ridge & the octagonal Black Stone before midnight.",
 		},
 	]
 
@@ -240,9 +249,11 @@ func _draw() -> void:
 	for n in _nodes:
 		var nid := String(n["id"])
 		var st := String(n["state"])
+		var badge := String(n.get("badge", ""))
 		var is_sel := nid == _selected_id
 		if is_sel:
-			selected_title = "%s  ·  %s" % [String(n["title"]), st.to_upper()]
+			var status_tag := badge if badge != "" else st.to_upper()
+			selected_title = "%s  ·  %s" % [String(n["title"]), status_tag]
 			selected_note = String(n["note"])
 		var cr := _card_rect(nid)
 		var known := st != "unexplored"
@@ -258,6 +269,16 @@ func _draw() -> void:
 		var ink := Color(0.10, 0.07, 0.05) if known else Color(0.13, 0.09, 0.06, 0.92)
 		draw_string(font, Vector2(cr.position.x + 8.0, cr.position.y + 21.0), String(n["title"]), HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 16.0, 13, ink)
 		draw_string(font, Vector2(cr.position.x + 8.0, cr.position.y + 39.0), String(n["sub"]), HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 16.0, 10, Color(ink, 0.8))
+
+		# Pinned guidance badge (START HERE / LATER / CLEARED) on top-right corner of the card
+		if badge != "":
+			var bw := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 10.0
+			var br := Rect2(cr.end.x - bw - 3.0, cr.position.y - 8.0, bw, 15.0)
+			var bg_col := MenuStyle.COL_BRASS_HI if badge == "START HERE" else (MenuStyle.COL_VERDIGRIS if badge == "CLEARED" else Color(0.13, 0.10, 0.08, 0.94))
+			var fg_col := Color(0.08, 0.06, 0.04) if badge == "START HERE" else (Color(0.96, 0.96, 0.92) if badge == "CLEARED" else Color(0.84, 0.78, 0.66))
+			draw_rect(br, bg_col, true)
+			draw_rect(br, Color(MenuStyle.COL_BRASS, 0.65), false, 1.0)
+			draw_string(font, Vector2(br.position.x + 5.0, br.position.y + 11.0), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, fg_col)
 
 		# Pushpin at the top centre: gold when cleared, red when live, grey when unknown
 		var pin := Vector2(cr.get_center().x, cr.position.y + 4.0)

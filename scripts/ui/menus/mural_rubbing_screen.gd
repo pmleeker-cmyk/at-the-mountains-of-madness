@@ -109,6 +109,7 @@ func open_mural_rubbing(h: Dictionary, on_decoded: Callable) -> void:
 	_rub_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
 	_sync_glyph_buttons(0.0)
 	GameState.mural_rubbing_open = true
+	ApparatusKit.apply_responsive_scale(_rub_card)
 	_rub_overlay.visible = true
 	AudioEngine.play_sfx("paper")
 

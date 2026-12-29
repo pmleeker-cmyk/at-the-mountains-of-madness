@@ -214,6 +214,7 @@ func toggle_radio(force = null) -> void:
 		if GameState.chapter != 0 and GameState.phantom_radio_freq > 0.0 and not GameState.fx_steady_instruments and _radio_slider:
 			_radio_slider.value = clampf(roundf(GameState.phantom_radio_freq * 10.0), _radio_slider.min_value, _radio_slider.max_value)
 		update_radio_signal()
+		ApparatusKit.apply_responsive_scale(_radio_card)
 	else:
 		AudioEngine.set_radio_static(0.0)
 

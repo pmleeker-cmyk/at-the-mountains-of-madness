@@ -128,14 +128,23 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 	_log_tag.visible = not tag.strip_edges().is_empty()
 	var body_txt := GameState.key_text(body)
 	_log_body.text = body_txt
+	var vp := ui.get_viewport_rect().size if ui else Vector2(1280.0, 720.0)
+	if vp.x <= 0.0:
+		vp = Vector2(1280.0, 720.0)
+	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
+	var card_w := minf(vp.x - 48.0, CARD_WIDTH * (1.0 + (s - 1.0) * 0.48))
+	_log_panel.custom_minimum_size.x = card_w
 	if _log_body_scroll:
 		_log_body_scroll.scroll_vertical = 0
+		_log_body_scroll.custom_minimum_size.x = card_w - 48.0
 		# Size the scroll viewport to fit short notes tightly while capping long dossiers so 1280x720 never clips.
+		var chars_per_line := maxf(38.0, 74.0 / s * (1.0 + (s - 1.0) * 0.48))
 		var lines := 0
 		for para in body_txt.split("\n"):
-			lines += maxi(1, ceili(float(maxi(1, para.length())) / 74.0))
-		var max_h := 200.0 if choices.size() > 0 else 280.0
-		_log_body_scroll.custom_minimum_size.y = clampf(float(lines) * 23.0 + 12.0, 44.0, max_h)
+			lines += maxi(1, ceili(float(maxi(1, para.length())) / chars_per_line))
+		var compact_150 := vp.y <= 760.0 and s >= 1.35
+		var max_h := (165.0 if compact_150 else minf(vp.y * 0.28, 200.0)) if choices.size() > 0 else minf(vp.y * 0.42, 300.0)
+		_log_body_scroll.custom_minimum_size.y = clampf(float(lines) * 23.0 * s + 12.0, 44.0, max_h)
 	_log_choices = choices
 
 	for c in _log_choices_box.get_children():
@@ -151,6 +160,7 @@ func open_log(title: String, body: String, tag: String, choices: Array) -> void:
 	_log_hint.visible = true
 	_log_foot.visible = true
 	_log_hint.text = close_hint()
+	MenuStyle.apply_text_scale(_log_panel, s)
 
 	_log_panel.visible = true
 	_play_open(was_open)

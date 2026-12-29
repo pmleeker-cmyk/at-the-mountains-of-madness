@@ -235,7 +235,7 @@ static func apply_text_scale(root_node: Node, scale_val: float) -> void:
 	if root_node == null:
 		return
 	var s := clampf(scale_val, 1.0, 1.5)
-	if root_node is Label or root_node is Button:
+	if root_node is Label or root_node is Button or root_node is TabContainer:
 		var ctrl := root_node as Control
 		var base_fs: int = int(ctrl.get_meta("_nw_base_fs", 0))
 		if base_fs <= 0:
