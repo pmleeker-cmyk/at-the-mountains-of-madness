@@ -48,7 +48,7 @@ var _strego_drum_timer: float = 0.83
 var _shepard_player: AudioStreamPlayer
 var _target_shepard_db: float = -80.0
 const CRITICAL_SFX_KEYS := ["jump", "land", "dash", "telegraph", "hit", "impact_thwack", "swing", "explosion", "camera_flash"]
-const AUDIO_CACHE_VERSION := 1
+const AUDIO_CACHE_VERSION := 2
 var audio_cache_path: String = "user://audio_bank_cache_v1.bin"
 var loaded_from_cache: bool = false
 var last_bank_load_ms: float = 0.0
@@ -518,6 +518,8 @@ func _save_audio_cache(path: String) -> bool:
 			continue
 		entries[String(key)] = {
 			"data": wav.data,
+			"mix_rate": wav.mix_rate,
+			"stereo": wav.stereo,
 			"loop": wav.loop_mode == AudioStreamWAV.LOOP_FORWARD,
 			"loop_end": wav.loop_end,
 		}
@@ -575,13 +577,13 @@ func _load_audio_cache(path: String) -> bool:
 			return false
 		var wav := AudioStreamWAV.new()
 		wav.format = AudioStreamWAV.FORMAT_16_BITS
-		wav.mix_rate = SAMPLE_RATE
-		wav.stereo = false
+		wav.mix_rate = int(idict.get("mix_rate", SAMPLE_RATE))
+		wav.stereo = bool(idict.get("stereo", false))
 		wav.data = raw_bytes as PackedByteArray
 		if bool(idict.get("loop", false)):
 			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			wav.loop_begin = 0
-			wav.loop_end = int(idict.get("loop_end", wav.data.size() / 2))
+			wav.loop_end = int(idict.get("loop_end", wav.data.size() / (4 if wav.stereo else 2)))
 		rebuilt[String(key)] = wav
 	_sfx_streams = rebuilt
 	return true

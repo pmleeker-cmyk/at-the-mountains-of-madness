@@ -828,6 +828,7 @@ func _run_all() -> void:
 	TestV612PerfAndSaves.run(self, main, SANDBOX_DIR)
 	TestStage1Visibility.run(self, main, SANDBOX_DIR)
 	TestPart5GuidedOpening.run(self, main, SANDBOX_DIR)
+	TestV7PolishAndTrim.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
