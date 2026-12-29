@@ -990,17 +990,19 @@ func _spawn_stalker(kind: String) -> void:
 	# Bespoke diegetic 3D ground/air telegraph meshes per chapter stalker (readable without any HUD banner)
 	var tele_lane := MeshInstance3D.new()
 	tele_lane.name = "StalkerTelegraphLane"
-	var lbox := BoxMesh.new()
-	lbox.size = Vector3(4.2, 0.045, 1.45 if kind == "dunwich_horror" else 1.08)
+	var lquad := QuadMesh.new()
+	lquad.size = Vector2(4.2, 1.55 if kind == "dunwich_horror" else 1.15)
 	var lmat := StandardMaterial3D.new()
 	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lmat.albedo_color = Color(tint.r, tint.g, tint.b, 0.42)
-	lmat.emission_enabled = true
-	lmat.emission = tint
-	lmat.emission_energy_multiplier = 3.0
-	lbox.material = lmat
-	tele_lane.mesh = lbox
+	lmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lmat.albedo_texture = CampusTextures.soft_blob()
+	lmat.albedo_color = Color(tint.r, tint.g, tint.b, 0.44)
+	lmat.disable_fog = true
+	lquad.material = lmat
+	tele_lane.mesh = lquad
+	tele_lane.rotation_degrees.x = -90.0
 	tele_lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tele_lane.visible = false
 	actors.dynamic_root.add_child(tele_lane)
@@ -1158,12 +1160,13 @@ func _update_stalker(dt: float) -> void:
 			tele_ring.visible = winding_up
 			if winding_up:
 				var charge_p := clampf(1.0 - GameState.shoggoth_windup / 0.65, 0.18, 1.0)
-				var span := 1.8 + charge_p * 3.4
-				tele_lane.position = Vector3(x + dir_f * (0.75 + span * 0.5), 0.045, 0.0)
-				tele_lane.scale = Vector3(span / 4.2, 1.0, (0.95 + 0.25 * absf(sin(t * 20.0))) if kind == "deep_one" else (0.72 + charge_p * 0.25))
-				tele_lane_mat.albedo_color.a = 0.26 + charge_p * 0.42
+				var span := 2.0 + charge_p * 3.4
+				tele_lane.position = Vector3(x + dir_f * (0.65 + span * 0.5), 0.11, 0.0)
+				var w_sc := (1.05 + 0.25 * absf(sin(t * 20.0))) if kind == "deep_one" else (0.80 + charge_p * 0.25)
+				tele_lane.scale = Vector3(span / 4.2, w_sc, 1.0)
+				tele_lane_mat.albedo_color.a = 0.34 + charge_p * 0.38
 				var r_sc := 0.55 + fposmod(t * 3.2, 1.0) * 1.15
-				tele_ring.position = Vector3(x, 0.05, 0.0)
+				tele_ring.position = Vector3(x, 0.09, 0.0)
 				tele_ring.scale = Vector3(r_sc, 1.0, r_sc)
 				tele_ring_mat.albedo_color.a = clampf((1.8 - r_sc) * 0.52, 0.10, 0.72)
 		elif kind == "dunwich_horror":
@@ -1173,13 +1176,13 @@ func _update_stalker(dt: float) -> void:
 			if winding_up:
 				var sh_p := clampf(1.0 - game.dunwich.shock_telegraph / 0.85, 0.15, 1.0)
 				var h_span := 2.4 + sh_p * 4.6
-				tele_lane.position = Vector3(ax + dir_f * (h_span * 0.45), 0.04, 0.0)
-				tele_lane.scale = Vector3(h_span / 4.2, 1.0, 1.15)
-				tele_lane_mat.albedo_color.a = 0.24 + sh_p * 0.44
+				tele_lane.position = Vector3(ax + dir_f * (h_span * 0.45), 0.10, 0.0)
+				tele_lane.scale = Vector3(h_span / 4.2, 1.20, 1.0)
+				tele_lane_mat.albedo_color.a = 0.28 + sh_p * 0.34
 				var wave_r := 0.75 + sh_p * 3.6
-				tele_ring.position = Vector3(ax, 0.06, 0.0)
+				tele_ring.position = Vector3(ax, 0.08, 0.0)
 				tele_ring.scale = Vector3(wave_r, 1.0, wave_r * 0.65)
-				tele_ring_mat.albedo_color.a = clampf((1.0 - sh_p * 0.65) * 0.78, 0.16, 0.78)
+				tele_ring_mat.albedo_color.a = clampf((1.0 - sh_p * 0.55) * 0.58, 0.14, 0.58)
 		elif kind == "black_stone_entity":
 			tele_lane.visible = false
 			var show_psychic := (winding_up or float(stalker["rise"]) > 0.22) and not stunned and GameState.stregoicavar_midnight_timer > 0.0
