@@ -15,7 +15,7 @@ signal insight_tier_changed(new_tier: int, old_tier: int)
 signal scholar_skill_upgraded(skill_key: String, new_rank: int)
 signal damage_taken(h_loss: float, s_loss: float, msg: String, source_x: float)
 
-const VERSION := "6.12.0"
+const VERSION := "7.3.0"
 const SAVE_FORMAT_VERSION := 2
 const SAVE_SLOT_COUNT := SaveStore.SAVE_SLOT_COUNT
 const ZONE_LEN := 16.0

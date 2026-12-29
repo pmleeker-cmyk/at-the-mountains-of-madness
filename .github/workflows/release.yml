@@ -49,14 +49,14 @@ jobs:
       - name: Verify Linux AppDir & macOS DMG packaging scripts
         run: |
           chmod +x build/install-desktop-entry.sh build/package-appimage.sh build/package-macos-dmg.sh
-          mkdir -p /tmp/pkg_smoke/mock_mac/MountainsOfMadness.app/Contents/MacOS
-          printf '#!/usr/bin/env bash\necho ok\n' > /tmp/pkg_smoke/MountainsOfMadness.x86_64
-          chmod +x /tmp/pkg_smoke/MountainsOfMadness.x86_64
-          ./build/package-appimage.sh --appdir-only /tmp/pkg_smoke/MountainsOfMadness.x86_64 icon.png /tmp/pkg_smoke/Test.AppDir
-          printf '#!/usr/bin/env bash\necho ok\n' > /tmp/pkg_smoke/mock_mac/MountainsOfMadness.app/Contents/MacOS/MountainsOfMadness
-          (cd /tmp/pkg_smoke/mock_mac && zip -q -r /tmp/pkg_smoke/mock_macos.zip MountainsOfMadness.app)
-          ./build/package-macos-dmg.sh /tmp/pkg_smoke/mock_macos.zip /tmp/pkg_smoke/MountainsOfMadness-macos-universal.dmg
-          test -s /tmp/pkg_smoke/MountainsOfMadness-macos-universal.dmg
+          mkdir -p /tmp/pkg_smoke/mock_mac/NotesFromTheNorthwing.app/Contents/MacOS
+          printf '#!/usr/bin/env bash\necho ok\n' > /tmp/pkg_smoke/NotesFromTheNorthwing.x86_64
+          chmod +x /tmp/pkg_smoke/NotesFromTheNorthwing.x86_64
+          ./build/package-appimage.sh --appdir-only /tmp/pkg_smoke/NotesFromTheNorthwing.x86_64 icon.png /tmp/pkg_smoke/Test.AppDir
+          printf '#!/usr/bin/env bash\necho ok\n' > /tmp/pkg_smoke/mock_mac/NotesFromTheNorthwing.app/Contents/MacOS/NotesFromTheNorthwing
+          (cd /tmp/pkg_smoke/mock_mac && zip -q -r /tmp/pkg_smoke/mock_macos.zip NotesFromTheNorthwing.app)
+          ./build/package-macos-dmg.sh /tmp/pkg_smoke/mock_macos.zip /tmp/pkg_smoke/NotesFromTheNorthwing-macos-universal.dmg
+          test -s /tmp/pkg_smoke/NotesFromTheNorthwing-macos-universal.dmg
           rm -rf /tmp/pkg_smoke
 
   export:
@@ -71,18 +71,18 @@ jobs:
           - target: linux
             preset: "Linux"
             out_dir: builds/linux
-            out_file: builds/linux/MountainsOfMadness.x86_64
-            archive: MountainsOfMadness-linux-x86_64.tar.gz
+            out_file: builds/linux/NotesFromTheNorthwing.x86_64
+            archive: NotesFromTheNorthwing-linux-x86_64.tar.gz
           - target: windows
             preset: "Windows Desktop"
             out_dir: builds/windows
-            out_file: builds/windows/MountainsOfMadness.exe
-            archive: MountainsOfMadness-windows-x86_64.zip
+            out_file: builds/windows/NotesFromTheNorthwing.exe
+            archive: NotesFromTheNorthwing-windows-x86_64.zip
           - target: macos
             preset: "macOS"
             out_dir: builds/macos
-            out_file: builds/macos/MountainsOfMadness.zip
-            archive: MountainsOfMadness-macos-universal.zip
+            out_file: builds/macos/NotesFromTheNorthwing.zip
+            archive: NotesFromTheNorthwing-macos-universal.zip
 
     steps:
       - name: Checkout repository
@@ -118,18 +118,18 @@ jobs:
             cp build/install-desktop-entry.sh "${{ matrix.out_dir }}/install-desktop-entry.sh"
             chmod +x "${{ matrix.out_dir }}/install-desktop-entry.sh"
             tar -czf "dist/${{ matrix.archive }}" -C "${{ matrix.out_dir }}" .
-            ./build/package-appimage.sh "${{ matrix.out_file }}" icon.png "dist/MountainsOfMadness-linux-x86_64.AppImage"
+            ./build/package-appimage.sh "${{ matrix.out_file }}" icon.png "dist/NotesFromTheNorthwing-linux-x86_64.AppImage"
           elif [ "${{ matrix.target }}" = "windows" ]; then
             (cd "${{ matrix.out_dir }}" && zip -q -r "../../dist/${{ matrix.archive }}" .)
           else
             cp "${{ matrix.out_file }}" "dist/${{ matrix.archive }}"
-            ./build/package-macos-dmg.sh "${{ matrix.out_file }}" "dist/MountainsOfMadness-macos-universal.dmg"
+            ./build/package-macos-dmg.sh "${{ matrix.out_file }}" "dist/NotesFromTheNorthwing-macos-universal.dmg"
           fi
 
       - name: Upload native build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: at-the-mountains-of-madness-${{ matrix.target }}
+          name: notes-from-the-northwing-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 

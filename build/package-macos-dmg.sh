@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Packages a Godot-exported macOS .zip bundle (containing the universal .app)
-# into a mountable MountainsOfMadness-macos-universal.dmg disk image with an
+# into a mountable NotesFromTheNorthwing-macos-universal.dmg disk image with an
 # Applications drag-and-drop symlink.
 #
 # Usage:
@@ -32,19 +32,19 @@ mkdir -p "$(dirname "${OUT_DMG}")"
 
 if command -v hdiutil >/dev/null 2>&1; then
   hdiutil create \
-    -volname "At the Mountains of Madness" \
+    -volname "Notes from the Northwing" \
     -srcfolder "${STAGE_DIR}/dmg_root" \
     -ov -format UDZO \
     "${OUT_DMG}"
 elif command -v genisoimage >/dev/null 2>&1; then
   genisoimage \
-    -V "At the Mountains of Madness" \
+    -V "Notes from the Northwing" \
     -D -R -apple -no-pad \
     -o "${OUT_DMG}" \
     "${STAGE_DIR}/dmg_root"
 elif command -v xorriso >/dev/null 2>&1; then
   xorriso -as mkisofs \
-    -V "At the Mountains of Madness" \
+    -V "Notes from the Northwing" \
     -R -J \
     -o "${OUT_DMG}" \
     "${STAGE_DIR}/dmg_root"
