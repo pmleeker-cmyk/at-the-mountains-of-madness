@@ -56,8 +56,8 @@ Begin your Autumn Term in **Chapter 0: Miskatonic University** (Northwing Study,
 ## Project Layout
 
 ```text
-project.godot                     # Godot 4.8 project (v6.12.0), autoloads, InputMap
-export_presets.cfg                # Native Linux, Windows (.exe), and macOS presets (6.12.0)
+project.godot                     # Godot 4.8 project (v7.3.0), autoloads, InputMap
+export_presets.cfg                # Native Linux, Windows (.exe), and macOS presets (7.3.0)
 build/
   install-desktop-entry.sh        # One-command Linux .desktop launcher installer
   package-appimage.sh             # Single-file Linux x86_64 AppImage builder
@@ -114,6 +114,6 @@ tests/
    ```
 4. **Run Single-File Linux AppImage or Install `.desktop` Launcher:**
    ```bash
-   chmod +x MountainsOfMadness-linux-x86_64.AppImage
-   ./MountainsOfMadness-linux-x86_64.AppImage
+   chmod +x NotesFromTheNorthwing-linux-x86_64.AppImage
+   ./NotesFromTheNorthwing-linux-x86_64.AppImage
    ```

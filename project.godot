@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Notes from the Northwing"
 config/description="A 1931 Miskatonic University Dark Academia & Lovecraftian cosmic horror 2.5D adventure."
-config/version="6.12.0"
+config/version="7.3.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.png"
