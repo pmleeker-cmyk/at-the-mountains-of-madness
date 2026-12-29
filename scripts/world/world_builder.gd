@@ -875,6 +875,48 @@ func _build_biome_alcove(x: float) -> Node3D:
 	return root
 
 
+func _make_soft_flame_quad(sz: Vector2, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = sz
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fm.disable_fog = true
+	fm.albedo_texture = CampusTextures.soft_blob()
+	fm.albedo_color = col
+	qm.material = fm
+	mi.mesh = qm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _build_blasting_charge_bundle() -> Node3D:
+	var b := Node3D.new()
+	b.name = "BlastingChargeBundle"
+	var offsets := [Vector2(0.055, 0.0), Vector2(0.055, 0.105), Vector2(0.145, 0.052)]
+	for off in offsets:
+		var stick := _make_prism(0.052, 0.052, 0.44, 8, Color(0.58, 0.12, 0.10), 0.62, 0.0, Color(0.78, 0.20, 0.12), 0.22)
+		stick.rotation_degrees.z = 90.0
+		stick.position = Vector3(0.0, float(off.x), float(off.y) - 0.052)
+		b.add_child(stick)
+	for sx in [-0.11, 0.11]:
+		var strap := _make_box(Vector3(0.032, 0.19, 0.23), Color(0.10, 0.10, 0.11), 0.50, 0.85)
+		strap.position = Vector3(sx, 0.10, 0.0)
+		b.add_child(strap)
+	var cap := _make_prism(0.022, 0.022, 0.09, 6, Color(0.78, 0.60, 0.24), 0.30, 0.90)
+	cap.rotation_degrees.z = 90.0
+	cap.position = Vector3(0.24, 0.145, 0.0)
+	b.add_child(cap)
+	var fuse := _make_prism(0.012, 0.010, 0.16, 5, Color(0.84, 0.78, 0.64), 0.88)
+	fuse.rotation_degrees = Vector3(24.0, 0.0, -32.0)
+	fuse.position = Vector3(0.27, 0.20, 0.02)
+	b.add_child(fuse)
+	return b
+
+
 func _build_biome_heat_source(root: Node3D) -> void:
 	if GameState.chapter in [6, 8]:
 		# Dunwich & Stregoicavar Watch-Fire Ridge: Stacked birch/pine watch-fire pyre in a fieldstone ring
@@ -886,16 +928,50 @@ func _build_biome_heat_source(root: Node3D) -> void:
 			st.position = Vector3(cos(ang) * 0.44, 0.09, sin(ang) * 0.40)
 			pyre.add_child(st)
 		for l_i in range(4):
-			var log_m := _make_prism(0.065, 0.058, 0.78, 6, Color(0.28, 0.20, 0.13) if l_i % 2 == 0 else Color(0.52, 0.48, 0.42), 0.88)
+			var log_m := _make_prism(0.065, 0.058, 0.78, 6, Color(0.24, 0.17, 0.11) if l_i % 2 == 0 else Color(0.42, 0.38, 0.33), 0.88)
 			log_m.position = Vector3(0.0, 0.20 + float(l_i) * 0.05, 0.0)
 			log_m.rotation_degrees = Vector3(22.0 if l_i % 2 == 0 else -22.0, float(l_i) * 44.0, 68.0)
 			pyre.add_child(log_m)
-		var coals := _make_prism(0.28, 0.20, 0.16, 6, Color(1.0, 0.44, 0.12), 0.40, 0.0, Color(1.0, 0.42, 0.10), 3.4)
-		coals.position = Vector3(0.0, 0.16, 0.0)
+		var coals := _make_prism(0.28, 0.20, 0.14, 6, Color(0.48, 0.14, 0.05), 0.65, 0.0, Color(0.95, 0.30, 0.06), 1.55)
+		coals.position = Vector3(0.0, 0.15, 0.0)
 		pyre.add_child(coals)
-		var flame := _make_prism(0.20, 0.03, 0.56, 5, Color(1.0, 0.66, 0.20), 0.25, 0.0, Color(1.0, 0.58, 0.16), 3.8)
-		flame.position = Vector3(0.0, 0.48, 0.0)
-		pyre.add_child(flame)
+		# Soft crossed additive flame washes (avoids harsh inked white cones)
+		var flame_a := _make_soft_flame_quad(Vector2(0.58, 0.84), Color(1.0, 0.56, 0.16, 0.82))
+		flame_a.position = Vector3(0.0, 0.50, 0.0)
+		pyre.add_child(flame_a)
+		var flame_b := _make_soft_flame_quad(Vector2(0.58, 0.84), Color(1.0, 0.56, 0.16, 0.82))
+		flame_b.position = Vector3(0.0, 0.50, 0.0)
+		flame_b.rotation_degrees.y = 90.0
+		pyre.add_child(flame_b)
+		var flame_core := _make_soft_flame_quad(Vector2(0.34, 0.52), Color(1.0, 0.80, 0.34, 0.75))
+		flame_core.position = Vector3(0.0, 0.42, 0.02)
+		pyre.add_child(flame_core)
+		var embers := CPUParticles3D.new()
+		embers.name = "FireEmbers"
+		embers.amount = 12
+		embers.lifetime = 1.6
+		embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		embers.emission_sphere_radius = 0.22
+		embers.direction = Vector3(0.0, 1.0, 0.0)
+		embers.spread = 22.0
+		embers.initial_velocity_min = 0.35
+		embers.initial_velocity_max = 0.72
+		embers.gravity = Vector3(0.0, 0.55, 0.0)
+		embers.position = Vector3(0.0, 0.34, 0.0)
+		embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var eq := QuadMesh.new()
+		eq.size = Vector2(0.08, 0.08)
+		var em := StandardMaterial3D.new()
+		em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		em.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		em.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		em.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		em.disable_fog = true
+		em.albedo_texture = CampusTextures.soft_blob()
+		em.albedo_color = Color(1.0, 0.64, 0.22, 0.85)
+		eq.material = em
+		embers.mesh = eq
+		pyre.add_child(embers)
 		root.add_child(pyre)
 	elif GameState.chapter in [4, 5]:
 		# Miskatonic & Innsmouth: 1931 perforated cast-iron watchman's coal brazier
@@ -907,15 +983,23 @@ func _build_biome_heat_source(root: Node3D) -> void:
 			leg.position = Vector3(cos(la) * 0.22, 0.22, sin(la) * 0.22)
 			leg.rotation_degrees.z = -cos(la) * 14.0
 			brazier.add_child(leg)
-		var drum := _make_prism(0.30, 0.24, 0.52, 8, Color(0.11, 0.11, 0.13), 0.54, 0.82, Color.BLACK, 0.0, _stone_normal_tex)
-		drum.position = Vector3(0.0, 0.58, 0.0)
+		var drum := _make_prism(0.28, 0.23, 0.48, 8, Color(0.10, 0.11, 0.12), 0.54, 0.82, Color.BLACK, 0.0, _stone_normal_tex)
+		drum.position = Vector3(0.0, 0.56, 0.0)
 		brazier.add_child(drum)
+		for rib_i in range(6):
+			var ra := float(rib_i) * TAU / 6.0
+			var rib := _make_prism(0.022, 0.020, 0.36, 4, Color(0.07, 0.08, 0.09), 0.48, 0.86)
+			rib.position = Vector3(cos(ra) * 0.29, 0.72, sin(ra) * 0.29)
+			brazier.add_child(rib)
 		var rim := _make_prism(0.34, 0.33, 0.06, 8, Color(0.16, 0.15, 0.16), 0.46, 0.86)
 		rim.position = Vector3(0.0, 0.84, 0.0)
 		brazier.add_child(rim)
-		var grate_glow := _make_prism(0.27, 0.25, 0.22, 8, Color(1.0, 0.48, 0.14), 0.35, 0.0, Color(1.0, 0.46, 0.12), 3.6)
-		grate_glow.position = Vector3(0.0, 0.62, 0.05)
-		brazier.add_child(grate_glow)
+		var coal_bed := _make_prism(0.23, 0.20, 0.14, 8, Color(0.92, 0.30, 0.07), 0.55, 0.0, Color(0.98, 0.36, 0.08), 1.70)
+		coal_bed.position = Vector3(0.0, 0.82, 0.0)
+		brazier.add_child(coal_bed)
+		var shimmer := _make_soft_flame_quad(Vector2(0.46, 0.58), Color(1.0, 0.58, 0.18, 0.72))
+		shimmer.position = Vector3(0.0, 0.98, 0.0)
+		brazier.add_child(shimmer)
 		root.add_child(brazier)
 	else:
 		# Antarctica & Hyperborea: 1931 polar expedition iron potbelly camp stove
@@ -1071,40 +1155,89 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			glow.name = "Glint"
 			root.add_child(glow)
 		"flask":
-			var f := _make_prism(0.13, 0.10, 0.42, 6, Color(0.68, 0.48, 0.18), 0.32, 0.86, Color(0.96, 0.68, 0.24), 1.4)
-			f.position = Vector3(0.0, 0.21, 0.2)
-			root.add_child(f)
+			var flask_root := Node3D.new()
+			flask_root.name = "KeroseneFlask"
+			var body := _make_prism(0.14, 0.14, 0.30, 10, Color(0.24, 0.14, 0.08), 0.82)
+			body.scale = Vector3(1.0, 1.0, 0.55)
+			body.position = Vector3(0.0, 0.17, 0.18)
+			flask_root.add_child(body)
+			var band := _make_prism(0.145, 0.145, 0.04, 10, Color(0.68, 0.50, 0.22), 0.34, 0.86)
+			band.scale = Vector3(1.0, 1.0, 0.58)
+			band.position = Vector3(0.0, 0.18, 0.18)
+			flask_root.add_child(band)
+			var shoulder := _make_prism(0.11, 0.045, 0.11, 10, Color(0.76, 0.58, 0.24), 0.30, 0.88, Color(0.92, 0.70, 0.28), 0.32)
+			shoulder.position = Vector3(0.0, 0.34, 0.18)
+			flask_root.add_child(shoulder)
+			var neck := _make_prism(0.042, 0.036, 0.07, 8, Color(0.72, 0.54, 0.22), 0.32, 0.88)
+			neck.position = Vector3(0.0, 0.40, 0.18)
+			flask_root.add_child(neck)
+			var cork := _make_prism(0.036, 0.030, 0.06, 7, Color(0.46, 0.32, 0.18), 0.90)
+			cork.position = Vector3(0.0, 0.44, 0.18)
+			flask_root.add_child(cork)
+			var fl_l := OmniLight3D.new()
+			fl_l.light_color = Color(0.96, 0.70, 0.32)
+			fl_l.light_energy = 0.55
+			fl_l.omni_range = 2.6
+			fl_l.position = Vector3(0.0, 0.38, 0.34)
+			flask_root.add_child(fl_l)
+			root.add_child(flask_root)
 		"charge":
-			var ch := _make_box(Vector3(0.46, 0.22, 0.22), Color(0.66, 0.16, 0.12), 0.68, 0.1, Color(0.95, 0.34, 0.20), 1.5)
-			ch.position = Vector3(0.0, 0.11, 0.2)
-			root.add_child(ch)
+			var bndl := _build_blasting_charge_bundle()
+			bndl.position = Vector3(0.0, 0.0, 0.16)
+			root.add_child(bndl)
+			var cl := OmniLight3D.new()
+			cl.light_color = Color(0.96, 0.46, 0.26)
+			cl.light_energy = 0.55
+			cl.omni_range = 2.8
+			cl.position = Vector3(0.0, 0.36, 0.34)
+			root.add_child(cl)
 		"upper_flare":
-			var tin := _make_box(Vector3(0.56, 0.24, 0.38), Color(0.20, 0.15, 0.10), 0.72, 0.35)
-			tin.position = Vector3(0.0, 0.12, 0.08)
-			root.add_child(tin)
-			for s_i in [-1, 1]:
-				var fl_stick := _make_prism(0.048, 0.048, 0.42, 6, Color(0.84, 0.18, 0.14), 0.38, 0.0, Color(0.96, 0.24, 0.16), 2.4)
-				fl_stick.rotation_degrees = Vector3(0.0, float(s_i) * 14.0, 90.0)
-				fl_stick.position = Vector3(float(s_i) * 0.06, 0.28, 0.10 + float(s_i) * 0.05)
-				root.add_child(fl_stick)
+			var tin_root := Node3D.new()
+			tin_root.name = "SignalFlareTin"
+			var tin := _make_box(Vector3(0.56, 0.20, 0.34), Color(0.20, 0.22, 0.17), 0.68, 0.42)
+			tin.position = Vector3(0.0, 0.10, 0.08)
+			tin_root.add_child(tin)
+			var lid := _make_box(Vector3(0.56, 0.03, 0.34), Color(0.16, 0.18, 0.14), 0.66, 0.45)
+			lid.position = Vector3(0.0, 0.31, -0.06)
+			lid.rotation_degrees.x = -68.0
+			tin_root.add_child(lid)
+			for fi in range(3):
+				var fx := -0.10 + float(fi) * 0.10
+				var fz := 0.06 + (0.04 if fi == 1 else 0.0)
+				var fl_stick := _make_prism(0.040, 0.040, 0.36, 8, Color(0.68, 0.14, 0.12), 0.52, 0.0, Color(0.84, 0.20, 0.14), 0.32)
+				fl_stick.rotation_degrees = Vector3(12.0, float(fi - 1) * 14.0, 86.0)
+				fl_stick.position = Vector3(fx, 0.24, fz)
+				tin_root.add_child(fl_stick)
+				var cap := _make_prism(0.043, 0.043, 0.06, 8, Color(0.76, 0.58, 0.24), 0.30, 0.88)
+				cap.rotation_degrees = fl_stick.rotation_degrees
+				cap.position = fl_stick.position + Vector3(0.16, 0.01, 0.0)
+				tin_root.add_child(cap)
+				var pband := _make_prism(0.042, 0.042, 0.06, 8, Color(0.84, 0.78, 0.66), 0.84)
+				pband.rotation_degrees = fl_stick.rotation_degrees
+				pband.position = fl_stick.position - Vector3(0.04, 0.0, 0.0)
+				tin_root.add_child(pband)
 			var ufl := OmniLight3D.new()
-			ufl.light_color = Color(0.98, 0.32, 0.22)
-			ufl.light_energy = 1.25
-			ufl.omni_range = 4.6
-			ufl.position = Vector3(0.0, 0.55, 0.35)
-			root.add_child(ufl)
+			ufl.light_color = Color(0.98, 0.38, 0.26)
+			ufl.light_energy = 0.65
+			ufl.omni_range = 3.2
+			ufl.position = Vector3(0.0, 0.48, 0.32)
+			tin_root.add_child(ufl)
+			root.add_child(tin_root)
 		"upper_charge":
-			var pack := _make_box(Vector3(0.58, 0.28, 0.36), Color(0.14, 0.11, 0.09), 0.80, 0.15)
-			pack.position = Vector3(0.0, 0.14, 0.08)
+			var pack := _make_box(Vector3(0.58, 0.22, 0.36), Color(0.16, 0.13, 0.10), 0.84, 0.12)
+			pack.position = Vector3(0.0, 0.11, 0.08)
 			root.add_child(pack)
-			var dyn := _make_box(Vector3(0.44, 0.18, 0.20), Color(0.72, 0.16, 0.12), 0.58, 0.1, Color(0.98, 0.42, 0.20), 1.8)
-			dyn.position = Vector3(0.0, 0.31, 0.12)
-			root.add_child(dyn)
+			var strap := _make_box(Vector3(0.10, 0.23, 0.38), Color(0.28, 0.18, 0.10), 0.76, 0.10)
+			strap.position = Vector3(0.0, 0.11, 0.08)
+			root.add_child(strap)
+			var bndl_u := _build_blasting_charge_bundle()
+			bndl_u.position = Vector3(0.0, 0.22, 0.10)
+			root.add_child(bndl_u)
 			var ucl := OmniLight3D.new()
-			ucl.light_color = Color(0.98, 0.62, 0.26)
-			ucl.light_energy = 1.20
-			ucl.omni_range = 4.6
-			ucl.position = Vector3(0.0, 0.58, 0.35)
+			ucl.light_color = Color(0.98, 0.56, 0.28)
+			ucl.light_energy = 0.65
+			ucl.omni_range = 3.2
+			ucl.position = Vector3(0.0, 0.52, 0.32)
 			root.add_child(ucl)
 		"elder_tablet":
 			var lbl_low := String(h.get("label", "")).to_lower()
