@@ -238,8 +238,10 @@ void fragment() {
 		col = mix(col, ink_color, hatch * eff_hatch * 0.48);
 	}
 
-	// Apply crisp dark ink outlines along detected geometric creases & silhouettes
-	float eff_sobel_ink = edge_strength * (1.0 - bg_quiet * 0.58) * (1.0 - dyer_core * 0.65);
+	// Apply crisp dark ink outlines along detected geometric creases & silhouettes.
+	// Thickest along the foreground/play-lane (characters & usable objects), thinner on distant backdrops.
+	float far_ink_fade = smoothstep(0.52, 0.08, uv.y) * 0.48;
+	float eff_sobel_ink = edge_strength * (1.0 - bg_quiet * 0.58) * (1.0 - far_ink_fade) * (1.0 - dyer_core * 0.65);
 	col = mix(col, ink_color, clamp(edge * eff_sobel_ink, 0.0, 1.0));
 
 	// 4x4 Bayer ordered dither + 12fps 16mm silver-halide film grain

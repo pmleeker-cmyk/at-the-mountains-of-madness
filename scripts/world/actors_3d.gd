@@ -946,14 +946,18 @@ func _spawn_penguin(x: float, min_x: float, max_x: float, rng: RandomNumberGener
 				continue
 			var dup := sm.duplicate() as StandardMaterial3D
 			dup.emission_enabled = false
-			dup.roughness = 0.94
+			dup.roughness = 0.96
 			dup.metallic = 0.0
-			dup.metallic_specular = 0.08
+			dup.metallic_specular = 0.0
+			dup.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 			var col := dup.albedo_color
-			if col.get_luminance() > 0.52:
-				dup.albedo_color = Color(0.56, 0.62, 0.68) # muted blind pale bone-grey
+			var is_beak := col.r > col.b + 0.18 and col.r > 0.45
+			if is_beak:
+				dup.albedo_color = Color(0.58, 0.36, 0.15) # warm ochre-horn beak
+			elif col.get_luminance() > 0.38:
+				dup.albedo_color = Color(0.38, 0.41, 0.44) # matte pale bone-grey plumage that won't blow out under headlamp
 			elif col.get_luminance() < 0.28:
-				dup.albedo_color = Color(0.16, 0.20, 0.26) # dark slate wings/back for silhouette
+				dup.albedo_color = Color(0.10, 0.13, 0.18) # dark slate wings/back for crisp silhouette
 			pmi.set_surface_override_material(s, dup)
 	var p_joints: Dictionary = {}
 	_collect_joints(m, p_joints)
