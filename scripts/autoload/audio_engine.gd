@@ -57,15 +57,20 @@ var campus_cue_counts: Dictionary = {}
 var last_spatial_pan: float = 0.0
 
 const AUTHORED_AUDIO_KEYS := [
-	"wind_loop", "shepard_loop", "amb_rain", "amb_fire", "amb_hum",
+	"wind_loop", "static_loop", "shepard_loop", "amb_rain", "amb_fire", "amb_hum",
 	"step_snow", "step_stone", "step_ice", "step_catwalk",
+	"step_wharf", "step_leaves", "step_obsidian", "step_shale", "step_sea",
 	"swing", "hit", "impact_thwack", "damage", "dash",
 	"flare", "explosion", "camera_flash",
 	"telegraph", "lash_warn", "clash_roar", "elder", "elder_wing",
-	"kettle_simmer", "flask", "heartbeat", "lamp_on", "lamp_off",
+	"polyp_whistle", "migo_drone", "nightgaunt_wing", "jenkin_titter", "jenkin_skitter", "penguin",
+	"kettle_simmer", "flask", "heartbeat", "heartbeat_pulse", "lamp_on", "lamp_off", "carbide_sputter",
+	"carpathian_flute", "ibn_ghazi_shimmer", "commoriom_resonance", "stregoicavar_bell", "stregoicavar_drum",
+	"whippoorwill", "surf_swell", "gust_whoosh", "ice_creak",
+	"radio_tune", "lever_clank", "mantle_pick", "workbench_craft", "sonar",
 	"paper", "page_turn", "brass", "chapter_chord", "beacon", "door_open",
 ]
-const AUTHORED_LOOP_KEYS := ["wind_loop", "shepard_loop", "amb_rain", "amb_fire", "amb_hum"]
+const AUTHORED_LOOP_KEYS := ["wind_loop", "static_loop", "shepard_loop", "amb_rain", "amb_fire", "amb_hum"]
 
 
 func _ready() -> void:
