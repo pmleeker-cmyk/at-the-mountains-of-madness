@@ -2,10 +2,10 @@
 set -euo pipefail
 
 # Installs or updates the Linux desktop launcher for Notes from the Northwing
-# directly from an extracted MountainsOfMadness-linux-x86_64.tar.gz directory.
+# directly from an extracted NotesFromTheNorthwing-linux-x86_64.tar.gz directory.
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EXEC_PATH="${APP_DIR}/MountainsOfMadness.x86_64"
+EXEC_PATH="${APP_DIR}/NotesFromTheNorthwing.x86_64"
 ICON_PATH="${APP_DIR}/icon.png"
 
 if [[ ! -f "${EXEC_PATH}" ]]; then
@@ -16,6 +16,7 @@ fi
 chmod +x "${EXEC_PATH}"
 
 DESKTOP_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/applications"
+# Keeps its original file name so reinstalling replaces an older launcher instead of adding a second one.
 DESKTOP_FILE="${DESKTOP_DIR}/mountains-of-madness.desktop"
 
 mkdir -p "${DESKTOP_DIR}"

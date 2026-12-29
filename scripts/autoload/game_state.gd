@@ -15,7 +15,7 @@ signal insight_tier_changed(new_tier: int, old_tier: int)
 signal scholar_skill_upgraded(skill_key: String, new_rank: int)
 signal damage_taken(h_loss: float, s_loss: float, msg: String, source_x: float)
 
-const VERSION := "6.12.0"
+const VERSION := "7.3.0"
 const SAVE_FORMAT_VERSION := 2
 const SAVE_SLOT_COUNT := SaveStore.SAVE_SLOT_COUNT
 const ZONE_LEN := 16.0
@@ -365,6 +365,9 @@ const SAVE_EXEMPT_FIELDS := {
 		"_archive_corrupt", "_save_corrupt",
 		"tutorial_move_dist", "tutorial_sneak_dist", "tutorial_protect_toast_cd",
 		"tutorial_ruins_time", "tutorial_flare_gifted",
+		"tutorial_prompt_elapsed", "tutorial_prompt_step_shown",
+		"ch5_surge_riding", "ch6_horror_x", "ch6_horror_visible", "ch6_verses_done",
+		"ch7_flare_lit_at_arch", "ch8_shadow_phase", "ch8_post_midnight_cd",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -496,11 +499,21 @@ var player_x: float = 6.2
 var checkpoint_x: float = -1.0
 var ch5_zadok_heard: bool = false
 var ch5_tide_surge_survived: bool = false
+var ch5_surge_riding: bool = false
+var ch6_horror_x: float = 42.0
+var ch6_horror_visible: bool = false
+var ch6_verses_done: int = 0
 var ch7_leaf_read: bool = false
 var ch7_name_learned: bool = false
 var ch7_arch_hold_timer: float = 0.0
+var ch7_flare_lit_at_arch: bool = false
 var ch8_stone_strikes: int = 0
 var ch8_shadow_passed_since_strike: bool = true
+var ch8_shadow_phase: float = 0.0
+var ch8_post_midnight_cd: float = 0.0
+const TUTORIAL_PROMPT_MAX_SEC := 15.0
+var tutorial_prompt_elapsed: float = 0.0
+var tutorial_prompt_step_shown: String = ""
 var player_y: float = 0.0
 var player_z: float = 0.0
 var player_vx: float = 0.0
@@ -1609,6 +1622,8 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	shoggoth_check_warn = 0.0
 	shoggoth_was_hunting = false
 	checkpoint_x = player_x
+	tutorial_prompt_elapsed = 0.0
+	tutorial_prompt_step_shown = tutorial_step
 	shoggoth_lash_cd = 3.5
 	catwalk_linger_timer = 0.0
 	elder_clash_cd = 0.0
@@ -1654,9 +1669,12 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 
 
 func _finish_chapter_entry(ch: int, for_load: bool) -> void:
+	tutorial_prompt_elapsed = 0.0
+	tutorial_prompt_step_shown = tutorial_step
 	if for_load:
 		chapter_transition_timer = 0.0
 	else:
+		checkpoint_x = player_x
 		chapter_entered.emit(ch)
 	state_changed.emit()
 
@@ -2974,6 +2992,7 @@ func enter_innsmouth_expedition(for_load: bool = false) -> void:
 	if not for_load:
 		ch5_zadok_heard = false
 		ch5_tide_surge_survived = false
+	ch5_surge_riding = false
 	shoggoth_windup = 0.0
 	shoggoth_lunging = 0.0
 	shoggoth_lash_windup = 0.0
@@ -3125,6 +3144,9 @@ func enter_dunwich_expedition(for_load: bool = false) -> void:
 	started = true
 	ended = false
 	dunwich_saved_state.clear()
+	ch6_horror_x = ZONE_LEN * 3.0 + 6.0
+	ch6_horror_visible = false
+	ch6_verses_done = 0
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note(
@@ -3227,6 +3249,7 @@ func enter_hyperborea_expedition(for_load: bool = false) -> void:
 		ch7_leaf_read = false
 		ch7_name_learned = false
 		ch7_arch_hold_timer = 0.0
+	ch7_flare_lit_at_arch = false
 	heat = maxf(heat, 94.0)
 	sanity = maxf(sanity, 78.0)
 	echo = 0.0
@@ -3339,8 +3362,10 @@ func enter_stregoicavar_expedition(for_load: bool = false) -> void:
 	started = true
 	ended = false
 	stregoicavar_midnight_timer = 90.0
-	stregoicavar_shadow_x = 28.0
+	stregoicavar_shadow_x = 31.5
 	stregoicavar_eclipse_timer = 0.0
+	ch8_shadow_phase = 0.0
+	ch8_post_midnight_cd = 0.0
 	if not for_load:
 		ch8_stone_strikes = 0
 		ch8_shadow_passed_since_strike = true
@@ -3587,8 +3612,15 @@ func cold_ending_body() -> String:
 
 
 func respawn_at_checkpoint(cause_kind: String) -> void:
-	var target_x := checkpoint_x if checkpoint_x > 0.0 else (stove_x if chapter == 1 else 4.6)
-	player_x = clampf(target_x, 1.5, world_len - 1.5)
+	var death_x := clampf(player_x, 1.5, world_len - 1.5)
+	var target_x := checkpoint_x if (checkpoint_x > 0.0 and checkpoint_x <= world_len - 1.5) else (stove_x if chapter == 1 else 4.6)
+	target_x = clampf(target_x, 1.5, world_len - 1.5)
+	if escape_active:
+		var exit_x := stove_x if escape_mode == "seal" else gate_x
+		# During an escape, never respawn closer to the exit than the place of death.
+		if absf(target_x - exit_x) < absf(death_x - exit_x):
+			target_x = death_x
+	player_x = target_x
 	player_y = 0.0
 	player_z = 0.0
 	player_vx = 0.0
@@ -3611,6 +3643,9 @@ func respawn_at_checkpoint(cause_kind: String) -> void:
 	shoggoth_state = "STALK"
 	if absf(shoggoth_x - player_x) < 16.0:
 		var push_dir := 1.0 if shoggoth_x >= player_x else -1.0
+		if escape_active:
+			# Keep the pursuer behind Dyer (away from the exit) rather than blocking the exit.
+			push_dir = 1.0 if escape_mode == "seal" else -1.0
 		var moved := clampf(player_x + push_dir * 18.0, 2.5, world_len - 2.5)
 		if absf(moved - player_x) < 12.0:
 			moved = clampf(player_x - push_dir * 18.0, 2.5, world_len - 2.5)
@@ -3699,6 +3734,8 @@ func ensure_tutorial_flare() -> void:
 func get_tutorial_prompt() -> String:
 	if not GuidedOpening.is_prompt_needed(self):
 		return ""
+	if (tutorial_prompt_step_shown == "" or tutorial_prompt_step_shown == tutorial_step) and tutorial_prompt_elapsed >= TUTORIAL_PROMPT_MAX_SEC:
+		return ""
 	return key_text(GuidedOpening.raw_prompt(tutorial_step))
 
 
@@ -3708,6 +3745,8 @@ func skip_tutorial(persist: bool = true) -> void:
 	tutorial_steps_done.clear()
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
+	tutorial_prompt_elapsed = 0.0
+	tutorial_prompt_step_shown = "done"
 	if persist:
 		save_settings()
 	state_changed.emit()
@@ -3725,6 +3764,8 @@ func replay_tutorial(persist: bool = true) -> void:
 	tutorial_protect_toast_cd = 0.0
 	tutorial_ruins_time = 0.0
 	tutorial_flare_gifted = false
+	tutorial_prompt_elapsed = 0.0
+	tutorial_prompt_step_shown = tutorial_step
 	if persist:
 		save_settings()
 	state_changed.emit()
@@ -3750,19 +3791,27 @@ func set_tutorial_step(step_id: String, persist: bool = true) -> void:
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
 	tutorial_flare_gifted = false
+	tutorial_prompt_elapsed = 0.0
+	tutorial_prompt_step_shown = tutorial_step
 	if persist:
 		save_settings()
 	state_changed.emit()
 
 
 func _advance_tutorial_cursor() -> void:
+	var prev_step := tutorial_step
 	for sid in GuidedOpening.STEP_ORDER:
 		if sid == "done":
 			tutorial_step = "done"
 			tutorial_status = "completed"
+			tutorial_prompt_elapsed = 0.0
+			tutorial_prompt_step_shown = "done"
 			return
 		if not tutorial_steps_done.has(sid):
 			tutorial_step = sid
+			if tutorial_step != prev_step:
+				tutorial_prompt_elapsed = 0.0
+				tutorial_prompt_step_shown = tutorial_step
 			return
 
 
@@ -3884,10 +3933,12 @@ func current_objective() -> Dictionary:
 		if not all_beacons_lit():
 			return {"text": "Light the Harbor Channel Lamp", "x": _objective_x("beacon")}
 		if not ch5_tide_surge_survived:
-			return {"text": "Outlast one spring tide surge on high ground", "x": -1.0}
+			return {"text": "Outlast one spring tide surge on high ground", "x": ZONE_LEN * 2.0 + 7.8}
 		return {"text": "Signal the Coast Guard Cutter at Devil's Reef", "x": _objective_x("innsmouth_extract")}
 	if chapter == 6:
-		return {"text": "Dust the Horror, then recite the next verse at the altar", "x": _objective_x("dunwich_altar")}
+		if ch6_horror_visible:
+			return {"text": "Recite verse %d/3 at Sentinel Hill Altar" % mini(3, ch6_verses_done + 1), "x": _objective_x("dunwich_altar")}
+		return {"text": "Track and dust the Horror (verse %d/3)" % mini(3, ch6_verses_done + 1), "x": ch6_horror_x}
 	if chapter == 7:
 		if not ch7_leaf_read:
 			return {"text": "Read Eibon's Commoriom leaf", "x": _objective_x_by_id("hyp_eibon_leaf")}
@@ -3896,17 +3947,25 @@ func current_objective() -> Dictionary:
 		if not ch7_name_learned:
 			return {"text": "Learn the name from the obsidian rubbing", "x": _objective_x_by_id("hyp_obsidian_rubbing")}
 		if ch7_arch_hold_timer < 25.0:
-			if flares <= 0 and ch7_arch_hold_timer <= 0.0:
-				return {"text": "Recover a flare for Eibon's arch", "x": _objective_x("upper_flare")}
-			return {"text": "Hold the arch with a flare (%ds/25s)" % floori(ch7_arch_hold_timer), "x": _objective_x("hyperborea_seal")}
+			if not ch7_flare_lit_at_arch and flares <= 0 and thermite_flares <= 0:
+				return {"text": "Draw fresh flares at the ward-brazier", "x": _objective_x("beacon")}
+			if not ch7_flare_lit_at_arch:
+				return {"text": "Light a flare at Eibon's arch (%ds/25s)" % floori(ch7_arch_hold_timer), "x": _objective_x("hyperborea_seal")}
+			return {"text": "Hold Eibon's arch by the flare (%ds/25s)" % floori(ch7_arch_hold_timer), "x": _objective_x("hyperborea_seal")}
 		return {"text": "Seal Eibon's Polar Threshold", "x": _objective_x("hyperborea_seal")}
 	if chapter == 8:
 		if ch8_stone_strikes < 3:
+			if stregoicavar_midnight_timer <= 0.0:
+				if not ch8_shadow_passed_since_strike:
+					return {"text": "Steady your pick (%d/3 · MIDNIGHT)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
+				return {"text": "Strike the Black Stone (%d/3 · MIDNIGHT)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
 			if not ch8_shadow_passed_since_strike:
 				return {"text": "Wait for the shadow to pass (%d/3)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
 			if absf(stregoicavar_shadow_x - gate_x) <= 4.5:
 				return {"text": "Wait for the shadow to clear (%d/3)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
 			return {"text": "Strike the Black Stone (%d/3 · %ds)" % [ch8_stone_strikes, ceili(stregoicavar_midnight_timer)], "x": _objective_x("black_stone_altar")}
+		if stregoicavar_midnight_timer <= 0.0:
+			return {"text": "Decide the Black Stone's fate (MIDNIGHT)", "x": _objective_x("black_stone_altar")}
 		return {"text": "Decide the Black Stone's fate (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
 	var att_n := 0
 	for p in survey_pylons:
@@ -3957,6 +4016,7 @@ func start_climax(mode: String) -> void:
 	AudioEngine.play_tekeli_li("swarm", 1.15, shoggoth_x - player_x)
 	if mode == "seal":
 		ice_walls.clear()
+		checkpoint_x = clampf(player_x, 1.5, world_len - 1.5)
 		shoggoth_x = minf(world_len - 2.5, gate_x + 1.5)
 		player_dir = -1
 		field_thought.emit("The hall is collapsing—run back to camp!", 3.2)

@@ -93,6 +93,37 @@ func _tap_number(idx: int) -> void:
 	main._unhandled_input(e)
 
 
+func _tap_release(action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = false
+	main._unhandled_input(e)
+
+
+func _throw_flare() -> void:
+	_release_all()
+	_tap("throw_flare")
+	_step()
+	_step()
+	_tap_release("throw_flare")
+	_step()
+	_step()
+
+
+func _drop_to_floor(leg: String) -> void:
+	var start_frames := _frames
+	while GameState.player_y > 0.15 and _frames - start_frames < 240:
+		if _handle_screens():
+			continue
+		if GameState.player_grounded:
+			_hold("sneak", true)
+			_tap("dash")
+			_step()
+			_hold("sneak", false)
+		_step()
+	_release_all()
+
+
 func _step() -> void:
 	if _pin_heat:
 		GameState.heat = 100.0
@@ -219,9 +250,11 @@ func _walk_to(target_x: float, leg: String) -> bool:
 			return true
 		var dir := 1 if dx > 0.0 else -1
 
-		# Use anything within reach that has not been used yet
+		# Use anything within reach that has not been used yet (skip levers & repeatable Ch. V-VIII climax/fold nodes)
 		var h := GameState.get_nearest_hotspot(2.9)
-		if not h.is_empty() and not _done.has(h["id"]) and String(h.get("kind", "")) != "bulkhead_lever":
+		var hk := String(h.get("kind", ""))
+		var skip_auto := hk in ["bulkhead_lever", "innsmouth_extract", "dunwich_altar", "dunwich_dust", "hyperborea_seal", "black_stone_altar", "witch_fold"]
+		if not h.is_empty() and not _done.has(h["id"]) and not skip_auto:
 			_done[h["id"]] = true
 			_release_all()
 			_tap("interact")
@@ -402,6 +435,22 @@ func _run_all() -> void:
 	GameState.set_mutator("shattered_mind", false)
 	GameState.set_mutator("permadeath", false)
 
+	# 5b. Escape death test: dying mid-collapse in Chapter I must NEVER respawn closer to camp exit
+	await _new_run("81S-777", true, true)
+	_gate_choice = 0
+	if _play_chapter_one("EscapeDeath [81S-777]"):
+		_walk_to(GameState.gate_x - 30.0, "EscapeDeath: flee part way")
+		var death_x := GameState.player_x
+		var dist_before := absf(death_x - GameState.stove_x)
+		GameState.checkpoint_x = GameState.stove_x # simulate stale camp checkpoint from earlier in run
+		GameState.heat = 0.0
+		GameState.check_vitals()
+		var dist_after := absf(GameState.player_x - GameState.stove_x)
+		_assert(not GameState.ended and GameState.escape_active and dist_after >= dist_before - 0.5,
+			"EscapeDeath [Ch. I]: dying mid-collapse at x=%.1f respawns at x=%.1f (never closer to camp exit x=%.1f)" % [death_x, GameState.player_x, GameState.stove_x])
+		_walk_to(6.0, "EscapeDeath: finish collapse flee to camp")
+		_assert(_last_ending == "escape", "EscapeDeath [Ch. I]: completes collapse escape honestly after respawn (got '%s', %s)" % [_last_ending, _where()])
+
 	# 6. Miskatonic University (Chapter IV): bot walks all 5 Arkham zones, engages all 3 Campus Wards, saves/resumes, and seals the Well
 	await _new_run("81S-777", true, true)
 	_beacon_choice = 0
@@ -416,91 +465,184 @@ func _run_all() -> void:
 	_walk_to(GameState.world_len - 2.0, "Miskatonic: Physics Wing to Arkham Catacombs")
 	_assert(_last_ending == "miskatonic_guardian", "Miskatonic University [81S-777]: reaches the GUARDIANS OF MISKATONIC ending (got '%s', %s)" % [_last_ending, _where()])
 
-	# 7. Innsmouth (Chapter V): walk Gilman House -> Marsh Wharf (Zadok Allen) -> save/resume -> Devil's Reef escape
+	# 7. Innsmouth (Chapter V — HONEST INPUTS ONLY): light harbor lamp -> hear Zadok -> save/resume -> climb high ground & outlast full spring tide surge -> signal cutter
 	await _new_run("81S-777", true, true)
 	_climax_choice = 0
 	main.launch_innsmouth_expedition()
 	_wait_until(func(): return GameState.chapter == 5 and GameState.chapter_transition_timer <= 0.0, 300, "Innsmouth: enter chapter 5")
+	var ch5_start_f := _frames
 	_assert(GameState.chapter == 5 and GameState.zones.size() == 4 and not GameState.ended, "Innsmouth [Ch. V]: launches 4-zone coastal run (%s)" % _where())
+	var lamp5_x := float(GameState.beacons[0]["x"])
+	_walk_to(lamp5_x, "Innsmouth: reach Harbor Channel Lamp")
+	_wait_until(func(): return GameState.all_beacons_lit(), 60, "Innsmouth: light Harbor Channel Lamp")
 	var zadok_x := _find_hotspot_x("innsmouth_zadok")
-	_walk_to(zadok_x + 1.0, "Innsmouth: Gilman House to Marsh Wharf")
+	_walk_to(zadok_x, "Innsmouth: reach Old Zadok Allen")
+	for _z in range(12):
+		if GameState.ch5_zadok_heard:
+			break
+		if not _handle_screens():
+			_tap("interact")
+			_step()
+	_wait_until(func(): return not GameState.dialogue_open, 30, "Innsmouth: finish Zadok dialogue")
+	_assert(GameState.ch5_zadok_heard and GameState.all_beacons_lit(), "Innsmouth [Ch. V]: bot heard Zadok and lit harbor lamp via player inputs")
 	main.save_and_return_to_title()
 	var ch5_res := main.resume_saved_expedition()
-	_assert(ch5_res and GameState.chapter == 5, "Innsmouth [Ch. V]: save & quit on Marsh Wharf resumes cleanly in Chapter V")
-	# Part 3: complete Innsmouth steps (hear Zadok, light harbor lamp, outlast one spring tide surge)
-	GameState.ch5_zadok_heard = true
-	GameState.beacons[0]["lit"] = true
-	GameState.ch5_tide_surge_survived = true
-	_walk_to(GameState.world_len - 2.0, "Innsmouth: Marsh Wharf to Devil's Reef Sea-Wall")
-	_assert(_last_ending == "innsmouth_escape", "Innsmouth [Ch. V]: reaches ESCAPE FROM DEVIL'S REEF ending (got '%s', %s)" % [_last_ending, _where()])
+	_assert(ch5_res and GameState.chapter == 5 and GameState.ch5_zadok_heard and GameState.all_beacons_lit(), "Innsmouth [Ch. V]: save & quit on Marsh Wharf resumes cleanly with lamp & Zadok progress")
+	# Climb onto high ground (plat_inns_wharf_2) and ride out a complete spring tide surge honestly
+	_assert(_mantle_onto("plat_inns_wharf_2", "Innsmouth: climb wharf catwalk for high ground"), "Innsmouth [Ch. V]: bot climbed onto wharf high ground via jump+mantle")
+	_wait_until(func(): return GameState.ch5_tide_surge_survived, 2400, "Innsmouth: wait on high ground through spring tide surge")
+	_assert(GameState.ch5_tide_surge_survived, "Innsmouth [Ch. V]: bot honestly outlasted a full spring tide surge on high ground")
+	_drop_to_floor("Innsmouth: drop from wharf catwalk")
+	_walk_to(GameState.gate_x, "Innsmouth: walk to Devil's Reef sea-wall")
+	for _e5 in range(20):
+		if GameState.ended:
+			break
+		if not _handle_screens():
+			_tap("interact")
+			_step()
+	var ch5_sec := float(_frames - ch5_start_f) * DT
+	print("  [BOT TIME] Chapter V (Innsmouth): %.1fs" % ch5_sec)
+	_assert(_last_ending == "innsmouth_escape", "Innsmouth [Ch. V]: reaches ESCAPE FROM DEVIL'S REEF ending via player inputs only (%.1fs, got '%s', %s)" % [ch5_sec, _last_ending, _where()])
 
-	# 8. Dunwich (Chapter VI): walk Whateley Farmhouse -> Cold Spring Glen -> save/resume -> Ibn-Ghazi dust & 3-verse Sentinel Hill banishing
+	# 8. Dunwich (Chapter VI — HONEST INPUTS ONLY): track down the Horror across the valley, dust it, sprint to Sentinel Hill Altar x3
 	await _new_run("81S-777", true, true)
 	_climax_choice = 0
 	main.launch_dunwich_expedition()
 	_wait_until(func(): return GameState.chapter == 6 and GameState.chapter_transition_timer <= 0.0, 300, "Dunwich: enter chapter 6")
+	var ch6_start_f := _frames
 	_assert(GameState.chapter == 6 and GameState.zones.size() == 4 and not GameState.ended, "Dunwich [Ch. VI]: launches 4-zone valley run (%s)" % _where())
-	var dust_x := _find_hotspot_x("dunwich_dust")
-	_walk_to(dust_x - 3.0, "Dunwich: Whateley Farmhouse to Cold Spring Glen")
+	var altar_x := _find_hotspot_x("dunwich_altar")
+	_walk_to(GameState.ZONE_LEN * 2.0 + 4.0, "Dunwich: walk into Cold Spring Glen")
 	main.save_and_return_to_title()
 	var ch6_res := main.resume_saved_expedition()
 	_assert(ch6_res and GameState.chapter == 6, "Dunwich [Ch. VI]: save & quit in Cold Spring Glen resumes cleanly in Chapter VI")
-	_walk_to(dust_x, "Dunwich: approach Ibn-Ghazi dusting point")
-	for _d in range(6):
-		if main.dunwich.is_entity_visible() or GameState.ended:
-			break
-		_tap("interact")
-		_step()
-		_handle_screens()
-	_assert(main.dunwich.is_entity_visible(), "Dunwich [Ch. VI]: scattering Powder of Ibn-Ghazi exposes the invisible Dunwich Horror")
-	var altar_x := _find_hotspot_x("dunwich_altar")
-	_walk_to(altar_x, "Dunwich: ascend to Sentinel Hill Altar")
-	for _v in range(180):
-		if GameState.ended:
-			break
-		if not _handle_screens():
-			if not main.dunwich.is_entity_visible():
-				# Part 3: Horror hides after each verse; find and re-dust it
-				main.dunwich.entity_x = GameState.player_x + 2.0
-				main.dunwich.entity_visible_timer = 8.0
-			if main.dunwich.altar_cd <= 0.0:
+	for verse_idx in range(1, 4):
+		# Track down the hiding Horror wherever it fled and dust it via [E]
+		var target_h := clampf(GameState.ch6_horror_x, 3.0, GameState.world_len - 3.0)
+		_walk_to(target_h, "Dunwich: track Horror for verse %d" % verse_idx)
+		for _d in range(30):
+			if main.dunwich.is_entity_visible() or GameState.ended:
+				break
+			if not _handle_screens():
+				if absf(GameState.player_x - main.dunwich.entity_x) > 5.5:
+					_walk_to(clampf(main.dunwich.entity_x, 3.0, GameState.world_len - 3.0), "Dunwich: close in on Horror")
 				_tap("interact")
+				_step()
+		_assert(main.dunwich.is_entity_visible(), "Dunwich [Ch. VI]: bot tracked down and dusted Horror for verse %d (entity_x=%.1f)" % [verse_idx, main.dunwich.entity_x])
+		_walk_to(altar_x, "Dunwich: sprint to Sentinel Hill Altar for verse %d" % verse_idx)
+		for _v in range(150):
+			if GameState.ended or main.dunwich.incantation_stage >= verse_idx:
+				break
+			if not _handle_screens():
+				if main.dunwich.altar_cd <= 0.0:
+					_tap("interact")
+				_step()
+		for _dlg in range(12):
+			if GameState.ended or not GameState.dialogue_open:
+				break
+			_handle_screens()
 			_step()
-	_assert(_last_ending == "dunwich_banished", "Dunwich [Ch. VI]: reaches BANISHED FROM SENTINEL HILL ending (got '%s', %s)" % [_last_ending, _where()])
+	var ch6_sec := float(_frames - ch6_start_f) * DT
+	print("  [BOT TIME] Chapter VI (Dunwich): %.1fs" % ch6_sec)
+	_assert(_last_ending == "dunwich_banished", "Dunwich [Ch. VI]: reaches BANISHED FROM SENTINEL HILL ending via player inputs only (%.1fs, got '%s', %s)" % [ch6_sec, _last_ending, _where()])
 
-	# 9. Hyperborea / Commoriom (Chapter VII — Clark Ashton Smith): walk Glacial Threshold -> save/resume -> Eibon's Threshold
+	# 9. Hyperborea / Commoriom (Chapter VII — HONEST INPUTS ONLY): fold up -> read Eibon's leaf -> light brazier -> mantle & learn obsidian name -> throw lit flares & hold arch 25s -> seal
 	await _new_run("81S-777", true, true)
 	_climax_choice = 0
 	main.launch_hyperborea_expedition()
 	_wait_until(func(): return GameState.chapter == 7 and GameState.chapter_transition_timer <= 0.0, 300, "Hyperborea: enter chapter 7")
+	var ch7_start_f := _frames
 	_assert(GameState.chapter == 7 and GameState.zones.size() == 3 and not GameState.ended, "Hyperborea [Ch. VII]: launches 3-zone Commoriom run (%s)" % _where())
-	_walk_to(GameState.world_len * 0.5, "Hyperborea: Glacial Threshold to White Sybil's Spur")
+	# Step 1: Step through Saturnian fold up to upper gallery and read Eibon's Commoriom leaf
+	var fold_x := _find_hotspot_x("witch_fold")
+	_walk_to(fold_x, "Hyperborea: reach Saturnian Threshold fold")
+	for _wf in range(8):
+		if GameState.player_y > 1.5:
+			break
+		_tap("interact")
+		_step()
+	var leaf_x := _find_hotspot_x_by_id("hyp_eibon_leaf")
+	_walk_to(leaf_x, "Hyperborea: walk to Eibon's Commoriom leaf")
+	for _lf in range(12):
+		if GameState.ch7_leaf_read and not GameState.dialogue_open:
+			break
+		if not _handle_screens():
+			_tap("interact")
+			_step()
+	_drop_to_floor("Hyperborea: drop from Eibon vault catwalk")
+	# Step 2: Light the Hyperborean ward-brazier (break ice wall on the way)
+	var brazier_x := float(GameState.beacons[0]["x"])
+	_walk_to(brazier_x, "Hyperborea: light ward-brazier")
+	_wait_until(func(): return GameState.all_beacons_lit(), 60, "Hyperborea: kindle ward-brazier")
 	main.save_and_return_to_title()
 	var ch7_res := main.resume_saved_expedition()
-	_assert(ch7_res and GameState.chapter == 7, "Hyperborea [Ch. VII]: save & quit mid-expedition resumes cleanly in Chapter VII")
-	# Part 3: read leaf, light brazier, learn obsidian name, hold arch 25s with flare
-	GameState.ch7_leaf_read = true
-	GameState.beacons[0]["lit"] = true
-	GameState.ch7_name_learned = true
-	GameState.ch7_arch_hold_timer = 25.0
-	_walk_to(GameState.world_len - 2.0, "Hyperborea: White Sybil's Spur to Eibon's Threshold")
-	_assert(_last_ending == "hyperborea_threshold", "Hyperborea [Ch. VII]: reaches THRESHOLD OF COMMORIOM ending (got '%s', %s)" % [_last_ending, _where()])
+	_assert(ch7_res and GameState.chapter == 7 and GameState.ch7_leaf_read and GameState.all_beacons_lit(), "Hyperborea [Ch. VII]: save & quit resumes cleanly with leaf & brazier progress")
+	# Step 3: Mantle onto plat_hyp_1 and learn the name from the obsidian rubbing
+	_assert(_mantle_onto("plat_hyp_1", "Hyperborea: mantle to obsidian rubbing ledge"), "Hyperborea [Ch. VII]: bot mantled onto Voormithadreth upper gallery")
+	var obs_x := _find_hotspot_x_by_id("hyp_obsidian_rubbing")
+	_walk_to(obs_x, "Hyperborea: read obsidian rubbing")
+	for _ob in range(12):
+		if GameState.ch7_name_learned and not GameState.dialogue_open:
+			break
+		if not _handle_screens():
+			_tap("interact")
+			_step()
+	_drop_to_floor("Hyperborea: drop from obsidian rubbing ledge")
+	# Step 4: Stand at Eibon's arch with LIT flares for 25s (resupplying at ward-brazier if out of flares)
+	_walk_to(GameState.gate_x - 1.5, "Hyperborea: approach Eibon's arch")
+	var ch7_hold_budget := 3000
+	while GameState.ch7_arch_hold_timer < 25.0 and ch7_hold_budget > 0 and not GameState.ended:
+		ch7_hold_budget -= 1
+		if _handle_screens():
+			continue
+		if not GameState.ch7_flare_lit_at_arch:
+			if GameState.flares <= 0 and GameState.thermite_flares <= 0:
+				_walk_to(brazier_x, "Hyperborea: resupply flares at ward-brazier")
+				_tap("interact")
+				_step()
+				_walk_to(GameState.gate_x - 1.5, "Hyperborea: return to arch with fresh flares")
+			else:
+				_hold("move_right", true)
+				_step()
+				_hold("move_right", false)
+				_throw_flare()
+		_step()
+	_walk_to(GameState.gate_x, "Hyperborea: seal Eibon's Polar Threshold")
+	for _e7 in range(20):
+		if GameState.ended:
+			break
+		if not _handle_screens():
+			_tap("interact")
+			_step()
+	var ch7_sec := float(_frames - ch7_start_f) * DT
+	print("  [BOT TIME] Chapter VII (Commoriom): %.1fs" % ch7_sec)
+	_assert(_last_ending == "hyperborea_threshold", "Hyperborea [Ch. VII]: reaches THRESHOLD OF COMMORIOM ending via player inputs only (%.1fs, got '%s', %s)" % [ch7_sec, _last_ending, _where()])
 
-	# 10. Stregoicavar (Chapter VIII — Robert E. Howard): walk Valley Road -> Watch-Fire Ridge -> save/resume -> Black Stone
+	# 10. Stregoicavar (Chapter VIII — HONEST INPUTS ONLY): light Watch-Fire -> save/resume -> land 3 real strikes on the Black Stone between real shadow sweeps -> shatter
 	await _new_run("81S-777", true, true)
 	_climax_choice = 0
 	main.launch_stregoicavar_expedition()
 	_wait_until(func(): return GameState.chapter == 8 and GameState.chapter_transition_timer <= 0.0, 300, "Stregoicavar: enter chapter 8")
+	var ch8_start_f := _frames
 	_assert(GameState.chapter == 8 and GameState.zones.size() == 3 and not GameState.ended, "Stregoicavar [Ch. VIII]: launches 3-zone Hungarian mountain run (%s)" % _where())
 	_walk_to(float(GameState.beacons[0]["x"]), "Stregoicavar: Valley Road to Watch-Fire Ridge")
 	_wait_until(func(): return bool(GameState.beacons[0]["lit"]), 60, "Stregoicavar: light Watch-Fire Beacon")
 	main.save_and_return_to_title()
 	var ch8_res := main.resume_saved_expedition()
 	_assert(ch8_res and GameState.chapter == 8 and bool(GameState.beacons[0]["lit"]), "Stregoicavar [Ch. VIII]: save & quit after lighting Watch-Fire resumes cleanly in Chapter VIII")
-	# Part 3: 3 strikes on the Black Stone between passes of its shadow
-	GameState.ch8_stone_strikes = 3
-	_walk_to(GameState.world_len - 2.0, "Stregoicavar: Watch-Fire Ridge to The Black Stone")
-	_assert(_last_ending == "black_stone_shattered", "Stregoicavar [Ch. VIII]: reaches SHATTERER OF THE BLACK STONE ending (got '%s', %s)" % [_last_ending, _where()])
+	_walk_to(GameState.gate_x, "Stregoicavar: ascend to The Black Stone")
+	var ch8_budget := 3000
+	while not GameState.ended and ch8_budget > 0:
+		ch8_budget -= 1
+		if _handle_screens():
+			continue
+		var can_strike := GameState.ch8_stone_strikes >= 3 or (GameState.ch8_shadow_passed_since_strike and (GameState.stregoicavar_midnight_timer <= 0.0 or absf(GameState.stregoicavar_shadow_x - GameState.gate_x) > 4.5))
+		if can_strike:
+			_tap("interact")
+		_step()
+	var ch8_sec := float(_frames - ch8_start_f) * DT
+	print("  [BOT TIME] Chapter VIII (Stregoicavar): %.1fs" % ch8_sec)
+	_assert(_last_ending == "black_stone_shattered", "Stregoicavar [Ch. VIII]: reaches SHATTERER OF THE BLACK STONE ending via player inputs only (%.1fs, strikes=%d, got '%s', %s)" % [ch8_sec, GameState.ch8_stone_strikes, _last_ending, _where()])
 
 	_release_all()
 	for kind in GameState.PUZZLE_KINDS:
@@ -515,6 +657,13 @@ func _run_all() -> void:
 func _find_hotspot_x(kind: String) -> float:
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == kind:
+			return float(h.get("x", 10.0))
+	return GameState.world_len * 0.5
+
+
+func _find_hotspot_x_by_id(hid: String) -> float:
+	for h in GameState.hotspots:
+		if String(h.get("id", "")) == hid:
 			return float(h.get("x", 10.0))
 	return GameState.world_len * 0.5
 

@@ -600,6 +600,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not h.is_empty():
 			actors.play_interact()
 			interactions.interact(h)
+		elif GameState.chapter == 6 and dunwich != null and not dunwich.banished and not dunwich.is_entity_visible() and absf(dunwich.entity_x - GameState.player_x) <= 8.5:
+			actors.play_interact()
+			interactions.scatter_dunwich_powder_at_player()
 
 
 ## In a menu the controller's A button always confirms, whatever it does in
@@ -835,19 +838,35 @@ func step_simulation(delta: float) -> void:
 	if GameState.chapter == 5:
 		var prev_tide_state := innsmouth.tide_state
 		var tide := innsmouth.step(dt, GameState.player_y)
-		if prev_tide_state == "SURGE" and String(tide["tide_state"]) != "SURGE" and not GameState.ch5_tide_surge_survived:
-			GameState.ch5_tide_surge_survived = true
-			GameState.toast_requested.emit("You outlasted the spring tide surge — signal the Coast Guard cutter!", 3.2)
+		var tide_state_now := String(tide["tide_state"])
+		var tide_ready := GameState.ch5_zadok_heard and GameState.all_beacons_lit()
+		var on_high_ground := GameState.player_y >= 1.2
+		if prev_tide_state != "SURGE" and tide_state_now == "SURGE":
+			GameState.ch5_surge_riding = tide_ready and on_high_ground
+		if tide_state_now == "SURGE":
+			if not tide_ready or not on_high_ground:
+				GameState.ch5_surge_riding = false
+		if prev_tide_state == "SURGE" and tide_state_now != "SURGE":
+			if tide_ready and GameState.ch5_surge_riding and not GameState.ch5_tide_surge_survived:
+				GameState.ch5_tide_surge_survived = true
+				GameState.toast_requested.emit("You outlasted the spring tide surge on high ground — signal the Coast Guard cutter!", 3.2)
+			GameState.ch5_surge_riding = false
 		var tide_exposed := not in_ruins # Indoor Gilman House Upper Floors sit above street surge
 		GameState.innsmouth_fog_horn_active = bool(tide["fog_horn_masking"])
 		if String(tide["warning"]) != "":
 			GameState.toast_requested.emit(String(tide["warning"]), 3.2)
-		if tide_exposed and bool(tide["submerged"]) and GameState.frost_buffer_timer <= 0.0:
-			GameState.heat = maxf(0.0, GameState.heat - float(tide["heat_drain"]))
-			GameState.shake = maxf(GameState.shake, 0.10)
+		var in_surge_water := bool(tide["submerged"]) and not on_high_ground
+		if in_surge_water and (tide_state_now == "SURGE" or (tide_exposed and GameState.frost_buffer_timer <= 0.0)):
+			var surge_now := tide_state_now == "SURGE"
+			GameState.heat = maxf(0.0, GameState.heat - ((10.5 * dt) if surge_now else float(tide["heat_drain"])))
+			if surge_now:
+				GameState.sanity = maxf(0.0, GameState.sanity - 4.5 * dt)
+				GameState.hurt_timer = maxf(GameState.hurt_timer, 0.22)
+			GameState.shake = maxf(GameState.shake, 0.16 if surge_now else 0.10)
 			if GameState.callout_cd <= 0.0:
 				GameState.callout_cd = 3.2
-				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "SPRING TIDE COLD!", Color(0.55, 0.88, 0.96))
+				GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.2, "SPRING TIDE SURGE — CLIMB!" if surge_now else "SPRING TIDE COLD!", Color(0.55, 0.88, 0.96))
+			GameState.check_vitals()
 		if tide_exposed and innsmouth.tide_level >= 1.48 and GameState.player_y < 0.8 and GameState.lamp_on and not GameState.lamp_hooded:
 			GameState.lamp_on = false
 			AudioEngine.play_sfx("drip", -2.0, 0.72)
@@ -880,9 +899,12 @@ func step_simulation(delta: float) -> void:
 				GameState.toast_requested.emit("GILMAN HOUSE DOOR SPLINTERED — KEEP TO THE UPPER TRANSOMS!", 3.2)
 			else:
 				mask_s += " · DOOR %.1fs" % float(p_res["remaining"])
-		GameState.innsmouth_hud_status = "SPRING TIDE: %s (%.1fm)%s" % [String(tide["tide_state"]), float(tide["tide_level"]), mask_s]
+		GameState.innsmouth_hud_status = "SPRING TIDE: %s (%.1fm)%s" % [tide_state_now, float(tide["tide_level"]), mask_s]
 	elif GameState.chapter == 6:
 		var d_res := dunwich.step(dt, GameState.player_x, GameState.hidden_full)
+		GameState.ch6_horror_x = dunwich.entity_x
+		GameState.ch6_horror_visible = dunwich.is_entity_visible()
+		GameState.ch6_verses_done = dunwich.incantation_stage
 		if float(d_res["tremor"]) > 0.65 and not bool(d_res["banished"]):
 			GameState.shake = maxf(GameState.shake, float(d_res["tremor"]) * 0.18)
 		if bool(d_res.get("dust_footprint", false)):
@@ -907,8 +929,9 @@ func step_simulation(delta: float) -> void:
 				GameState.heat = minf(100.0, GameState.heat + 5.5 * dt)
 			if absf(float(fl["x"]) - GameState.gate_x) < 5.5:
 				flare_at_arch = true
+		GameState.ch7_flare_lit_at_arch = flare_at_arch
 		var ready_for_arch := GameState.ch7_leaf_read and GameState.all_beacons_lit() and GameState.ch7_name_learned
-		if ready_for_arch and absf(GameState.player_x - GameState.gate_x) <= 4.2 and (flare_at_arch or GameState.flares > 0):
+		if ready_for_arch and absf(GameState.player_x - GameState.gate_x) <= 4.2 and flare_at_arch:
 			var prev_hold := GameState.ch7_arch_hold_timer
 			GameState.ch7_arch_hold_timer = minf(25.0, GameState.ch7_arch_hold_timer + dt)
 			if prev_hold < 25.0 and GameState.ch7_arch_hold_timer >= 25.0:
@@ -929,8 +952,11 @@ func step_simulation(delta: float) -> void:
 				GameState.shoggoth_x = clampf(GameState.shoggoth_x + rep_dir * 3.2, 2.5, GameState.world_len - 2.5)
 				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.6, "WATCH-FIRE REPULSION!", Color(1.0, 0.72, 0.34))
 		if GameState.stregoicavar_midnight_timer > 0.0:
-			# Sweeping Monolith Shadow: drains Sanity inside the shadow band, zero outside before midnight
-			GameState.stregoicavar_shadow_x = 14.0 + 0.5 * (GameState.world_len - 22.0) * (1.0 + sin(GameState.stregoicavar_midnight_timer * 0.28))
+			# Sweeping Monolith Shadow: truly crosses the Black Stone (gate_x = 45.2) on every pass.
+			GameState.ch8_shadow_phase += dt * 0.48
+			var sweep_min := 14.0
+			var sweep_max := maxf(GameState.gate_x + 3.8, GameState.world_len - 1.0)
+			GameState.stregoicavar_shadow_x = lerpf(sweep_min, sweep_max, 0.5 * (1.0 + sin(GameState.ch8_shadow_phase)))
 			if absf(GameState.stregoicavar_shadow_x - GameState.gate_x) <= 4.5:
 				GameState.ch8_shadow_passed_since_strike = true
 			var sheltered_by_fire := fire_lit and absf(GameState.player_x - bx) < 4.8
@@ -944,10 +970,18 @@ func step_simulation(delta: float) -> void:
 			if prev_mid > 0.0:
 				GameState.stregoicavar_eclipse_timer = 10.0
 				GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, 10.0)
+				GameState.ch8_post_midnight_cd = 0.0
+				GameState.ch8_shadow_passed_since_strike = true
 				world_builder.sync_dual_state_platforms(true, actors.flares)
 				AudioEngine.play_sfx("clash_roar")
 				GameState.shake = maxf(GameState.shake, 0.85)
 				GameState.toast_requested.emit("MIDSUMMER MIDNIGHT ECLIPSE (10s) — ALL SPANS SOLID · SHATTER THE BLACK STONE!", 4.5)
+			if GameState.ch8_post_midnight_cd > 0.0:
+				GameState.ch8_post_midnight_cd = maxf(0.0, GameState.ch8_post_midnight_cd - dt)
+				if GameState.ch8_post_midnight_cd <= 0.0:
+					GameState.ch8_shadow_passed_since_strike = true
+			elif not GameState.ch8_shadow_passed_since_strike:
+				GameState.ch8_shadow_passed_since_strike = true
 			if GameState.stregoicavar_eclipse_timer > 0.0:
 				GameState.stregoicavar_eclipse_timer = maxf(0.0, GameState.stregoicavar_eclipse_timer - dt)
 				if GameState.stregoicavar_eclipse_timer <= 0.0:
@@ -970,6 +1004,12 @@ func step_simulation(delta: float) -> void:
 	GameState.tutorial_protect_toast_cd = maxf(0.0, GameState.tutorial_protect_toast_cd - dt)
 	if GameState.chapter == 1 and GameState.is_tutorial_active() and in_ruins:
 		GameState.tutorial_ruins_time += dt
+	if GameState.is_tutorial_active() and GuidedOpening.is_prompt_needed(GameState):
+		if GameState.tutorial_prompt_step_shown != GameState.tutorial_step:
+			GameState.tutorial_prompt_step_shown = GameState.tutorial_step
+			GameState.tutorial_prompt_elapsed = 0.0
+		elif GameState.tutorial_prompt_elapsed < GameState.TUTORIAL_PROMPT_MAX_SEC:
+			GameState.tutorial_prompt_elapsed = minf(GameState.TUTORIAL_PROMPT_MAX_SEC, GameState.tutorial_prompt_elapsed + dt)
 	GameState.ensure_tutorial_flare()
 
 	var prev_px := GameState.player_x

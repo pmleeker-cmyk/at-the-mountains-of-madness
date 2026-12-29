@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Packages the standalone Godot 4.8 Linux x86_64 binary into a single-file
-# MountainsOfMadness-linux-x86_64.AppImage (or validates AppDir assembly with --appdir-only).
+# NotesFromTheNorthwing-linux-x86_64.AppImage (or validates AppDir assembly with --appdir-only).
 #
 # Usage:
 #   build/package-appimage.sh [--appdir-only] <binary_path> <icon_path> <output_path>
@@ -38,7 +38,7 @@ if [[ "${APPDIR_ONLY}" -eq 1 ]]; then
   rm -rf "${OUT_PATH}"
   APPDIR="${OUT_PATH}"
 else
-  APPDIR="${WORK_ROOT}/MountainsOfMadness.AppDir"
+  APPDIR="${WORK_ROOT}/NotesFromTheNorthwing.AppDir"
 fi
 
 mkdir -p \
@@ -46,45 +46,45 @@ mkdir -p \
   "${APPDIR}/usr/share/applications" \
   "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 
-cp "${BIN_PATH}" "${APPDIR}/usr/bin/MountainsOfMadness.x86_64"
-chmod +x "${APPDIR}/usr/bin/MountainsOfMadness.x86_64"
+cp "${BIN_PATH}" "${APPDIR}/usr/bin/NotesFromTheNorthwing.x86_64"
+chmod +x "${APPDIR}/usr/bin/NotesFromTheNorthwing.x86_64"
 
-cp "${ICON_PATH}" "${APPDIR}/mountains-of-madness.png"
+cp "${ICON_PATH}" "${APPDIR}/notes-from-the-northwing.png"
 cp "${ICON_PATH}" "${APPDIR}/.DirIcon"
-cp "${ICON_PATH}" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/mountains-of-madness.png"
+cp "${ICON_PATH}" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/notes-from-the-northwing.png"
 
-cat > "${APPDIR}/mountains-of-madness.desktop" <<'EOF'
+cat > "${APPDIR}/notes-from-the-northwing.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=At the Mountains of Madness
+Name=Notes from the Northwing
 GenericName=Antarctic Cosmic Horror Survival
 Comment=100% Native Godot 4.8 2.5D Survival-Horror Expedition
-Exec=MountainsOfMadness.x86_64
-Icon=mountains-of-madness
+Exec=NotesFromTheNorthwing.x86_64
+Icon=notes-from-the-northwing
 Terminal=false
 Categories=Game;ActionGame;AdventureGame;
 Keywords=Lovecraft;Horror;Antarctica;Godot;
 StartupNotify=true
-StartupWMClass=At the Mountains of Madness
-X-AppImage-Version=6.12.0
+StartupWMClass=Notes from the Northwing
+X-AppImage-Version=7.3.0
 EOF
 
-cp "${APPDIR}/mountains-of-madness.desktop" "${APPDIR}/usr/share/applications/mountains-of-madness.desktop"
+cp "${APPDIR}/notes-from-the-northwing.desktop" "${APPDIR}/usr/share/applications/notes-from-the-northwing.desktop"
 
 cat > "${APPDIR}/AppRun" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "${HERE}/usr/bin/MountainsOfMadness.x86_64" "$@"
+exec "${HERE}/usr/bin/NotesFromTheNorthwing.x86_64" "$@"
 EOF
 chmod +x "${APPDIR}/AppRun"
 
 if [[ "${APPDIR_ONLY}" -eq 1 ]]; then
   rm -rf "${WORK_ROOT}"
   test -x "${APPDIR}/AppRun"
-  test -x "${APPDIR}/usr/bin/MountainsOfMadness.x86_64"
-  test -f "${APPDIR}/mountains-of-madness.desktop"
-  test -f "${APPDIR}/mountains-of-madness.png"
+  test -x "${APPDIR}/usr/bin/NotesFromTheNorthwing.x86_64"
+  test -f "${APPDIR}/notes-from-the-northwing.desktop"
+  test -f "${APPDIR}/notes-from-the-northwing.png"
   echo "Verified AppDir structure at: ${APPDIR}"
   exit 0
 fi

@@ -166,11 +166,11 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 					mat.uv1_world_triplanar = true
 					mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
 					if is_flat_floor and ("snow" in nlow or "snow" in mlow or mat.albedo_color.get_luminance() > 0.72):
-						# Keep Antarctic snow cool blue-white (0.72-0.84) so shadows, footprints & warm lantern pools read clearly
+						# Deep shadowy Antarctic twilight snow so Dyer and warm camp pools lead the eye
 						mat.albedo_color = Color(
-							minf(mat.albedo_color.r, 0.96) * 0.72,
-							minf(mat.albedo_color.g, 0.96) * 0.80,
-							minf(mat.albedo_color.b, 0.98) * 0.90,
+							minf(mat.albedo_color.r, 0.96) * 0.44,
+							minf(mat.albedo_color.g, 0.96) * 0.52,
+							minf(mat.albedo_color.b, 0.98) * 0.64,
 							mat.albedo_color.a
 						)
 					elif not is_flat_floor and recede > 0.25:
@@ -180,11 +180,26 @@ func _apply_surface_grit(node: Node, normal_tex: Texture2D, uv_scale: float = 0.
 						var calm := Color(l, l, l, col.a).lerp(Color(0.24, 0.27, 0.31, col.a), 0.18)
 						mat.albedo_color = col.lerp(calm, clampf((recede - 0.25) * 0.34, 0.0, 0.26))
 					if mat.metallic < 0.45:
-						mat.roughness = maxf(mat.roughness, 0.94 if is_flat_floor else lerpf(min_roughness, 0.98, recede))
-						mat.metallic_specular = 0.08 if is_flat_floor else lerpf(0.16, 0.03, recede)
+						mat.roughness = maxf(mat.roughness, 0.96 if is_flat_floor else lerpf(min_roughness, 0.98, recede))
+						mat.metallic_specular = 0.04 if is_flat_floor else lerpf(0.16, 0.03, recede)
 				mi.set_surface_override_material(s, mat)
 	for child in node.get_children():
 		_apply_surface_grit(child, normal_tex, uv_scale, min_roughness, xf)
+
+
+func _darken_snow_ground(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var src_mat := mi.get_active_material(s)
+				var mat: StandardMaterial3D = (src_mat as StandardMaterial3D).duplicate() if src_mat is StandardMaterial3D else StandardMaterial3D.new()
+				mat.albedo_color = Color(0.32, 0.40, 0.52, mat.albedo_color.a)
+				mat.roughness = 0.98
+				mat.metallic_specular = 0.03
+				mi.set_surface_override_material(s, mat)
+	for child in node.get_children():
+		_darken_snow_ground(child)
 
 
 func _setup_environment() -> void:
@@ -423,6 +438,8 @@ func rebuild_world() -> void:
 					var t_node := _camp_model(tile_key)
 					t_node.name = "GroundTile_%d_%d" % [int(z["index"]), t_i]
 					t_node.position = Vector3(float(z["x0"]) + 4.0 + float(t_i) * 8.0, tile_y, 0.0)
+					if tile_key == "tile_snow":
+						_darken_snow_ground(t_node)
 					_zone_root.add_child(t_node)
 
 		# Moody, calibrated architectural pool lights so carved star reliefs & arches read crisply
@@ -552,12 +569,15 @@ func _apply_part5_visual_polish() -> void:
 					mi.set_surface_override_material(s, ice)
 				elif "plane" in nlow or "fuselage" in nlow or "dornier" in nlow or "wing" in nlow or "tail" in nlow:
 					var pm := mat.duplicate() as StandardMaterial3D
-					if pm.albedo_color.r > pm.albedo_color.b + 0.12:
-						pm.albedo_color = pm.albedo_color.darkened(0.14) # richer crimson fin/stripe contrast
+					if "red" in nlow or "stripe" in nlow or "cowling" in nlow or pm.albedo_color.r > pm.albedo_color.b + 0.12:
+						pm.albedo_color = Color(0.74, 0.20, 0.15) # bold weathered Miskatonic crimson markings
+					elif "snow" in nlow:
+						pm.albedo_color = pm.albedo_color.darkened(0.28)
 					else:
-						pm.albedo_color = pm.albedo_color.lightened(0.28) # lift silver fuselage against fog
-					pm.roughness = 0.56
-					pm.metallic = 0.22
+						pm.albedo_color = Color(0.32, 0.36, 0.42) # dark weathered duralumin cuts sharply against pale polar mist
+					pm.roughness = 0.58
+					pm.metallic = 0.24
+					pm.metallic_specular = 0.24
 					mi.set_surface_override_material(s, pm)
 				elif "rock" in nlow or "boulder" in nlow or "cairn" in nlow:
 					var rm := mat.duplicate() as StandardMaterial3D
@@ -2160,7 +2180,6 @@ func _build_parallax_elder_skyline() -> Node3D:
 	root.name = "ParallaxElderSkyline"
 	root.position = Vector3(0.0, -0.4, -13.6)
 	var obs := Color(0.022, 0.032, 0.048)
-	var rim_slit := Color(0.24, 0.68, 0.82)
 	var tower_specs := [
 		[-4.5, 1.55,  8.8, 3],
 		[-0.6, 1.85, 10.6, 4],
@@ -2191,9 +2210,6 @@ func _build_parallax_elder_skyline() -> Node3D:
 		crown.position = Vector3(tx, th * 0.88, tz)
 		crown.rotation_degrees.y = float(idx) * 24.0
 		root.add_child(crown)
-		var slit := _make_box(Vector3(0.14, th * 0.26, 0.16), rim_slit, 0.35, 0.0, rim_slit, 1.15, false)
-		slit.position = Vector3(tx, th * 0.58, tz + br * 0.72)
-		root.add_child(slit)
 	# Broken cyclopean high sky-bridges spanning between monolithic Elder spires
 	for b_pair in [[-0.6, 3.4, 7.2], [3.4, 7.4, 6.6], [7.4, 11.4, 7.0], [21.6, 27.2, 6.9]]:
 		var bx0: float = b_pair[0]
@@ -3244,27 +3260,28 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			target_amb = 0.15
 			target_fog = 0.017 + gust * 0.032
 		else:
-			target_bg = Color(0.065, 0.105, 0.155).lerp(Color(0.18, 0.24, 0.30), gust * 0.65)
-			target_amb = 0.38
-			target_fog = 0.013 + gust * 0.032
+			target_bg = Color(0.036, 0.062, 0.098).lerp(Color(0.14, 0.19, 0.25), gust * 0.65)
+			target_amb = 0.22
+			target_fog = 0.0065 + gust * 0.026
 		if is_town:
 			target_bg = town_mood["bg"]
 			target_amb = town_mood["ambient"]
 			target_fog = town_mood["fog"]
 		var t := clampf(delta * (8.0 if mirage > 0.1 else 3.0), 0.0, 1.0)
 		env.background_color = env.background_color.lerp(target_bg, t)
-		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.10 + gust * 0.15 + mirage * 0.18), t)
+		env.fog_light_color = env.fog_light_color.lerp(target_bg.lightened(0.08 + gust * 0.14 + mirage * 0.18), t)
 		env.ambient_light_energy = lerpf(env.ambient_light_energy, target_amb, t)
 		env.fog_density = lerpf(env.fog_density, target_fog, t)
 		if env.volumetric_fog_enabled:
-			var target_vfog := 0.004 if is_cozy_campus else clampf(target_fog * 1.15, 0.010, 0.055)
+			var is_camp_outdoors := (not is_cozy_campus and not is_miskatonic and not is_rim and not is_sea and not in_ruins and not is_polar_night and not is_town)
+			var target_vfog := 0.004 if is_cozy_campus else ((0.005 + gust * 0.014) if is_camp_outdoors else clampf(target_fog * 1.15, 0.010, 0.055))
 			env.volumetric_fog_density = lerpf(env.volumetric_fog_density, target_vfog, t)
-			env.volumetric_fog_albedo = env.volumetric_fog_albedo.lerp(target_bg.lightened(0.55), t)
-			env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(target_bg * 0.25, t)
+			env.volumetric_fog_albedo = env.volumetric_fog_albedo.lerp(target_bg.lightened(0.32 if is_camp_outdoors else 0.55), t)
+			env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(target_bg * (0.12 if is_camp_outdoors else 0.25), t)
 
 	if _sun_light:
-		var target_sun := 0.46 if is_cozy_campus else (0.14 if is_miskatonic else (0.14 if is_sea else (0.06 if in_ruins else (0.14 if is_polar_night else 1.14 - gust * 0.30))))
-		var target_sun_col := Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.84, 0.90, 0.98))))
+		var target_sun := 0.46 if is_cozy_campus else (0.14 if is_miskatonic else (0.14 if is_sea else (0.06 if in_ruins else (0.14 if is_polar_night else 0.62 - gust * 0.20))))
+		var target_sun_col := Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.76, 0.84, 0.96))))
 		if is_rim:
 			target_sun = 0.20 + mirage * 1.65
 		if is_town:
@@ -3274,7 +3291,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
 	if _rim_light:
-		var target_rim := 0.62 if is_cozy_campus else (0.38 if is_miskatonic else ((0.52 + mirage * 1.45) if is_rim else (0.46 if is_sea else (0.30 if in_ruins else 0.74))))
+		var target_rim := 0.62 if is_cozy_campus else (0.38 if is_miskatonic else ((0.52 + mirage * 1.45) if is_rim else (0.46 if is_sea else (0.30 if in_ruins else 0.46))))
 		var target_rim_col := Color(0.98, 0.74, 0.40) if is_cozy_campus else (Color(0.86, 0.64, 0.38) if is_miskatonic else (Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94)))
 		if is_town:
 			target_rim = town_mood["rim"]
