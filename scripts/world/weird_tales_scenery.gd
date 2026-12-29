@@ -462,7 +462,9 @@ static func _firn() -> StandardMaterial3D:
 
 
 static func _obsidian_floor(key: String, color: Color) -> StandardMaterial3D:
-	return _surface(key, color, 0.26, CampusTextures.flagstone(), Vector2(BAY / 2.0, 7.2), CampusTextures.flagstone_normal(), 0.8, 0.30)
+	var m := _surface(key, color, 0.90, CampusTextures.flagstone(), Vector2(BAY / 2.0, 7.2), CampusTextures.flagstone_normal(), 0.75, 0.02)
+	m.metallic_specular = 0.08
+	return m
 
 
 static func _turf(key: String, color: Color) -> StandardMaterial3D:
@@ -471,7 +473,7 @@ static func _turf(key: String, color: Color) -> StandardMaterial3D:
 
 static func _brazier(root: Node3D, x: float, z: float) -> void:
 	_place(root, "prop_commoriom_brazier", Vector3(x, 0.0, z))
-	_glow(root, Vector3(x, 1.7, z + 0.5), Color(1.0, 0.66, 0.30), 1.5, 6.5)
+	_glow(root, Vector3(x, 1.7, z + 0.5), Color(1.0, 0.66, 0.30), 1.15, 6.0)
 	_sparks(root, Vector3(x, 1.6, z), Color(1.0, 0.62, 0.22, 0.9), 8)
 
 
@@ -617,7 +619,7 @@ static func _build_vault(root: Node3D) -> void:
 ## mouth through which the mountain's four dead cones stand against the aurora.
 static func _build_threshold(root: Node3D) -> void:
 	_cavern(root, "voormithadreth")
-	_ground(root, _obsidian_floor("threshold_floor", Color(0.095, 0.085, 0.150)))
+	_ground(root, _obsidian_floor("threshold_floor", Color(0.068, 0.064, 0.105)))
 	_place(root, "prop_commoriom_toad_idol", Vector3(-4.3, 0.0, -3.3), 1.12)
 	_place(root, "prop_commoriom_ice_arch", Vector3(5.0, 0.0, -2.6), 1.06)
 	_place(root, "prop_commoriom_obsidian_pillar", Vector3(-7.3, 0.0, -3.0))
@@ -628,8 +630,8 @@ static func _build_threshold(root: Node3D) -> void:
 	_brazier(root, 2.4, -2.3)
 	_obsidian_rune_stele(root, -2.8, -2.15)
 	_saturnian_astrolabe(root, 0.4, -2.15)
-	_glow(root, Vector3(-4.3, 2.6, -2.0), Color(0.34, 0.70, 0.86), 1.1, 6.5)
-	_glow(root, Vector3(5.0, 2.5, -1.9), Color(0.46, 0.38, 1.0), 1.5, 7.0)
+	_glow(root, Vector3(-4.3, 2.6, -2.0), Color(0.34, 0.70, 0.86), 0.85, 6.0)
+	_glow(root, Vector3(5.0, 2.5, -1.9), Color(0.46, 0.38, 1.0), 0.85, 6.2)
 
 
 ## Stregoicavar footpath: a goat track under the pines, past the wall of a keep the Turks burned.

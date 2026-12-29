@@ -102,6 +102,20 @@ func _open_workbench_modal(title: String, is_stove: bool) -> void:
 	modals.dialog.open_log(title, intro + inv, tag, choices)
 
 
+func scatter_dunwich_powder_at_player() -> void:
+	var d_res := game.dunwich.dust_with_ibn_ghazi(GameState.player_x)
+	GameState.ch6_horror_visible = game.dunwich.is_entity_visible()
+	GameState.ch6_horror_x = game.dunwich.entity_x
+	AudioEngine.play_sfx("ibn_ghazi_shimmer")
+	if bool(d_res.get("dusted", false)):
+		GameState.record_bestiary_encounter("dunwich_horror")
+		GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "IBN-GHAZI DUSTED! HORROR REVEALED!", Color(0.76, 0.95, 1.0))
+		GameState.toast_requested.emit("The Dunwich Horror stands revealed in glowing mineral dust — rush to Sentinel Hill Altar!", 3.2)
+	else:
+		var dir_word := "east" if game.dunwich.entity_x > GameState.player_x else "west"
+		GameState.toast_requested.emit("Nothing in the dust here — heavy unseen footsteps echo to the %s." % dir_word, 2.6)
+
+
 func interact(h: Dictionary) -> void:
 	if h.is_empty() or GameState.is_menu_paused() or GameState.ended:
 		return
@@ -544,19 +558,15 @@ func interact(h: Dictionary) -> void:
 			else:
 				GameState.toast_requested.emit("Armitage's reagent case is empty.", 2.0)
 		"dunwich_dust":
-			var d_res := game.dunwich.dust_with_ibn_ghazi(GameState.player_x)
-			AudioEngine.play_sfx("ibn_ghazi_shimmer")
-			if bool(d_res.get("dusted", false)):
-				GameState.record_bestiary_encounter("dunwich_horror")
-				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "IBN-GHAZI DUSTED! HORROR REVEALED!", Color(0.76, 0.95, 1.0))
-				GameState.toast_requested.emit("The Dunwich Horror stands revealed in glowing mineral dust — recite the Counter-Incantation at the Altar!", 3.2)
-			else:
-				GameState.toast_requested.emit("The mineral cloud drifts down the slope, drawing the unseen horror closer...", 2.4)
+			scatter_dunwich_powder_at_player()
 		"dunwich_altar":
 			var inc := game.dunwich.advance_incantation(GameState.player_x, float(h["x"]), GameState.insight, true)
 			if bool(inc.get("ok", false)):
 				AudioEngine.play_sfx("beacon")
 				var stg := int(inc["stage"])
+				GameState.ch6_verses_done = stg
+				GameState.ch6_horror_visible = game.dunwich.is_entity_visible()
+				GameState.ch6_horror_x = game.dunwich.entity_x
 				var altar_txt := "COUNTER-INCANTATION %d / 3!" % stg
 				if not GameState.dialogue_checks_done.has("dunwich_altar_occ3") and GameState.passes_skill_check("occultism", 3):
 					GameState.dialogue_checks_done["dunwich_altar_occ3"] = true
@@ -566,7 +576,7 @@ func interact(h: Dictionary) -> void:
 					altar_txt += " [OCC 3: +12 SAN]"
 				GameState.float_text_requested.emit(float(h["x"]), 2.5, altar_txt, Color(0.84, 0.68, 1.0))
 				if stg < 3:
-					GameState.toast_requested.emit("The Horror slips back into the hillside — find and dust it again!", 3.0)
+					GameState.toast_requested.emit("The Horror fled down the hillside — go track and dust it again!", 3.2)
 				if bool(inc.get("banished", false)):
 					modals.dialog.open_log(
 						"SENTINEL HILL ALTAR · THE THIRD VERSE",
@@ -580,7 +590,7 @@ func interact(h: Dictionary) -> void:
 			elif String(inc.get("reason", "")) == "cooldown":
 				GameState.float_text_requested.emit(float(h["x"]), 2.3, "HOLDING VERSE (%.1fs)..." % float(inc.get("remaining", 1.0)), Color(0.84, 0.72, 1.0))
 			else:
-				GameState.toast_requested.emit("Scatter the Powder of Ibn-Ghazi on the Horror first to expose it!", 2.8)
+				GameState.toast_requested.emit("Track down the Horror and dust it with Powder of Ibn-Ghazi first!", 2.8)
 		"hyperborea_seal":
 			if not GameState.ch7_leaf_read:
 				GameState.toast_requested.emit("Read Eibon's Commoriom leaf before approaching the arch.", 2.8)
@@ -593,10 +603,13 @@ func interact(h: Dictionary) -> void:
 				return
 			if GameState.ch7_arch_hold_timer < 25.0:
 				var left := ceili(25.0 - GameState.ch7_arch_hold_timer)
-				if GameState.flares <= 0 and GameState.ch7_arch_hold_timer <= 0.0:
-					GameState.toast_requested.emit("Bring a flare to Eibon's arch and hold it there for 25s.", 3.0)
+				if not GameState.ch7_flare_lit_at_arch:
+					if GameState.flares <= 0 and GameState.thermite_flares <= 0:
+						GameState.toast_requested.emit("Out of flares — draw fresh flares at the ward-brazier or camp stove.", 3.2)
+					else:
+						GameState.toast_requested.emit("Light a flare [%s] beside Eibon's arch and hold (%ds left)." % [GameState.key_label("flare"), left], 3.0)
 				else:
-					GameState.toast_requested.emit("Hold at Eibon's arch with your flare — %ds remaining." % left, 2.4)
+					GameState.toast_requested.emit("Hold beside the lit flare at Eibon's arch — %ds remaining." % left, 2.4)
 				return
 			AudioEngine.play_sfx("beacon")
 			modals.dialog.open_log(
@@ -610,33 +623,46 @@ func interact(h: Dictionary) -> void:
 			)
 		"black_stone_altar":
 			if GameState.ch8_stone_strikes < 3:
-				if absf(GameState.stregoicavar_shadow_x - GameState.gate_x) <= 4.5:
+				var after_midnight := GameState.stregoicavar_midnight_timer <= 0.0
+				if not after_midnight and absf(GameState.stregoicavar_shadow_x - GameState.gate_x) <= 4.5:
 					GameState.toast_requested.emit("The monolith's shadow shields the seam — wait for it to pass!", 2.4)
 					return
 				if not GameState.ch8_shadow_passed_since_strike:
-					GameState.toast_requested.emit("Wait for the shadow's next pass before striking again.", 2.4)
+					if after_midnight:
+						GameState.toast_requested.emit("Steady your pick — striking again in %.1fs." % maxf(0.1, GameState.ch8_post_midnight_cd), 2.0)
+					else:
+						GameState.toast_requested.emit("Wait for the shadow's next pass before striking again.", 2.4)
 					return
 				GameState.ch8_stone_strikes += 1
 				GameState.ch8_shadow_passed_since_strike = false
+				if after_midnight:
+					GameState.ch8_post_midnight_cd = 2.2
 				AudioEngine.play_sfx("hit" if GameState.ch8_stone_strikes < 3 else "explosion")
 				GameState.shake = maxf(GameState.shake, 0.45 if GameState.ch8_stone_strikes < 3 else 0.78)
 				GameState.float_text_requested.emit(float(h["x"]), 2.6, "SEAM STRIKE %d / 3!" % GameState.ch8_stone_strikes, Color(1.0, 0.78, 0.36))
 				if GameState.ch8_stone_strikes < 3:
-					GameState.toast_requested.emit("Strike %d of 3 landed — wait for the shadow to sweep past again." % GameState.ch8_stone_strikes, 2.8)
+					if after_midnight:
+						GameState.toast_requested.emit("Strike %d of 3 landed in the midnight dark — strike again as the seam trembles!" % GameState.ch8_stone_strikes, 2.8)
+					else:
+						GameState.toast_requested.emit("Strike %d of 3 landed — wait for the shadow to sweep past again." % GameState.ch8_stone_strikes, 2.8)
 					return
 			AudioEngine.play_sfx("explosion")
+			var mid_txt := "Midnight has fallen over Stregoicavar" if GameState.stregoicavar_midnight_timer <= 0.0 else "%ds remaining before midnight" % ceili(GameState.stregoicavar_midnight_timer)
 			modals.dialog.open_log(
 				"THE BLACK STONE OF STREGOICAVAR · MIDNIGHT",
-				"The octagonal monolith hums beneath the midsummer stars (%ds remaining before midnight). Your iron pick rests directly over von Junzt's northern fracture seam." % ceili(GameState.stregoicavar_midnight_timer),
+				"The octagonal monolith hums beneath the midsummer stars (%s). Your iron pick rests directly over von Junzt's northern fracture seam." % mid_txt,
 				"Chapter VIII Climax · R. E. Howard",
 				[
-					{"label": "Shatter the Black Stone Seam (Shatterer of the Black Stone)", "action": _on_trigger_ch_ending.bind("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Guided by Friedrich von Junzt's Unausprechlichen Kulten and Robert E. Howard's Cross Plains notes, you split the octagonal Black Stone of Stregoicavar before midnight falls — %d%% Insight." % roundi(GameState.insight))},
+					{"label": "Shatter the Black Stone Seam (Shatterer of the Black Stone)", "action": _on_trigger_ch_ending.bind("black_stone_shattered", "SHATTERER OF THE BLACK STONE", "Guided by Friedrich von Junzt's Unausprechlichen Kulten and Robert E. Howard's Cross Plains notes, you split the octagonal Black Stone of Stregoicavar under the midsummer stars — %d%% Insight." % roundi(GameState.insight))},
 					{"label": "Gaze Into the Midnight Monolith (Vision of Stregoicavar)", "danger": true, "action": _on_trigger_ch_ending.bind("black_stone_vision", "VISION OF STREGOICAVAR", "As the midnight bell tolls, you lay down the iron pick and witness the flame-lit elder rites carved into Stregoicavar's memory—returning to Miskatonic with impossible drawings — %d%% Insight." % roundi(GameState.insight))},
 				]
 			)
 		"stove":
 			GameState.heat = 100.0
 			GameState.battery = minf(100.0, GameState.battery + 40.0)
+			if GameState.chapter == 7 and GameState.flares <= 0 and GameState.thermite_flares <= 0:
+				GameState.flares = 2
+				GameState.toast_requested.emit("You draw 2 spare pitch-flares from the Hyperborean stove.", 2.8)
 			game.save_checkpoint(String(h.get("label", "Camp Stove")))
 			AudioEngine.play_sfx("flask")
 			AudioEngine.play_sfx("kettle_simmer", -5.5)
@@ -833,6 +859,12 @@ func interact(h: Dictionary) -> void:
 			if bool(GameState.beacons[b_idx]["lit"]):
 				if GameState.all_beacons_lit() and GameState.chapter in [2, 4]:
 					_open_beacon_decision()
+				elif GameState.chapter == 7 and GameState.flares <= 0 and GameState.thermite_flares <= 0:
+					GameState.flares = mini(5, GameState.flares + 2)
+					AudioEngine.play_sfx("pickup")
+					GameState.float_text_requested.emit(float(h["x"]), 2.4, "+2 FLARES (WARD-BRAZIER)", Color(0.95, 0.72, 0.36))
+					GameState.toast_requested.emit("You draw 2 pitch-flares from the burning Hyperborean ward-brazier.", 3.0)
+					hud.refresh()
 				return
 			GameState.beacons[b_idx]["lit"] = true
 			GameState.hit_stop = 0.04

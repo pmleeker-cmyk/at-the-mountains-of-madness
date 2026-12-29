@@ -145,7 +145,10 @@ func build() -> void:
 		q.material = mat
 		mi.mesh = q
 		mi.name = String(spec["name"])
-		mi.position = Vector3(GameState.player_x, float(spec["y"]), float(spec["z"]))
+		var layer_z := float(spec["z"])
+		if palette_key == "glacier" and String(spec["name"]) == "FarHaze":
+			layer_z = -6.8
+		mi.position = Vector3(GameState.player_x, float(spec["y"]), layer_z)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		mist_layers.append({"node": mi, "mat": mat, "spec": spec})
@@ -179,10 +182,12 @@ func build() -> void:
 		idx += 1
 
 	# 3. Big soft flakes close to the camera (outdoors) and slow motes in the still air (indoors)
+	var start_outdoors := palette_key in ["glacier", "rim"]
 	near_flakes = CPUParticles3D.new()
 	near_flakes.name = "NearFlakes"
 	near_flakes.amount = 46
 	near_flakes.lifetime = 2.6
+	near_flakes.preprocess = 2.6
 	near_flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	near_flakes.emission_box_extents = Vector3(13.0, 0.4, 1.4)
 	near_flakes.direction = Vector3(-0.8, -1.0, 0.0)
@@ -199,12 +204,15 @@ func build() -> void:
 	fq.material = fm
 	near_flakes.mesh = fq
 	near_flakes.position = Vector3(GameState.player_x, 6.4, 3.4)
+	near_flakes.emitting = start_outdoors
+	near_flakes.visible = start_outdoors
 	add_child(near_flakes)
 
 	motes = CPUParticles3D.new()
 	motes.name = "Motes"
 	motes.amount = 36
 	motes.lifetime = 6.0
+	motes.preprocess = 6.0
 	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	motes.emission_box_extents = Vector3(12.0, 2.0, 1.6)
 	motes.direction = Vector3(0.3, 1.0, 0.0)
@@ -222,6 +230,8 @@ func build() -> void:
 	mq.material = mm
 	motes.mesh = mq
 	motes.position = Vector3(GameState.player_x, 2.2, 0.6)
+	motes.emitting = not start_outdoors
+	motes.visible = not start_outdoors
 	add_child(motes)
 
 	# 4. The lane the Shoggoth will lunge down, drawn while it coils
@@ -325,9 +335,11 @@ func advance(delta: float, indoor: bool, cam_x: float, seen: Array) -> void:
 
 	var outdoors := key in ["glacier", "rim"]
 	near_flakes.emitting = outdoors
+	near_flakes.visible = outdoors
 	near_flakes.position.x = cam_x + 4.0
 	near_flakes.gravity = Vector3(-1.6 - GameState.gust_intensity * 9.0, -1.4, 0.0)
 	motes.emitting = not outdoors
+	motes.visible = not outdoors
 	motes.position.x = cam_x
 	var mote_col: Color = pal["mote"]
 	((motes.mesh as QuadMesh).material as StandardMaterial3D).albedo_color = Color(mote_col.r, mote_col.g, mote_col.b, MOTE_ALPHA)

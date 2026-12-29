@@ -708,15 +708,6 @@ def _add_distant_elder_city_towers(y_dist=25.5, scale_mul=1.0):
         rings.append(_make_ellipse_ring(tx, ty, th, br * 0.06, br * 0.06, sides=5, rot_z=t_idx * 0.35))
         _loft_rings(f"ElderCity_Tower_{t_idx}", rings, mat_tower)
 
-        # Vertical recessed cyclopean slit on central megastructures
-        if t_idx in (1, 2, 3):
-            _add_faceted_box(
-                f"ElderCity_Slit_{t_idx}",
-                (tx, ty - br * 0.72, th * 0.58),
-                (0.16 * scale_mul, 0.14 * scale_mul, th * 0.22),
-                mat_slit,
-            )
-
     # Broken high cyclopean sky-bridge viaduct spans linking the monolithic spires
     for b_idx, (x0, x1, bz) in enumerate(((-6.2, -0.4, 13.6 * scale_mul), (0.8, 6.5, 12.4 * scale_mul))):
         mid_x = (x0 + x1) * 0.5
@@ -793,11 +784,11 @@ def _tex_corrugated_duralumin(name="skiplane_duralumin", size=512, seed=71):
     weather = nk._fbm(size, seed, octaves=4, base=4)
     streaks = nk._tile_noise(size, 32, seed + 13)[:, :1].repeat(size, axis=1)
     h = np.clip(ribs * 0.42 + weather * 0.34 + streaks * 0.14 - seams * 0.48 + rivets * 0.22, 0.0, 1.0)
-    # Cool steel-slate aluminum (sRGB) that never washes out into white under snow lighting
-    rgb = nk._tint(h, (0.20, 0.24, 0.29), (0.50, 0.56, 0.62))
+    # Deep gunmetal-slate aluminum so the wrecked fuselage cuts sharply against polar mist
+    rgb = nk._tint(h, (0.10, 0.13, 0.17), (0.32, 0.37, 0.43))
     # Subtle dark oil grime along panel seams
-    rgb = rgb * (1.0 - seams[..., None] * 0.38)
-    return nk._save_image(name, rgb), nk._save_image(name + "_n", nk._normal_from_height(h, 2.2), True)
+    rgb = rgb * (1.0 - seams[..., None] * 0.48)
+    return nk._save_image(name, rgb), nk._save_image(name + "_n", nk._normal_from_height(h, 2.5), True)
 
 
 def _tex_weathered_crimson(name="skiplane_crimson", size=512, seed=83):
@@ -808,8 +799,8 @@ def _tex_weathered_crimson(name="skiplane_crimson", size=512, seed=83):
     chips = (nk._fbm(size, seed + 19, octaves=3, base=12) > 0.76).astype(float)
     seam_v = ((yy % (size // 4)) < 3).astype(float)
     h = np.clip(ribs * 0.38 + weather * 0.42 - seam_v * 0.45 + chips * 0.12, 0.0, 1.0)
-    # Rich dark oxblood-crimson (stays deep red even under strong polar fill light)
-    rgb = nk._tint(h, (0.14, 0.028, 0.024), (0.34, 0.068, 0.056))
+    # Bold weathered oxblood-crimson so wing tips & tail stripe pop against cool twilight snow
+    rgb = nk._tint(h, (0.20, 0.030, 0.024), (0.48, 0.072, 0.054))
     # Chipped paint exposes brushed aluminum steel underneath
     metal_col = np.array([0.36, 0.40, 0.45])[None, None, :]
     rgb = rgb * (1.0 - chips[..., None] * 0.65) + metal_col * (chips[..., None] * 0.65)
@@ -961,7 +952,7 @@ def upgrade_camp_landmarks():
         metal=0.0,
         normal_strength=0.60,
     )
-    mat_snow = _make_mat("SkiPlane_SnowDrift", (0.58, 0.66, 0.74, 1.0), 0.90, 0.0)
+    mat_snow = _make_mat("SkiPlane_SnowDrift", (0.34, 0.42, 0.52, 1.0), 0.94, 0.0)
     mat_canvas = _make_textured_mat("CampTent_Canvas", _tex_polar_canvas(), rough=0.92, metal=0.0, normal_strength=0.55)
     mat_crate = _make_textured_mat("CampCrate_Timber", _tex_expedition_crate(), rough=0.84, metal=0.0, normal_strength=0.75)
     mat_wood_dark = _make_textured_mat(
@@ -978,7 +969,7 @@ def upgrade_camp_landmarks():
     # Position the 1931 polar monoplane wreck in the open snow clearing so nose/radial engine, cabin windows,
     # airfoil wing, and tail fin form an unobstructed hero silhouette behind Dyer and the camp tent.
     piv = bpy.data.objects.new("SkiPlane_WreckRoot", None)
-    piv.location = (2.25, 3.85, 0.74)
+    piv.location = (2.15, 3.25, 0.74)
     piv.rotation_euler = (math.radians(11.0), math.radians(-11.0), math.radians(-16.0))
     bpy.context.collection.objects.link(piv)
     parts = []

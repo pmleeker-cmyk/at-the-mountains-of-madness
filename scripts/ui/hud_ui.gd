@@ -1338,6 +1338,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		p_text = "[E] %s%s" % ["✦ " if p_elder else "", h_lbl]
 		p_wx = float(h["x"])
 		p_wy = float(h.get("y", 0.0)) + 2.28
+	elif GameState.chapter == 6 and not GameState.ch6_horror_visible and GameState.ch6_verses_done < 3 and absf(GameState.ch6_horror_x - GameState.player_x) <= 8.5:
+		p_text = "[E] Scatter Powder of Ibn-Ghazi (Reveal Horror)"
+		p_wx = GameState.ch6_horror_x
+		p_wy = 2.35
 	else:
 		var near_iw := false
 		for iw in GameState.ice_walls:
