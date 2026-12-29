@@ -2368,7 +2368,7 @@ func _set_campus_room(room: String) -> void:
 	campus_room = room
 	var info: Dictionary = CAMPUS_ROOMS[room]
 	var notes: Dictionary = {
-		"study": "Rain taps softly against your study's leaded window. A freshly decoded wire from Prof. Lake's Antarctic party rests beside the shortwave set.",
+		"study": "Rain taps softly against my study's leaded window. A freshly decoded wire from Prof. Lake's Antarctic party rests beside the shortwave set.",
 		"library": "Rain runs down the lancet windows of the Orne Library. Somewhere above, a timber settles and a page turns.",
 		"lounge": "The Faculty Lounge fire roars against the October damp. Somebody has left the Arkham Advertiser open by the chessboard.",
 	}

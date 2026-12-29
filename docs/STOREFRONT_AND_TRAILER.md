@@ -23,7 +23,7 @@ In the winter of 1931, Miskatonic University geologist Professor William Dyer re
 * **Playable Red-String Caseboard Deductions:** Return to the Northwing Study between chapters to pin field notes, cross-reference Gaspard du Nord’s *Book of Eibon* and Friedrich von Junzt’s *Unausprechlichen Kulten*, and connect clues on an interactive red-string corkboard.
 * **Pickman’s Lens Photography:** Capture **15 authentic glass-plate photographs** of impossible architecture and unseen entities using your folding flash camera—proving your sanity or sealing your doom.
 * **15 *Arkham Advertiser* Endings & 1932 Return Expedition (NG+):** Your deductions, departmental loyalties, and field choices determine which of 15 period front-page headlines goes to print. Carry your hard-won knowledge into the **1932 Return Expedition (New Game+)** with altered encounters and fresh dread.
-* **100% Procedural Audio & Hand-Crafted 3D Assets:** Every howling Antarctic gale, shortwave static burst, and subterranean tremor is synthesized procedurally in Godot 4.8. All models and storefront capsules are authentic Blender `.glb` renders—with zero AI-generated art.
+* **Generated Acoustic Audio Bank & Hand-Crafted 3D Assets:** Sound effects and ambiences are backed by 91 generated WAV files (`tools/generate_audio_bank.py`) with procedural Godot fallback. All models and storefront capsules are authentic Blender `.glb` renders—with zero AI-generated art.
 
 ### Recommended Steam & itch.io Tags
 `Cosmic Horror`, `Action RPG`, `Investigation`, `1930s`, `Survival Horror`, `Detective`, `Atmospheric`, `Choices Matter`, `Godot`, `Singleplayer`, `Story Rich`, `Dark`

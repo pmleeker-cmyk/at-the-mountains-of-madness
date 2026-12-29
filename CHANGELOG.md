@@ -2,6 +2,19 @@
 
 All notable changes to **Notes from the Northwing** are documented in this file.
 
+## [Unreleased] — Gameplay, Chapter Gating, Narrative & Visuals Pass
+- **Tutorial Protection Fix (Part 1):** Scoped `is_tutorial_death_protected()` to Chapter I (`<= 180s` in ruins), credited steps out of order, held back Shoggoth attacks until `hiding` is taught or protection expires, and added a spare flare safety net at the `flares` step.
+- **Fair, Frightening Shoggoth & Checkpoints (Part 2):** Tuned hunt speed to `3.6–5.6 m/s` (capped at `6.3 m/s` on Standard), lunge range to `4.8 m`, `1.4 s` post-hit recoil, real-cover stealth (`alcove` or foreground cover prop), `6–10 s` search with `1.5 s` cover-check warning, shove-only ordinary pick swings with wind-up parry stun + anti-chain immunity, `~5 m` final collapse pacing, and checkpoint recovery (`Heat`/`Sanity >= 55`) with optional `Permadeath` mutator.
+- **Chapters V–VIII Playable Gating (Part 3):** Gated Innsmouth behind Zadok + harbor lamp + 1 tide surge, forced the Dunwich Horror to hide and require re-dusting after each verse, gated Commoriom behind leaf + brazier + obsidian name + flare + `25 s` arch hold, and gated Stregoicavar behind 3 strikes on the Black Stone between shadow passes.
+- **Narrative, UI & Documentation (Part 4):** Fixed Study thought voice mismatch, suppressed HUD goal bar whenever an active tutorial prompt is shown, and updated `README.md`, `CHANGELOG.md`, and `docs/STOREFRONT_AND_TRAILER.md` to accurately note the **91 generated WAV files** (`tools/generate_audio_bank.py`, not recorded).
+
+## [7.1.0 – 7.2.0] — 2026-12-29 (Polish, Typography, Trim & Finish Pass)
+- Bundled EB Garamond and readable sans fonts with text scaling (`100%` / `125%` / `150%`), unified `menu_style.gd` layout, single-line goal bars at `1280×720`, clean stencil-masked Dyer lighting (`DyerPortraitKey`), 512 px parka/tweed textures, smooth uniform cover fade, Guided Opening tutorial, and scholar profile save-slot protection.
+- Added the 91-file generated acoustic WAV bank via `tools/generate_audio_bank.py`.
+
+## [6.1.0 – 6.12.0] — 2026-12-28 (Combat Clarity, Controls, Ch. V–VIII & Perf Pass)
+- Overhauled combat clarity, damage attribution counters, controls feel, Ice-Pick parry & frost shield, Ch. V–VIII bespoke mechanics (`InnsmouthMechanics`, `DunwichMechanics`), cosmic horror narrative pack, performance caching, and save-schema integrity guards.
+
 ## [6.0.0] — 2026-12-28 (Forward+ Graphic Novel Edition)
 
 ### Forward+ Rendering, Mignola Chiaroscuro & Ink Pipeline
