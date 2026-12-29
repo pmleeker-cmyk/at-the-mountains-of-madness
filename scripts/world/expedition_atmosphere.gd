@@ -231,6 +231,8 @@ func build() -> void:
 	var lmat := StandardMaterial3D.new()
 	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	lmat.albedo_texture = CampusTextures.soft_blob()
 	lmat.albedo_color = Color(WorldBuilder3D.COL_DANGER.r, WorldBuilder3D.COL_DANGER.g, WorldBuilder3D.COL_DANGER.b, 0.0)
 	lp.material = lmat
 	lunge_lane.mesh = lp
@@ -344,7 +346,7 @@ func advance(delta: float, indoor: bool, cam_x: float, seen: Array) -> void:
 			(contact_shadows[k] as MeshInstance3D).visible = false
 
 	# the Shoggoth's lunge lane
-	var coiling := GameState.shoggoth_windup > 0.0 and GameState.shoggoth_stun <= 0.0
+	var coiling := GameState.chapter in [1, 2, 3, 4] and GameState.shoggoth_windup > 0.0 and GameState.shoggoth_stun <= 0.0
 	lunge_lane.visible = coiling
 	if coiling:
 		var dir := signf(GameState.player_x - GameState.shoggoth_x)

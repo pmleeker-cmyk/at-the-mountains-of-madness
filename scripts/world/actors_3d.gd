@@ -698,20 +698,23 @@ func _build_shoggoth() -> void:
 
 	shoggoth_sonar_ring = MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 1.4
-	torus.outer_radius = 1.56
-	torus.rings = 8
-	torus.ring_segments = 6
+	torus.inner_radius = 1.16
+	torus.outer_radius = 1.22
+	torus.rings = 32
+	torus.ring_segments = 8
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.95, 0.36, 0.28, 0.85)
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	smat.albedo_color = Color(0.95, 0.30, 0.22, 0.52)
 	smat.emission_enabled = true
 	smat.emission = Color(0.95, 0.32, 0.24)
-	smat.emission_energy_multiplier = 3.2
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.emission_energy_multiplier = 2.0
 	torus.material = smat
 	shoggoth_sonar_ring.mesh = torus
 	shoggoth_sonar_ring.rotation_degrees.x = 90.0
 	shoggoth_sonar_ring.position = Vector3(0.0, 1.5, 0.4)
+	shoggoth_sonar_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shoggoth_sonar_ring.visible = false
 	shoggoth_root.add_child(shoggoth_sonar_ring)
 
@@ -776,17 +779,22 @@ func _build_shoggoth() -> void:
 
 	# Diegetic 3D ground strike-lane telegraph showing exact Shoggoth lunge path during windup
 	shoggoth_lunge_telegraph = MeshInstance3D.new()
-	var lplane := BoxMesh.new()
-	lplane.size = Vector3(4.6, 0.05, 1.35)
+	var lplane := QuadMesh.new()
+	lplane.size = Vector2(4.6, 1.45)
 	var ltmat := StandardMaterial3D.new()
+	ltmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ltmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ltmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ltmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ltmat.disable_fog = true
+	ltmat.albedo_texture = CampusTextures.soft_blob()
 	ltmat.albedo_color = Color(0.95, 0.16, 0.12, 0.42)
 	ltmat.emission_enabled = true
 	ltmat.emission = Color(1.0, 0.22, 0.14)
-	ltmat.emission_energy_multiplier = 3.2
-	ltmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ltmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ltmat.emission_energy_multiplier = 2.4
 	lplane.material = ltmat
 	shoggoth_lunge_telegraph.mesh = lplane
+	shoggoth_lunge_telegraph.rotation_degrees.x = -90.0
 	shoggoth_lunge_telegraph.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shoggoth_lunge_telegraph.visible = false
 	add_child(shoggoth_lunge_telegraph)
@@ -794,17 +802,18 @@ func _build_shoggoth() -> void:
 	# Diegetic 3D Elder Thing concentric cyan-verdigris acoustic piping ring
 	elder_pipe_ring = MeshInstance3D.new()
 	var eptorus := TorusMesh.new()
-	eptorus.inner_radius = 1.05
-	eptorus.outer_radius = 1.24
-	eptorus.rings = 18
-	eptorus.ring_segments = 6
+	eptorus.inner_radius = 1.06
+	eptorus.outer_radius = 1.12
+	eptorus.rings = 32
+	eptorus.ring_segments = 8
 	var epmat := StandardMaterial3D.new()
-	epmat.albedo_color = Color(0.45, 0.94, 0.96, 0.72)
+	epmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	epmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	epmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	epmat.albedo_color = Color(0.42, 0.92, 0.96, 0.58)
 	epmat.emission_enabled = true
 	epmat.emission = Color(0.48, 0.96, 1.0)
-	epmat.emission_energy_multiplier = 3.4
-	epmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	epmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	epmat.emission_energy_multiplier = 2.2
 	eptorus.material = epmat
 	elder_pipe_ring.mesh = eptorus
 	elder_pipe_ring.rotation_degrees.x = 90.0
@@ -1829,8 +1838,18 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var wing_rate := 16.0 if et_windup > 0.0 else (14.5 if et_clash > 0.0 else (10.8 if flying else 2.2))
 		var w_phase: float = float(elder_node.get("wing_phase", 0.0)) + delta * wing_rate
 		elder_node["wing_phase"] = w_phase
+		var et_x: float = float(elder_node["x"])
+		var et_z_target := -0.45
+		for plat in GameState.platforms:
+			var px0 := float(plat.get("x0", 0.0))
+			var px1 := float(plat.get("x1", 0.0))
+			var py := float(plat.get("y", 0.0))
+			if et_x >= px0 - 0.55 and et_x <= px1 + 0.55 and et_y + 2.55 > py - 0.45 and et_y < py + 0.25:
+				et_z_target = -1.18
+				break
+		var et_z := lerpf(et_n.position.z, et_z_target, clampf(delta * 8.0, 0.0, 1.0)) if _interp_ready else et_z_target
 		var hover_bob := sin(w_phase) * (0.11 if flying else 0.02)
-		et_n.position = Vector3(float(elder_node["x"]), et_y + hover_bob, -0.45)
+		et_n.position = Vector3(et_x, et_y + hover_bob, et_z)
 
 		if elder_node.has("joints"):
 			var ej: Dictionary = elder_node["joints"]
@@ -1861,19 +1880,19 @@ func sync_visuals(delta: float, moving: bool) -> void:
 				eg.light_color = Color(0.76, 0.44, 1.0) if et_clash > 0.0 else Color(0.42, 0.88, 0.94)
 				eg.light_energy = 3.6 if et_clash > 0.0 else (1.75 if flying else 0.85)
 		# Physical forward pitch toward Dyer during sonic piping windup + expanding 3D acoustic ring
-		var et_dir := 1.0 if GameState.player_x >= float(elder_node["x"]) else -1.0
+		var et_dir := 1.0 if GameState.player_x >= et_x else -1.0
 		var target_et_tilt := -et_dir * 0.24 if et_windup > 0.0 else 0.0
 		et_n.rotation.z = lerpf(et_n.rotation.z, target_et_tilt, clampf(delta * 10.0, 0.0, 1.0))
 		if elder_pipe_ring:
 			elder_pipe_ring.visible = et_windup > 0.0
 			if et_windup > 0.0:
 				var pulse_p := fposmod(_time * 2.8, 1.0)
-				var sc_ep := 0.55 + pulse_p * 2.45
-				elder_pipe_ring.position = Vector3(float(elder_node["x"]), et_y + hover_bob + 1.35, 0.15)
+				var sc_ep := 0.45 + pulse_p * 1.65
+				elder_pipe_ring.position = Vector3(et_x, et_y + hover_bob + 1.35, et_z + 0.55)
 				elder_pipe_ring.scale = Vector3(sc_ep, sc_ep, sc_ep)
 				var ep_mat := (elder_pipe_ring.mesh as TorusMesh).material as StandardMaterial3D
 				if ep_mat:
-					ep_mat.albedo_color.a = clampf((1.0 - pulse_p) * 0.82, 0.08, 0.82)
+					ep_mat.albedo_color.a = clampf((1.0 - pulse_p) * 0.62, 0.06, 0.62)
 	elif elder_pipe_ring:
 		elder_pipe_ring.visible = false
 
@@ -1924,9 +1943,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		if show_tele:
 			var charge_t := clampf(1.0 - GameState.shoggoth_windup / 0.65, 0.15, 1.0)
 			var lane_len := 1.8 + charge_t * 3.6
-			shoggoth_lunge_telegraph.position = Vector3(GameState.shoggoth_x + shog_dir * (0.9 + lane_len * 0.5), 0.05, _shog_z_sim)
-			shoggoth_lunge_telegraph.scale = Vector3(lane_len / 4.6, 1.0, 0.85 + 0.25 * absf(sin(_time * 24.0)))
-			var lt_mat := (shoggoth_lunge_telegraph.mesh as BoxMesh).material as StandardMaterial3D
+			shoggoth_lunge_telegraph.position = Vector3(GameState.shoggoth_x + shog_dir * (0.9 + lane_len * 0.5), 0.08, _shog_z_sim)
+			shoggoth_lunge_telegraph.scale = Vector3(lane_len / 4.6, 0.88 + 0.20 * absf(sin(_time * 22.0)), 1.0)
+			var lt_mat := (shoggoth_lunge_telegraph.mesh as QuadMesh).material as StandardMaterial3D
 			if lt_mat:
 				lt_mat.albedo_color.a = 0.28 + charge_t * 0.44
 
@@ -2026,7 +2045,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	shoggoth_sonar_ring.visible = GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_windup > 0.0
 	if shoggoth_sonar_ring.visible:
-		var pulse_s := 0.85 + fmod(_time * (4.0 if GameState.shoggoth_windup > 0.0 else 2.2), 1.4)
+		var pulse_s := 0.62 + fmod(_time * (2.8 if GameState.shoggoth_windup > 0.0 else 1.8), 0.85)
 		shoggoth_sonar_ring.scale = Vector3(pulse_s, pulse_s, pulse_s)
 
 	if is_instance_valid(shoggoth_stun_ring):

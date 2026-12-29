@@ -40,7 +40,7 @@ const STALKER_MODELS := {
 	"voormis": "res://assets/models/creature_voormis.glb",
 	"black_stone_entity": "res://assets/models/creature_black_stone_entity.glb",
 }
-const STALKER_SCALE := {"deep_one": 1.12, "dunwich_horror": 1.0, "voormis": 1.05, "black_stone_entity": 1.0}
+const STALKER_SCALE := {"deep_one": 0.96, "dunwich_horror": 1.0, "voormis": 1.05, "black_stone_entity": 1.0}
 ## how far behind the walking lane each one stands (the big two stay well back of it)
 const STALKER_Z := {"deep_one": -0.62, "dunwich_horror": -2.35, "voormis": -0.78, "black_stone_entity": -2.6}
 const STALKER_HEIGHT := {"deep_one": 1.9, "dunwich_horror": 4.3, "voormis": 2.6, "black_stone_entity": 3.2}
@@ -1010,17 +1010,18 @@ func _spawn_stalker(kind: String) -> void:
 	var tele_ring := MeshInstance3D.new()
 	tele_ring.name = "StalkerTelegraphRing"
 	var rtor := TorusMesh.new()
-	rtor.inner_radius = 0.88
-	rtor.outer_radius = 1.12
-	rtor.rings = 20
-	rtor.ring_segments = 6
+	rtor.inner_radius = 0.94
+	rtor.outer_radius = 1.04
+	rtor.rings = 32
+	rtor.ring_segments = 8
 	var rmat := StandardMaterial3D.new()
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rmat.albedo_color = Color(tint.r, tint.g, tint.b, 0.66)
+	rmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	rmat.albedo_color = Color(tint.r, tint.g, tint.b, 0.56)
 	rmat.emission_enabled = true
 	rmat.emission = tint
-	rmat.emission_energy_multiplier = 3.2
+	rmat.emission_energy_multiplier = 2.2
 	rtor.material = rmat
 	tele_ring.mesh = rtor
 	if kind == "black_stone_entity":
@@ -1198,13 +1199,22 @@ func _update_stalker(dt: float) -> void:
 	var breath := sin(t * 1.5)
 	var mesh := stalker["mesh"] as Node3D
 	var base: float = float(STALKER_SCALE[kind])
+	var under_plat := false
+	if kind in ["deep_one", "voormis"]:
+		for plat in GameState.platforms:
+			var px0 := float(plat.get("x0", 0.0))
+			var px1 := float(plat.get("x1", 0.0))
+			var py := float(plat.get("y", 0.0))
+			if py >= 1.5 and py <= 2.75 and x >= px0 - 0.55 and x <= px1 + 0.55:
+				under_plat = true
+				break
 	match kind:
 		"deep_one":
-			var crouch_y := -0.26 if winding_up else (0.28 if lunging else 0.0)
+			var crouch_y := -0.26 if winding_up else (0.28 if lunging else (-0.14 if under_plat else 0.0))
 			mesh.position.y = lerpf(mesh.position.y, crouch_y, clampf(dt * 12.0, 0.0, 1.0) if not snap else 1.0)
 			mesh.scale = Vector3(base * (1.10 if winding_up else 1.0), base * ((0.82 if winding_up else 1.0) + breath * 0.012), base)
 			# Coils low into amphibian frog-crouch before leaping; throws arms across eyes when flashbulb stuns
-			var target_pitch := -0.38 if winding_up else (0.24 if lunging else (-0.16 * stalk + (0.30 if stunned else 0.0)))
+			var target_pitch := -0.38 if winding_up else (0.24 if lunging else ((-0.16 if under_plat else -0.16 * stalk) + (0.30 if stunned else 0.0)))
 			mesh.rotation.z = lerpf(mesh.rotation.z, target_pitch, k * 1.8)
 			var swing := sin(gait * 2.2) * 0.42 * walk
 			_sj_rot("Rig_LegNear", Vector3(0.0, 0.0, -0.55 if winding_up else swing), k * 2.0)
@@ -1216,10 +1226,10 @@ func _update_stalker(dt: float) -> void:
 			_sj_rot("Rig_Head", Vector3(sin(t * 0.7) * 0.10 * (1.0 - stalk), sin(t * 0.5) * 0.22 * (1.0 - stalk), (0.24 if winding_up else 0.10 * stalk) - (0.35 if stunned else 0.0)), k)
 			_sj_rot("Rig_Jaw", Vector3(0.0, 0.0, -(0.05 + 0.04 * sin(t * 3.1) + (0.48 if winding_up else 0.30 * stalk))), k * 1.8)
 		"voormis":
-			var vcrouch_y := -0.22 if winding_up else (0.18 if lunging else 0.0)
+			var vcrouch_y := -0.22 if winding_up else (0.18 if lunging else (-0.22 if under_plat else 0.0))
 			mesh.position.y = lerpf(mesh.position.y, vcrouch_y, clampf(dt * 12.0, 0.0, 1.0) if not snap else 1.0)
 			mesh.scale = Vector3(base, base * ((0.85 if winding_up else 1.0) + breath * 0.014), base)
-			var vpitch := -0.28 if winding_up else (0.20 if lunging else (-0.12 * stalk + (0.22 if stunned else 0.0)))
+			var vpitch := -0.28 if winding_up else (0.20 if lunging else ((-0.16 if under_plat else -0.12 * stalk) + (0.22 if stunned else 0.0)))
 			mesh.rotation.z = lerpf(mesh.rotation.z, vpitch, k * 1.8)
 			var vswing := sin(gait * 2.0) * 0.34 * walk
 			_sj_rot("Rig_LegNear", Vector3(0.0, 0.0, vswing), k * 2.0)
