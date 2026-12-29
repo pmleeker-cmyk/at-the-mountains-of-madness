@@ -1010,18 +1010,17 @@ func _spawn_stalker(kind: String) -> void:
 	var tele_ring := MeshInstance3D.new()
 	tele_ring.name = "StalkerTelegraphRing"
 	var rtor := TorusMesh.new()
-	rtor.inner_radius = 0.94
-	rtor.outer_radius = 1.04
+	rtor.inner_radius = 0.97
+	rtor.outer_radius = 1.015
 	rtor.rings = 32
 	rtor.ring_segments = 8
 	var rmat := StandardMaterial3D.new()
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	rmat.albedo_color = Color(tint.r, tint.g, tint.b, 0.56)
-	rmat.emission_enabled = true
-	rmat.emission = tint
-	rmat.emission_energy_multiplier = 2.2
+	rmat.disable_fog = true
+	rmat.emission_enabled = false
+	rmat.albedo_color = Color(tint.r * 0.72, tint.g * 0.72, tint.b * 0.72, 0.42)
 	rtor.material = rmat
 	tele_ring.mesh = rtor
 	if kind == "black_stone_entity":
@@ -1169,7 +1168,7 @@ func _update_stalker(dt: float) -> void:
 				var r_sc := 0.55 + fposmod(t * 3.2, 1.0) * 1.15
 				tele_ring.position = Vector3(x, 0.09, 0.0)
 				tele_ring.scale = Vector3(r_sc, 1.0, r_sc)
-				tele_ring_mat.albedo_color.a = clampf((1.8 - r_sc) * 0.52, 0.10, 0.72)
+				tele_ring_mat.albedo_color.a = clampf((1.8 - r_sc) * 0.34, 0.08, 0.48)
 		elif kind == "dunwich_horror":
 			# Barrel-wide hoofprint tremor lane + expanding ground shockwave ring (always visible on pasture floor even when Horror is unseen!)
 			tele_lane.visible = winding_up
@@ -1179,11 +1178,11 @@ func _update_stalker(dt: float) -> void:
 				var h_span := 2.4 + sh_p * 4.6
 				tele_lane.position = Vector3(ax + dir_f * (h_span * 0.45), 0.10, 0.0)
 				tele_lane.scale = Vector3(h_span / 4.2, 1.20, 1.0)
-				tele_lane_mat.albedo_color.a = 0.28 + sh_p * 0.34
+				tele_lane_mat.albedo_color.a = 0.24 + sh_p * 0.26
 				var wave_r := 0.75 + sh_p * 3.6
 				tele_ring.position = Vector3(ax, 0.08, 0.0)
 				tele_ring.scale = Vector3(wave_r, 1.0, wave_r * 0.65)
-				tele_ring_mat.albedo_color.a = clampf((1.0 - sh_p * 0.55) * 0.58, 0.14, 0.58)
+				tele_ring_mat.albedo_color.a = clampf((1.0 - sh_p * 0.55) * 0.42, 0.10, 0.46)
 		elif kind == "black_stone_entity":
 			tele_lane.visible = false
 			var show_psychic := (winding_up or float(stalker["rise"]) > 0.22) and not stunned and GameState.stregoicavar_midnight_timer > 0.0
@@ -1194,7 +1193,7 @@ func _update_stalker(dt: float) -> void:
 				var p_rad := 0.75 + cyc * (3.2 if winding_up else 2.0)
 				tele_ring.position = Vector3(x, maxf(0.55, y + 1.45), -0.45)
 				tele_ring.scale = Vector3(p_rad, p_rad, p_rad)
-				tele_ring_mat.albedo_color.a = clampf((1.0 - cyc) * (0.76 if winding_up else 0.42), 0.06, 0.78)
+				tele_ring_mat.albedo_color.a = clampf((1.0 - cyc) * (0.48 if winding_up else 0.30), 0.06, 0.48)
 
 	var breath := sin(t * 1.5)
 	var mesh := stalker["mesh"] as Node3D

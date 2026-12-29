@@ -13,6 +13,11 @@ const FADE_IN := 0.5
 var ui: ModalsUI
 var _ending_overlay: ColorRect
 var _end_card: PanelContainer
+var _end_card_style: StyleBoxFlat
+var _end_vb: VBoxContainer
+var _end_masthead: Label
+var _end_gaps: Array[Control] = []
+var _end_title_btn: Button
 var _end_side: VBoxContainer
 var _end_body_scroll: ScrollContainer
 var _end_ledger_scroll: ScrollContainer
@@ -53,21 +58,24 @@ func _build_ending() -> void:
 
 	_end_card = PanelContainer.new()
 	_end_card.custom_minimum_size = Vector2(PAGE_WIDTH, 0)
-	_end_card.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BRASS, Color(MenuStyle.COL_INK, 0.97)))
+	_end_card_style = MenuStyle.card_style(MenuStyle.COL_BRASS, Color(MenuStyle.COL_INK, 0.97))
+	_end_card.add_theme_stylebox_override("panel", _end_card_style)
 	center.add_child(_end_card)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
-	_end_card.add_child(vb)
+	_end_vb = VBoxContainer.new()
+	_end_vb.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+	_end_card.add_child(_end_vb)
+	var vb := _end_vb
+	_end_gaps.clear()
 
 	# --- Masthead ---
-	var masthead := Label.new()
-	masthead.text = "The Arkham Advertiser"
-	masthead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	MenuStyle.style_label(masthead, "display", MenuStyle.COL_VELLUM)
-	masthead.add_theme_font_size_override("font_size", MenuStyle.FS_TITLE_COMPACT)
-	masthead.add_theme_font_override("font", EditorialType.serif())
-	vb.add_child(masthead)
+	_end_masthead = Label.new()
+	_end_masthead.text = "The Arkham Advertiser"
+	_end_masthead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	MenuStyle.style_label(_end_masthead, "display", MenuStyle.COL_VELLUM)
+	_end_masthead.add_theme_font_size_override("font_size", MenuStyle.FS_TITLE_COMPACT)
+	_end_masthead.add_theme_font_override("font", EditorialType.serif())
+	vb.add_child(_end_masthead)
 
 	var imprint := Label.new()
 	imprint.text = "MISKATONIC ARCHIVE DISPATCH"
@@ -95,7 +103,9 @@ func _build_ending() -> void:
 	vb.add_child(_end_eyebrow)
 
 	# --- Verdict line and headline ---
-	vb.add_child(_gap(4))
+	var g1 := _gap(4)
+	_end_gaps.append(g1)
+	vb.add_child(g1)
 	_end_stamp = Label.new()
 	_end_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	EditorialType.small_caps(_end_stamp, "caption", MenuStyle.COL_BRASS_HI, 3)
@@ -107,9 +117,13 @@ func _build_ending() -> void:
 	MenuStyle.style_label(_end_title, "display", MenuStyle.COL_VELLUM)
 	_end_title.add_theme_font_override("font", EditorialType.serif())
 	vb.add_child(_end_title)
-	vb.add_child(_gap(4))
+	var g2 := _gap(4)
+	_end_gaps.append(g2)
+	vb.add_child(g2)
 	vb.add_child(MenuStyle.divider())
-	vb.add_child(_gap(4))
+	var g3 := _gap(4)
+	_end_gaps.append(g3)
+	vb.add_child(g3)
 
 	# --- Two columns: the story on the left, the ledger and buttons on the right ---
 	var cols := HBoxContainer.new()
@@ -168,6 +182,7 @@ func _build_ending() -> void:
 
 	var push := Control.new()
 	push.custom_minimum_size = Vector2(0, MenuStyle.GAP_SM)
+	_end_gaps.append(push)
 	side.add_child(push)
 
 	_miskatonic_btn = Button.new()
@@ -206,17 +221,17 @@ func _build_ending() -> void:
 	)
 	side.add_child(_new_btn)
 
-	var title_btn := Button.new()
-	title_btn.name = "ReturnTitleBtn"
-	title_btn.text = "RETURN TO TITLE"
-	title_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-	MenuStyle.style_button_subtle(title_btn)
-	title_btn.pressed.connect(func():
+	_end_title_btn = Button.new()
+	_end_title_btn.name = "ReturnTitleBtn"
+	_end_title_btn.text = "RETURN TO TITLE"
+	_end_title_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_subtle(_end_title_btn)
+	_end_title_btn.pressed.connect(func():
 		hide_ending()
 		if ui._main_game():
 			ui._main_game().return_to_title_screen()
 	)
-	side.add_child(title_btn)
+	side.add_child(_end_title_btn)
 	_style_actions(false)
 
 
@@ -341,21 +356,57 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 	if vp.x <= 0.0:
 		vp = Vector2(1280.0, 720.0)
 	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
-	var compact_150 := vp.y <= 760.0 and s >= 1.35
+	var compact_150 := s >= 1.25
 	if _end_card:
-		_end_card.custom_minimum_size.x = minf(vp.x - 48.0, PAGE_WIDTH * (1.0 + (s - 1.0) * 0.34))
+		_end_card.custom_minimum_size.x = minf(vp.x - 48.0, 1140.0 if s >= 1.35 else (980.0 if s >= 1.15 else PAGE_WIDTH))
 	if _end_side:
-		_end_side.custom_minimum_size.x = clampf(SIDE_WIDTH * (1.0 + (s - 1.0) * 0.32), SIDE_WIDTH, 380.0)
-	if _end_triptych:
-		_end_triptych.custom_minimum_size.y = 104.0 if compact_150 else 140.0
-	if _end_body_scroll:
-		_end_body_scroll.scroll_vertical = 0
-		_end_body_scroll.custom_minimum_size.y = 136.0 if compact_150 else 188.0
-	if _end_ledger_scroll:
-		_end_ledger_scroll.scroll_vertical = 0
-		_end_ledger_scroll.custom_minimum_size.y = 120.0 if compact_150 else 172.0
+		_end_side.custom_minimum_size.x = clampf(SIDE_WIDTH * (1.0 + (s - 1.0) * 0.45), SIDE_WIDTH, 410.0)
 	if _end_card:
 		MenuStyle.apply_text_scale(_end_card, s)
+	if compact_150:
+		if _end_masthead:
+			_end_masthead.add_theme_font_size_override("font_size", 32)
+		if _end_title:
+			_end_title.add_theme_font_size_override("font_size", 36)
+		if _end_card_style:
+			_end_card_style.content_margin_top = 12
+			_end_card_style.content_margin_bottom = 12
+		if _end_vb:
+			_end_vb.add_theme_constant_override("separation", 4)
+		if _end_side:
+			_end_side.add_theme_constant_override("separation", 4)
+		for gp in _end_gaps:
+			gp.custom_minimum_size.y = 0.0
+		if _end_triptych:
+			_end_triptych.custom_minimum_size.y = 88.0
+		if _end_body_scroll:
+			_end_body_scroll.scroll_vertical = 0
+			_end_body_scroll.custom_minimum_size.y = 210.0
+		if _end_ledger_scroll:
+			_end_ledger_scroll.scroll_vertical = 0
+			_end_ledger_scroll.custom_minimum_size.y = 116.0 if can_continue else 148.0
+		if s >= 1.35:
+			for btn in [_miskatonic_btn, _replay_btn, _ngplus_btn, _new_btn, _end_title_btn]:
+				if btn != null:
+					btn.add_theme_font_size_override("font_size", mini(btn.get_theme_font_size("font_size"), 16))
+	else:
+		if _end_card_style:
+			_end_card_style.content_margin_top = 20
+			_end_card_style.content_margin_bottom = 20
+		if _end_vb:
+			_end_vb.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
+		if _end_side:
+			_end_side.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+		for idx_g in range(_end_gaps.size()):
+			_end_gaps[idx_g].custom_minimum_size.y = float(MenuStyle.GAP_SM) if idx_g == _end_gaps.size() - 1 else 4.0
+		if _end_triptych:
+			_end_triptych.custom_minimum_size.y = 140.0
+		if _end_body_scroll:
+			_end_body_scroll.scroll_vertical = 0
+			_end_body_scroll.custom_minimum_size.y = 188.0
+		if _end_ledger_scroll:
+			_end_ledger_scroll.scroll_vertical = 0
+			_end_ledger_scroll.custom_minimum_size.y = 172.0
 	var was_hidden := not _ending_overlay.visible
 	_ending_overlay.visible = true
 	if was_hidden:

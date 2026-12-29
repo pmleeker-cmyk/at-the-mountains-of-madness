@@ -10,6 +10,8 @@ var _title_frame: MarginContainer
 var _title_vbox: VBoxContainer
 var _title_actions: VBoxContainer
 var _title_sub: Label
+var _title_heading: Label
+var _title_breath: Control
 var _start_btn: Button
 var _btn_std: Button
 var _btn_hard: Button
@@ -97,11 +99,11 @@ func _build_title() -> void:
 	MenuStyle.style_label(eye, "caption", MenuStyle.COL_BRASS_HI)
 	vbox.add_child(eye)
 
-	var title := Label.new()
-	title.text = "NOTES FROM\nTHE NORTHWING"
-	MenuStyle.style_label(title, "display", MenuStyle.COL_VELLUM)
-	title.add_theme_constant_override("line_spacing", -4)
-	vbox.add_child(title)
+	_title_heading = Label.new()
+	_title_heading.text = "NOTES FROM\nTHE NORTHWING"
+	MenuStyle.style_label(_title_heading, "display", MenuStyle.COL_VELLUM)
+	_title_heading.add_theme_constant_override("line_spacing", -4)
+	vbox.add_child(_title_heading)
 
 	var rule := MenuStyle.divider(MenuStyle.COL_BRASS)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -115,9 +117,9 @@ func _build_title() -> void:
 	MenuStyle.style_label(_title_sub, "body", MenuStyle.COL_VELLUM_DIM)
 	vbox.add_child(_title_sub)
 
-	var breath := Control.new()
-	breath.custom_minimum_size = Vector2(0, MenuStyle.GAP)
-	vbox.add_child(breath)
+	_title_breath = Control.new()
+	_title_breath.custom_minimum_size = Vector2(0, MenuStyle.GAP)
+	vbox.add_child(_title_breath)
 
 	_title_actions = VBoxContainer.new()
 	_title_actions.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
@@ -600,18 +602,28 @@ func sync_title_controls() -> void:
 		vp = Vector2(1280.0, 720.0)
 	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
 	var col_w := minf(vp.x * 0.48, COLUMN_W * (1.0 + (s - 1.0) * 0.42))
+	if _title_overlay:
+		MenuStyle.apply_text_scale(_title_overlay, s)
+	var compact_150 := s >= 1.25
+	if _title_heading and s > 1.0:
+		_title_heading.add_theme_font_size_override("font_size", clampi(roundi(float(MenuStyle.FS_DISPLAY) * minf(s, 1.18)), MenuStyle.FS_DISPLAY, 50))
+	if _hint_holder:
+		_hint_holder.add_theme_constant_override("margin_bottom", 18 if compact_150 else 28)
+		if s > 1.0:
+			MenuStyle.apply_text_scale(_hint_holder, minf(s, 1.15))
 	if _title_frame:
-		var my := 36 if (s >= 1.25 and vp.y <= 760.0) else EDGE
-		_title_frame.add_theme_constant_override("margin_top", my)
-		_title_frame.add_theme_constant_override("margin_bottom", my)
+		_title_frame.add_theme_constant_override("margin_top", 24 if compact_150 else EDGE)
+		_title_frame.add_theme_constant_override("margin_bottom", 64 if compact_150 else EDGE)
 	if _title_vbox:
 		_title_vbox.custom_minimum_size.x = col_w
+		_title_vbox.add_theme_constant_override("separation", 6 if compact_150 else MenuStyle.GAP)
+	if _title_breath:
+		_title_breath.custom_minimum_size.y = 2.0 if compact_150 else float(MenuStyle.GAP)
 	if _title_sub:
 		_title_sub.custom_minimum_size.x = col_w
 	if _title_actions:
 		_title_actions.custom_minimum_size.x = minf(col_w, 300.0 * (1.0 + (s - 1.0) * 0.50))
-	if _title_overlay:
-		MenuStyle.apply_text_scale(_title_overlay, s)
+		_title_actions.add_theme_constant_override("separation", 4 if compact_150 else MenuStyle.GAP_SM + 2)
 
 
 ## Shows which of a pair of choices is switched on: solid brass for the one in

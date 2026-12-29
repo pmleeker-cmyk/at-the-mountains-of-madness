@@ -706,10 +706,9 @@ func _build_shoggoth() -> void:
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	smat.albedo_color = Color(0.95, 0.30, 0.22, 0.52)
-	smat.emission_enabled = true
-	smat.emission = Color(0.95, 0.32, 0.24)
-	smat.emission_energy_multiplier = 2.0
+	smat.disable_fog = true
+	smat.emission_enabled = false
+	smat.albedo_color = Color(0.95, 0.28, 0.20, 0.48)
 	torus.material = smat
 	shoggoth_sonar_ring.mesh = torus
 	shoggoth_sonar_ring.rotation_degrees.x = 90.0
@@ -810,10 +809,9 @@ func _build_shoggoth() -> void:
 	epmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	epmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	epmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	epmat.albedo_color = Color(0.42, 0.92, 0.96, 0.58)
-	epmat.emission_enabled = true
-	epmat.emission = Color(0.48, 0.96, 1.0)
-	epmat.emission_energy_multiplier = 2.2
+	epmat.disable_fog = true
+	epmat.emission_enabled = false
+	epmat.albedo_color = Color(0.38, 0.88, 0.94, 0.48)
 	eptorus.material = epmat
 	elder_pipe_ring.mesh = eptorus
 	elder_pipe_ring.rotation_degrees.x = 90.0
