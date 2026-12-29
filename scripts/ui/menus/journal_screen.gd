@@ -30,6 +30,7 @@ var _outline_label: Label
 var _brightness_slider: HSlider
 var _brightness_label: Label
 var _highlight_btns: Dictionary = {}
+var _text_scale_btns: Dictionary = {}
 var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
@@ -509,6 +510,33 @@ func _build_journal() -> void:
 		hl_row.add_child(hbtn)
 		_highlight_btns[m_key] = hbtn
 	_refresh_highlight_buttons()
+
+	var ts_gap := Control.new()
+	ts_gap.custom_minimum_size = Vector2(18, 0)
+	hl_row.add_child(ts_gap)
+	var tsl := Label.new()
+	tsl.text = "TEXT SIZE"
+	MenuStyle.style_label(tsl, "caption", MenuStyle.COL_BRASS_HI)
+	hl_row.add_child(tsl)
+	_text_scale_btns.clear()
+	for scale_pair in [[1.0, "100%"], [1.25, "125%"], [1.5, "150%"]]:
+		var s_val: float = float(scale_pair[0])
+		var s_lbl: String = String(scale_pair[1])
+		var tbtn := Button.new()
+		tbtn.text = s_lbl
+		tbtn.custom_minimum_size = Vector2(62, 28)
+		tbtn.focus_mode = Control.FOCUS_ALL
+		tbtn.pressed.connect(func():
+			GameState.set_ui_text_scale(s_val)
+			_refresh_text_scale_buttons()
+			var mg := ui._main_game()
+			if mg != null:
+				MenuStyle.apply_text_scale(mg.hud, GameState.ui_text_scale)
+				MenuStyle.apply_text_scale(mg.modals, GameState.ui_text_scale)
+		)
+		hl_row.add_child(tbtn)
+		_text_scale_btns[s_lbl] = tbtn
+	_refresh_text_scale_buttons()
 
 	var fx_grid := GridContainer.new()
 	fx_grid.columns = 3
@@ -1123,7 +1151,21 @@ func _refresh_highlight_buttons() -> void:
 			MenuStyle.style_button_subtle(hbtn)
 
 
+func _refresh_text_scale_buttons() -> void:
+	var active_lbl := "150%" if absf(GameState.ui_text_scale - 1.5) < 0.05 else ("125%" if absf(GameState.ui_text_scale - 1.25) < 0.05 else "100%")
+	for s_lbl in _text_scale_btns.keys():
+		var tbtn: Button = _text_scale_btns[s_lbl]
+		if not is_instance_valid(tbtn):
+			continue
+		if String(s_lbl) == active_lbl:
+			MenuStyle.style_button_primary(tbtn)
+		else:
+			MenuStyle.style_button_subtle(tbtn)
+
+
 func _refresh_settings_controls() -> void:
+	_refresh_highlight_buttons()
+	_refresh_text_scale_buttons()
 	if _vol_slider and _vol_label:
 		_vol_slider.set_value_no_signal(GameState.volume * 100.0)
 		_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)

@@ -334,7 +334,7 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
-		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "equipped_curio", "custom_keybinds", "custom_joybinds",
+		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "ui_text_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
 		"tutorial_status", "tutorial_step",
 		"_default_input_events", "_storage_dir", "active_save_slot", "settings_path", "archive_path", "save_run_path",
@@ -398,6 +398,7 @@ var difficulty: String = "standard"
 var outline_scale: float = 1.0
 var brightness: float = 1.0
 var dyer_highlight: String = "subtle"
+var ui_text_scale: float = 1.0 # 1.0 (100%), 1.25 (125%), or 1.5 (150%)
 var tutorial_status: String = "active" # "active", "completed", "skipped" (stored in settings.cfg)
 var tutorial_step: String = "move"
 var tutorial_move_dist: float = 0.0
@@ -709,6 +710,7 @@ func set_storage_dir(dir: String) -> void:
 	outline_scale = 1.0
 	brightness = 1.0
 	dyer_highlight = "subtle"
+	ui_text_scale = 1.0
 	var returning_dir := SaveStore.has_returning_player_data(_storage_dir)
 	tutorial_status = "skipped" if returning_dir else "active"
 	tutorial_step = "done" if returning_dir else "move"
@@ -985,6 +987,17 @@ func get_dyer_highlight_factor() -> float:
 			return 1.55
 		_:
 			return 1.0
+
+
+func set_ui_text_scale(scale_val: float) -> void:
+	if absf(scale_val - 1.5) < 0.05:
+		ui_text_scale = 1.5
+	elif absf(scale_val - 1.25) < 0.05:
+		ui_text_scale = 1.25
+	else:
+		ui_text_scale = 1.0
+	save_settings()
+	state_changed.emit()
 
 
 func set_mutator(m_key: String, active: bool) -> void:

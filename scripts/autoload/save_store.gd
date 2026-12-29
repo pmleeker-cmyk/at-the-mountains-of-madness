@@ -134,6 +134,13 @@ static func load_settings(gs: Node) -> void:
 		gs.dyer_highlight = dh
 	else:
 		gs.dyer_highlight = "subtle"
+	var ts_val := float(cfg.get_value("video", "ui_text_scale", 1.0))
+	if absf(ts_val - 1.5) < 0.05:
+		gs.ui_text_scale = 1.5
+	elif absf(ts_val - 1.25) < 0.05:
+		gs.ui_text_scale = 1.25
+	else:
+		gs.ui_text_scale = 1.0
 	gs.fx_screen_shake = bool(cfg.get_value("video", "fx_screen_shake", true))
 	gs.fx_camera_roll_lock = bool(cfg.get_value("video", "fx_camera_roll_lock", false))
 	gs.fx_chromatic_aberration = bool(cfg.get_value("video", "fx_chromatic_aberration", true))
@@ -186,6 +193,7 @@ static func save_settings(gs: Node) -> void:
 	cfg.set_value("video", "outline_scale", gs.outline_scale)
 	cfg.set_value("video", "brightness", gs.brightness)
 	cfg.set_value("video", "dyer_highlight", gs.dyer_highlight)
+	cfg.set_value("video", "ui_text_scale", gs.ui_text_scale)
 	cfg.set_value("video", "fx_screen_shake", gs.fx_screen_shake)
 	cfg.set_value("video", "fx_camera_roll_lock", gs.fx_camera_roll_lock)
 	cfg.set_value("video", "fx_chromatic_aberration", gs.fx_chromatic_aberration)

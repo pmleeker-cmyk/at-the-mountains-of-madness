@@ -1,34 +1,95 @@
 class_name EditorialType
 extends RefCounted
-## Two small lettering helpers shared by the chapter card and the ending
-## front page: a serif face for mastheads and headlines, and widely spaced
-## capitals for datelines and section labels.
+## Bundled 1931 typography helpers shared across titles, menus, chapter cards,
+## endings, and the HUD: EB Garamond (SIL OFL) for display/editorial serif
+## headings and Inter (SIL OFL) for crisp, readable interface copy.
+## Zero reliance on player-installed system fonts.
+
+const SERIF_REG_PATH := "res://assets/fonts/EBGaramond12-Regular.otf"
+const SERIF_ITALIC_PATH := "res://assets/fonts/EBGaramond12-Italic.otf"
+const SANS_REG_PATH := "res://assets/fonts/Inter-Regular.otf"
+const SANS_SEMIBOLD_PATH := "res://assets/fonts/Inter-SemiBold.otf"
+const SANS_BOLD_PATH := "res://assets/fonts/Inter-Bold.otf"
 
 static var _serif_cache: Dictionary = {}
+static var _sans_cache: Dictionary = {}
 static var _spaced_cache: Dictionary = {}
+static var _italic_font: Font
 
 
-## A bookish serif from whatever the computer has installed. If none of the
-## named faces exist the game's normal font is used, so text always shows.
+static func _load_font_file(path: String) -> FontFile:
+	if ResourceLoader.exists(path):
+		var res := load(path)
+		if res is FontFile:
+			return res as FontFile
+	return null
+
+
+## Bundled Inter sans-serif for crisp HUD and menu readability.
+static func sans(bold: bool = false) -> Font:
+	if _sans_cache.has(bold):
+		return _sans_cache[bold]
+	var base := _load_font_file(SANS_SEMIBOLD_PATH if bold else SANS_REG_PATH)
+	if base == null:
+		base = _load_font_file(SANS_REG_PATH)
+	if base != null:
+		_sans_cache[bold] = base
+		return base
+	var fallback := SystemFont.new()
+	fallback.font_names = PackedStringArray(["Inter", "DejaVu Sans", "sans-serif"])
+	fallback.font_weight = 600 if bold else 400
+	_sans_cache[bold] = fallback
+	return fallback
+
+
+## Bundled 1931 EB Garamond serif for mastheads, chapter cards, and section headers.
+## Uses EB Garamond Regular with subtle embolden for bold weights and Inter fallback
+## so symbols (em-dashes, arrows, middle dots) never drop out.
 static func serif(bold: bool = true) -> Font:
 	if _serif_cache.has(bold):
 		return _serif_cache[bold]
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray([
-		"Libre Baskerville", "Baskerville", "Georgia", "Times New Roman",
-		"Liberation Serif", "Noto Serif", "DejaVu Serif", "serif",
-	])
-	f.font_weight = 700 if bold else 400
-	f.allow_system_fallback = true
-	_serif_cache[bold] = f
-	return f
+	var base := _load_font_file(SERIF_REG_PATH)
+	if base != null:
+		var fv := FontVariation.new()
+		fv.base_font = base
+		if bold:
+			fv.variation_embolden = 0.28
+		var fb := _load_font_file(SANS_SEMIBOLD_PATH if bold else SANS_REG_PATH)
+		if fb != null:
+			fv.fallbacks = [fb]
+		_serif_cache[bold] = fv
+		return fv
+	var fallback := SystemFont.new()
+	fallback.font_names = PackedStringArray(["EB Garamond", "Georgia", "Liberation Serif", "serif"])
+	fallback.font_weight = 700 if bold else 400
+	_serif_cache[bold] = fallback
+	return fallback
 
 
-## The normal font with extra room between letters, for small-capital lines.
+## Bundled EB Garamond italic for literary epigraphs and handwritten excerpts.
+static func serif_italic() -> Font:
+	if _italic_font != null:
+		return _italic_font
+	var base := _load_font_file(SERIF_ITALIC_PATH)
+	if base != null:
+		var fv := FontVariation.new()
+		fv.base_font = base
+		var fb := _load_font_file(SANS_REG_PATH)
+		if fb != null:
+			fv.fallbacks = [fb]
+		_italic_font = fv
+		return fv
+	return serif(false)
+
+
+## Bundled Inter SemiBold with extra letter spacing for small-capital lines.
 static func spaced(extra_px: int = 2) -> Font:
 	if _spaced_cache.has(extra_px):
 		return _spaced_cache[extra_px]
 	var f := FontVariation.new()
+	var base := _load_font_file(SANS_SEMIBOLD_PATH)
+	if base != null:
+		f.base_font = base
 	f.spacing_glyph = extra_px
 	_spaced_cache[extra_px] = f
 	return f

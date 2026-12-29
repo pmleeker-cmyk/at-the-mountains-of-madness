@@ -22,12 +22,12 @@ const COL_VIOLET := Color(0.80, 0.58, 1.0)
 const COL_BLOOD_BRASS := Color(0.66, 0.22, 0.19)
 
 # --- Type scale ---
-const FS_DISPLAY := 40
-const FS_TITLE_COMPACT := 34
-const FS_HEADER := 20
+const FS_DISPLAY := 46
+const FS_TITLE_COMPACT := 38
+const FS_HEADER := 22
 const FS_BODY := 15
-const FS_CAPTION := 12
-const FS_MICRO := 10
+const FS_CAPTION := 13
+const FS_MICRO := 12
 
 # --- Spacing ---
 const PAD := 20
@@ -116,6 +116,7 @@ static func _apply_button(btn: Button, boxes: Dictionary, inks: Dictionary) -> v
 	btn.add_theme_stylebox_override("hover_pressed", boxes["pressed"])
 	btn.add_theme_stylebox_override("disabled", boxes["disabled"])
 	btn.add_theme_stylebox_override("focus", focus_style())
+	btn.add_theme_font_override("font", EditorialType.sans(true))
 	btn.add_theme_color_override("font_color", inks["normal"])
 	btn.add_theme_color_override("font_focus_color", inks["focus"])
 	btn.add_theme_color_override("font_hover_color", inks["hover"])
@@ -188,8 +189,13 @@ static func style_button_primary(btn: Button) -> void:
 
 
 ## Sets a label to one step of the type scale: "display", "header", "body",
-## "caption" or "micro".
+## "caption" or "micro". Display and header roles wear bundled EB Garamond;
+## readable UI roles wear bundled Inter.
 static func style_label(lbl: Label, role: String = "body", col: Color = COL_VELLUM) -> void:
+	if role == "display" or role == "header":
+		lbl.add_theme_font_override("font", EditorialType.serif(true))
+	else:
+		lbl.add_theme_font_override("font", EditorialType.sans(false))
 	lbl.add_theme_font_size_override("font_size", font_size(role))
 	lbl.add_theme_color_override("font_color", col)
 
@@ -209,17 +215,48 @@ static func font_size(role: String) -> int:
 ## bold and italic text together, and its default colour.
 static func style_rich_text(rtl: RichTextLabel, role: String = "body", col: Color = COL_VELLUM) -> void:
 	var px := font_size(role)
+	rtl.add_theme_font_override("normal_font", EditorialType.sans(false))
+	rtl.add_theme_font_override("bold_font", EditorialType.sans(true))
+	rtl.add_theme_font_override("italics_font", EditorialType.serif_italic())
 	for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]:
 		rtl.add_theme_font_size_override(key, px)
 	rtl.add_theme_color_override("default_color", col)
 
 
-## The game's normal font with extra space between letters, for small
+## Bundled Inter SemiBold with extra space between letters, for small
 ## capitalised labels (section headers, tags). `spacing` is in pixels.
 static func tracked_font(spacing: int = 2) -> Font:
-	var fv := FontVariation.new() # no base font set = the default theme font
-	fv.set_spacing(TextServer.SPACING_GLYPH, spacing)
-	return fv
+	return EditorialType.spaced(spacing)
+
+
+## Scales every Label, Button, CheckBox, and RichTextLabel under `root_node`
+## cleanly by `scale_val` (1.0, 1.25, or 1.5), remembering each control's base size.
+static func apply_text_scale(root_node: Node, scale_val: float) -> void:
+	if root_node == null:
+		return
+	var s := clampf(scale_val, 1.0, 1.5)
+	if root_node is Label or root_node is Button:
+		var ctrl := root_node as Control
+		var base_fs: int = int(ctrl.get_meta("_nw_base_fs", 0))
+		if base_fs <= 0:
+			base_fs = ctrl.get_theme_font_size("font_size")
+			if base_fs <= 0:
+				base_fs = FS_BODY
+			ctrl.set_meta("_nw_base_fs", base_fs)
+		ctrl.add_theme_font_size_override("font_size", clampi(roundi(float(base_fs) * s), 12, 68))
+	elif root_node is RichTextLabel:
+		var rtl := root_node as RichTextLabel
+		var base_rfs: int = int(rtl.get_meta("_nw_base_fs", 0))
+		if base_rfs <= 0:
+			base_rfs = rtl.get_theme_font_size("normal_font_size")
+			if base_rfs <= 0:
+				base_rfs = FS_BODY
+			rtl.set_meta("_nw_base_fs", base_rfs)
+		var scaled_rfs := clampi(roundi(float(base_rfs) * s), 12, 48)
+		for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]:
+			rtl.add_theme_font_size_override(key, scaled_rfs)
+	for child in root_node.get_children():
+		apply_text_scale(child, s)
 
 
 ## A translucent dark strip for HUD text that must read over snow and shadow.

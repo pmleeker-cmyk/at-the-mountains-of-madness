@@ -44,6 +44,9 @@ func _ready() -> void:
 	GameState.player_x = 12.6
 	modals.chapter_card.hide_chapter_card()
 	rebuild_all()
+	if absf(GameState.ui_text_scale - 1.0) > 0.01:
+		MenuStyle.apply_text_scale(hud, GameState.ui_text_scale)
+		MenuStyle.apply_text_scale(modals, GameState.ui_text_scale)
 	# Run live simulation exclusively on fixed-rate physics ticks for frame-rate independence.
 	set_process(false)
 
