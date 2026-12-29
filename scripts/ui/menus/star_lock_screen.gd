@@ -77,6 +77,7 @@ func open_star_lock(on_unlocked: Callable, on_forced: Callable) -> void:
 	_star_status_lbl.text = "%d of 3 seals decoded." % known if known < 3 else "All three seals decoded."
 	_star_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM if known < 3 else ApparatusKit.COL_SIGNAL)
 	GameState.star_lock_open = true
+	ApparatusKit.apply_responsive_scale(_star_card)
 	_star_overlay.visible = true
 	AudioEngine.play_sfx("stone")
 

@@ -268,6 +268,7 @@ func open_puzzle(kind: String, pid: String, on_solved: Callable) -> void:
 	_status_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
 	_rebuild_controls()
 	GameState.mythos_puzzle_open = true
+	ApparatusKit.apply_responsive_scale(_card)
 	_overlay.visible = true
 	AudioEngine.play_sfx("brass")
 	_canvas.queue_redraw()

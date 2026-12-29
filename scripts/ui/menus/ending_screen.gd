@@ -12,6 +12,10 @@ const FADE_IN := 0.5
 
 var ui: ModalsUI
 var _ending_overlay: ColorRect
+var _end_card: PanelContainer
+var _end_side: VBoxContainer
+var _end_body_scroll: ScrollContainer
+var _end_ledger_scroll: ScrollContainer
 var _end_eyebrow: Label # one-line run summary; kept (hidden) for the save/test tools
 var _end_dateline: Label
 var _end_stamp: Label
@@ -47,14 +51,14 @@ func _build_ending() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ending_overlay.add_child(center)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(PAGE_WIDTH, 0)
-	card.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BRASS, Color(MenuStyle.COL_INK, 0.97)))
-	center.add_child(card)
+	_end_card = PanelContainer.new()
+	_end_card.custom_minimum_size = Vector2(PAGE_WIDTH, 0)
+	_end_card.add_theme_stylebox_override("panel", MenuStyle.card_style(MenuStyle.COL_BRASS, Color(MenuStyle.COL_INK, 0.97)))
+	center.add_child(_end_card)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
-	card.add_child(vb)
+	_end_card.add_child(vb)
 
 	# --- Masthead ---
 	var masthead := Label.new()
@@ -122,11 +126,19 @@ func _build_ending() -> void:
 	_end_triptych.set_story("escape")
 	story.add_child(_end_triptych)
 
+	_end_body_scroll = ScrollContainer.new()
+	_end_body_scroll.custom_minimum_size = Vector2(0, 172)
+	_end_body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_end_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_end_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	story.add_child(_end_body_scroll)
+
 	_end_body = Label.new()
 	_end_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_end_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_end_body.add_theme_constant_override("line_spacing", 4)
 	MenuStyle.style_label(_end_body, "body", Color(MenuStyle.COL_VELLUM, 0.9))
-	story.add_child(_end_body)
+	_end_body_scroll.add_child(_end_body)
 
 	var col_rule := ColorRect.new()
 	col_rule.color = MenuStyle.COL_BRASS_DIM
@@ -134,24 +146,25 @@ func _build_ending() -> void:
 	col_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cols.add_child(col_rule)
 
-	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
-	side.add_theme_constant_override("separation", MenuStyle.GAP_SM)
-	cols.add_child(side)
+	_end_side = VBoxContainer.new()
+	_end_side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
+	_end_side.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	cols.add_child(_end_side)
 
 	var ledger_head := Label.new()
 	ledger_head.text = "RUN LEDGER"
 	EditorialType.small_caps(ledger_head, "micro", MenuStyle.COL_BRASS, 4)
-	side.add_child(ledger_head)
-	var ledger_scroll := ScrollContainer.new()
-	ledger_scroll.custom_minimum_size = Vector2(0, 172)
-	ledger_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ledger_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side.add_child(ledger_scroll)
+	_end_side.add_child(ledger_head)
+	_end_ledger_scroll = ScrollContainer.new()
+	_end_ledger_scroll.custom_minimum_size = Vector2(0, 172)
+	_end_ledger_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_end_ledger_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_end_side.add_child(_end_ledger_scroll)
 	_end_ledger = VBoxContainer.new()
 	_end_ledger.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_end_ledger.add_theme_constant_override("separation", 3)
-	ledger_scroll.add_child(_end_ledger)
+	_end_ledger_scroll.add_child(_end_ledger)
+	var side := _end_side
 
 	var push := Control.new()
 	push.custom_minimum_size = Vector2(0, MenuStyle.GAP_SM)
@@ -324,6 +337,25 @@ func _on_ending_triggered(kind: String, title: String, body: String) -> void:
 		var is_failure := kind in ["cold", "madness"]
 		_ngplus_btn.visible = not is_failure
 	_style_actions(can_continue)
+	var vp := ui.get_viewport_rect().size if ui else Vector2(1280.0, 720.0)
+	if vp.x <= 0.0:
+		vp = Vector2(1280.0, 720.0)
+	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
+	var compact_150 := vp.y <= 760.0 and s >= 1.35
+	if _end_card:
+		_end_card.custom_minimum_size.x = minf(vp.x - 48.0, PAGE_WIDTH * (1.0 + (s - 1.0) * 0.34))
+	if _end_side:
+		_end_side.custom_minimum_size.x = clampf(SIDE_WIDTH * (1.0 + (s - 1.0) * 0.32), SIDE_WIDTH, 380.0)
+	if _end_triptych:
+		_end_triptych.custom_minimum_size.y = 104.0 if compact_150 else 140.0
+	if _end_body_scroll:
+		_end_body_scroll.scroll_vertical = 0
+		_end_body_scroll.custom_minimum_size.y = 136.0 if compact_150 else 188.0
+	if _end_ledger_scroll:
+		_end_ledger_scroll.scroll_vertical = 0
+		_end_ledger_scroll.custom_minimum_size.y = 120.0 if compact_150 else 172.0
+	if _end_card:
+		MenuStyle.apply_text_scale(_end_card, s)
 	var was_hidden := not _ending_overlay.visible
 	_ending_overlay.visible = true
 	if was_hidden:
