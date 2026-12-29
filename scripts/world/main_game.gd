@@ -104,6 +104,11 @@ func save_checkpoint(label: String) -> void:
 
 
 func _on_chapter_entered(ch: int) -> void:
+	if ch == 5 and innsmouth != null:
+		innsmouth.reset()
+		innsmouth.add_door("gilman_204", GameState.ZONE_LEN + 3.6)
+	elif ch == 6 and dunwich != null:
+		dunwich.reset(GameState.ZONE_LEN * 3.0 + 6.0)
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
 	AudioEngine.play_sfx("page_turn" if ch == 0 else "chapter_chord")

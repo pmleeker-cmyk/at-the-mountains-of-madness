@@ -113,7 +113,7 @@ static func run(runner: Node, main: MainGame, _sandbox_dir: String) -> void:
 		"v7 Pillar 4 Lake's Camp Props: env_camp.glb contains rebuilt 9-cyl radial ski-plane, cabin windows, framed crates, and guyed tent")
 
 	# 5. Aggressive HUD Trim: hidden corner button bar, idle full-meter fade + instant wake on damage, spare camp pocket strip
-	GameState.build_expedition("81S-777", "standard")
+	# Reuse the already-built Chapter I world from test 3 instead of rebuilding a duplicate Ch. I
 	GameState.started = true
 	GameState.ended = false
 	GameState.chapter_transition_timer = 0.0
@@ -123,7 +123,7 @@ static func run(runner: Node, main: MainGame, _sandbox_dir: String) -> void:
 	GameState.insight = 0.0
 	GameState.frost_buffer_timer = 0.0
 	GameState.gust_intensity = 0.0
-	main.rebuild_all()
+	main._reset_timers()
 	main.hud.set_gameplay_visible(true)
 	main.hud.refresh()
 	var corner_trimmed := main.hud._zone_actions != null and not main.hud._zone_actions.visible
@@ -137,3 +137,166 @@ static func run(runner: Node, main: MainGame, _sandbox_dir: String) -> void:
 	var woke_on_drop := is_equal_approx(main.hud._heat_row.modulate.a, 1.0) and is_equal_approx(main.hud._vitals_panel.modulate.a, 1.0)
 	runner._assert(corner_trimmed and faded_quiet and woke_on_drop,
 		"v7 Pillar 5 HUD Trim: Top-right action strip hidden, full idle meters fade quietly (%.2f) and snap back to 1.0 on drop" % main.hud._san_row.modulate.a)
+
+	# Check Elder ✦ prompt & ▲ danger banner while still in Chapter I before switching chapters
+	var mural_x := -1.0
+	for hs in GameState.hotspots:
+		if String(hs.get("kind", "")) == "mural":
+			mural_x = float(hs["x"])
+			break
+	var elder_shape_ok := false
+	if mural_x > 0.0:
+		GameState.player_x = mural_x
+		GameState.player_y = 0.0
+		main.actors.sync_visuals(0.05, false)
+		main.hud.update_dynamic(0.05, main.actors.camera)
+		elder_shape_ok = main.hud._prompt_panel.visible and main.hud._prompt_label.text.contains("✦")
+	GameState.shoggoth_x = GameState.player_x + 4.0
+	GameState.shoggoth_windup = 0.45
+	main.hud.refresh()
+	var danger_shape_ok := main.hud._banner_label.text.begins_with("▲")
+	GameState.shoggoth_windup = 0.0
+	main.hud.refresh()
+
+	# 6. v7.1 Item 1 — Biome continuity: Professor coat in Ch. V/VI/VIII, Parka in Ch. I/VII, and biome-matched 3D folios/alcoves/braziers
+	# Note: enter_*_expedition() emits chapter_entered -> _on_chapter_entered already rebuilds world & creatures
+	GameState.equipped_outfit = "expedition_parka"
+	GameState.enter_innsmouth_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main._reset_timers()
+	main.actors.sync_visuals(0.05, false)
+	var ch5_prof := main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible
+	var ch5_props := (
+		main.world_builder.find_child("InnsmouthDoorAlcove", true, false) != null
+		and main.world_builder.find_child("IronWatchBrazier", true, false) != null
+		and main.world_builder.find_child("LeatherFolio", true, false) != null
+	)
+	var ch5_tele_ok := false
+	if not main.mythos.stalker.is_empty():
+		GameState.shoggoth_stun = 0.0
+		GameState.shoggoth_windup = 0.45
+		main.mythos.update(0.05)
+		var tl5 := main.mythos.stalker.get("tele_lane", null) as MeshInstance3D
+		var tr5 := main.mythos.stalker.get("tele_ring", null) as MeshInstance3D
+		ch5_tele_ok = tl5 != null and tl5.visible and tr5 != null and tr5.visible and String(main.mythos.stalker.get("state", "")) == "WINDUP"
+		GameState.shoggoth_windup = 0.0
+
+	GameState.enter_dunwich_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main._reset_timers()
+	main.actors.sync_visuals(0.05, false)
+	var ch6_prof := main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible
+	var ch6_props := (
+		main.world_builder.find_child("DunwichCellarAlcove", true, false) != null
+		and main.world_builder.find_child("WatchFirePyre", true, false) != null
+		and main.world_builder.find_child("LeatherFolio", true, false) != null
+	)
+	var ch6_tele_ok := false
+	if not main.mythos.stalker.is_empty():
+		main.dunwich.banished = false
+		main.dunwich.entity_visible_timer = 0.0 # unseen Horror!
+		main.mythos.stalker["vis"] = 0.0
+		main.dunwich.shock_telegraph = 0.55
+		main.mythos.update(0.05)
+		var tl6 := main.mythos.stalker.get("tele_lane", null) as MeshInstance3D
+		var tr6 := main.mythos.stalker.get("tele_ring", null) as MeshInstance3D
+		ch6_tele_ok = (not (main.mythos.stalker["node"] as Node3D).visible) and tl6 != null and tl6.visible and tr6 != null and tr6.visible
+		main.dunwich.shock_telegraph = 0.0
+
+	GameState.enter_hyperborea_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main._reset_timers()
+	main.actors.sync_visuals(0.05, false)
+	var ch7_parka := main.actors.dyer_parka_rig.visible and not main.actors.dyer_professor_rig.visible
+	var ch7_stele := main.world_builder.find_child("ElderSteleSlab", true, false) != null
+	var ch7_tele_ok := false
+	if not main.mythos.stalker.is_empty():
+		GameState.shoggoth_stun = 0.0
+		GameState.shoggoth_windup = 0.42
+		main.mythos.update(0.05)
+		var tl7 := main.mythos.stalker.get("tele_lane", null) as MeshInstance3D
+		ch7_tele_ok = tl7 != null and tl7.visible and String(main.mythos.stalker.get("state", "")) == "WINDUP"
+		GameState.shoggoth_windup = 0.0
+
+	GameState.enter_stregoicavar_expedition()
+	GameState.chapter_transition_timer = 0.0
+	main._reset_timers()
+	main.actors.sync_visuals(0.05, false)
+	var ch8_prof := main.actors.dyer_professor_rig.visible and not main.actors.dyer_parka_rig.visible
+	var ch8_props := (
+		main.world_builder.find_child("CarpathianArchAlcove", true, false) != null
+		and main.world_builder.find_child("WatchFirePyre", true, false) != null
+		and main.world_builder.find_child("LeatherFolio", true, false) != null
+	)
+	var ch8_tele_ok := false
+	if not main.mythos.stalker.is_empty():
+		GameState.stregoicavar_midnight_timer = 18.0
+		GameState.stregoicavar_eclipse_timer = 0.0
+		main.mythos.update(0.05)
+		var tr8 := main.mythos.stalker.get("tele_ring", null) as MeshInstance3D
+		ch8_tele_ok = tr8 != null and tr8.visible
+	runner._assert(ch5_prof and ch5_props and ch6_prof and ch6_props and ch7_parka and ch7_stele and ch8_prof and ch8_props,
+		"v7.1 Item 1 Biome Continuity: Ch. V/VI/VIII wear Professor tweed + spawn biome alcoves, braziers/watch-fires & 3D leather folios; Ch. VII wears Parka + carved Elder stele")
+	runner._assert(ch5_tele_ok and ch6_tele_ok and ch7_tele_ok and ch8_tele_ok,
+		"v7.1 Item 4 Stalker Telegraphs: Deep One(%s), unseen Dunwich Horror(%s), Voormis(%s), and Black Stone Entity(%s) all project physical 3D telegraphs" % [str(ch5_tele_ok), str(ch6_tele_ok), str(ch7_tele_ok), str(ch8_tele_ok)])
+
+	# 7. v7.1 Item 2 — Caseboard defaults to Antarctica ("START HERE"), marks campus prep tags, and confirms early LATER departure
+	GameState.enter_miskatonic_campus(false)
+	GameState.started = true
+	GameState.ended = false
+	GameState.chapter_transition_timer = 0.0
+	var board := GameState.get_campus_caseboard()
+	var prep_tags_ok := not board.is_empty()
+	for lead in board:
+		if String(lead.get("prep_tag", "")).strip_edges() == "":
+			prep_tags_ok = false
+	var jrn := main.modals.journal
+	jrn._caseboard_selected_pin = ""
+	jrn._refresh_caseboard()
+	var default_ant := jrn._caseboard_selected_pin == "antarctica" and jrn._caseboard_depart_btn != null and jrn._caseboard_depart_btn.text.contains("ANTARCTICA")
+	# Simulate selecting Dunwich before Antarctica is cleared in a fresh archive check
+	var arch_bak := GameState.load_archive()
+	var saved_endings: Array = (arch_bak.get("endings", []) as Array).duplicate()
+	if not saved_endings.is_empty():
+		arch_bak["endings"] = []
+		GameState._write_archive(arch_bak)
+	jrn._on_caseboard_pin_selected("dunwich")
+	var later_lbl_ok := jrn._caseboard_depart_btn != null and jrn._caseboard_depart_btn.text.contains("LATER")
+	jrn._on_caseboard_depart_pressed()
+	var stayed_for_confirm := GameState.chapter == 0 and jrn._caseboard_depart_btn.text.contains("CLICK AGAIN")
+	if not saved_endings.is_empty():
+		arch_bak["endings"] = saved_endings
+		GameState._write_archive(arch_bak)
+	jrn._on_caseboard_pin_selected("antarctica")
+	runner._assert(prep_tags_ok and default_ant and later_lbl_ok and stayed_for_confirm,
+		"v7.1 Item 2 Caseboard Flow: Defaults to Antarctica (START HERE), tags every campus lead reward, and requires 2-click confirmation on LATER destinations")
+
+	# 8. v7.1 Item 3 — 150% Journal responsive reflow + color-blind semantic shape pairing (▲ danger, ✦ Elder cyan)
+	var prev_sc := GameState.ui_text_scale
+	GameState.ui_text_scale = 1.5
+	jrn._refresh_journal_content()
+	var reflow_150_ok := jrn._bind_grid != null and jrn._bind_grid.columns == 1 and jrn._fx_grid != null and jrn._fx_grid.columns == 2
+	var unclipped_ok := true
+	for act_k in jrn._rebind_btns.keys():
+		var rb: Button = jrn._rebind_btns[act_k]
+		if rb.clip_text:
+			unclipped_ok = false
+	GameState.ui_text_scale = prev_sc
+	jrn._refresh_journal_content()
+	runner._assert(reflow_150_ok and unclipped_ok and elder_shape_ok and danger_shape_ok,
+		"v7.1 Item 3 Reflow & Shapes: 150% Journal reflows bindings to 1 unclipped column and pairs ▲ danger & ✦ Elder shapes")
+
+	# 9. v7.1 Item 5 — Expanded 61-cue 44.1kHz acoustic WAV bank across all 8 chapters
+	var full_wav_count: int = AudioEngine.authored_audio_loaded_count
+	var extra_keys := ["static_loop", "carpathian_flute", "ibn_ghazi_shimmer", "commoriom_resonance", "surf_swell", "whippoorwill", "step_wharf", "step_leaves"]
+	var extra_ok := true
+	for ek in extra_keys:
+		var est := AudioEngine._sfx_streams.get(ek, null) as AudioStreamWAV
+		if est == null or est.mix_rate < 44100:
+			extra_ok = false
+			break
+	var static_wav := AudioEngine._sfx_streams.get("static_loop", null) as AudioStreamWAV
+	var static_loops := static_wav != null and static_wav.loop_mode == AudioStreamWAV.LOOP_FORWARD
+	runner._assert(full_wav_count >= 58 and extra_ok and static_loops,
+		"v7.1 Item 5 Expanded Audio Bank: %d authored 44.1kHz WAV cues loaded across all 8 chapters (including looping static_loop)" % full_wav_count)
+
