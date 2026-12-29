@@ -42,14 +42,14 @@ static func weather_for(chapter: int, indoor: bool) -> String:
 static func mood(ztype: String) -> Dictionary:
 	match ztype:
 		"innsmouth_gilman":
-			return {"bg": Color(0.030, 0.024, 0.020), "ambient": 0.85, "fog": 0.012, "sun": 0.10, "sun_color": Color(0.90, 0.72, 0.46), "rim": 0.30, "rim_color": Color(0.80, 0.62, 0.40)}
+			return {"bg": Color(0.030, 0.024, 0.020), "ambient": 0.62, "fog": 0.012, "sun": 0.08, "sun_color": Color(0.90, 0.72, 0.46), "rim": 0.26, "rim_color": Color(0.80, 0.62, 0.40)}
 		"dunwich_farm":
-			return {"bg": Color(0.022, 0.018, 0.022), "ambient": 0.70, "fog": 0.017, "sun": 0.12, "sun_color": Color(0.70, 0.62, 0.80), "rim": 0.34, "rim_color": Color(0.62, 0.50, 0.74)}
+			return {"bg": Color(0.022, 0.018, 0.022), "ambient": 0.54, "fog": 0.017, "sun": 0.10, "sun_color": Color(0.70, 0.62, 0.80), "rim": 0.28, "rim_color": Color(0.62, 0.50, 0.74)}
 		"dunwich_altar":
-			return {"bg": Color(0.085, 0.050, 0.085), "ambient": 0.28, "fog": 0.014, "sun": 0.50, "sun_color": Color(0.90, 0.66, 0.66), "rim": 0.60, "rim_color": Color(0.66, 0.44, 0.82)}
+			return {"bg": Color(0.085, 0.050, 0.085), "ambient": 0.20, "fog": 0.014, "sun": 0.38, "sun_color": Color(0.90, 0.66, 0.66), "rim": 0.48, "rim_color": Color(0.66, 0.44, 0.82)}
 	if ztype.begins_with("innsmouth_"):
-		return {"bg": Color(0.030, 0.056, 0.084), "ambient": 0.27, "fog": 0.019, "sun": 0.42, "sun_color": Color(0.64, 0.74, 0.88), "rim": 0.52, "rim_color": Color(0.36, 0.58, 0.76)}
-	return {"bg": Color(0.105, 0.068, 0.052), "ambient": 0.30, "fog": 0.013, "sun": 0.58, "sun_color": Color(1.0, 0.76, 0.56), "rim": 0.50, "rim_color": Color(0.70, 0.46, 0.62)}
+		return {"bg": Color(0.030, 0.056, 0.084), "ambient": 0.19, "fog": 0.019, "sun": 0.30, "sun_color": Color(0.64, 0.74, 0.88), "rim": 0.42, "rim_color": Color(0.36, 0.58, 0.76)}
+	return {"bg": Color(0.105, 0.068, 0.052), "ambient": 0.21, "fog": 0.013, "sun": 0.44, "sun_color": Color(1.0, 0.76, 0.56), "rim": 0.40, "rim_color": Color(0.70, 0.46, 0.62)}
 
 
 ## Colour of the deep ground under a town chapter (seen only at the very edges).
@@ -507,6 +507,106 @@ static func _planks(key: String, color: Color, rough: float, lift: float = 0.0) 
 	return _surface(key, color, rough, StudyTextures.get_plank_floor_albedo(), Vector2(BAY / 2.0, 7.2), StudyTextures.get_wood_normal(), 0.5, lift)
 
 
+static func _cyl(root: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3, mat: Material, part: String = "", rot_deg: Vector3 = Vector3.ZERO, segs: int = 8) -> MeshInstance3D:
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_top
+	cm.bottom_radius = r_bot
+	cm.height = h
+	cm.radial_segments = segs
+	return _mesh(root, cm, mat, pos, rot_deg, part)
+
+
+## Innsmouth signature 1: rotting tarred wharf mooring bollard wrapped in hemp hawser rope.
+static func _wharf_bollard(root: Node3D, x: float, z: float) -> void:
+	var tar := _planks("innsmouth_tar_post", Color(0.14, 0.17, 0.16), 0.92)
+	var hemp := _surface("innsmouth_hemp", Color(0.50, 0.42, 0.27), 0.95)
+	_cyl(root, 0.16, 0.19, 0.84, Vector3(x, 0.42, z), tar, "WharfBollard", Vector3(0.0, 0.0, 4.0))
+	_cyl(root, 0.20, 0.19, 0.12, Vector3(x, 0.84, z), tar, "WharfBollard")
+	for ry in [0.28, 0.42, 0.56]:
+		_cyl(root, 0.21, 0.21, 0.07, Vector3(x, float(ry), z), hemp, "MooringRope")
+
+
+## Innsmouth signature 2: weathered wooden slat lobster pots & brine keg.
+static func _lobster_trap_stack(root: Node3D, x: float, z: float) -> void:
+	var slat := _planks("innsmouth_trap_wood", Color(0.24, 0.28, 0.24), 0.92)
+	var iron := _surface("innsmouth_rust_iron", Color(0.14, 0.15, 0.14), 0.55)
+	_box(root, Vector3(0.92, 0.42, 0.56), Vector3(x, 0.21, z), slat, "LobsterTrap", Vector3(0.0, 8.0, 0.0))
+	_box(root, Vector3(0.76, 0.36, 0.48), Vector3(x + 0.06, 0.60, z - 0.04), slat, "LobsterTrap", Vector3(0.0, -11.0, 2.0))
+	_cyl(root, 0.24, 0.24, 0.62, Vector3(x + 0.68, 0.31, z - 0.06), slat, "BrineKeg")
+	_cyl(root, 0.255, 0.255, 0.05, Vector3(x + 0.68, 0.46, z - 0.06), iron, "BrineKeg")
+
+
+## Innsmouth signature 3: tilted cast-iron harbor gas streetlamp throwing a warm focal pool.
+static func _harbor_streetlamp(root: Node3D, x: float, z: float) -> void:
+	var iron := _surface("innsmouth_lamp_iron", Color(0.10, 0.13, 0.14), 0.42)
+	var glass := _surface("innsmouth_lamp_glass", Color(1.0, 0.78, 0.38), 0.20, null, Vector2.ONE, null, 0.5, 2.4)
+	_cyl(root, 0.12, 0.16, 0.60, Vector3(x, 0.30, z), iron, "HarborLamp")
+	_cyl(root, 0.055, 0.08, 2.45, Vector3(x + 0.04, 1.80, z), iron, "HarborLamp", Vector3(0.0, 0.0, -3.5))
+	_box(root, Vector3(0.32, 0.42, 0.32), Vector3(x + 0.10, 3.16, z), glass, "HarborLampGlass")
+	_cyl(root, 0.04, 0.28, 0.22, Vector3(x + 0.10, 3.48, z), iron, "HarborLamp")
+	_glow(root, Vector3(x + 0.10, 3.05, z + 0.85), Color(1.0, 0.72, 0.34), 2.8, 8.5)
+	_gaslight(root, Vector3(x + 0.10, 3.15, z + 0.15), z + 0.65, 1.15)
+
+
+## Innsmouth signature 4: barnacle-crusted broken wooden dory skiff prow & rusted anchor.
+static func _broken_dory_prow(root: Node3D, x: float, z: float) -> void:
+	var hull := _planks("innsmouth_dory_hull", Color(0.22, 0.29, 0.27), 0.88)
+	var rot := _surface("innsmouth_barnacle", Color(0.11, 0.22, 0.15), 0.68)
+	_box(root, Vector3(1.65, 0.48, 0.68), Vector3(x, 0.28, z), hull, "BrokenDory", Vector3(4.0, -14.0, 12.0))
+	_box(root, Vector3(0.95, 0.34, 0.50), Vector3(x + 0.85, 0.42, z - 0.10), rot, "BrokenDory", Vector3(0.0, -14.0, 22.0))
+
+
+## Dunwich signature 1: dry-laid New England fieldstone cairn & mossy granite milestone.
+static func _fieldstone_cairn(root: Node3D, x: float, z: float) -> void:
+	var st := _earth("dunwich_cairn_stone", Color(0.29, 0.26, 0.22))
+	var moss := _surface("dunwich_moss", Color(0.22, 0.28, 0.16), 0.94)
+	for i in range(4):
+		var w := 0.82 - float(i) * 0.14
+		_box(root, Vector3(w, 0.24, 0.54 - float(i) * 0.06), Vector3(x + float((i % 2) * 2 - 1) * 0.04, 0.12 + float(i) * 0.22, z), st, "FieldstoneCairn", Vector3(0.0, float(i * 12), float((i % 2) * 4 - 2)))
+	_box(root, Vector3(0.42, 0.84, 0.20), Vector3(x + 0.82, 0.42, z - 0.04), st, "GraniteMilestone", Vector3(0.0, 6.0, -5.0))
+	_box(root, Vector3(0.44, 0.10, 0.22), Vector3(x + 0.80, 0.84, z - 0.04), moss, "GraniteMilestone")
+
+
+## Dunwich signature 2: weathered split-rail pasture fence & leaning wooden cartwheel.
+static func _split_rail_and_wheel(root: Node3D, x: float, z: float) -> void:
+	var oak := _planks("dunwich_rail_oak", Color(0.30, 0.21, 0.13), 0.93)
+	for px in [-1.15, 0.0, 1.15]:
+		_box(root, Vector3(0.13, 1.12, 0.13), Vector3(x + float(px), 0.56, z), oak, "SplitRailFence", Vector3(0.0, 0.0, float(px) * 2.5))
+	for ry in [0.46, 0.86]:
+		_box(root, Vector3(2.55, 0.10, 0.09), Vector3(x, float(ry), z + 0.05), oak, "SplitRailFence", Vector3(0.0, 0.0, 1.5 if ry > 0.6 else -1.5))
+	# Leaning timber cartwheel rim + spokes
+	var wheel_pos := Vector3(x + 0.65, 0.48, z + 0.18)
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.36
+	tm.outer_radius = 0.46
+	tm.rings = 12
+	tm.ring_segments = 6
+	_mesh(root, tm, oak, wheel_pos, Vector3(76.0, 14.0, 0.0), "CartWheel")
+	for sp_i in range(4):
+		_box(root, Vector3(0.84, 0.05, 0.05), wheel_pos, oak, "CartWheel", Vector3(0.0, 14.0, float(sp_i) * 45.0))
+
+
+## Dunwich signature 3: autumn harvest corn-stook & crooked farm lantern post throwing a warm focal pool.
+static func _harvest_stook_lantern(root: Node3D, x: float, z: float) -> void:
+	var straw := _surface("dunwich_straw", Color(0.56, 0.42, 0.18), 0.95)
+	var post := _planks("dunwich_lantern_post", Color(0.22, 0.15, 0.09), 0.92)
+	var bulb := _surface("dunwich_lantern_bulb", Color(1.0, 0.72, 0.30), 0.22, null, Vector2.ONE, null, 0.5, 2.3)
+	_cyl(root, 0.18, 0.66, 1.55, Vector3(x - 0.55, 0.77, z - 0.12), straw, "HarvestStook")
+	_box(root, Vector3(0.12, 2.35, 0.12), Vector3(x + 0.35, 1.17, z), post, "FarmLanternPost", Vector3(0.0, 0.0, -4.0))
+	_box(root, Vector3(0.56, 0.09, 0.09), Vector3(x + 0.56, 2.26, z), post, "FarmLanternPost")
+	_box(root, Vector3(0.22, 0.30, 0.22), Vector3(x + 0.74, 2.04, z), bulb, "FarmLanternGlass")
+	_glow(root, Vector3(x + 0.74, 2.00, z + 0.85), Color(1.0, 0.68, 0.30), 2.7, 8.5)
+	_gaslight(root, Vector3(x + 0.74, 2.04, z + 0.12), z + 0.65, 1.05)
+
+
+## Dunwich signature 4: crooked New England crossroads timber signpost.
+static func _crossroads_signpost(root: Node3D, x: float, z: float) -> void:
+	var wood := _planks("dunwich_sign_wood", Color(0.32, 0.23, 0.15), 0.92)
+	_box(root, Vector3(0.13, 2.45, 0.13), Vector3(x, 1.22, z), wood, "CrossroadsSign", Vector3(0.0, 0.0, 5.0))
+	_box(root, Vector3(0.95, 0.22, 0.06), Vector3(x + 0.32, 2.12, z + 0.06), wood, "CrossroadsSign", Vector3(0.0, 8.0, -4.0))
+	_box(root, Vector3(0.84, 0.20, 0.06), Vector3(x - 0.26, 1.80, z + 0.06), wood, "CrossroadsSign", Vector3(0.0, -10.0, 6.0))
+
+
 ## Town Square: wet cobbles under three sagging gambrel house fronts, with the town's roofs behind.
 static func _build_square(root: Node3D) -> void:
 	_backdrop(root, "innsmouth_square")
@@ -516,6 +616,9 @@ static func _build_square(root: Node3D) -> void:
 	_place(root, "prop_innsmouth_gambrel_facade", Vector3(6.3, 0.0, -3.1), 0.0, 0.92)
 	# a low kerb of sea-stone along the house fronts
 	_box(root, Vector3(BAY, 0.14, 0.5), Vector3(0.0, 0.07, -2.55), _earth("kerb", Color(0.20, 0.24, 0.24)), "Kerb")
+	_harbor_streetlamp(root, -2.1, -1.85)
+	_lobster_trap_stack(root, 3.6, -2.05)
+	_wharf_bollard(root, -6.2, -1.80)
 	_puddles(root, 51.0, 5)
 	_halo(root, Vector3(-1.0, GROUND_Y + 0.02, 1.0), Vector2(12.0, 3.2), Color(0.34, 0.74, 0.70, 0.07), "CobbleSheen", true)
 	# slime and weed where the kerb never dries
@@ -568,6 +671,11 @@ static func _build_wharf(root: Node3D) -> void:
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(-5.2, 0.0, -2.5))
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(0.6, 0.0, -2.9), 0.0, 1.0, true)
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(5.6, 0.0, -2.4), 0.0, 0.9)
+	# Signature wharf objects (behind walk lane): bollards, lobster traps, streetlamp & broken dory prow
+	_wharf_bollard(root, -3.4, -1.75)
+	_harbor_streetlamp(root, -1.2, -1.95)
+	_lobster_trap_stack(root, 2.4, -1.95)
+	_broken_dory_prow(root, -6.1, -2.35)
 	# the wharf's back edge: a heavy stringer the piles stand against
 	_box(root, Vector3(BAY, 0.22, 0.30), Vector3(0.0, 0.11, -3.55), _planks("wharf_stringer", Color(0.12, 0.11, 0.10), 0.85), "Stringer")
 	# green slime and black wet round the foot of every pile cluster, and rain lying on the boards
@@ -593,7 +701,9 @@ static func _build_reef(root: Node3D) -> void:
 		_box(root, Vector3(2.02, 0.16, 1.08), Vector3(bx, bh + 0.08, -2.7), granite, "SeaWallCope")
 	_sea(root, 0.55, -5.4)
 	_place(root, "prop_innsmouth_reef_beacon", Vector3(4.4, 0.0, -1.85))
-	_glow(root, Vector3(4.4, 2.2, -1.5), Color(1.0, 0.76, 0.38), 1.3, 6.5)
+	_wharf_bollard(root, -4.2, -1.80)
+	_broken_dory_prow(root, -1.2, -2.05)
+	_glow(root, Vector3(4.4, 2.2, -1.5), Color(1.0, 0.76, 0.38), 2.2, 8.0)
 	_puddles(root, 71.0, 5)
 	for i in range(5):
 		_wet_patch(root, -6.4 + 3.2 * float(i), -2.12, Vector2(2.6, 0.6), Color(0.05, 0.13, 0.08, 0.78), 0.22, "WallSlime")
@@ -610,7 +720,9 @@ static func _build_store(root: Node3D) -> void:
 	_place(root, "prop_dunwich_stone_wall", Vector3(-6.3, 0.0, -2.2))
 	_place(root, "prop_dunwich_stone_wall_gap", Vector3(3.6, 0.0, -2.3))
 	_place(root, "prop_dunwich_stone_wall", Vector3(6.9, 0.0, -2.2), 0.0, 1.0, true)
-	_glow(root, Vector3(-1.6, 2.6, -2.4), Color(1.0, 0.72, 0.36), 0.7, 5.5)
+	_harvest_stook_lantern(root, 0.6, -2.15)
+	_crossroads_signpost(root, -4.2, -1.95)
+	_glow(root, Vector3(-1.6, 2.6, -2.4), Color(1.0, 0.72, 0.36), 1.4, 7.0)
 	_gaslight(root, Vector3(-1.6 - 1.10 * 1.05, 4.2 * 1.05, -3.55), -2.2, 0.8)
 	# Dunwich builds in field stone: a leaning stack against the store's far gable, and a ruined one up the road
 	_crooked_chimney(root, Vector3(-4.62, 0.0, -4.0), 6.6, 0.42)
@@ -640,7 +752,8 @@ static func _build_farm(root: Node3D) -> void:
 	_place(root, "prop_dunwich_whateley_porch", Vector3(0.0, 0.0, -2.75))
 	_place(root, "prop_dunwich_stone_wall_gap", Vector3(-6.2, 0.0, -2.3), 0.0, 1.0, true)
 	_place(root, "prop_dunwich_stone_wall", Vector3(6.2, 0.0, -2.3))
-	_glow(root, Vector3(1.4, 2.3, -1.9), Color(1.0, 0.70, 0.34), 2.2, 8.5)
+	_split_rail_and_wheel(root, -4.2, -2.05)
+	_glow(root, Vector3(1.4, 2.3, -1.9), Color(1.0, 0.70, 0.34), 2.6, 8.5)
 
 
 ## Cold Spring Glen: a leaf-strewn hollow under old elms, with a tumbled wall across it.
@@ -653,6 +766,11 @@ static func _build_glen(root: Node3D) -> void:
 	_place(root, "prop_dunwich_stone_wall", Vector3(-4.9, 0.0, -2.3))
 	_place(root, "prop_dunwich_stone_wall_gap", Vector3(-1.6, 0.0, -2.3))
 	_place(root, "prop_dunwich_stone_wall", Vector3(4.6, 0.0, -2.4), 0.0, 1.0, true)
+	# Signature Dunwich rural props behind the lane + warm autumn focal lantern
+	_fieldstone_cairn(root, -3.4, -1.95)
+	_harvest_stook_lantern(root, -0.4, -2.05)
+	_split_rail_and_wheel(root, 2.8, -2.05)
+	_crossroads_signpost(root, -6.4, -1.95)
 	_stone_rim(root, _place(root, "prop_dunwich_monolith", Vector3(1.6, 0.0, -3.6), 0.0, 0.6), Color(1.0, 0.60, 0.34, 0.26))
 
 
@@ -661,9 +779,11 @@ static func _build_altar(root: Node3D) -> void:
 	_backdrop(root, "dunwich_altar")
 	_ground(root, _earth("hill_crown", Color(0.20, 0.17, 0.12)))
 	_place(root, "prop_dunwich_altar_ring", Vector3(-0.4, 0.0, -3.3))
+	_fieldstone_cairn(root, -4.0, -1.95)
+	_crossroads_signpost(root, 4.0, -1.95)
 	# the hill's own violet-rose dusk caught in the mist behind each stone, cutting its outline clear
 	_stone_rim(root, _place(root, "prop_dunwich_monolith", Vector3(-6.6, 0.0, -2.2)), Color(0.92, 0.50, 0.66, 0.22))
 	_stone_rim(root, _place(root, "prop_dunwich_monolith", Vector3(6.5, 0.0, -2.4), 0.0, 0.9, true), Color(0.92, 0.50, 0.66, 0.22))
 	_halo(root, Vector3(-0.4, 1.9, -4.9), Vector2(10.5, 5.2), Color(0.86, 0.46, 0.70, 0.20), "StoneRim")
 	_litter(root, -1.6, 0.6, 5.0)
-	_glow(root, Vector3(-0.4, 1.8, -2.6), Color(0.70, 0.42, 0.90), 0.8, 6.0)
+	_glow(root, Vector3(-0.4, 1.8, -2.4), Color(0.86, 0.56, 0.98), 1.8, 7.5)

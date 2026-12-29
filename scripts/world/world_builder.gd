@@ -546,15 +546,34 @@ func _apply_part5_visual_polish() -> void:
 				if is_neon_cyan and not ("lens" in nlow or "lamp" in nlow or "orb" in nlow or "beacon" in nlow):
 					var ice := mat.duplicate() as StandardMaterial3D
 					ice.emission_enabled = false
-					ice.albedo_color = Color(0.54, 0.70, 0.82)
-					ice.roughness = 0.62
+					ice.albedo_color = Color(0.50, 0.64, 0.76)
+					ice.roughness = 0.64
 					ice.metallic = 0.04
 					mi.set_surface_override_material(s, ice)
-				elif "plane" in nlow or "fuselage" in nlow or "dornier" in nlow or "wing" in nlow:
+				elif "plane" in nlow or "fuselage" in nlow or "dornier" in nlow or "wing" in nlow or "tail" in nlow:
 					var pm := mat.duplicate() as StandardMaterial3D
-					pm.albedo_color = pm.albedo_color.lightened(0.22)
-					pm.roughness = minf(pm.roughness, 0.68)
+					if pm.albedo_color.r > pm.albedo_color.b + 0.12:
+						pm.albedo_color = pm.albedo_color.darkened(0.14) # richer crimson fin/stripe contrast
+					else:
+						pm.albedo_color = pm.albedo_color.lightened(0.28) # lift silver fuselage against fog
+					pm.roughness = 0.56
+					pm.metallic = 0.22
 					mi.set_surface_override_material(s, pm)
+				elif "rock" in nlow or "boulder" in nlow or "cairn" in nlow:
+					var rm := mat.duplicate() as StandardMaterial3D
+					rm.roughness = 0.96
+					rm.metallic = 0.0
+					rm.metallic_specular = 0.08
+					rm.albedo_color = rm.albedo_color.lerp(Color(0.32, 0.38, 0.44), 0.35)
+					rm.normal_enabled = true
+					rm.normal_texture = _stone_normal_tex
+					rm.normal_scale = 1.65
+					mi.set_surface_override_material(s, rm)
+		_build_camp_snow_details()
+
+	# Stage 4: Apply Lake's Camp focal lighting & surface detail across Chapters I-IV
+	if ch in [1, 2, 3, 4]:
+		_build_expedition_focal_and_surface_details(ch)
 
 	# 2. Commoriom: prevent the right-side floor behind the arch from blowing out to white
 	if ch == 7:
@@ -573,20 +592,20 @@ func _apply_part5_visual_polish() -> void:
 					fm.metallic_specular = minf(fm.metallic_specular, 0.14)
 					mi.set_surface_override_material(s, fm)
 
-	# 3. Chapters V-VIII: distinct walkway & crate finishes per chapter
+	# 3. Chapters V-VIII: distinct walkway & crate palette cohesion (on top of bespoke geometry)
 	if ch in [5, 6, 7, 8]:
-		var walk_tint := Color(0.32, 0.44, 0.42) # V: brine-weathered wharf timber
-		var crate_tint := Color(0.30, 0.36, 0.32)
+		var walk_tint := Color(0.24, 0.34, 0.32) # V: brine-weathered wharf timber
+		var crate_tint := Color(0.26, 0.32, 0.28)
 		match ch:
 			6:
-				walk_tint = Color(0.44, 0.32, 0.22) # VI: aged New England barn oak
+				walk_tint = Color(0.40, 0.29, 0.20) # VI: aged New England barn oak & fieldstone
 				crate_tint = Color(0.42, 0.30, 0.20)
 			7:
-				walk_tint = Color(0.28, 0.38, 0.56) # VII: frost-rimmed Hyperborean basalt
-				crate_tint = Color(0.26, 0.36, 0.52)
+				walk_tint = Color(0.22, 0.32, 0.50) # VII: frost-rimmed Hyperborean obsidian
+				crate_tint = Color(0.24, 0.34, 0.48)
 			8:
-				walk_tint = Color(0.34, 0.22, 0.24) # VIII: charred Carpathian ironwood
-				crate_tint = Color(0.32, 0.20, 0.18)
+				walk_tint = Color(0.32, 0.20, 0.21) # VIII: charred Carpathian ironwood & slate
+				crate_tint = Color(0.30, 0.19, 0.17)
 		for pnode in _platform_nodes:
 			for n in pnode.find_children("*", "MeshInstance3D", true, false):
 				var mi := n as MeshInstance3D
@@ -597,7 +616,7 @@ func _apply_part5_visual_polish() -> void:
 					if mat == null or mat.emission_enabled:
 						continue
 					var wm := mat.duplicate() as StandardMaterial3D
-					wm.albedo_color = wm.albedo_color.lerp(walk_tint, 0.45)
+					wm.albedo_color = wm.albedo_color.lerp(walk_tint, 0.22)
 					mi.set_surface_override_material(s, wm)
 		for hid in _prop_nodes.keys():
 			if not ("crate" in String(hid).to_lower()):
@@ -614,8 +633,231 @@ func _apply_part5_visual_polish() -> void:
 					if mat == null or mat.emission_enabled:
 						continue
 					var cm := mat.duplicate() as StandardMaterial3D
-					cm.albedo_color = cm.albedo_color.lerp(crate_tint, 0.45)
+					cm.albedo_color = cm.albedo_color.lerp(crate_tint, 0.20)
 					mi.set_surface_override_material(s, cm)
+
+
+func _build_expedition_focal_and_surface_details(ch: int) -> void:
+	if _prop_root == null:
+		return
+	var det_root := Node3D.new()
+	det_root.name = "ExpeditionSurfaceAndFocalDetails"
+	_prop_root.add_child(det_root)
+
+	# 1. Single-focal-point warm/vivid pool lights anchored on chapter landmarks & usable props
+	#    so darker surrounds read like the Professor's Study and Lake's Camp.
+	for z in GameState.zones:
+		var ztype: String = String(z.get("type", ""))
+		var x0: float = float(z.get("x0", 0.0))
+		var cx: float = x0 + GameState.ZONE_LEN * 0.5
+		if ch == 1 and bool(z.get("indoor", false)):
+			# Focused warm amber floor-brazier / mural pool against dark basalt vaults
+			var rl := OmniLight3D.new()
+			rl.name = "RuinsFocalPool_%d" % int(z.get("index", 0))
+			rl.light_color = Color(0.96, 0.68, 0.36)
+			rl.light_energy = 1.9
+			rl.omni_range = 7.2
+			rl.omni_attenuation = 1.85
+			rl.position = Vector3(cx - 1.2, 2.3, 0.85)
+			det_root.add_child(rl)
+		elif ch == 2:
+			# Focused warm-teal thermal pool along the subterranean sea causeway
+			var sl := OmniLight3D.new()
+			sl.name = "SeaFocalPool_%d" % int(z.get("index", 0))
+			sl.light_color = Color(0.95, 0.66, 0.34) if int(z.get("index", 0)) % 2 == 0 else Color(0.32, 0.88, 0.90)
+			sl.light_energy = 2.3
+			sl.omni_range = 7.8
+			sl.omni_attenuation = 1.75
+			sl.position = Vector3(cx, 2.4, 0.9)
+			det_root.add_child(sl)
+		elif ch == 3:
+			# Focused warm-amber expedition flare-pool contrasting the darkened violet stone
+			var vl := OmniLight3D.new()
+			vl.name = "RimFocalPool_%d" % int(z.get("index", 0))
+			vl.light_color = Color(1.0, 0.72, 0.38) if int(z.get("index", 0)) % 2 == 0 else Color(0.76, 0.46, 1.0)
+			vl.light_energy = 2.5
+			vl.omni_range = 7.6
+			vl.omni_attenuation = 1.85
+			vl.position = Vector3(cx + 0.8, 2.5, 0.85)
+			det_root.add_child(vl)
+		elif ch == 4 and ztype.begins_with("miskatonic_"):
+			# Warm brass reading-lamp focal pool in the darkened blackout halls
+			var ml := OmniLight3D.new()
+			ml.name = "BlackoutFocalPool_%d" % int(z.get("index", 0))
+			ml.light_color = Color(1.0, 0.74, 0.38)
+			ml.light_energy = 2.1
+			ml.omni_range = 7.0
+			ml.omni_attenuation = 1.80
+			ml.position = Vector3(cx - 0.6, 2.35, 0.85)
+			det_root.add_child(ml)
+
+	# 2. Ground surface detail (rubble stones, frost drifts, wet tide-line scree, blackout debris)
+	#    strictly behind or flush with the lane so silhouettes stay crisp and nothing blocks movement.
+	var rock_col := Color(0.18, 0.22, 0.26)
+	var rock_rough := 0.95
+	if ch == 2:
+		rock_col = Color(0.10, 0.20, 0.24)
+		rock_rough = 0.48
+	elif ch == 3:
+		rock_col = Color(0.17, 0.14, 0.24)
+		rock_rough = 0.92
+	elif ch == 4:
+		rock_col = Color(0.24, 0.18, 0.14)
+		rock_rough = 0.88
+	var rock_mat := StandardMaterial3D.new()
+	rock_mat.albedo_color = rock_col
+	rock_mat.roughness = rock_rough
+	rock_mat.metallic = 0.0
+	rock_mat.metallic_specular = 0.12 if ch != 2 else 0.45
+	rock_mat.normal_enabled = true
+	rock_mat.normal_texture = _stone_normal_tex
+	rock_mat.normal_scale = 1.2
+
+	var frost_mat := StandardMaterial3D.new()
+	frost_mat.albedo_color = Color(0.56, 0.66, 0.74) if ch != 3 else Color(0.46, 0.40, 0.58)
+	frost_mat.roughness = 0.94
+	frost_mat.metallic_specular = 0.04
+
+	var step_x := 5.5
+	var rx := 6.0
+	var idx := 0
+	while rx < GameState.world_len - 4.0:
+		if ch == 1 and rx < GameState.ruins_start_x:
+			rx += step_x
+			idx += 1
+			continue
+		var rz := -1.55 - float(idx % 3) * 0.35
+		if ch == 4:
+			# Fallen stacked book / plaster splinter behind walk lane in storm blackout
+			var deb := _make_box(Vector3(0.46, 0.10, 0.34), Color(0.32, 0.22, 0.16) if idx % 2 == 0 else Color(0.48, 0.44, 0.36), 0.90)
+			deb.position = Vector3(rx, 0.05, rz)
+			deb.rotation_degrees.y = float((idx * 29) % 50 - 25)
+			deb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			det_root.add_child(deb)
+		else:
+			# Low angular scree stone + soft banked frost/slime patch behind walk lane
+			var st := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = 0.32
+			sp.height = 0.52
+			sp.radial_segments = 7
+			sp.rings = 4
+			sp.material = rock_mat
+			st.mesh = sp
+			st.scale = Vector3(1.1 + float(idx % 3) * 0.32, 0.48 + float(idx % 2) * 0.22, 0.85)
+			st.position = Vector3(rx, 0.08, rz)
+			st.rotation_degrees.y = float((idx * 37) % 180)
+			st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			det_root.add_child(st)
+			if idx % 2 == 0:
+				var dr := MeshInstance3D.new()
+				var ds := SphereMesh.new()
+				ds.radius = 0.55
+				ds.height = 0.20
+				ds.radial_segments = 10
+				ds.rings = 4
+				ds.material = frost_mat
+				dr.mesh = ds
+				dr.scale = Vector3(1.5, 0.35, 0.72)
+				dr.position = Vector3(rx + 0.55, 0.015, rz + 0.18)
+				dr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				det_root.add_child(dr)
+		rx += step_x
+		idx += 1
+
+
+func _build_camp_snow_details() -> void:
+	if _prop_root == null:
+		return
+	var snow_root := Node3D.new()
+	snow_root.name = "CampSnowDetails"
+	_prop_root.add_child(snow_root)
+
+	# Warm focal key light anchored on Lake's Camp stove/tent (Study-style single focal pool)
+	var focal := OmniLight3D.new()
+	focal.name = "CampFocalWarmLight"
+	focal.light_color = Color(1.0, 0.72, 0.36)
+	focal.light_energy = 4.2
+	focal.omni_range = 10.5
+	focal.omni_attenuation = 1.65
+	focal.position = Vector3(GameState.stove_x + 1.2, 2.2, 1.35)
+	snow_root.add_child(focal)
+
+	# Matte cool-shadowed snow material for wind ridges & banked drifts
+	var drift_mat := StandardMaterial3D.new()
+	drift_mat.albedo_color = Color(0.70, 0.76, 0.82)
+	drift_mat.roughness = 0.94
+	drift_mat.metallic = 0.0
+	drift_mat.metallic_specular = 0.08
+	drift_mat.normal_enabled = true
+	drift_mat.normal_texture = _stone_normal_tex
+	drift_mat.normal_scale = 0.35
+
+	# Banked snow drifts against the stove, tent, and supply crates
+	var drifts := [
+		[GameState.stove_x - 0.85, -0.45, Vector3(1.15, 0.24, 0.72)],
+		[GameState.stove_x + 2.85, -1.35, Vector3(2.20, 0.34, 1.05)],
+		[11.0, -0.85, Vector3(1.85, 0.28, 0.88)],
+		[15.6, -1.10, Vector3(2.40, 0.36, 1.12)],
+		[18.8, -0.65, Vector3(1.65, 0.22, 0.80)],
+	]
+	for i in range(drifts.size()):
+		var d: Array = drifts[i]
+		var dm := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 14
+		sm.rings = 7
+		sm.material = drift_mat
+		dm.mesh = sm
+		dm.name = "CampSnowDrift_%d" % i
+		dm.scale = d[2]
+		dm.position = Vector3(float(d[0]), 0.04, float(d[1]))
+		dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		snow_root.add_child(dm)
+
+	# Soft tapered wind-sculpted sastrugi snow ripples (rounded ellipsoids so they never draw rectangular ink boxes)
+	var ridge_mat := StandardMaterial3D.new()
+	ridge_mat.albedo_color = Color(0.66, 0.74, 0.82)
+	ridge_mat.roughness = 0.96
+	ridge_mat.metallic_specular = 0.02
+	for r_i in range(6):
+		var rx := 3.2 + float(r_i) * 3.1
+		var rz := -0.75 if (r_i % 2 == 0) else 0.72
+		var rm := MeshInstance3D.new()
+		var sm_r := SphereMesh.new()
+		sm_r.radius = 0.5
+		sm_r.height = 1.0
+		sm_r.radial_segments = 12
+		sm_r.rings = 5
+		sm_r.material = ridge_mat
+		rm.mesh = sm_r
+		rm.name = "CampWindRidge_%d" % r_i
+		rm.scale = Vector3(2.1 + float(r_i % 2) * 0.6, 0.055, 0.48)
+		rm.position = Vector3(rx, -0.004, rz)
+		rm.rotation_degrees.y = -9.0 + float(r_i % 3) * 4.5
+		rm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		snow_root.add_child(rm)
+
+	# Subtle boot footprint trail leading from Lake's Camp tent out toward the wrecked sled
+	var print_mat := StandardMaterial3D.new()
+	print_mat.albedo_color = Color(0.46, 0.54, 0.64)
+	print_mat.roughness = 0.98
+	print_mat.metallic_specular = 0.02
+	for f_i in range(16):
+		var fx := 5.2 + float(f_i) * 0.92
+		var fz := 0.08 if (f_i % 2 == 0) else -0.10
+		var fp := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = Vector3(0.28, 0.012, 0.13)
+		fbm.material = print_mat
+		fp.mesh = fbm
+		fp.name = "CampFootprint_%d" % f_i
+		fp.position = Vector3(fx, 0.008, fz)
+		fp.rotation_degrees.y = 4.0 if (f_i % 2 == 0) else -4.0
+		fp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		snow_root.add_child(fp)
 
 
 func _collect_subtree_meshes(node: Node, parent_xf: Transform3D, out_meshes: Array, out_bounds: Dictionary) -> void:
@@ -1195,17 +1437,76 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 				ore.position = Vector3(0.18, 0.66, 0.08)
 				root.add_child(ore)
 		"crate":
-			var crate_model := _camp_model("kit_crate")
-			if crate_model:
-				root.add_child(crate_model)
+			if GameState.chapter == 5:
+				# Innsmouth: salt-stained hooped brine barrel + ship's keg & hemp rope coil
+				var keg := _make_prism(0.32, 0.30, 0.72, 10, Color(0.22, 0.25, 0.22), 0.90, 0.04, Color.BLACK, 0.0, _stone_normal_tex)
+				keg.name = "InnsmouthBrineBarrel"
+				keg.position = Vector3(-0.14, 0.36, 0.0)
+				root.add_child(keg)
+				for hoop_y in [0.14, 0.58]:
+					var hoop := _make_prism(0.335, 0.335, 0.05, 10, Color(0.14, 0.16, 0.15), 0.45, 0.82)
+					hoop.position = Vector3(-0.14, float(hoop_y), 0.0)
+					root.add_child(hoop)
+				var side_keg := _make_prism(0.22, 0.22, 0.50, 10, Color(0.26, 0.28, 0.24), 0.90)
+				side_keg.position = Vector3(0.30, 0.22, 0.06)
+				side_keg.rotation_degrees = Vector3(0.0, 22.0, 90.0)
+				root.add_child(side_keg)
+				var rope := _make_prism(0.18, 0.16, 0.09, 10, Color(0.54, 0.44, 0.28), 0.94)
+				rope.position = Vector3(-0.14, 0.74, 0.0)
+				root.add_child(rope)
+			elif GameState.chapter == 6:
+				# Dunwich: slatted New England farm crate + tied burlap grain sack
+				var slats := _make_box(Vector3(0.84, 0.58, 0.62), Color(0.36, 0.25, 0.15), 0.92)
+				slats.name = "DunwichFarmCrate"
+				slats.position = Vector3(-0.10, 0.29, 0.0)
+				root.add_child(slats)
+				for sy in [0.12, 0.29, 0.46]:
+					var rib := _make_box(Vector3(0.88, 0.08, 0.66), Color(0.28, 0.19, 0.11), 0.94)
+					rib.position = Vector3(-0.10, float(sy), 0.0)
+					root.add_child(rib)
+				var sack := _make_prism(0.20, 0.25, 0.46, 8, Color(0.50, 0.42, 0.28), 0.96)
+				sack.position = Vector3(0.38, 0.23, 0.06)
+				sack.rotation_degrees.z = -12.0
+				root.add_child(sack)
+			elif GameState.chapter == 7:
+				# Commoriom: frost-rimmed Hyperborean bronze-banded reliquary coffer
+				var coffer := _make_box(Vector3(0.86, 0.52, 0.56), Color(0.14, 0.20, 0.30), 0.62, 0.22)
+				coffer.name = "CommoriomBronzeCoffer"
+				coffer.position = Vector3(0.0, 0.26, 0.0)
+				root.add_child(coffer)
+				var lid := _make_prism(0.32, 0.32, 0.88, 6, Color(0.18, 0.26, 0.38), 0.56, 0.28)
+				lid.position = Vector3(0.0, 0.52, 0.0)
+				lid.rotation_degrees.z = 90.0
+				root.add_child(lid)
+				for bx in [-0.28, 0.28]:
+					var strap := _make_box(Vector3(0.07, 0.60, 0.60), Color(0.68, 0.54, 0.26), 0.34, 0.86)
+					strap.position = Vector3(float(bx), 0.34, 0.0)
+					root.add_child(strap)
+			elif GameState.chapter == 8:
+				# Stregoicavar: iron-strapped Carpathian oak & leather field trunk
+				var trunk := _make_box(Vector3(0.90, 0.56, 0.60), Color(0.24, 0.14, 0.11), 0.86)
+				trunk.name = "StregoicavarFieldTrunk"
+				trunk.position = Vector3(0.0, 0.28, 0.0)
+				root.add_child(trunk)
+				for bx in [-0.34, 0.0, 0.34]:
+					var iron := _make_box(Vector3(0.07, 0.59, 0.64), Color(0.12, 0.11, 0.12), 0.44, 0.86)
+					iron.position = Vector3(float(bx), 0.29, 0.0)
+					root.add_child(iron)
+				var clasp := _make_box(Vector3(0.12, 0.14, 0.06), Color(0.76, 0.56, 0.22), 0.32, 0.90, Color(0.92, 0.66, 0.24), 0.35, false)
+				clasp.position = Vector3(0.0, 0.44, 0.32)
+				root.add_child(clasp)
 			else:
-				var crate := _make_box(Vector3(0.96, 0.68, 0.72), Color(0.24, 0.16, 0.10), 0.88)
-				crate.position = Vector3(0.0, 0.34, 0.0)
-				root.add_child(crate)
-				var band := _make_box(Vector3(0.99, 0.10, 0.75), Color(0.14, 0.14, 0.15), 0.55, 0.75, Color.BLACK, 0.0, false)
-				band.position = Vector3(0.0, 0.50, 0.0)
-				root.add_child(band)
-			var flare_top := _make_prism(0.055, 0.055, 0.42, 6, Color(0.76, 0.16, 0.12), 0.48, 0.0, Color(0.92, 0.22, 0.16), 1.6)
+				var crate_model := _camp_model("kit_crate")
+				if crate_model:
+					root.add_child(crate_model)
+				else:
+					var crate := _make_box(Vector3(0.96, 0.68, 0.72), Color(0.24, 0.16, 0.10), 0.88)
+					crate.position = Vector3(0.0, 0.34, 0.0)
+					root.add_child(crate)
+					var band := _make_box(Vector3(0.99, 0.10, 0.75), Color(0.14, 0.14, 0.15), 0.55, 0.75, Color.BLACK, 0.0, false)
+					band.position = Vector3(0.0, 0.50, 0.0)
+					root.add_child(band)
+			var flare_top := _make_prism(0.055, 0.055, 0.42, 6, Color(0.84, 0.20, 0.14), 0.42, 0.0, Color(0.98, 0.32, 0.18), 1.8)
 			flare_top.rotation_degrees.z = 90.0
 			flare_top.position = Vector3(0.0, 0.74, 0.0)
 			flare_top.name = "Glint"
@@ -1441,58 +1742,157 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			_gate_light.position = Vector3(0.0, 2.6, 0.4)
 			root.add_child(_gate_light)
 		"beacon":
-			# Five-fold Elder Thing obsidian obelisk & angular bipyramidal crystal
-			if _loaded_scenes.has("kit_sea_beacon"):
-				var bm_node := _camp_model("kit_sea_beacon")
-				bm_node.name = "SeaBeaconObelisk"
-				bm_node.position = Vector3(0.0, 0.0, -0.35)
-				root.add_child(bm_node)
-			else:
-				var plinth := _make_prism(0.76, 0.58, 0.42, 5, Color(0.06, 0.08, 0.10), 0.82, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
-				plinth.position = Vector3(0.0, 0.21, -0.35)
-				root.add_child(plinth)
-				var obelisk := _make_prism(0.46, 0.22, 2.75, 5, Color(0.08, 0.11, 0.14), 0.76, 0.30, Color.BLACK, 0.0, _stone_normal_tex)
-				obelisk.position = Vector3(0.0, 1.65, -0.35)
-				root.add_child(obelisk)
 			var crystal := MeshInstance3D.new()
 			var sm := SphereMesh.new()
-			sm.radius = 0.36
-			sm.height = 0.92
-			sm.radial_segments = 5
-			sm.rings = 2
-			var omat := StandardMaterial3D.new()
+			var orb_y := 3.35
 			var orb_col := Color(0.22, 0.64, 0.72)
 			var orb_em := Color(0.36, 0.95, 0.98)
-			match GameState.chapter:
-				5:
-					orb_col = Color(0.76, 0.56, 0.24) # Innsmouth brass harbor lamp
-					orb_em = Color(1.0, 0.76, 0.34)
-				6:
-					orb_col = Color(0.72, 0.48, 0.22) # Dunwich amber oil lantern
-					orb_em = Color(0.95, 0.66, 0.30)
-				7:
-					orb_col = Color(0.36, 0.52, 0.76) # Commoriom Saturnian frost prism
-					orb_em = Color(0.56, 0.76, 1.0)
-				8:
-					orb_col = Color(0.76, 0.26, 0.20) # Stregoicavar watch-fire ember
-					orb_em = Color(1.0, 0.42, 0.22)
+			if GameState.chapter == 5:
+				# Innsmouth: Cast-iron harbor channel lamp post on weathered wharf piling
+				var base_pile := _make_prism(0.30, 0.28, 0.75, 8, Color(0.16, 0.20, 0.18), 0.92, 0.04, Color.BLACK, 0.0, _stone_normal_tex)
+				base_pile.name = "InnsmouthHarborLamp"
+				base_pile.position = Vector3(0.0, 0.37, -0.35)
+				root.add_child(base_pile)
+				var post := _make_prism(0.09, 0.065, 2.25, 8, Color(0.11, 0.13, 0.13), 0.42, 0.84)
+				post.position = Vector3(0.0, 1.85, -0.35)
+				root.add_child(post)
+				var collar := _make_prism(0.20, 0.14, 0.18, 8, Color(0.22, 0.28, 0.24), 0.50, 0.72)
+				collar.position = Vector3(0.0, 2.95, -0.35)
+				root.add_child(collar)
+				for bar_i in range(4):
+					var ang := float(bar_i) * TAU / 4.0 + 0.4
+					var cage_bar := _make_prism(0.022, 0.022, 0.56, 4, Color(0.12, 0.14, 0.13), 0.44, 0.85)
+					cage_bar.position = Vector3(cos(ang) * 0.24, 3.28, -0.35 + sin(ang) * 0.24)
+					root.add_child(cage_bar)
+				var hood := _make_prism(0.34, 0.06, 0.26, 8, Color(0.24, 0.32, 0.26), 0.42, 0.78)
+				hood.position = Vector3(0.0, 3.64, -0.35)
+				root.add_child(hood)
+				sm.radius = 0.22
+				sm.height = 0.46
+				sm.radial_segments = 10
+				sm.rings = 6
+				orb_y = 3.28
+				orb_col = Color(0.84, 0.62, 0.26)
+				orb_em = Color(1.0, 0.76, 0.32)
+			elif GameState.chapter == 6:
+				# Dunwich: Dry-laid New England fieldstone cairn + timber gallows arm & hanging oil storm-lantern
+				for st_i in range(5):
+					var sy := 0.14 + float(st_i) * 0.18
+					var sr := 0.46 - float(st_i) * 0.05
+					var stone := _make_prism(sr, sr * 0.88, 0.20, 7, Color(0.28, 0.25, 0.21), 0.94, 0.04, Color.BLACK, 0.0, _stone_normal_tex)
+					stone.name = "DunwichStormLanternPost_%d" % st_i
+					stone.position = Vector3(0.04 * sin(float(st_i) * 1.9), sy, -0.35)
+					stone.rotation_degrees.y = float(st_i) * 28.0
+					root.add_child(stone)
+				var timber := _make_box(Vector3(0.14, 2.25, 0.14), Color(0.24, 0.17, 0.11), 0.90)
+				timber.position = Vector3(-0.18, 2.02, -0.35)
+				timber.rotation_degrees.z = -3.0
+				root.add_child(timber)
+				var arm := _make_box(Vector3(0.68, 0.11, 0.11), Color(0.22, 0.16, 0.10), 0.90)
+				arm.position = Vector3(0.10, 3.08, -0.35)
+				root.add_child(arm)
+				var cap := _make_prism(0.24, 0.06, 0.16, 8, Color(0.16, 0.12, 0.10), 0.50, 0.78)
+				cap.position = Vector3(0.24, 2.86, -0.35)
+				root.add_child(cap)
+				var foot := _make_prism(0.20, 0.22, 0.10, 8, Color(0.16, 0.12, 0.10), 0.50, 0.78)
+				foot.position = Vector3(0.24, 2.38, -0.35)
+				root.add_child(foot)
+				sm.radius = 0.18
+				sm.height = 0.40
+				sm.radial_segments = 10
+				sm.rings = 6
+				orb_y = 2.62
+				crystal.position = Vector3(0.24, orb_y, -0.35)
+				orb_col = Color(0.84, 0.54, 0.22)
+				orb_em = Color(1.0, 0.68, 0.28)
+			elif GameState.chapter == 7:
+				# Commoriom: Fluted Hyperborean obsidian tripod & Saturnian bronze rings cradling frost-flame prism
+				var ped := _make_prism(0.56, 0.44, 0.42, 6, Color(0.08, 0.10, 0.16), 0.72, 0.26, Color.BLACK, 0.0, _stone_normal_tex)
+				ped.name = "CommoriomObsidianTripod"
+				ped.position = Vector3(0.0, 0.21, -0.35)
+				root.add_child(ped)
+				for leg_i in range(3):
+					var la := float(leg_i) * TAU / 3.0 + 0.3
+					var leg := _make_prism(0.10, 0.07, 2.35, 6, Color(0.09, 0.12, 0.20), 0.62, 0.34, Color.BLACK, 0.0, _stone_normal_tex)
+					leg.position = Vector3(cos(la) * 0.24, 1.52, -0.35 + sin(la) * 0.24)
+					leg.rotation_degrees = Vector3(sin(la) * 9.0, 0.0, -cos(la) * 9.0)
+					root.add_child(leg)
+				for ry in [1.15, 2.45]:
+					var ring := _make_prism(0.36, 0.36, 0.08, 12, Color(0.68, 0.54, 0.26), 0.32, 0.88)
+					ring.position = Vector3(0.0, float(ry), -0.35)
+					root.add_child(ring)
+				var bowl := _make_prism(0.44, 0.24, 0.32, 8, Color(0.12, 0.16, 0.24), 0.52, 0.45)
+				bowl.position = Vector3(0.0, 2.75, -0.35)
+				root.add_child(bowl)
+				sm.radius = 0.28
+				sm.height = 0.72
+				sm.radial_segments = 6
+				sm.rings = 3
+				orb_y = 3.18
+				orb_col = Color(0.38, 0.58, 0.84)
+				orb_em = Color(0.56, 0.80, 1.0)
+			elif GameState.chapter == 8:
+				# Stregoicavar: Carpathian mountain stone plinth + forged-iron spiked watch-fire cresset
+				var cairn := _make_prism(0.58, 0.42, 1.10, 7, Color(0.18, 0.14, 0.15), 0.92, 0.06, Color.BLACK, 0.0, _stone_normal_tex)
+				cairn.name = "StregoicavarFireCresset"
+				cairn.position = Vector3(0.0, 0.55, -0.35)
+				root.add_child(cairn)
+				var shaft := _make_prism(0.11, 0.09, 1.55, 6, Color(0.10, 0.09, 0.10), 0.46, 0.86)
+				shaft.position = Vector3(0.0, 1.82, -0.35)
+				root.add_child(shaft)
+				var basket := _make_prism(0.42, 0.24, 0.56, 8, Color(0.11, 0.10, 0.11), 0.48, 0.84)
+				basket.position = Vector3(0.0, 2.74, -0.35)
+				root.add_child(basket)
+				for sp_i in range(6):
+					var sa := float(sp_i) * TAU / 6.0
+					var rib := _make_prism(0.032, 0.014, 0.72, 4, Color(0.14, 0.11, 0.12), 0.44, 0.88)
+					rib.position = Vector3(cos(sa) * 0.36, 2.94, -0.35 + sin(sa) * 0.36)
+					rib.rotation_degrees = Vector3(-sin(sa) * 16.0, 0.0, cos(sa) * 16.0)
+					root.add_child(rib)
+				sm.radius = 0.26
+				sm.height = 0.54
+				sm.radial_segments = 8
+				sm.rings = 4
+				orb_y = 2.96
+				orb_col = Color(0.82, 0.26, 0.16)
+				orb_em = Color(1.0, 0.44, 0.20)
+			else:
+				# Antarctic / Miskatonic chapters (I-IV): Five-fold Elder Thing obsidian obelisk & angular bipyramidal crystal
+				if _loaded_scenes.has("kit_sea_beacon"):
+					var bm_node := _camp_model("kit_sea_beacon")
+					bm_node.name = "SeaBeaconObelisk"
+					bm_node.position = Vector3(0.0, 0.0, -0.35)
+					root.add_child(bm_node)
+				else:
+					var plinth := _make_prism(0.76, 0.58, 0.42, 5, Color(0.06, 0.08, 0.10), 0.82, 0.25, Color.BLACK, 0.0, _stone_normal_tex)
+					plinth.position = Vector3(0.0, 0.21, -0.35)
+					root.add_child(plinth)
+					var obelisk := _make_prism(0.46, 0.22, 2.75, 5, Color(0.08, 0.11, 0.14), 0.76, 0.30, Color.BLACK, 0.0, _stone_normal_tex)
+					obelisk.position = Vector3(0.0, 1.65, -0.35)
+					root.add_child(obelisk)
+				sm.radius = 0.36
+				sm.height = 0.92
+				sm.radial_segments = 5
+				sm.rings = 2
+			var omat := StandardMaterial3D.new()
 			omat.albedo_color = orb_col
 			omat.roughness = 0.28
 			omat.metallic = 0.15
 			omat.emission_enabled = true
 			omat.emission = orb_em
-			omat.emission_energy_multiplier = 0.48
+			omat.emission_energy_multiplier = 0.58
 			sm.material = omat
 			crystal.mesh = sm
-			crystal.position = Vector3(0.0, 3.35, -0.35)
+			if GameState.chapter != 6:
+				crystal.position = Vector3(0.0, orb_y, -0.35)
 			root.add_child(crystal)
 			_beacon_orbs.append(crystal)
 
 			var bl := OmniLight3D.new()
 			bl.light_color = orb_em
-			bl.light_energy = 0.52
+			bl.light_energy = 1.15 if GameState.chapter in [5, 6, 7, 8] else 0.52
 			bl.omni_range = 14.5
-			bl.position = Vector3(0.0, 3.35, 0.25)
+			bl.position = Vector3(0.0, orb_y, 0.35)
 			root.add_child(bl)
 			_beacon_lights.append(bl)
 		"innsmouth_zadok":
@@ -1965,6 +2365,140 @@ func _build_platform(plat: Dictionary) -> Node3D:
 		root.set_meta("dual_trim", trim)
 		root.set_meta("dual_shimmer", smat)
 		root.set_meta("dual_dress", dress)
+	elif GameState.chapter in [5, 6, 7, 8]:
+		# Chapter-authentic elevated walkways for Chapters V-VIII (replacing the Antarctic basalt catwalk)
+		var ch := GameState.chapter
+		if ch == 5:
+			# Innsmouth: Rotting brine-soaked wharf timber deck, cross-joists, tarred pilings & green slime bands
+			var stringer := _make_box(Vector3(w, 0.16, 1.38), Color(0.14, 0.18, 0.17), 0.92)
+			stringer.name = "InnsmouthWharfStringer"
+			stringer.position = Vector3(0.0, -0.18, 0.0)
+			root.add_child(stringer)
+			var plank_cnt := maxi(4, int(roundf(w / 0.62)))
+			var pw := w / float(plank_cnt)
+			for p_i in range(plank_cnt):
+				var px := -w * 0.5 + (float(p_i) + 0.5) * pw
+				var rot_var := 1.4 if p_i % 3 == 0 else (-1.2 if p_i % 3 == 1 else 0.4)
+				var pcol := Color(0.20, 0.26, 0.24) if p_i % 2 == 0 else Color(0.16, 0.22, 0.20)
+				var plank := _make_box(Vector3(pw - 0.04, 0.09, 1.50), pcol, 0.88)
+				plank.position = Vector3(px, -0.05, 0.0)
+				plank.rotation_degrees.z = rot_var
+				root.add_child(plank)
+			var trim := _make_box(Vector3(w + 0.06, 0.06, 0.08), Color(0.32, 0.52, 0.42), 0.48, 0.52, Color(0.38, 0.62, 0.50), 0.28, false)
+			trim.position = Vector3(0.0, -0.06, 0.74)
+			root.add_child(trim)
+			if py >= OVERHEAD_LEDGE_Y:
+				_dress_overhead_ledge(root, w, 0.26, 0.75, Color(0.05, 0.09, 0.09), false)
+			var pile_cnt := maxi(2, int(roundf(w / 2.8)) + 1)
+			for i in range(pile_cnt):
+				var bx := lerpf(-w * 0.44, w * 0.44, float(i) / float(maxi(1, pile_cnt - 1)))
+				var pile := _make_prism(0.18, 0.21, py, 8, Color(0.14, 0.16, 0.14), 0.94, 0.04, Color.BLACK, 0.0, _stone_normal_tex)
+				pile.position = Vector3(bx, -py * 0.5, -0.78)
+				root.add_child(pile)
+				var algae := _make_prism(0.20, 0.21, 0.36, 8, Color(0.08, 0.24, 0.14), 0.46)
+				algae.position = Vector3(bx, -py + 0.48, -0.78)
+				root.add_child(algae)
+				var bollard := _make_prism(0.11, 0.12, 0.52, 8, Color(0.18, 0.20, 0.18), 0.92)
+				bollard.position = Vector3(bx, 0.24, -0.68)
+				root.add_child(bollard)
+			for sgn in [-1.0, 1.0]:
+				var cleat := _make_box(Vector3(0.26, 0.10, 0.12), Color(0.68, 0.54, 0.24), 0.36, 0.86, Color(0.86, 0.66, 0.28), 0.55, false)
+				cleat.position = Vector3(sgn * (w * 0.5 - 0.12), -0.06, 0.68)
+				root.add_child(cleat)
+		elif ch == 6:
+			# Dunwich: Dry-laid New England fieldstone piers + rough-hewn weathered barn-oak loft deck
+			var beam := _make_box(Vector3(w, 0.18, 1.36), Color(0.24, 0.16, 0.10), 0.92)
+			beam.name = "DunwichOakBeam"
+			beam.position = Vector3(0.0, -0.17, 0.0)
+			root.add_child(beam)
+			var plank_cnt := maxi(4, int(roundf(w / 0.72)))
+			var pw := w / float(plank_cnt)
+			for p_i in range(plank_cnt):
+				var px := -w * 0.5 + (float(p_i) + 0.5) * pw
+				var ocol := Color(0.34, 0.23, 0.14) if p_i % 2 == 0 else Color(0.28, 0.19, 0.11)
+				var plank := _make_box(Vector3(pw - 0.03, 0.09, 1.50), ocol, 0.92)
+				plank.position = Vector3(px, -0.04, 0.0)
+				root.add_child(plank)
+			var trim := _make_box(Vector3(w + 0.06, 0.06, 0.08), Color(0.62, 0.42, 0.20), 0.46, 0.64, Color(0.78, 0.52, 0.22), 0.32, false)
+			trim.position = Vector3(0.0, -0.05, 0.74)
+			root.add_child(trim)
+			if py >= OVERHEAD_LEDGE_Y:
+				_dress_overhead_ledge(root, w, 0.26, 0.75, Color(0.10, 0.07, 0.05), false)
+			var pier_cnt := maxi(2, int(roundf(w / 3.0)) + 1)
+			for i in range(pier_cnt):
+				var bx := lerpf(-w * 0.43, w * 0.43, float(i) / float(maxi(1, pier_cnt - 1)))
+				var courses := maxi(3, int(roundf(py / 0.42)))
+				var ch_h := py / float(courses)
+				for c_i in range(courses):
+					var sw := 0.54 - float(c_i % 2) * 0.06
+					var st := _make_box(Vector3(sw, ch_h + 0.02, 0.54), Color(0.28, 0.25, 0.21) if c_i % 2 == 0 else Color(0.23, 0.20, 0.17), 0.95)
+					st.position = Vector3(bx + (0.03 if c_i % 2 == 0 else -0.03), -py + (float(c_i) + 0.5) * ch_h, -0.78)
+					root.add_child(st)
+				var post := _make_box(Vector3(0.14, 0.46, 0.14), Color(0.26, 0.18, 0.11), 0.92)
+				post.position = Vector3(bx, 0.22, -0.68)
+				root.add_child(post)
+			for sgn in [-1.0, 1.0]:
+				var strap := _make_box(Vector3(0.18, 0.24, 0.12), Color(0.54, 0.34, 0.18), 0.42, 0.82, Color(0.84, 0.56, 0.24), 0.48, false)
+				strap.position = Vector3(sgn * (w * 0.5 - 0.09), -0.11, 0.68)
+				root.add_child(strap)
+		elif ch == 7:
+			# Commoriom: Frost-rimmed Hyperborean obsidian gallery bridge + fluted bronze-collared columns
+			var deck := _make_box(Vector3(w, 0.24, 1.48), Color(0.08, 0.12, 0.20), 0.58, 0.26)
+			deck.name = "CommoriomObsidianDeck"
+			deck.position = Vector3(0.0, -0.12, 0.0)
+			root.add_child(deck)
+			var frost_cap := _make_box(Vector3(w + 0.04, 0.05, 1.52), Color(0.42, 0.58, 0.76), 0.78, 0.08, Color(0.28, 0.48, 0.72), 0.22, false)
+			frost_cap.position = Vector3(0.0, -0.015, 0.0)
+			root.add_child(frost_cap)
+			var trim := _make_box(Vector3(w + 0.06, 0.06, 0.08), Color(0.44, 0.68, 0.92), 0.30, 0.68, Color(0.42, 0.68, 0.98), 0.52, false)
+			trim.position = Vector3(0.0, -0.07, 0.74)
+			root.add_child(trim)
+			if py >= OVERHEAD_LEDGE_Y:
+				_dress_overhead_ledge(root, w, 0.26, 0.75, Color(0.04, 0.06, 0.12), false)
+			var col_cnt := maxi(2, int(roundf(w / 2.8)) + 1)
+			for i in range(col_cnt):
+				var bx := lerpf(-w * 0.44, w * 0.44, float(i) / float(maxi(1, col_cnt - 1)))
+				var col := _make_prism(0.22, 0.18, py, 8, Color(0.09, 0.12, 0.22), 0.58, 0.30, Color.BLACK, 0.0, _stone_normal_tex)
+				col.position = Vector3(bx, -py * 0.5, -0.80)
+				root.add_child(col)
+				var bronze_cap := _make_prism(0.28, 0.22, 0.18, 8, Color(0.64, 0.52, 0.26), 0.34, 0.86)
+				bronze_cap.position = Vector3(bx, -0.32, -0.80)
+				root.add_child(bronze_cap)
+			for sgn in [-1.0, 1.0]:
+				var clasp := _make_prism(0.14, 0.10, 0.28, 6, Color(0.68, 0.54, 0.26), 0.32, 0.88, Color(0.54, 0.76, 0.98), 0.62)
+				clasp.position = Vector3(sgn * (w * 0.5 - 0.06), -0.10, 0.64)
+				root.add_child(clasp)
+		else:
+			# Stregoicavar (Ch. VIII): Ruined Carpathian fortress rampart — mountain slate corbels & charred ironwood planks
+			var ramp := _make_box(Vector3(w, 0.20, 1.40), Color(0.16, 0.11, 0.12), 0.92)
+			ramp.name = "StregoicavarRampart"
+			ramp.position = Vector3(0.0, -0.16, 0.0)
+			root.add_child(ramp)
+			var plank_cnt := maxi(4, int(roundf(w / 0.68)))
+			var pw := w / float(plank_cnt)
+			for p_i in range(plank_cnt):
+				var px := -w * 0.5 + (float(p_i) + 0.5) * pw
+				var charred := _make_box(Vector3(pw - 0.03, 0.08, 1.50), Color(0.22, 0.13, 0.12) if p_i % 2 == 0 else Color(0.15, 0.10, 0.10), 0.94)
+				charred.position = Vector3(px, -0.04, 0.0)
+				root.add_child(charred)
+			var trim := _make_box(Vector3(w + 0.06, 0.06, 0.08), Color(0.58, 0.26, 0.18), 0.42, 0.72, Color(0.84, 0.36, 0.18), 0.42, false)
+			trim.position = Vector3(0.0, -0.06, 0.74)
+			root.add_child(trim)
+			if py >= OVERHEAD_LEDGE_Y:
+				_dress_overhead_ledge(root, w, 0.26, 0.75, Color(0.07, 0.04, 0.05), false)
+			var pier_cnt := maxi(2, int(roundf(w / 2.8)) + 1)
+			for i in range(pier_cnt):
+				var bx := lerpf(-w * 0.44, w * 0.44, float(i) / float(maxi(1, pier_cnt - 1)))
+				var pier := _make_prism(0.26, 0.20, py, 6, Color(0.18, 0.14, 0.16), 0.92, 0.08, Color.BLACK, 0.0, _stone_normal_tex)
+				pier.position = Vector3(bx, -py * 0.5, -0.80)
+				root.add_child(pier)
+				var merlon := _make_box(Vector3(0.36, 0.42, 0.22), Color(0.20, 0.15, 0.17), 0.92)
+				merlon.position = Vector3(bx, 0.20, -0.68)
+				root.add_child(merlon)
+			for sgn in [-1.0, 1.0]:
+				var iron_b := _make_box(Vector3(0.16, 0.28, 0.12), Color(0.14, 0.12, 0.13), 0.42, 0.88, Color(0.92, 0.42, 0.20), 0.55, false)
+				iron_b.position = Vector3(sgn * (w * 0.5 - 0.08), -0.10, 0.68)
+				root.add_child(iron_b)
 	else:
 		# Elevated five-sided basalt catwalk (Ruins, Subterranean Sea, & Chapter III Violet Rim Sky-Bridge)
 		var is_sea := kind == "sea_catwalk"
@@ -2330,9 +2864,42 @@ func _build_bulkhead(wx: float) -> Dictionary:
 
 
 func _build_ice_wall(wx: float) -> Node3D:
-	# Cluster of jagged tilted glacial shards instead of a blunt box
 	var root := Node3D.new()
 	root.position = Vector3(wx, 0.0, 0.0)
+	if GameState.chapter == 8:
+		# Stregoicavar: Charred mountain keep timbers & collapsed Carpathian stone barricade
+		var b_specs := [
+			[Vector3(0.0, 1.45, 0.0), Vector3(0.32, 2.9, 0.30), Vector3(0.0, 10.0, -9.0), Color(0.16, 0.10, 0.10)],
+			[Vector3(-0.34, 1.15, 0.36), Vector3(0.28, 2.3, 0.28), Vector3(6.0, 22.0, 14.0), Color(0.22, 0.15, 0.14)],
+			[Vector3(0.32, 1.25, -0.34), Vector3(0.30, 2.5, 0.28), Vector3(-5.0, -18.0, -15.0), Color(0.14, 0.09, 0.10)],
+		]
+		for sp in b_specs:
+			var beam := _make_box(sp[1], sp[3], 0.94)
+			beam.position = sp[0]
+			beam.rotation_degrees = sp[2]
+			root.add_child(beam)
+		for r_i in range(4):
+			var rub := _make_prism(0.42 - float(r_i) * 0.05, 0.28, 0.65, 6, Color(0.22, 0.17, 0.18), 0.94, 0.04, Color.BLACK, 0.0, _stone_normal_tex)
+			rub.position = Vector3(-0.24 + float(r_i) * 0.16, 0.32 + float(r_i % 2) * 0.22, -0.45 + float(r_i) * 0.28)
+			root.add_child(rub)
+		return root
+	elif GameState.chapter == 5:
+		# Innsmouth: Splintered salt-rotted wharf piling & driftwood barricade
+		for i in range(4):
+			var post := _make_prism(0.22, 0.16, 2.4 + float(i % 2) * 0.7, 7, Color(0.16, 0.22, 0.20), 0.92, 0.04, Color.BLACK, 0.0, _stone_normal_tex)
+			post.position = Vector3(-0.30 + float(i) * 0.20, 1.25, -0.45 + float(i) * 0.30)
+			post.rotation_degrees = Vector3(float((i % 2) * 10 - 5), float(i * 24), float((i % 2) * 20 - 10))
+			root.add_child(post)
+		return root
+	elif GameState.chapter == 6:
+		# Dunwich: Fallen dry-laid fieldstone wall & tangled deadwood barricade
+		for i in range(5):
+			var st := _make_box(Vector3(0.56, 0.52, 0.48), Color(0.28, 0.25, 0.21) if i % 2 == 0 else Color(0.22, 0.19, 0.16), 0.95)
+			st.position = Vector3(-0.18 + float(i % 2) * 0.34, 0.28 + float(i) * 0.38, -0.35 + float(i % 3) * 0.32)
+			st.rotation_degrees = Vector3(0.0, float(i * 18), float((i % 2) * 12 - 6))
+			root.add_child(st)
+		return root
+	# Antarctic & Hyperborea: Cluster of jagged tilted glacial shards
 	var specs := [
 		[Vector3(0.0, 1.85, 0.0), 0.52, 0.08, 3.7, Vector3(0.0, 12.0, -5.0)],
 		[Vector3(-0.38, 1.35, 0.42), 0.38, 0.06, 2.7, Vector3(7.0, 48.0, 12.0)],
@@ -2661,16 +3228,16 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			target_amb = 0.20
 			target_fog = 0.016
 		elif is_rim:
-			target_bg = Color(0.036, 0.022, 0.075).lerp(Color(0.24, 0.14, 0.42), mirage * 0.85)
-			target_amb = 0.24 + mirage * 0.28
+			target_bg = Color(0.026, 0.016, 0.058).lerp(Color(0.20, 0.12, 0.36), mirage * 0.85)
+			target_amb = 0.14 + mirage * 0.24
 			target_fog = 0.014
 		elif is_sea:
-			target_bg = Color(0.018, 0.068, 0.088)
-			target_amb = 0.22
+			target_bg = Color(0.014, 0.054, 0.072)
+			target_amb = 0.15
 			target_fog = 0.018
 		elif in_ruins:
-			target_bg = Color(0.012, 0.018, 0.026)
-			target_amb = 0.13
+			target_bg = Color(0.010, 0.015, 0.022)
+			target_amb = 0.10
 			target_fog = 0.022
 		elif is_polar_night:
 			target_bg = Color(0.012, 0.020, 0.044).lerp(Color(0.05, 0.08, 0.14), gust * 0.5)
@@ -2696,10 +3263,10 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(target_bg * 0.25, t)
 
 	if _sun_light:
-		var target_sun := 0.46 if is_cozy_campus else (0.16 if is_miskatonic else (0.18 if is_sea else (0.08 if in_ruins else (0.14 if is_polar_night else 1.14 - gust * 0.30))))
+		var target_sun := 0.46 if is_cozy_campus else (0.14 if is_miskatonic else (0.14 if is_sea else (0.06 if in_ruins else (0.14 if is_polar_night else 1.14 - gust * 0.30))))
 		var target_sun_col := Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.84, 0.90, 0.98))))
 		if is_rim:
-			target_sun = 0.32 + mirage * 1.85
+			target_sun = 0.20 + mirage * 1.65
 		if is_town:
 			target_sun = town_mood["sun"]
 			target_sun_col = town_mood["sun_color"]
@@ -2707,7 +3274,7 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
 	if _rim_light:
-		var target_rim := 0.62 if is_cozy_campus else (0.42 if is_miskatonic else ((0.82 + mirage * 1.65) if is_rim else (0.56 if is_sea else (0.36 if in_ruins else 0.74))))
+		var target_rim := 0.62 if is_cozy_campus else (0.38 if is_miskatonic else ((0.52 + mirage * 1.45) if is_rim else (0.46 if is_sea else (0.30 if in_ruins else 0.74))))
 		var target_rim_col := Color(0.98, 0.74, 0.40) if is_cozy_campus else (Color(0.86, 0.64, 0.38) if is_miskatonic else (Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94)))
 		if is_town:
 			target_rim = town_mood["rim"]

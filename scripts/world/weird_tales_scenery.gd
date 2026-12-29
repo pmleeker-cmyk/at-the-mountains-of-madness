@@ -54,16 +54,16 @@ static func weather_for(key: String, indoor: bool) -> String:
 static func mood(key: String) -> Dictionary:
 	match key:
 		"commoriom_rim":
-			return {"bg": Color(0.020, 0.052, 0.090), "ambient": 0.30, "fog": 0.014, "sun": 0.40, "sun_color": Color(0.56, 0.82, 0.96), "rim": 0.62, "rim_color": Color(0.46, 0.42, 0.92)}
+			return {"bg": Color(0.020, 0.052, 0.090), "ambient": 0.21, "fog": 0.014, "sun": 0.30, "sun_color": Color(0.56, 0.82, 0.96), "rim": 0.50, "rim_color": Color(0.46, 0.42, 0.92)}
 		"eibon_vault":
-			return {"bg": Color(0.012, 0.018, 0.040), "ambient": 0.52, "fog": 0.013, "sun": 0.10, "sun_color": Color(0.50, 0.74, 0.92), "rim": 0.40, "rim_color": Color(0.42, 0.36, 0.86)}
+			return {"bg": Color(0.012, 0.018, 0.040), "ambient": 0.36, "fog": 0.013, "sun": 0.08, "sun_color": Color(0.50, 0.74, 0.92), "rim": 0.34, "rim_color": Color(0.42, 0.36, 0.86)}
 		"voormithadreth":
-			return {"bg": Color(0.016, 0.014, 0.042), "ambient": 0.48, "fog": 0.015, "sun": 0.10, "sun_color": Color(0.48, 0.66, 0.92), "rim": 0.46, "rim_color": Color(0.50, 0.34, 0.86)}
+			return {"bg": Color(0.016, 0.014, 0.042), "ambient": 0.34, "fog": 0.015, "sun": 0.08, "sun_color": Color(0.48, 0.66, 0.92), "rim": 0.38, "rim_color": Color(0.50, 0.34, 0.86)}
 		"stregoicavar_path":
-			return {"bg": Color(0.110, 0.058, 0.064), "ambient": 0.30, "fog": 0.012, "sun": 0.56, "sun_color": Color(1.0, 0.60, 0.46), "rim": 0.50, "rim_color": Color(0.50, 0.46, 0.72)}
+			return {"bg": Color(0.110, 0.058, 0.064), "ambient": 0.21, "fog": 0.012, "sun": 0.42, "sun_color": Color(1.0, 0.60, 0.46), "rim": 0.40, "rim_color": Color(0.50, 0.46, 0.72)}
 		"monolith_shelf":
-			return {"bg": Color(0.085, 0.048, 0.066), "ambient": 0.28, "fog": 0.014, "sun": 0.46, "sun_color": Color(0.96, 0.54, 0.46), "rim": 0.54, "rim_color": Color(0.50, 0.44, 0.76)}
-	return {"bg": Color(0.074, 0.034, 0.060), "ambient": 0.27, "fog": 0.013, "sun": 0.40, "sun_color": Color(0.94, 0.48, 0.48), "rim": 0.64, "rim_color": Color(0.56, 0.40, 0.82)}
+			return {"bg": Color(0.085, 0.048, 0.066), "ambient": 0.19, "fog": 0.014, "sun": 0.34, "sun_color": Color(0.96, 0.54, 0.46), "rim": 0.42, "rim_color": Color(0.50, 0.44, 0.76)}
+	return {"bg": Color(0.074, 0.034, 0.060), "ambient": 0.18, "fog": 0.013, "sun": 0.30, "sun_color": Color(0.94, 0.48, 0.48), "rim": 0.50, "rim_color": Color(0.56, 0.40, 0.82)}
 
 
 ## Colour of the deep ground under each chapter (seen only at the very edges).
@@ -481,6 +481,97 @@ static func _watch_fire(root: Node3D, x: float, z: float, mirror: bool = false) 
 	_sparks(root, Vector3(x, 1.7, z), Color(1.0, 0.50, 0.16, 0.9), 16)
 
 
+static func _cyl(root: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3, mat: Material, part: String = "", rot_deg: Vector3 = Vector3.ZERO, segs: int = 8) -> MeshInstance3D:
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_top
+	cm.bottom_radius = r_bot
+	cm.height = h
+	cm.radial_segments = segs
+	return _mesh(root, cm, mat, pos, rot_deg, part)
+
+
+## Commoriom signature 1: half-buried Saturnian bronze armillary astrolabe jutting from the ice.
+static func _saturnian_astrolabe(root: Node3D, x: float, z: float) -> void:
+	var bronze := _surface("commoriom_bronze", Color(0.66, 0.52, 0.26), 0.34)
+	bronze.metallic = 0.84
+	var base := _surface("commoriom_obs_base", Color(0.08, 0.11, 0.19), 0.65)
+	_cyl(root, 0.38, 0.48, 0.34, Vector3(x, 0.17, z), base, "SaturnianAstrolabe", Vector3.ZERO, 6)
+	for r_i in range(2):
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.42 if r_i == 0 else 0.30
+		tm.outer_radius = 0.50 if r_i == 0 else 0.36
+		tm.rings = 14
+		tm.ring_segments = 6
+		_mesh(root, tm, bronze, Vector3(x, 0.78, z), Vector3(68.0 if r_i == 0 else 28.0, float(r_i) * 52.0, 18.0), "SaturnianAstrolabe")
+
+
+## Commoriom signature 2: carved Hyperborean obsidian rune stele with recessed frost channel.
+static func _obsidian_rune_stele(root: Node3D, x: float, z: float) -> void:
+	var obs := _surface("commoriom_stele_obs", Color(0.07, 0.10, 0.18), 0.56, CampusTextures.stone_mottle(), Vector2(1.5, 2.5), CampusTextures.stone_normal(), 0.9)
+	var frost := _surface("commoriom_frost_inlay", Color(0.46, 0.72, 0.96), 0.28, null, Vector2.ONE, null, 0.5, 1.35)
+	_box(root, Vector3(0.62, 1.95, 0.26), Vector3(x, 0.97, z), obs, "ObsidianStele", Vector3(0.0, 8.0, -4.0))
+	_box(root, Vector3(0.10, 1.25, 0.28), Vector3(x, 1.05, z + 0.02), frost, "ObsidianStele", Vector3(0.0, 8.0, -4.0))
+
+
+## Commoriom signature 3: banked glacial firn pressure drift & frost shards.
+static func _glacial_pressure_shards(root: Node3D, x: float, z: float) -> void:
+	var ice := _surface("commoriom_shard_ice", Color(0.32, 0.50, 0.68), 0.44)
+	for i in range(3):
+		_cyl(root, 0.04, 0.24 - float(i) * 0.03, 0.85 + float(i) * 0.28, Vector3(x + float(i - 1) * 0.36, 0.45, z - float(i % 2) * 0.18), ice, "GlacialShards", Vector3(6.0, float(i * 22), float(i - 1) * 16.0), 5)
+
+
+## Commoriom signature 4: toppled bronze-collared Hyperborean temple column drum.
+static func _fallen_temple_drum(root: Node3D, x: float, z: float) -> void:
+	var stone := _surface("commoriom_drum_stone", Color(0.11, 0.15, 0.24), 0.76, CampusTextures.stone_mottle(), Vector2(2.0, 1.0), CampusTextures.stone_normal(), 0.8)
+	var bronze := _surface("commoriom_bronze_band", Color(0.62, 0.48, 0.24), 0.38)
+	bronze.metallic = 0.80
+	_cyl(root, 0.34, 0.34, 1.25, Vector3(x, 0.32, z), stone, "FallenColumnDrum", Vector3(0.0, 14.0, 90.0), 8)
+	_cyl(root, 0.36, 0.36, 0.12, Vector3(x - 0.38, 0.32, z + 0.08), bronze, "FallenColumnDrum", Vector3(0.0, 14.0, 90.0), 8)
+
+
+## Stregoicavar signature 1: weathered crooked Hungarian mountain timber wayside cross in scree.
+static func _wayside_cross(root: Node3D, x: float, z: float) -> void:
+	var oak := _surface("stregoicavar_cross_wood", Color(0.24, 0.15, 0.12), 0.94, StudyTextures.get_crate_wood_albedo(), Vector2(1.0, 2.0), StudyTextures.get_wood_normal(), 0.7)
+	var slate := _turf("stregoicavar_cairn_slate", Color(0.19, 0.15, 0.17))
+	_cyl(root, 0.34, 0.56, 0.44, Vector3(x, 0.22, z), slate, "WaysideCross", Vector3.ZERO, 6)
+	_box(root, Vector3(0.15, 2.45, 0.13), Vector3(x, 1.38, z), oak, "WaysideCross", Vector3(0.0, 6.0, -7.0))
+	_box(root, Vector3(1.05, 0.14, 0.11), Vector3(x - 0.06, 2.08, z + 0.02), oak, "WaysideCross", Vector3(0.0, 6.0, -5.0))
+
+
+## Stregoicavar signature 2: charred Turkish keep oak siege timbers & iron-banded ash keg.
+static func _charred_siege_timbers(root: Node3D, x: float, z: float) -> void:
+	var char_wood := _surface("stregoicavar_charred_oak", Color(0.14, 0.09, 0.09), 0.95)
+	var iron := _surface("stregoicavar_forged_iron", Color(0.12, 0.11, 0.12), 0.46)
+	iron.metallic = 0.82
+	_box(root, Vector3(1.85, 0.24, 0.24), Vector3(x, 0.22, z), char_wood, "CharredTimbers", Vector3(0.0, -12.0, 14.0))
+	_box(root, Vector3(1.40, 0.20, 0.20), Vector3(x + 0.30, 0.36, z - 0.16), char_wood, "CharredTimbers", Vector3(0.0, 16.0, -18.0))
+	_cyl(root, 0.24, 0.22, 0.58, Vector3(x - 0.65, 0.29, z - 0.06), char_wood, "AshKeg", Vector3.ZERO, 8)
+	_cyl(root, 0.255, 0.255, 0.06, Vector3(x - 0.65, 0.44, z - 0.06), iron, "AshKeg", Vector3.ZERO, 8)
+
+
+## Stregoicavar signature 3: stacked bedded Carpathian slate cairn & cracked stone boundary slab.
+static func _carpathian_slate_cairn(root: Node3D, x: float, z: float) -> void:
+	var slate := _turf("stregoicavar_slate_slab", Color(0.22, 0.16, 0.18))
+	for i in range(4):
+		var w := 0.92 - float(i) * 0.16
+		_box(root, Vector3(w, 0.22, 0.46), Vector3(x + float(i % 2) * 0.08, 0.11 + float(i) * 0.20, z), slate, "SlateCairn", Vector3(0.0, float(i * 15), float((i % 2) * 6 - 3)))
+	_box(root, Vector3(0.42, 1.15, 0.20), Vector3(x + 0.78, 0.56, z - 0.08), slate, "BoundaryStone", Vector3(0.0, -8.0, 9.0))
+
+
+## Stregoicavar signature 4: forged-iron watch-fire tripod cresset throwing a hot orange focal pool.
+static func _iron_fire_tripod(root: Node3D, x: float, z: float) -> void:
+	var iron := _surface("stregoicavar_tripod_iron", Color(0.11, 0.10, 0.11), 0.45)
+	iron.metallic = 0.85
+	var ember := _surface("stregoicavar_tripod_ember", Color(1.0, 0.42, 0.16), 0.30, null, Vector2.ONE, null, 0.5, 2.4)
+	for i in range(3):
+		var a := float(i) * TAU / 3.0 + 0.4
+		_cyl(root, 0.035, 0.045, 1.55, Vector3(x + cos(a) * 0.24, 0.74, z + sin(a) * 0.24), iron, "IronFireTripod", Vector3(sin(a) * 14.0, 0.0, -cos(a) * 14.0), 6)
+	_cyl(root, 0.34, 0.18, 0.36, Vector3(x, 1.48, z), iron, "IronFireTripod", Vector3.ZERO, 8)
+	_cyl(root, 0.26, 0.20, 0.20, Vector3(x, 1.62, z), ember, "IronFireEmber", Vector3.ZERO, 8)
+	_glow(root, Vector3(x, 1.85, z + 0.90), Color(1.0, 0.50, 0.20), 2.8, 8.5)
+	_sparks(root, Vector3(x, 1.72, z), Color(1.0, 0.52, 0.18, 0.9), 10)
+
+
 ## Glacial Rim of Commoriom: blue firn under the aurora, column stumps of the drowned city standing
 ## out of the ice, and four-coned Voormithadreth across the whole sky.
 static func _build_rim(root: Node3D) -> void:
@@ -492,6 +583,9 @@ static func _build_rim(root: Node3D) -> void:
 	_place(root, "prop_commoriom_obsidian_pillar", Vector3(-2.3, 0.0, -3.1))
 	_place(root, "prop_commoriom_obsidian_pillar", Vector3(4.4, -1.5, -3.4), 0.95, true) # sunk to its band in the ice
 	_brazier(root, -6.0, -2.3)
+	_saturnian_astrolabe(root, -0.6, -2.15)
+	_glacial_pressure_shards(root, 2.8, -2.05)
+	_fallen_temple_drum(root, -4.1, -2.25)
 	# a pressure ridge of ice along the back of the lane
 	var ridge := _surface("rim_ridge", Color(0.20, 0.36, 0.46), 0.40, CampusTextures.stone_mottle(), Vector2(8.0, 0.6), CampusTextures.stone_normal(), 0.9)
 	_box(root, Vector3(BAY, 0.30, 0.9), Vector3(0.0, 0.10, -6.3), ridge, "IceRidge")
@@ -509,6 +603,12 @@ static func _build_vault(root: Node3D) -> void:
 	_place(root, "prop_commoriom_glacier_spire", Vector3(-7.4, 0.0, -4.6), 0.62)
 	_brazier(root, -0.2, -2.3)
 	_brazier(root, 4.9, -2.3)
+	# Signature Commoriom props behind the walk lane + warm focal contrast
+	_saturnian_astrolabe(root, -2.8, -2.15)
+	_obsidian_rune_stele(root, 2.2, -2.20)
+	_fallen_temple_drum(root, -6.0, -2.10)
+	_glacial_pressure_shards(root, 6.4, -2.20)
+	_glow(root, Vector3(-0.2, 2.1, -1.6), Color(1.0, 0.68, 0.30), 2.2, 8.0)
 	_glow(root, Vector3(-5.4, 2.4, -1.9), Color(0.36, 0.62, 1.0), 1.3, 6.5)
 	_glow(root, Vector3(5.1, 2.8, -3.4), Color(0.46, 0.38, 1.0), 1.0, 6.0)
 
@@ -526,6 +626,8 @@ static func _build_threshold(root: Node3D) -> void:
 	_place(root, "prop_commoriom_glacier_spire", Vector3(7.6, 0.0, -4.6), 0.66, true)
 	_brazier(root, -1.3, -2.3)
 	_brazier(root, 2.4, -2.3)
+	_obsidian_rune_stele(root, -2.8, -2.15)
+	_saturnian_astrolabe(root, 0.4, -2.15)
 	_glow(root, Vector3(-4.3, 2.6, -2.0), Color(0.34, 0.70, 0.86), 1.1, 6.5)
 	_glow(root, Vector3(5.0, 2.5, -1.9), Color(0.46, 0.38, 1.0), 1.5, 7.0)
 
@@ -538,7 +640,9 @@ static func _build_path(root: Node3D) -> void:
 	_place(root, "prop_stregoicavar_ruin_wall", Vector3(-0.9, 0.0, -2.7))
 	_place(root, "prop_stregoicavar_pine", Vector3(3.2, 0.0, -5.0), 1.12)
 	_place(root, "prop_stregoicavar_crag", Vector3(6.3, 0.0, -3.3), 0.85, true)
-	_glow(root, Vector3(0.1, 1.6, -3.4), Color(1.0, 0.48, 0.30), 0.6, 5.0)
+	_wayside_cross(root, -4.2, -2.15)
+	_charred_siege_timbers(root, 2.4, -2.10)
+	_iron_fire_tripod(root, 0.2, -2.05)
 
 
 ## Monolith fracture shelf: bedded limestone crags, a watch-fire on the ledge and one bent pine.
@@ -550,6 +654,11 @@ static func _build_shelf(root: Node3D) -> void:
 	_place(root, "prop_stregoicavar_pine", Vector3(0.6, 0.0, -5.2), 0.9)
 	_place(root, "prop_stregoicavar_ruin_wall", Vector3(-7.6, 0.0, -5.0), 0.8, true)
 	_watch_fire(root, -0.9, -2.8)
+	# Signature Stregoicavar props behind the lane + warm watch-fire tripod focal pool
+	_wayside_cross(root, -3.2, -2.10)
+	_charred_siege_timbers(root, 1.8, -2.15)
+	_carpathian_slate_cairn(root, 4.4, -2.15)
+	_iron_fire_tripod(root, -0.8, -2.00)
 
 
 ## The Black Stone summit: the octagonal monolith alone against the afterglow, watch-fires and
@@ -563,5 +672,7 @@ static func _build_summit(root: Node3D) -> void:
 	_place(root, "prop_stregoicavar_crag", Vector3(7.5, 0.0, -5.2), 0.62)
 	_watch_fire(root, -1.0, -2.8, true)
 	_watch_fire(root, 7.0, -2.9)
+	_carpathian_slate_cairn(root, -2.8, -2.15)
+	_wayside_cross(root, -6.2, -2.20)
 	# the fracture's light on the ground before the Stone
-	_glow(root, Vector3(3.5, 2.4, -1.7), Color(0.95, 0.16, 0.20), 1.3, 6.0)
+	_glow(root, Vector3(3.5, 2.4, -1.7), Color(0.95, 0.16, 0.20), 1.8, 7.0)
