@@ -43,6 +43,8 @@ var _replay_tutorial_btn: Button
 var _save_return_btn: Button
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
+var _fx_grid: GridContainer
+var _bind_grid: GridContainer
 var _listening_action: String = ""
 var _archive_label: Label
 var _base_journal_head: String = "FIELD JOURNAL"
@@ -529,6 +531,7 @@ func _build_journal() -> void:
 		tbtn.pressed.connect(func():
 			GameState.set_ui_text_scale(s_val)
 			_refresh_text_scale_buttons()
+			_apply_responsive_scale()
 			var mg := ui._main_game()
 			if mg != null:
 				MenuStyle.apply_text_scale(mg.hud, GameState.ui_text_scale)
@@ -538,11 +541,11 @@ func _build_journal() -> void:
 		_text_scale_btns[s_lbl] = tbtn
 	_refresh_text_scale_buttons()
 
-	var fx_grid := GridContainer.new()
-	fx_grid.columns = 3
-	fx_grid.add_theme_constant_override("h_separation", 16)
-	fx_grid.add_theme_constant_override("v_separation", 6)
-	ctrl_tab.add_child(fx_grid)
+	_fx_grid = GridContainer.new()
+	_fx_grid.columns = 3
+	_fx_grid.add_theme_constant_override("h_separation", 16)
+	_fx_grid.add_theme_constant_override("v_separation", 6)
+	ctrl_tab.add_child(_fx_grid)
 
 	_fx_shake_check = CheckBox.new()
 	_fx_shake_check.text = "SCREEN SHAKE"
@@ -552,7 +555,7 @@ func _build_journal() -> void:
 		GameState.fx_screen_shake = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_shake_check)
+	_fx_grid.add_child(_fx_shake_check)
 
 	_fx_roll_check = CheckBox.new()
 	_fx_roll_check.text = "LOCK CAMERA ROLL"
@@ -562,7 +565,7 @@ func _build_journal() -> void:
 		GameState.fx_camera_roll_lock = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_roll_check)
+	_fx_grid.add_child(_fx_roll_check)
 
 	_fx_chrom_check = CheckBox.new()
 	_fx_chrom_check.text = "CHROMATIC ABERRATION"
@@ -572,7 +575,7 @@ func _build_journal() -> void:
 		GameState.fx_chromatic_aberration = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_chrom_check)
+	_fx_grid.add_child(_fx_chrom_check)
 
 	_fx_hatch_check = CheckBox.new()
 	_fx_hatch_check.text = "INK CROSS-HATCHING"
@@ -582,7 +585,7 @@ func _build_journal() -> void:
 		GameState.fx_cross_hatch = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_hatch_check)
+	_fx_grid.add_child(_fx_hatch_check)
 
 	_fx_haptics_check = CheckBox.new()
 	_fx_haptics_check.text = "GAMEPAD HAPTICS"
@@ -594,7 +597,7 @@ func _build_journal() -> void:
 		if v:
 			GameState.pulse_haptics(0.20, 0.25, 0.08)
 	)
-	fx_grid.add_child(_fx_haptics_check)
+	_fx_grid.add_child(_fx_haptics_check)
 
 	_fx_advice_check = CheckBox.new()
 	_fx_advice_check.text = "ALWAYS SHOW KEY ADVICE"
@@ -605,7 +608,7 @@ func _build_journal() -> void:
 		GameState.fx_full_advice = v
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_advice_check)
+	_fx_grid.add_child(_fx_advice_check)
 
 	_fx_steady_check = CheckBox.new()
 	_fx_steady_check.text = "STEADY INSTRUMENTS"
@@ -620,7 +623,7 @@ func _build_journal() -> void:
 			GameState.phantom_radio_freq = -1.0
 		GameState.save_settings()
 	)
-	fx_grid.add_child(_fx_steady_check)
+	_fx_grid.add_child(_fx_steady_check)
 
 	var btn_bar := HBoxContainer.new()
 	btn_bar.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
@@ -689,12 +692,12 @@ func _build_journal() -> void:
 	MenuStyle.style_label(_rebind_status_lbl, "caption", MenuStyle.COL_BRASS_HI)
 	ctrl_tab.add_child(_rebind_status_lbl)
 
-	var bind_grid := GridContainer.new()
-	bind_grid.columns = 2
-	bind_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bind_grid.add_theme_constant_override("h_separation", MenuStyle.PAD + 12)
-	bind_grid.add_theme_constant_override("v_separation", MenuStyle.GAP_SM)
-	ctrl_tab.add_child(bind_grid)
+	_bind_grid = GridContainer.new()
+	_bind_grid.columns = 2
+	_bind_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bind_grid.add_theme_constant_override("h_separation", MenuStyle.PAD + 12)
+	_bind_grid.add_theme_constant_override("v_separation", MenuStyle.GAP_SM)
+	ctrl_tab.add_child(_bind_grid)
 
 	_rebind_btns.clear()
 	for item in GameState.REBINDABLE_ACTIONS:
@@ -710,9 +713,9 @@ func _build_journal() -> void:
 		cell.add_child(al)
 
 		var rb := Button.new()
-		rb.custom_minimum_size = Vector2(190, 28)
+		rb.custom_minimum_size = Vector2(204, 30)
 		rb.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-		rb.clip_text = true
+		rb.clip_text = false
 		rb.text = GameState.get_action_binding_label(act)
 		MenuStyle.style_button(rb)
 		_trim_button(rb)
@@ -720,7 +723,7 @@ func _build_journal() -> void:
 		rb.pressed.connect(func(): begin_rebind_action(captured_act))
 		cell.add_child(rb)
 		_rebind_btns[act] = rb
-		bind_grid.add_child(cell)
+		_bind_grid.add_child(cell)
 
 	var stick_note := Label.new()
 	stick_note.text = "Aiming: hold Flare or Charge, steer with the mouse, W/A/S/D or the right stick, release to throw."
@@ -1238,6 +1241,7 @@ func _refresh_journal_content() -> void:
 		if _tab_container:
 			_tab_container.current_tab = CONTROLS_TAB
 		_refresh_settings_controls()
+		_apply_responsive_scale()
 		return
 	var d_lbl: String = String(GameState.get_difficulty()["label"]).to_upper()
 	var mut_lbls := GameState.get_active_mutator_labels()
@@ -1487,6 +1491,27 @@ func _refresh_journal_content() -> void:
 	_archive_label.text = "ARCHIVE      Endings %d / %d   ·   Plates %d / %d   ·   Cleared %d   ·   Severed %d   ·   Best %s" % [
 		(arch["endings"] as Array).size(), GameState.ENDINGS_TOTAL, plates.size(), GameState.PLATES_TOTAL, int(arch["cleared"]), int(arch["kills"]), best_txt
 	]
+	_apply_responsive_scale()
+
+
+func _apply_responsive_scale() -> void:
+	if _journal_card == null or not is_instance_valid(_journal_card):
+		return
+	var s := clampf(GameState.ui_text_scale, 1.0, 1.5)
+	if _fx_grid and is_instance_valid(_fx_grid):
+		_fx_grid.columns = 2 if s >= 1.35 else 3
+	if _bind_grid and is_instance_valid(_bind_grid):
+		_bind_grid.columns = 1 if s >= 1.35 else 2
+	var vp := ui.get_viewport_rect().size if (ui != null and ui.is_inside_tree()) else Vector2(1280, 720)
+	if vp.x > 100.0 and vp.y > 100.0:
+		var target_w := minf(vp.x - 48.0, CARD_SIZE.x * lerpf(1.0, 1.24, (s - 1.0) * 2.0))
+		var target_h := minf(vp.y - 36.0, CARD_SIZE.y * lerpf(1.0, 1.18, (s - 1.0) * 2.0))
+		_journal_card.custom_minimum_size = Vector2(maxf(CARD_SIZE.x, target_w), maxf(CARD_SIZE.y, target_h))
+	if not _title_settings_mode and _journal_head != null:
+		if s >= 1.35:
+			_base_journal_head = "FIELD JOURNAL · %s" % GameState.get_world_date_label()
+			_journal_head.text = _base_journal_head
+	MenuStyle.apply_text_scale(_journal_card, s)
 
 
 func _refresh_scholar() -> void:

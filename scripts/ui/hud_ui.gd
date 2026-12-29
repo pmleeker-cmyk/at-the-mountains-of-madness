@@ -1016,48 +1016,48 @@ func refresh() -> void:
 		_banner_label.text = "AIMING %s · RELEASE TO THROW" % tool_lbl
 		banner_col = COL_THERMITE if is_therm_aim else (COL_FLARE_HI if GameState.aim_kind == "flare" else COL_BRASS_HI)
 	elif GameState.chapter == 5 and GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "DEEP ONE LUNGING · DASH [SPACE] OR FLARE [F]"
+		_banner_label.text = "▲ DEEP ONE LUNGING · DASH [SPACE] OR FLARE [F]"
 		banner_col = COL_FLARE_HI
 	elif GameState.chapter == 7 and GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "VOORMIS POUNCING · DASH [SPACE] OR FLARE [F]"
+		_banner_label.text = "▲ VOORMIS POUNCING · DASH [SPACE] OR FLARE [F]"
 		banner_col = COL_FLARE_HI
 	elif GameState.shoggoth_lash_windup > 0.0 or GameState.shoggoth_lash_active > 0.0:
-		_banner_label.text = "SHOGGOTH LASHING · DASH [SPACE] OR DROP [S+SPACE]"
+		_banner_label.text = "▲ SHOGGOTH LASHING · DASH [SPACE] OR DROP [S+SPACE]"
 		banner_col = COL_FLARE_HI
 	elif GameState.shoggoth_windup > 0.0:
-		_banner_label.text = "SHOGGOTH COILING · DASH [SPACE] OR FLARE [F]"
+		_banner_label.text = "▲ SHOGGOTH COILING · DASH [SPACE] OR FLARE [F]"
 		banner_col = COL_FLARE_HI
 	elif actors != null and not actors.elder_node.is_empty() and float(actors.elder_node.get("drone_windup", 0.0)) > 0.0:
-		_banner_label.text = "ELDER PIPING · DOUSE [L] OR FLASH [V]"
+		_banner_label.text = "✦ ELDER PIPING · DOUSE [L] OR FLASH [V]"
 		banner_col = COL_CYAN
 	elif GameState.chapter == 6 and game != null and game.dunwich.shock_telegraph > 0.0 and not game.dunwich.banished:
-		_banner_label.text = "UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]!"
+		_banner_label.text = "▲ UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]!"
 		banner_col = COL_VIOLET
 	elif GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and not bool(GameState.get_current_zone().get("indoor", false)):
-		_banner_label.text = "SPRING TIDE SURGE · CLIMB TO HIGHER LEDGE!"
+		_banner_label.text = "▲ SPRING TIDE SURGE · CLIMB TO HIGHER LEDGE!"
 		banner_col = COL_CYAN
 	elif GameState.chapter == 8 and GameState.stregoicavar_eclipse_timer > 0.0:
-		_banner_label.text = "MIDSUMMER ECLIPSE · ALL SPANS SOLID (%.1fS) — SHATTER THE BLACK STONE!" % GameState.stregoicavar_eclipse_timer
+		_banner_label.text = "✦ MIDSUMMER ECLIPSE · ALL SPANS SOLID (%.1fS) — SHATTER THE BLACK STONE!" % GameState.stregoicavar_eclipse_timer
 		banner_col = COL_CYAN
 		_banner_kind = "notice"
 	elif GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0 and absf(GameState.player_x - GameState.stregoicavar_shadow_x) < 3.4:
-		_banner_label.text = "MONOLITH SHADOW · STEP CLEAR OR SEEK WATCH-FIRE!"
+		_banner_label.text = "✦ MONOLITH SHADOW · STEP CLEAR OR SEEK WATCH-FIRE!"
 		banner_col = COL_VIOLET
 	elif GameState.escape_active and GameState.escape_mode == "seal":
 		var dist := maxi(0, roundi(GameState.player_x - GameState.stove_x))
-		_banner_label.text = "COLLAPSE IN PROGRESS · FLEE TO LAKE'S CAMP (%dM)" % dist
+		_banner_label.text = "▲ COLLAPSE IN PROGRESS · FLEE TO LAKE'S CAMP (%dM)" % dist
 		banner_col = COL_FLARE_HI
 		_banner_kind = "notice"
 	elif GameState.escape_active and GameState.escape_mode == "open":
 		_banner_kind = "notice"
 		if not GameState.gate_opened:
-			_banner_label.text = "GATE UNSEALING · HOLD THE THRESHOLD (%.1fS)" % maxf(0.0, GameState.gate_open_timer)
+			_banner_label.text = "▲ GATE UNSEALING · HOLD THE THRESHOLD (%.1fS)" % maxf(0.0, GameState.gate_open_timer)
 			banner_col = COL_FLARE_HI
 		else:
-			_banner_label.text = "THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
+			_banner_label.text = "✦ THE FIVE-POINTED GATE IS OPEN · STEP BEYOND"
 			banner_col = COL_CYAN
 	elif GameState.gust_state in ["active", "blowing"]:
-		_banner_label.text = "KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "KATABATIC WHITEOUT · CROUCH [S/SHIFT] OR CAIRN"
+		_banner_label.text = "◆ KATABATIC WHITEOUT · SHELTERED" if GameState.sheltered_wind else "▲ KATABATIC WHITEOUT · CROUCH [S/SHIFT] OR CAIRN"
 		banner_col = COL_CYAN if GameState.sheltered_wind else COL_FLARE_HI
 		if GameState.sheltered_wind:
 			_banner_kind = "notice"
@@ -1317,12 +1317,15 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 	var p_text := ""
 	var p_wx := GameState.player_x
 	var p_wy := GameState.player_y + 2.45
+	var p_elder := false
 	var h := GameState.get_nearest_hotspot(2.9)
 	if not h.is_empty() and not (h["id"] == "gate" and GameState.escape_active):
 		var h_lbl := String(h["label"])
-		if String(h.get("kind", "")) == "mural" and String(h["id"]) == GameState.shifted_mural_id and not GameState.shifted_mural_redecoded:
+		var h_kind := String(h.get("kind", ""))
+		if h_kind == "mural" and String(h["id"]) == GameState.shifted_mural_id and not GameState.shifted_mural_redecoded:
 			h_lbl += " (ALTERED RELIEF)"
-		p_text = "[E] %s" % h_lbl
+		p_elder = h_kind in ["mural", "beacon", "pylon", "gate", "zann_pipe", "yith_scroll"] or (h_kind == "elder_tablet" and GameState.chapter in [1, 2, 3, 7])
+		p_text = "[E] %s%s" % ["✦ " if p_elder else "", h_lbl]
 		p_wx = float(h["x"])
 		p_wy = float(h.get("y", 0.0)) + 2.28
 	else:
@@ -1376,6 +1379,10 @@ func update_dynamic(dt: float, cam: Camera3D) -> void:
 		_prompt_panel.visible = false
 	else:
 		_set_prompt_text(GameState.key_text(p_text))
+		var p_sb := _prompt_panel.get_theme_stylebox("panel") as StyleBoxFlat
+		if p_sb:
+			p_sb.border_color = COL_CYAN if p_elder else MenuStyle.COL_BRASS
+		_prompt_label.add_theme_color_override("font_color", COL_CYAN if p_elder else COL_SNOW)
 		_prompt_panel.visible = true
 		var screen_pos := cam.unproject_position(Vector3(p_wx, p_wy, 0.0))
 		var psz := _prompt_panel.get_combined_minimum_size().max(_prompt_panel.size)
