@@ -79,8 +79,9 @@ void fragment() {
 	float n_diff = max(max(length(nc - nl), length(nc - nr)), max(length(nc - nt), length(nc - nb)));
 	float normal_edge = smoothstep(normal_threshold, normal_threshold + 0.32, n_diff);
 
-	// Distance fade: crisp ink in foreground/play lane, quiet atmospheric background
-	float dist_fade = 1.0 - smoothstep(depth_fade_start, depth_fade_end, dc);
+	// Distance fade: bold ink on characters/usable lane, thin on midground scenery, almost none in distance
+	float near_boost = mix(1.28, 0.62, smoothstep(8.5, 16.5, dc));
+	float dist_fade = (1.0 - smoothstep(depth_fade_start, depth_fade_end - 2.5, dc));
 
 	// Reduce ink clutter on background surfaces strictly behind Dyer's plane
 	float bg_quiet = 1.0;
@@ -88,11 +89,11 @@ void fragment() {
 		float behind_dyer = smoothstep(dyer_depth + 0.35, dyer_depth + 1.85, dc);
 		vec2 d_delta = (uv - dyer_screen_uv) * vec2(1.55, 0.82);
 		float halo = 1.0 - smoothstep(0.06, 0.36, length(d_delta));
-		float cut = clamp(behind_dyer * (0.28 + 0.46 * halo) * clamp(dyer_focus_strength, 0.0, 1.5), 0.0, 0.80);
+		float cut = clamp(behind_dyer * (0.34 + 0.48 * halo) * clamp(dyer_focus_strength, 0.0, 1.5), 0.0, 0.84);
 		bg_quiet = 1.0 - cut;
 	}
 
-	float edge = max(depth_edge, normal_edge * 0.78) * dist_fade * bg_quiet;
+	float edge = max(depth_edge, normal_edge * 0.68) * dist_fade * bg_quiet * near_boost;
 	float alpha = clamp(edge * outline_strength, 0.0, 0.96);
 
 	if (alpha <= 0.01) {

@@ -81,6 +81,7 @@ var _dyer_joints: Dictionary = {}
 var _parka_joints: Dictionary = {}
 var _professor_joints: Dictionary = {}
 var _shoggoth_joints: Dictionary = {}
+var _shoggoth_eye_nodes: Array[Node3D] = []
 var _foot_step_side: int = 1
 var _last_shog_trail_x: float = -999.0
 const GLANCE_REACH := 3.4 # metres within which the Professor looks at something he could use
@@ -684,7 +685,27 @@ func _build_shoggoth() -> void:
 
 	shoggoth_mesh = _load_glb("res://assets/models/creature_shoggoth.glb")
 	shoggoth_mesh.scale = Vector3(1.06, 0.78, 1.06)
-	_apply_actor_grit(shoggoth_mesh, _slime_normal_tex, 1.4, 0.22, 0.46)
+	_apply_actor_grit(shoggoth_mesh, _slime_normal_tex, 1.4, 0.14, 0.78)
+	_shoggoth_eye_nodes.clear()
+	for mi_n in shoggoth_mesh.find_children("*", "MeshInstance3D", true, false):
+		var smi := mi_n as MeshInstance3D
+		var nm := smi.name.to_lower()
+		if ("eye" in nm) and not ("socket" in nm) and not ("pupil" in nm):
+			_shoggoth_eye_nodes.append(smi)
+			continue
+		if smi.mesh == null:
+			continue
+		for s in range(smi.mesh.get_surface_count()):
+			var mat := (smi.get_surface_override_material(s) if smi.get_surface_override_material(s) != null else smi.mesh.surface_get_material(s)) as StandardMaterial3D
+			if mat == null or mat.emission_enabled:
+				continue
+			var wet := mat.duplicate() as StandardMaterial3D
+			wet.roughness = 0.09
+			wet.metallic_specular = 0.92
+			wet.clearcoat_enabled = true
+			wet.clearcoat = 0.95
+			wet.clearcoat_roughness = 0.06
+			smi.set_surface_override_material(s, wet)
 	_shoggoth_joints.clear()
 	_collect_joints(shoggoth_mesh, _shoggoth_joints)
 	shoggoth_root.add_child(shoggoth_mesh)
@@ -1923,37 +1944,66 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lash_windup > 0.0:
 		# Unmistakable physical coil-back and crimson swell before erupting
 		var w_jitter := sin(_time * 48.0) * 0.07
-		shoggoth_mesh.scale = Vector3(0.86 + w_jitter, 1.02 - w_jitter * 0.4, 1.18)
+		shoggoth_mesh.scale = Vector3(0.98 + w_jitter, 1.12 - w_jitter * 0.4, 1.22)
 		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, -shog_dir * 0.46, clampf(delta * 12.0, 0.0, 1.0))
 		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, shog_dir * 0.24, clampf(delta * 12.0, 0.0, 1.0))
-		shoggoth_glow.light_color = Color(1.0, 0.16, 0.10)
-		shoggoth_glow.light_energy = 9.5 + sin(_time * 40.0) * 2.4
+		shoggoth_mesh.rotation.y = sin(_time * 18.0) * 0.08
+		shoggoth_glow.light_color = Color(1.0, 0.14, 0.08)
+		shoggoth_glow.light_energy = 8.8 + sin(_time * 40.0) * 2.2
 	elif GameState.shoggoth_state == "LUNGE":
 		# Violent forward stretch and low predatory lean
-		shoggoth_mesh.scale = Vector3(1.24, 0.68, 1.02)
+		shoggoth_mesh.scale = Vector3(1.28, 0.74, 1.06)
 		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, shog_dir * 0.36, clampf(delta * 18.0, 0.0, 1.0))
 		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, -shog_dir * 0.20, clampf(delta * 18.0, 0.0, 1.0))
-		shoggoth_glow.light_color = Color(1.0, 0.26, 0.14)
-		shoggoth_glow.light_energy = 8.2
+		shoggoth_mesh.rotation.y = lerpf(shoggoth_mesh.rotation.y, 0.0, clampf(delta * 12.0, 0.0, 1.0))
+		shoggoth_glow.light_color = Color(1.0, 0.24, 0.12)
+		shoggoth_glow.light_energy = 7.6
 	elif GameState.shoggoth_stun > 0.0:
 		# Flattened staggered recoil with amber-stun shudder
 		var st_shudder := sin(_time * 32.0) * 0.05
-		shoggoth_mesh.scale = Vector3(1.18 + st_shudder, 0.56 - st_shudder * 0.5, 1.14)
+		shoggoth_mesh.scale = Vector3(1.18 + st_shudder, 0.54 - st_shudder * 0.5, 1.14)
 		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, -shog_dir * 0.25, clampf(delta * 10.0, 0.0, 1.0))
 		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, shog_dir * 0.12, clampf(delta * 10.0, 0.0, 1.0))
 		shoggoth_glow.light_color = Color(0.96, 0.62, 0.24)
-		shoggoth_glow.light_energy = 5.4
-	else:
-		var rate := 6.5 if GameState.shoggoth_state == "HUNT" else 3.4
+		shoggoth_glow.light_energy = 4.6
+	elif GameState.shoggoth_state == "HUNT" or GameState.escape_active or lashing:
+		var h_rate := 5.8
 		shoggoth_mesh.scale = Vector3(
-			1.06 + sin(_time * rate) * 0.06,
-			0.78 + cos(_time * rate * 0.85) * 0.04,
-			1.06
+			0.96 + sin(_time * h_rate) * 0.08,
+			0.72 + cos(_time * h_rate * 0.85) * 0.07,
+			0.98 + sin(_time * 3.7) * 0.06
 		)
 		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-		shoggoth_glow.light_color = Color(0.96, 0.22, 0.14)
-		shoggoth_glow.light_energy = 5.6 if (GameState.escape_active or GameState.sonar_ping_timer > 0.0 or GameState.shoggoth_state == "HUNT" or lashing) else 2.4
+		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, sin(_time * 2.8) * 0.06, clampf(delta * 6.0, 0.0, 1.0))
+		shoggoth_mesh.rotation.y = sin(_time * 2.2) * 0.12
+		shoggoth_glow.light_color = Color(0.86, 0.18, 0.12)
+		shoggoth_glow.light_energy = 2.8
+	else:
+		# Show less until it attacks: low-slung dark wet shifting mass in the shadows
+		var s_rate := 2.6
+		shoggoth_mesh.scale = Vector3(
+			0.82 + sin(_time * s_rate) * 0.09,
+			0.54 + cos(_time * s_rate * 0.78) * 0.06,
+			0.84 + sin(_time * 1.9) * 0.07
+		)
+		shoggoth_mesh.position.x = lerpf(shoggoth_mesh.position.x, 0.0, clampf(delta * 6.0, 0.0, 1.0))
+		shoggoth_mesh.rotation.z = lerpf(shoggoth_mesh.rotation.z, sin(_time * 1.5) * 0.05, clampf(delta * 5.0, 0.0, 1.0))
+		shoggoth_mesh.rotation.y = sin(_time * 1.2) * 0.16
+		shoggoth_glow.light_color = Color(0.65, 0.16, 0.12)
+		shoggoth_glow.light_energy = 0.75
+
+	# Eyes that asynchronously open and close (wide open when attacking)
+	var wide_open := GameState.shoggoth_windup > 0.0 or GameState.shoggoth_state == "LUNGE"
+	for e_i in range(_shoggoth_eye_nodes.size()):
+		var en := _shoggoth_eye_nodes[e_i]
+		if not is_instance_valid(en):
+			continue
+		if wide_open:
+			en.scale = Vector3(1.18, 1.18, 1.18)
+		else:
+			var ph := fmod(_time * (0.42 + float(e_i % 5) * 0.09) + float(e_i) * 0.67, 1.0)
+			var lid := 0.12 if (ph > 0.86 and ph < 0.94) else 1.0
+			en.scale = en.scale.lerp(Vector3(1.0, lid, 1.0), clampf(delta * 16.0, 0.0, 1.0))
 
 	if shoggoth_lunge_telegraph:
 		var show_tele := show_shog and GameState.shoggoth_windup > 0.0

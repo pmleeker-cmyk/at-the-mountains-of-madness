@@ -681,11 +681,9 @@ def _add_distant_elder_city_towers(y_dist=25.5, scale_mul=1.0):
     mat_tower = _make_mat("ElderCity_Obsidian", (0.024, 0.032, 0.044, 1.0), 0.88, 0.08)
     mat_slit = _make_mat(
         "ElderCity_Slit",
-        (0.14, 0.36, 0.44, 1.0),
-        0.45,
-        0.0,
-        emission=(0.20, 0.56, 0.68, 1.0),
-        em_strength=0.65,
+        (0.32, 0.44, 0.52, 1.0),
+        0.64,
+        0.04,
     )
 
     # (x, y, base_r, height, tiers)
@@ -1215,12 +1213,12 @@ def build_sculpted_penguin():
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
 
-    mat_plumage = _make_mat("AlbinoPlumage", (0.56, 0.57, 0.54, 1.0), 0.94, 0.0)
-    mat_mantle = _make_mat("AlbinoBack", (0.34, 0.37, 0.39, 1.0), 0.92, 0.0)
-    mat_beak = _make_mat("PaleBeak", (0.48, 0.41, 0.31, 1.0), 0.72, 0.04)
+    mat_plumage = _make_mat("AlbinoPlumage", (0.48, 0.50, 0.48, 1.0), 0.95, 0.0)
+    mat_mantle = _make_mat("AlbinoBack", (0.13, 0.16, 0.21, 1.0), 0.90, 0.0)
+    mat_beak = _make_mat("PaleBeak", (0.62, 0.40, 0.18, 1.0), 0.65, 0.04)
     mat_socket = _make_mat("EyeSocket", (0.015, 0.018, 0.022, 1.0), 0.92, 0.0)
-    mat_blind = _make_mat("BlindMilkyEye", (0.68, 0.72, 0.70, 1.0), 0.25, 0.0)
-    mat_feet = _make_mat("PaleFeet", (0.32, 0.27, 0.23, 1.0), 0.88, 0.0)
+    mat_blind = _make_mat("BlindMilkyEye", (0.74, 0.78, 0.76, 1.0), 0.22, 0.0)
+    mat_feet = _make_mat("PaleFeet", (0.42, 0.28, 0.16, 1.0), 0.88, 0.0)
 
     torso_specs = [
         (-0.28, 0.0, 0.24, 0.24, 0.22, 0.02, 0.10, -0.18),
@@ -1230,7 +1228,7 @@ def build_sculpted_penguin():
         ( 0.00, 0.0, 1.48, 0.43, 0.37, 0.08, 0.14,  0.16),
         ( 0.08, 0.0, 1.72, 0.28, 0.25, 0.04, 0.10,  0.12),
     ]
-    torso_rings = [_make_ellipse_ring(*s[:5], sides=8, pinch_front=s[5], flatten_back=s[6], z_slope=s[7]) for s in torso_specs]
+    torso_rings = [_make_ellipse_ring(*s[:5], sides=16, pinch_front=s[5], flatten_back=s[6], z_slope=s[7]) for s in torso_specs]
     _loft_rings("Penguin_Torso", torso_rings, mat_plumage)
 
     mantle_specs = [
@@ -1240,13 +1238,13 @@ def build_sculpted_penguin():
         (-0.16, 0.0, 1.48, 0.33, 0.36, -0.08, 0.0,  0.14),
         (-0.02, 0.0, 1.74, 0.23, 0.25, -0.04, 0.0,  0.10),
     ]
-    mantle_rings = [_make_ellipse_ring(*s[:5], sides=8, pinch_front=s[5], flatten_back=s[6], z_slope=s[7]) for s in mantle_specs]
+    mantle_rings = [_make_ellipse_ring(*s[:5], sides=16, pinch_front=s[5], flatten_back=s[6], z_slope=s[7]) for s in mantle_specs]
     _loft_rings("Penguin_Mantle", mantle_rings, mat_mantle)
 
     tail_rings = [
-        _make_ellipse_ring(-0.24, 0.0, 0.34, 0.18, 0.16, sides=6),
-        _make_ellipse_ring(-0.44, 0.0, 0.18, 0.12, 0.11, sides=6),
-        _make_ellipse_ring(-0.56, 0.0, 0.08, 0.05, 0.04, sides=6),
+        _make_ellipse_ring(-0.24, 0.0, 0.34, 0.18, 0.16, sides=10),
+        _make_ellipse_ring(-0.44, 0.0, 0.18, 0.12, 0.11, sides=10),
+        _make_ellipse_ring(-0.56, 0.0, 0.08, 0.05, 0.04, sides=10),
     ]
     _loft_rings("Penguin_Tail", tail_rings, mat_mantle)
 
@@ -1256,46 +1254,46 @@ def build_sculpted_penguin():
     head_parts = []
 
     neck_rings = [
-        _make_ellipse_ring(0.08, 0.0, 1.66, 0.24, 0.22, sides=8),
-        _make_ellipse_ring(0.18, 0.0, 1.86, 0.20, 0.19, sides=8, z_slope=0.14),
-        _make_ellipse_ring(0.24, 0.0, 2.02, 0.26, 0.23, sides=8, pinch_front=0.06, z_slope=0.10),
-        _make_ellipse_ring(0.20, 0.0, 2.22, 0.25, 0.22, sides=8, pinch_front=0.08, flatten_back=0.18),
-        _make_ellipse_ring(0.16, 0.0, 2.34, 0.15, 0.14, sides=8),
+        _make_ellipse_ring(0.08, 0.0, 1.66, 0.24, 0.22, sides=16),
+        _make_ellipse_ring(0.18, 0.0, 1.86, 0.20, 0.19, sides=16, z_slope=0.14),
+        _make_ellipse_ring(0.24, 0.0, 2.02, 0.26, 0.23, sides=16, pinch_front=0.06, z_slope=0.10),
+        _make_ellipse_ring(0.20, 0.0, 2.22, 0.25, 0.22, sides=16, pinch_front=0.08, flatten_back=0.18),
+        _make_ellipse_ring(0.16, 0.0, 2.34, 0.15, 0.14, sides=16),
     ]
     head_parts.append(_loft_rings("Penguin_Skull", neck_rings, mat_plumage))
 
     brow_rings = [
-        _make_ellipse_ring(0.32, 0.0, 2.16, 0.18, 0.25, sides=6),
-        _make_ellipse_ring(0.36, 0.0, 2.23, 0.15, 0.23, sides=6),
+        _make_ellipse_ring(0.32, 0.0, 2.16, 0.18, 0.25, sides=10),
+        _make_ellipse_ring(0.36, 0.0, 2.23, 0.15, 0.23, sides=10),
     ]
     head_parts.append(_loft_rings("Penguin_Brow", brow_rings, mat_mantle))
 
     for side, sy in (("Front", -0.17), ("Back", 0.17)):
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.065, location=(0.35, sy, 2.11))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.068, location=(0.35, sy, 2.11))
         sock = bpy.context.active_object
         sock.name = f"EyeSocket_{side}"
         sock.scale = (0.9, 0.65, 0.85)
         sock.data.materials.append(mat_socket)
         head_parts.append(sock)
 
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.032, location=(0.38, sy * 1.06, 2.11))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.036, location=(0.385, sy * 1.08, 2.11))
         orb = bpy.context.active_object
         orb.name = f"BlindEye_{side}"
         orb.data.materials.append(mat_blind)
         head_parts.append(orb)
 
     beak_u_rings = [
-        _make_ellipse_ring(0.42, 0.0, 2.09, 0.08, 0.10, sides=5),
-        _make_ellipse_ring(0.66, 0.0, 2.06, 0.055, 0.065, sides=5),
-        _make_ellipse_ring(0.86, 0.0, 1.98, 0.025, 0.032, sides=5),
-        _make_ellipse_ring(0.94, 0.0, 1.88, 0.008, 0.010, sides=5),
+        _make_ellipse_ring(0.42, 0.0, 2.09, 0.09, 0.10, sides=8),
+        _make_ellipse_ring(0.68, 0.0, 2.05, 0.06, 0.068, sides=8),
+        _make_ellipse_ring(0.92, 0.0, 1.96, 0.028, 0.034, sides=8),
+        _make_ellipse_ring(1.02, 0.0, 1.84, 0.009, 0.011, sides=8),
     ]
     head_parts.append(_loft_rings("Beak_Upper", beak_u_rings, mat_beak))
 
     beak_l_rings = [
-        _make_ellipse_ring(0.40, 0.0, 1.98, 0.06, 0.08, sides=5),
-        _make_ellipse_ring(0.62, 0.0, 1.93, 0.04, 0.05, sides=5),
-        _make_ellipse_ring(0.78, 0.0, 1.89, 0.015, 0.018, sides=5),
+        _make_ellipse_ring(0.40, 0.0, 1.98, 0.065, 0.08, sides=8),
+        _make_ellipse_ring(0.64, 0.0, 1.93, 0.042, 0.052, sides=8),
+        _make_ellipse_ring(0.82, 0.0, 1.87, 0.016, 0.020, sides=8),
     ]
     head_parts.append(_loft_rings("Beak_Lower", beak_l_rings, mat_beak))
     _parent_to_pivot(rig_head, head_parts)

@@ -546,15 +546,30 @@ func _apply_part5_visual_polish() -> void:
 				if is_neon_cyan and not ("lens" in nlow or "lamp" in nlow or "orb" in nlow or "beacon" in nlow):
 					var ice := mat.duplicate() as StandardMaterial3D
 					ice.emission_enabled = false
-					ice.albedo_color = Color(0.54, 0.70, 0.82)
-					ice.roughness = 0.62
+					ice.albedo_color = Color(0.50, 0.64, 0.76)
+					ice.roughness = 0.64
 					ice.metallic = 0.04
 					mi.set_surface_override_material(s, ice)
-				elif "plane" in nlow or "fuselage" in nlow or "dornier" in nlow or "wing" in nlow:
+				elif "plane" in nlow or "fuselage" in nlow or "dornier" in nlow or "wing" in nlow or "tail" in nlow:
 					var pm := mat.duplicate() as StandardMaterial3D
-					pm.albedo_color = pm.albedo_color.lightened(0.22)
-					pm.roughness = minf(pm.roughness, 0.68)
+					if pm.albedo_color.r > pm.albedo_color.b + 0.12:
+						pm.albedo_color = pm.albedo_color.darkened(0.14) # richer crimson fin/stripe contrast
+					else:
+						pm.albedo_color = pm.albedo_color.lightened(0.28) # lift silver fuselage against fog
+					pm.roughness = 0.56
+					pm.metallic = 0.22
 					mi.set_surface_override_material(s, pm)
+				elif "rock" in nlow or "boulder" in nlow or "cairn" in nlow:
+					var rm := mat.duplicate() as StandardMaterial3D
+					rm.roughness = 0.96
+					rm.metallic = 0.0
+					rm.metallic_specular = 0.08
+					rm.albedo_color = rm.albedo_color.lerp(Color(0.32, 0.38, 0.44), 0.35)
+					rm.normal_enabled = true
+					rm.normal_texture = _stone_normal_tex
+					rm.normal_scale = 1.65
+					mi.set_surface_override_material(s, rm)
+		_build_camp_snow_details()
 
 	# 2. Commoriom: prevent the right-side floor behind the arch from blowing out to white
 	if ch == 7:
@@ -616,6 +631,96 @@ func _apply_part5_visual_polish() -> void:
 					var cm := mat.duplicate() as StandardMaterial3D
 					cm.albedo_color = cm.albedo_color.lerp(crate_tint, 0.45)
 					mi.set_surface_override_material(s, cm)
+
+
+func _build_camp_snow_details() -> void:
+	if _prop_root == null:
+		return
+	var snow_root := Node3D.new()
+	snow_root.name = "CampSnowDetails"
+	_prop_root.add_child(snow_root)
+
+	# Warm focal key light anchored on Lake's Camp stove/tent (Study-style single focal pool)
+	var focal := OmniLight3D.new()
+	focal.name = "CampFocalWarmLight"
+	focal.light_color = Color(1.0, 0.72, 0.36)
+	focal.light_energy = 4.2
+	focal.omni_range = 10.5
+	focal.omni_attenuation = 1.65
+	focal.position = Vector3(GameState.stove_x + 1.2, 2.2, 1.35)
+	snow_root.add_child(focal)
+
+	# Matte cool-shadowed snow material for wind ridges & banked drifts
+	var drift_mat := StandardMaterial3D.new()
+	drift_mat.albedo_color = Color(0.70, 0.76, 0.82)
+	drift_mat.roughness = 0.94
+	drift_mat.metallic = 0.0
+	drift_mat.metallic_specular = 0.08
+	drift_mat.normal_enabled = true
+	drift_mat.normal_texture = _stone_normal_tex
+	drift_mat.normal_scale = 0.35
+
+	# Banked snow drifts against the stove, tent, and supply crates
+	var drifts := [
+		[GameState.stove_x - 0.85, -0.45, Vector3(1.15, 0.24, 0.72)],
+		[GameState.stove_x + 2.85, -1.35, Vector3(2.20, 0.34, 1.05)],
+		[11.0, -0.85, Vector3(1.85, 0.28, 0.88)],
+		[15.6, -1.10, Vector3(2.40, 0.36, 1.12)],
+		[18.8, -0.65, Vector3(1.65, 0.22, 0.80)],
+	]
+	for i in range(drifts.size()):
+		var d: Array = drifts[i]
+		var dm := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 14
+		sm.rings = 7
+		sm.material = drift_mat
+		dm.mesh = sm
+		dm.name = "CampSnowDrift_%d" % i
+		dm.scale = d[2]
+		dm.position = Vector3(float(d[0]), 0.04, float(d[1]))
+		dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		snow_root.add_child(dm)
+
+	# Low wind-ridge ripples across the camp clearing so snow isn't a flat white sheet
+	var ridge_mat := StandardMaterial3D.new()
+	ridge_mat.albedo_color = Color(0.62, 0.70, 0.78)
+	ridge_mat.roughness = 0.96
+	ridge_mat.metallic_specular = 0.05
+	for r_i in range(6):
+		var rx := 2.8 + float(r_i) * 3.1
+		var rz := 0.95 if (r_i % 2 == 0) else 0.35
+		var rm := MeshInstance3D.new()
+		var cm := BoxMesh.new()
+		cm.size = Vector3(2.4, 0.045, 0.26)
+		cm.material = ridge_mat
+		rm.mesh = cm
+		rm.name = "CampWindRidge_%d" % r_i
+		rm.position = Vector3(rx, 0.015, rz)
+		rm.rotation_degrees.y = -11.0 + float(r_i % 3) * 5.0
+		rm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		snow_root.add_child(rm)
+
+	# Subtle boot footprint trail leading from Lake's Camp tent out toward the wrecked sled
+	var print_mat := StandardMaterial3D.new()
+	print_mat.albedo_color = Color(0.46, 0.54, 0.64)
+	print_mat.roughness = 0.98
+	print_mat.metallic_specular = 0.02
+	for f_i in range(16):
+		var fx := 5.2 + float(f_i) * 0.92
+		var fz := 0.08 if (f_i % 2 == 0) else -0.10
+		var fp := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = Vector3(0.28, 0.012, 0.13)
+		fbm.material = print_mat
+		fp.mesh = fbm
+		fp.name = "CampFootprint_%d" % f_i
+		fp.position = Vector3(fx, 0.008, fz)
+		fp.rotation_degrees.y = 4.0 if (f_i % 2 == 0) else -4.0
+		fp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		snow_root.add_child(fp)
 
 
 func _collect_subtree_meshes(node: Node, parent_xf: Transform3D, out_meshes: Array, out_bounds: Dictionary) -> void:
