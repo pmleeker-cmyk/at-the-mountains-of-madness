@@ -38,6 +38,7 @@ var _fx_advice_check: CheckBox
 var _fx_steady_check: CheckBox
 var _fx_hatch_check: CheckBox
 var _fs_btn: Button
+var _replay_tutorial_btn: Button
 var _save_return_btn: Button
 var _rebind_btns: Dictionary = {}
 var _rebind_status_lbl: Label
@@ -622,6 +623,23 @@ func _build_journal() -> void:
 	)
 	btn_bar.add_child(reset_binds_btn)
 
+	_replay_tutorial_btn = Button.new()
+	_replay_tutorial_btn.name = "ReplayTutorialBtn"
+	_replay_tutorial_btn.text = "REPLAY TUTORIAL"
+	_replay_tutorial_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(_replay_tutorial_btn)
+	_replay_tutorial_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		GameState.replay_tutorial(true)
+		if ui.title:
+			ui.title.sync_title_controls()
+		var mg := ui._main_game()
+		if mg and mg.hud:
+			mg.hud.refresh()
+		GameState.toast_requested.emit("Tutorial reset — guided prompts will appear as needed.", 3.2)
+	)
+	btn_bar.add_child(_replay_tutorial_btn)
+
 	var bar_gap := Control.new()
 	bar_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_bar.add_child(bar_gap)
@@ -817,6 +835,7 @@ func toggle_journal(force = null) -> void:
 	GameState.journal_open = next
 	_journal_overlay.visible = next
 	if next:
+		GameState.note_tutorial_journal()
 		ui.radio.toggle_radio(false)
 		ui.rubbing.close_mural_rubbing()
 		ui.star_lock.close_star_lock()

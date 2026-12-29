@@ -207,6 +207,8 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 func launch_antarctic_expedition() -> void:
 	modals.dialog.close_log()
 	GameState.is_daily_dispatch = false
+	if GameState.is_tutorial_active() and GuidedOpening.step_chapter(GameState.tutorial_step) == 0:
+		GameState.set_tutorial_step("jump", true)
 	GameState.build_expedition(GameState.random_seed_code(), GameState.difficulty)
 	GameState.apply_campus_preps()
 	rebuild_all()
@@ -549,6 +551,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not in_study:
 			GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
 			AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
+			GameState.note_tutorial_lamp()
 			hud.refresh()
 	elif event.is_action_pressed("jump"):
 		if not GameState.in_low_tunnel and not Input.is_physical_key_pressed(KEY_SHIFT):
@@ -937,8 +940,14 @@ func step_simulation(delta: float) -> void:
 	GameState.jump_buffer = maxf(0.0, GameState.jump_buffer - dt)
 	GameState.drop_through_timer = maxf(0.0, GameState.drop_through_timer - dt)
 	GameState.crouch_tap_timer = maxf(0.0, GameState.crouch_tap_timer - dt)
+	GameState.tutorial_protect_toast_cd = maxf(0.0, GameState.tutorial_protect_toast_cd - dt)
 
+	var prev_px := GameState.player_x
 	var moving := player.update_movement(dt, in_ruins, is_sea)
+	var step_dx := absf(GameState.player_x - prev_px)
+	if step_dx > 0.001:
+		GameState.note_tutorial_move(step_dx)
+		GameState.note_tutorial_noise(step_dx)
 
 	hazards._update_weather_and_hazards(dt, cur_zone, in_ruins, moving)
 	interactions._update_field_observations()
@@ -948,6 +957,8 @@ func step_simulation(delta: float) -> void:
 	predators._update_creatures(dt)
 	mythos.update(dt)
 	survival._update_survival_and_ambience(dt, cur_zone, in_ruins, is_sea)
+	if GameState.hidden_full:
+		GameState.note_tutorial_hiding()
 
 	actors.sync_visuals(dt, moving)
 	hud.update_dynamic(dt, actors.camera)

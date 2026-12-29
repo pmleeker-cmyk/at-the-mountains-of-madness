@@ -703,6 +703,7 @@ func release_aimed_throw() -> bool:
 		GameState.emit_echo(GameState.player_x, 12.0, 7.5)
 		if GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0:
 			GameState.stregoicavar_midnight_timer = maxf(0.0, GameState.stregoicavar_midnight_timer - 1.5)
+		GameState.note_tutorial_flare()
 		hud.refresh()
 		return true
 	elif kind == "charge":
@@ -748,6 +749,7 @@ func _try_consume_jump() -> bool:
 	var in_ruins := bool(GameState.get_current_zone().get("indoor", false))
 	var puff_col := Color(0.70, 0.82, 0.90) if not in_ruins else Color(0.28, 0.30, 0.34)
 	_spawn_move_debris(GameState.player_x, GameState.player_y + 0.1, puff_col, 4)
+	GameState.note_tutorial_jump()
 	return true
 
 
@@ -797,6 +799,7 @@ func _trigger_dash() -> void:
 	var puff_col := Color(0.61, 0.90, 0.93) if perfect_evade else (Color(0.68, 0.80, 0.88) if not in_ruins else Color(0.26, 0.29, 0.32))
 	_spawn_move_debris(GameState.player_x - float(GameState.dash_dir) * 0.3, GameState.player_y + 0.15, puff_col, 8 if perfect_evade else 5)
 	GameState.emit_echo(GameState.player_x, 3.0 if perfect_evade else 5.0, 2.2 if perfect_evade else 3.8)
+	GameState.note_tutorial_dash()
 
 
 func _spawn_move_debris(wx: float, wy: float, col: Color, count: int) -> void:

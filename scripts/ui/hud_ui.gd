@@ -98,6 +98,9 @@ var _banner_kind: String = "" # "critical", "notice", "status", "ambient" or ""
 var _surveyor_strip: _SurveyorStrip
 var _thought_panel: PanelContainer
 var _thought_label: Label
+var _tutorial_panel: PanelContainer
+var _tutorial_label: Label
+var _tutorial_skip_btn: Button
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _prompt_panel: PanelContainer
@@ -443,6 +446,7 @@ func _build_top_right() -> void:
 			return
 		GameState.lamp_on = (not GameState.lamp_on) and GameState.battery > 0.0
 		AudioEngine.play_sfx("lamp_on" if GameState.lamp_on else "lamp_off")
+		GameState.note_tutorial_lamp()
 		refresh()
 	)
 	actions.add_child(_lamp_btn)
@@ -627,6 +631,32 @@ func _build_bottom() -> void:
 	_thought_label.add_theme_color_override("font_color", COL_SNOW)
 	_thought_panel.add_child(_thought_label)
 
+	# Part 5 Guided Opening prompt: one short sentence in Dyer's voice + clickable Skip button
+	_tutorial_panel = _panel(_plate(0.84, Color(MenuStyle.COL_BRASS, 0.58), 14, 6))
+	_tutorial_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_tutorial_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tutorial_panel.visible = false
+	sub_col.add_child(_tutorial_panel)
+	var tut_row := HBoxContainer.new()
+	tut_row.add_theme_constant_override("separation", 14)
+	tut_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tut_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tutorial_panel.add_child(tut_row)
+	_tutorial_label = Label.new()
+	_tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_label.add_theme_font_size_override("font_size", HUD_FS_TEXT)
+	_tutorial_label.add_theme_color_override("font_color", COL_SNOW)
+	tut_row.add_child(_tutorial_label)
+	_tutorial_skip_btn = _quiet_button("SKIP")
+	_tutorial_skip_btn.name = "TutorialSkipBtn"
+	_tutorial_skip_btn.add_theme_color_override("font_color", COL_BRASS_HI)
+	_tutorial_skip_btn.pressed.connect(func():
+		AudioEngine.play_sfx("paper", -6.0)
+		GameState.skip_tutorial(true)
+		refresh()
+	)
+	tut_row.add_child(_tutorial_skip_btn)
+
 
 ## The small tags that float over things in the world: the brass "[E] ..."
 ## prompt and the red danger warning.
@@ -679,6 +709,8 @@ func set_gameplay_visible(vis: bool) -> void:
 		_thought_panel.visible = false
 		_prompt_panel.visible = false
 		_danger_panel.visible = false
+	if _tutorial_panel:
+		_tutorial_panel.visible = false
 	if _dmg_panel:
 		_dmg_panel.visible = false
 	if _heat_delta_label:
@@ -719,7 +751,15 @@ func _sync_layers() -> void:
 	if _chapter_status_pill:
 		_chapter_status_pill.visible = (not covered) and (not on_campus) and _chapter_status_label.text != ""
 	_status_pill.visible = (not covered) and (not on_campus) and _banner_kind == "status" and _banner_label.text != ""
-	_thought_panel.visible = _thought_timer > 0.0 and not covered
+	var tut_prompt := GameState.get_tutorial_prompt()
+	var show_tut := (not covered) and tut_prompt != ""
+	if _tutorial_panel:
+		_tutorial_panel.visible = show_tut
+		if show_tut:
+			var full_tut := "DYER: \"%s\"" % tut_prompt
+			if _tutorial_label.text != full_tut:
+				_set_fitted_text(_tutorial_label, full_tut, 660.0)
+	_thought_panel.visible = _thought_timer > 0.0 and not covered and not show_tut
 	if _holdout_bar:
 		_holdout_bar.visible = (not covered) and gate_holdout_active()
 		if _holdout_bar.visible:

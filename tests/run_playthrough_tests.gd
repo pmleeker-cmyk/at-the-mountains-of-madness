@@ -338,6 +338,7 @@ func _run_all() -> void:
 	print("Running playthrough suite: a bot plays to each of the five endings...\n")
 	_wipe_sandbox()
 	GameState.set_storage_dir(SANDBOX_DIR)
+	GameState.skip_tutorial(false)
 	GameState.ending_triggered.connect(func(kind: String, _t: String, _b: String): _last_ending = kind)
 
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()

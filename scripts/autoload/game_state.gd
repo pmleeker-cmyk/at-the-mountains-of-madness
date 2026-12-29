@@ -94,6 +94,8 @@ const KEY_HINT_ACTIONS := {
 	"[M]": ["toggle_mute"],
 	"[SPACE]": ["dash"],
 	"[W]": ["jump"],
+	"[A]": ["move_left"],
+	"[D]": ["move_right"],
 	"[SHIFT]": ["sneak"],
 	"[S/SHIFT]": ["sneak"],
 	"[S / SHIFT]": ["sneak"],
@@ -102,6 +104,7 @@ const KEY_HINT_ACTIONS := {
 }
 const KEY_HINT_FIXED := {
 	"[MOUSE / W·A·S·D / R-STICK]": "[RIGHT STICK]",
+	"[A] and [D]": "[LEFT STICK]",
 }
 
 ## Shown once, the first time each kind of harm lands, keyed by the word that
@@ -333,6 +336,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
+		"tutorial_status", "tutorial_step",
 		"_default_input_events", "_storage_dir", "active_save_slot", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
@@ -343,6 +347,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"stregoicavar_shadow_x", "stregoicavar_eclipse_timer", "shifted_mural_id",
 		"shifted_mural_redecoded", "_curio_synergies_granted", "_loading_run",
 		"_archive_corrupt", "_save_corrupt",
+		"tutorial_move_dist", "tutorial_sneak_dist", "tutorial_protect_toast_cd",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -393,6 +398,11 @@ var difficulty: String = "standard"
 var outline_scale: float = 1.0
 var brightness: float = 1.0
 var dyer_highlight: String = "subtle"
+var tutorial_status: String = "active" # "active", "completed", "skipped" (stored in settings.cfg)
+var tutorial_step: String = "move"
+var tutorial_move_dist: float = 0.0
+var tutorial_sneak_dist: float = 0.0
+var tutorial_protect_toast_cd: float = 0.0
 var equipped_curio: String = "none"
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
@@ -699,6 +709,12 @@ func set_storage_dir(dir: String) -> void:
 	outline_scale = 1.0
 	brightness = 1.0
 	dyer_highlight = "subtle"
+	var returning_dir := SaveStore.has_returning_player_data(_storage_dir)
+	tutorial_status = "skipped" if returning_dir else "active"
+	tutorial_step = "done" if returning_dir else "move"
+	tutorial_move_dist = 0.0
+	tutorial_sneak_dist = 0.0
+	tutorial_protect_toast_cd = 0.0
 	fx_haptics = true
 	fx_cross_hatch = true
 	fx_full_advice = false
@@ -3471,9 +3487,10 @@ func take_damage(h_loss: float, s_loss: float, msg: String, source_x: float = NA
 	AudioEngine.play_sfx("impact_thwack", -6.0)
 	var prev_heat := heat
 	var prev_san := sanity
-	heat = maxf(0.0, heat - h_loss * dmg_mul)
+	var floor_v := 18.0 if is_tutorial_death_protected() else 0.0
+	heat = maxf(floor_v, heat - h_loss * dmg_mul)
 	var arm_san_mul := 0.0 if armitage_ward_timer > 0.0 else (0.85 if equipped_companion == "armitage" else 1.0)
-	sanity = maxf(0.0, sanity - s_loss * dmg_mul * ScholarRPGScript.composure_sanity_mul(comp_rank) * arm_san_mul)
+	sanity = maxf(floor_v, sanity - s_loss * dmg_mul * ScholarRPGScript.composure_sanity_mul(comp_rank) * arm_san_mul)
 	var actual_h := prev_heat - heat
 	var actual_s := prev_san - sanity
 	AudioEngine.play_sfx("damage")
@@ -3501,6 +3518,20 @@ func check_vitals() -> bool:
 	# Ends the run if Heat or Sanity has run out, whatever drained it.
 	if ended or not started:
 		return false
+	if is_tutorial_death_protected():
+		var clamped := false
+		if heat < 18.0:
+			heat = 18.0
+			clamped = true
+		if sanity < 18.0:
+			sanity = 18.0
+			clamped = true
+		if clamped:
+			if tutorial_protect_toast_cd <= 0.0:
+				tutorial_protect_toast_cd = 6.0
+				toast_requested.emit("Steady yourself — you cannot die while learning the basics.", 3.5)
+			state_changed.emit()
+		return false
 	if heat <= 0.0:
 		if equipped_companion == "pabodie" and not companion_save_used:
 			companion_save_used = true
@@ -3522,6 +3553,126 @@ func check_vitals() -> bool:
 		trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
 		return true
 	return false
+
+
+# --- Part 5: Guided Opening Tutorial ---
+
+func is_tutorial_active() -> bool:
+	return tutorial_status == "active" and tutorial_step != "done"
+
+
+func is_tutorial_death_protected() -> bool:
+	return is_tutorial_active()
+
+
+func get_tutorial_prompt() -> String:
+	if not GuidedOpening.is_prompt_needed(self):
+		return ""
+	return key_text(GuidedOpening.raw_prompt(tutorial_step))
+
+
+func skip_tutorial(persist: bool = true) -> void:
+	tutorial_status = "skipped"
+	tutorial_step = "done"
+	tutorial_move_dist = 0.0
+	tutorial_sneak_dist = 0.0
+	if persist:
+		save_settings()
+	state_changed.emit()
+
+
+func replay_tutorial(persist: bool = true) -> void:
+	tutorial_status = "active"
+	tutorial_step = "jump" if (started and chapter == 1) else "move"
+	tutorial_move_dist = 0.0
+	tutorial_sneak_dist = 0.0
+	tutorial_protect_toast_cd = 0.0
+	if persist:
+		save_settings()
+	state_changed.emit()
+
+
+func set_tutorial_step(step_id: String, persist: bool = true) -> void:
+	if not GuidedOpening.is_valid_step(step_id):
+		return
+	tutorial_step = step_id
+	if step_id == "done":
+		tutorial_status = "completed"
+	else:
+		tutorial_status = "active"
+	tutorial_move_dist = 0.0
+	tutorial_sneak_dist = 0.0
+	if persist:
+		save_settings()
+	state_changed.emit()
+
+
+func complete_tutorial_step(step_id: String) -> bool:
+	if not is_tutorial_active() or tutorial_step != step_id:
+		return false
+	var nxt := GuidedOpening.next_step(step_id)
+	tutorial_step = nxt
+	tutorial_move_dist = 0.0
+	tutorial_sneak_dist = 0.0
+	if nxt == "done":
+		tutorial_status = "completed"
+	save_settings()
+	state_changed.emit()
+	return true
+
+
+func note_tutorial_move(dx: float) -> void:
+	if is_tutorial_active() and chapter == 0 and tutorial_step == "move":
+		tutorial_move_dist += absf(dx)
+		if tutorial_move_dist >= 1.2:
+			complete_tutorial_step("move")
+
+
+func note_tutorial_use() -> void:
+	if is_tutorial_active() and chapter == 0 and tutorial_step == "use":
+		complete_tutorial_step("use")
+
+
+func note_tutorial_journal() -> void:
+	if is_tutorial_active() and chapter == 0 and tutorial_step == "journal":
+		complete_tutorial_step("journal")
+
+
+func note_tutorial_jump() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "jump":
+		complete_tutorial_step("jump")
+
+
+func note_tutorial_dash() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "dash":
+		complete_tutorial_step("dash")
+
+
+func note_tutorial_lamp() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "lamp":
+		complete_tutorial_step("lamp")
+
+
+func note_tutorial_warmth_sanity() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "warmth_sanity":
+		complete_tutorial_step("warmth_sanity")
+
+
+func note_tutorial_noise(dx: float) -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "noise" and sneaking:
+		tutorial_sneak_dist += absf(dx)
+		if tutorial_sneak_dist >= 0.55:
+			complete_tutorial_step("noise")
+
+
+func note_tutorial_hiding() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "hiding" and hidden_full:
+		complete_tutorial_step("hiding")
+
+
+func note_tutorial_flare() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "flares":
+		complete_tutorial_step("flares")
 
 
 ## What the player should be doing right now, for the HUD and the journal:

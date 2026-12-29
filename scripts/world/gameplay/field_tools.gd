@@ -589,4 +589,5 @@ func _use_flask() -> void:
 	actors.spawn_debris(GameState.player_x, GameState.player_y + 1.15, Color(1.0, 0.74, 0.30), 10)
 	actors.spawn_sonic_pulse(GameState.player_x, GameState.player_y + 1.15, Color(1.0, 0.76, 0.34, 0.85), 2.1)
 	GameState.float_text_requested.emit(GameState.player_x, GameState.player_y + 2.3, "+45 HEAT · +50% BAT · 8S FROST SHIELD", Color(1.0, 0.80, 0.42))
+	GameState.note_tutorial_warmth_sanity()
 	hud.refresh()

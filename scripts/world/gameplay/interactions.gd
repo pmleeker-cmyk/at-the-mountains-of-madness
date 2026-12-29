@@ -105,6 +105,7 @@ func _open_workbench_modal(title: String, is_stove: bool) -> void:
 func interact(h: Dictionary) -> void:
 	if h.is_empty() or GameState.is_menu_paused() or GameState.ended:
 		return
+	GameState.note_tutorial_use()
 	var hid: String = h["id"]
 	var kind: String = h.get("kind", "")
 
@@ -601,6 +602,7 @@ func interact(h: Dictionary) -> void:
 			if GameState.callout_cd <= 0.0:
 				GameState.callout_cd = 4.0
 				GameState.field_thought.emit("Cast-iron belly still radiating heat—brass kettle singing against the polar chill.", 2.6)
+			GameState.note_tutorial_warmth_sanity()
 			hud.refresh()
 			_open_workbench_modal("LAKE'S CAMP · STOVE & WORKBENCH", true)
 		"workbench":
