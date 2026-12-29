@@ -1,0 +1,823 @@
+{
+ "case": "case_one",
+ "part": "second_half",
+ "source": "NW Story 04B - Case One, Second Half",
+ "scenes": [
+  {
+   "id": "S4",
+   "room": "lake_camp",
+   "title": "Lake's Camp",
+   "date": "1931-01",
+   "time": "noon",
+   "description": "The study walls dissolve into blinding Antarctic glare where the wind has dropped to a thin, dry hiss across the snowfield. Dyer stands alone among the silent tents under the black foothills, his hand still curled around the folded paper from his coat pocket.",
+   "start": "S4-010",
+   "lines": [
+    {
+     "id": "S4-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "In the dark study, my fingers reach into the inner coat pocket I have avoided since February.",
+     "next": "S4-020"
+    },
+    {
+     "id": "S4-020",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The heavy wool still smells of canvas and lamp oil. One pull, and the white glare comes back whole.",
+     "next": "S4-030"
+    },
+    {
+     "id": "S4-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Lake's forward camp sits under a clear, colorless noon. No gale, no drifting snow. Only the tents, and utter silence.",
+     "next": "S4-040"
+    },
+    {
+     "id": "S4-040",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Walk along the row of pitched tents.",
+     "spoken": false,
+     "once": "camp_tents",
+     "next": "S4-050",
+     "group": "S4-040"
+    },
+    {
+     "id": "S4-041",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Inspect Pabodie's thermal drill beside the bore-shaft.",
+     "spoken": false,
+     "once": "camp_drill",
+     "next": "S4-070",
+     "group": "S4-040"
+    },
+    {
+     "id": "S4-042",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Check the dog picket line near the sledges.",
+     "spoken": false,
+     "once": "camp_picket_line",
+     "next": "S4-120",
+     "group": "S4-040"
+    },
+    {
+     "id": "S4-043",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look over the wireless bench and radio mast.",
+     "spoken": false,
+     "once": "camp_radio_bench",
+     "next": "S4-170",
+     "group": "S4-040"
+    },
+    {
+     "id": "S4-044",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Cross past the stacked supply crates toward the command tent.",
+     "spoken": false,
+     "next": "S4-190",
+     "group": "S4-040"
+    },
+    {
+     "id": "S4-050",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Every tent flap is laced tight from the inside. Not a guy-rope has snapped; not a seam has torn.",
+     "next": "S4-060"
+    },
+    {
+     "id": "S4-060",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I press my palm to the cold canvas and pull back. I call their names. I do not cut the laces.",
+     "next": "S4-040",
+     "effects": [
+      {
+       "flag": "saw_tents_laced"
+      }
+     ]
+    },
+    {
+     "id": "S4-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Pabodie's steel thermal drill stands beside the dark bore-shaft under a skin of ice.",
+     "next": "S4-080"
+    },
+    {
+     "id": "S4-080",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Check the bore-head couplings and pressure gauge.",
+     "spoken": false,
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 8,
+      "on_pass": "S4-090",
+      "on_fail": "S4-100"
+     },
+     "group": "S4-080"
+    },
+    {
+     "id": "S4-081",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the rig alone and step back from the shaft.",
+     "spoken": false,
+     "next": "S4-110",
+     "group": "S4-080"
+    },
+    {
+     "id": "S4-090",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The valves are shut and the gauge rests at nothing. I am a geologist. Frank would know what that means. I ought to ask him.",
+     "next": "S4-040",
+     "effects": [
+      {
+       "flag": "can_ask_about_drill"
+      }
+     ]
+    },
+    {
+     "id": "S4-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "My gloved thumb slips off the frozen brass dial, scraping skin. Too stiff to read the housing out here.",
+     "next": "S4-040"
+    },
+    {
+     "id": "S4-110",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The hole drops straight into black shadow. Better not to lean over it alone.",
+     "next": "S4-040"
+    },
+    {
+     "id": "S4-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Empty harnesses hang along the iron picket line. Two of the hooks hold nothing at all.",
+     "next": "S4-130"
+    },
+    {
+     "id": "S4-130",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Study the snow beneath the two bare hooks.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 8,
+      "on_pass": "S4-140",
+      "on_fail": "S4-150"
+     },
+     "group": "S4-130"
+    },
+    {
+     "id": "S4-131",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the picket line and keep moving.",
+     "spoken": false,
+     "next": "S4-160",
+     "group": "S4-130"
+    },
+    {
+     "id": "S4-140",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "One man's boots and two dogs, walking down toward the bore-shaft. I look for the tracks coming back. There are none.",
+     "next": "S4-040",
+     "effects": [
+      {
+       "flag": "saw_tracks_down"
+      }
+     ]
+    },
+    {
+     "id": "S4-150",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Wind-scoured crust. Nothing left to read—though my stomach turns at how quiet the snow feels without the dogs.",
+     "next": "S4-040"
+    },
+    {
+     "id": "S4-160",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The teams are gone. No sense counting empty collars.",
+     "next": "S4-040"
+    },
+    {
+     "id": "S4-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Moulton's wireless bench sits under a frost-stiffened awning. The brass telegraph key is missing, and the aerial wire hangs loose.",
+     "next": "S4-180"
+    },
+    {
+     "id": "S4-180",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "His last distress call came through hours before we flew in. Odd that he left the key unbolted.",
+     "next": "S4-040"
+    },
+    {
+     "id": "S4-190",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Between the supply crates, a lashed tarpaulin ripples once. The air is dead calm, yet something heavy shifts behind the timber.",
+     "next": "S4-200"
+    },
+    {
+     "id": "S4-200",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Press flat behind the ration crate and hold your breath.",
+     "spoken": false,
+     "check": {
+      "skill": "stealth",
+      "difficulty": 9,
+      "on_pass": "S4-210",
+      "on_fail": "S4-230"
+     },
+     "group": "S4-200"
+    },
+    {
+     "id": "S4-201",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Back slowly into the open snow where nothing can corner you.",
+     "spoken": false,
+     "next": "S4-250",
+     "group": "S4-200"
+    },
+    {
+     "id": "S4-210",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Something drags past the far side of the crates, slow and heavy. No footsteps, no voice. When it has gone, the wood is wet.",
+     "next": "S4-220"
+    },
+    {
+     "id": "S4-220",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I count to sixty before I trust my own breathing. I count it twice.",
+     "next": "S4-260"
+    },
+    {
+     "id": "S4-230",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "My boot heel catches an iron crate strap. The shifting stops dead, then retreats fast behind the ice ridge.",
+     "next": "S4-240"
+    },
+    {
+     "id": "S4-240",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "My hand shakes so hard that I drop my compass in the drift, and I do not stop to dig for it.",
+     "next": "S4-260",
+     "effects": [
+      {
+       "flag": "lost_compass"
+      }
+     ]
+    },
+    {
+     "id": "S4-250",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I back across the packed snow, eyes on the timber stack. The tarpaulin settles flat, and the alley between crates stands empty.",
+     "next": "S4-260"
+    },
+    {
+     "id": "S4-260",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A gust under loose canvas. That is all it was. Get to Lake's tent.",
+     "next": "S4-270"
+    },
+    {
+     "id": "S4-270",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Wired to the outer pole of Lake's command tent hangs a sealed biscuit tin, placed where a search party could not miss it.",
+     "next": "S4-280"
+    },
+    {
+     "id": "S4-280",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Inside, one sheet in Lake's steady hand: \"William—Leave everything where it stands, the tents most of all. Take whoever is with you and go. Send no one after us, this year or any other. If you were ever my friend, do not come back. —Lake\"",
+     "next": "S4-290",
+     "effects": [
+      {
+       "clue": "A3"
+      }
+     ]
+    },
+    {
+     "id": "S4-290",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "His handwriting does not shake once. I fold the sheet twice and shove it deep into my coat lining.",
+     "next": "S4-300"
+    },
+    {
+     "id": "S4-300",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Professor! Down here by the eastern drift—it's Gedney! He's alive!",
+     "next": "S4-310"
+    },
+    {
+     "id": "S4-310",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "One boy still breathing in the glare, and a dead friend's warning pressed against my ribs.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S5",
+   "room": "study",
+   "title": "Professor's Study",
+   "date": "1931-10-13",
+   "time": "night",
+   "description": "The memory snaps shut, leaving Dyer seated under the green desk lamp with Lake's creased note flat between his palms. The radiator has gone cold, and a thin draft carries the smell of wet leaves across the oak table.",
+   "start": "S5-010",
+   "lines": [
+    {
+     "id": "S5-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The study window stands unlatched and cracked an inch. A wet maple leaf rests on the lid of Lake's trunk.",
+     "next": "S5-020"
+    },
+    {
+     "id": "S5-020",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I latched that sash against the rain last night. The custodian airs these rooms when he sweeps. It must have been the custodian.",
+     "next": "S5-030"
+    },
+    {
+     "id": "S5-030",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Step into the hall and check the landing before latching the glass.",
+     "spoken": false,
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S5-040",
+      "on_fail": "S5-050"
+     },
+     "group": "S5-030"
+    },
+    {
+     "id": "S5-031",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Push the sash shut, turn the brass latch, and blame the custodian.",
+     "spoken": false,
+     "next": "S5-060",
+     "group": "S5-030"
+    },
+    {
+     "id": "S5-040",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Empty corridor, dry floorboards, nothing out of place. My own nerves are doing the haunting tonight.",
+     "next": "S5-070",
+     "effects": [
+      {
+       "flag": "steady_nerves"
+      }
+     ]
+    },
+    {
+     "id": "S5-050",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The stair rail creaks as I look out, and I slam the door too hard. My hands are still trembling when I sit down.",
+     "next": "S5-070",
+     "effects": [
+      {
+       "flag": "shaken"
+      }
+     ]
+    },
+    {
+     "id": "S5-060",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Old wood swells in October rain and slips its catch. Nothing more than that.",
+     "next": "S5-070"
+    },
+    {
+     "id": "S5-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Under the lamp lies Lake's note, beside the notes I have gathered since last evening.",
+     "next": "S5-080",
+     "effects": [
+      {
+       "open": "caseboard"
+      }
+     ]
+    },
+    {
+     "id": "S5-080",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A calm week on paper, two pages gone from the ship's medical log, and Lake's own hand in front of me. Every thread points to one desk.",
+     "requires": {
+      "has": [
+       "A1",
+       "A2"
+      ]
+     },
+     "next": "S5-090",
+     "variant_of": "S5-080"
+    },
+    {
+     "id": "S5-081",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Calm skies on paper, and Lake's note in my fist. Even without Mercer's log, the storm never existed.",
+     "requires": {
+      "has": [
+       "A1"
+      ],
+      "lacks": [
+       "A2"
+      ]
+     },
+     "next": "S5-090",
+     "variant_of": "S5-080"
+    },
+    {
+     "id": "S5-082",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Two pages missing from the ship's log, and Lake's warning beside them. Whatever I wrote about the weather, I edited the truth from start to finish.",
+     "requires": {
+      "has": [
+       "A2"
+      ],
+      "lacks": [
+       "A1"
+      ]
+     },
+     "next": "S5-090",
+     "variant_of": "S5-080"
+    },
+    {
+     "id": "S5-083",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I have no charts on this desk and no medical pages—only Lake's note and my own memory of a cloudless noon. That is enough.",
+     "requires": {
+      "lacks": [
+       "A1",
+       "A2"
+      ]
+     },
+     "next": "S5-090",
+     "variant_of": "S5-080"
+    },
+    {
+     "id": "S5-090",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "My report from last January was a lie. There was no hurricane on that plateau.",
+     "next": "S5-100",
+     "effects": [
+      {
+       "prove": "A"
+      }
+     ]
+    },
+    {
+     "id": "S5-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I wrote the storm to spare the families, and because I had no sane answer for Lake's note. Now Whitmore wants my signature on it by morning.",
+     "next": "S5-110"
+    },
+    {
+     "id": "S5-110",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Wednesday is six hours away. Before the committee meets, I have to decide who sees what Lake wrote.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S6",
+   "room": "study",
+   "title": "Professor's Study",
+   "date": "1931-10-14",
+   "time": "morning",
+   "description": "Gray Wednesday light filters across Miskatonic's wet slate roofs as the morning bells ring across the quad. Dyer stands with Whitmore's unsigned confirmation sheet in one hand and Lake's folded note in the other.",
+   "start": "S6-010",
+   "lines": [
+    {
+     "id": "S6-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The confirmation form waits for my pen. Lake's note feels heavier than lead in my coat pocket.",
+     "next": "S6-020"
+    },
+    {
+     "id": "S6-020",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Take Lake's note to Dr. Armitage at Orne Library.",
+     "spoken": false,
+     "next": "S6-030",
+     "group": "S6-020"
+    },
+    {
+     "id": "S6-021",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Bring Lake's note to Mrs. Whitmore in the committee parlor.",
+     "spoken": false,
+     "next": "S6-110",
+     "group": "S6-020"
+    },
+    {
+     "id": "S6-022",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Lock the note in my desk safe and sign the confirmation anyway.",
+     "spoken": false,
+     "next": "S6-190",
+     "group": "S6-020"
+    },
+    {
+     "id": "S6-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Orne Library is quiet before chapel. Armitage reads Lake's note twice beside the rail without sitting down.",
+     "next": "S6-040",
+     "room": "library"
+    },
+    {
+     "id": "S6-040",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You kept this out of the committee record, William.",
+     "next": "S6-050"
+    },
+    {
+     "id": "S6-050",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "There was no storm last January, Henry. I wrote what the families could bear.",
+     "next": "S6-060"
+    },
+    {
+     "id": "S6-060",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Yet Eleanor still pays for a ship. You ought to have brought me this in March.",
+     "next": "S6-070"
+    },
+    {
+     "id": "S6-070",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Then stop talking in riddles. Show me what you took from Lake's trunk.",
+     "next": "S6-080"
+    },
+    {
+     "id": "S6-080",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Not in the reading room. Come back after dusk, William, and I will unlock the vault myself.",
+     "next": "S6-090",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 2
+      },
+      {
+       "trust": "whitmore",
+       "delta": -1
+      },
+      {
+       "flag": "vault_open"
+      },
+      {
+       "flag": "note_shown_armitage"
+      }
+     ]
+    },
+    {
+     "id": "S6-090",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He holds the note a moment too long before he hands it back. Whitmore will notice my unsigned confirmation by noon.",
+     "next": "S6-100"
+    },
+    {
+     "id": "S6-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Back in my study, the desk telephone begins to ring before I can hang up my coat.",
+     "next": "S6-260",
+     "room": "study"
+    },
+    {
+     "id": "S6-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "In the committee parlor, Eleanor Whitmore reads Lake's note through her lorgnette, her expression perfectly still.",
+     "next": "S6-120",
+     "room": "committee_parlor"
+    },
+    {
+     "id": "S6-120",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "He begs us to stay away, Professor. No one begs over bad weather.",
+     "next": "S6-130"
+    },
+    {
+     "id": "S6-130",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I held it back last January to spare the widows. I am not holding it back now.",
+     "next": "S6-140"
+    },
+    {
+     "id": "S6-140",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Wise. Lake found something, and my husband paid for it. Who else has read this?",
+     "next": "S6-150"
+    },
+    {
+     "id": "S6-150",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "No one. Henry Armitage would want the voyage stopped if he had.",
+     "next": "S6-160"
+    },
+    {
+     "id": "S6-160",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Then he will hear it from me, and he will hear no. Take double rations, spare coils and full winter stores.",
+     "next": "S6-170",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": 2
+      },
+      {
+       "trust": "armitage",
+       "delta": -2
+      },
+      {
+       "flag": "extra_supplies"
+      },
+      {
+       "flag": "note_shown_whitmore"
+      }
+     ]
+    },
+    {
+     "id": "S6-170",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She tucks Lake's note into her leather portfolio like a deed. Armitage will know by supper that I went to her first.",
+     "next": "S6-180"
+    },
+    {
+     "id": "S6-180",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Back in my study, the desk telephone begins to ring before I set down my hat.",
+     "next": "S6-260",
+     "room": "study"
+    },
+    {
+     "id": "S6-190",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I seal Lake's note in a plain envelope and turn the brass key on my desk safe.",
+     "next": "S6-200"
+    },
+    {
+     "id": "S6-200",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Armitage wants to bury the voyage. Whitmore wants to own it. Neither deserves Lake's last words.",
+     "next": "S6-210"
+    },
+    {
+     "id": "S6-210",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I dip my pen and sign Whitmore's confirmation sheet on the dotted line.",
+     "next": "S6-220"
+    },
+    {
+     "id": "S6-220",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The ink dries dark over a lie I now own twice.",
+     "next": "S6-230"
+    },
+    {
+     "id": "S6-230",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I leave the form out for the campus messenger. The rain begins again against the glass.",
+     "next": "S6-240"
+    },
+    {
+     "id": "S6-240",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "There is still time before the ship sails. Enough, perhaps, to learn what Lake would not put on paper.",
+     "next": "S6-250",
+     "effects": [
+      {
+       "flag": "note_hidden"
+      }
+     ]
+    },
+    {
+     "id": "S6-250",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Before I can lock the study door, the black telephone on the desk begins to ring.",
+     "next": "S6-260"
+    },
+    {
+     "id": "S6-260",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Geology. Professor Dyer speaking.",
+     "next": "S6-270"
+    },
+    {
+     "id": "S6-270",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Professor, it's Clara Vance—Arthur's fiancée. Forgive me for ringing your office directly.",
+     "next": "S6-280"
+    },
+    {
+     "id": "S6-280",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Dr. Mercer sent another notice this morning. If Arthur misses Friday's examination, she'll pull your sailing clearance.",
+     "next": "S6-290"
+    },
+    {
+     "id": "S6-290",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I spoke with Dr. Mercer yesterday, Miss Vance. Is Arthur unwell?",
+     "next": "S6-300"
+    },
+    {
+     "id": "S6-300",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Not the way she thinks. If she puts him in a ward, Professor, he won't come out.",
+     "next": "S6-310"
+    },
+    {
+     "id": "S6-310",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Please come to Saltonstall Street before Friday. Don't let her decide this without seeing him first.",
+     "next": "S6-320"
+    },
+    {
+     "id": "S6-320",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The line clicks dead. Friday is two days away, and Mercer already has her pen over my roster.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}
