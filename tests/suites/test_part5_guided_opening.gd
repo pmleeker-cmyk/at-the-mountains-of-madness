@@ -173,16 +173,25 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	GameState.heat = 0.0
 	GameState.sanity = 0.0
 	var vitals_blocked := not GameState.check_vitals() and (not GameState.ended) and GameState.heat >= 18.0 and GameState.sanity >= 18.0
-	# After completing/skipping, lethal vitals kill normally
+	# After completing/skipping: default recovers at checkpoint (Heat/Sanity >= 55); Permadeath ends run immediately
 	GameState.skip_tutorial(true)
 	GameState.equipped_companion = "none"
+	GameState.checkpoint_x = 12.0
+	GameState.player_x = 40.0
+	GameState.shoggoth_x = 13.0
+	GameState.mutators["permadeath"] = false
+	GameState.heat = 0.0
+	GameState.sanity = 10.0
+	var respawn_ok := (not GameState.check_vitals()) and (not GameState.ended) and GameState.heat >= 55.0 and GameState.sanity >= 55.0 and is_equal_approx(GameState.player_x, 12.0) and absf(GameState.shoggoth_x - GameState.player_x) >= 15.0
+	GameState.mutators["permadeath"] = true
 	GameState.heat = 0.0
 	var dies_after_skip := GameState.check_vitals() and GameState.ended
+	GameState.mutators["permadeath"] = false
 	GameState.ended = false
 	GameState.heat = 100.0
 	GameState.sanity = 100.0
-	runner._assert(survived_damage and vitals_blocked and dies_after_skip,
-		"Part 5 No-Death Protection: Dyer cannot die from damage or vitals while basics are taught, and dies normally once tutorial completes or skips")
+	runner._assert(survived_damage and vitals_blocked and respawn_ok and dies_after_skip,
+		"Part 5 No-Death Protection: Dyer cannot die while basics are taught; after skip, default recovers at checkpoint and Permadeath ends the run")
 
 	# 5. Quitting partway saves progress in settings.cfg (NOT save_run.json) and resumes exact step
 	GameState.replay_tutorial(true)
@@ -259,11 +268,13 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	var prev_h_hb := GameState.heat
 	main.predators._update_shoggoth(0.05, true)
 	var no_attack_while_held := is_equal_approx(GameState.heat, prev_h_hb) and GameState.shoggoth_windup == 0.0
-	# After 3 minutes (180s) in ruins while ignoring tutorial, protection ends and lethal damage/vitals kill
+	# After 3 minutes (180s) in ruins while ignoring tutorial, protection ends and lethal damage/vitals kill (under Permadeath)
 	GameState.tutorial_ruins_time = 180.5
 	var expired_ok := (not GameState.is_tutorial_death_protected()) and (not GameState.is_shoggoth_held_back())
+	GameState.mutators["permadeath"] = true
 	GameState.heat = 0.0
 	var dies_after_3m := GameState.check_vitals() and GameState.ended
+	GameState.mutators["permadeath"] = false
 	GameState.ended = false
 	GameState.heat = 100.0
 	GameState.sanity = 100.0
@@ -273,6 +284,7 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	# 10. Part 1: Ignoring tutorial in Chapters V-VIII never grants death protection
 	var ch5_8_unprotected := true
 	GameState.replay_tutorial(true)
+	GameState.mutators["permadeath"] = true
 	for ch_fn in ["enter_innsmouth_expedition", "enter_dunwich_expedition", "enter_hyperborea_expedition", "enter_stregoicavar_expedition"]:
 		GameState.call(ch_fn)
 		GameState.started = true
@@ -286,6 +298,7 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 		GameState.ended = false
 		GameState.heat = 100.0
 		GameState.sanity = 100.0
+	GameState.mutators["permadeath"] = false
 	runner._assert(ch5_8_unprotected,
 		"Part 1 Ch. V-VIII Ignore Tutorial: Active tutorial never protects player from death in Chapters V, VI, VII, or VIII")
 

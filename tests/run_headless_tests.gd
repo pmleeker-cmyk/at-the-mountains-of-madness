@@ -879,8 +879,10 @@ func _run_regressions(main: MainGame) -> void:
 	main.interactions._on_catalog_specimen(0.0)
 	GameState.player_x = GameState.stove_x
 	_assert(GameState.sanity <= 0.0 and not GameState.ended, "Shattered Mind run reaches 0% Sanity from murals and the specimen")
+	GameState.set_mutator("permadeath", true)
 	main._process(0.02)
-	_assert(GameState.ended, "Sanity at 0% triggers the madness ending without needing a hit")
+	_assert(GameState.ended, "Sanity at 0% triggers the madness ending without needing a hit (under Permadeath)")
+	GameState.set_mutator("permadeath", false)
 	GameState.set_mutator("shattered_mind", false)
 
 	# R3. Save & quit during the escape chase resumes the chase
@@ -3745,7 +3747,8 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 	GameState.player_y = 0.0
 	GameState.player_grounded = true
-	GameState.player_z = -1.1
+	GameState.player_x = DepthCoverProps.COVER_START_X
+	GameState.player_z = 1.0
 	GameState.lamp_on = false
 	Input.action_press("sneak")
 	main.player.update_movement(0.05, false, false)
@@ -3758,7 +3761,7 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	var saved_z := GameState.save_run("Depth Cover Check")
 	GameState.player_z = 0.0
 	var resumed_z := main.resume_saved_expedition()
-	_assert(hid_depth and is_equal_approx(dampened_echo, 6.5) and saved_z and resumed_z and GameState.player_z < -0.9, "2.5D expedition depth lane enables foreground/background stealth cover (-35% echo) and persists Z across save/resume")
+	_assert(hid_depth and is_equal_approx(dampened_echo, 6.5) and saved_z and resumed_z and GameState.player_z > 0.9, "2.5D expedition depth lane enables foreground cover-prop stealth (-35% echo) and persists Z across save/resume")
 	GameState.player_y = 2.35
 	GameState.player_grounded = true
 	main.player.update_movement(0.25, false, false)
@@ -6392,9 +6395,11 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.player_dir = 1
 	GameState.shoggoth_x = 21.8
 	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_stun_immunity = 0.0
+	GameState.shoggoth_windup = 0.5
 	main.mythos.update(0.0)
 	var deep_struck := main.mythos.on_swing(GameState.player_x + 1.45)
-	_assert(deep_struck and GameState.shoggoth_stun >= 1.0, "Ice Pick swing staggers Ch. V Deep One stalker cleanly")
+	_assert(deep_struck and GameState.shoggoth_stun >= 1.0, "Ice Pick wind-up parry staggers Ch. V Deep One stalker cleanly")
 
 	# -------------------------------------------------------------------------
 	# v6.2: Controls Feel, Shoggoth Parry, Auto-Hooded Stealth & Frost Shield
@@ -6576,10 +6581,11 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.player_dir = 1
 	GameState.shoggoth_x = GameState.player_x + 1.6
 	GameState.shoggoth_stun = 0.0
-	GameState.shoggoth_windup = 0.0
+	GameState.shoggoth_stun_immunity = 0.0
+	GameState.shoggoth_windup = 0.5
 	GameState.swing_cd = 0.0
 	main.tools._swing_pick()
-	_assert(GameState.shoggoth_stun >= 1.55, "v6.3: ice_pick_temper Tier 3 extends Shoggoth melee stagger stun (%.2fs)" % GameState.shoggoth_stun)
+	_assert(GameState.shoggoth_stun >= 3.0 and GameState.shoggoth_stun_immunity > GameState.shoggoth_stun, "v6.3: ice_pick_temper Tier 3 extends Shoggoth wind-up parry stun (%.2fs) with anti-chain immunity" % GameState.shoggoth_stun)
 	GameState.has_pickaxe = false
 	GameState.pick_tempered = false
 	GameState.equipped_curio = "pabodie_drill"

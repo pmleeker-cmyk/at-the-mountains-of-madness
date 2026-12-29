@@ -345,26 +345,30 @@ func on_swing(hit_x: float) -> bool:
 			if skind in ["deep_one", "voormis"]:
 				var push := 1.0 if sx >= GameState.player_x else -1.0
 				if GameState.shoggoth_stun <= 0.0:
-					var is_parry := GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lunging > 0.0
+					var is_parry := GameState.shoggoth_windup > 0.0 and GameState.shoggoth_stun_immunity <= 0.0
 					var temper_bonus := float(GameState.get_gear_tier("ice_pick_temper") - 1) * 0.35
-					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * (3.4 if is_parry else 2.4), 2.5, GameState.world_len - 2.5)
-					GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, (2.8 if is_parry else 1.4) + temper_bonus)
-					GameState.shoggoth_windup = 0.0
-					GameState.shoggoth_lunging = 0.0
-					GameState.shoggoth_state = "STUNNED"
 					AudioEngine.play_sfx("hit")
 					if is_parry:
+						GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.4, 2.5, GameState.world_len - 2.5)
+						GameState.shoggoth_stun = 2.6 + temper_bonus
+						GameState.shoggoth_stun_max = GameState.shoggoth_stun
+						GameState.shoggoth_stun_immunity = GameState.shoggoth_stun + 2.4
+						GameState.shoggoth_windup = 0.0
+						GameState.shoggoth_lunging = 0.0
+						GameState.shoggoth_state = "STUNNED"
 						GameState.invuln = maxf(GameState.invuln, 0.55)
 						GameState.sanity = minf(100.0, GameState.sanity + 5.0)
 						GameState.hit_stop = maxf(GameState.hit_stop, 0.06)
 						actors.spawn_debris(sx, 1.45, Color(1.0, 0.84, 0.44), 12)
 						actors.spawn_sonic_pulse(sx, 1.45, Color(1.0, 0.84, 0.44, 0.90), 2.8)
-						GameState.float_text_requested.emit(sx, 2.55, "PARRIED! +5 SAN", Color(1.0, 0.88, 0.48))
+						GameState.float_text_requested.emit(sx, 2.55, "PARRIED! STUNNED!", Color(1.0, 0.88, 0.48))
 					else:
-						actors.spawn_debris(sx, 1.35, Color(0.52, 0.86, 0.84), 8)
-						GameState.float_text_requested.emit(sx, 2.4, "STAGGERED!", Color(0.68, 0.95, 0.96))
+						GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.4, 2.5, GameState.world_len - 2.5)
+						GameState.shoggoth_recoil = maxf(GameState.shoggoth_recoil, 0.65)
+						actors.spawn_debris(sx, 1.35, Color(0.52, 0.86, 0.84), 6)
+						GameState.float_text_requested.emit(sx, 2.4, "SHOVED!", Color(0.68, 0.95, 0.96))
 				else:
-					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 0.9, 2.5, GameState.world_len - 2.5)
+					GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 0.8, 2.5, GameState.world_len - 2.5)
 					actors.spawn_debris(sx, 1.3, Color(0.52, 0.86, 0.84), 4)
 					GameState.float_text_requested.emit(sx, 2.4, "STUNNED — MOVE PAST!", Color(0.95, 0.82, 0.44))
 				struck = true

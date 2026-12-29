@@ -96,6 +96,7 @@ static func chapter_checkpoint_label(ch: int) -> String:
 
 
 func save_checkpoint(label: String) -> void:
+	GameState.checkpoint_x = GameState.player_x
 	if GameState.chapter == 5 and innsmouth != null:
 		GameState.innsmouth_saved_state = innsmouth.serialize()
 	elif GameState.chapter == 6 and dunwich != null:

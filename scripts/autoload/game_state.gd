@@ -62,6 +62,12 @@ const MUTATOR_DEFS := {
 		"short": "RESONANT HALLS",
 		"desc": "+45% acoustic echo & +18% faster Shoggoth pursuit.",
 	},
+	"permadeath": {
+		"key": "permadeath",
+		"label": "Permadeath",
+		"short": "PERMADEATH",
+		"desc": "Death ends the expedition immediately instead of returning to your last checkpoint.",
+	},
 }
 
 # Controller names as printed on an Xbox pad. Triggers are stored in settings as
@@ -128,6 +134,7 @@ const HAZARD_TIPS := {
 	"DUNWICH HORROR!": "THE UNSEEN HORROR SHAKES THE HILLSIDE. Dash [SPACE] clear of tremors, and dust it with Powder of Ibn-Ghazi!",
 	"DEEP ONE!": "DEEP ONES HUNT BY LAMPGLOW ALONG THE WHARF. Blind them with the Flash Camera [V], hood your lamp, or climb to upper transoms.",
 	"VOORMIS!": "VOORMIS STALK THE GLACIAL VAULTS OF COMMORIOM. Parry [X] their pounce, Dash [SPACE] clear, or drive them back with a Flare [F].",
+	"COVER BREACHED!": "THE SHOGGOTH CHECKS WHERE IT LAST LOST YOU. Move away during its pause, or blind it with a Flare [F] / Flash [V].",
 }
 
 ## Concise counter cues shown in the HUD Damage Attribution bar whenever damage lands.
@@ -150,6 +157,7 @@ const DAMAGE_COUNTERS := {
 	"DUNWICH HORROR!": "Dash [SPACE] tremors · Dust with Powder",
 	"DEEP ONE!": "Flash [V], Hood Lamp [L], or Climb",
 	"VOORMIS!": "Parry [X], Dash [SPACE], or Flare [F]",
+	"COVER BREACHED!": "Move on warning, Flare [F], or Flash [V]",
 }
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
@@ -232,6 +240,7 @@ const RUN_SAVE_HEADER: Array[String] = ["seed_code", "difficulty", "mutators", "
 const RUN_SAVE_FIELDS := {
 	# Where Dyer is
 	"player_x": {},
+	"checkpoint_x": {},
 	"player_y": {"min": 0.0},
 	"player_z": {"min": EXPEDITION_Z_MIN, "max": CAMPUS_Z_MAX},
 	"player_dir": {},
@@ -383,6 +392,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"shoggoth_windup", "shoggoth_stun", "shoggoth_stun_max", "shoggoth_flash", "shoggoth_lunge_cd",
 		"shoggoth_lunging", "shoggoth_patrol_dir", "shoggoth_lash_windup",
 		"shoggoth_lash_active", "shoggoth_lash_x", "shoggoth_lash_y", "shoggoth_lash_cd",
+		"shoggoth_recoil", "shoggoth_stun_immunity", "shoggoth_check_warn", "shoggoth_was_hunting",
 		"catwalk_linger_timer", "elder_clash_cd",
 	],
 	"Open menus; a run resumes with every menu closed": [
@@ -476,6 +486,7 @@ const EXPEDITION_Z_MIN := -1.35
 const EXPEDITION_Z_MAX := 1.35
 var depth_cover_active: bool = false
 var player_x: float = 6.2
+var checkpoint_x: float = -1.0
 var player_y: float = 0.0
 var player_z: float = 0.0
 var player_vx: float = 0.0
@@ -634,6 +645,10 @@ var shoggoth_lash_active: float = 0.0
 var shoggoth_lash_x: float = 0.0
 var shoggoth_lash_y: float = 2.3
 var shoggoth_lash_cd: float = 3.5
+var shoggoth_recoil: float = 0.0
+var shoggoth_stun_immunity: float = 0.0
+var shoggoth_check_warn: float = 0.0
+var shoggoth_was_hunting: bool = false
 var catwalk_linger_timer: float = 0.0
 var elder_clash_cd: float = 0.0
 var creature_clashes: int = 0
@@ -1575,6 +1590,11 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	shoggoth_lash_active = 0.0
 	shoggoth_lash_x = 0.0
 	shoggoth_lash_y = 2.3
+	shoggoth_recoil = 0.0
+	shoggoth_stun_immunity = 0.0
+	shoggoth_check_warn = 0.0
+	shoggoth_was_hunting = false
+	checkpoint_x = player_x
 	shoggoth_lash_cd = 3.5
 	catwalk_linger_timer = 0.0
 	elder_clash_cd = 0.0
@@ -3542,8 +3562,43 @@ func cold_ending_body() -> String:
 	return "The last warmth leaves your limbs among the cyclopean basalt halls. The piping draws nearer in the dark."
 
 
+func respawn_at_checkpoint(cause_kind: String) -> void:
+	var target_x := checkpoint_x if checkpoint_x > 0.0 else (stove_x if chapter == 1 else 4.6)
+	player_x = clampf(target_x, 1.5, world_len - 1.5)
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_grounded = true
+	heat = maxf(55.0, heat)
+	sanity = maxf(55.0, sanity)
+	invuln = 2.2
+	hurt_timer = 0.0
+	echo = 0.0
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_check_warn = 0.0
+	shoggoth_recoil = 1.4
+	shoggoth_was_hunting = false
+	shoggoth_investigate_timer = 0.0
+	shoggoth_state = "STALK"
+	if absf(shoggoth_x - player_x) < 16.0:
+		var push_dir := 1.0 if shoggoth_x >= player_x else -1.0
+		var moved := clampf(player_x + push_dir * 18.0, 2.5, world_len - 2.5)
+		if absf(moved - player_x) < 12.0:
+			moved = clampf(player_x - push_dir * 18.0, 2.5, world_len - 2.5)
+		shoggoth_x = moved
+	var label := "FROZEN — RECOVERED AT CHECKPOINT" if cause_kind == "cold" else "OVERWHELMED — RECOVERED AT CHECKPOINT"
+	float_text_requested.emit(player_x, player_y + 2.4, "CHECKPOINT RECOVERY", Color(0.95, 0.80, 0.44))
+	toast_requested.emit(label, 3.8)
+	state_changed.emit()
+
+
 func check_vitals() -> bool:
-	# Ends the run if Heat or Sanity has run out, whatever drained it.
+	# Ends the run under Permadeath; otherwise recovers at the last checkpoint with Heat/Sanity >= 55.
 	if ended or not started:
 		return false
 	if is_tutorial_death_protected():
@@ -3568,8 +3623,11 @@ func check_vitals() -> bool:
 			toast_requested.emit(String(ScholarRPGScript.COMPANIONS["pabodie"]["rescue_toast"]), 4.0)
 			state_changed.emit()
 			return false
-		trigger_ending("cold", "FROZEN IN SILENCE", cold_ending_body())
-		return true
+		if is_mutator_active("permadeath"):
+			trigger_ending("cold", "FROZEN IN SILENCE", cold_ending_body())
+			return true
+		respawn_at_checkpoint("cold")
+		return false
 	if sanity <= 0.0:
 		if equipped_companion == "armitage" and not companion_save_used:
 			companion_save_used = true
@@ -3578,8 +3636,11 @@ func check_vitals() -> bool:
 			toast_requested.emit(String(ScholarRPGScript.COMPANIONS["armitage"]["rescue_toast"]), 4.0)
 			state_changed.emit()
 			return false
-		trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
-		return true
+		if is_mutator_active("permadeath"):
+			trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
+			return true
+		respawn_at_checkpoint("madness")
+		return false
 	return false
 
 
