@@ -494,7 +494,38 @@ func play_surface_footstep(surface: String, sneaking: bool = false, in_ruins: bo
 			pitch = randf_range(0.90, 1.10)
 		_:
 			key = "step_sea" if is_sea else ("step_stone" if in_ruins else "step_snow")
-	play_sfx(key, vol, pitch)
+	play_sfx(_pick_footstep_variant(key), vol, pitch)
+
+
+var _step_variant_cache: Dictionary = {} # base_key -> Array[String] of loaded variant keys (e.g. step_snow_1..4)
+var _last_step_variant: Dictionary = {} # base_key -> last variant key played
+
+
+func _pick_footstep_variant(base_key: String) -> String:
+	if not _step_variant_cache.has(base_key):
+		var found: Array[String] = []
+		for i in range(1, 5):
+			var vkey := "%s_%d" % [base_key, i]
+			var vpath := "res://assets/audio/%s.wav" % vkey
+			if ResourceLoader.exists(vpath):
+				if not _sfx_streams.has(vkey):
+					var stream: AudioStream = load(vpath)
+					if stream != null:
+						_sfx_streams[vkey] = stream
+				if _sfx_streams.has(vkey):
+					found.append(vkey)
+		_step_variant_cache[base_key] = found
+	var variants: Array = _step_variant_cache[base_key]
+	if variants.is_empty():
+		return base_key
+	if variants.size() == 1:
+		return String(variants[0])
+	var last_k := String(_last_step_variant.get(base_key, ""))
+	var pick := String(variants[randi() % variants.size()])
+	if pick == last_k:
+		pick = String(variants[(variants.find(pick) + 1) % variants.size()])
+	_last_step_variant[base_key] = pick
+	return pick
 
 
 # Reed pipe puzzle: sounds the given reeds; slightly flat unless harmonized

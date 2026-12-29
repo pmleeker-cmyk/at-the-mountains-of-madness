@@ -212,6 +212,7 @@ func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
 	GameState.ended = false
 	GameState.run_start_msec = Time.get_ticks_msec()
 	GameState.enter_miskatonic_campus()
+	actors.snap_camera()
 	hud.refresh()
 
 

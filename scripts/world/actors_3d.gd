@@ -914,6 +914,26 @@ func _spawn_penguin(x: float, min_x: float, max_x: float, rng: RandomNumberGener
 	var m := _load_glb("res://assets/models/creature_penguin.glb")
 	m.scale = Vector3(0.85, 0.85, 0.85)
 	_apply_actor_grit(m, _cloth_normal_tex, 2.2, 0.90, 0.12)
+	# Keep blind pale penguins readable instead of blowing out to a white faceted lump
+	for mi_n in m.find_children("*", "MeshInstance3D", true, false):
+		var pmi := mi_n as MeshInstance3D
+		if pmi.mesh == null:
+			continue
+		for s in range(pmi.mesh.get_surface_count()):
+			var sm := pmi.mesh.surface_get_material(s) as StandardMaterial3D
+			if sm == null:
+				continue
+			var dup := sm.duplicate() as StandardMaterial3D
+			dup.emission_enabled = false
+			dup.roughness = 0.92
+			dup.metallic = 0.0
+			dup.metallic_specular = 0.10
+			var col := dup.albedo_color
+			if col.get_luminance() > 0.65:
+				dup.albedo_color = Color(0.68, 0.72, 0.76) # muted bone-grey pale belly
+			elif col.get_luminance() < 0.25:
+				dup.albedo_color = Color(0.20, 0.25, 0.31) # matte slate back/wings for silhouette
+			pmi.set_surface_override_material(s, dup)
 	var p_joints: Dictionary = {}
 	_collect_joints(m, p_joints)
 	root.add_child(m)
@@ -1483,7 +1503,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var mantling := GameState.mantle_timer > 0.0
 	var airborne := (not GameState.player_grounded) and (not mantling)
 	if moving and not airborne and not sliding and not mantling and not GameState.is_menu_paused():
-		var cycle_rate := clampf(speed_abs * 1.55, 3.8, 13.5)
+		var cycle_rate := clampf(speed_abs * 1.9, 0.0, 12.5)
 		_walk_cycle += delta * cycle_rate
 
 	sync_player_costume()
@@ -1501,16 +1521,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var is_professor := dyer_professor_rig != null and is_instance_valid(dyer_professor_rig) and dyer_professor_rig.visible
 	var interacting := _interact_timer > 0.0
 	_interact_timer = maxf(0.0, _interact_timer - delta)
-	var yaw_rate := 18.0
+	var yaw_rate := 12.0
 	if absf(GameState.player_vz) > 0.25 and not interacting:
 		# When stepping across 2.5D depth lanes (Campus or Expedition), face the actual 2D walk vector
 		target_yaw = atan2(-GameState.player_vz, GameState.player_vx if absf(GameState.player_vx) > 0.1 else float(GameState.player_dir) * 0.4)
-		yaw_rate = 10.0 if GameState.chapter == 0 else 15.0
+		yaw_rate = 9.0 if GameState.chapter == 0 else 11.5
 	elif is_professor:
 		var facing := 1.0 if GameState.player_dir >= 0 else -1.0
 		var quarter := 0.95 if interacting else (-0.40 if GameState.chapter == 0 else -0.22)
 		target_yaw += quarter * facing
-		yaw_rate = 9.0 if GameState.chapter == 0 else 14.0
+		yaw_rate = 8.5 if GameState.chapter == 0 else 11.0
 	dyer_mesh.rotation.y = lerp_angle(dyer_mesh.rotation.y, target_yaw, clampf(delta * yaw_rate, 0.0, 1.0))
 
 	# Soft shadow that plants the Professor's shoes on the campus floor (the expedition chapters have their own)
@@ -1539,9 +1559,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		target_sy = 1.0 - sq * 0.18
 		target_sx = 1.0 + sq * 0.10
 
-	dyer_mesh.scale.x = lerpf(dyer_mesh.scale.x, target_sx, clampf(delta * 16.0, 0.0, 1.0))
-	dyer_mesh.scale.y = lerpf(dyer_mesh.scale.y, target_sy, clampf(delta * 16.0, 0.0, 1.0))
-	dyer_mesh.scale.z = lerpf(dyer_mesh.scale.z, target_sx, clampf(delta * 16.0, 0.0, 1.0))
+	dyer_mesh.scale.x = lerpf(dyer_mesh.scale.x, target_sx, clampf(delta * 11.0, 0.0, 1.0))
+	dyer_mesh.scale.y = lerpf(dyer_mesh.scale.y, target_sy, clampf(delta * 11.0, 0.0, 1.0))
+	dyer_mesh.scale.z = lerpf(dyer_mesh.scale.z, target_sx, clampf(delta * 11.0, 0.0, 1.0))
 
 	var bob := 0.0
 	if not airborne and not sliding and not mantling:
