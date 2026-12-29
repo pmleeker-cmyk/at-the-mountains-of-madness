@@ -1,0 +1,17 @@
+{
+ "skills": {
+  "occultism": 2,
+  "fieldcraft": 3,
+  "stealth": 1,
+  "mechanics": 2,
+  "composure": 3
+ },
+ "trust": {
+  "armitage": 2,
+  "whitmore": 1,
+  "clara": 3,
+  "gedney": 3
+ },
+ "trust_min": 0,
+ "trust_max": 5
+}

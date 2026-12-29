@@ -1,0 +1,32 @@
+{
+ "clues": [
+  {
+   "id": "A1",
+   "title": "The January weather",
+   "summary": "The pressure held steady all that week. There was no hurricane."
+  },
+  {
+   "id": "A2",
+   "title": "The ship's medical log",
+   "summary": "Two pages are gone, March fourth through the ninth."
+  },
+  {
+   "id": "A3",
+   "title": "Not found yet",
+   "summary": "Something in a coat pocket.",
+   "text_pending": true
+  }
+ ],
+ "conclusions": [
+  {
+   "id": "A",
+   "title": "The January report was a lie",
+   "needs": 2,
+   "clues": [
+    "A1",
+    "A2",
+    "A3"
+   ]
+  }
+ ]
+}

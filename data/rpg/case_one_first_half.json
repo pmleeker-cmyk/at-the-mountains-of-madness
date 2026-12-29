@@ -1,0 +1,807 @@
+{
+ "case": "case_one",
+ "part": "first_half",
+ "source": "NW Story 04A - Case One, First Half - DRAFT 2",
+ "scenes": [
+  {
+   "id": "S1",
+   "room": "study",
+   "title": "Professor's Study",
+   "date": "1931-10-12",
+   "time": "evening",
+   "description": "Rain needles the study glass while a single green desk lamp leaves the corners in shadow. Dyer stands behind his oak desk with Whitmore's open letter in hand, Lake's strapped trunk resting by the bookcase and the hallway door shut against the draft.",
+   "start": "S1-010",
+   "lines": [
+    {
+     "id": "S1-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Whitmore's cream stationery: the committee will fund a second voyage. By Wednesday I must confirm last January's report in writing.",
+     "next": "S1-020"
+    },
+    {
+     "id": "S1-020",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A signature, a notary stamp, and the matter closes. Best to check my desk before the rain worsens.",
+     "next": "S1-030"
+    },
+    {
+     "id": "S1-030",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Check the locked desk drawer.",
+     "spoken": false,
+     "once": "desk_drawer",
+     "next": "S1-040",
+     "group": "S1-030"
+    },
+    {
+     "id": "S1-031",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Examine Lake's strapped trunk by the bookcase.",
+     "spoken": false,
+     "once": "lakes_trunk",
+     "next": "S1-070",
+     "group": "S1-030"
+    },
+    {
+     "id": "S1-032",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look out the rain-streaked window toward the quad.",
+     "spoken": false,
+     "once": "study_window",
+     "next": "S1-090",
+     "group": "S1-030"
+    },
+    {
+     "id": "S1-033",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Set Whitmore's letter aside and call it a night.",
+     "spoken": false,
+     "next": "S1-110",
+     "group": "S1-030"
+    },
+    {
+     "id": "S1-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Inside the drawer: the rescue plane's barograph strip from January, rolled tight under a brass paperweight.",
+     "next": "S1-041"
+    },
+    {
+     "id": "S1-041",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Hold the strip to the lamp and read it.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 8,
+      "on_pass": "S1-050",
+      "on_fail": "S1-060"
+     },
+     "group": "S1-041"
+    },
+    {
+     "id": "S1-042",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put it back unread.",
+     "spoken": false,
+     "next": "S1-030",
+     "group": "S1-041"
+    },
+    {
+     "id": "S1-050",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "One steady ink line, hour after hour. A hurricane does not draw a line like that.",
+     "next": "S1-030",
+     "effects": [
+      {
+       "clue": "A1"
+      }
+     ]
+    },
+    {
+     "id": "S1-060",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Ink's smudged at the margin. Extreme cold jams brass needles; no sense squinting at old paper tonight.",
+     "next": "S1-030"
+    },
+    {
+     "id": "S1-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Lake's expedition trunk. The customs seal was pried up and pressed back flat, and its yellow tag is gone.",
+     "next": "S1-080"
+    },
+    {
+     "id": "S1-080",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Baggage handlers at Boston harbor have clumsy thumbs. Leave the straps buckled.",
+     "next": "S1-030"
+    },
+    {
+     "id": "S1-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Wet elm branches scrape the glass. Across the quad, one lit window burns in Orne Library.",
+     "next": "S1-100"
+    },
+    {
+     "id": "S1-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Armitage keeps late hours. October wind cuts sharp, though nothing like the plateau. Enough of that.",
+     "next": "S1-030"
+    },
+    {
+     "id": "S1-110",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Professor? Sorry to intrude so late. I brought back your glacial strata volume.",
+     "next": "S1-120"
+    },
+    {
+     "id": "S1-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Gedney stands in the doorway in a damp wool overcoat and thin driving gloves, clutching the book carefully.",
+     "next": "S1-130"
+    },
+    {
+     "id": "S1-130",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Come in, Arthur. Take your coat off—the radiator's running.",
+     "spoken": true,
+     "next": "S1-140",
+     "group": "S1-130"
+    },
+    {
+     "id": "S1-131",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Thank you. Have you seen Dr. Mercer about your follow-up?",
+     "spoken": true,
+     "next": "S1-160",
+     "group": "S1-130"
+    },
+    {
+     "id": "S1-132",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You're still wearing gloves indoors. Hands troubling you?",
+     "spoken": true,
+     "next": "S1-180",
+     "group": "S1-130"
+    },
+    {
+     "id": "S1-140",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Oh, I'd better stay by the hall, sir. Warm rooms give me a fierce headache lately.",
+     "next": "S1-150"
+    },
+    {
+     "id": "S1-150",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Clara says I'm stubborn. She sends her regards, by the way—and hopes you're sleeping better.",
+     "next": "S1-200"
+    },
+    {
+     "id": "S1-160",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I sent a note last Tuesday. My thesis chapters are behind, and—well, infirmaries smell too sharp.",
+     "next": "S1-170"
+    },
+    {
+     "id": "S1-170",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He smiles through it, polite as ever, yet his eyes flick toward the stairs.",
+     "next": "S1-200"
+    },
+    {
+     "id": "S1-180",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Forgive the gloves, Professor. The chill never quite left my fingers. Clara knits them thin so I can turn pages.",
+     "next": "S1-190"
+    },
+    {
+     "id": "S1-190",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Frostbite lingers. Still, the hallway isn't cold, and he hasn't buttoned his collar.",
+     "next": "S1-200"
+    },
+    {
+     "id": "S1-200",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Look, I marked page eighty with a ribbon. About pressure under deep ice—it reads quieter than it sounds.",
+     "next": "S1-210"
+    },
+    {
+     "id": "S1-210",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Quieter than it sounds? He never went down the bore-shaft. He stayed at the outer perimeter.",
+     "next": "S1-220"
+    },
+    {
+     "id": "S1-220",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How do you know how deep ice sounds, Arthur?",
+     "spoken": true,
+     "next": "S1-230",
+     "group": "S1-220"
+    },
+    {
+     "id": "S1-221",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I appreciate the care. Tell Clara I'll stop by soon.",
+     "spoken": true,
+     "next": "S1-250",
+     "group": "S1-220"
+    },
+    {
+     "id": "S1-222",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Whitmore's funding a second voyage. I confirm the report on Wednesday.",
+     "spoken": true,
+     "next": "S1-260",
+     "group": "S1-220"
+    },
+    {
+     "id": "S1-230",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Did I say that? Must have been Moulton talking on the ship. My memory blurs around the edges.",
+     "next": "S1-240"
+    },
+    {
+     "id": "S1-240",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Good night, Professor. Thank you for bringing me home.",
+     "next": "S1-280"
+    },
+    {
+     "id": "S1-250",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "She'll be glad to hear it. Good night, Professor—and thank you for the book.",
+     "next": "S1-280",
+     "effects": [
+      {
+       "trust": "gedney",
+       "delta": 1
+      }
+     ]
+    },
+    {
+     "id": "S1-260",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "A second voyage?",
+     "next": "S1-270"
+    },
+    {
+     "id": "S1-270",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Forgive me—my fingers went stiff. Good night, Professor.",
+     "next": "S1-280"
+    },
+    {
+     "id": "S1-280",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He taps three short beats on the banister as he goes down. Some habit he picked up aboard ship.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "room": "lounge",
+   "title": "Faculty Lounge",
+   "date": "1931-10-13",
+   "time": "morning",
+   "description": "Pale October sun cuts through coal smoke in the empty faculty lounge, where a low fire crackles beneath a portrait of a former dean. Dr. Evelyn Mercer sits upright in a leather wingback chair with her black medical satchel resting by her ankle, the medical log of the voyage home tucked inside.",
+   "start": "S2-010",
+   "lines": [
+    {
+     "id": "S2-010",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Sit down, William. Your coffee's getting cold, and I have clinic rounds at nine.",
+     "next": "S2-020"
+    },
+    {
+     "id": "S2-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her leather satchel leans against the fender. A blue ship's-ledger corner pokes past the brass clasp.",
+     "next": "S2-030"
+    },
+    {
+     "id": "S2-030",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "The insurer wants my signature before Whitmore's ship sails. So I pulled the medical log from your voyage home.",
+     "next": "S2-040"
+    },
+    {
+     "id": "S2-040",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Two pages are gone from the binding—March fourth through the ninth. Care to explain?",
+     "next": "S2-050"
+    },
+    {
+     "id": "S2-050",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "March fourth. The week we crossed the convergence. Keep your voice flat, William.",
+     "next": "S2-060"
+    },
+    {
+     "id": "S2-060",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Give me the log, Evelyn. I'll account for every missing line.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S2-070",
+      "on_fail": "S2-100"
+     },
+     "group": "S2-060"
+    },
+    {
+     "id": "S2-061",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Boston customs tore half our manifests. Isn't that the porter calling you?",
+     "spoken": true,
+     "next": "S2-130",
+     "group": "S2-060"
+    },
+    {
+     "id": "S2-062",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "If you're questioning my report, take it to Mrs. Whitmore.",
+     "spoken": true,
+     "next": "S2-190",
+     "group": "S2-060"
+    },
+    {
+     "id": "S2-070",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Those pages went missing on my watch. I'd sooner you heard that from me than worked it out.",
+     "next": "S2-080"
+    },
+    {
+     "id": "S2-080",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "That's half an answer, and more than I expected. Take it—copy the surviving dates, then hand it back.",
+     "next": "S2-090",
+     "effects": [
+      {
+       "clue": "A2"
+      }
+     ]
+    },
+    {
+     "id": "S2-090",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Four cancelled appointments in ten months, William. Either Mr. Gedney sits on my exam table Friday, or I pull your clearance.",
+     "next": "S2-220",
+     "effects": [
+      {
+       "flag": "mercer_friday_demand"
+      }
+     ]
+    },
+    {
+     "id": "S2-100",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Rough weather off Cape Horn, Evelyn. Paperwork gets ruined at sea.",
+     "next": "S2-110"
+    },
+    {
+     "id": "S2-110",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Your wrist went rigid when I said March fourth. Don't insult my eyes, William.",
+     "next": "S2-120"
+    },
+    {
+     "id": "S2-120",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I'm locking this in the infirmary safe—and Mrs. Whitmore will hear why my signature is delayed.",
+     "next": "S2-220",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": -1
+      },
+      {
+       "flag": "mercer_caught_lie"
+      }
+     ]
+    },
+    {
+     "id": "S2-130",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Wait here. If the porter mixed up my diphtheria crates again, I'll have his ears.",
+     "next": "S2-140"
+    },
+    {
+     "id": "S2-140",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her footsteps fade down the hall. The satchel sits open beside the warm hearth.",
+     "next": "S2-141"
+    },
+    {
+     "id": "S2-141",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Read the log before she comes back.",
+     "spoken": false,
+     "check": {
+      "skill": "stealth",
+      "difficulty": 10,
+      "on_pass": "S2-150",
+      "on_fail": "S2-170"
+     },
+     "group": "S2-141"
+    },
+    {
+     "id": "S2-142",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the satchel alone.",
+     "spoken": false,
+     "next": "S2-160",
+     "group": "S2-141"
+    },
+    {
+     "id": "S2-150",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Clean razor cut along the spine. On the facing page, a faint pencil imprint: \"Specimen hold—subnormal.\"",
+     "next": "S2-160",
+     "effects": [
+      {
+       "clue": "A2"
+      }
+     ]
+    },
+    {
+     "id": "S2-160",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "False alarm. You're still standing by my chair, William—and I still want Gedney examined before Friday.",
+     "next": "S2-220",
+     "effects": [
+      {
+       "flag": "mercer_friday_demand"
+      }
+     ]
+    },
+    {
+     "id": "S2-170",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Take your hand out of my satchel, William. Right now.",
+     "next": "S2-180"
+    },
+    {
+     "id": "S2-180",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You're hiding something from the voyage home—and I'm wiring Mrs. Whitmore before lunch.",
+     "next": "S2-220",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": -1
+      },
+      {
+       "flag": "mercer_hostile"
+      }
+     ]
+    },
+    {
+     "id": "S2-190",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Don't hide behind Eleanor's checkbook. My signature is the only one the maritime insurer reads.",
+     "next": "S2-200"
+    },
+    {
+     "id": "S2-200",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "And while you're dodging me, Danforth won't sit for a blood draw either. What did you bring off that ship?",
+     "next": "S2-210",
+     "effects": [
+      {
+       "flag": "danforth_refused_test"
+      }
+     ]
+    },
+    {
+     "id": "S2-210",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She's circling Danforth now. Let her—no. That isn't fair to the boy.",
+     "next": "S2-220",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": -1
+      },
+      {
+       "flag": "mercer_delays_clearance"
+      }
+     ]
+    },
+    {
+     "id": "S2-220",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Confirm your storm report all you like, William. Paper remembers what men try to tear out.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "room": "library",
+   "title": "Orne Library",
+   "date": "1931-10-13",
+   "time": "afternoon",
+   "description": "Dust hangs gold in the high arched windows of Orne Library, where the radiators clank softly against the autumn chill. Dr. Henry Armitage stands beside the iron reading-room rail with a bound folio pressed under his arm, watching Dyer cross the tile floor.",
+   "start": "S3-010",
+   "lines": [
+    {
+     "id": "S3-010",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You're early, William. Or did Eleanor's committee send you to count my shelves?",
+     "next": "S3-020"
+    },
+    {
+     "id": "S3-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A yellow customs tag marks a page in the folio under his arm. Lake's trunk is missing one like it.",
+     "next": "S3-030"
+    },
+    {
+     "id": "S3-030",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He had the storage-room keys before the inquest. If he kept the tag, what else did he keep?",
+     "next": "S3-040"
+    },
+    {
+     "id": "S3-040",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Cancel the charter, William. Tell Mrs. Whitmore the ice is closed.",
+     "next": "S3-050"
+    },
+    {
+     "id": "S3-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You broke the seal on Lake's trunk, Henry. What did you take?",
+     "spoken": true,
+     "check": {
+      "skill": "occultism",
+      "difficulty": 9,
+      "on_pass": "S3-060",
+      "on_fail": "S3-090"
+     },
+     "group": "S3-050"
+    },
+    {
+     "id": "S3-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I only came for last January's polar weather bulletins.",
+     "spoken": true,
+     "next": "S3-120",
+     "group": "S3-050"
+    },
+    {
+     "id": "S3-052",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "If you're afraid of a storm, say so plainly.",
+     "spoken": true,
+     "next": "S3-170",
+     "group": "S3-050"
+    },
+    {
+     "id": "S3-060",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "That folio under your arm isn't geology. You recognized something from Lake's baggage in the restricted stacks.",
+     "next": "S3-070"
+    },
+    {
+     "id": "S3-070",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Some doors are sealed by older hands than ours, William. Leave the hinges alone.",
+     "next": "S3-080",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 1
+      },
+      {
+       "flag": "armitage_kept_item"
+      }
+     ]
+    },
+    {
+     "id": "S3-080",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He didn't deny opening the trunk. Whatever he carried off to the stacks has frightened him badly.",
+     "next": "S3-120"
+    },
+    {
+     "id": "S3-090",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You see a scrap of yellow card and invent a conspiracy. I mark my pages with whatever is to hand.",
+     "next": "S3-100"
+    },
+    {
+     "id": "S3-100",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Look to your own surviving boys, William. Danforth barely sleeps, and the air in this town has gone sour.",
+     "next": "S3-110",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": -1
+      }
+     ]
+    },
+    {
+     "id": "S3-110",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Too fast with the excuse. He shifted the folio behind his hip when I mentioned Lake's trunk.",
+     "next": "S3-120"
+    },
+    {
+     "id": "S3-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "On the oak reading table sit last January's wireless bulletins, bound with our ship's barometer log from McMurdo Sound.",
+     "next": "S3-130"
+    },
+    {
+     "id": "S3-130",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Check the bulletins against the storm dates in my report.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 8,
+      "on_pass": "S3-140",
+      "on_fail": "S3-150"
+     },
+     "group": "S3-130"
+    },
+    {
+     "id": "S3-131",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Close the ledger. I don't need old charts to sign Whitmore's paper.",
+     "spoken": false,
+     "next": "S3-160",
+     "group": "S3-130"
+    },
+    {
+     "id": "S3-140",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Clear skies at the ship and the base camp, every day that week. I know what I wrote. The page does not change.",
+     "next": "S3-190",
+     "effects": [
+      {
+       "clue": "A1"
+      }
+     ]
+    },
+    {
+     "id": "S3-150",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Calm the week before. Calm the week after. The week between, I find I have turned two pages at once.",
+     "next": "S3-190",
+     "effects": [
+      {
+       "flag": "weather_doubt"
+      }
+     ]
+    },
+    {
+     "id": "S3-160",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Closing the book won't change the weather, William. Your own ship never logged that hurricane.",
+     "next": "S3-190",
+     "effects": [
+      {
+       "flag": "weather_doubt"
+      }
+     ]
+    },
+    {
+     "id": "S3-170",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "A storm? You brought back more than core samples in your hold. I can feel the draft in the stacks.",
+     "next": "S3-180"
+    },
+    {
+     "id": "S3-180",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He's clutching that folio like a shield, and the yellow tag in it is Lake's. He took something.",
+     "next": "S3-120"
+    },
+    {
+     "id": "S3-190",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Sign Eleanor's paper tomorrow if you must. Just ask yourself why you're still afraid to read your own report.",
+     "next": "S3-200"
+    },
+    {
+     "id": "S3-200",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "No storm on the charts. Pages missing from the ship's log. And a pocket inside my own coat I haven't touched since February.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}
