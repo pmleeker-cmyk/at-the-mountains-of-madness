@@ -28,7 +28,7 @@ Antigravity's current job is in `docs/handoff/ANTIGRAVITY_NEXT.md` on the `rpg` 
 ## The game
 
 - Prof. William Dyer walks, talks, searches, links clues and makes skill checks. There is no regular combat, jumping or climbing.
-- Settings: Arkham campus and the Antarctic only.
+- Settings: Arkham (the campus and one boarding house) and the Antarctic only.
 - Each room has one fixed camera, angled down. Dyer walks left, right, toward the camera and away from it.
 - Skills: Occultism, Fieldcraft, Stealth, Mechanics, Composure, each 1 to 5. A check is 2d6 plus the skill, against a difficulty of 7 to 13. Show the odds before the player commits.
 - Failure never blocks the story.
@@ -40,6 +40,14 @@ Antigravity's current job is in `docs/handoff/ANTIGRAVITY_NEXT.md` on the `rpg` 
 
 - Load it from `data/rpg/`. Never put story text in code, and never reword, add or cut lines. Report a problem in the pull request instead.
 - Nothing may show, describe or hint at how Lake's party died.
+
+## No spoilers for Paul
+
+Paul wants to play the game and be surprised.
+
+- In chat, pull request titles, descriptions and commit messages, never reveal plot events, clue contents, dialogue, choices or outcomes. Say "Scene 2 works from start to finish," not what happens in it.
+- Put screenshots that show story text at the end of the pull request, under a heading that says SPOILERS, inside a collapsed `<details>` block.
+- Report problems with a story line by its line ID only.
 
 ## Quality
 
