@@ -278,15 +278,17 @@ func _update_charges_and_flares(dt: float) -> void:
 		if is_thermite and absf(GameState.player_x - fx) < 3.6 and absf(GameState.player_y - fy) < 1.8:
 			GameState.heat = minf(100.0, GameState.heat + 8.5 * dt)
 
-		# Chapter VI Ibn-Ghazi Salt Flares (Thermite) dust the Dunwich Horror and ground
-		if GameState.chapter == 6 and is_thermite and game.dunwich != null and not game.dunwich.banished and not bool(fl.get("dunwich_dusted", false)):
-			if absf(game.dunwich.entity_x - fx) < 6.5:
+		# Chapter VI Ibn-Ghazi Salt Flares (or magnesium flares) dust the Dunwich Horror and ground
+		if GameState.chapter == 6 and game.dunwich != null and not game.dunwich.banished and not bool(fl.get("dunwich_dusted", false)):
+			if absf(game.dunwich.entity_x - fx) < 7.5:
 				fl["dunwich_dusted"] = true
 				game.dunwich.entity_visible_timer = maxf(game.dunwich.entity_visible_timer, game.dunwich.DUST_DURATION)
 				game.dunwich.ground_dust_timer = maxf(game.dunwich.ground_dust_timer, game.dunwich.DUST_DURATION)
+				game.dunwich.entity_hiding = false
+				GameState.ch6_horror_visible = true
 				GameState.record_bestiary_encounter("dunwich_horror")
 				AudioEngine.play_sfx("ibn_ghazi_shimmer")
-				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "SALT FLARE · HORROR REVEALED!", Color(0.76, 0.95, 1.0))
+				GameState.float_text_requested.emit(game.dunwich.entity_x, 2.5, "FLARE · HORROR REVEALED!", Color(0.76, 0.95, 1.0))
 
 		if fy < 1.65:
 			var purged_any := false

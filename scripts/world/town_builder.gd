@@ -180,6 +180,24 @@ static func _wet_patch(root: Node3D, x: float, z: float, size: Vector2, color: C
 	_mesh(root, pm, m, Vector3(x, GROUND_Y + 0.010, z), Vector3(0.0, yaw_deg, 0.0), part)
 
 
+## Soft alpha-feathered ground shadow/transition strip straddling a bay join so
+## adjacent floor surfaces blend without a sharp diagonal edge in Forward+.
+static func _seam_blend(root: Node3D, x: float, color: Color, width: float = 3.4) -> void:
+	var key := "seam_%s" % color.to_html()
+	var m: StandardMaterial3D = _mats.get(key)
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.albedo_color = color
+		m.albedo_texture = _blob()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.96
+		m.metallic_specular = 0.04
+		_mats[key] = m
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(width, 9.6)
+	_mesh(root, pm, m, Vector3(x, GROUND_Y + 0.012, 0.0), Vector3.ZERO, "SeamBlend")
+
+
 ## A soft additive glow painted in the air or on the ground. It lights nothing and costs no light.
 static func _halo(root: Node3D, pos: Vector3, size: Vector2, color: Color, part: String, flat: bool = false) -> void:
 	var key := "halo_%s" % color.to_html()
@@ -629,20 +647,25 @@ static func _build_square(root: Node3D) -> void:
 	_gaslight(root, Vector3(-6.2, 4.2, -3.25), -2.0)
 	_gaslight(root, Vector3(0.9 + 1.10 * 1.08, 4.2 * 1.08, -3.85), -2.1, 0.8)
 	_gaslight(root, Vector3(6.3 - 1.10 * 0.92, 4.2 * 0.92, -3.05), -1.9, 0.9)
+	_seam_blend(root, 7.85, Color(0.07, 0.08, 0.08, 0.86), 3.6)
 
 
 ## Gilman House, upper floor: a dingy papered corridor with three bolted room doors.
 static func _build_gilman(root: Node3D) -> void:
-	_ground(root, _planks("gilman_floor", Color(0.36, 0.27, 0.20), 0.62, 0.22))
+	_ground(root, _planks("gilman_floor", Color(0.21, 0.18, 0.15), 0.82, 0.0))
 	var wall_z := -2.6
-	var paper := _surface("gilman_paper", Color(0.62, 0.58, 0.44), 0.94, CampusTextures.damask("gilman", Color(0.20, 0.22, 0.15), Color(0.28, 0.27, 0.16)), Vector2(BAY / 1.4, 5.4 / 1.4), null, 0.5, 0.22)
+	var paper := _surface("gilman_paper", Color(0.46, 0.43, 0.34), 0.94, CampusTextures.damask("gilman", Color(0.16, 0.18, 0.13), Color(0.22, 0.21, 0.14)), Vector2(BAY / 1.4, 5.4 / 1.4), null, 0.5, 0.06)
 	var qm := QuadMesh.new()
 	qm.size = Vector2(BAY + 0.02, 5.4)
 	_mesh(root, qm, paper, Vector3(0.0, 2.7, wall_z), Vector3.ZERO, "CorridorWall")
-	var dark := _planks("gilman_trim", Color(0.16, 0.11, 0.08), 0.7, 0.30)
+	var dark := _planks("gilman_trim", Color(0.14, 0.10, 0.08), 0.78, 0.08)
 	_box(root, Vector3(BAY, 1.05, 0.08), Vector3(0.0, 0.525, wall_z + 0.04), dark, "Wainscot")
 	_box(root, Vector3(BAY, 0.10, 0.14), Vector3(0.0, 1.10, wall_z + 0.07), dark, "DadoRail")
 	_box(root, Vector3(BAY, 0.30, 0.22), Vector3(0.0, 5.25, wall_z + 0.11), dark, "Cornice")
+	# Architectural timber doorway pilasters at both corridor ends so the indoor/outdoor join reads as a building corner.
+	for ex in [-7.82, 7.82]:
+		_box(root, Vector3(0.48, 5.45, 1.25), Vector3(float(ex), 2.72, wall_z + 0.45), dark, "CorridorCorner")
+		_seam_blend(root, float(ex), Color(0.07, 0.075, 0.075, 0.88), 3.6)
 	# a sagging ceiling above, so no sky shows indoors
 	var cm := PlaneMesh.new()
 	cm.size = Vector2(BAY + 0.02, 10.0)
@@ -666,7 +689,7 @@ static func _sea(root: Node3D, y: float, z: float) -> void:
 ## Esoteric Order Wharf: grey decking over black water, pile clusters and the far shore's warehouses.
 static func _build_wharf(root: Node3D) -> void:
 	_backdrop(root, "innsmouth_wharf")
-	_ground(root, _planks("wharf_deck", Color(0.26, 0.30, 0.29), 0.58)) # v5.4: rain-dark and wetter (roughness was 0.72)
+	_ground(root, _planks("wharf_deck", Color(0.24, 0.27, 0.26), 0.66))
 	_sea(root, 0.02, -5.3)
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(-5.2, 0.0, -2.5))
 	_place(root, "prop_innsmouth_wharf_pilings", Vector3(0.6, 0.0, -2.9), 0.0, 1.0, true)
@@ -687,6 +710,7 @@ static func _build_wharf(root: Node3D) -> void:
 	_puddles(root, 61.0, 4)
 	# salt-slick boards: the moon's cold light lying in a long streak down the wet deck
 	_halo(root, Vector3(1.2, GROUND_Y + 0.02, 0.9), Vector2(12.0, 3.4), Color(0.34, 0.74, 0.70, 0.11), "DeckSheen", true)
+	_seam_blend(root, -7.85, Color(0.07, 0.08, 0.08, 0.86), 3.6)
 
 
 ## Devil's Reef sea-wall: granite blocks holding back a high tide, and the brass signal lamp.
@@ -713,7 +737,7 @@ static func _build_reef(root: Node3D) -> void:
 ## Osborn's General Store: a clapboard store front on a dirt road, field walls and an old elm.
 static func _build_store(root: Node3D) -> void:
 	_backdrop(root, "dunwich_store")
-	_ground(root, _earth("dunwich_road", Color(0.20, 0.165, 0.125))) # v5.4: darker, damper earth so the leaves stand off it
+	_ground(root, _earth("dunwich_road", Color(0.185, 0.152, 0.112)))
 	_litter(root, -6.6, -0.9, 5.0)
 	_place(root, "prop_innsmouth_gambrel_facade", Vector3(-1.6, 0.0, -3.6), 0.0, 1.05)
 	_place(root, "prop_dunwich_elm", Vector3(5.6, 0.0, -4.6), 0.0, 0.95)
@@ -727,14 +751,15 @@ static func _build_store(root: Node3D) -> void:
 	# Dunwich builds in field stone: a leaning stack against the store's far gable, and a ruined one up the road
 	_crooked_chimney(root, Vector3(-4.62, 0.0, -4.0), 6.6, 0.42)
 	_crooked_chimney(root, Vector3(7.3, 0.0, -5.6), 3.4, -0.5)
+	_seam_blend(root, 7.85, Color(0.08, 0.065, 0.048, 0.82), 3.6)
 
 
 ## Whateley Farmhouse by night: the sagging porch and its lantern against the black barn wall.
 static func _build_farm(root: Node3D) -> void:
-	_ground(root, _earth("farmyard", Color(0.11, 0.095, 0.08), 0.14))
-	_litter(root, -2.4, 1.4, 6.0)
+	_ground(root, _earth("farmyard", Color(0.175, 0.145, 0.105), 0.0))
+	_litter(root, -6.4, 1.6, 6.0)
 	_gaslight(root, Vector3(-1.5, 2.3, -1.85), -1.3, 1.0) # the porch's storm lantern
-	var boards := _surface("barn_boards", Color(0.30, 0.24, 0.20), 0.92, StudyTextures.get_crate_wood_albedo(), Vector2(BAY / 2.0, 3.0), StudyTextures.get_wood_normal(), 0.6, 0.26)
+	var boards := _surface("barn_boards", Color(0.24, 0.19, 0.15), 0.94, StudyTextures.get_crate_wood_albedo(), Vector2(BAY / 2.0, 3.0), StudyTextures.get_wood_normal(), 0.6, 0.08)
 	var qm := QuadMesh.new()
 	qm.size = Vector2(BAY + 0.02, 6.4)
 	_mesh(root, qm, boards, Vector3(0.0, 3.2, -4.3), Vector3.ZERO, "BarnWall")
@@ -745,21 +770,24 @@ static func _build_farm(root: Node3D) -> void:
 	night.albedo_color = Color(0.018, 0.016, 0.026)
 	night.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mesh(root, sky, night, Vector3(0.0, 8.2, -4.4), Vector3.ZERO, "NightSky")
-	var post := _planks("barn_post", Color(0.13, 0.10, 0.08), 0.85)
-	for px in [-7.0, -3.6, 3.6, 7.0]:
-		_box(root, Vector3(0.30, 6.4, 0.30), Vector3(float(px), 3.2, -4.1), post, "BarnPost")
+	var post := _planks("barn_post", Color(0.12, 0.095, 0.075), 0.88)
+	for px in [-7.85, -3.6, 3.6, 7.85]:
+		var corner := absf(float(px)) > 7.0
+		_box(root, Vector3(0.56 if corner else 0.30, 6.4, 1.55 if corner else 0.30), Vector3(float(px), 3.2, -3.65 if corner else -4.1), post, "BarnPost")
 	_box(root, Vector3(BAY, 0.34, 0.34), Vector3(0.0, 6.3, -4.1), post, "EavesBeam")
 	_place(root, "prop_dunwich_whateley_porch", Vector3(0.0, 0.0, -2.75))
 	_place(root, "prop_dunwich_stone_wall_gap", Vector3(-6.2, 0.0, -2.3), 0.0, 1.0, true)
 	_place(root, "prop_dunwich_stone_wall", Vector3(6.2, 0.0, -2.3))
 	_split_rail_and_wheel(root, -4.2, -2.05)
-	_glow(root, Vector3(1.4, 2.3, -1.9), Color(1.0, 0.70, 0.34), 2.6, 8.5)
+	_glow(root, Vector3(1.4, 2.3, -1.9), Color(1.0, 0.70, 0.34), 2.4, 8.5)
+	_seam_blend(root, -7.85, Color(0.08, 0.065, 0.048, 0.82), 3.6)
+	_seam_blend(root, 7.85, Color(0.08, 0.065, 0.048, 0.82), 3.6)
 
 
 ## Cold Spring Glen: a leaf-strewn hollow under old elms, with a tumbled wall across it.
 static func _build_glen(root: Node3D) -> void:
 	_backdrop(root, "dunwich_glen")
-	_ground(root, _earth("glen_floor", Color(0.165, 0.135, 0.095)))
+	_ground(root, _earth("glen_floor", Color(0.172, 0.142, 0.102)))
 	_litter(root, -6.6, 2.4, 5.0)
 	_place(root, "prop_dunwich_elm", Vector3(-5.2, 0.0, -4.3))
 	_place(root, "prop_dunwich_elm", Vector3(4.9, 0.0, -5.0), 0.0, 1.1, true)
@@ -772,6 +800,7 @@ static func _build_glen(root: Node3D) -> void:
 	_split_rail_and_wheel(root, 2.8, -2.05)
 	_crossroads_signpost(root, -6.4, -1.95)
 	_stone_rim(root, _place(root, "prop_dunwich_monolith", Vector3(1.6, 0.0, -3.6), 0.0, 0.6), Color(1.0, 0.60, 0.34, 0.26))
+	_seam_blend(root, -7.85, Color(0.08, 0.065, 0.048, 0.82), 3.6)
 
 
 ## Sentinel Hill: the ring of standing stones round the altar, on the bare crown of the hill.

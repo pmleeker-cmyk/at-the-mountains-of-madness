@@ -545,6 +545,7 @@ func _build_dyer() -> void:
 	dyer_lamp.spot_range = 20.5
 	dyer_lamp.spot_angle = 29.0
 	dyer_lamp.spot_attenuation = 1.25
+	dyer_lamp.light_volumetric_fog_energy = 0.0
 	dyer_lamp.shadow_enabled = true
 	dyer_lamp.position = Vector3(0.25, 1.56, 0.15)
 	dyer_lamp.rotation_degrees = Vector3(-6.0, -90.0, 0.0)
@@ -592,6 +593,7 @@ void fragment() {
 	dyer_halo = OmniLight3D.new()
 	dyer_halo.light_color = Color(0.84, 0.92, 1.0)
 	dyer_halo.light_energy = 2.2
+	dyer_halo.light_volumetric_fog_energy = 0.0
 	dyer_halo.omni_range = 3.8
 	dyer_halo.position = Vector3(0.0, 1.42, 0.72)
 	dyer_root.add_child(dyer_halo)
@@ -600,36 +602,38 @@ void fragment() {
 	dyer_rim = OmniLight3D.new()
 	dyer_rim.light_color = Color(0.86, 0.94, 1.0)
 	dyer_rim.light_energy = 2.1
+	dyer_rim.light_volumetric_fog_energy = 0.0
 	dyer_rim.omni_range = 2.6
 	dyer_rim.position = Vector3(0.0, 1.55, -0.58)
 	dyer_root.add_child(dyer_rim)
 
-	# Glowing carbide headlamp lens glint (anchors Dyer's head & facing direction in dark vaults)
+	# Compact carbide headlamp lens glint mounted directly onto Dyer's parka brow cap
 	dyer_lamp_lens = MeshInstance3D.new()
 	dyer_lamp_lens.name = "HeadlampLensGlint"
 	var l_mesh := SphereMesh.new()
-	l_mesh.radius = 0.052
-	l_mesh.height = 0.104
+	l_mesh.radius = 0.014
+	l_mesh.height = 0.028
 	l_mesh.radial_segments = 10
 	l_mesh.rings = 6
 	var l_mat := StandardMaterial3D.new()
 	l_mat.albedo_color = Color(1.0, 0.96, 0.86)
 	l_mat.emission_enabled = true
 	l_mat.emission = Color(1.0, 0.94, 0.78)
-	l_mat.emission_energy_multiplier = 2.6
-	l_mat.roughness = 0.15
+	l_mat.emission_energy_multiplier = 1.15
+	l_mat.roughness = 0.20
 	l_mesh.material = l_mat
 	dyer_lamp_lens.mesh = l_mesh
 	dyer_lamp_lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	dyer_lamp_lens.position = Vector3(0.0, 0.0, -0.04)
-	dyer_lamp.add_child(dyer_lamp_lens)
+	dyer_lamp_lens.position = Vector3(0.055, 1.685, 0.0)
+	dyer_root.add_child(dyer_lamp_lens)
 
 	# Subtle Antarctic cold-breath vapor puffs (active outdoors in Ch. I & Ch. VII)
 	dyer_breath = CPUParticles3D.new()
 	dyer_breath.name = "ColdBreathVapor"
-	dyer_breath.amount = 10
+	dyer_breath.amount = 6
 	dyer_breath.lifetime = 1.25
-	dyer_breath.preprocess = 0.2
+	dyer_breath.preprocess = 1.25
+	dyer_breath.local_coords = false
 	dyer_breath.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINT
 	dyer_breath.direction = Vector3(0.65, 0.38, 0.0)
 	dyer_breath.spread = 22.0
@@ -637,26 +641,33 @@ void fragment() {
 	dyer_breath.initial_velocity_max = 0.72
 	dyer_breath.gravity = Vector3(0.0, 0.22, 0.0)
 	dyer_breath.scale_amount_min = 0.55
-	dyer_breath.scale_amount_max = 1.35
+	dyer_breath.scale_amount_max = 1.25
+	var b_grad := Gradient.new()
+	b_grad.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	b_grad.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0)])
+	dyer_breath.color_ramp = b_grad
 	var bq := QuadMesh.new()
-	bq.size = Vector2(0.18, 0.18)
+	bq.size = Vector2(0.16, 0.16)
 	var bmat := StandardMaterial3D.new()
 	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	bmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	bmat.vertex_color_use_as_albedo = true
 	bmat.albedo_texture = CampusTextures.soft_blob()
-	bmat.albedo_color = Color(0.86, 0.93, 1.0, 0.16)
+	bmat.albedo_color = Color(0.86, 0.93, 1.0, 0.10)
 	bmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	bq.material = bmat
 	dyer_breath.mesh = bq
 	dyer_breath.position = Vector3(0.22, 1.48, 0.10)
 	dyer_breath.emitting = false
+	dyer_breath.visible = false
 	dyer_root.add_child(dyer_breath)
 
 	# Warm antique brass belt storm-lantern for rich warm-vs-cold chiaroscuro solo contrast
 	dyer_belt_lantern = OmniLight3D.new()
 	dyer_belt_lantern.light_color = Color(1.0, 0.70, 0.34)
 	dyer_belt_lantern.light_energy = 3.2
+	dyer_belt_lantern.light_volumetric_fog_energy = 0.0
 	dyer_belt_lantern.omni_range = 6.8
 	dyer_belt_lantern.position = Vector3(-0.22, 0.95, 0.35)
 	dyer_root.add_child(dyer_belt_lantern)
@@ -1770,23 +1781,27 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		if _lamp_cone_mat:
 			_lamp_cone_mat.set_shader_parameter("beam_color", cone_tint)
 			_lamp_cone_mat.set_shader_parameter("beam_energy", (0.265 * lamp_mul * low_san_flicker * sputter_mul) if lamp_active else (0.265 * 0.15))
-	if dyer_lamp_lens:
-		dyer_lamp_lens.visible = lamp_active or emergency_filament
-		var l_mat := (dyer_lamp_lens.mesh as SphereMesh).material as StandardMaterial3D
-		if l_mat:
-			l_mat.emission_energy_multiplier = (2.6 * lamp_mul) if lamp_active else 0.75
 	if dyer_breath:
 		var z_info := GameState.get_current_zone()
 		var cold_air := GameState.started and not GameState.ended and (
 			(GameState.chapter == 1 and not bool(z_info.get("indoor", false))) or GameState.chapter == 7
 		)
+		if not cold_air and dyer_breath.emitting:
+			dyer_breath.restart()
 		dyer_breath.emitting = cold_air
+		dyer_breath.visible = cold_air
 		dyer_breath.position = Vector3(0.22 * float(GameState.player_dir), 0.96 if (sliding or GameState.in_low_tunnel) else (1.24 if GameState.sneaking else 1.48 + bob * 0.5), 0.10)
 		dyer_breath.direction = Vector3(0.65 * float(GameState.player_dir) - GameState.gust_intensity * 0.9, 0.38, 0.0)
 	var lamp_y := 1.02 if (sliding or GameState.in_low_tunnel) else (1.30 if GameState.sneaking else 1.56 + bob * 0.6)
 	var lamp_pitch := -6.0 + clampf(GameState.player_vy * 1.6, -12.0, 12.0) + (sin(_walk_cycle * 2.0) * 1.4 if (moving and not airborne) else 0.0)
 	dyer_lamp.position = Vector3(0.28 * float(GameState.player_dir), lamp_y, 0.18)
 	dyer_lamp.rotation_degrees = Vector3(lamp_pitch, -90.0 if GameState.player_dir >= 0 else 90.0, 0.0)
+	if dyer_lamp_lens:
+		dyer_lamp_lens.visible = (lamp_active or emergency_filament) and dyer_parka_rig != null and dyer_parka_rig.visible
+		dyer_lamp_lens.position = Vector3(0.055 * float(GameState.player_dir), lamp_y + 0.125, 0.0)
+		var l_mat := (dyer_lamp_lens.mesh as SphereMesh).material as StandardMaterial3D
+		if l_mat:
+			l_mat.emission_energy_multiplier = (1.15 * lamp_mul) if lamp_active else 0.45
 	dyer_halo.light_energy = (2.2 * lamp_mul) if lamp_active else (0.38 if GameState.hidden_full else 0.85)
 	if dyer_rim:
 		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else 1.55 + bob * 0.4, -0.58)
@@ -1794,14 +1809,18 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			dyer_rim.light_color = Color(1.0, 0.28, 0.22)
 			dyer_rim.light_energy = 3.6
 		else:
-			dyer_rim.light_color = Color(0.84, 0.92, 0.98)
-			dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else 2.1)
+			dyer_rim.light_color = Color(0.96, 0.88, 0.74) if GameState.chapter == 0 else Color(0.84, 0.92, 0.98)
+			dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else (2.6 if GameState.chapter == 0 else 2.1))
 
 	if dyer_key:
 		var crouched: bool = sliding or GameState.in_low_tunnel
-		dyer_key.position = Vector3(1.1 * float(GameState.player_dir), 1.5 if crouched else 2.1, 2.2)
-		var key_mul := 0.30 if GameState.hidden_full else (0.55 if GameState.hidden else 1.0)
-		dyer_key.light_energy = DYER_KEY_ENERGY * key_mul * (0.62 if GameState.chapter == 0 else 1.0)
+		if GameState.chapter == 0:
+			dyer_key.position = Vector3(0.65 * float(GameState.player_dir), 1.95, 2.05)
+			dyer_key.light_energy = DYER_KEY_ENERGY * 1.55
+		else:
+			dyer_key.position = Vector3(1.1 * float(GameState.player_dir), 1.5 if crouched else 2.1, 2.2)
+			var key_mul := 0.30 if GameState.hidden_full else (0.55 if GameState.hidden else 1.0)
+			dyer_key.light_energy = DYER_KEY_ENERGY * key_mul
 
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
 	if dyer_belt_lantern:
