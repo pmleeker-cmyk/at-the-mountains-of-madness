@@ -16,13 +16,20 @@ v3.5.0 Hero Assets, Living Creatures & 1931 Landmarks:
 """
 
 import os
+import sys
 import math
 import random
 import bpy
 import bmesh
+import numpy as np
 from mathutils import Vector
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+import northwing_kit as nk
+
+ROOT = os.path.dirname(SCRIPT_DIR)
 SCENES_DIR = os.path.join(ROOT, "blender", "scenes")
 OUT_DIR = os.path.join(ROOT, "assets", "models")
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -732,102 +739,464 @@ def _add_distant_elder_city_towers(y_dist=25.5, scale_mul=1.0):
         )
 
 
-def upgrade_camp_landmarks():
-    """Add wrecked 1931 Antarctic high-wing ski-plane fuselage at Lake's Camp + distant Elder City cyclopean towers."""
-    mat_alu = _make_mat("SkiPlane_Duralumin", (0.34, 0.38, 0.42, 1.0), 0.44, 0.78)
-    mat_dark_metal = _make_mat("SkiPlane_EngineIron", (0.07, 0.08, 0.09, 1.0), 0.48, 0.85)
-    mat_stripe = _make_mat("SkiPlane_MiskatonicRed", (0.48, 0.09, 0.07, 1.0), 0.68, 0.08)
-    mat_glass = _make_mat("SkiPlane_CockpitGlass", (0.08, 0.14, 0.18, 1.0), 0.22, 0.35)
-    mat_wood = _make_mat("SkiPlane_HickorySki", (0.12, 0.08, 0.05, 1.0), 0.84, 0.0)
-    mat_snow = _make_mat("SkiPlane_SnowDrift", (0.58, 0.66, 0.74, 1.0), 0.90, 0.0)
+def _apply_box_uv(obj, scale=0.85):
+    """Assign clean cubic/box-projected UVs to any mesh so procedural image textures map without stretching."""
+    me = obj.data
+    if not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    uv_layer = me.uv_layers.active.data
+    for poly in me.polygons:
+        n = poly.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for li in poly.loop_indices:
+            v = me.vertices[me.loops[li].vertex_index].co
+            if az >= ax and az >= ay:
+                u, w = v.x * scale, v.y * scale
+            elif ax >= ay:
+                u, w = v.y * scale, v.z * scale
+            else:
+                u, w = v.x * scale, v.z * scale
+            uv_layer[li].uv = (u, w)
 
-    # Position in Lake's Camp open snow clearing behind tent & Dyer so full propeller-to-tail silhouette is unobstructed
+
+def _make_textured_mat(name, tex_pair, rough=0.72, metal=0.0, normal_strength=0.65):
+    """Create a Principled BSDF material wired to a packed (albedo, normal) image pair."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    albedo, normal = tex_pair
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = albedo
+    nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+    if normal is not None:
+        nn = nt.nodes.new("ShaderNodeTexImage")
+        nn.image = normal
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = normal_strength
+        nt.links.new(nn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+def _tex_corrugated_duralumin(name="skiplane_duralumin", size=512, seed=71):
+    """1931 polar corrugated duralumin skin: crisp ribs, riveted seams, and dark frost/oil streaks."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    # Corrugated metal ribs along U + riveted panel seams along V
+    ribs = np.sin(xx * math.tau * 36.0 / size) * 0.5 + 0.5
+    seam_v = ((yy % (size // 4)) < 3).astype(float)
+    seam_u = ((xx % (size // 2)) < 2).astype(float)
+    seams = np.clip(seam_v + seam_u * 0.7, 0.0, 1.0)
+    rivet_y = ((yy % (size // 4)) >= 5) & ((yy % (size // 4)) <= 8)
+    rivet_x = (xx % 16) < 3
+    rivets = (rivet_y & rivet_x).astype(float)
+    weather = nk._fbm(size, seed, octaves=4, base=4)
+    streaks = nk._tile_noise(size, 32, seed + 13)[:, :1].repeat(size, axis=1)
+    h = np.clip(ribs * 0.42 + weather * 0.34 + streaks * 0.14 - seams * 0.48 + rivets * 0.22, 0.0, 1.0)
+    # Cool steel-slate aluminum (sRGB) that never washes out into white under snow lighting
+    rgb = nk._tint(h, (0.20, 0.24, 0.29), (0.50, 0.56, 0.62))
+    # Subtle dark oil grime along panel seams
+    rgb = rgb * (1.0 - seams[..., None] * 0.38)
+    return nk._save_image(name, rgb), nk._save_image(name + "_n", nk._normal_from_height(h, 2.2), True)
+
+
+def _tex_weathered_crimson(name="skiplane_crimson", size=512, seed=83):
+    """Deep Miskatonic oxblood-crimson expedition paint with chipped metal edges & polar frost wear (zero pastel pink)."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    ribs = np.sin(xx * math.tau * 36.0 / size) * 0.5 + 0.5
+    weather = nk._fbm(size, seed, octaves=4, base=6)
+    chips = (nk._fbm(size, seed + 19, octaves=3, base=12) > 0.76).astype(float)
+    seam_v = ((yy % (size // 4)) < 3).astype(float)
+    h = np.clip(ribs * 0.38 + weather * 0.42 - seam_v * 0.45 + chips * 0.12, 0.0, 1.0)
+    # Rich dark oxblood-crimson (stays deep red even under strong polar fill light)
+    rgb = nk._tint(h, (0.14, 0.028, 0.024), (0.34, 0.068, 0.056))
+    # Chipped paint exposes brushed aluminum steel underneath
+    metal_col = np.array([0.36, 0.40, 0.45])[None, None, :]
+    rgb = rgb * (1.0 - chips[..., None] * 0.65) + metal_col * (chips[..., None] * 0.65)
+    rgb = rgb * (1.0 - seam_v[..., None] * 0.40)
+    return nk._save_image(name, rgb), nk._save_image(name + "_n", nk._normal_from_height(h, 1.9), True)
+
+
+def _tex_polar_canvas(name="camp_polar_canvas", size=512, seed=97):
+    """Heavy stitched 1931 polar expedition tent canvas with broad creases and snow-dusted lower hem."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    weave = (np.sin(xx * math.tau * 48.0 / size) * np.sin(yy * math.tau * 48.0 / size)) * 0.5 + 0.5
+    folds = nk._fbm(size, seed, octaves=4, base=4)
+    seam = ((xx % (size // 4)) < 3).astype(float)
+    h = np.clip(weave * 0.18 + folds * 0.68 - seam * 0.35 + 0.08, 0.0, 1.0)
+    rgb = nk._tint(h, (0.32, 0.27, 0.20), (0.58, 0.52, 0.42))
+    rgb = rgb * (1.0 - seam[..., None] * 0.26)
+    return nk._save_image(name, rgb), nk._save_image(name + "_n", nk._normal_from_height(h, 1.35), True)
+
+
+def _tex_expedition_crate(name="camp_crate_wood", size=512, seed=109):
+    """Slatted pine expedition supply crate planks with dark gaps and stencil weathering."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    plank_h = size // 6
+    plank_idx = yy // plank_h
+    gap = ((yy % plank_h) < 4).astype(float)
+    rng = np.random.default_rng(seed)
+    plank_var = rng.uniform(0.84, 1.12, size=8)[plank_idx % 8]
+    grain = np.sin((yy * 0.42 + nk._fbm(size, seed, 3, 4) * 9.0)) * 0.5 + 0.5
+    grit = nk._fbm(size, seed + 11, 3, 12)
+    h = np.clip((grain * 0.45 + grit * 0.35 + 0.15) * plank_var - gap * 0.72, 0.0, 1.0)
+    rgb = nk._tint(h, (0.16, 0.105, 0.062), (0.38, 0.265, 0.165))
+    rgb = rgb * (1.0 - gap[..., None] * 0.65)
+    return nk._save_image(name, rgb), nk._save_image(name + "_n", nk._normal_from_height(h, 2.3), True)
+
+
+def _upgrade_camp_tent_and_crates(mat_canvas, mat_crate, mat_iron, mat_wood_dark):
+    """Upgrade camp.blend's flat canvas cone tent and grey cubes into detailed 1931 polar expedition props."""
+    tent_obj = bpy.data.objects.get("Cone.005")
+    if tent_obj and tent_obj.type == "MESH":
+        tent_obj.data.materials.clear()
+        tent_obj.data.materials.append(mat_canvas)
+        _apply_box_uv(tent_obj, scale=0.65)
+        tx, ty, tz = tent_obj.location.x, tent_obj.location.y, tent_obj.location.z
+        # Apex timber finial pole protruding cleanly from tent peak
+        pole = _add_faceted_cyl("CampTent_ApexPole", (tx, ty, tz + 1.38), 0.055, 0.040, 0.46, 6, mat_wood_dark)
+        _apply_box_uv(pole, 1.0)
+        # Stitched timber entrance A-frame posts flanking the tent doorway
+        for side_i, sx in enumerate((-0.44, 0.44)):
+            post = _add_faceted_cyl(
+                f"CampTent_DoorPost_{side_i}",
+                (tx + sx * 0.78, ty - 1.18, 0.76),
+                0.048,
+                0.044,
+                1.56,
+                6,
+                mat_wood_dark,
+                rot=(0.14, sx * 0.46, 0.0),
+            )
+            _apply_box_uv(post, 1.0)
+        # Tensioned guy-ropes & iron snow stakes anchoring the polar tent against katabatic wind
+        rope_anchors = [
+            ((tx - 1.45, ty - 0.35, 1.18), (tx - 2.65, ty - 0.65, 0.05)),
+            ((tx + 1.45, ty - 0.35, 1.18), (tx + 2.55, ty - 0.55, 0.05)),
+            ((tx - 1.25, ty + 0.95, 1.22), (tx - 2.35, ty + 1.55, 0.05)),
+            ((tx + 1.25, ty + 0.95, 1.22), (tx + 2.35, ty + 1.55, 0.05)),
+        ]
+        for r_i, (p0, p1) in enumerate(rope_anchors):
+            v0, v1 = Vector(p0), Vector(p1)
+            mid = (v0 + v1) * 0.5
+            diff = v1 - v0
+            length = diff.length
+            quat = Vector((0, 0, 1)).rotation_difference(diff.normalized())
+            eul = quat.to_euler()
+            _add_faceted_cyl(
+                f"CampTent_GuyRope_{r_i}",
+                tuple(mid),
+                0.016,
+                0.016,
+                length,
+                4,
+                mat_iron,
+                rot=(eul.x, eul.y, eul.z),
+            )
+            _add_faceted_cyl(
+                f"CampTent_Stake_{r_i}",
+                (p1[0], p1[1], 0.14),
+                0.032,
+                0.022,
+                0.34,
+                5,
+                mat_wood_dark,
+                rot=(0.0, 0.18 if r_i % 2 == 0 else -0.18, 0.0),
+            )
+
+    # Upgrade the three camp supply crates (Cube, Cube.001, Cube.002) with timber planks + framed slats + iron straps
+    for c_idx, cname in enumerate(("Cube", "Cube.001", "Cube.002")):
+        cobj = bpy.data.objects.get(cname)
+        if not cobj or cobj.type != "MESH":
+            continue
+        cobj.data.materials.clear()
+        cobj.data.materials.append(mat_crate)
+        _apply_box_uv(cobj, scale=1.2)
+        cx, cy, cz = cobj.location.x, cobj.location.y, cobj.location.z
+        dx, dy, dz = cobj.dimensions.x, cobj.dimensions.y, cobj.dimensions.z
+        # Outer timber edge frame battens (top/bottom rails + corner posts + diagonal brace)
+        rail_t = 0.065
+        for z_sgn in (-1.0, 1.0):
+            rz = cz + z_sgn * (dz * 0.5 - rail_t * 0.45)
+            b1 = _add_faceted_box(f"CampCrate_RailY_{c_idx}_{int(z_sgn+1)}", (cx, cy - dy * 0.5 - 0.012, rz), (dx + 0.04, rail_t, rail_t), mat_wood_dark)
+            _apply_box_uv(b1, 1.2)
+            b2 = _add_faceted_box(f"CampCrate_RailX_{c_idx}_{int(z_sgn+1)}", (cx + dx * 0.5 + 0.012, cy, rz), (rail_t, dy + 0.04, rail_t), mat_wood_dark)
+            _apply_box_uv(b2, 1.2)
+        for x_sgn in (-1.0, 1.0):
+            rx = cx + x_sgn * (dx * 0.5 - rail_t * 0.45)
+            p1 = _add_faceted_box(f"CampCrate_PostF_{c_idx}_{int(x_sgn+1)}", (rx, cy - dy * 0.5 - 0.012, cz), (rail_t, rail_t, dz + 0.02), mat_wood_dark)
+            _apply_box_uv(p1, 1.2)
+        # Diagonal front plank brace
+        diag_len = math.hypot(dx - rail_t * 1.4, dz - rail_t * 1.4)
+        diag_ang = math.atan2(dz - rail_t * 1.4, dx - rail_t * 1.4)
+        d_brace = _add_faceted_box(
+            f"CampCrate_Diag_{c_idx}",
+            (cx, cy - dy * 0.5 - 0.015, cz),
+            (diag_len, 0.045, 0.062),
+            mat_wood_dark,
+            rot=(0.0, -diag_ang if c_idx % 2 == 0 else diag_ang, 0.0),
+        )
+        _apply_box_uv(d_brace, 1.2)
+        # Riveted dark iron strapping bands around the crate
+        for s_sgn in (-0.28, 0.28):
+            _add_faceted_box(
+                f"CampCrate_IronStrap_{c_idx}_{int((s_sgn + 1) * 10)}",
+                (cx + dx * s_sgn, cy, cz),
+                (0.045, dy + 0.055, dz + 0.055),
+                mat_iron,
+            )
+
+
+def upgrade_camp_landmarks():
+    """Rebuild Lake's Camp with a detailed 1931 polar ski-plane wreck, weathered timber crates, stitched tent, and distant Elder City towers."""
+    mat_alu = _make_textured_mat("SkiPlane_Duralumin", _tex_corrugated_duralumin(), rough=0.46, metal=0.68, normal_strength=0.72)
+    mat_stripe = _make_textured_mat("SkiPlane_MiskatonicRed", _tex_weathered_crimson(), rough=0.62, metal=0.14, normal_strength=0.58)
+    mat_dark_metal = _make_mat("SkiPlane_EngineIron", (0.048, 0.054, 0.062, 1.0), 0.44, 0.86)
+    mat_brass_trim = _make_mat("SkiPlane_BrassFrame", (0.34, 0.23, 0.09, 1.0), 0.36, 0.82)
+    mat_glass = _make_mat("SkiPlane_CockpitGlass", (0.032, 0.058, 0.078, 1.0), 0.16, 0.28)
+    mat_wood = _make_textured_mat(
+        "SkiPlane_HickorySki",
+        nk.tex_wood("skiplane_hickory", (0.14, 0.09, 0.055), (0.32, 0.21, 0.12), size=512, seed=43, grain=28.0),
+        rough=0.78,
+        metal=0.0,
+        normal_strength=0.60,
+    )
+    mat_snow = _make_mat("SkiPlane_SnowDrift", (0.58, 0.66, 0.74, 1.0), 0.90, 0.0)
+    mat_canvas = _make_textured_mat("CampTent_Canvas", _tex_polar_canvas(), rough=0.92, metal=0.0, normal_strength=0.55)
+    mat_crate = _make_textured_mat("CampCrate_Timber", _tex_expedition_crate(), rough=0.84, metal=0.0, normal_strength=0.75)
+    mat_wood_dark = _make_textured_mat(
+        "CampCrate_Battens",
+        nk.tex_wood("camp_battens", (0.09, 0.06, 0.035), (0.20, 0.135, 0.08), size=256, seed=67, grain=22.0),
+        rough=0.86,
+        metal=0.0,
+        normal_strength=0.55,
+    )
+
+    # Upgrade existing camp.blend tent & supply crates so zero flat untextured cubes remain in view
+    _upgrade_camp_tent_and_crates(mat_canvas, mat_crate, mat_dark_metal, mat_wood_dark)
+
+    # Position the 1931 polar monoplane wreck in the open snow clearing so nose/radial engine, cabin windows,
+    # airfoil wing, and tail fin form an unobstructed hero silhouette behind Dyer and the camp tent.
     piv = bpy.data.objects.new("SkiPlane_WreckRoot", None)
-    piv.location = (1.05, 3.35, 0.60)
-    piv.rotation_euler = (math.radians(13.0), math.radians(-14.0), math.radians(-15.0))
+    piv.location = (2.25, 3.85, 0.74)
+    piv.rotation_euler = (math.radians(11.0), math.radians(-11.0), math.radians(-16.0))
     bpy.context.collection.objects.link(piv)
     parts = []
 
-    # 1. Corrugated 1931 Trimotor/Monoplane Fuselage (nose buried left-forward, tail rising right-back)
+    # 1. Rounded-top Corrugated 1931 Polar Monoplane Fuselage (8-point cross-section, Fairchild 71 / Fokker Universal)
     fuse_specs = [
-        (-2.65, 0.0, 0.05, 0.38, 0.38),  # radial engine nose mount
-        (-1.85, 0.0, 0.08, 0.62, 0.68),  # cockpit nose
-        (-0.85, 0.0, 0.12, 0.74, 0.82),  # cabin forward
-        ( 0.65, 0.0, 0.12, 0.68, 0.76),  # cabin aft
-        ( 2.35, 0.0, 0.16, 0.42, 0.48),  # tail boom
-        ( 3.75, 0.0, 0.22, 0.18, 0.24),  # empennage tip
+        (-2.55, 0.0, 0.06, 0.44, 0.44),  # engine firewall
+        (-1.80, 0.0, 0.10, 0.64, 0.68),  # cockpit forward
+        (-0.85, 0.0, 0.14, 0.76, 0.84),  # cabin forward
+        ( 0.65, 0.0, 0.14, 0.70, 0.78),  # cabin aft
+        ( 2.25, 0.0, 0.18, 0.42, 0.50),  # aft tail boom
+        ( 3.65, 0.0, 0.24, 0.17, 0.26),  # empennage post
     ]
     fuse_rings = []
     for fx, fy, fz, ry, rz in fuse_specs:
         ring = [
-            (fx, fy - ry, fz - rz * 0.75),
-            (fx, fy - ry * 1.04, fz + rz * 0.25),
-            (fx, fy - ry * 0.78, fz + rz),
-            (fx, fy + ry * 0.78, fz + rz),
-            (fx, fy + ry * 1.04, fz + rz * 0.25),
-            (fx, fy + ry, fz - rz * 0.75),
+            (fx, fy - ry * 0.82, fz - rz * 0.76),
+            (fx, fy - ry * 1.02, fz - rz * 0.18),
+            (fx, fy - ry * 1.02, fz + rz * 0.48),
+            (fx, fy - ry * 0.62, fz + rz * 0.96),
+            (fx, fy + ry * 0.62, fz + rz * 0.96),
+            (fx, fy + ry * 1.02, fz + rz * 0.48),
+            (fx, fy + ry * 1.02, fz - rz * 0.18),
+            (fx, fy + ry * 0.82, fz - rz * 0.76),
         ]
         fuse_rings.append(ring)
-    parts.append(_loft_rings("SkiPlane_Fuselage", fuse_rings, mat_alu))
+    fuse_obj = _loft_rings("SkiPlane_Fuselage", fuse_rings, mat_alu)
+    _apply_box_uv(fuse_obj, 0.55)
+    parts.append(fuse_obj)
 
-    # Miskatonic crimson polar identification band & cabin windows
-    parts.append(_add_faceted_box("SkiPlane_Stripe", (0.75, 0.0, 0.14), (1.35, 1.44, 0.42), mat_stripe))
-    parts.append(_add_faceted_box("SkiPlane_Cockpit", (-1.32, 0.0, 0.56), (0.92, 1.16, 0.46), mat_glass, rot=(0.0, 0.28, 0.0)))
+    # Flush weathered Miskatonic oxblood-crimson cheatline & aft identification band (follows fuselage taper!)
+    band_rings = []
+    for fx, ry, rz in ((0.45, 0.73, 0.20), (1.35, 0.61, 0.17), (1.95, 0.50, 0.15)):
+        band_rings.append([
+            (fx, -ry * 1.03, 0.02 - rz),
+            (fx, -ry * 1.04, 0.14 + rz),
+            (fx,  ry * 1.04, 0.14 + rz),
+            (fx,  ry * 1.03, 0.02 - rz),
+        ])
+    band_obj = _loft_rings("SkiPlane_Stripe", band_rings, mat_stripe)
+    _apply_box_uv(band_obj, 0.6)
+    parts.append(band_obj)
 
-    # 2. Radial Engine Cowling + Bent 3-Blade Metal Propeller
-    parts.append(_add_faceted_cyl("SkiPlane_Engine", (-2.82, 0.0, 0.05), 0.46, 0.42, 0.48, 9, mat_dark_metal, rot=(0.0, math.pi * 0.5, 0.0)))
-    parts.append(_add_faceted_cyl("SkiPlane_Spinner", (-3.12, 0.0, 0.05), 0.14, 0.04, 0.24, 6, mat_alu, rot=(0.0, -math.pi * 0.5, 0.0)))
+    # Framed 3-pane cockpit windshield with dark brass/steel mullions
+    cockpit_gl = _add_faceted_box("SkiPlane_Cockpit", (-1.38, 0.0, 0.62), (0.86, 1.12, 0.44), mat_glass, rot=(0.0, 0.30, 0.0))
+    parts.append(cockpit_gl)
+    for m_i, my in enumerate((-0.44, -0.14, 0.14, 0.44)):
+        parts.append(_add_faceted_box(
+            f"SkiPlane_WindshieldMullion_{m_i}",
+            (-1.44, my, 0.66),
+            (0.06, 0.045, 0.50),
+            mat_dark_metal,
+            rot=(0.0, 0.32, 0.0),
+        ))
+
+    # Three recessed framed polar cabin windows along BOTH flanks of the fuselage
+    for side_tag, sy in (("Front", -0.74), ("Back", 0.74)):
+        for w_i, wx in enumerate((-0.52, 0.12, 0.74)):
+            taper_y = sy * (1.0 - max(0.0, wx) * 0.10)
+            parts.append(_add_faceted_box(
+                f"SkiPlane_CabinWinFrame_{side_tag}_{w_i}",
+                (wx, taper_y, 0.36),
+                (0.42, 0.07, 0.34),
+                mat_brass_trim,
+            ))
+            parts.append(_add_faceted_box(
+                f"SkiPlane_CabinWin_{side_tag}_{w_i}",
+                (wx, taper_y + (-0.018 if sy < 0 else 0.018), 0.36),
+                (0.34, 0.06, 0.25),
+                mat_glass,
+            ))
+
+    # 2. Detailed 9-Cylinder Wright Whirlwind Radial Engine + Exhaust Collector Ring + Bent 3-Blade Prop
+    parts.append(_add_faceted_cyl("SkiPlane_EngineCore", (-2.72, 0.0, 0.06), 0.36, 0.34, 0.42, 10, mat_dark_metal, rot=(0.0, math.pi * 0.5, 0.0)))
+    parts.append(_add_faceted_cyl("SkiPlane_CowlingRing", (-2.54, 0.0, 0.06), 0.48, 0.46, 0.24, 12, mat_stripe, rot=(0.0, math.pi * 0.5, 0.0)))
+    for c_i in range(9):
+        ca = c_i * (math.tau / 9.0) + 0.15
+        cy = math.cos(ca) * 0.42
+        cz = 0.06 + math.sin(ca) * 0.42
+        parts.append(_add_faceted_cyl(
+            f"SkiPlane_RadialCyl_{c_i}",
+            (-2.74, cy, cz),
+            0.095,
+            0.082,
+            0.34,
+            6,
+            mat_dark_metal,
+            rot=(math.pi * 0.5 - ca, 0.0, 0.0),
+        ))
+        # Valve rocker cap
+        parts.append(_add_faceted_box(
+            f"SkiPlane_RockerCap_{c_i}",
+            (-2.74, math.cos(ca) * 0.58, 0.06 + math.sin(ca) * 0.58),
+            (0.11, 0.09, 0.08),
+            mat_alu,
+            rot=(ca, 0.0, 0.0),
+        ))
+    # Twin exhaust stack pipes sweeping aft from the radial manifold
+    for ex_i, ey in enumerate((-0.44, 0.44)):
+        parts.append(_add_faceted_cyl(
+            f"SkiPlane_ExhaustPipe_{ex_i}",
+            (-2.05, ey * 1.18, -0.18),
+            0.055,
+            0.048,
+            1.28,
+            6,
+            mat_dark_metal,
+            rot=(0.0, math.pi * 0.48, 0.0),
+        ))
+    parts.append(_add_faceted_cyl("SkiPlane_Spinner", (-3.02, 0.0, 0.06), 0.14, 0.04, 0.28, 8, mat_alu, rot=(0.0, -math.pi * 0.5, 0.0)))
     for b_i in range(3):
-        ba = b_i * (math.tau / 3.0) + 0.35
-        by = math.cos(ba) * 0.62
-        bz = 0.05 + math.sin(ba) * 0.62
-        bend = 0.32 if b_i == 1 else 0.06
+        ba = b_i * (math.tau / 3.0) + 0.42
+        by = math.cos(ba) * 0.58
+        bz = 0.06 + math.sin(ba) * 0.58
+        bend = 0.36 if b_i == 2 else (0.14 if b_i == 1 else 0.04)
         parts.append(_add_faceted_box(
             f"SkiPlane_PropBlade_{b_i}",
-            (-3.16 + bend * 0.2, by, bz),
-            (0.05, 1.15, 0.14),
+            (-3.06 + bend * 0.22, by, bz),
+            (0.045, 1.16, 0.14),
             mat_dark_metal,
             rot=(ba, bend, 0.0),
         ))
 
-    # 3. High Braced Antarctic Wing (dramatically canted, port wingtip fractured)
-    parts.append(_add_faceted_box("SkiPlane_WingMain", (-0.45, -0.35, 0.96), (1.58, 7.60, 0.16), mat_alu, rot=(0.05, 0.0, 0.04)))
-    parts.append(_add_faceted_box("SkiPlane_WingTipRed", (-0.45, -3.55, 1.02), (1.52, 1.15, 0.18), mat_stripe, rot=(0.05, 0.0, 0.04)))
+    # 3. Lofted Airfoil High Braced Antarctic Wing with Structural Ribs, Oxblood Wingtips & V-Struts
+    wing_y_stations = (-3.95, -2.95, -1.60, 0.0, 1.60, 2.95, 3.65)
+    wing_rings = []
+    for wy in wing_y_stations:
+        taper = 1.0 - (abs(wy) / 4.4) * 0.22
+        chord = 1.64 * taper
+        thick = 0.22 * taper
+        cx_w = -0.38 + abs(wy) * 0.04
+        cz_w = 1.02 + wy * 0.035  # subtle canted dihedral/impact tilt
+        wing_rings.append([
+            (cx_w - chord * 0.52, wy, cz_w - thick * 0.12),  # leading edge nose
+            (cx_w - chord * 0.24, wy, cz_w + thick * 0.55),  # upper camber peak
+            (cx_w + chord * 0.16, wy, cz_w + thick * 0.36),  # upper aft
+            (cx_w + chord * 0.52, wy, cz_w - thick * 0.04),  # trailing edge
+            (cx_w + chord * 0.12, wy, cz_w - thick * 0.32),  # lower aft
+            (cx_w - chord * 0.26, wy, cz_w - thick * 0.36),  # lower forward
+        ])
+    wing_obj = _loft_rings("SkiPlane_WingMain", wing_rings, mat_alu)
+    _apply_box_uv(wing_obj, 0.50)
+    parts.append(wing_obj)
+
+    # Flush dark weathered oxblood-crimson wingtip panels (no chunky neon slab!)
+    for tip_tag, y0, y1 in (("Port", -3.98, -3.12), ("Stbd", 3.00, 3.68)):
+        t_rings = []
+        for wy in (y0, y1):
+            taper = 1.0 - (abs(wy) / 4.4) * 0.22
+            chord = 1.66 * taper
+            thick = 0.24 * taper
+            cx_w = -0.38 + abs(wy) * 0.04
+            cz_w = 1.02 + wy * 0.035
+            t_rings.append([
+                (cx_w - chord * 0.52, wy, cz_w - thick * 0.12),
+                (cx_w - chord * 0.24, wy, cz_w + thick * 0.56),
+                (cx_w + chord * 0.16, wy, cz_w + thick * 0.37),
+                (cx_w + chord * 0.52, wy, cz_w - thick * 0.04),
+                (cx_w + chord * 0.12, wy, cz_w - thick * 0.33),
+                (cx_w - chord * 0.26, wy, cz_w - thick * 0.37),
+            ])
+        tip_obj = _loft_rings(f"SkiPlane_WingTipRed_{tip_tag}", t_rings, mat_stripe)
+        _apply_box_uv(tip_obj, 0.55)
+        parts.append(tip_obj)
+
+    # Dual steel V-struts under both wing roots
     for s_sgn in (-1.0, 1.0):
-        parts.append(_add_faceted_cyl(
-            f"SkiPlane_Strut_{int(s_sgn + 2)}",
-            (-0.45, s_sgn * 1.45, 0.36),
-            0.045,
-            0.045,
-            1.75,
-            5,
-            mat_dark_metal,
-            rot=(s_sgn * 0.68, 0.0, 0.0),
-        ))
+        for dx_s, tag_s in ((-0.42, "F"), (0.34, "A")):
+            parts.append(_add_faceted_cyl(
+                f"SkiPlane_Strut_{int(s_sgn + 2)}_{tag_s}",
+                (-0.35 + dx_s, s_sgn * 1.48, 0.42),
+                0.042,
+                0.038,
+                1.82,
+                5,
+                mat_dark_metal,
+                rot=(s_sgn * 0.72, dx_s * 0.22, 0.0),
+            ))
 
-    # 4. Towering Vertical Tail Fin & Rudder + Horizontal Stabilizer
+    # 4. Shaped Vertical Tail Fin & Rudder + Braced Horizontal Stabilizer
     tail_rings = [
-        [(2.75, -0.06, 0.28), (3.82, -0.06, 0.24), (3.82, 0.06, 0.24), (2.75, 0.06, 0.28)],
-        [(3.25, -0.04, 1.68), (3.88, -0.04, 1.56), (3.88, 0.04, 1.56), (3.25, 0.04, 1.68)],
+        [(2.55, -0.07, 0.32), (3.78, -0.06, 0.26), (3.78, 0.06, 0.26), (2.55, 0.07, 0.32)],
+        [(2.92, -0.055, 1.08), (3.84, -0.05, 1.02), (3.84, 0.05, 1.02), (2.92, 0.055, 1.08)],
+        [(3.28, -0.04, 1.72), (3.78, -0.035, 1.62), (3.78, 0.035, 1.62), (3.28, 0.04, 1.72)],
     ]
-    parts.append(_loft_rings("SkiPlane_TailFin", tail_rings, mat_alu))
-    parts.append(_add_faceted_box("SkiPlane_RudderStripe", (3.72, 0.0, 0.96), (0.34, 0.11, 1.18), mat_stripe))
-    parts.append(_add_faceted_box("SkiPlane_HorizStab", (3.45, 0.0, 0.34), (0.76, 2.55, 0.10), mat_alu))
+    tail_obj = _loft_rings("SkiPlane_TailFin", tail_rings, mat_alu)
+    _apply_box_uv(tail_obj, 0.65)
+    parts.append(tail_obj)
+    rudder_stripe = _add_faceted_box("SkiPlane_RudderStripe", (3.68, 0.0, 0.98), (0.28, 0.115, 1.16), mat_stripe)
+    _apply_box_uv(rudder_stripe, 0.65)
+    parts.append(rudder_stripe)
+    hstab = _add_faceted_box("SkiPlane_HorizStab", (3.38, 0.0, 0.38), (0.78, 2.55, 0.095), mat_alu)
+    _apply_box_uv(hstab, 0.55)
+    parts.append(hstab)
 
-    # 5. Hickory & Steel Polar Landing Skis + Wind-Carved Snowdrift Burying the Nose
-    for k_i, ky in enumerate((-0.92, 0.92)):
-        parts.append(_add_faceted_box(f"SkiPlane_Ski_{k_i}", (-0.55, ky, -0.78), (2.45, 0.32, 0.09), mat_wood, rot=(0.0, -0.14, 0.0)))
-        parts.append(_add_faceted_cyl(f"SkiPlane_GearLeg_{k_i}", (-0.55, ky * 0.68, -0.36), 0.05, 0.05, 0.95, 5, mat_dark_metal, rot=(ky * 0.34, 0.0, 0.0)))
+    # 5. Planked Hickory & Steel Polar Landing Skis + Tripod Struts
+    for k_i, ky in enumerate((-0.94, 0.94)):
+        ski = _add_faceted_box(f"SkiPlane_Ski_{k_i}", (-0.52, ky, -0.78), (2.55, 0.34, 0.095), mat_wood, rot=(0.0, -0.14, 0.0))
+        _apply_box_uv(ski, 0.9)
+        parts.append(ski)
+        # Upturned polar ski toe tip
+        ski_tip = _add_faceted_box(f"SkiPlane_SkiTip_{k_i}", (-1.82, ky, -0.82), (0.42, 0.33, 0.085), mat_wood, rot=(0.0, 0.42, 0.0))
+        _apply_box_uv(ski_tip, 0.9)
+        parts.append(ski_tip)
+        parts.append(_add_faceted_cyl(f"SkiPlane_GearLeg_{k_i}", (-0.52, ky * 0.66, -0.34), 0.052, 0.048, 0.98, 6, mat_dark_metal, rot=(ky * 0.36, 0.0, 0.0)))
+        parts.append(_add_faceted_cyl(f"SkiPlane_GearBrace_{k_i}", (-0.98, ky * 0.62, -0.44), 0.036, 0.036, 1.12, 5, mat_dark_metal, rot=(ky * 0.28, 0.48, 0.0)))
 
     bpy.context.view_layer.update()
     for p in parts:
         p.parent = piv
 
-    # Snowbank drift piled around buried nose & starboard ski
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(3.2, 4.3, 0.05))
+    # Sculpted wind-carved snowbank drift piled around the nose & starboard ski
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(1.1, 4.4, 0.02))
     drift = bpy.context.active_object
     drift.name = "SkiPlane_NoseSnowbank"
-    drift.scale = (2.3, 1.6, 0.72)
+    drift.scale = (2.1, 1.5, 0.62)
     for poly in drift.data.polygons:
         poly.use_smooth = False
     drift.data.materials.append(mat_snow)
@@ -1232,7 +1601,12 @@ def normalize_character_origin(out_name):
 
 
 def export_all():
+    targets = []
+    if "--" in sys.argv:
+        targets = [a.strip() for a in sys.argv[sys.argv.index("--") + 1:] if a.strip()]
     for src_name, out_name, is_env in EXPORT_MAP:
+        if targets and not any(t in out_name or t in src_name for t in targets):
+            continue
         src_path = os.path.join(SCENES_DIR, src_name)
         if not os.path.exists(src_path):
             print(f"[SKIP] Missing {src_path}")
