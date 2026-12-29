@@ -49,6 +49,10 @@ Paul wants to play the game and be surprised.
 - Put screenshots that show story text at the end of the pull request, under a heading that says SPOILERS, inside a collapsed `<details>` block.
 - Report problems with a story line by its line ID only.
 
+## The look
+
+This must be a visually stunning game. Follow `docs/handoff/VISUAL_STANDARD.md` in every job. A job that works but looks plain is not finished.
+
 ## Quality
 
 - Text is EB Garamond for story and Inter for labels. Body text is at least 24 px at 1280x720.

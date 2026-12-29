@@ -56,4 +56,6 @@ The tests pass and the pull request shows screenshots of the study, a choice wit
 
 ## Coming next, not now
 
-Job 2: the Faculty Lounge, the Orne Library and the caseboard.
+1. Job 1B: the look of the Study (`docs/handoff/JOB_1B_STUDY_LOOK.md`). It comes before Job 2, so that every later room has a standard to match.
+2. Job 2: the Faculty Lounge, the Orne Library and the caseboard.
+3. Job 3: Case One's second half.
