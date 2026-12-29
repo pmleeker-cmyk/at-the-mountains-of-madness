@@ -111,6 +111,8 @@ func _on_chapter_entered(ch: int) -> void:
 		dunwich.reset(GameState.ZONE_LEN * 3.0 + 6.0)
 	world_builder.rebuild_world()
 	actors.rebuild_creatures()
+	if hud != null:
+		hud.clear_transients()
 	AudioEngine.play_sfx("page_turn" if ch == 0 else "chapter_chord")
 	modals.chapter_card.show_chapter_card()
 	if GameState.started and not GameState.ended:

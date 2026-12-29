@@ -708,11 +708,7 @@ func set_gameplay_visible(vis: bool) -> void:
 	# Every scene change passes through here first, so messages left over from
 	# the last scene (a creature warning, a field thought) never follow the
 	# player onto campus or into the next chapter.
-	_toast_timer = 0.0
-	_thought_timer = 0.0
-	_dmg_timer = 0.0
-	_heat_flash_timer = 0.0
-	_san_flash_timer = 0.0
+	clear_transients()
 	_heat_idle_t = 0.0
 	_san_idle_t = 0.0
 	_last_heat_track = GameState.heat
@@ -723,10 +719,24 @@ func set_gameplay_visible(vis: bool) -> void:
 		_san_row.modulate.a = 1.0
 	if _vitals_panel:
 		_vitals_panel.modulate.a = 1.0
-	_hit_left_alpha = 0.0
-	_hit_right_alpha = 0.0
 	_prev_heat_sample = GameState.heat
 	_heat_rate_smooth = 0.0
+
+
+## Clears ephemeral messages, thoughts, alerts, damage markers, and floating labels.
+func clear_transients() -> void:
+	_toast_timer = 0.0
+	_thought_timer = 0.0
+	_dmg_timer = 0.0
+	_heat_flash_timer = 0.0
+	_san_flash_timer = 0.0
+	_hit_left_alpha = 0.0
+	_hit_right_alpha = 0.0
+	if _banner_label:
+		_banner_label.text = ""
+	_banner_kind = ""
+	if _alert_panel:
+		_alert_panel.visible = false
 	if _toast_panel:
 		_toast_panel.visible = false
 		_thought_panel.visible = false
@@ -1440,7 +1450,7 @@ func nearest_danger() -> Dictionary:
 			var d := absf(float(cr["x"]) - px)
 			if d < 5.5 and d < best_d:
 				best_d = d
-				best = {"x": float(cr["x"]), "y": 1.7, "text": "! OPEN CREVASSE · JUMP [W]" if bool(cr["cracked"]) else "! THIN ICE · JUMP [W] OR CREEP [S/SHIFT]"}
+				best = {"x": float(cr["x"]), "y": 1.7, "text": "▲ OPEN CREVASSE · JUMP [W]" if bool(cr["cracked"]) else "▲ THIN ICE · JUMP [W] OR CREEP [S/SHIFT]"}
 	if GameState.player_y < 1.15:
 		for sv in GameState.steam_vents:
 			var d := absf(float(sv["x"]) - px)
@@ -1448,10 +1458,10 @@ func nearest_danger() -> Dictionary:
 				best_d = d
 				var vent_text := "VENT · CROSS NOW"
 				if bool(sv["erupting"]):
-					vent_text = "! STEAM ERUPTING · WAIT"
+					vent_text = "▲ STEAM ERUPTING · WAIT"
 				elif bool(sv["telegraph"]):
-					vent_text = "! STEAM ABOUT TO BURST · KEEP BACK"
-				best = {"x": float(sv["x"]), "y": 2.0, "text": vent_text, "calm": not vent_text.begins_with("!")}
+					vent_text = "▲ STEAM ABOUT TO BURST · KEEP BACK"
+				best = {"x": float(sv["x"]), "y": 2.0, "text": vent_text, "calm": not vent_text.begins_with("▲")}
 	if GameState.player_y < 0.8:
 		for fp in GameState.fungal_patches:
 			if bool(fp.get("purged", false)):
@@ -1459,25 +1469,25 @@ func nearest_danger() -> Dictionary:
 			var d := absf(float(fp["x"]) - px)
 			if d < 5.0 and d < best_d:
 				best_d = d
-				best = {"x": float(fp["x"]), "y": 1.65, "text": "! CELLAR MOLD · JUMP [W] OR FLARE [F]"}
+				best = {"x": float(fp["x"]), "y": 1.65, "text": "▲ CELLAR MOLD · JUMP [W] OR FLARE [F]"}
 	if GameState.haunter_manifest > 0.12:
 		for tr in GameState.trapezohedrons:
 			var d := absf(float(tr["x"]) - px)
 			if d < 6.0 and d < best_d:
 				best_d = d
-				best = {"x": px, "y": GameState.player_y + 2.5, "text": "! DARKNESS STIRS · LAMP [L] OR FLASH [V]"}
+				best = {"x": px, "y": GameState.player_y + 2.5, "text": "▲ DARKNESS STIRS · LAMP [L] OR FLASH [V]"}
 	if actors:
 		if GameState.player_y < 0.65:
 			for t in actors.tendrils:
 				var d := absf(float(t["x"]) - px)
 				if d < 4.0 and d < best_d:
 					best_d = d
-					best = {"x": float(t["x"]), "y": 2.2, "text": "! TENDRIL · SLASH [X] OR STEP AWAY"}
+					best = {"x": float(t["x"]), "y": 2.2, "text": "▲ TENDRIL · SLASH [X] OR STEP AWAY"}
 		for ic in actors.icicles:
 			var d := absf(float(ic["x"]) - px)
 			if d < 2.6 and d < best_d:
 				best_d = d
-				best = {"x": float(ic["x"]), "y": GameState.player_y + 2.6, "text": "! FALLING ICE · MOVE"}
+				best = {"x": float(ic["x"]), "y": GameState.player_y + 2.6, "text": "▲ FALLING ICE · MOVE"}
 		if not actors.elder_node.is_empty():
 			var et: Dictionary = actors.elder_node
 			var ex := float(et.get("x", -999.0))
@@ -1485,22 +1495,22 @@ func nearest_danger() -> Dictionary:
 			var ed := absf(ex - px)
 			if float(et.get("drone_windup", 0.0)) > 0.0 and ed < 11.0:
 				best_d = -1.0
-				best = {"x": ex, "y": ey + 2.65, "text": "! ELDER PIPING · LAMP OFF [L] OR FLASH [V]"}
+				best = {"x": ex, "y": ey + 2.65, "text": "✦ ELDER PIPING · DOUSE [L] OR FLASH [V]", "in_banner": true}
 			elif float(et.get("alert", 0.0)) > 0.25 and ed < 7.5 and ed < best_d:
 				best_d = ed
-				best = {"x": ex, "y": ey + 2.65, "text": "! ELDER THING · DOUSE [L] OR PICK [X]"}
+				best = {"x": ex, "y": ey + 2.65, "text": "▲ ELDER THING · DOUSE [L] OR PICK [X]"}
 	var shog_present := GameState.chapter in [1, 2, 3, 4] and (GameState.chapter >= 2 or px > GameState.ruins_start_x - 10.0 or GameState.escape_active or GameState.shoggoth_flash > 0.05)
 	if shog_present:
 		var sd := absf(GameState.shoggoth_x - px)
 		if GameState.shoggoth_windup > 0.0 and sd < 10.0 and sd < best_d:
 			best_d = sd
-			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "! SHOGGOTH COILING · DASH [SPACE] OR FLASH [V]"}
+			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "▲ SHOGGOTH COILING · DASH [SPACE] OR FLASH [V]", "in_banner": true}
 		elif GameState.shoggoth_stun > 0.0 and sd < 6.0 and sd < best_d:
 			best_d = sd
 			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "SHOGGOTH STUNNED · MOVE PAST", "calm": true}
 		elif sd < 5.5 and GameState.player_y < 1.85 and sd < best_d:
 			best_d = sd
-			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "! SHOGGOTH · PICK [X] / FLASH [V] / FLARE [F]"}
+			best = {"x": GameState.shoggoth_x, "y": 2.75, "text": "▲ SHOGGOTH · PICK [X] / FLASH [V] / FLARE [F]"}
 	elif GameState.chapter in [5, 7]:
 		var cname := "DEEP ONE" if GameState.chapter == 5 else "VOORMIS"
 		var sx := GameState.shoggoth_x
@@ -1511,29 +1521,29 @@ func nearest_danger() -> Dictionary:
 		var sd := absf(sx - px)
 		if GameState.shoggoth_windup > 0.0 and sd < 10.0 and sd < best_d:
 			best_d = sd
-			best = {"x": sx, "y": 2.45, "text": "! %s LUNGING · DASH [SPACE] OR PARRY [X]" % cname}
+			best = {"x": sx, "y": 2.45, "text": "▲ %s LUNGING · DASH [SPACE] OR PARRY [X]" % cname, "in_banner": true}
 		elif GameState.shoggoth_stun > 0.0 and sd < 6.0 and sd < best_d:
 			best_d = sd
 			best = {"x": sx, "y": 2.45, "text": "%s STUNNED · MOVE PAST" % cname, "calm": true}
 		elif sd < 5.5 and GameState.player_y < 1.85 and sd < best_d:
 			best_d = sd
-			best = {"x": sx, "y": 2.45, "text": "! %s · PICK [X] / FLASH [V] / FLARE [F]" % cname}
+			best = {"x": sx, "y": 2.45, "text": "▲ %s · PICK [X] / FLASH [V] / FLARE [F]" % cname}
 		if GameState.chapter == 5 and game != null and game.innsmouth.tide_level >= 1.25 and GameState.player_y < 0.85 and not bool(GameState.get_current_zone().get("indoor", false)) and 2.0 < best_d:
 			best_d = 2.0
-			best = {"x": px, "y": GameState.player_y + 2.35, "text": "! SPRING TIDE SURGE · CLIMB TO LEDGE"}
+			best = {"x": px, "y": GameState.player_y + 2.35, "text": "▲ SPRING TIDE SURGE · CLIMB TO LEDGE", "in_banner": true}
 	elif GameState.chapter == 6 and game != null and not game.dunwich.banished:
 		var dd := absf(game.dunwich.entity_x - px)
 		if game.dunwich.shock_telegraph > 0.0 and dd < 10.0 and dd < best_d:
 			best_d = dd
-			best = {"x": game.dunwich.entity_x, "y": 2.6, "text": "! UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]"}
+			best = {"x": game.dunwich.entity_x, "y": 2.6, "text": "▲ UNSEEN TREMOR · DASH [SPACE] OR JUMP [W]", "in_banner": true}
 		elif game.dunwich.is_entity_visible() and dd < 7.5 and dd < best_d:
 			best_d = dd
-			best = {"x": game.dunwich.entity_x, "y": 2.6, "text": "! DUNWICH HORROR · REACH ALTAR OR FLASH [V]"}
+			best = {"x": game.dunwich.entity_x, "y": 2.6, "text": "▲ DUNWICH HORROR · REACH ALTAR OR FLASH [V]"}
 	elif GameState.chapter == 8 and GameState.stregoicavar_midnight_timer > 0.0:
 		var md := absf(GameState.stregoicavar_shadow_x - px)
 		if md < 5.0 and md < best_d:
 			best_d = md
-			best = {"x": GameState.stregoicavar_shadow_x, "y": 2.6, "text": "! MONOLITH SHADOW · STEP CLEAR OR SEEK FIRE"}
+			best = {"x": GameState.stregoicavar_shadow_x, "y": 2.6, "text": "✦ MONOLITH SHADOW · STEP CLEAR OR SEEK FIRE", "in_banner": true}
 	return best
 
 
@@ -1602,6 +1612,9 @@ func _update_danger_tag(cam: Camera3D, dyer_rect: Rect2 = Rect2()) -> void:
 		_danger_panel.reset_size()
 	var calm := bool(danger.get("calm", false))
 	if calm and _prompt_panel.visible:
+		_danger_panel.visible = false
+		return
+	if bool(danger.get("in_banner", false)) and _alert_panel != null and _alert_panel.visible and _banner_kind == "critical":
 		_danger_panel.visible = false
 		return
 	_danger_panel.add_theme_stylebox_override("panel", _danger_style_calm if calm else _danger_style_hot)
