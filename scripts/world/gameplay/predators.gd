@@ -189,21 +189,17 @@ func _update_shoggoth(dt: float, in_ruins: bool) -> void:
 					GameState.shoggoth_lash_y = GameState.player_y
 					GameState.shoggoth_lash_cd = 5.6
 					GameState.shoggoth_flash = 2.6
+					GameState.shake = maxf(GameState.shake, 0.24)
 					AudioEngine.play_sfx("lash_warn")
-					GameState.toast_requested.emit("SHOGGOTH LASHING CATWALK! Dash [SPACE], Drop [S+SPACE], Flash [V], or Sever [X]!", 2.4)
 				elif GameState.shoggoth_lunge_cd <= 0.0 and dist_p < 11.2 and GameState.player_y < 1.85:
 					GameState.shoggoth_lunge_cd = 4.8 if GameState.escape_active else maxf(3.8, 6.6 - float(lit_beacons) * 1.1)
 					GameState.shoggoth_windup = 0.65 + GameState.get_insight_windup_bonus()
 					GameState.shoggoth_state = "WINDUP"
 					GameState.shoggoth_flash = 2.5
-					AudioEngine.play_sfx_at("telegraph", GameState.shoggoth_x - GameState.player_x, -5.0)
+					GameState.shake = maxf(GameState.shake, 0.22)
+					AudioEngine.play_sfx_at("telegraph", GameState.shoggoth_x - GameState.player_x, -4.0)
 					if is_shog_ch:
 						AudioEngine.play_tekeli_li("mimic", 1.0, GameState.shoggoth_x - GameState.player_x)
-						GameState.toast_requested.emit("SHOGGOTH COILING! Dash [SPACE], Flare [F], or Vault to Catwalk!", 2.2)
-					elif GameState.chapter == 5:
-						GameState.toast_requested.emit("DEEP ONE LUNGING! Flash [V], Dash [SPACE], or Climb to Transom!", 2.2)
-					else:
-						GameState.toast_requested.emit("VOORMIS POUNCING! Dash [SPACE], Parry [X], or Flare [F]!", 2.2)
 			elif GameState.shoggoth_investigate_timer > 0.0 and absf(GameState.shoggoth_x - GameState.shoggoth_investigate_x) > 1.2:
 				GameState.shoggoth_state = "INVESTIGATE"
 				_move_shoggoth_step(signf(GameState.shoggoth_investigate_x - GameState.shoggoth_x) * 2.4 * shog_mul * dt, dt)
