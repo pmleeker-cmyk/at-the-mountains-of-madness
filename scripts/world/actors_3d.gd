@@ -466,11 +466,13 @@ func is_professor_rig_articulated() -> bool:
 
 
 func sync_player_costume() -> void:
-	var use_professor := GameState.chapter in [0, 4]
+	var use_professor := GameState.chapter in [0, 4, 5, 6, 8]
 	if GameState.equipped_outfit == "tweed_professor":
 		use_professor = true
-	elif GameState.equipped_outfit in ["antarctic_parka", "innsmouth_oilskin", "carpathian_cloak"]:
+	elif GameState.equipped_outfit == "antarctic_parka":
 		use_professor = false
+	elif GameState.equipped_outfit in ["innsmouth_oilskin", "carpathian_cloak"]:
+		use_professor = GameState.chapter not in [1, 2, 3, 7]
 	if dyer_professor_rig and is_instance_valid(dyer_professor_rig):
 		dyer_professor_rig.visible = use_professor
 	if dyer_parka_rig and is_instance_valid(dyer_parka_rig):
@@ -1489,7 +1491,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_root.position.x = GameState.player_x
 	dyer_root.position.y = GameState.player_y
 	dyer_root.position.z = _dyer_z_sim
-	var is_professor := GameState.chapter in [0, 4]
+	var is_professor := dyer_professor_rig != null and is_instance_valid(dyer_professor_rig) and dyer_professor_rig.visible
 	var interacting := _interact_timer > 0.0
 	_interact_timer = maxf(0.0, _interact_timer - delta)
 	var yaw_rate := 18.0

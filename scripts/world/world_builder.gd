@@ -453,13 +453,10 @@ func rebuild_world() -> void:
 		var cover_script := preload("res://scripts/world/depth_cover_props.gd")
 		cover_script.build(_prop_root, GameState.chapter, GameState.world_len)
 
-	# Shadowed basalt hiding alcoves (real prop_alcove.glb)
+	# Shadowed hiding alcoves tailored to each chapter's architecture (Antarctic basalt vs. Colonial wharf doorway / fieldstone cellar / Carpathian ruin)
 	for a in GameState.alcoves:
-		if _loaded_scenes.has("alcove"):
-			var alc: Node3D = _loaded_scenes["alcove"].instantiate()
-			alc.position = Vector3(float(a["x"]), 0.0, -1.65)
-			alc.scale = Vector3(1.05, 1.05, 1.05)
-			_apply_surface_grit(alc, _stone_normal_tex, 0.55, 0.84)
+		var alc := _build_biome_alcove(float(a["x"]))
+		if alc:
 			_prop_root.add_child(alc)
 
 	# Multi-tier 3D walkable platforms (five-sided basalt catwalks, crumbling stairs, glacial ice shelves)
@@ -796,6 +793,156 @@ func _camp_model(key: String) -> Node3D:
 	return inst
 
 
+func _build_biome_alcove(x: float) -> Node3D:
+	# Polar / Hyperborean chapters keep the 5-sided cyclopean basalt alcove
+	if GameState.chapter in [1, 2, 3, 7]:
+		if _loaded_scenes.has("alcove"):
+			var alc: Node3D = _loaded_scenes["alcove"].instantiate()
+			alc.name = "PolarAlcove"
+			alc.position = Vector3(x, 0.0, -1.65)
+			alc.scale = Vector3(1.05, 1.05, 1.05)
+			_apply_surface_grit(alc, _stone_normal_tex, 0.55, 0.84)
+			return alc
+		return null
+
+	var root := Node3D.new()
+	root.position = Vector3(x, 0.0, -1.58)
+	# Deep shadowed interior recess plane shared across temperate hiding niches
+	var recess := _make_box(Vector3(1.38, 2.32, 0.44), Color(0.015, 0.016, 0.020), 0.96, 0.0, Color.BLACK, 0.0, false)
+	recess.position = Vector3(0.0, 1.18, -0.22)
+	root.add_child(recess)
+
+	if GameState.chapter == 5:
+		# Innsmouth: Salt-bleached New England clapboard wharf doorway with pitched pediment hood & nailed boards
+		root.name = "InnsmouthDoorAlcove"
+		var wood_col := Color(0.14, 0.16, 0.17)
+		var trim_col := Color(0.20, 0.22, 0.22)
+		for sgn in [-1.0, 1.0]:
+			var jamb := _make_box(Vector3(0.24, 2.42, 0.56), wood_col, 0.88)
+			jamb.position = Vector3(sgn * 0.78, 1.21, 0.0)
+			root.add_child(jamb)
+		var lintel := _make_box(Vector3(1.92, 0.24, 0.64), trim_col, 0.86)
+		lintel.position = Vector3(0.0, 2.48, 0.04)
+		root.add_child(lintel)
+		for sgn in [-1.0, 1.0]:
+			var gable := _make_box(Vector3(1.08, 0.14, 0.68), wood_col, 0.88)
+			gable.position = Vector3(sgn * 0.46, 2.74, 0.05)
+			gable.rotation_degrees.z = -sgn * 19.0
+			root.add_child(gable)
+		var plank := _make_box(Vector3(1.52, 0.13, 0.08), Color(0.22, 0.17, 0.12), 0.90)
+		plank.position = Vector3(0.0, 1.86, 0.22)
+		plank.rotation_degrees.z = -7.0
+		root.add_child(plank)
+	elif GameState.chapter == 6:
+		# Dunwich: Crumbling New England granite fieldstone cellar recess with heavy rough-hewn oak lintel
+		root.name = "DunwichCellarAlcove"
+		var stone_col := Color(0.16, 0.16, 0.18)
+		for sgn in [-1.0, 1.0]:
+			for tier in range(4):
+				var blk := _make_box(Vector3(0.38 - float(tier % 2) * 0.04, 0.56, 0.60), stone_col.darkened(float(tier % 2) * 0.12), 0.92, 0.04, Color.BLACK, 0.0, true)
+				blk.position = Vector3(sgn * (0.82 + float(tier % 2) * 0.03), 0.28 + float(tier) * 0.55, 0.0)
+				root.add_child(blk)
+		var beam := _make_box(Vector3(2.12, 0.28, 0.68), Color(0.18, 0.12, 0.08), 0.90)
+		beam.position = Vector3(0.0, 2.34, 0.04)
+		beam.rotation_degrees.z = 1.5
+		root.add_child(beam)
+	elif GameState.chapter == 8:
+		# Stregoicavar: Ruined Carpathian Romanesque masonry arch with stepped keystone
+		root.name = "CarpathianArchAlcove"
+		var mason_col := Color(0.15, 0.13, 0.12)
+		for sgn in [-1.0, 1.0]:
+			var pier := _make_box(Vector3(0.36, 2.24, 0.62), mason_col, 0.90)
+			pier.position = Vector3(sgn * 0.80, 1.12, 0.0)
+			root.add_child(pier)
+			var voussoir := _make_box(Vector3(0.84, 0.26, 0.64), mason_col.lightened(0.06), 0.88)
+			voussoir.position = Vector3(sgn * 0.44, 2.42, 0.02)
+			voussoir.rotation_degrees.z = -sgn * 24.0
+			root.add_child(voussoir)
+		var keystone := _make_prism(0.22, 0.16, 0.36, 4, mason_col.lightened(0.10), 0.86, 0.05, Color.BLACK, 0.0, _stone_normal_tex)
+		keystone.position = Vector3(0.0, 2.62, 0.04)
+		root.add_child(keystone)
+	else:
+		# Chapter IV Miskatonic: Neo-Gothic dark walnut & brick campus corridor alcove
+		root.name = "MiskatonicArchAlcove"
+		var oak_col := Color(0.16, 0.10, 0.07)
+		for sgn in [-1.0, 1.0]:
+			var pilaster := _make_box(Vector3(0.28, 2.46, 0.58), oak_col, 0.82)
+			pilaster.position = Vector3(sgn * 0.80, 1.23, 0.0)
+			root.add_child(pilaster)
+		var cornice := _make_box(Vector3(2.04, 0.26, 0.66), oak_col.lightened(0.06), 0.78)
+		cornice.position = Vector3(0.0, 2.52, 0.04)
+		root.add_child(cornice)
+	return root
+
+
+func _build_biome_heat_source(root: Node3D) -> void:
+	if GameState.chapter in [6, 8]:
+		# Dunwich & Stregoicavar Watch-Fire Ridge: Stacked birch/pine watch-fire pyre in a fieldstone ring
+		var pyre := Node3D.new()
+		pyre.name = "WatchFirePyre"
+		for i in range(8):
+			var ang := float(i) * TAU / 8.0
+			var st := _make_prism(0.14, 0.11, 0.18, 5, Color(0.16, 0.15, 0.15), 0.90, 0.04, Color.BLACK, 0.0, _stone_normal_tex)
+			st.position = Vector3(cos(ang) * 0.44, 0.09, sin(ang) * 0.40)
+			pyre.add_child(st)
+		for l_i in range(4):
+			var log_m := _make_prism(0.065, 0.058, 0.78, 6, Color(0.28, 0.20, 0.13) if l_i % 2 == 0 else Color(0.52, 0.48, 0.42), 0.88)
+			log_m.position = Vector3(0.0, 0.20 + float(l_i) * 0.05, 0.0)
+			log_m.rotation_degrees = Vector3(22.0 if l_i % 2 == 0 else -22.0, float(l_i) * 44.0, 68.0)
+			pyre.add_child(log_m)
+		var coals := _make_prism(0.28, 0.20, 0.16, 6, Color(1.0, 0.44, 0.12), 0.40, 0.0, Color(1.0, 0.42, 0.10), 3.4)
+		coals.position = Vector3(0.0, 0.16, 0.0)
+		pyre.add_child(coals)
+		var flame := _make_prism(0.20, 0.03, 0.56, 5, Color(1.0, 0.66, 0.20), 0.25, 0.0, Color(1.0, 0.58, 0.16), 3.8)
+		flame.position = Vector3(0.0, 0.48, 0.0)
+		pyre.add_child(flame)
+		root.add_child(pyre)
+	elif GameState.chapter in [4, 5]:
+		# Miskatonic & Innsmouth: 1931 perforated cast-iron watchman's coal brazier
+		var brazier := Node3D.new()
+		brazier.name = "IronWatchBrazier"
+		for leg_i in range(3):
+			var la := float(leg_i) * TAU / 3.0 + 0.3
+			var leg := _make_prism(0.038, 0.032, 0.46, 5, Color(0.10, 0.11, 0.12), 0.52, 0.84)
+			leg.position = Vector3(cos(la) * 0.22, 0.22, sin(la) * 0.22)
+			leg.rotation_degrees.z = -cos(la) * 14.0
+			brazier.add_child(leg)
+		var drum := _make_prism(0.30, 0.24, 0.52, 8, Color(0.11, 0.11, 0.13), 0.54, 0.82, Color.BLACK, 0.0, _stone_normal_tex)
+		drum.position = Vector3(0.0, 0.58, 0.0)
+		brazier.add_child(drum)
+		var rim := _make_prism(0.34, 0.33, 0.06, 8, Color(0.16, 0.15, 0.16), 0.46, 0.86)
+		rim.position = Vector3(0.0, 0.84, 0.0)
+		brazier.add_child(rim)
+		var grate_glow := _make_prism(0.27, 0.25, 0.22, 8, Color(1.0, 0.48, 0.14), 0.35, 0.0, Color(1.0, 0.46, 0.12), 3.6)
+		grate_glow.position = Vector3(0.0, 0.62, 0.05)
+		brazier.add_child(grate_glow)
+		root.add_child(brazier)
+	else:
+		# Antarctica & Hyperborea: 1931 polar expedition iron potbelly camp stove
+		if _loaded_scenes.has("kit_camp_stove"):
+			var stove_m := _camp_model("kit_camp_stove")
+			stove_m.name = "CampStove"
+			root.add_child(stove_m)
+		else:
+			var stove := _make_prism(0.34, 0.28, 0.76, 6, Color(0.11, 0.10, 0.10), 0.58, 0.78, Color.BLACK, 0.0, _stone_normal_tex)
+			stove.position = Vector3(0.0, 0.38, 0.0)
+			root.add_child(stove)
+			var pipe := _make_prism(0.08, 0.07, 1.35, 6, Color(0.09, 0.09, 0.10), 0.55, 0.82)
+			pipe.position = Vector3(-0.08, 1.38, -0.06)
+			root.add_child(pipe)
+		var ember := _make_box(Vector3(0.28, 0.18, 0.10), Color(1.0, 0.52, 0.14), 0.35, 0.0, Color(1.0, 0.48, 0.12), 3.6, false)
+		ember.position = Vector3(0.0, 0.42, 0.31)
+		root.add_child(ember)
+
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.62, 0.24)
+	light.light_energy = 3.2
+	light.omni_range = 8.5
+	light.shadow_enabled = true
+	light.position = Vector3(0.0, 1.0, 0.45)
+	root.add_child(light)
+
+
 func _build_hotspot_prop(h: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var hy: float = float(h.get("y", 0.0))
@@ -804,27 +951,7 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 
 	match kind:
 		"stove":
-			if _loaded_scenes.has("kit_camp_stove"):
-				var stove_m := _camp_model("kit_camp_stove")
-				stove_m.name = "CampStove"
-				root.add_child(stove_m)
-			else:
-				var stove := _make_prism(0.34, 0.28, 0.76, 6, Color(0.11, 0.10, 0.10), 0.58, 0.78, Color.BLACK, 0.0, _stone_normal_tex)
-				stove.position = Vector3(0.0, 0.38, 0.0)
-				root.add_child(stove)
-				var pipe := _make_prism(0.08, 0.07, 1.35, 6, Color(0.09, 0.09, 0.10), 0.55, 0.82)
-				pipe.position = Vector3(-0.08, 1.38, -0.06)
-				root.add_child(pipe)
-			var ember := _make_box(Vector3(0.28, 0.18, 0.10), Color(1.0, 0.52, 0.14), 0.35, 0.0, Color(1.0, 0.48, 0.12), 3.6, false)
-			ember.position = Vector3(0.0, 0.42, 0.31)
-			root.add_child(ember)
-			var light := OmniLight3D.new()
-			light.light_color = Color(1.0, 0.62, 0.24)
-			light.light_energy = 3.2
-			light.omni_range = 8.5
-			light.shadow_enabled = true
-			light.position = Vector3(0.0, 1.0, 0.45)
-			root.add_child(light)
+			_build_biome_heat_source(root)
 		"zann_pipe":
 			var kit_zann_pipe := _camp_model("kit_apparatus_zann_pipe")
 			if kit_zann_pipe:
@@ -980,19 +1107,76 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			ucl.position = Vector3(0.0, 0.58, 0.35)
 			root.add_child(ucl)
 		"elder_tablet":
-			var ped := _make_prism(0.36, 0.28, 0.34, 5, Color(0.07, 0.09, 0.11), 0.84, 0.2, Color.BLACK, 0.0, _stone_normal_tex)
-			ped.position = Vector3(0.0, 0.17, 0.04)
-			root.add_child(ped)
-			var slab := _make_prism(0.34, 0.30, 0.14, 5, Color(0.10, 0.15, 0.18), 0.55, 0.25, Color(0.34, 0.88, 0.96), 1.9, _stone_normal_tex)
-			slab.rotation_degrees.x = 74.0
-			slab.position = Vector3(0.0, 0.56, 0.06)
-			root.add_child(slab)
-			var tl := OmniLight3D.new()
-			tl.light_color = Color(0.42, 0.92, 0.98)
-			tl.light_energy = 1.45
-			tl.omni_range = 5.0
-			tl.position = Vector3(0.0, 0.72, 0.38)
-			root.add_child(tl)
+			var lbl_low := String(h.get("label", "")).to_lower()
+			var is_manuscript := GameState.chapter in [4, 5, 6, 8] or lbl_low.contains("diary") or lbl_low.contains("leaf") or lbl_low.contains("ledger") or lbl_low.contains("papyrus") or lbl_low.contains("scroll") or lbl_low.contains("notes") or lbl_low.contains("journal")
+			if is_manuscript:
+				# Recognizable 1931 Leather-Bound Field Folio / Ciphered Manuscript on a weathered timber stand + brass reading lamp
+				var stand := _make_box(Vector3(0.56, 0.42, 0.42), Color(0.18, 0.12, 0.08), 0.88)
+				stand.name = "ManuscriptStand"
+				stand.position = Vector3(0.0, 0.21, 0.02)
+				root.add_child(stand)
+				var trim := _make_box(Vector3(0.60, 0.05, 0.46), Color(0.12, 0.08, 0.05), 0.84)
+				trim.position = Vector3(0.0, 0.43, 0.02)
+				root.add_child(trim)
+				var folio := Node3D.new()
+				folio.name = "LeatherFolio"
+				folio.position = Vector3(-0.04, 0.50, 0.06)
+				folio.rotation_degrees = Vector3(24.0, -8.0, 0.0)
+				var cover := _make_box(Vector3(0.42, 0.035, 0.31), Color(0.24, 0.07, 0.05), 0.68, 0.05)
+				folio.add_child(cover)
+				for p_sgn in [-1.0, 1.0]:
+					var page := _make_box(Vector3(0.18, 0.028, 0.27), Color(0.84, 0.77, 0.62), 0.82, 0.0, Color(0.94, 0.84, 0.62), 0.28, false)
+					page.position = Vector3(p_sgn * 0.098, 0.024, 0.0)
+					page.rotation_degrees.z = -p_sgn * 5.0
+					folio.add_child(page)
+					for ln_i in range(3):
+						var ink_ln := _make_box(Vector3(0.12, 0.006, 0.018), Color(0.16, 0.12, 0.10), 0.90, 0.0, Color.BLACK, 0.0, false)
+						ink_ln.position = Vector3(p_sgn * 0.098, 0.041, -0.06 + float(ln_i) * 0.06)
+						folio.add_child(ink_ln)
+				var clasp := _make_box(Vector3(0.04, 0.045, 0.32), Color(0.76, 0.58, 0.24), 0.32, 0.88, Color(0.92, 0.72, 0.32), 0.45, false)
+				folio.add_child(clasp)
+				var ribbon := _make_box(Vector3(0.026, 0.012, 0.16), Color(0.68, 0.10, 0.09), 0.76, 0.0, Color(0.82, 0.14, 0.12), 0.35, false)
+				ribbon.position = Vector3(0.03, 0.03, 0.18)
+				folio.add_child(ribbon)
+				root.add_child(folio)
+				# Small antique brass storm-candle beside the open folio
+				var lantern_base := _make_prism(0.07, 0.06, 0.16, 6, Color(0.72, 0.52, 0.20), 0.34, 0.88)
+				lantern_base.position = Vector3(0.21, 0.52, -0.06)
+				root.add_child(lantern_base)
+				var wick := _make_prism(0.032, 0.012, 0.09, 5, Color(1.0, 0.78, 0.36), 0.20, 0.0, Color(1.0, 0.74, 0.32), 2.8)
+				wick.position = Vector3(0.21, 0.63, -0.06)
+				root.add_child(wick)
+				var ml_warm := OmniLight3D.new()
+				ml_warm.light_color = Color(0.98, 0.78, 0.42)
+				ml_warm.light_energy = 1.35
+				ml_warm.omni_range = 4.6
+				ml_warm.position = Vector3(0.06, 0.76, 0.36)
+				root.add_child(ml_warm)
+			else:
+				# Carved 5-sided dark soapstone Elder Thing relief stele (matte stone body + recessed glowing star inlay, never a blank white block)
+				var ped := _make_prism(0.38, 0.30, 0.32, 5, Color(0.06, 0.08, 0.10), 0.86, 0.18, Color.BLACK, 0.0, _stone_normal_tex)
+				ped.name = "ElderStelePlinth"
+				ped.position = Vector3(0.0, 0.16, 0.04)
+				root.add_child(ped)
+				var slab := _make_prism(0.34, 0.30, 0.12, 5, Color(0.09, 0.12, 0.15), 0.78, 0.22, Color.BLACK, 0.0, _stone_normal_tex)
+				slab.name = "ElderSteleSlab"
+				slab.rotation_degrees.x = 74.0
+				slab.position = Vector3(0.0, 0.56, 0.04)
+				root.add_child(slab)
+				var star_core := _make_prism(0.14, 0.12, 0.04, 5, Color(0.24, 0.78, 0.86), 0.28, 0.20, Color(0.36, 0.92, 0.98), 1.45)
+				star_core.rotation_degrees.x = 74.0
+				star_core.position = Vector3(0.0, 0.58, 0.10)
+				root.add_child(star_core)
+				for g_i in [-1, 1]:
+					var glyph_inlay := _make_box(Vector3(0.22, 0.025, 0.03), Color(0.28, 0.82, 0.90), 0.30, 0.15, Color(0.36, 0.92, 0.98), 1.25, false)
+					glyph_inlay.position = Vector3(0.0, 0.44 if g_i < 0 else 0.71, 0.12 if g_i < 0 else 0.07)
+					root.add_child(glyph_inlay)
+				var tl := OmniLight3D.new()
+				tl.light_color = Color(0.42, 0.92, 0.98)
+				tl.light_energy = 1.15
+				tl.omni_range = 4.8
+				tl.position = Vector3(0.0, 0.72, 0.38)
+				root.add_child(tl)
 		"mural":
 			# Sculpted open five-sided obsidian architrave so Blender's carved star reliefs remain visible
 			if _loaded_scenes.has("kit_mural_frame"):
