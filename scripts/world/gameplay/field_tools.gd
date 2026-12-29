@@ -169,29 +169,37 @@ func _swing_pick() -> void:
 	if shog_present and _in_swing_arc(GameState.shoggoth_x, 3.25, 1.05) and GameState.player_y < 1.85:
 		var push := 1.0 if GameState.shoggoth_x >= GameState.player_x else -1.0
 		if GameState.shoggoth_stun <= 0.0:
-			var is_parry := GameState.shoggoth_windup > 0.0 or GameState.shoggoth_lunging > 0.0
+			var is_parry := GameState.shoggoth_windup > 0.0 and GameState.shoggoth_stun_immunity <= 0.0
 			var temper_bonus := float(GameState.get_gear_tier("ice_pick_temper") - 1) * 0.35
-			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * (3.6 if is_parry else 2.8), 2.5, GameState.world_len - 2.5)
-			GameState.shoggoth_stun = maxf(GameState.shoggoth_stun, (2.8 if is_parry else 1.25) + temper_bonus)
-			GameState.shoggoth_windup = 0.0
-			GameState.shoggoth_lunging = 0.0
-			GameState.shoggoth_state = "STUNNED"
-			GameState.shoggoth_flash = 3.0 if is_parry else 2.4
-			GameState.shake = maxf(GameState.shake, 0.68 if is_parry else 0.52)
-			AudioEngine.play_sfx("hit")
 			if is_parry:
+				GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 3.6, 2.5, GameState.world_len - 2.5)
+				GameState.shoggoth_stun = 2.6 + temper_bonus
+				GameState.shoggoth_stun_max = GameState.shoggoth_stun
+				GameState.shoggoth_stun_immunity = GameState.shoggoth_stun + 2.4
+				GameState.shoggoth_windup = 0.0
+				GameState.shoggoth_lunging = 0.0
+				GameState.shoggoth_check_warn = 0.0
+				GameState.shoggoth_state = "STUNNED"
+				GameState.shoggoth_flash = 3.0
+				GameState.shake = maxf(GameState.shake, 0.68)
 				GameState.invuln = maxf(GameState.invuln, 0.55)
 				GameState.sanity = minf(100.0, GameState.sanity + 5.0)
 				GameState.hit_stop = maxf(GameState.hit_stop, 0.06)
+				AudioEngine.play_sfx("hit")
 				actors.spawn_debris(GameState.shoggoth_x, 1.45, Color(1.0, 0.84, 0.44), 12)
 				actors.spawn_sonic_pulse(GameState.shoggoth_x, 1.45, Color(1.0, 0.84, 0.44, 0.90), 2.8)
-				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.55, "PARRIED! +5 SAN", Color(1.0, 0.88, 0.48))
+				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.55, "PARRIED! STUNNED!", Color(1.0, 0.88, 0.48))
 			else:
-				actors.spawn_debris(GameState.shoggoth_x, 1.35, Color(0.45, 0.08, 0.10), 8)
-				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "REPELLED · STUNNED!", Color(0.95, 0.56, 0.38))
+				GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 2.8, 2.5, GameState.world_len - 2.5)
+				GameState.shoggoth_recoil = maxf(GameState.shoggoth_recoil, 0.65)
+				GameState.shoggoth_flash = 1.6
+				GameState.shake = maxf(GameState.shake, 0.38)
+				AudioEngine.play_sfx("hit")
+				actors.spawn_debris(GameState.shoggoth_x, 1.35, Color(0.45, 0.08, 0.10), 6)
+				GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "SHOVED!", Color(0.95, 0.56, 0.38))
 			hit = true
 		else:
-			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 1.0, 2.5, GameState.world_len - 2.5)
+			GameState.shoggoth_x = clampf(GameState.shoggoth_x + push * 0.8, 2.5, GameState.world_len - 2.5)
 			AudioEngine.play_sfx("hit")
 			actors.spawn_debris(GameState.shoggoth_x, 1.25, Color(0.35, 0.08, 0.10), 4)
 			GameState.float_text_requested.emit(GameState.shoggoth_x, 2.4, "STUNNED — MOVE PAST!", Color(0.95, 0.82, 0.44))

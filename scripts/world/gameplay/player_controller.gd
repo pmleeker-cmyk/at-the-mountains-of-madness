@@ -359,12 +359,13 @@ func update_movement(dt: float, in_ruins: bool, is_sea: bool) -> bool:
 			if absf(GameState.player_x - float(a["x"])) < 1.75:
 				near_alcove = a
 				break
-	# 2.5D Depth Cover: stepping into deep background shadow (z <= -0.72) or foreground cover (z >= 0.72)
+	# 2.5D Depth Cover: full hiding requires real cover (an alcove or a foreground cover prop)
 	GameState.depth_cover_active = (GameState.chapter != 0 and GameState.player_grounded and GameState.player_y < 0.25 and absf(GameState.player_z) >= 0.72)
-	var deep_lane_stealth := GameState.depth_cover_active and absf(GameState.player_z) >= 0.85
+	var behind_cover_prop := GameState.depth_cover_active and DepthCoverProps.is_near_cover(GameState.chapter, GameState.world_len, GameState.player_x, GameState.player_z)
 	var in_alcove_crouch := (not near_alcove.is_empty()) and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
-	GameState.hidden = (in_alcove_crouch or (deep_lane_stealth and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)))
-	GameState.lamp_hooded = in_alcove_crouch and GameState.lamp_on and GameState.battery > 0.0
+	var in_prop_crouch := behind_cover_prop and (GameState.sneaking or GameState.slide_timer > 0.0) and GameState.player_grounded and (not GameState.escape_active)
+	GameState.hidden = in_alcove_crouch or in_prop_crouch
+	GameState.lamp_hooded = GameState.hidden and GameState.lamp_on and GameState.battery > 0.0
 	GameState.hidden_full = GameState.hidden and (GameState.lamp_hooded or (not GameState.lamp_on) or GameState.battery <= 0.0)
 	if GameState.hidden_full or GameState.in_low_tunnel:
 		GameState.echo = maxf(0.0, GameState.echo - 8.5 * dt)

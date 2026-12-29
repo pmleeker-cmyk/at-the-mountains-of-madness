@@ -1424,6 +1424,10 @@ func _set_prompt_text(text: String) -> void:
 
 ## The goal line on the top-centre plate: what to do, which way, and how far.
 func _update_objective() -> void:
+	if GameState.get_tutorial_prompt() != "":
+		_objective_label.visible = false
+		_objective_label.text = ""
+		return
 	var obj := GameState.current_objective()
 	_objective_label.visible = not obj.is_empty()
 	if obj.is_empty():

@@ -619,8 +619,8 @@ static func _build_store(root: Node3D) -> void:
 
 ## Whateley Farmhouse by night: the sagging porch and its lantern against the black barn wall.
 static func _build_farm(root: Node3D) -> void:
-	_ground(root, _earth("farmyard", Color(0.22, 0.19, 0.15), 0.20))
-	_litter(root, -2.4, -0.9, 5.0)
+	_ground(root, _earth("farmyard", Color(0.11, 0.095, 0.08), 0.14))
+	_litter(root, -2.4, 1.4, 6.0)
 	_gaslight(root, Vector3(-1.5, 2.3, -1.85), -1.3, 1.0) # the porch's storm lantern
 	var boards := _surface("barn_boards", Color(0.30, 0.24, 0.20), 0.92, StudyTextures.get_crate_wood_albedo(), Vector2(BAY / 2.0, 3.0), StudyTextures.get_wood_normal(), 0.6, 0.26)
 	var qm := QuadMesh.new()

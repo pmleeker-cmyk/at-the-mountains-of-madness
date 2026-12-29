@@ -62,6 +62,12 @@ const MUTATOR_DEFS := {
 		"short": "RESONANT HALLS",
 		"desc": "+45% acoustic echo & +18% faster Shoggoth pursuit.",
 	},
+	"permadeath": {
+		"key": "permadeath",
+		"label": "Permadeath",
+		"short": "PERMADEATH",
+		"desc": "Death ends the expedition immediately instead of returning to your last checkpoint.",
+	},
 }
 
 # Controller names as printed on an Xbox pad. Triggers are stored in settings as
@@ -128,6 +134,7 @@ const HAZARD_TIPS := {
 	"DUNWICH HORROR!": "THE UNSEEN HORROR SHAKES THE HILLSIDE. Dash [SPACE] clear of tremors, and dust it with Powder of Ibn-Ghazi!",
 	"DEEP ONE!": "DEEP ONES HUNT BY LAMPGLOW ALONG THE WHARF. Blind them with the Flash Camera [V], hood your lamp, or climb to upper transoms.",
 	"VOORMIS!": "VOORMIS STALK THE GLACIAL VAULTS OF COMMORIOM. Parry [X] their pounce, Dash [SPACE] clear, or drive them back with a Flare [F].",
+	"COVER BREACHED!": "THE SHOGGOTH CHECKS WHERE IT LAST LOST YOU. Move away during its pause, or blind it with a Flare [F] / Flash [V].",
 }
 
 ## Concise counter cues shown in the HUD Damage Attribution bar whenever damage lands.
@@ -150,6 +157,7 @@ const DAMAGE_COUNTERS := {
 	"DUNWICH HORROR!": "Dash [SPACE] tremors · Dust with Powder",
 	"DEEP ONE!": "Flash [V], Hood Lamp [L], or Climb",
 	"VOORMIS!": "Parry [X], Dash [SPACE], or Flare [F]",
+	"COVER BREACHED!": "Move on warning, Flare [F], or Flash [V]",
 }
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
@@ -232,6 +240,14 @@ const RUN_SAVE_HEADER: Array[String] = ["seed_code", "difficulty", "mutators", "
 const RUN_SAVE_FIELDS := {
 	# Where Dyer is
 	"player_x": {},
+	"checkpoint_x": {},
+	"ch5_zadok_heard": {},
+	"ch5_tide_surge_survived": {},
+	"ch7_leaf_read": {},
+	"ch7_name_learned": {},
+	"ch7_arch_hold_timer": {"min": 0.0, "max": 25.0},
+	"ch8_stone_strikes": {"min": 0, "max": 3},
+	"ch8_shadow_passed_since_strike": {},
 	"player_y": {"min": 0.0},
 	"player_z": {"min": EXPEDITION_Z_MIN, "max": CAMPUS_Z_MAX},
 	"player_dir": {},
@@ -336,7 +352,7 @@ const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
 		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "ui_text_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
-		"tutorial_status", "tutorial_step",
+		"tutorial_status", "tutorial_step", "tutorial_steps_done",
 		"_default_input_events", "_storage_dir", "active_save_slot", "settings_path", "archive_path", "save_run_path",
 	],
 	"Session flags, set by starting, resuming or ending a run": [
@@ -348,6 +364,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"shifted_mural_redecoded", "_curio_synergies_granted", "_loading_run",
 		"_archive_corrupt", "_save_corrupt",
 		"tutorial_move_dist", "tutorial_sneak_dist", "tutorial_protect_toast_cd",
+		"tutorial_ruins_time", "tutorial_flare_gifted",
 	],
 	"Saved in another form (elapsed time; number of ice walls left)": [
 		"run_start_msec", "ice_walls",
@@ -382,6 +399,7 @@ const SAVE_EXEMPT_FIELDS := {
 		"shoggoth_windup", "shoggoth_stun", "shoggoth_stun_max", "shoggoth_flash", "shoggoth_lunge_cd",
 		"shoggoth_lunging", "shoggoth_patrol_dir", "shoggoth_lash_windup",
 		"shoggoth_lash_active", "shoggoth_lash_x", "shoggoth_lash_y", "shoggoth_lash_cd",
+		"shoggoth_recoil", "shoggoth_stun_immunity", "shoggoth_check_warn", "shoggoth_was_hunting",
 		"catwalk_linger_timer", "elder_clash_cd",
 	],
 	"Open menus; a run resumes with every menu closed": [
@@ -399,11 +417,15 @@ var outline_scale: float = 1.0
 var brightness: float = 1.0
 var dyer_highlight: String = "subtle"
 var ui_text_scale: float = 1.0 # 1.0 (100%), 1.25 (125%), or 1.5 (150%)
+const TUTORIAL_RUINS_PROTECT_MAX_SEC := 180.0
 var tutorial_status: String = "active" # "active", "completed", "skipped" (stored in settings.cfg)
 var tutorial_step: String = "move"
+var tutorial_steps_done: Array[String] = []
 var tutorial_move_dist: float = 0.0
 var tutorial_sneak_dist: float = 0.0
 var tutorial_protect_toast_cd: float = 0.0
+var tutorial_ruins_time: float = 0.0
+var tutorial_flare_gifted: bool = false
 var equipped_curio: String = "none"
 var custom_keybinds: Dictionary = {}
 var custom_joybinds: Dictionary = {}
@@ -471,6 +493,14 @@ const EXPEDITION_Z_MIN := -1.35
 const EXPEDITION_Z_MAX := 1.35
 var depth_cover_active: bool = false
 var player_x: float = 6.2
+var checkpoint_x: float = -1.0
+var ch5_zadok_heard: bool = false
+var ch5_tide_surge_survived: bool = false
+var ch7_leaf_read: bool = false
+var ch7_name_learned: bool = false
+var ch7_arch_hold_timer: float = 0.0
+var ch8_stone_strikes: int = 0
+var ch8_shadow_passed_since_strike: bool = true
 var player_y: float = 0.0
 var player_z: float = 0.0
 var player_vx: float = 0.0
@@ -629,6 +659,10 @@ var shoggoth_lash_active: float = 0.0
 var shoggoth_lash_x: float = 0.0
 var shoggoth_lash_y: float = 2.3
 var shoggoth_lash_cd: float = 3.5
+var shoggoth_recoil: float = 0.0
+var shoggoth_stun_immunity: float = 0.0
+var shoggoth_check_warn: float = 0.0
+var shoggoth_was_hunting: bool = false
 var catwalk_linger_timer: float = 0.0
 var elder_clash_cd: float = 0.0
 var creature_clashes: int = 0
@@ -717,6 +751,8 @@ func set_storage_dir(dir: String) -> void:
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
 	tutorial_protect_toast_cd = 0.0
+	tutorial_ruins_time = 0.0
+	tutorial_flare_gifted = false
 	fx_haptics = true
 	fx_cross_hatch = true
 	fx_full_advice = false
@@ -1568,6 +1604,11 @@ func build_expedition(raw_seed: String, diff_key: String = "") -> void:
 	shoggoth_lash_active = 0.0
 	shoggoth_lash_x = 0.0
 	shoggoth_lash_y = 2.3
+	shoggoth_recoil = 0.0
+	shoggoth_stun_immunity = 0.0
+	shoggoth_check_warn = 0.0
+	shoggoth_was_hunting = false
+	checkpoint_x = player_x
 	shoggoth_lash_cd = 3.5
 	catwalk_linger_timer = 0.0
 	elder_clash_cd = 0.0
@@ -2327,7 +2368,7 @@ func _set_campus_room(room: String) -> void:
 	campus_room = room
 	var info: Dictionary = CAMPUS_ROOMS[room]
 	var notes: Dictionary = {
-		"study": "Rain taps softly against your study's leaded window. A freshly decoded wire from Prof. Lake's Antarctic party rests beside the shortwave set.",
+		"study": "Rain taps softly against my study's leaded window. A freshly decoded wire from Prof. Lake's Antarctic party rests beside the shortwave set.",
 		"library": "Rain runs down the lancet windows of the Orne Library. Somewhere above, a timber settles and a page turns.",
 		"lounge": "The Faculty Lounge fire roars against the October damp. Somebody has left the Arkham Advertiser open by the chessboard.",
 	}
@@ -2930,6 +2971,9 @@ func enter_innsmouth_expedition(for_load: bool = false) -> void:
 	shoggoth_x = world_len - 5.0
 	shoggoth_state = "STALK"
 	shoggoth_stun = 3.0
+	if not for_load:
+		ch5_zadok_heard = false
+		ch5_tide_surge_survived = false
 	shoggoth_windup = 0.0
 	shoggoth_lunging = 0.0
 	shoggoth_lash_windup = 0.0
@@ -3179,6 +3223,10 @@ func enter_hyperborea_expedition(for_load: bool = false) -> void:
 	shoggoth_x = world_len - 4.5
 	shoggoth_state = "STALK"
 	shoggoth_stun = 4.0
+	if not for_load:
+		ch7_leaf_read = false
+		ch7_name_learned = false
+		ch7_arch_hold_timer = 0.0
 	heat = maxf(heat, 94.0)
 	sanity = maxf(sanity, 78.0)
 	echo = 0.0
@@ -3293,6 +3341,9 @@ func enter_stregoicavar_expedition(for_load: bool = false) -> void:
 	stregoicavar_midnight_timer = 90.0
 	stregoicavar_shadow_x = 28.0
 	stregoicavar_eclipse_timer = 0.0
+	if not for_load:
+		ch8_stone_strikes = 0
+		ch8_shadow_passed_since_strike = true
 	apply_equipped_curio()
 	apply_campus_preps()
 	add_journal_note("chapter_8_stregoicavar", "mural", "CHAPTER VIII · THE BLACK STONE OF STREGOICAVAR", "Robert E. Howard", "Following the Cross Plains correspondence and Friedrich von Junzt's Unausprechlichen Kulten, you ascend the twilight ridge of Stregoicavar to shatter the Black Stone before midnight.")
@@ -3535,8 +3586,43 @@ func cold_ending_body() -> String:
 	return "The last warmth leaves your limbs among the cyclopean basalt halls. The piping draws nearer in the dark."
 
 
+func respawn_at_checkpoint(cause_kind: String) -> void:
+	var target_x := checkpoint_x if checkpoint_x > 0.0 else (stove_x if chapter == 1 else 4.6)
+	player_x = clampf(target_x, 1.5, world_len - 1.5)
+	player_y = 0.0
+	player_z = 0.0
+	player_vx = 0.0
+	player_vy = 0.0
+	player_vz = 0.0
+	player_grounded = true
+	heat = maxf(55.0, heat)
+	sanity = maxf(55.0, sanity)
+	invuln = 2.2
+	hurt_timer = 0.0
+	echo = 0.0
+	shoggoth_windup = 0.0
+	shoggoth_lunging = 0.0
+	shoggoth_lash_windup = 0.0
+	shoggoth_lash_active = 0.0
+	shoggoth_check_warn = 0.0
+	shoggoth_recoil = 1.4
+	shoggoth_was_hunting = false
+	shoggoth_investigate_timer = 0.0
+	shoggoth_state = "STALK"
+	if absf(shoggoth_x - player_x) < 16.0:
+		var push_dir := 1.0 if shoggoth_x >= player_x else -1.0
+		var moved := clampf(player_x + push_dir * 18.0, 2.5, world_len - 2.5)
+		if absf(moved - player_x) < 12.0:
+			moved = clampf(player_x - push_dir * 18.0, 2.5, world_len - 2.5)
+		shoggoth_x = moved
+	var label := "FROZEN — RECOVERED AT CHECKPOINT" if cause_kind == "cold" else "OVERWHELMED — RECOVERED AT CHECKPOINT"
+	float_text_requested.emit(player_x, player_y + 2.4, "CHECKPOINT RECOVERY", Color(0.95, 0.80, 0.44))
+	toast_requested.emit(label, 3.8)
+	state_changed.emit()
+
+
 func check_vitals() -> bool:
-	# Ends the run if Heat or Sanity has run out, whatever drained it.
+	# Ends the run under Permadeath; otherwise recovers at the last checkpoint with Heat/Sanity >= 55.
 	if ended or not started:
 		return false
 	if is_tutorial_death_protected():
@@ -3561,8 +3647,11 @@ func check_vitals() -> bool:
 			toast_requested.emit(String(ScholarRPGScript.COMPANIONS["pabodie"]["rescue_toast"]), 4.0)
 			state_changed.emit()
 			return false
-		trigger_ending("cold", "FROZEN IN SILENCE", cold_ending_body())
-		return true
+		if is_mutator_active("permadeath"):
+			trigger_ending("cold", "FROZEN IN SILENCE", cold_ending_body())
+			return true
+		respawn_at_checkpoint("cold")
+		return false
 	if sanity <= 0.0:
 		if equipped_companion == "armitage" and not companion_save_used:
 			companion_save_used = true
@@ -3571,8 +3660,11 @@ func check_vitals() -> bool:
 			toast_requested.emit(String(ScholarRPGScript.COMPANIONS["armitage"]["rescue_toast"]), 4.0)
 			state_changed.emit()
 			return false
-		trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
-		return true
+		if is_mutator_active("permadeath"):
+			trigger_ending("madness", "THE FINAL WHISPER", "The piping consumes your mind. You lower your headlamp and walk calmly toward the crimson eyes.")
+			return true
+		respawn_at_checkpoint("madness")
+		return false
 	return false
 
 
@@ -3582,8 +3674,26 @@ func is_tutorial_active() -> bool:
 	return tutorial_status == "active" and tutorial_step != "done"
 
 
+func is_tutorial_step_done(step_id: String) -> bool:
+	if tutorial_steps_done.has(step_id):
+		return true
+	return tutorial_status != "active" or tutorial_step == "done"
+
+
 func is_tutorial_death_protected() -> bool:
-	return is_tutorial_active()
+	return chapter == 1 and is_tutorial_active() and tutorial_ruins_time < TUTORIAL_RUINS_PROTECT_MAX_SEC
+
+
+func is_shoggoth_held_back() -> bool:
+	return chapter == 1 and is_tutorial_death_protected() and not is_tutorial_step_done("hiding") and not escape_active
+
+
+func ensure_tutorial_flare() -> void:
+	if is_tutorial_active() and chapter == 1 and tutorial_step == "flares" and flares <= 0 and not tutorial_flare_gifted:
+		flares = 1
+		tutorial_flare_gifted = true
+		toast_requested.emit("You find a spare magnesium flare in your parka pocket.", 3.5)
+		state_changed.emit()
 
 
 func get_tutorial_prompt() -> String:
@@ -3595,6 +3705,7 @@ func get_tutorial_prompt() -> String:
 func skip_tutorial(persist: bool = true) -> void:
 	tutorial_status = "skipped"
 	tutorial_step = "done"
+	tutorial_steps_done.clear()
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
 	if persist:
@@ -3605,9 +3716,15 @@ func skip_tutorial(persist: bool = true) -> void:
 func replay_tutorial(persist: bool = true) -> void:
 	tutorial_status = "active"
 	tutorial_step = "jump" if (started and chapter == 1) else "move"
+	tutorial_steps_done.clear()
+	if tutorial_step == "jump":
+		for sid in ["move", "use", "journal"]:
+			tutorial_steps_done.append(sid)
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
 	tutorial_protect_toast_cd = 0.0
+	tutorial_ruins_time = 0.0
+	tutorial_flare_gifted = false
 	if persist:
 		save_settings()
 	state_changed.emit()
@@ -3617,82 +3734,106 @@ func set_tutorial_step(step_id: String, persist: bool = true) -> void:
 	if not GuidedOpening.is_valid_step(step_id):
 		return
 	tutorial_step = step_id
+	tutorial_steps_done.clear()
 	if step_id == "done":
 		tutorial_status = "completed"
+		for sid in GuidedOpening.STEP_ORDER:
+			if sid != "done":
+				tutorial_steps_done.append(sid)
 	else:
 		tutorial_status = "active"
+		var target_idx := GuidedOpening.step_index(step_id)
+		for i in range(target_idx):
+			var sid_prev: String = GuidedOpening.STEP_ORDER[i]
+			if sid_prev != "done":
+				tutorial_steps_done.append(sid_prev)
 	tutorial_move_dist = 0.0
 	tutorial_sneak_dist = 0.0
+	tutorial_flare_gifted = false
 	if persist:
 		save_settings()
 	state_changed.emit()
 
 
+func _advance_tutorial_cursor() -> void:
+	for sid in GuidedOpening.STEP_ORDER:
+		if sid == "done":
+			tutorial_step = "done"
+			tutorial_status = "completed"
+			return
+		if not tutorial_steps_done.has(sid):
+			tutorial_step = sid
+			return
+
+
 func complete_tutorial_step(step_id: String) -> bool:
-	if not is_tutorial_active() or tutorial_step != step_id:
+	if not is_tutorial_active() or not GuidedOpening.is_valid_step(step_id) or step_id == "done":
 		return false
-	var nxt := GuidedOpening.next_step(step_id)
-	tutorial_step = nxt
-	tutorial_move_dist = 0.0
-	tutorial_sneak_dist = 0.0
-	if nxt == "done":
-		tutorial_status = "completed"
+	if tutorial_steps_done.has(step_id):
+		return false
+	tutorial_steps_done.append(step_id)
+	if step_id == "move":
+		tutorial_move_dist = 0.0
+	elif step_id == "noise":
+		tutorial_sneak_dist = 0.0
+	_advance_tutorial_cursor()
+	ensure_tutorial_flare()
 	save_settings()
 	state_changed.emit()
 	return true
 
 
 func note_tutorial_move(dx: float) -> void:
-	if is_tutorial_active() and chapter == 0 and tutorial_step == "move":
+	if is_tutorial_active() and chapter == 0 and not tutorial_steps_done.has("move"):
 		tutorial_move_dist += absf(dx)
 		if tutorial_move_dist >= 1.2:
 			complete_tutorial_step("move")
 
 
 func note_tutorial_use() -> void:
-	if is_tutorial_active() and chapter == 0 and tutorial_step == "use":
+	if is_tutorial_active() and chapter == 0 and not tutorial_steps_done.has("use"):
 		complete_tutorial_step("use")
 
 
 func note_tutorial_journal() -> void:
-	if is_tutorial_active() and chapter == 0 and tutorial_step == "journal":
+	if is_tutorial_active() and chapter == 0 and not tutorial_steps_done.has("journal"):
 		complete_tutorial_step("journal")
 
 
 func note_tutorial_jump() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "jump":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("jump"):
 		complete_tutorial_step("jump")
 
 
 func note_tutorial_dash() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "dash":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("dash"):
 		complete_tutorial_step("dash")
 
 
 func note_tutorial_lamp() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "lamp":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("lamp"):
 		complete_tutorial_step("lamp")
 
 
 func note_tutorial_warmth_sanity() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "warmth_sanity":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("warmth_sanity"):
 		complete_tutorial_step("warmth_sanity")
 
 
 func note_tutorial_noise(dx: float) -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "noise" and sneaking:
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("noise") and sneaking:
 		tutorial_sneak_dist += absf(dx)
 		if tutorial_sneak_dist >= 0.55:
 			complete_tutorial_step("noise")
 
 
 func note_tutorial_hiding() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "hiding" and hidden_full:
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("hiding") and hidden_full:
 		complete_tutorial_step("hiding")
 
 
 func note_tutorial_flare() -> void:
-	if is_tutorial_active() and chapter == 1 and tutorial_step == "flares":
+	if is_tutorial_active() and chapter == 1 and not tutorial_steps_done.has("flares"):
 		complete_tutorial_step("flares")
 
 
@@ -3738,18 +3879,47 @@ func current_objective() -> Dictionary:
 			return {"text": "Engage the Campus Wards (%d of %d)" % [ward_n, beacons.size()], "x": _objective_x("beacon")}
 		return {"text": "Return to a Campus Ward and seal the Well", "x": _objective_x("beacon")}
 	if chapter == 5:
-		return {"text": "Escape Innsmouth & Signal Devil's Reef", "x": _objective_x("innsmouth_extract")}
+		if not ch5_zadok_heard:
+			return {"text": "Speak with Old Zadok Allen on the wharf", "x": _objective_x("innsmouth_zadok")}
+		if not all_beacons_lit():
+			return {"text": "Light the Harbor Channel Lamp", "x": _objective_x("beacon")}
+		if not ch5_tide_surge_survived:
+			return {"text": "Outlast one spring tide surge on high ground", "x": -1.0}
+		return {"text": "Signal the Coast Guard Cutter at Devil's Reef", "x": _objective_x("innsmouth_extract")}
 	if chapter == 6:
-		return {"text": "Dust the Horror & Recite 3 Verses on Sentinel Hill", "x": _objective_x("dunwich_altar")}
+		return {"text": "Dust the Horror, then recite the next verse at the altar", "x": _objective_x("dunwich_altar")}
 	if chapter == 7:
-		return {"text": "Cross Commoriom & Seal Eibon's Threshold", "x": _objective_x("hyperborea_seal")}
+		if not ch7_leaf_read:
+			return {"text": "Read Eibon's Commoriom leaf", "x": _objective_x_by_id("hyp_eibon_leaf")}
+		if not all_beacons_lit():
+			return {"text": "Light the Hyperborean ward-brazier", "x": _objective_x("beacon")}
+		if not ch7_name_learned:
+			return {"text": "Learn the name from the obsidian rubbing", "x": _objective_x_by_id("hyp_obsidian_rubbing")}
+		if ch7_arch_hold_timer < 25.0:
+			if flares <= 0 and ch7_arch_hold_timer <= 0.0:
+				return {"text": "Recover a flare for Eibon's arch", "x": _objective_x("upper_flare")}
+			return {"text": "Hold the arch with a flare (%ds/25s)" % floori(ch7_arch_hold_timer), "x": _objective_x("hyperborea_seal")}
+		return {"text": "Seal Eibon's Polar Threshold", "x": _objective_x("hyperborea_seal")}
 	if chapter == 8:
-		return {"text": "Shatter the Black Stone at Summit (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
+		if ch8_stone_strikes < 3:
+			if not ch8_shadow_passed_since_strike:
+				return {"text": "Wait for the shadow to pass (%d/3)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
+			if absf(stregoicavar_shadow_x - gate_x) <= 4.5:
+				return {"text": "Wait for the shadow to clear (%d/3)" % ch8_stone_strikes, "x": _objective_x("black_stone_altar")}
+			return {"text": "Strike the Black Stone (%d/3 · %ds)" % [ch8_stone_strikes, ceili(stregoicavar_midnight_timer)], "x": _objective_x("black_stone_altar")}
+		return {"text": "Decide the Black Stone's fate (%ds)" % ceili(stregoicavar_midnight_timer), "x": _objective_x("black_stone_altar")}
 	var att_n := 0
 	for p in survey_pylons:
 		if bool(p["attuned"]):
 			att_n += 1
 	return {"text": "Attune the Astral Pylons (%d of %d)" % [att_n, survey_pylons.size()], "x": _objective_x("pylon")}
+
+
+func _objective_x_by_id(hid: String) -> float:
+	for h in hotspots:
+		if String(h.get("id", "")) == hid:
+			return float(h.get("x", -1.0))
+	return -1.0
 
 
 ## Where the nearest thing of this kind that still needs doing is, or -1.0.

@@ -165,11 +165,28 @@ static func load_settings(gs: Node) -> void:
 			t_status = "completed"
 		gs.tutorial_status = t_status
 		gs.tutorial_step = t_step
+		var raw_done = cfg.get_value("tutorial", "done_steps", []) if cfg.has_section_key("tutorial", "done_steps") else null
+		var loaded_done: Array[String] = []
+		if raw_done is Array:
+			for sid_v in raw_done:
+				var sid := String(sid_v)
+				if GuidedOpening.is_valid_step(sid) and sid != "done" and not loaded_done.has(sid):
+					loaded_done.append(sid)
+		else:
+			var cur_i := GuidedOpening.step_index(t_step)
+			for i in range(cur_i):
+				var sid_old: String = GuidedOpening.STEP_ORDER[i]
+				if sid_old != "done":
+					loaded_done.append(sid_old)
+		gs.tutorial_steps_done = loaded_done
 	else:
 		gs.tutorial_status = "skipped" if returning else "active"
 		gs.tutorial_step = "done" if returning else "move"
+		gs.tutorial_steps_done.clear()
 	gs.tutorial_move_dist = 0.0
 	gs.tutorial_sneak_dist = 0.0
+	gs.tutorial_ruins_time = 0.0
+	gs.tutorial_flare_gifted = false
 	if cfg.has_section("keybinds"):
 		for act in cfg.get_section_keys("keybinds"):
 			var kc := int(cfg.get_value("keybinds", act, 0))
@@ -203,6 +220,7 @@ static func save_settings(gs: Node) -> void:
 	cfg.set_value("video", "fx_cross_hatch", gs.fx_cross_hatch)
 	cfg.set_value("tutorial", "status", gs.tutorial_status)
 	cfg.set_value("tutorial", "step", gs.tutorial_step)
+	cfg.set_value("tutorial", "done_steps", gs.tutorial_steps_done)
 	for act in gs.custom_keybinds.keys():
 		cfg.set_value("keybinds", String(act), int(gs.custom_keybinds[act]))
 	for act in gs.custom_joybinds.keys():

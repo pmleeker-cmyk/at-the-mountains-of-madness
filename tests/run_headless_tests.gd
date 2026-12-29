@@ -828,6 +828,7 @@ func _run_all() -> void:
 	TestV612PerfAndSaves.run(self, main, SANDBOX_DIR)
 	TestStage1Visibility.run(self, main, SANDBOX_DIR)
 	TestPart5GuidedOpening.run(self, main, SANDBOX_DIR)
+	preload("res://tests/suites/test_part3_ch5_8_gating.gd").run(self, main, SANDBOX_DIR)
 	TestV7PolishAndTrim.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
@@ -879,8 +880,10 @@ func _run_regressions(main: MainGame) -> void:
 	main.interactions._on_catalog_specimen(0.0)
 	GameState.player_x = GameState.stove_x
 	_assert(GameState.sanity <= 0.0 and not GameState.ended, "Shattered Mind run reaches 0% Sanity from murals and the specimen")
+	GameState.set_mutator("permadeath", true)
 	main._process(0.02)
-	_assert(GameState.ended, "Sanity at 0% triggers the madness ending without needing a hit")
+	_assert(GameState.ended, "Sanity at 0% triggers the madness ending without needing a hit (under Permadeath)")
+	GameState.set_mutator("permadeath", false)
 	GameState.set_mutator("shattered_mind", false)
 
 	# R3. Save & quit during the escape chase resumes the chase
@@ -3450,7 +3453,10 @@ func _run_phase6_innsmouth_expedition_tests(main: MainGame) -> void:
 	var res_c5 := main.resume_saved_expedition()
 	_assert(saved_c5 and res_c5 and GameState.chapter == 5 and GameState.zones.size() == 4, "Save and resume restores Chapter V Innsmouth Expedition cleanly")
 
-	# 4. Reaching Devil's Reef signal lamp triggers ESCAPE FROM DEVIL'S REEF ending
+	# 4. Reaching Devil's Reef signal lamp triggers ESCAPE FROM DEVIL'S REEF ending (after Ch. V steps)
+	GameState.ch5_zadok_heard = true
+	GameState.beacons[0]["lit"] = true
+	GameState.ch5_tide_surge_survived = true
 	main.interactions.interact(ext_h)
 	main.modals.dialog.select_log_choice(0)
 	var arch_endings: Array = GameState.load_archive().get("endings", [])
@@ -3472,7 +3478,7 @@ func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
 	var res_c6 := main.resume_saved_expedition()
 	_assert(saved_c6 and res_c6 and GameState.chapter == 6 and GameState.zones.size() == 4, "Save and resume restores Chapter VI Dunwich Expedition cleanly")
 
-	# 3. Powder of Ibn-Ghazi reveals the invisible horror, enabling 3-stage Sentinel Hill Counter-Incantation
+	# 3. Powder of Ibn-Ghazi reveals the invisible horror, enabling 3-stage Sentinel Hill Counter-Incantation (re-dusting after each verse)
 	var dust_h: Dictionary = {}
 	var altar_h: Dictionary = {}
 	for h in GameState.hotspots:
@@ -3488,8 +3494,10 @@ func _run_phase7_dunwich_expedition_tests(main: MainGame) -> void:
 	GameState.player_x = float(altar_h["x"])
 	main.interactions.interact(altar_h)
 	main.dunwich.step(1.5, GameState.player_x)
+	main.dunwich.entity_visible_timer = 8.0
 	main.interactions.interact(altar_h)
 	main.dunwich.step(1.5, GameState.player_x)
+	main.dunwich.entity_visible_timer = 8.0
 	main.interactions.interact(altar_h)
 	main.modals.dialog.select_log_choice(0)
 	var arch_endings2: Array = GameState.load_archive().get("endings", [])
@@ -3595,6 +3603,10 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	GameState.chapter = 1
 	var res_c7 := main.resume_saved_expedition()
 	_assert(saved_c7 and res_c7 and GameState.chapter == 7, "Save and resume restores Chapter VII Hyperborea Expedition")
+	GameState.ch7_leaf_read = true
+	GameState.beacons[0]["lit"] = true
+	GameState.ch7_name_learned = true
+	GameState.ch7_arch_hold_timer = 25.0
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "hyperborea_seal":
 			main.interactions.interact(h)
@@ -3613,6 +3625,7 @@ func _run_phase10_smith_howard_expeditions_tests(main: MainGame) -> void:
 	GameState.chapter = 1
 	var res_c8 := main.resume_saved_expedition()
 	_assert(saved_c8 and res_c8 and GameState.chapter == 8, "Save and resume restores Chapter VIII Stregoicavar Expedition")
+	GameState.ch8_stone_strikes = 3
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "black_stone_altar":
 			main.interactions.interact(h)
@@ -3674,6 +3687,8 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.innsmouth.bolt_door("gilman_204")
 	main._process(0.1)
 	_assert(GameState.innsmouth_hud_status.contains("DOOR "), "Bolted Gilman House door ticks live pursuer countdown on the Innsmouth HUD")
+	GameState.beacons[0]["lit"] = true
+	GameState.ch5_tide_surge_survived = true
 	main.interactions.interact(ext_h)
 	main.modals.dialog.select_log_choice(1) # Esoteric Bargain
 	_assert(GameState.ended and (GameState.load_archive()["endings"] as Array).has("innsmouth_bargain"), "Choosing choice 1 at Devil's Reef triggers THE ESOTERIC BARGAIN alternate ending")
@@ -3690,6 +3705,7 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main._process(0.5)
 	var drop_lit := t_before - GameState.stregoicavar_midnight_timer
 	_assert(drop_lit < drop_unlit * 0.75, "Lighting the Stregoicavar Watch-Fire Beacon halves the Midnight Bell countdown rate")
+	GameState.ch8_stone_strikes = 3
 	for h in GameState.hotspots:
 		if String(h.get("kind", "")) == "black_stone_altar":
 			main.interactions.interact(h)
@@ -3745,7 +3761,8 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	main.modals.chapter_card.hide_chapter_card()
 	GameState.player_y = 0.0
 	GameState.player_grounded = true
-	GameState.player_z = -1.1
+	GameState.player_x = DepthCoverProps.COVER_START_X
+	GameState.player_z = 1.0
 	GameState.lamp_on = false
 	Input.action_press("sneak")
 	main.player.update_movement(0.05, false, false)
@@ -3758,7 +3775,7 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 	var saved_z := GameState.save_run("Depth Cover Check")
 	GameState.player_z = 0.0
 	var resumed_z := main.resume_saved_expedition()
-	_assert(hid_depth and is_equal_approx(dampened_echo, 6.5) and saved_z and resumed_z and GameState.player_z < -0.9, "2.5D expedition depth lane enables foreground/background stealth cover (-35% echo) and persists Z across save/resume")
+	_assert(hid_depth and is_equal_approx(dampened_echo, 6.5) and saved_z and resumed_z and GameState.player_z > 0.9, "2.5D expedition depth lane enables foreground cover-prop stealth (-35% echo) and persists Z across save/resume")
 	GameState.player_y = 2.35
 	GameState.player_grounded = true
 	main.player.update_movement(0.25, false, false)
@@ -3840,7 +3857,7 @@ func _run_depth1_setpieces_and_alt_endings_tests(main: MainGame) -> void:
 
 	# 11. Polish Track 1: Chapter V-VIII Goal Banners, Depth Cover HUD Badge & Archive Endings Total
 	var goals_ok := true
-	for pair in [[main.launch_innsmouth_expedition, "Devil's Reef"], [main.launch_dunwich_expedition, "Sentinel Hill"], [main.launch_hyperborea_expedition, "Eibon's Threshold"], [main.launch_stregoicavar_expedition, "Black Stone"]]:
+	for pair in [[main.launch_innsmouth_expedition, "Zadok"], [main.launch_dunwich_expedition, "Horror"], [main.launch_hyperborea_expedition, "Eibon"], [main.launch_stregoicavar_expedition, "Black Stone"]]:
 		(pair[0] as Callable).call()
 		GameState.chapter_transition_timer = 0.0
 		main.modals.chapter_card.hide_chapter_card()
@@ -6392,9 +6409,11 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.player_dir = 1
 	GameState.shoggoth_x = 21.8
 	GameState.shoggoth_stun = 0.0
+	GameState.shoggoth_stun_immunity = 0.0
+	GameState.shoggoth_windup = 0.5
 	main.mythos.update(0.0)
 	var deep_struck := main.mythos.on_swing(GameState.player_x + 1.45)
-	_assert(deep_struck and GameState.shoggoth_stun >= 1.0, "Ice Pick swing staggers Ch. V Deep One stalker cleanly")
+	_assert(deep_struck and GameState.shoggoth_stun >= 1.0, "Ice Pick wind-up parry staggers Ch. V Deep One stalker cleanly")
 
 	# -------------------------------------------------------------------------
 	# v6.2: Controls Feel, Shoggoth Parry, Auto-Hooded Stealth & Frost Shield
@@ -6541,6 +6560,7 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 		var san_after_first := GameState.sanity
 		GameState.sanity = 60.0
 		main.dunwich.step(1.5, GameState.player_x)
+		main.dunwich.entity_visible_timer = 8.0
 		main.interactions.interact(altar_hs)
 		_assert(san_after_first > 70.0 and GameState.sanity < 70.0, "v6.3: Sentinel Hill [OCC 3: +12 SAN] check awards bonus only once per run")
 		main.save_and_return_to_title()
@@ -6576,10 +6596,11 @@ func _run_ch5_8_creature_rigs_and_wilmarth_tests(main: MainGame) -> void:
 	GameState.player_dir = 1
 	GameState.shoggoth_x = GameState.player_x + 1.6
 	GameState.shoggoth_stun = 0.0
-	GameState.shoggoth_windup = 0.0
+	GameState.shoggoth_stun_immunity = 0.0
+	GameState.shoggoth_windup = 0.5
 	GameState.swing_cd = 0.0
 	main.tools._swing_pick()
-	_assert(GameState.shoggoth_stun >= 1.55, "v6.3: ice_pick_temper Tier 3 extends Shoggoth melee stagger stun (%.2fs)" % GameState.shoggoth_stun)
+	_assert(GameState.shoggoth_stun >= 3.0 and GameState.shoggoth_stun_immunity > GameState.shoggoth_stun, "v6.3: ice_pick_temper Tier 3 extends Shoggoth wind-up parry stun (%.2fs) with anti-chain immunity" % GameState.shoggoth_stun)
 	GameState.has_pickaxe = false
 	GameState.pick_tempered = false
 	GameState.equipped_curio = "pabodie_drill"

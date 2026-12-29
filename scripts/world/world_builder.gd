@@ -524,7 +524,98 @@ func rebuild_world() -> void:
 
 	MiskatonicBuilder.build_campus_props(_prop_root, _fungal_nodes)
 	refresh_prop_visuals()
+	_apply_part5_visual_polish()
 	_index_occluders()
+
+
+func _apply_part5_visual_polish() -> void:
+	var ch := GameState.chapter
+	# 1. Lake's Camp: replace neon-looking cyan vertical spire strips with frosted pale ice
+	#    and lift wrecked ski-plane contrast against the polar fog.
+	if ch == 1:
+		for n in find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			var nlow := mi.name.to_lower()
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := (mi.get_surface_override_material(s) if mi.get_surface_override_material(s) != null else mi.mesh.surface_get_material(s)) as StandardMaterial3D
+				if mat == null:
+					continue
+				var is_neon_cyan := mat.emission_enabled and mat.emission.b > 0.65 and mat.emission.g > 0.60 and mat.emission.r < 0.55 and mat.emission_energy_multiplier >= 0.50
+				if is_neon_cyan and not ("lens" in nlow or "lamp" in nlow or "orb" in nlow or "beacon" in nlow):
+					var ice := mat.duplicate() as StandardMaterial3D
+					ice.emission_enabled = false
+					ice.albedo_color = Color(0.54, 0.70, 0.82)
+					ice.roughness = 0.62
+					ice.metallic = 0.04
+					mi.set_surface_override_material(s, ice)
+				elif "plane" in nlow or "fuselage" in nlow or "dornier" in nlow or "wing" in nlow:
+					var pm := mat.duplicate() as StandardMaterial3D
+					pm.albedo_color = pm.albedo_color.lightened(0.22)
+					pm.roughness = minf(pm.roughness, 0.68)
+					mi.set_surface_override_material(s, pm)
+
+	# 2. Commoriom: prevent the right-side floor behind the arch from blowing out to white
+	if ch == 7:
+		for n in find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			var nlow := mi.name.to_lower()
+			if "floor" in nlow or "ground" in nlow or "tile" in nlow or "slab" in nlow:
+				for s in range(mi.mesh.get_surface_count()):
+					var mat := (mi.get_surface_override_material(s) if mi.get_surface_override_material(s) != null else mi.mesh.surface_get_material(s)) as StandardMaterial3D
+					if mat == null:
+						continue
+					var fm := mat.duplicate() as StandardMaterial3D
+					fm.roughness = maxf(fm.roughness, 0.84)
+					fm.metallic_specular = minf(fm.metallic_specular, 0.14)
+					mi.set_surface_override_material(s, fm)
+
+	# 3. Chapters V-VIII: distinct walkway & crate finishes per chapter
+	if ch in [5, 6, 7, 8]:
+		var walk_tint := Color(0.32, 0.44, 0.42) # V: brine-weathered wharf timber
+		var crate_tint := Color(0.30, 0.36, 0.32)
+		match ch:
+			6:
+				walk_tint = Color(0.44, 0.32, 0.22) # VI: aged New England barn oak
+				crate_tint = Color(0.42, 0.30, 0.20)
+			7:
+				walk_tint = Color(0.28, 0.38, 0.56) # VII: frost-rimmed Hyperborean basalt
+				crate_tint = Color(0.26, 0.36, 0.52)
+			8:
+				walk_tint = Color(0.34, 0.22, 0.24) # VIII: charred Carpathian ironwood
+				crate_tint = Color(0.32, 0.20, 0.18)
+		for pnode in _platform_nodes:
+			for n in pnode.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				if mi.mesh == null:
+					continue
+				for s in range(mi.mesh.get_surface_count()):
+					var mat := (mi.get_surface_override_material(s) if mi.get_surface_override_material(s) != null else mi.mesh.surface_get_material(s)) as StandardMaterial3D
+					if mat == null or mat.emission_enabled:
+						continue
+					var wm := mat.duplicate() as StandardMaterial3D
+					wm.albedo_color = wm.albedo_color.lerp(walk_tint, 0.45)
+					mi.set_surface_override_material(s, wm)
+		for hid in _prop_nodes.keys():
+			if not ("crate" in String(hid).to_lower()):
+				continue
+			var cnode := _prop_nodes[hid] as Node3D
+			if cnode == null:
+				continue
+			for n in cnode.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				if mi.mesh == null:
+					continue
+				for s in range(mi.mesh.get_surface_count()):
+					var mat := (mi.get_surface_override_material(s) if mi.get_surface_override_material(s) != null else mi.mesh.surface_get_material(s)) as StandardMaterial3D
+					if mat == null or mat.emission_enabled:
+						continue
+					var cm := mat.duplicate() as StandardMaterial3D
+					cm.albedo_color = cm.albedo_color.lerp(crate_tint, 0.45)
+					mi.set_surface_override_material(s, cm)
 
 
 func _collect_subtree_meshes(node: Node, parent_xf: Transform3D, out_meshes: Array, out_bounds: Dictionary) -> void:
@@ -1370,12 +1461,27 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			sm.radial_segments = 5
 			sm.rings = 2
 			var omat := StandardMaterial3D.new()
-			omat.albedo_color = Color(0.22, 0.64, 0.72)
-			omat.roughness = 0.18
+			var orb_col := Color(0.22, 0.64, 0.72)
+			var orb_em := Color(0.36, 0.95, 0.98)
+			match GameState.chapter:
+				5:
+					orb_col = Color(0.76, 0.56, 0.24) # Innsmouth brass harbor lamp
+					orb_em = Color(1.0, 0.76, 0.34)
+				6:
+					orb_col = Color(0.72, 0.48, 0.22) # Dunwich amber oil lantern
+					orb_em = Color(0.95, 0.66, 0.30)
+				7:
+					orb_col = Color(0.36, 0.52, 0.76) # Commoriom Saturnian frost prism
+					orb_em = Color(0.56, 0.76, 1.0)
+				8:
+					orb_col = Color(0.76, 0.26, 0.20) # Stregoicavar watch-fire ember
+					orb_em = Color(1.0, 0.42, 0.22)
+			omat.albedo_color = orb_col
+			omat.roughness = 0.28
 			omat.metallic = 0.15
 			omat.emission_enabled = true
-			omat.emission = Color(0.36, 0.95, 0.98)
-			omat.emission_energy_multiplier = 0.55
+			omat.emission = orb_em
+			omat.emission_energy_multiplier = 0.48
 			sm.material = omat
 			crystal.mesh = sm
 			crystal.position = Vector3(0.0, 3.35, -0.35)
@@ -1383,8 +1489,8 @@ func _build_hotspot_prop(h: Dictionary) -> Node3D:
 			_beacon_orbs.append(crystal)
 
 			var bl := OmniLight3D.new()
-			bl.light_color = Color(0.38, 0.95, 0.98)
-			bl.light_energy = 0.55
+			bl.light_color = orb_em
+			bl.light_energy = 0.52
 			bl.omni_range = 14.5
 			bl.position = Vector3(0.0, 3.35, 0.25)
 			root.add_child(bl)

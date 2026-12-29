@@ -6,6 +6,23 @@ extends RefCounted
 ## tangible physical cover across Chapters I-VIII.
 
 
+const COVER_START_X := 10.5
+const COVER_STEP_X := 12.5
+const COVER_END_MARGIN := 8.0
+const COVER_REACH_X := 1.45
+
+
+static func is_near_cover(chapter: int, world_len: float, px: float, pz: float) -> bool:
+	if chapter == 0 or pz < 0.72:
+		return false
+	var x := COVER_START_X
+	while x < world_len - COVER_END_MARGIN:
+		if absf(px - x) <= COVER_REACH_X:
+			return true
+		x += COVER_STEP_X
+	return false
+
+
 static func build(parent: Node3D, chapter: int, world_len: float) -> int:
 	if chapter == 0 or parent == null:
 		return 0
