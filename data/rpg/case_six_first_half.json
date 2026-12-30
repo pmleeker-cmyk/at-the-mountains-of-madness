@@ -16,7 +16,7 @@
      "id": "S31-010",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Nobody moves toward the microphone. Ten seconds pass, and the carrier stays open, steady and clean.",
+     "text": "We all look at the microphone. Ten seconds pass, and the carrier stays open, steady and clean.",
      "next": "S31-020"
     },
     {
@@ -405,6 +405,18 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "Every notebook, scrap and chart that we have carried from Arkham lies in order on the crate between us. Nobody can sleep in this light. We may as well look.",
+     "next": "S32-012"
+    },
+    {
+     "id": "S32-012",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Up front, the ship's pilot lies back with his cap over his eyes. He is paid to fly, and he has made it plain that he has heard nothing.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
      "next": "S32-020"
     },
     {
@@ -976,6 +988,24 @@
        "B1",
        "B2",
        "B3"
+      ]
+     },
+     "next": "S32-228"
+    },
+    {
+     "id": "S32-228",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "That's my answer, then. You've owed me that one since Boston, Doc.",
+     "requires": {
+      "any": [
+       "B1",
+       "B2",
+       "B3"
+      ],
+      "lacks": [
+       "halvorsen_trusts_dyer",
+       "halvorsen_wary"
       ]
      },
      "next": "S32-030"
@@ -2441,7 +2471,7 @@
      "id": "S34-185",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Tom Halvorsen is gone in the wind. Nobody looks at the door.",
+     "text": "Tom Halvorsen is gone in the wind. I listen at the door for a long time.",
      "next": "S34-210"
     },
     {

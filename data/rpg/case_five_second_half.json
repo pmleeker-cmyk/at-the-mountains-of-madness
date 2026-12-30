@@ -507,7 +507,7 @@
      "id": "S28-284",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Nobody says another word about gloves. Through the speaker, Clara draws a long, steady breath.",
+     "text": "The gloves are not mentioned again. Through the speaker, Clara draws a long, steady breath.",
      "next": "END"
     }
    ]
@@ -1072,7 +1072,7 @@
      "id": "S30-010",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Nobody sits down. We have a dead man on the shelf, a plane on rough ice, and a ship out past the pack that will not wait forever.",
+     "text": "We are all still on our feet. We have a dead man on the shelf, a plane on rough ice, and a ship out past the pack that will not wait forever.",
      "next": "S30-020"
     },
     {
@@ -1509,7 +1509,7 @@
      "id": "S30-202",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Nobody answers my admission. The wind rattles the canvas wing skin while we stand in the pale glare.",
+     "text": "My admission gets no answer. The wind rattles the canvas wing skin while we stand in the pale glare.",
      "variant_of": "S30-200",
      "requires": {
       "lacks": [
