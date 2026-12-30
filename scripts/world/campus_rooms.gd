@@ -1101,20 +1101,25 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 	var hall_h := total_h + 0.25
 	var hall_mid_z := WALL_Z - hall_depth * 0.5
 	var hall_wall := StandardMaterial3D.new()
-	hall_wall.albedo_color = Color(0.055, 0.072, 0.068)
+	hall_wall.albedo_color = Color(0.18, 0.21, 0.185)
 	hall_wall.roughness = 0.94
 	hall_wall.metallic_specular = 0.04
 	var hall_floor := StandardMaterial3D.new()
 	hall_floor.albedo_texture = StudyTextures.get_plank_floor_albedo()
-	hall_floor.albedo_color = Color(0.32, 0.25, 0.20)
+	hall_floor.albedo_color = Color(0.58, 0.48, 0.38)
 	hall_floor.roughness = 0.72
 	hall_floor.metallic_specular = 0.08
 	hall_floor.uv1_scale = Vector3(1.0, 1.2, 1.0)
 	var hall_ceil := StandardMaterial3D.new()
-	hall_ceil.albedo_color = Color(0.04, 0.032, 0.026)
+	hall_ceil.albedo_color = Color(0.14, 0.11, 0.09)
 	hall_ceil.roughness = 0.92
+	var quiet_bronze := StandardMaterial3D.new()
+	quiet_bronze.albedo_color = Color(0.13, 0.10, 0.075)
+	quiet_bronze.metallic = 0.18
+	quiet_bronze.roughness = 0.80
+	quiet_bronze.metallic_specular = 0.12
 
-	# Recessed hallway box (floor, ceiling, left/right paneled walls, far dark corridor wall)
+	# Recessed hallway box (floor, ceiling, left/right paneled walls, far corridor wall)
 	_flat(holder, Vector2(hall_w, hall_depth), Vector3(x_door, 0.002, hall_mid_z), hall_floor)
 	var hcp := PlaneMesh.new()
 	hcp.size = Vector2(hall_w, hall_depth)
@@ -1128,38 +1133,39 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 	_box(holder, Vector3(hall_w, 1.25, 0.06), Vector3(x_door, 0.625, WALL_Z - hall_depth + 0.03), satin_wood)
 	_box(holder, Vector3(hall_w, 0.07, 0.09), Vector3(x_door, 1.28, WALL_Z - hall_depth + 0.04), satin_trim)
 
-	# Distant warm corridor sconce far down the dark hallway (creates inviting depth without blowing out Gedney)
+	# Warm corridor sconce illuminating the recessed hallway so the opening reads as a lit hall
 	var sconce_mat := StandardMaterial3D.new()
-	sconce_mat.albedo_color = Color(0.95, 0.72, 0.36)
+	sconce_mat.albedo_color = Color(0.98, 0.80, 0.46)
 	sconce_mat.emission_enabled = true
-	sconce_mat.emission = Color(1.0, 0.68, 0.28)
-	sconce_mat.emission_energy_multiplier = 1.6
+	sconce_mat.emission = Color(1.0, 0.74, 0.34)
+	sconce_mat.emission_energy_multiplier = 2.0
 	var sb := SphereMesh.new()
-	sb.radius = 0.055
-	sb.height = 0.11
-	_add(holder, sb, sconce_mat, Vector3(x_door - 0.32, 2.08, WALL_Z - hall_depth + 0.14))
-	_box(holder, Vector3(0.08, 0.20, 0.04), Vector3(x_door - 0.32, 1.98, WALL_Z - hall_depth + 0.08), _mat("Brass"))
-	var hall_light := _light(holder, Vector3(x_door - 0.15, 2.10, WALL_Z - hall_depth + 0.65), Color(1.0, 0.74, 0.38), 1.15, 4.4, false)
+	sb.radius = 0.06
+	sb.height = 0.12
+	_add(holder, sb, sconce_mat, Vector3(x_door - 0.16, 2.04, WALL_Z - hall_depth + 0.15))
+	_box(holder, Vector3(0.08, 0.20, 0.04), Vector3(x_door - 0.16, 1.94, WALL_Z - hall_depth + 0.08), quiet_bronze)
+	var hall_light := _light(holder, Vector3(x_door - 0.06, 2.12, WALL_Z - hall_depth + 0.95), Color(1.0, 0.78, 0.44), 3.0, 6.2, false)
 	hall_light.name = "RpgHallwaySconceLight"
+	hall_light.omni_attenuation = 1.05
 
-	# Doorway architrave frame (jambs, transom bar, top cornice, threshold strip)
+	# Doorway architrave frame (jambs, transom bar, top cornice, quiet aged-bronze threshold strip)
 	for sx in [-1.0, 1.0]:
 		_box(holder, Vector3(0.14, total_h + 0.08, 0.22), Vector3(x_door + sx * (open_w * 0.5 + 0.05), (total_h + 0.08) * 0.5, WALL_Z + 0.06), satin_trim, Vector3.ZERO, true)
 	_box(holder, Vector3(open_w + 0.28, 0.11, 0.24), Vector3(x_door, open_h + 0.04, WALL_Z + 0.06), satin_trim, Vector3.ZERO, true)
 	_box(holder, Vector3(open_w + 0.36, 0.15, 0.28), Vector3(x_door, total_h + 0.05, WALL_Z + 0.08), satin_trim, Vector3.ZERO, true)
-	_box(holder, Vector3(open_w + 0.04, 0.022, 0.24), Vector3(x_door, 0.011, WALL_Z + 0.04), _mat("Brass"))
+	_box(holder, Vector3(open_w + 0.04, 0.018, 0.24), Vector3(x_door, 0.009, WALL_Z + 0.04), quiet_bronze)
 
 	# Glazed fanlight transom above the doorway
 	var trans_glass := StandardMaterial3D.new()
-	trans_glass.albedo_color = Color(0.18, 0.23, 0.30, 0.42)
-	trans_glass.roughness = 0.12
-	trans_glass.metallic_specular = 0.65
+	trans_glass.albedo_color = Color(0.22, 0.26, 0.30, 0.36)
+	trans_glass.roughness = 0.14
+	trans_glass.metallic_specular = 0.55
 	trans_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_quad(holder, Vector2(open_w - 0.06, transom_h - 0.10), Vector3(x_door, open_h + 0.09 + (transom_h - 0.10) * 0.5, WALL_Z + 0.04), trans_glass)
 	for spoke_deg in [-52.0, -26.0, 0.0, 26.0, 52.0]:
 		_box(holder, Vector3(0.022, transom_h - 0.10, 0.03), Vector3(x_door + sin(deg_to_rad(spoke_deg)) * 0.38, open_h + 0.26, WALL_Z + 0.05), satin_trim, Vector3(0.0, 0.0, -spoke_deg * 0.65))
 
-	# Swung-open heavy paneled mahogany door leaf (hinged on left jamb, swung 106 deg inward into Study)
+	# Swung-open heavy paneled mahogany door leaf (hinged on left jamb, swung 104 deg inward into Study)
 	var leaf_pivot := Node3D.new()
 	leaf_pivot.name = "RpgOpenDoorLeaf"
 	leaf_pivot.position = Vector3(x_l + 0.02, 0.0, WALL_Z + 0.12)
@@ -1174,15 +1180,15 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 		var ph := 0.78 if py < 1.0 else 0.96
 		for px in [0.34, 0.90]:
 			_box(leaf_pivot, Vector3(0.40, ph, leaf_t + 0.024), Vector3(px, py, 0.0), satin_wood, Vector3.ZERO, true)
-	# Brass kickplate, hinges, and gleaming brass doorknob on both sides
-	_box(leaf_pivot, Vector3(leaf_w - 0.06, 0.18, leaf_t + 0.012), Vector3(leaf_w * 0.5, 0.11, 0.0), _mat("Brass"))
+	# Quiet aged-bronze kickplate, hinges, and brass doorknob on both sides
+	_box(leaf_pivot, Vector3(leaf_w - 0.06, 0.16, leaf_t + 0.010), Vector3(leaf_w * 0.5, 0.10, 0.0), quiet_bronze)
 	for hy in [0.38, 1.22, 2.04]:
-		_cyl(leaf_pivot, 0.016, 0.12, Vector3(0.01, hy, leaf_t * 0.5 + 0.01), _mat("Brass"), Vector3.ZERO, 8)
+		_cyl(leaf_pivot, 0.016, 0.12, Vector3(0.01, hy, leaf_t * 0.5 + 0.01), quiet_bronze, Vector3.ZERO, 8)
 	var knob_m := SphereMesh.new()
 	knob_m.radius = 0.038
 	knob_m.height = 0.076
 	for side_z in [-1.0, 1.0]:
-		_box(leaf_pivot, Vector3(0.06, 0.22, 0.012), Vector3(leaf_w - 0.12, 1.02, side_z * (leaf_t * 0.5 + 0.008)), _mat("Brass"))
+		_box(leaf_pivot, Vector3(0.06, 0.22, 0.012), Vector3(leaf_w - 0.12, 1.02, side_z * (leaf_t * 0.5 + 0.008)), quiet_bronze)
 		_add(leaf_pivot, knob_m, _mat("Brass"), Vector3(leaf_w - 0.12, 1.02, side_z * (leaf_t * 0.5 + 0.065)))
 	return holder
 
@@ -1247,48 +1253,50 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 	var ext_mid_z := FRONT_Z + extra_front * 0.5
 	var floor_tile := 2.0
 
-	# Deep hand-waxed oak floor material (satin grain without plastic specular streaks)
+	# Hand-waxed oak floor material (warm readable oak planks so dark furniture and figures separate cleanly)
 	var floor_rpg_mat := CampusMaterials.tiled(
 		"floor_study_rpg_main",
 		StudyTextures.get_plank_floor_albedo(),
 		Vector2(SEG / floor_tile, (FRONT_Z - WALL_Z) / floor_tile),
-		0.68,
+		0.66,
 		StudyTextures.get_wood_normal(),
-		0.28
+		0.26
 	)
-	floor_rpg_mat.albedo_color = Color(0.76, 0.72, 0.68)
+	floor_rpg_mat.albedo_color = Color(1.06, 1.00, 0.94)
 	floor_rpg_mat.metallic_specular = 0.09
 
 	var floor_ext_mat := CampusMaterials.tiled(
 		"floor_study_rpg_ext",
 		StudyTextures.get_plank_floor_albedo(),
 		Vector2(SEG / floor_tile, extra_front / floor_tile),
-		0.68,
+		0.66,
 		StudyTextures.get_wood_normal(),
-		0.28
+		0.26
 	)
-	floor_ext_mat.albedo_color = Color(0.76, 0.72, 0.68)
+	floor_ext_mat.albedo_color = Color(1.06, 1.00, 0.94)
 	floor_ext_mat.metallic_specular = 0.09
 
 	# Rubbed satin wainscot & trim (eliminates the hard white specular line on top of the wainscot!)
 	var satin_wood := _wood("Walnut").duplicate() as StandardMaterial3D
 	satin_wood.roughness = 0.76
 	satin_wood.metallic_specular = 0.08
-	satin_wood.albedo_color = satin_wood.albedo_color.darkened(0.14)
+	satin_wood.albedo_color = satin_wood.albedo_color.darkened(0.06)
 	var satin_trim := _wood("Mahogany").duplicate() as StandardMaterial3D
 	satin_trim.roughness = 0.74
 	satin_trim.metallic_specular = 0.09
-	satin_trim.albedo_color = satin_trim.albedo_color.darkened(0.10)
+	satin_trim.albedo_color = satin_trim.albedo_color.darkened(0.04)
 
-	# Quiet heirloom rugs (deep oxblood/indigo/antique-ochre wool so Dyer commands focus first)
+	# Quiet heirloom rugs (deep oxblood/indigo/antique-ochre wool — readable weave without crushing into near-black)
 	var quiet_runner_mat := CampusMaterials.rug("rug_study_rpg_runner", CampusTextures.rpg_study_rug("runner", true))
+	quiet_runner_mat.albedo_color = Color(1.32, 1.28, 1.22)
 	quiet_runner_mat.roughness = 0.98
 	quiet_runner_mat.metallic_specular = 0.02
 	var quiet_carpet_mat := CampusMaterials.rug("rug_study_rpg_carpet", CampusTextures.rpg_study_rug("carpet", false))
+	quiet_carpet_mat.albedo_color = Color(1.32, 1.28, 1.22)
 	quiet_carpet_mat.roughness = 0.98
 	quiet_carpet_mat.metallic_specular = 0.02
 
-	var wall_tex := CampusTextures.damask("study", Color(0.085, 0.135, 0.108), Color(0.125, 0.188, 0.142))
+	var wall_tex := CampusTextures.damask("study", Color(0.105, 0.165, 0.130), Color(0.150, 0.225, 0.170))
 	var end_ext_mat := CampusMaterials.tiled("endwall_study_rpg_ext", wall_tex, Vector2(extra_front / 1.2, ROOM_H / 1.2), 0.92)
 	var front_wall_mat := CampusMaterials.tiled("frontwall_study_rpg", wall_tex, Vector2((room_len + 4.0) / 1.2, ROOM_H / 1.2), 0.92)
 	var ceil_mat := satin_wood
@@ -1379,7 +1387,7 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 		if model in ["desk", "bookcase", "globe", "crate", "radio", "wingback", "coffee_table"]:
 			_enable_shadows_recursive(n, true)
 
-		# Completely remove the purple/violet seam glow from Lake's trunk (Campus_crate)
+		# Remove the purple/violet seam glow AND make metal straps dark wrought iron (not reflective blue) on Lake's trunk
 		if model == "crate":
 			var seam_dark := StandardMaterial3D.new()
 			seam_dark.albedo_color = Color(0.055, 0.044, 0.036)
@@ -1387,6 +1395,13 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 			seam_dark.metallic = 0.0
 			seam_dark.metallic_specular = 0.08
 			seam_dark.emission_enabled = false
+			var trunk_iron := StandardMaterial3D.new()
+			trunk_iron.resource_name = "TrunkWroughtIron"
+			trunk_iron.albedo_color = Color(0.072, 0.066, 0.062)
+			trunk_iron.metallic = 0.22
+			trunk_iron.roughness = 0.78
+			trunk_iron.metallic_specular = 0.14
+			trunk_iron.emission_enabled = false
 			for cm_v in n.find_children("*", "MeshInstance3D", true, false):
 				var cm := cm_v as MeshInstance3D
 				if cm.mesh == null:
@@ -1397,6 +1412,8 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 					var mname: String = surf_mat.resource_name if surf_mat != null else ""
 					if sname.contains("CrateSeam") or mname.contains("CrateSeam") or (surf_mat is StandardMaterial3D and (surf_mat as StandardMaterial3D).emission_enabled):
 						cm.set_surface_override_material(s, seam_dark)
+					elif mname.contains("Iron") or sname.contains("Iron") or (surf_mat is StandardMaterial3D and (surf_mat as StandardMaterial3D).metallic > 0.5 and not mname.contains("Brass") and not sname.contains("Brass")):
+						cm.set_surface_override_material(s, trunk_iron)
 
 		# Material differentiation on Dyer's oak desk: warm satin wood, emerald banker's shade, matte leather blotter, polished brass, matte paper
 		if model == "desk":
@@ -1442,7 +1459,7 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 						pp_m.metallic_specular = 0.03
 						dm.set_surface_override_material(s, pp_m)
 
-	# Pass 2: Dim ambient ceiling lights and extinguish CrateSeamLight so corners fall into real darkness
+	# Pass 2: Tune ceiling lights for readable walls/floor while keeping corners darker than the desk; extinguish CrateSeamLight
 	var crate_light := root.find_child("CrateSeamLight", true, false) as OmniLight3D
 	if crate_light:
 		crate_light.visible = false
@@ -1460,72 +1477,100 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 			if l.name == "CrateSeamLight" or l.name == "BankerLampLight":
 				continue
 			if l.name == "ChandelierLight":
-				l.light_energy = 0.14
+				var is_right_ch := l.position.x > 16.0
+				var ch_energy := 0.62 if is_right_ch else 0.44
+				l.light_energy = ch_energy
+				l.omni_range = 14.0 if is_right_ch else 12.0
 				l.shadow_enabled = false
-				entry["base"] = 0.14
+				entry["base"] = ch_energy
 			elif l.name == "RadioDialLight":
-				l.light_energy = 0.26
-				entry["base"] = 0.26
+				l.light_energy = 0.34
+				entry["base"] = 0.34
 			kept_lamps.append(entry)
 		amb.lamp_lights = kept_lamps
 	for l_v in root.find_children("*", "OmniLight3D", true, false):
 		var ol := l_v as OmniLight3D
 		if ol.name == "ChandelierLight":
-			ol.light_energy = 0.14
+			var is_right_ch := ol.position.x > 16.0
+			ol.light_energy = 0.62 if is_right_ch else 0.44
+			ol.omni_range = 14.0 if is_right_ch else 12.0
 			ol.shadow_enabled = false
 		elif ol.name == "CurioSpotLight":
-			ol.light_energy = 0.18
+			ol.light_energy = 0.28
 		elif ol.name == "FireLight":
-			ol.light_energy = 0.55
+			ol.light_energy = 0.72
 
 	# Pass 3: Build the genuine OPEN hallway doorway behind the visitor (x = 10.2)
 	var open_door := _build_rpg_open_hallway_door(root, 10.2, satin_wood, satin_trim, wall_tex)
 
-	# Pass 4: Main Warm Key (Green Desk Lamp Spot + Soft Warm Bounce) & Cool Secondary (Rain-Blue Window Spot)
+	# Pass 4: Main Warm Key (Green Desk Lamp Spot + Soft Warm Bounce), Cool Secondary (Rain-Blue Window), & Trunk Wall Sconce
 	var x_desk := 13.4
 	var desk_spot := SpotLight3D.new()
 	desk_spot.name = "RpgDeskLampSpot"
 	desk_spot.position = Vector3(x_desk + 0.62, 1.50, -1.78)
-	desk_spot.light_color = Color(1.0, 0.77, 0.40)
-	desk_spot.light_energy = 4.6
-	desk_spot.spot_range = 8.4
-	desk_spot.spot_attenuation = 1.12
-	desk_spot.spot_angle = 74.0
-	desk_spot.spot_angle_attenuation = 1.25
+	desk_spot.light_color = Color(1.0, 0.78, 0.42)
+	desk_spot.light_energy = 5.4
+	desk_spot.spot_range = 9.0
+	desk_spot.spot_attenuation = 1.08
+	desk_spot.spot_angle = 76.0
+	desk_spot.spot_angle_attenuation = 1.20
 	desk_spot.shadow_enabled = true
 	desk_spot.shadow_bias = 0.04
 	desk_spot.shadow_blur = 2.2
-	desk_spot.light_volumetric_fog_energy = 1.7
+	desk_spot.light_volumetric_fog_energy = 1.5
 	root.add_child(desk_spot)
 	desk_spot.look_at(Vector3(x_desk - 0.05, 0.15, -0.45), Vector3.UP)
 
 	# Warm under-shade bounce illuminating Dyer's coat, books, and the oak desk gently without blowing out faces
-	var desk_bounce := _light(root, Vector3(x_desk + 0.50, 1.28, -1.35), Color(1.0, 0.79, 0.44), 1.60, 6.6, false)
+	var desk_bounce := _light(root, Vector3(x_desk + 0.50, 1.28, -1.35), Color(1.0, 0.80, 0.46), 2.15, 7.6, false)
 	desk_bounce.name = "RpgDeskLampBounce"
-	desk_bounce.omni_attenuation = 1.30
-	desk_bounce.light_volumetric_fog_energy = 0.85
+	desk_bounce.omni_attenuation = 1.20
+	desk_bounce.light_volumetric_fog_energy = 0.75
 
 	# Cool storm-blue secondary light slanting through the rain-streaked window
 	var win_spot := SpotLight3D.new()
 	win_spot.name = "RpgWindowSpot"
 	win_spot.position = Vector3(16.0, 3.05, -2.68)
-	win_spot.light_color = Color(0.42, 0.64, 0.98)
-	win_spot.light_energy = 3.2
-	win_spot.spot_range = 9.2
-	win_spot.spot_attenuation = 1.10
-	win_spot.spot_angle = 52.0
-	win_spot.spot_angle_attenuation = 1.45
+	win_spot.light_color = Color(0.46, 0.68, 0.98)
+	win_spot.light_energy = 4.0
+	win_spot.spot_range = 10.5
+	win_spot.spot_attenuation = 1.05
+	win_spot.spot_angle = 56.0
+	win_spot.spot_angle_attenuation = 1.35
 	win_spot.shadow_enabled = true
 	win_spot.shadow_bias = 0.04
 	win_spot.shadow_blur = 2.6
-	win_spot.light_volumetric_fog_energy = 2.1
+	win_spot.light_volumetric_fog_energy = 1.8
 	win_spot.set_meta("rpg_high_shadow", true)
 	root.add_child(win_spot)
-	win_spot.look_at(Vector3(15.85, 0.0, 1.05), Vector3.UP)
+	win_spot.look_at(Vector3(15.85, 0.0, 1.25), Vector3.UP)
+
+	# Motivated warm wall sconce light right beside Lake's shipping trunk (existing sconce sits at x = 21.18, y = 2.75)
+	var trunk_sconce := _light(root, Vector3(21.18, 2.55, -2.05), Color(1.0, 0.78, 0.46), 2.9, 7.8, false)
+	trunk_sconce.name = "RpgTrunkSconceLight"
+	trunk_sconce.omni_attenuation = 1.15
+	trunk_sconce.light_volumetric_fog_energy = 0.60
+
+	# Soft warm floor bounce lifting the oak planks behind the dark foreground chair/table/bookcase so they read as a crisp dark silhouette
+	var fg_floor_fill := _light(root, Vector3(16.9, 1.85, 1.35), Color(0.96, 0.82, 0.60), 1.45, 7.0, false)
+	fg_floor_fill.name = "RpgForegroundFloorFill"
+	fg_floor_fill.omni_attenuation = 1.25
+	fg_floor_fill.light_volumetric_fog_energy = 0.25
+	fg_floor_fill.set_meta("rpg_high_energy", 1.45)
+	fg_floor_fill.set_meta("rpg_low_energy", 2.25)
+
+	# Low-quality indirect bounce stand-in (off on High where SSIL handles warm indirect bounce; on Low compensates for disabled SSIL)
+	var low_bounce := _light(root, Vector3(14.0, 3.10, 0.65), Color(0.94, 0.82, 0.64), 0.0, 18.0, false)
+	low_bounce.name = "RpgLowBounceFill"
+	low_bounce.omni_attenuation = 0.90
+	low_bounce.light_volumetric_fog_energy = 0.0
+	low_bounce.set_meta("rpg_high_energy", 0.0)
+	low_bounce.set_meta("rpg_low_energy", 1.65)
 
 	if amb != null:
-		amb.spot_lamp_lights.append({"light": desk_spot, "base": 4.6, "seed": 2.3, "flicker": 0.045})
-		amb.spot_lamp_lights.append({"light": desk_bounce, "base": 1.60, "seed": 5.1, "flicker": 0.032})
+		amb.spot_lamp_lights.append({"light": desk_spot, "base": 5.4, "seed": 2.3, "flicker": 0.040})
+		amb.spot_lamp_lights.append({"light": desk_bounce, "base": 2.15, "seed": 5.1, "flicker": 0.028})
+		amb.spot_lamp_lights.append({"light": trunk_sconce, "base": 2.9, "seed": 8.4, "flicker": 0.026})
 
 	# Pass 5: Air & Life — soft localized circular dust, moving rain floor shadow, visible grandfather clock, cast-iron radiator
 	_make_rpg_dust_zone(root, "RpgLampDust", Vector3(x_desk + 0.45, 1.38, -1.55), Vector3(0.95, 0.55, 0.85), Color(1.0, 0.84, 0.52, 0.24), 18)
@@ -1536,7 +1581,7 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 	rain_sh_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rain_sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rain_sh_mat.albedo_texture = CampusTextures.rain_floor_shadow()
-	rain_sh_mat.albedo_color = Color(0.06, 0.12, 0.24, 0.55)
+	rain_sh_mat.albedo_color = Color(0.06, 0.12, 0.24, 0.50)
 	rain_sh_mat.uv1_scale = Vector3(2.2, 2.0, 1.0)
 	rain_sh_mat.disable_receive_shadows = true
 	var rain_sh := _flat(root, Vector2(2.4, 2.6), Vector3(16.0, 0.020, -1.05), rain_sh_mat)
@@ -1568,11 +1613,11 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 	# Ribbed 1931 cast-iron steam radiator tucked beside the window with rising heat shimmer
 	_build_rpg_radiator(root, amb, Vector3(16.78, 0.0, WALL_Z + 0.24))
 
-	# Pass 6: Dark foreground reading corner anchoring the close right edge (fills empty right floor, clear of walkable zone z <= 1.15)
+	# Pass 6: Dark foreground reading corner anchoring the close right edge (dark silhouette against lighter oak floor, clear of walkable zone z <= 1.15)
 	var fg_leather := StandardMaterial3D.new()
-	fg_leather.albedo_color = Color(0.115, 0.062, 0.048)
-	fg_leather.roughness = 0.46
-	fg_leather.metallic_specular = 0.24
+	fg_leather.albedo_color = Color(0.165, 0.092, 0.070)
+	fg_leather.roughness = 0.48
+	fg_leather.metallic_specular = 0.22
 	fg_leather.normal_enabled = true
 	fg_leather.normal_texture = CampusTextures.fine_normal()
 	fg_leather.normal_scale = 0.45
@@ -1619,9 +1664,9 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 	g_shadow.name = "RpgGedneyShadow"
 
 	# Gentle warm doorway modeling light when Gedney arrives (soft energy so his eyes & mouth read crisply without blowing out)
-	var door_light := _light(root, Vector3(11.35, 2.02, -0.92), Color(1.0, 0.82, 0.58), 0.72, 3.8, false)
+	var door_light := _light(root, Vector3(11.35, 2.02, -0.92), Color(1.0, 0.84, 0.62), 0.95, 4.4, false)
 	door_light.name = "GedneyDoorLight"
-	door_light.omni_attenuation = 1.55
+	door_light.omni_attenuation = 1.45
 	door_light.visible = false
 
 	return {
@@ -1630,6 +1675,7 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 		"open_door": open_door,
 		"desk_spot": desk_spot,
 		"window_spot": win_spot,
+		"trunk_sconce": trunk_sconce,
 	}
 
 

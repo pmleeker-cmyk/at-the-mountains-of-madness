@@ -109,13 +109,13 @@ def build(out_path):
     shirt = mat("ProfShirt", rough=0.78, tex=tex_cloth("prof_shirt", (0.70, 0.67, 0.60), (0.84, 0.82, 0.76), threads=36))
     tie = mat("ProfTie", rough=0.70, tex=tex_cloth("prof_tie", (0.27, 0.055, 0.065), (0.42, 0.10, 0.10), threads=28))
     flannel = mat("ProfTrousers", rough=0.90, tex=tex_cloth("prof_flannel", (0.135, 0.14, 0.155), (0.235, 0.24, 0.26), size=256, threads=20))
-    shoe = mat("ProfOxford", rough=0.36, tex=tex_leather("prof_oxford", (0.13, 0.065, 0.04), (0.27, 0.14, 0.085)), normal_strength=0.35)
-    sole = mat("ProfSole", (0.05, 0.04, 0.035), rough=0.7)
-    leather = mat("ProfSatchel", rough=0.55, tex=tex_leather("prof_satchel", (0.20, 0.115, 0.065), (0.36, 0.22, 0.125)))
-    skin = mat("ProfSkin", (0.62, 0.43, 0.34), rough=0.76)
+    shoe = mat("ProfOxford", rough=0.52, tex=tex_leather("prof_oxford", (0.13, 0.065, 0.04), (0.27, 0.14, 0.085)), normal_strength=0.35)
+    sole = mat("ProfSole", (0.042, 0.032, 0.026), rough=0.95)
+    leather = mat("ProfSatchel", rough=0.62, tex=tex_leather("prof_satchel", (0.20, 0.115, 0.065), (0.36, 0.22, 0.125)))
+    skin = mat("ProfSkin", (0.62, 0.43, 0.34), rough=0.78)
     lip = mat("ProfLip", (0.38, 0.19, 0.17), rough=0.68)
-    brow_hair = mat("ProfBrow", (0.04, 0.025, 0.018), rough=0.62)
-    hair = mat("ProfHair", rough=0.46, tex=tex_hair("prof_hair", (0.095, 0.062, 0.042), (0.19, 0.13, 0.088)), normal_strength=0.45)
+    brow_hair = mat("ProfBrow", (0.04, 0.025, 0.018), rough=0.78)
+    hair = mat("ProfHair", rough=0.56, tex=tex_hair("prof_hair", (0.095, 0.062, 0.042), (0.19, 0.13, 0.088)), normal_strength=0.45)
     brass = mat("ProfBrass", (0.84, 0.67, 0.32), rough=0.26, metal=0.9)
     lens = mat("ProfLens", (0.80, 0.88, 0.90), rough=0.06, alpha=0.08)
     eye = mat("ProfEye", (0.012, 0.010, 0.010), rough=0.18)
@@ -141,29 +141,29 @@ def build(out_path):
             (0.004, 0.80, z, 0.090, 0.082),
             (0.008, 0.64, z, 0.080, 0.074),
             (0.010, 0.50, z, 0.072, 0.068),
-        ], 12), flannel, "Thigh")
-        k.sphere(0.070, (0.010, 0.50, z), flannel, scale=(1.03, 1.0, 0.97), segs=12, rings=8, name="Knee")
+        ], 12), flannel, "Thigh", cap_start=False, cap_end=False, smooth=80.0)
+        k.sphere(0.065, (0.010, 0.50, z), flannel, scale=(1.03, 1.0, 0.97), segs=12, rings=8, name="Knee")
         k.group("Rig_Knee" + side, (0.010, 0.50, z), parent=hip)
         k.loft(limb_rings([
-            (0.010, 0.52, z, 0.071, 0.067),
+            (0.010, 0.505, z, 0.072, 0.068),
             (0.004, 0.36, z, 0.068, 0.064),
             (0.000, 0.20, z, 0.068, 0.064),
             (0.004, 0.085, z, 0.074, 0.068),
-        ], 12), flannel, "Shin")
+        ], 12), flannel, "Shin", cap_start=False, cap_end=False, smooth=80.0)
         # turned-up trouser cuff
         k.lathe([(0.074, 0.070), (0.079, 0.074), (0.079, 0.110), (0.074, 0.114)], (0.004, 0.0, z), flannel, segs=14, name="Cuff")
-        # leather oxford: upper, toe cap, welted sole and stacked heel
+        # leather oxford: upper, toe cap, flush rounded sole and tucked heel (no flat protruding plate)
         k.uv_scale = 9.0
         k.loft([
-            ellipse(0.058, 0.022, z, 0.136, 0.050, 16),
-            ellipse(0.056, 0.050, z, 0.132, 0.049, 16),
+            ellipse(0.058, 0.018, z, 0.136, 0.050, 16),
+            ellipse(0.056, 0.048, z, 0.132, 0.049, 16),
             ellipse(0.040, 0.078, z, 0.106, 0.046, 16),
             ellipse(0.012, 0.100, z, 0.068, 0.042, 16),
             ellipse(0.002, 0.118, z, 0.056, 0.040, 16),
         ], shoe, "Oxford", smooth=80.0)
         k.sphere(0.05, (0.146, 0.040, z), shoe, scale=(1.0, 0.62, 0.92), segs=12, rings=8, name="ToeCap")
-        k.loft([ellipse(0.062, 0.0, z, 0.142, 0.054, 16), ellipse(0.062, 0.022, z, 0.142, 0.054, 16)], sole, "Sole")
-        k.box((0.075, 0.030, 0.090), (-0.045, 0.004, z), sole, bevel=0.006, name="Heel")
+        k.loft([ellipse(0.058, 0.0, z, 0.130, 0.047, 16), ellipse(0.058, 0.020, z, 0.132, 0.048, 16)], sole, "Sole", smooth=60.0)
+        k.loft([ellipse(-0.030, 0.0, z, 0.040, 0.042, 12), ellipse(-0.030, 0.020, z, 0.041, 0.043, 12)], sole, "Heel", smooth=60.0)
 
     # ---------------------------------------------------------------- torso
     torso = k.group("Rig_Torso", (0.0, 0.92, 0.0))
@@ -211,9 +211,9 @@ def build(out_path):
         if s < 0:
             rings = [list(reversed(r)) for r in rings]
         k.loft(rings, tweed, "Lapel", smooth=30.0)
-    # jacket collar round the back of the neck and the shirt collar inside it
-    k.lathe([(0.070, 1.432), (0.082, 1.438), (0.080, 1.468), (0.068, 1.474)], (-0.014, 0.0, 0.0), tweed, segs=18, rot=(0, -75, 0), arc=210.0, name="JacketCollar")
-    k.lathe([(0.054, 1.44), (0.064, 1.446), (0.061, 1.492), (0.052, 1.492)], (-0.004, 0.0, 0.0), shirt, segs=18, name="ShirtCollar")
+    # jacket collar neatly enclosing the back of the neck, with shirt collar tucked completely inside
+    k.lathe([(0.068, 1.428), (0.084, 1.438), (0.082, 1.484), (0.064, 1.492)], (-0.012, 0.0, 0.0), tweed, segs=22, rot=(0, -60, 0), arc=240.0, name="JacketCollar")
+    k.lathe([(0.048, 1.436), (0.056, 1.442), (0.055, 1.476), (0.046, 1.476)], (-0.004, 0.0, 0.0), shirt, segs=18, name="ShirtCollar")
     # flap pockets, breast pocket with folded square, and two horn buttons
     for sz in (1.0, -1.0):
         p = _torso_pt(90.0 * sz, 0.93, 1.0)

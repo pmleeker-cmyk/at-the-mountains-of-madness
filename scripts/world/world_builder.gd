@@ -547,6 +547,7 @@ func rebuild_world() -> void:
 	refresh_prop_visuals()
 	_apply_part5_visual_polish()
 	_index_occluders()
+	apply_graphics_quality()
 
 
 func _apply_part5_visual_polish() -> void:
@@ -3239,11 +3240,12 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		var target_amb_col := Color(0.24, 0.34, 0.45)
 		var target_fog: float
 		if is_cozy_campus and rpg_study_lighting:
-			# Detective RPG Study: rainy October evening chiaroscuro — deep corners, warm desk lamp vs cool blue window
-			target_bg = Color(0.015, 0.022, 0.036)
-			target_amb_col = Color(0.14, 0.21, 0.34)
-			target_amb = 0.085
-			target_fog = 0.003
+			# Detective RPG Study: moody October evening — readable walls & dark furniture, warm desk lamp main key vs cool blue window
+			var is_low_q := GameState.is_low_graphics()
+			target_bg = Color(0.036, 0.046, 0.062)
+			target_amb_col = Color(0.30, 0.32, 0.38)
+			target_amb = 0.64 if is_low_q else 0.42
+			target_fog = 0.0022
 		elif is_cozy_campus:
 			# Cozy Dark Academia autumn twilight: warm espresso-mahogany glow, readable golden ambience
 			target_bg = Color(0.068, 0.044, 0.028)
@@ -3286,14 +3288,15 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		env.fog_density = lerpf(env.fog_density, target_fog, t)
 		if env.volumetric_fog_enabled:
 			var is_camp_outdoors := (not is_cozy_campus and not is_miskatonic and not is_rim and not is_sea and not in_ruins and not is_polar_night and not is_town)
-			var target_vfog := 0.009 if (is_cozy_campus and rpg_study_lighting) else (0.004 if is_cozy_campus else ((0.005 + gust * 0.014) if is_camp_outdoors else clampf(target_fog * 1.15, 0.010, 0.055)))
+			var target_vfog := 0.0060 if (is_cozy_campus and rpg_study_lighting) else (0.004 if is_cozy_campus else ((0.005 + gust * 0.014) if is_camp_outdoors else clampf(target_fog * 1.15, 0.010, 0.055)))
 			env.volumetric_fog_density = lerpf(env.volumetric_fog_density, target_vfog, t)
-			env.volumetric_fog_albedo = env.volumetric_fog_albedo.lerp(Color(0.54, 0.62, 0.74) if (is_cozy_campus and rpg_study_lighting) else target_bg.lightened(0.32 if is_camp_outdoors else 0.55), t)
-			env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(Color(0.003, 0.004, 0.007) if (is_cozy_campus and rpg_study_lighting) else target_bg * (0.12 if is_camp_outdoors else 0.25), t)
+			env.volumetric_fog_albedo = env.volumetric_fog_albedo.lerp(Color(0.58, 0.64, 0.74) if (is_cozy_campus and rpg_study_lighting) else target_bg.lightened(0.32 if is_camp_outdoors else 0.55), t)
+			env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(Color(0.005, 0.006, 0.009) if (is_cozy_campus and rpg_study_lighting) else target_bg * (0.12 if is_camp_outdoors else 0.25), t)
 
 	if _sun_light:
-		var target_sun := 0.0 if (is_cozy_campus and rpg_study_lighting) else (0.46 if is_cozy_campus else (0.14 if is_miskatonic else (0.14 if is_sea else (0.06 if in_ruins else (0.14 if is_polar_night else 0.62 - gust * 0.20)))))
-		var target_sun_col := Color(0.55, 0.68, 0.88) if (is_cozy_campus and rpg_study_lighting) else (Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.76, 0.84, 0.96)))))
+		var rpg_sun := 0.28 if GameState.is_low_graphics() else 0.18
+		var target_sun := rpg_sun if (is_cozy_campus and rpg_study_lighting) else (0.46 if is_cozy_campus else (0.14 if is_miskatonic else (0.14 if is_sea else (0.06 if in_ruins else (0.14 if is_polar_night else 0.62 - gust * 0.20)))))
+		var target_sun_col := Color(0.88, 0.82, 0.74) if (is_cozy_campus and rpg_study_lighting) else (Color(1.0, 0.80, 0.50) if is_cozy_campus else (Color(0.88, 0.68, 0.44) if is_miskatonic else (Color(0.82, 0.64, 1.0) if is_rim else (Color(0.52, 0.68, 0.96) if is_polar_night else Color(0.76, 0.84, 0.96)))))
 		if is_rim:
 			target_sun = 0.20 + mirage * 1.65
 		if is_town:
@@ -3303,8 +3306,8 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 		_sun_light.light_energy = lerpf(_sun_light.light_energy, target_sun, clampf(delta * (10.0 if mirage > 0.1 else 3.0), 0.0, 1.0))
 
 	if _rim_light:
-		var target_rim := 0.06 if (is_cozy_campus and rpg_study_lighting) else (0.62 if is_cozy_campus else (0.38 if is_miskatonic else ((0.52 + mirage * 1.45) if is_rim else (0.46 if is_sea else (0.30 if in_ruins else 0.46)))))
-		var target_rim_col := Color(0.42, 0.60, 0.88) if (is_cozy_campus and rpg_study_lighting) else (Color(0.98, 0.74, 0.40) if is_cozy_campus else (Color(0.86, 0.64, 0.38) if is_miskatonic else (Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94))))
+		var target_rim := (0.40 if GameState.is_low_graphics() else 0.30) if (is_cozy_campus and rpg_study_lighting) else (0.62 if is_cozy_campus else (0.38 if is_miskatonic else ((0.52 + mirage * 1.45) if is_rim else (0.46 if is_sea else (0.30 if in_ruins else 0.46)))))
+		var target_rim_col := Color(0.60, 0.70, 0.85) if (is_cozy_campus and rpg_study_lighting) else (Color(0.98, 0.74, 0.40) if is_cozy_campus else (Color(0.86, 0.64, 0.38) if is_miskatonic else (Color(0.74, 0.46, 1.0) if is_rim else Color(0.46, 0.72, 0.94))))
 		if is_town:
 			target_rim = town_mood["rim"]
 			target_rim_col = town_mood["rim_color"]
@@ -3323,17 +3326,19 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 func set_rpg_study_lighting(enabled: bool) -> void:
 	rpg_study_lighting = enabled
 	if enabled and _world_env and _world_env.environment:
+		var is_low_q := GameState.is_low_graphics()
 		var env := _world_env.environment
-		env.background_color = Color(0.015, 0.022, 0.036)
-		env.ambient_light_color = Color(0.14, 0.21, 0.34)
-		env.ambient_light_energy = 0.085
-		env.fog_density = 0.003
-		env.tonemap_exposure = 1.06
+		env.background_color = Color(0.036, 0.046, 0.062)
+		env.ambient_light_color = Color(0.30, 0.32, 0.38)
+		env.ambient_light_energy = 0.64 if is_low_q else 0.42
+		env.fog_density = 0.0022
+		env.tonemap_exposure = 1.24
 		if _sun_light:
-			_sun_light.light_energy = 0.0
+			_sun_light.light_color = Color(0.88, 0.82, 0.74)
+			_sun_light.light_energy = 0.28 if is_low_q else 0.18
 		if _rim_light:
-			_rim_light.light_color = Color(0.42, 0.60, 0.88)
-			_rim_light.light_energy = 0.06
+			_rim_light.light_color = Color(0.60, 0.70, 0.85)
+			_rim_light.light_energy = 0.40 if is_low_q else 0.30
 	elif _world_env and _world_env.environment:
 		_world_env.environment.tonemap_exposure = 1.12
 	apply_graphics_quality()
@@ -3341,22 +3346,29 @@ func set_rpg_study_lighting(enabled: bool) -> void:
 
 ## Applies the High or Low graphics quality setting live across WorldEnvironment,
 ## viewport AA, and Study atmospheric nodes. Low drops GI/SSAO/volumetric fog/extra
-## shadows while keeping composition and main warm/cool lights intact.
+## shadows while compensating direct room bounce so High and Low stay equally readable.
 func apply_graphics_quality() -> void:
 	var is_low := GameState.is_low_graphics()
 	var is_fp := RenderingServer.get_current_rendering_method() == "forward_plus"
 	if _world_env and _world_env.environment:
 		var env := _world_env.environment
+		if rpg_study_lighting:
+			env.ambient_light_energy = 0.64 if is_low else 0.42
+			env.tonemap_exposure = 1.28 if is_low else 1.24
+			if _sun_light:
+				_sun_light.light_energy = 0.28 if is_low else 0.18
+			if _rim_light:
+				_rim_light.light_energy = 0.40 if is_low else 0.30
 		if is_fp:
 			env.ssao_enabled = not is_low
 			env.ssil_enabled = not is_low
 			if not is_low and rpg_study_lighting:
-				env.ssao_radius = 0.85
-				env.ssao_intensity = 1.45
-				env.ssao_power = 2.0
-				env.ssao_light_affect = 0.16
-				env.ssil_radius = 4.8
-				env.ssil_intensity = 1.15
+				env.ssao_radius = 0.80
+				env.ssao_intensity = 1.05
+				env.ssao_power = 1.8
+				env.ssao_light_affect = 0.12
+				env.ssil_radius = 5.4
+				env.ssil_intensity = 1.30
 			elif not is_low:
 				env.ssao_radius = 1.15
 				env.ssao_intensity = 1.25
@@ -3367,8 +3379,8 @@ func apply_graphics_quality() -> void:
 			env.volumetric_fog_enabled = not is_low
 		env.glow_enabled = not is_low
 		if not is_low:
-			env.glow_intensity = 0.18 if rpg_study_lighting else 0.32
-			env.glow_bloom = 0.03 if rpg_study_lighting else 0.06
+			env.glow_intensity = 0.16 if rpg_study_lighting else 0.32
+			env.glow_bloom = 0.025 if rpg_study_lighting else 0.06
 	var vp := get_viewport()
 	if vp != null and is_fp:
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if is_low else Viewport.SCREEN_SPACE_AA_SMAA
@@ -3378,5 +3390,7 @@ func apply_graphics_quality() -> void:
 				(n as Node3D).visible = not is_low
 			if n is Light3D and n.has_meta("rpg_high_shadow"):
 				(n as Light3D).shadow_enabled = not is_low
+			if n is Light3D and n.has_meta("rpg_low_energy"):
+				(n as Light3D).light_energy = float(n.get_meta("rpg_low_energy")) if is_low else float(n.get_meta("rpg_high_energy"))
 
 

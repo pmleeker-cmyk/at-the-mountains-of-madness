@@ -604,8 +604,9 @@ static func _run_job1b_checks(runner: Node, main: MainGame, sandbox_dir: String)
 	var desk_spot := study_root.find_child("RpgDeskLampSpot", false, false) as SpotLight3D if study_root else null
 	var win_spot := study_root.find_child("RpgWindowSpot", false, false) as SpotLight3D if study_root else null
 
-	# Check zero emissive violet seam on Lake's trunk
+	# Check zero emissive violet seam AND matte wrought-iron straps (no blue glossy metal) on Lake's trunk
 	var trunk_clean := true
+	var trunk_iron_ok := false
 	if study_root != null:
 		for ch in study_root.get_children():
 			if ch is Node3D and String(ch.get_meta("campus_model", "")) == "crate":
@@ -617,6 +618,27 @@ static func _run_job1b_checks(runner: Node, main: MainGame, sandbox_dir: String)
 						var mat := cm.get_active_material(s) as StandardMaterial3D
 						if mat != null and mat.emission_enabled:
 							trunk_clean = false
+						if mat != null and mat.resource_name == "TrunkWroughtIron" and mat.metallic < 0.35 and mat.roughness > 0.65:
+							trunk_iron_ok = true
+	var trunk_sconce := study_root.find_child("RpgTrunkSconceLight", false, false) as OmniLight3D if study_root else null
+	var trunk_sconce_ok := trunk_sconce != null and trunk_sconce.visible and trunk_sconce.light_energy >= 1.5
+
+	# Check Dyer has zero pale rim material_overlay in RPG mode
+	var dyer_no_rim_overlay := true
+	for dm_v in main.actors.dyer_professor_rig.find_children("*", "MeshInstance3D", true, false):
+		var dmi := dm_v as MeshInstance3D
+		if dmi.material_overlay != null:
+			dyer_no_rim_overlay = false
+			break
+
+	# Check MainGame._on_state_changed does not call apply_graphics_quality directly
+	var main_src := FileAccess.get_file_as_string("res://scripts/world/main_game.gd")
+	var state_changed_idx := main_src.find("func _on_state_changed()")
+	var state_changed_block := main_src.substr(state_changed_idx, 180) if state_changed_idx >= 0 else ""
+	var quality_signal_clean := (
+		main_src.contains("graphics_quality_changed.connect")
+		and (not state_changed_block.contains("apply_graphics_quality"))
+	)
 
 	# Check Dyer collar hidden, belt lantern off, foot shadows & header backdrops present
 	var scarf_root := main.actors.dyer_professor_rig.find_child("ProfAccentScarf", true, false) as Node3D
@@ -632,7 +654,9 @@ static func _run_job1b_checks(runner: Node, main: MainGame, sandbox_dir: String)
 		and lamp_dust != null and win_dust != null and rain_sh != null
 		and clock_node != null and rad_node != null and fg_chair != null
 		and (crate_light == null or (not crate_light.visible and crate_light.light_energy <= 0.001))
-		and trunk_clean
+		and trunk_clean and trunk_iron_ok and trunk_sconce_ok
+		and dyer_no_rim_overlay and main.actors.get_dyer_rim_strength() <= 0.001
+		and quality_signal_clean
 		and desk_spot != null and win_spot != null
 		and scarf_root != null and (not scarf_root.visible)
 		and main.actors.dyer_belt_lantern != null and (not main.actors.dyer_belt_lantern.visible)
@@ -641,7 +665,7 @@ static func _run_job1b_checks(runner: Node, main: MainGame, sandbox_dir: String)
 	)
 	runner._assert(
 		look_ok,
-		"RPG Job 1B (Study Look): open door, non-glowing trunk, localized dust, rain shadow, clock, radiator, foreground anchor, clean Dyer collar, foot shadows & header backdrops verified"
+		"RPG Job 1B (Study Look): open door, non-glowing dark-iron trunk with sconce light, localized dust, rain shadow, clock, radiator, foreground anchor, no Dyer pale rim overlay, quality signal decoupled, foot shadows & header backdrops verified"
 	)
 
 	# 2. Verify object-driven focus key persists across save/load (trunk focus)
