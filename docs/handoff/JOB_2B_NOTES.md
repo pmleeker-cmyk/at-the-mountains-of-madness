@@ -29,8 +29,20 @@ Three things to do better than the test:
 
 - **Project it from the render camera, not from the screen.** `SCREEN_UV` is right only at 16:9 and with the camera perfectly still. Use the render camera's own matrix to find the place in the picture. Render the picture wider than the screen, at least 21:9, so that wide windows have no empty edges.
 - **Color.** The picture is already graded. The test set the tone mapper to linear, with exposure 1, and turned the game's fog and glow off in this room. Otherwise the picture is graded twice. Then match the people to the picture.
-- **Shadows.** The test's shadows under the people did not show, and the people were too dark. This is the hardest part of the job, and it decides whether the picture is believable. See Part 3 of the job.
+- **Shadows.** What worked: the shader above also darkens the picture near each person. It gets each person's place on the floor and the place of the fire, and draws a tight dark spot under the shoes and a long soft shadow away from the fire, on surfaces lower than 0.35. Real shadows of the moving body would be better still.
+- **Light on the people.** With the tone mapper on linear, this worked in the lounge: a warm light at the fire (energy 7.5), a softer warm one from the front left (5.0), two cool ones at the windows (4.5 and 4.0), a little cool ambient light, and the room's old lights off.
 
 The flames in the test are the old ones, live, in front of the picture. They look right there.
 
 The test's outline strength was 0.62, `chiaroscuro_steps` 0.08, `hatch_strength` 0.14 and `contrast_boost` 0.03. The mortar lines on the hearth are a little heavy.
+
+## Making the people
+
+1. **The base.** The MakeHuman base mesh, its 163-bone skeleton with weights, and its shape sliders. All of it is CC0.
+2. **Age and build.** Blend the old and the young shapes. Dyer was 72% old and Dr. Mercer 50%, with a build between average and thin.
+3. **The face makes the person.** Small amounts of many sliders, from 0.15 to 0.7. For Dyer: a rectangular head, a hump and more length in the nose, a lower tip, less volume in the cheeks, stronger cheekbones, eye bags, a longer jaw, lowered brows, mouth corners down, laugh lines. For Dr. Mercer: an oval head, stronger cheekbones, a firm chin, brows angled up, a longer and thinner neck. A little unevenness from left to right helps.
+4. **Clothes** are fitted to the shaped body, and take their bone weights from it. Dyer wore `male_elegantsuit01`, with a new 2048 texture: herringbone tweed on the jacket, wool on the trousers, a red striped tie, and a normal map for the weave. Dr. Mercer wore `toigo_female_suit`, with the skirt made longer. The body under the clothes was removed.
+5. **Hair, eyes, brows and lashes** are separate meshes. The eyes need their transparent outer layer, or they turn black. The inside of the nose can show through the skin, so remove it.
+6. **Glasses, strap and satchel** were made in Blender and fixed to the bones.
+7. **The pose.** Arms down with bent elbows, forearms turned so that the palms face the legs, curled fingers, weight on one leg, a slight stoop for Dyer. The stiff default pose ruins everything.
+8. The test models are still: one pose each, with no movement. They have about 19,000 and 26,000 faces.
