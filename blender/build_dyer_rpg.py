@@ -138,7 +138,7 @@ def beard_mask(P):
 def skin_textures(mix, beard=None):
     """A mix of the young, middle-aged and old skins, a little weathered, with fine lines in the bump."""
     n = 2048; y, a, b = (arr(tex(f"skin_{k}_caucasian_male.jpg"), n) for k in ("young", "middleage", "old"))
-    s = y * mix[0] + a * mix[1] + b * mix[2]; g = s.mean(2, keepdims=True); s = (g + (s - g) * .90) * np.array([.93, .86, .82])
+    s = y * mix[0] + a * mix[1] + b * mix[2]; g = s.mean(2, keepdims=True); s = (g + (s - g) * .90) * np.array([.78, .70, .655])
     hi = s.mean(2); hi = hi - blur(hi, 12); s = np.clip(s * (1 + hi[..., None] * .5), 0, 1); s *= (1 + (fbm(n, 60, 71)[..., None] - .5) * np.array([.05, .10, .10]))
     pores = fbm(n, 5, 77, 2) - .5
     if beard is not None:                                            # the shadow of the roots under the strands

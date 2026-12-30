@@ -32,12 +32,13 @@ func _room(room: String) -> void:
 	_steps(20)
 	await _snap(room)
 	var d: Vector3 = _main.actors.dyer_root.global_position
-	var toward := ((cam["pos"] as Vector3) - d)
-	toward.y = 0.0
-	toward = toward.normalized()
-	_main.actors.dyer_mesh.rotation.y = atan2(-toward.z, toward.x) - 0.45
-	_main.actors.set_rpg_camera_target(d + toward * 2.3 + Vector3(0, 1.62, 0), d + Vector3(0, 1.38, 0), 34.0, true)
-	_main.actors.snap_camera()
+	var yaw: float = _main.actors.dyer_mesh.rotation.y + _main.actors.dyer_rpg_figure.look_yaw * 0.6
+	for side: float in [-0.75, 0.75]:
+		var at := d + Vector3(cos(yaw + side), 0.0, -sin(yaw + side)) * 1.55 + Vector3(0, 1.62, 0)
+		if at.z > d.z + 0.2:
+			_main.actors.set_rpg_camera_target(at, d + Vector3(0, 1.50, 0), 34.0, true)
+			_main.actors.snap_camera()
+			break
 	await _snap(room + "_close")
 
 
