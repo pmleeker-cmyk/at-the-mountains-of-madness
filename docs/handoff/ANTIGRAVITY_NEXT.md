@@ -18,7 +18,7 @@ Push these changes to the same branch, `feat/rpg-job-2-lounge-library`. Merge th
 5. **The library windows.** White shapes stick out past the pointed tops of the windows. Keep the sky inside the stone.
 6. **The green lamps in the library.** The glow sits above and to the right of each shade, like a smear. Put it on the shade.
 7. **Three small things in the lounge.** The sparks from the fire are square. The dean's face in the portrait looks like a cartoon, with round staring eyes: make it a dim, serious oil painting. One small pile of books lies alone in the middle of the empty floor on the right: move it to a table.
-8. **The loader must not list the files by name.** Cases Five and Six are on `rpg` now, and more is coming. Read every `case_*.json` and `clues_case_*.json` in `data/rpg/`. `data/rpg/README.md` has two new things to support and validate: `two_of` in `requires`, and `as` in a `clue` effect, with `counts_as` in the clue file. Tests must not expect a fixed number of scenes or clues.
+8. **The loader must not list the files by name.** The whole story is on `rpg` now, to the last scene, and more conversation is coming. Read every `case_*.json` and `clues_case_*.json` in `data/rpg/`. `data/rpg/README.md` has grown. Support and validate everything in it: `two_of`, `trust`, `unless` and `count_of` in `requires`, `requires` on a scene, `END_GAME`, and `as` in a `clue` effect, with `counts_as` in the clue file. Tests must not expect a fixed number of scenes or clues.
 
 Send new pictures of the library (wide, High and Low), the lounge fire and portrait, and one talk in each new room after a question has been answered.
 
