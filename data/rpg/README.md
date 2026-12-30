@@ -11,6 +11,7 @@ Each case file has `scenes`. Each scene has a `room`, a `start` line and `lines`
 | `next` | The line that follows. `END` ends the scene |
 | `group` | When `next` points at a line with a `group`, show every choice in that group |
 | `once` | The choice disappears after it is used |
+| `talk` | On a choice group: the person being talked to. The player may also show this person a clue. See `docs/handoff/JOB_2_NOTES.md` |
 | `check` | The skill, the difficulty, and where to go on a pass or a fail |
 | `requires` | Clues or flags the player must have (`has`), must not have (`lacks`), or must have at least one of (`any`). Clue IDs are a letter and a number, such as `A1`. Everything else is a flag. On a choice, hide the choice if this is not met. On a line with no `variant_of`, skip the line and go to its `next` |
 | `variant_of` | When `next` points at a line with `variant_of`, show the one line in that set whose `requires` is met |
