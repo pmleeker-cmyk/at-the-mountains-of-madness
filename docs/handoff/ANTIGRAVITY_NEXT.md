@@ -33,6 +33,8 @@ Blender renders the room for each fixed camera. The game shows that picture on t
 
 ## Part 2. Prof. Dyer
 
+**Claude is making him. Skip this part.** The work is on the branch `feat/rpg-dyer-model`: a realistic body with a skeleton, five movements, and the scripts that build him. Do not change that branch. Do Part 1 and Part 3 with the old Dyer, and open the pull request. The new Dyer comes in afterwards. The tests and pictures below that need the new Dyer wait too. The list below stays here as the standard for him.
+
 1. Make a new model for the RPG, `assets/models/char_dyer_rpg.glb`. Do not change `char_professor.glb` or `char_dyer.glb`, because the action game uses them.
 2. **Start from a realistic human base with a skeleton**, not from simple shapes. MPFB, the MakeHuman add-on for Blender, is a good one. Then shape him and dress him.
 3. A tired, careful geologist in middle age. Shoulders that slope, weight on one leg, a face with planes, brows and lines, real eyes behind the glasses, and hands with fingers. Keep his brown tweed, his glasses and his satchel. The jacket has folds, a collar and pockets.
