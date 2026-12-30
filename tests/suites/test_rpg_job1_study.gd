@@ -644,6 +644,31 @@ static func _run_job1b_checks(runner: Node, main: MainGame, sandbox_dir: String)
 		"RPG Job 1B (Study Look): open door, non-glowing trunk, localized dust, rain shadow, clock, radiator, foreground anchor, clean Dyer collar, foot shadows & header backdrops verified"
 	)
 
+	# 1c. Verify Job 1C lighting & finishes: trunk sconce, foreground bounce, zero Dyer rim artifact, dull ribbon bookmark
+	var trunk_sconce := study_root.find_child("RpgTrunkSconceLight", true, false) as OmniLight3D if study_root else null
+	var fg_bounce := study_root.find_child("RpgForegroundBounce", true, false) as OmniLight3D if study_root else null
+	var dyer_rim_off := main.actors.get_dyer_rim_strength() <= 0.001
+	var gedney_ribbon_dull := true
+	if main.rpg._gedney_node != null:
+		for gm_v in main.rpg._gedney_node.find_children("*", "MeshInstance3D", true, false):
+			var gm := gm_v as MeshInstance3D
+			if gm.mesh != null:
+				for s in range(gm.mesh.get_surface_count()):
+					var sm := gm.get_active_material(s) as StandardMaterial3D
+					if sm != null and (sm.resource_name.contains("Ribbon") or gm.name.contains("Ribbon")):
+						if sm.albedo_color.r > 0.35:
+							gedney_ribbon_dull = false
+	var job1c_ok := (
+		trunk_sconce != null and trunk_sconce.light_energy > 1.0
+		and fg_bounce != null and fg_bounce.light_energy > 0.5
+		and dyer_rim_off
+		and gedney_ribbon_dull
+	)
+	runner._assert(
+		job1c_ok,
+		"RPG Job 1C (Study Finish & Lighting): trunk sconce light, foreground floor bounce light, zero Dyer rim artifact, and dull Gedney ribbon verified"
+	)
+
 	# 2. Verify object-driven focus key persists across save/load (trunk focus)
 	_walk_bot_to(main, _object_interact_pos("S1-031"))
 	_send_action_key(main, "interact")

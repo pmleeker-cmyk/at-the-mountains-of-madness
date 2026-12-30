@@ -3324,16 +3324,16 @@ func set_rpg_study_lighting(enabled: bool) -> void:
 	rpg_study_lighting = enabled
 	if enabled and _world_env and _world_env.environment:
 		var env := _world_env.environment
-		env.background_color = Color(0.015, 0.022, 0.036)
-		env.ambient_light_color = Color(0.14, 0.21, 0.34)
-		env.ambient_light_energy = 0.085
+		env.background_color = Color(0.028, 0.035, 0.048)
+		env.ambient_light_color = Color(0.38, 0.32, 0.26)
+		env.ambient_light_energy = 0.32
 		env.fog_density = 0.003
-		env.tonemap_exposure = 1.06
+		env.tonemap_exposure = 1.15
 		if _sun_light:
 			_sun_light.light_energy = 0.0
 		if _rim_light:
-			_rim_light.light_color = Color(0.42, 0.60, 0.88)
-			_rim_light.light_energy = 0.06
+			_rim_light.light_color = Color(0.55, 0.68, 0.90)
+			_rim_light.light_energy = 0.18
 	elif _world_env and _world_env.environment:
 		_world_env.environment.tonemap_exposure = 1.12
 	apply_graphics_quality()
@@ -3366,6 +3366,8 @@ func apply_graphics_quality() -> void:
 				env.ssil_intensity = 0.80
 			env.volumetric_fog_enabled = not is_low
 		env.glow_enabled = not is_low
+		if rpg_study_lighting:
+			env.ambient_light_energy = 0.36 if is_low else 0.32
 		if not is_low:
 			env.glow_intensity = 0.18 if rpg_study_lighting else 0.32
 			env.glow_bloom = 0.03 if rpg_study_lighting else 0.06

@@ -1,6 +1,7 @@
 extends Node
 
 signal state_changed
+signal graphics_quality_changed(mode: String)
 signal input_device_changed
 signal toast_requested(msg: String, duration: float)
 signal field_thought(msg: String, duration: float)
@@ -1044,8 +1045,11 @@ func set_graphics_quality(mode: String) -> void:
 	var norm := mode.strip_edges().to_lower()
 	if not GRAPHICS_QUALITY_MODES.has(norm):
 		norm = "high"
+	var changed := (graphics_quality != norm)
 	graphics_quality = norm
 	save_settings()
+	if changed:
+		graphics_quality_changed.emit(graphics_quality)
 	state_changed.emit()
 
 

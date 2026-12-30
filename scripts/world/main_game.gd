@@ -34,6 +34,7 @@ var _last_fx_brightness: float = -1.0
 func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
+	GameState.graphics_quality_changed.connect(_on_graphics_quality_changed)
 	GameState.campus_room_entered.connect(_on_campus_room_entered)
 	actors.creatures_rebuilt.connect(mythos.rebuild)
 	hud.actors = actors
@@ -177,8 +178,11 @@ func is_room_fading() -> bool:
 
 func _on_state_changed() -> void:
 	world_builder.refresh_prop_visuals()
-	world_builder.apply_graphics_quality()
 	hud.refresh()
+
+
+func _on_graphics_quality_changed(_mode: String) -> void:
+	world_builder.apply_graphics_quality()
 
 
 func _deactivate_rpg_if_needed() -> void:

@@ -147,6 +147,10 @@ func _apply_rpg_scarf_mode(rpg_on: bool) -> void:
 		else:
 			_dyer_accent_mat.albedo_color = Color(0.86, 0.36, 0.10)
 			_dyer_accent_mat.emission_energy_multiplier = 0.30
+	if rpg_on:
+		_dyer_rim_strength = 0.0
+		if _dyer_rim_mat != null:
+			_dyer_rim_mat.set_shader_parameter("rim_strength", 0.0)
 
 
 func set_rpg_fixed_camera(enabled: bool, cam_pos: Vector3 = Vector3.ZERO, look_at_pt: Vector3 = Vector3.ZERO, fov_deg: float = 44.0) -> void:
@@ -1916,8 +1920,8 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if dyer_rim:
 		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else 1.55 + bob * 0.4, -0.58)
 		if rpg_fixed_camera_active:
-			dyer_rim.light_color = Color(0.56, 0.74, 0.98)
-			dyer_rim.light_energy = 0.42
+			dyer_rim.light_color = Color(0.65, 0.80, 1.0)
+			dyer_rim.light_energy = 0.95
 		elif GameState.hurt_timer > 0.0 and GameState.chapter != 0:
 			dyer_rim.light_color = Color(1.0, 0.28, 0.22)
 			dyer_rim.light_energy = 3.6
@@ -1928,10 +1932,10 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if dyer_key:
 		var crouched: bool = sliding or GameState.in_low_tunnel
 		if rpg_fixed_camera_active:
-			# Soft warm side-key that keeps Dyer's eyes & face readable in shadow without blowing out near lamps
+			# Soft warm key that keeps Dyer's eyes, face and figure readable everywhere he walks
 			dyer_key.light_color = Color(1.0, 0.88, 0.72)
 			dyer_key.position = Vector3(0.85, 1.88, 1.65)
-			dyer_key.light_energy = 0.68
+			dyer_key.light_energy = 1.85
 		elif GameState.chapter == 0:
 			dyer_key.light_color = Color(1.0, 0.95, 0.88)
 			dyer_key.position = Vector3(0.65 * float(GameState.player_dir), 1.95, 2.05)
@@ -1969,9 +1973,11 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		if _dyer_occluded:
 			rim_base = minf(2.15, rim_base + 0.42 * hl_fac)
 		if rpg_fixed_camera_active:
-			rim_base = 0.36 * hl_fac
+			rim_base = 0.0
 		elif GameState.chapter == 0:
 			rim_base *= 0.86
+	elif rpg_fixed_camera_active:
+		rim_base = 0.0
 	_dyer_rim_strength = rim_base
 	if _dyer_rim_mat != null:
 		var rim_col := Color(0.99, 0.95, 0.84)

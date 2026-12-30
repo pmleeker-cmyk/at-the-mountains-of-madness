@@ -141,7 +141,7 @@ def build(out_path):
             (0.004, 0.80, z, 0.090, 0.082),
             (0.008, 0.64, z, 0.080, 0.074),
             (0.010, 0.50, z, 0.072, 0.068),
-        ], 12), flannel, "Thigh")
+        ], 12), flannel, "Thigh", cap_end=False)
         k.sphere(0.070, (0.010, 0.50, z), flannel, scale=(1.03, 1.0, 0.97), segs=12, rings=8, name="Knee")
         k.group("Rig_Knee" + side, (0.010, 0.50, z), parent=hip)
         k.loft(limb_rings([
@@ -149,7 +149,7 @@ def build(out_path):
             (0.004, 0.36, z, 0.068, 0.064),
             (0.000, 0.20, z, 0.068, 0.064),
             (0.004, 0.085, z, 0.074, 0.068),
-        ], 12), flannel, "Shin")
+        ], 12), flannel, "Shin", cap_start=False)
         # turned-up trouser cuff
         k.lathe([(0.074, 0.070), (0.079, 0.074), (0.079, 0.110), (0.074, 0.114)], (0.004, 0.0, z), flannel, segs=14, name="Cuff")
         # leather oxford: upper, toe cap, welted sole and stacked heel
@@ -213,7 +213,7 @@ def build(out_path):
         k.loft(rings, tweed, "Lapel", smooth=30.0)
     # jacket collar round the back of the neck and the shirt collar inside it
     k.lathe([(0.070, 1.432), (0.082, 1.438), (0.080, 1.468), (0.068, 1.474)], (-0.014, 0.0, 0.0), tweed, segs=18, rot=(0, -75, 0), arc=210.0, name="JacketCollar")
-    k.lathe([(0.054, 1.44), (0.064, 1.446), (0.061, 1.492), (0.052, 1.492)], (-0.004, 0.0, 0.0), shirt, segs=18, name="ShirtCollar")
+    k.lathe([(0.054, 1.44), (0.064, 1.446), (0.061, 1.460), (0.052, 1.460)], (-0.004, 0.0, 0.0), shirt, segs=18, name="ShirtCollar")
     # flap pockets, breast pocket with folded square, and two horn buttons
     for sz in (1.0, -1.0):
         p = _torso_pt(90.0 * sz, 0.93, 1.0)

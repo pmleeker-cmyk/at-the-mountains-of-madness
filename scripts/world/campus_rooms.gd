@@ -1101,18 +1101,25 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 	var hall_h := total_h + 0.25
 	var hall_mid_z := WALL_Z - hall_depth * 0.5
 	var hall_wall := StandardMaterial3D.new()
-	hall_wall.albedo_color = Color(0.055, 0.072, 0.068)
-	hall_wall.roughness = 0.94
+	hall_wall.albedo_color = Color(0.24, 0.22, 0.19)
+	hall_wall.roughness = 0.88
 	hall_wall.metallic_specular = 0.04
 	var hall_floor := StandardMaterial3D.new()
 	hall_floor.albedo_texture = StudyTextures.get_plank_floor_albedo()
-	hall_floor.albedo_color = Color(0.32, 0.25, 0.20)
+	hall_floor.albedo_color = Color(0.38, 0.30, 0.24)
 	hall_floor.roughness = 0.72
 	hall_floor.metallic_specular = 0.08
 	hall_floor.uv1_scale = Vector3(1.0, 1.2, 1.0)
 	var hall_ceil := StandardMaterial3D.new()
-	hall_ceil.albedo_color = Color(0.04, 0.032, 0.026)
+	hall_ceil.albedo_color = Color(0.12, 0.10, 0.08)
 	hall_ceil.roughness = 0.92
+
+	# Dull antique metal for floor threshold strip and door kickplate (quiets bright blotchy brass)
+	var dull_metal := StandardMaterial3D.new()
+	dull_metal.albedo_color = Color(0.24, 0.19, 0.13)
+	dull_metal.roughness = 0.74
+	dull_metal.metallic = 0.28
+	dull_metal.metallic_specular = 0.06
 
 	# Recessed hallway box (floor, ceiling, left/right paneled walls, far dark corridor wall)
 	_flat(holder, Vector2(hall_w, hall_depth), Vector3(x_door, 0.002, hall_mid_z), hall_floor)
@@ -1128,7 +1135,7 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 	_box(holder, Vector3(hall_w, 1.25, 0.06), Vector3(x_door, 0.625, WALL_Z - hall_depth + 0.03), satin_wood)
 	_box(holder, Vector3(hall_w, 0.07, 0.09), Vector3(x_door, 1.28, WALL_Z - hall_depth + 0.04), satin_trim)
 
-	# Distant warm corridor sconce far down the dark hallway (creates inviting depth without blowing out Gedney)
+	# Distant warm corridor sconce far down the hallway (reads as a lit hall, not a black hole)
 	var sconce_mat := StandardMaterial3D.new()
 	sconce_mat.albedo_color = Color(0.95, 0.72, 0.36)
 	sconce_mat.emission_enabled = true
@@ -1138,8 +1145,8 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 	sb.radius = 0.055
 	sb.height = 0.11
 	_add(holder, sb, sconce_mat, Vector3(x_door - 0.32, 2.08, WALL_Z - hall_depth + 0.14))
-	_box(holder, Vector3(0.08, 0.20, 0.04), Vector3(x_door - 0.32, 1.98, WALL_Z - hall_depth + 0.08), _mat("Brass"))
-	var hall_light := _light(holder, Vector3(x_door - 0.15, 2.10, WALL_Z - hall_depth + 0.65), Color(1.0, 0.74, 0.38), 1.15, 4.4, false)
+	_box(holder, Vector3(0.08, 0.20, 0.04), Vector3(x_door - 0.32, 1.98, WALL_Z - hall_depth + 0.08), dull_metal)
+	var hall_light := _light(holder, Vector3(x_door - 0.15, 2.10, WALL_Z - hall_depth + 0.65), Color(1.0, 0.78, 0.44), 2.2, 6.2, false)
 	hall_light.name = "RpgHallwaySconceLight"
 
 	# Doorway architrave frame (jambs, transom bar, top cornice, threshold strip)
@@ -1147,7 +1154,7 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 		_box(holder, Vector3(0.14, total_h + 0.08, 0.22), Vector3(x_door + sx * (open_w * 0.5 + 0.05), (total_h + 0.08) * 0.5, WALL_Z + 0.06), satin_trim, Vector3.ZERO, true)
 	_box(holder, Vector3(open_w + 0.28, 0.11, 0.24), Vector3(x_door, open_h + 0.04, WALL_Z + 0.06), satin_trim, Vector3.ZERO, true)
 	_box(holder, Vector3(open_w + 0.36, 0.15, 0.28), Vector3(x_door, total_h + 0.05, WALL_Z + 0.08), satin_trim, Vector3.ZERO, true)
-	_box(holder, Vector3(open_w + 0.04, 0.022, 0.24), Vector3(x_door, 0.011, WALL_Z + 0.04), _mat("Brass"))
+	_box(holder, Vector3(open_w + 0.04, 0.022, 0.24), Vector3(x_door, 0.011, WALL_Z + 0.04), dull_metal)
 
 	# Glazed fanlight transom above the doorway
 	var trans_glass := StandardMaterial3D.new()
@@ -1174,8 +1181,8 @@ static func _build_rpg_open_hallway_door(root: Node3D, x_door: float, satin_wood
 		var ph := 0.78 if py < 1.0 else 0.96
 		for px in [0.34, 0.90]:
 			_box(leaf_pivot, Vector3(0.40, ph, leaf_t + 0.024), Vector3(px, py, 0.0), satin_wood, Vector3.ZERO, true)
-	# Brass kickplate, hinges, and gleaming brass doorknob on both sides
-	_box(leaf_pivot, Vector3(leaf_w - 0.06, 0.18, leaf_t + 0.012), Vector3(leaf_w * 0.5, 0.11, 0.0), _mat("Brass"))
+	# Dull antique metal kickplate (no bright blotchy texture), brass hinges, and gleaming brass doorknob on both sides
+	_box(leaf_pivot, Vector3(leaf_w - 0.06, 0.18, leaf_t + 0.012), Vector3(leaf_w * 0.5, 0.11, 0.0), dull_metal)
 	for hy in [0.38, 1.22, 2.04]:
 		_cyl(leaf_pivot, 0.016, 0.12, Vector3(0.01, hy, leaf_t * 0.5 + 0.01), _mat("Brass"), Vector3.ZERO, 8)
 	var knob_m := SphereMesh.new()
@@ -1379,7 +1386,7 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 		if model in ["desk", "bookcase", "globe", "crate", "radio", "wingback", "coffee_table"]:
 			_enable_shadows_recursive(n, true)
 
-		# Completely remove the purple/violet seam glow from Lake's trunk (Campus_crate)
+		# Lake's trunk (Campus_crate): completely remove violet seam glow AND override iron straps to dark iron
 		if model == "crate":
 			var seam_dark := StandardMaterial3D.new()
 			seam_dark.albedo_color = Color(0.055, 0.044, 0.036)
@@ -1387,6 +1394,15 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 			seam_dark.metallic = 0.0
 			seam_dark.metallic_specular = 0.08
 			seam_dark.emission_enabled = false
+
+			var dark_iron := StandardMaterial3D.new()
+			dark_iron.resource_name = "DarkIronStrap"
+			dark_iron.albedo_color = Color(0.11, 0.11, 0.12)
+			dark_iron.roughness = 0.72
+			dark_iron.metallic = 0.48
+			dark_iron.metallic_specular = 0.08
+			dark_iron.emission_enabled = false
+
 			for cm_v in n.find_children("*", "MeshInstance3D", true, false):
 				var cm := cm_v as MeshInstance3D
 				if cm.mesh == null:
@@ -1397,6 +1413,8 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 					var mname: String = surf_mat.resource_name if surf_mat != null else ""
 					if sname.contains("CrateSeam") or mname.contains("CrateSeam") or (surf_mat is StandardMaterial3D and (surf_mat as StandardMaterial3D).emission_enabled):
 						cm.set_surface_override_material(s, seam_dark)
+					elif sname.contains("Iron") or mname.contains("Iron") or s == 3:
+						cm.set_surface_override_material(s, dark_iron)
 
 		# Material differentiation on Dyer's oak desk: warm satin wood, emerald banker's shade, matte leather blotter, polished brass, matte paper
 		if model == "desk":
@@ -1442,7 +1460,7 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 						pp_m.metallic_specular = 0.03
 						dm.set_surface_override_material(s, pp_m)
 
-	# Pass 2: Dim ambient ceiling lights and extinguish CrateSeamLight so corners fall into real darkness
+	# Pass 2: Warm ambient ceiling lights, wall sconces, and extinguish CrateSeamLight
 	var crate_light := root.find_child("CrateSeamLight", true, false) as OmniLight3D
 	if crate_light:
 		crate_light.visible = false
@@ -1460,9 +1478,9 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 			if l.name == "CrateSeamLight" or l.name == "BankerLampLight":
 				continue
 			if l.name == "ChandelierLight":
-				l.light_energy = 0.14
+				l.light_energy = 0.44
 				l.shadow_enabled = false
-				entry["base"] = 0.14
+				entry["base"] = 0.44
 			elif l.name == "RadioDialLight":
 				l.light_energy = 0.26
 				entry["base"] = 0.26
@@ -1471,12 +1489,24 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 	for l_v in root.find_children("*", "OmniLight3D", true, false):
 		var ol := l_v as OmniLight3D
 		if ol.name == "ChandelierLight":
-			ol.light_energy = 0.14
+			ol.light_energy = 0.44
 			ol.shadow_enabled = false
 		elif ol.name == "CurioSpotLight":
-			ol.light_energy = 0.18
+			ol.light_energy = 0.28
 		elif ol.name == "FireLight":
-			ol.light_energy = 0.55
+			ol.light_energy = 0.65
+
+	# Warm wall sconce light right above Lake's trunk at x=21.18 (lights the trunk corner and left half of trunk shot)
+	var trunk_sconce := _light(root, Vector3(21.18, 2.70, WALL_Z + 0.35), Color(1.0, 0.82, 0.52), 1.65, 7.5, false)
+	trunk_sconce.name = "RpgTrunkSconceLight"
+	if amb != null:
+		amb.lamp_lights.append({"light": trunk_sconce, "base": 1.65, "seed": 21.18})
+
+	# Soft warm foreground floor bounce light illuminating the near oak floor
+	var fg_bounce := _light(root, Vector3(17.2, 3.1, 4.6), Color(1.0, 0.84, 0.62), 0.95, 7.5, false)
+	fg_bounce.name = "RpgForegroundBounce"
+	if amb != null:
+		amb.lamp_lights.append({"light": fg_bounce, "base": 0.95, "seed": 17.2})
 
 	# Pass 3: Build the genuine OPEN hallway doorway behind the visitor (x = 10.2)
 	var open_door := _build_rpg_open_hallway_door(root, 10.2, satin_wood, satin_trim, wall_tex)
@@ -1568,11 +1598,11 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 	# Ribbed 1931 cast-iron steam radiator tucked beside the window with rising heat shimmer
 	_build_rpg_radiator(root, amb, Vector3(16.78, 0.0, WALL_Z + 0.24))
 
-	# Pass 6: Dark foreground reading corner anchoring the close right edge (fills empty right floor, clear of walkable zone z <= 1.15)
+	# Pass 6: Dark foreground reading corner anchoring the close right edge (dark readable silhouette against lighter floor)
 	var fg_leather := StandardMaterial3D.new()
-	fg_leather.albedo_color = Color(0.115, 0.062, 0.048)
-	fg_leather.roughness = 0.46
-	fg_leather.metallic_specular = 0.24
+	fg_leather.albedo_color = Color(0.10, 0.055, 0.042)
+	fg_leather.roughness = 0.58
+	fg_leather.metallic_specular = 0.16
 	fg_leather.normal_enabled = true
 	fg_leather.normal_texture = CampusTextures.fine_normal()
 	fg_leather.normal_scale = 0.45
@@ -1610,6 +1640,22 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 	gedney_npc.name = "RpgNpc_gedney"
 	gedney_npc.visible = false
 	_enable_shadows_recursive(gedney_npc, true)
+	# Override Gedney's ribbon bookmark with dull cloth (no small bright red bar)
+	var dull_ribbon := StandardMaterial3D.new()
+	dull_ribbon.resource_name = "DullGedneyRibbon"
+	dull_ribbon.albedo_color = Color(0.22, 0.16, 0.13)
+	dull_ribbon.roughness = 0.92
+	dull_ribbon.metallic = 0.0
+	dull_ribbon.metallic_specular = 0.02
+	for gm_v in gedney_npc.find_children("*", "MeshInstance3D", true, false):
+		var gm := gm_v as MeshInstance3D
+		if gm.mesh != null:
+			for s in range(gm.mesh.get_surface_count()):
+				var mat := gm.get_active_material(s)
+				var mname: String = mat.resource_name if mat != null else ""
+				var sname: String = (gm.mesh as ArrayMesh).surface_get_name(s) if gm.mesh is ArrayMesh else ""
+				if mname.contains("Ribbon") or sname.contains("Ribbon") or gm.name.contains("Ribbon"):
+					gm.set_surface_override_material(s, dull_ribbon)
 	# Hide the detached static contact shadow placed by _faculty() and attach an owned grounded foot shadow directly to Gedney
 	for child in root.get_children():
 		if child is MeshInstance3D and child.name == "ContactShadow" and child.position.distance_to(Vector3(gedney_pos.x, 0.022, gedney_pos.z + 0.04)) < 0.25:

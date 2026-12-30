@@ -279,14 +279,14 @@ def _legs_and_trunk(k, sc, m, pocket_square=True, elbow_room=1.0):
             (0.004, 0.80, z, 0.090, 0.082),
             (0.008, 0.64, z, 0.080, 0.074),
             (0.010, 0.50, z, 0.072, 0.068),
-        ], 12), m["trousers"], "Thigh")
+        ], 12), m["trousers"], "Thigh", cap_end=False)
         k.sphere(0.070, (0.010, 0.50, z), m["trousers"], scale=(1.03, 1.0, 0.97), segs=12, rings=8, name="Knee")
         k.loft(limb_rings([
             (0.010, 0.52, z, 0.071, 0.067),
             (0.004, 0.36, z, 0.068, 0.064),
             (0.000, 0.20, z, 0.068, 0.064),
             (0.004, 0.085, z, 0.074, 0.068),
-        ], 12), m["trousers"], "Shin")
+        ], 12), m["trousers"], "Shin", cap_start=False)
         k.lathe([(0.074, 0.070), (0.079, 0.074), (0.079, 0.110), (0.074, 0.114)], (0.004, 0.0, z), m["trousers"], segs=14, name="Cuff")
         k.uv_scale = 9.0
         k.loft([
@@ -660,7 +660,7 @@ def build_gedney(out_path):
     glove = mat("GedneyGlove", rough=0.95, tex=tex_cloth("gedney_glove", (0.21, 0.19, 0.165), (0.34, 0.31, 0.27), threads=18), normal_strength=0.70)
     book_cover = mat("GedneyBookCover", rough=0.70, tex=tex_cloth("gedney_book", (0.09, 0.17, 0.15), (0.16, 0.26, 0.23), threads=30))
     pages = mat("GedneyBookPages", (0.78, 0.73, 0.60), rough=0.92)
-    ribbon = mat("GedneyRibbon", (0.72, 0.22, 0.18), rough=0.82)
+    ribbon = mat("GedneyRibbon", (0.22, 0.16, 0.13), rough=0.92)
     gilt = mat("GedneyBookGilt", (0.80, 0.65, 0.34), rough=0.30, metal=0.88)
 
     _legs_and_trunk(k, sc, m, pocket_square=False)
