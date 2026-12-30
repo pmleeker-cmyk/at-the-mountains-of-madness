@@ -5,22 +5,24 @@
 **Branch:** `feat/rpg-job-2-lounge-library`, a new branch from the latest `rpg`
 **Pull request into:** `rpg`
 
-## Changes needed on pull request #178
+## Changes needed on pull request #178, second round
 
-Reviewed at head commit `5e597a1`. Both suites pass (1546 and 97), on the branch and merged with the latest `rpg`. 24 full playthroughs with real key and gamepad events found no dead end, and every save came back right. The two rooms, both people, the clue list and the five repairs in the study are good. Keep all of it.
+Reviewed at head commit `3edb8f4`. Very good work. The last spoken line is visible in every list now: 24 full playthroughs with real key and gamepad events, 636 lists, none hidden, no row cut in half, no dead end, and all 83 saves came back right. The shelves, the fire, the portrait and the books are good too. Keep all of it. Three things are left.
 
-Push these changes to the same branch, `feat/rpg-job-2-lounge-library`. Merge the latest `rpg` into it first.
+Push to the same branch, `feat/rpg-job-2-lounge-library`. **Merge the latest `rpg` into it first.** The story on `rpg` has grown since your last merge.
 
-1. **The last spoken line is hidden. This one stops the merge.** When a list of choices appears, the text above it is not scrolled to the end. In 303 of 386 lists, the last line could not be read. After a question, the player often never sees the answer. `spoiler_s3_library_armitage_720p.png` shows it too. The cause: `_scroll_transcript_bottom` runs in the same frame as `_fit_choices_scroll_height`, before the new layout exists, so it scrolls to the old end. Waiting two process frames before reading `max_value` fixed it in a trial (0 of 165). Do it in a way that does not flicker, and scroll again whenever the size of either area changes. The same fault cuts plain lines that have no choices.
-2. **Test it with real frames.** For every list in Scenes 1 to 3, wait for the layout, then check that the whole last line is inside the visible area. Check it after an answer, after showing a clue, and after continuing a saved game. The present tests step the game without a layout pass, so they cannot see this.
-3. **The seventh choice is cut in half** at the lower edge at 1280x720. Show whole rows only. If the list has to scroll, make it plain that there is more below. The last spoken line must stay visible at the same time.
-4. **White edges in the library.** In the wide shot, on High and on Low, the front edges of the shelves in the middle shine pure white, and so does the edge of the gallery floor. White edges are on the "Never" list. Dull the wood, or move the light that hits it. The closer talking shot is fine.
-5. **The library windows.** White shapes stick out past the pointed tops of the windows. Keep the sky inside the stone.
-6. **The green lamps in the library.** The glow sits above and to the right of each shade, like a smear. Put it on the shade.
-7. **Three small things in the lounge.** The sparks from the fire are square. The dean's face in the portrait looks like a cartoon, with round staring eyes: make it a dim, serious oil painting. One small pile of books lies alone in the middle of the empty floor on the right: move it to a table.
-8. **The loader must not list the files by name.** The whole story is on `rpg` now, to the last scene, and more conversation is coming. Read every `case_*.json` and `clues_case_*.json` in `data/rpg/`. `data/rpg/README.md` has grown. Support and validate everything in it: `two_of`, `trust`, `unless` and `count_of` in `requires`, `requires` on a scene, `END_GAME`, and `as` in a `clue` effect, with `counts_as` in the clue file. Tests must not expect a fixed number of scenes or clues.
+1. **GitHub's check fails, and this stops the merge.** On your branch alone, both suites pass. Merged with `rpg`, two tests fail (1545 passed, 2 failed), because the second half of Case Six uses rules that the loader does not know yet. They are explained in `data/rpg/README.md` on `rpg`. Support them in the game and check them in the validator:
+   - `trust` in `requires`: the least trust the player must have, such as `{"clara": 4, "gedney": 4}`.
+   - `unless` in `requires`: holds another `requires`, and is met only when that one is not met.
+   - `count_of` in `requires`: `n`, and a list `of` other `requires`. Met when at least `n` of them are met.
+   - `requires` on a scene: skip the scene if it is not met.
+   - `next` may be `END_GAME`.
+   - These may be nested, so check them with the same function at every depth. `requirements_met` needs the trust values as well as the clues and flags. Add a small test for each rule, met and not met.
+   - Before you push, run both suites on your branch **after** the merge with `rpg`. Then wait for GitHub's check and see that it is green.
+2. **The library windows still show white shapes outside the stone.** The mask has no effect that can be seen: the edges are still straight, on High and on Low. I colored the parts to find the cause. The shapes are the `WindowSky` quads, 0.48 x 0.44 at a height of 2.84 and 0.24 x 0.26 at a height of 3.17, at z = -3.16. They lie behind the stone arch, and the camera looks from the side, so it sees them past the edge of the arch. A mask made for a view from the front cannot hide that. Cut the panes as real geometry that sits inside the arch opening, or fill the wall around each arch with stone, or remove the upper panes. Then look at `library_high_1080p.png` at full size, above and beside all four arches. The test `sky_masked` passes while the fault is there, so replace it with one that would fail today.
+3. **The desk lamps in the library do not look like lamps.** The green smear is gone, which is right. What is left reads as two brass discs with a thin green line between them, like a cable reel. Give each lamp a full green glass shade, a half cylinder over the bulb, that glows softly from inside. There are three: two on the reading table and one on the card catalog.
 
-Send new pictures of the library (wide, High and Low), the lounge fire and portrait, and one talk in each new room after a question has been answered.
+Send new pictures of the library: wide, on High and on Low, and one close picture of the reading table with a window behind it.
 
 Everything below is the job as it was first written.
 
