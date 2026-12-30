@@ -208,7 +208,8 @@ def stance(rig):
         turn(rig, f"lowerarm01.{s}", (0, 1, 0), 3 * k); turn(rig, f"lowerarm01.{s}", (1, 0, 0), 4)
         roll(rig, f"lowerarm01.{s}", 4 * k); roll(rig, f"lowerarm02.{s}", 8 * k)
         for i in range(2, 6):
-            for j, a in ((1, 10 + 3 * i), (2, 14 + 2 * i), (3, 9)): curl(rig, f"finger{i}-{j}.{s}", a, k)
+            for j, a in ((1, 14 + 4 * i), (2, 24 + 3 * i), (3, 15)): curl(rig, f"finger{i}-{j}.{s}", a, k)
+        curl(rig, f"finger1-1.{s}", 10, k); curl(rig, f"finger1-2.{s}", 14, k)
         turn(rig, f"upperleg01.{s}", (0, 1, 0), 7.6 * k); turn(rig, f"foot.{s}", (0, 1, 0), -7.6 * k)
     turn(rig, "spine02", (1, 0, 0), 2.5); turn(rig, "neck01", (1, 0, 0), 2.5); turn(rig, "head", (1, 0, 0), -4)
 

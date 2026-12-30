@@ -2,7 +2,7 @@
 import math, bpy
 from mathutils import Matrix, Vector
 FPS = 30
-STRIDE = 1.36                     # metres covered by one walk cycle; the game matches its playing speed to this
+STRIDE = 1.56                     # metres covered by one walk cycle; the game matches its playing speed to this
 WALK_FRAMES = 30
 sin, cos, pi = math.sin, math.cos, math.pi
 
@@ -85,7 +85,7 @@ def reach(p, t):
 
 def foot_path(ph):
     """Where the ankle is, from its resting place, and the pitch of the foot: heel, flat, push off, swing."""
-    ph %= 1; ST = .60; front = -STRIDE * ST * .47; h = .085
+    ph %= 1; ST = .57; front = -STRIDE * ST * .47; h = .085
     def planted(q):
         y = front + STRIDE * q; th = -20 * (1 - smooth(q / .10)) + 46 * smooth((q - .34) / (ST - .34)) ** 1.25
         piv = -.135 if th > 0 else .045; r = math.radians(th); oy, oz = -piv, h                     # pivot on the ball, or on the heel
@@ -96,12 +96,12 @@ def foot_path(ph):
 
 def walk(p, t):
     c = 2 * pi * t; a = p.ankle                                     # the left heel lands at t = 0
-    p.move((.016 * sin(c - .3), -.01, -.034 - .015 * cos(2 * c - .7))); p.turn("root", (1, 0, 0), 2); p.turn("root", (0, 0, 1), -5.5 * cos(c)); p.turn("root", (0, 1, 0), 1.8 * sin(c))
+    p.move((.016 * sin(c - .3), -.01, -.040 - .016 * cos(2 * c - .7))); p.turn("root", (1, 0, 0), 2); p.turn("root", (0, 0, 1), -5.5 * cos(c)); p.turn("root", (0, 1, 0), 1.8 * sin(c))
     p.turn("spine04", (0, 1, 0), -1.4 * sin(c)); p.turn("spine03", (0, 0, 1), 5 * cos(c)); p.turn("spine02", (0, 0, 1), 5.5 * cos(c)); p.turn("spine02", (1, 0, 0), 2)
     for s, k in (("L", 1), ("R", -1)):
         y, z, th = foot_path(t if s == "L" else t + .5); p.leg(s, a[s] + Vector((-.022 * k, y, z)), th)
         sw = cos(c - .25) * k                                       # the arm swings against the leg on its own side
-        p.turn(f"upperarm01.{s}", (1, 0, 0), 2 + 17 * sw); p.turn(f"lowerarm01.{s}", (1, 0, 0), -13 + 8 * sw); p.turn(f"upperarm01.{s}", (0, 1, 0), -1.5 * k)
+        p.turn(f"upperarm01.{s}", (1, 0, 0), 1 + 15 * sw); p.turn(f"lowerarm01.{s}", (1, 0, 0), -7 + 6 * sw); p.turn(f"upperarm01.{s}", (0, 1, 0), -1.5 * k)
     p.look(-4 * cos(c) * .4, -2 + 1.0 * sin(2 * c), 0)
 
 CLIPS = {"idle": (idle, 240, 4, True), "walk": (walk, WALK_FRAMES, 1, True), "listen": (listen, 240, 4, True), "talk": (talk, 240, 2, True), "reach": (reach, 42, 2, False)}

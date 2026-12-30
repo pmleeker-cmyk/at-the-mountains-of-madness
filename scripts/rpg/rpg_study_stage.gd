@@ -47,7 +47,7 @@ const WALK_X_MAX := 20.65
 const WALK_Z_MIN := -1.10
 const WALK_Z_MAX := 1.15
 const PLAYER_RADIUS := 0.38
-const WALK_SPEED := 3.6
+const WALK_SPEED := 2.0 # a brisk walk, matched to the length of Dyer's stride so that his feet do not slide
 
 ## Solid furniture footprints [x0, x1, z0, z1] in the Study.
 const OBSTACLES: Array[Array] = [

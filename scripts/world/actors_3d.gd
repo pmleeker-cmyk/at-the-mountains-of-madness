@@ -11,6 +11,7 @@ var dyer_root: Node3D
 var dyer_mesh: Node3D
 var dyer_parka_rig: Node3D
 var dyer_professor_rig: Node3D
+var dyer_rpg_figure: RpgDyer = null
 ## Soft shadow under the Professor's shoes in Chapter 0.
 var campus_contact_shadow: MeshInstance3D
 ## Id of the hotspot the Professor's head is turned toward ("" when he is looking at nothing).
@@ -561,6 +562,11 @@ func is_professor_rig_articulated() -> bool:
 	return true
 
 
+## True while the RPG's own figure of Prof. Dyer stands in for the action game's.
+func is_rpg_figure_active() -> bool:
+	return rpg_fixed_camera_active and dyer_rpg_figure != null and is_instance_valid(dyer_rpg_figure)
+
+
 func sync_player_costume() -> void:
 	var use_professor := GameState.chapter in [0, 4, 5, 6, 8]
 	if GameState.equipped_outfit == "tweed_professor":
@@ -570,7 +576,9 @@ func sync_player_costume() -> void:
 	elif GameState.equipped_outfit in ["innsmouth_oilskin", "carpathian_cloak"]:
 		use_professor = GameState.chapter not in [1, 2, 3, 7]
 	if dyer_professor_rig and is_instance_valid(dyer_professor_rig):
-		dyer_professor_rig.visible = use_professor
+		dyer_professor_rig.visible = use_professor and not is_rpg_figure_active()
+	if dyer_rpg_figure and is_instance_valid(dyer_rpg_figure):
+		dyer_rpg_figure.visible = use_professor and is_rpg_figure_active()
 	if dyer_parka_rig and is_instance_valid(dyer_parka_rig):
 		dyer_parka_rig.visible = not use_professor
 	_dyer_joints = _professor_joints if use_professor else _parka_joints
@@ -628,6 +636,11 @@ func _build_dyer() -> void:
 	_attach_dyer_warm_accent(_professor_joints, "ProfAccentScarf", true)
 	_apply_dyer_clean_finish(dyer_professor_rig)
 	dyer_mesh.add_child(dyer_professor_rig)
+	dyer_rpg_figure = RpgDyer.create()
+	if dyer_rpg_figure != null:
+		dyer_rpg_figure.apply_finish(DYER_LIGHT_LAYER, DYER_STENCIL_REF)
+		dyer_rpg_figure.visible = false
+		dyer_mesh.add_child(dyer_rpg_figure)
 
 	sync_player_costume()
 	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
@@ -1649,7 +1662,8 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_root.position.x = GameState.player_x
 	dyer_root.position.y = GameState.player_y
 	dyer_root.position.z = _dyer_z_sim
-	var is_professor := dyer_professor_rig != null and is_instance_valid(dyer_professor_rig) and dyer_professor_rig.visible
+	var rpg_figure_on := is_rpg_figure_active() and dyer_rpg_figure.visible
+	var is_professor := rpg_figure_on or (dyer_professor_rig != null and is_instance_valid(dyer_professor_rig) and dyer_professor_rig.visible)
 	var interacting := _interact_timer > 0.0
 	_interact_timer = maxf(0.0, _interact_timer - delta)
 	var yaw_rate := 12.0
@@ -1706,7 +1720,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var bob := 0.0
 	if not airborne and not sliding and not mantling:
 		bob = absf(sin(_walk_cycle)) * clampf(speed_abs * 0.011, 0.0, 0.085) if moving else sin(_time * 1.8) * 0.012
-	dyer_mesh.position.y = bob
+	dyer_mesh.position.y = 0.0 if rpg_figure_on else bob
 
 	# Kinetic body lean (mantle haul, dash dive, athletic slide, momentum run lean)
 	var target_lean := 0.0
@@ -1723,7 +1737,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	elif GameState.sneaking:
 		target_lean = -0.14 * float(GameState.player_dir)
 	else:
-		target_lean = -clampf(GameState.player_vx * 0.022, -0.16, 0.16)
+		target_lean = 0.0 if rpg_figure_on else -clampf(GameState.player_vx * 0.022, -0.16, 0.16)
 	dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, target_lean, clampf(delta * 14.0, 0.0, 1.0))
 
 	# Articulated limb rig responding to sprint, jump, mantle haul, aimed throw, slide, and overhead pick-chop
@@ -1823,6 +1837,9 @@ func sync_visuals(delta: float, moving: bool) -> void:
 				professor_glance_id = String(near.get("id", near.get("kind", "?")))
 				head_yaw = glance_yaw(float(near["x"]) - GameState.player_x, GLANCE_PROP_Z - dyer_root.position.z, dyer_mesh.rotation.y) * (0.55 if moving else 1.0)
 		_lerp_joint_y(_dyer_joints, "Rig_Head", head_yaw, clampf(delta * 6.0, 0.0, 1.0))
+		if rpg_figure_on:
+			var looking := rpg_look_target_active and not moving and not interacting
+			dyer_rpg_figure.sync(delta, moving, speed_abs, rpg_speaker_mode, interacting, head_yaw if (looking or professor_glance_id != "") else 0.0)
 
 	# Physical swinging brass belt storm-lantern & 1931 Folding Bellows Camera rig pivots
 	var lantern_swing := -clampf(GameState.player_vx * float(GameState.player_dir) * 0.052, -0.42, 0.42)
