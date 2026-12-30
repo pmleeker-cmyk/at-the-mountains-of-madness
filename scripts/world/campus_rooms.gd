@@ -1379,7 +1379,7 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 					mi.material_override = satin_trim
 				elif mi.material_override == _wood("Walnut"):
 					mi.material_override = satin_wood
-			elif n.name == "Halo" and n.position.y > 4.0:
+			elif String(n.name).begins_with("Halo") and n.position.y > 4.0:
 				# Dim chandelier halos so corners drop into real darkness
 				n.visible = false
 
@@ -2075,11 +2075,14 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 					mi.material_override = pm
 			elif part == "LampBounce":
 				mi.visible = false
-			elif n.name == "Flame":
+			elif String(n.name).begins_with("Flame"):
 				# Lower flames into a steady, glowing low coal fire
 				n.scale = Vector3(0.85, 0.52, 1.0)
-			elif n.name == "Halo" and n.position.y > 4.0:
+			elif String(n.name).begins_with("Halo") and n.position.y > 4.0:
 				n.visible = false
+			elif mi.mesh is BoxMesh and mi.position.x > 16.5 and mi.position.y < 0.45 and mi.position.z > 1.8:
+				# Move lone right-side floor book pile off the bare floor (restacked onto foreground coffee table below)
+				mi.visible = false
 			elif mi.mesh is BoxMesh and mi.position.y <= 1.60 and (absf(mi.position.z - WALL_Z) < 0.20 or absf(mi.position.x + 0.9) < 0.25 or absf(mi.position.x - (room_len + 0.9)) < 0.25):
 				if mi.material_override == _wood("Mahogany"):
 					mi.material_override = satin_wood
@@ -2090,6 +2093,9 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 			_enable_shadows_recursive(n, true)
 		if model == "sconce":
 			_light_sconce_globes(n, 2.2)
+
+	# Replace square fire spark quads with soft round glowing embers
+	_soften_fire_embers(root)
 
 	# Keep flame ambience bases scaled to low coal fire
 	if amb != null:
@@ -2126,12 +2132,29 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 		cs.height = cr * 1.4
 		_add(root, cs, coal_mat, Vector3(cx, 0.29 + float(ci % 2) * 0.02, WALL_Z + 0.50))
 
-	# Portrait of a former dean hung prominently on the chimney breast above the hearth mantelpiece (clear of crest relief)
-	var dean_frame := prop(root, "portrait_frame", Vector3(x_hearth, 3.20, WALL_Z + 0.80), 0.0, Vector2.ZERO, 1.15)
+	# Dim, serious 19th-century oil portrait of a former dean above the hearth mantelpiece
+	var dean_frame := prop(root, "portrait_frame", Vector3(x_hearth, 3.30, WALL_Z + 0.80), 0.0, Vector2.ZERO, 1.15)
 	dean_frame.name = "RpgDeanPortraitFrame"
-	var dean_canvas := _quad(root, Vector2(0.92, 1.26), Vector3(x_hearth, 3.20, WALL_Z + 0.84), CampusMaterials.picture("portrait_dean_rpg", CampusTextures.portrait(1), 0.58))
+	for fm_v in dean_frame.find_children("*", "MeshInstance3D", true, false):
+		var fm := fm_v as MeshInstance3D
+		if fm.mesh == null:
+			continue
+		for s in range(fm.mesh.get_surface_count()):
+			var fmat := fm.get_active_material(s) as StandardMaterial3D
+			if fmat != null and (fmat.resource_name.contains("Gilt") or fmat.resource_name.contains("Brass")):
+				var aged_gilt := fmat.duplicate() as StandardMaterial3D
+				aged_gilt.albedo_color = Color(0.38, 0.26, 0.11)
+				aged_gilt.roughness = 0.58
+				aged_gilt.metallic = 0.34
+				aged_gilt.metallic_specular = 0.12
+				fm.set_surface_override_material(s, aged_gilt)
+	var dean_oil_mat := CampusMaterials.picture("portrait_dean_oil_rpg", CampusTextures.dean_oil_portrait(), 0.78)
+	dean_oil_mat.metallic_specular = 0.04
+	var dean_canvas := _quad(root, Vector2(0.92, 1.26), Vector3(x_hearth, 3.30, WALL_Z + 0.84), dean_oil_mat)
 	dean_canvas.name = "RpgDeanPortrait"
 	dean_canvas.set_meta("campus_part", "PortraitCanvas")
+	# Place tidy books on the foreground coffee table instead of bare floor
+	_book_pile(root, Vector3(11.68, 0.442, 3.34), 3, 9)
 
 	# Tufted leather wingback chairs drawn around the coal fire (rich worn oxblood/chestnut leather)
 	var worn_leather := StandardMaterial3D.new()
@@ -2358,8 +2381,14 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 	if amb != null:
 		amb.window_views.clear()
 		amb.rain_materials.clear()
+		for h_entry in amb.halos:
+			var hn_h := h_entry.get("node", null) as Node3D
+			if is_instance_valid(hn_h):
+				hn_h.visible = false
+		amb.halos.clear()
 
-	# Pass 1: Restyle floor, rugs, afternoon arched lancet windows, golden sun shafts, and enable real shadows
+	# Pass 1: Restyle floor, rugs, afternoon arched lancet windows (strictly inside pointed stone), golden sun shafts,
+	# matte library wood/iron (zero white edges), and crisp on-shade emerald banker's lamps (zero offset green smears).
 	var aft_glass_idx := 0
 	for child in root.get_children():
 		if not (child is Node3D):
@@ -2374,45 +2403,64 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 				mi.material_override = floor_rpg_mat
 			elif part == "RugRunner":
 				mi.material_override = quiet_runner_mat
-			elif part == "WindowGlass" or part == "WindowSky":
+			elif part == "WindowGlass":
 				var qm := mi.mesh as QuadMesh
 				var asp := (qm.size.x / maxf(0.1, qm.size.y)) if qm != null else 0.5
-				var atex := WindowViews.arkham_day("afternoon", aft_glass_idx, asp, part == "WindowSky")
+				var atex := WindowViews.arkham_day("afternoon", aft_glass_idx, asp, false)
 				aft_glass_idx += 1
-				mi.material_override = CampusMaterials.picture("arkham_aft_%d" % aft_glass_idx, atex, 0.22, 1.55)
+				mi.material_override = CampusMaterials.picture("arkham_aft_%d" % aft_glass_idx, atex, 0.22, 1.45)
+			elif part == "WindowSky":
+				# Mask Gothic lancet top & oculus sky strictly inside the pointed stone openings (no white ears sticking out!)
+				var qm := mi.mesh as QuadMesh
+				var asp := (qm.size.x / maxf(0.1, qm.size.y)) if qm != null else 1.0
+				var atex := WindowViews.arkham_day("afternoon", aft_glass_idx, asp, true)
+				aft_glass_idx += 1
+				var shape := "oculus" if mi.position.y > 3.45 else ("lancet_tip" if mi.position.y > 3.05 else "lancet_arch")
+				mi.position.z = WALL_Z + 0.14
+				mi.material_override = _mask_gothic_sky_material(atex, shape, "arkham_aft_sky_%d" % aft_glass_idx)
 			elif part == "WindowRain":
 				mi.visible = false
 			elif part == "WindowMist":
+				mi.visible = false
+			elif part == "" and mi.mesh is QuadMesh and mi.position.y > 2.55 and absf(mi.position.z - (WALL_Z + 0.179)) < 0.04:
+				# Hide unmasked square leading overlay quads over Gothic sky tracery (cames are drawn inside the masked sky)
 				mi.visible = false
 			elif part == "MoonShaft":
 				# Transform cool moon shafts into warm golden October afternoon sunbeams!
 				mi.set_meta("rpg_high_only", true)
 				if mi.material_override is StandardMaterial3D:
 					var gm := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-					gm.albedo_color = Color(1.0, 0.84, 0.44, 0.28)
+					gm.albedo_color = Color(1.0, 0.84, 0.44, 0.26)
 					mi.material_override = gm
 			elif part == "LampBounce":
 				mi.visible = false
-			elif n.name == "Halo" and n.position.y > 4.0:
+			elif String(n.name).begins_with("Halo"):
+				# Hide ALL offset floating halo smear billboards in Library (shades glow directly on the 3D geometry!)
 				n.visible = false
 
-		if model in ["lectern", "spiral_stair", "reading_table", "cage_gate", "mezzanine", "stack_lower", "stack_upper", "card_catalog", "ottoman"]:
+		if model in ["lectern", "spiral_stair", "reading_table", "cage_gate", "mezzanine", "stack_lower", "stack_upper", "card_catalog", "ottoman", "library_ladder"]:
 			_enable_shadows_recursive(n, true)
-		if model == "lectern" or model == "reading_table":
-			# Enhance emerald banker's shade glow on library lamps
+		if model in ["mezzanine", "stack_lower", "stack_upper", "library_ladder", "lectern", "reading_table", "card_catalog", "spiral_stair"]:
+			# Dull specular reflection on shelf fronts, gallery floor edge, and dark iron so zero edges flash white
+			var darken := 0.82 if model in ["mezzanine", "stack_lower", "stack_upper"] else 0.92
+			_matte_library_furniture(n, darken)
+		if model == "lectern" or model == "reading_table" or model == "card_catalog":
+			# Crisp warm emerald glass glow directly ON each 3D banker's lamp shade (zero offset smear)
 			for dm_v in n.find_children("*", "MeshInstance3D", true, false):
 				var dm := dm_v as MeshInstance3D
 				if dm.mesh == null:
 					continue
 				for s in range(dm.mesh.get_surface_count()):
 					var cur_m := dm.get_active_material(s) as StandardMaterial3D
-					if cur_m != null and (cur_m.resource_name.contains("LampGreen") or cur_m.resource_name.contains("GreenGlass") or cur_m.resource_name.contains("Shade")):
+					if cur_m != null and (cur_m.resource_name.contains("BankerGlass") or cur_m.resource_name.contains("LampGreen") or cur_m.resource_name.contains("GreenGlass") or cur_m.resource_name.contains("Shade")):
 						var shade_m := cur_m.duplicate() as StandardMaterial3D
-						shade_m.albedo_color = Color(0.08, 0.44, 0.19)
-						shade_m.roughness = 0.14
+						shade_m.albedo_color = Color(0.06, 0.46, 0.18)
+						shade_m.roughness = 0.24
+						shade_m.metallic = 0.0
+						shade_m.metallic_specular = 0.16
 						shade_m.emission_enabled = true
-						shade_m.emission = Color(0.16, 0.64, 0.26)
-						shade_m.emission_energy_multiplier = 0.80
+						shade_m.emission = Color(0.10, 0.72, 0.26)
+						shade_m.emission_energy_multiplier = 1.65
 						dm.set_surface_override_material(s, shade_m)
 
 	# Tune ceiling chandeliers down so tall afternoon windows + banker's lamps dominate while dark stacks tower behind
@@ -2422,20 +2470,20 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 			if not is_instance_valid(l):
 				continue
 			if l.name == "ChandelierLight":
-				l.light_energy = 0.58
+				l.light_energy = 0.48
 				l.omni_range = 15.0
 				l.shadow_enabled = false
-				l_entry["base"] = 0.58
+				l_entry["base"] = 0.48
 			elif l.name == "LecternLampLight":
 				l.light_color = Color(1.0, 0.84, 0.52)
-				l.light_energy = 1.55
+				l.light_energy = 1.45
 				l.omni_range = 5.5
-				l_entry["base"] = 1.55
+				l_entry["base"] = 1.45
 			elif l.name == "ReadingLampLight":
 				l.light_color = Color(1.0, 0.82, 0.48)
-				l.light_energy = 2.0
+				l.light_energy = 1.85
 				l.omni_range = 6.5
-				l_entry["base"] = 2.0
+				l_entry["base"] = 1.85
 
 	# Open January wireless bulletin ledger on the long oak reading table
 	var bulletin_mat := CampusMaterials.picture("lib_wireless_ledger", CampusTextures.printed_page("letter", false), 0.92)
@@ -2451,6 +2499,7 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 	var fg_table := prop(root, "coffee_table", Vector3(15.20, 0.0, 3.25), -14.0, Vector2(1.4, 0.8), 1.10)
 	fg_table.name = "RpgLibFgTable"
 	_enable_shadows_recursive(fg_table, true)
+	_matte_library_furniture(fg_table, 0.90)
 	_book_pile(root, Vector3(15.05, LOW_TABLE_TOP_Y * 0.88, 3.20), 5, 13)
 	_book_pile(root, Vector3(14.42, 0.0, 3.22), 4, 7)
 
@@ -2459,27 +2508,27 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 	sun_spot.name = "RpgLibrarySunSpot"
 	sun_spot.position = Vector3(16.85, 4.15, -2.55)
 	sun_spot.light_color = Color(1.0, 0.84, 0.50)
-	sun_spot.light_energy = 7.2
+	sun_spot.light_energy = 5.8
 	sun_spot.spot_range = 15.0
 	sun_spot.spot_attenuation = 0.95
-	sun_spot.spot_angle = 68.0
-	sun_spot.spot_angle_attenuation = 1.18
+	sun_spot.spot_angle = 66.0
+	sun_spot.spot_angle_attenuation = 1.22
 	sun_spot.shadow_enabled = true
 	sun_spot.shadow_bias = 0.04
 	sun_spot.shadow_blur = 2.4
 	sun_spot.light_volumetric_fog_energy = 2.4
 	root.add_child(sun_spot)
-	sun_spot.look_at(Vector3(14.40, 0.0, 1.35), Vector3.UP)
+	sun_spot.look_at(Vector3(15.40, 0.0, 1.35), Vector3.UP)
 
 	# Secondary Warm Lectern Key framing Armitage, the iron rail, and Dyer in the left nave
 	var lectern_spot := SpotLight3D.new()
 	lectern_spot.name = "RpgLibraryLecternSpot"
 	lectern_spot.position = Vector3(9.45, 3.15, -1.35)
 	lectern_spot.light_color = Color(1.0, 0.84, 0.52)
-	lectern_spot.light_energy = 3.8
+	lectern_spot.light_energy = 3.4
 	lectern_spot.spot_range = 10.5
 	lectern_spot.spot_attenuation = 1.05
-	lectern_spot.spot_angle = 72.0
+	lectern_spot.spot_angle = 70.0
 	lectern_spot.spot_angle_attenuation = 1.25
 	lectern_spot.shadow_enabled = true
 	lectern_spot.shadow_bias = 0.04
@@ -2489,23 +2538,23 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 	root.add_child(lectern_spot)
 	lectern_spot.look_at(Vector3(11.45, 0.45, -0.75), Vector3.UP)
 
-	# Cool quiet stone-hall / north-sky secondary light grazing the towering upper stacks & iron railings
-	var cool_clerestory := _light(root, Vector3(11.8, 4.75, 1.10), Color(0.58, 0.72, 0.94), 1.65, 16.5, false)
+	# Cool quiet stone-hall secondary fill positioned away from the gallery deck edge (no white edge grazing)
+	var cool_clerestory := _light(root, Vector3(12.2, 3.60, 2.35), Color(0.58, 0.72, 0.94), 1.05, 16.5, false)
 	cool_clerestory.name = "RpgLibraryCoolFill"
-	cool_clerestory.omni_attenuation = 1.05
-	cool_clerestory.set_meta("rpg_high_energy", 1.65)
-	cool_clerestory.set_meta("rpg_low_energy", 2.35)
+	cool_clerestory.omni_attenuation = 1.08
+	cool_clerestory.set_meta("rpg_high_energy", 1.05)
+	cool_clerestory.set_meta("rpg_low_energy", 1.55)
 
 	# Low-quality indirect bounce stand-in (0 on High where SSIL carries bounce)
-	var low_bounce := _light(root, Vector3(13.2, 3.30, 1.40), Color(0.96, 0.86, 0.68), 0.0, 20.0, false)
+	var low_bounce := _light(root, Vector3(13.2, 3.20, 1.85), Color(0.96, 0.86, 0.68), 0.0, 20.0, false)
 	low_bounce.name = "RpgLowBounceFill"
-	low_bounce.omni_attenuation = 0.85
+	low_bounce.omni_attenuation = 0.88
 	low_bounce.light_volumetric_fog_energy = 0.0
 	low_bounce.set_meta("rpg_high_energy", 0.0)
-	low_bounce.set_meta("rpg_low_energy", 2.05)
+	low_bounce.set_meta("rpg_low_energy", 1.85)
 
 	if amb != null:
-		amb.spot_lamp_lights.append({"light": lectern_spot, "base": 3.8, "seed": 4.2, "flicker": 0.025})
+		amb.spot_lamp_lights.append({"light": lectern_spot, "base": 3.4, "seed": 4.2, "flicker": 0.025})
 
 	# Gold dust hanging quietly in the tall arched afternoon window light (High-only)
 	_make_rpg_dust_zone(root, "RpgLibraryGoldDust1", Vector3(16.2, 2.35, -1.25), Vector3(1.65, 1.45, 1.25), Color(1.0, 0.86, 0.48, 0.30), 28)
@@ -2534,4 +2583,103 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 		"sun_spot": sun_spot,
 		"lectern_spot": lectern_spot,
 	}
+
+
+## Replaces bare square fire spark particles with soft round glowing embers.
+static func _soften_fire_embers(root: Node3D) -> void:
+	for em_v in root.find_children("Embers", "CPUParticles3D", true, false):
+		var em := em_v as CPUParticles3D
+		var sq := QuadMesh.new()
+		sq.size = Vector2(0.036, 0.036)
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.albedo_texture = CampusTextures.soft_mote()
+		sm.albedo_color = Color(1.0, 0.64, 0.22, 0.95)
+		sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		sq.material = sm
+		em.mesh = sq
+
+
+## Dulls shelf wood, gallery timber deck, and dark iron specularity so no edge flashes white under oblique light.
+static func _matte_library_furniture(node: Node3D, darken_wood: float = 0.86) -> void:
+	for mi_v in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_v as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var cur := mi.get_active_material(s) as StandardMaterial3D
+			if cur == null:
+				continue
+			var rname := cur.resource_name
+			if rname.contains("LampGreen") or rname.contains("GreenGlass") or rname.contains("Shade") or rname.contains("Glass") or rname.contains("Page"):
+				continue
+			var dup := cur.duplicate() as StandardMaterial3D
+			if rname.contains("Iron"):
+				dup.roughness = maxf(dup.roughness, 0.68)
+				dup.metallic = minf(dup.metallic, 0.40)
+				dup.metallic_specular = minf(dup.metallic_specular, 0.12)
+				dup.albedo_color = dup.albedo_color * Color(0.86, 0.86, 0.88, 1.0)
+			elif rname.contains("Brass") or rname.contains("Gilt"):
+				dup.roughness = maxf(dup.roughness, 0.44)
+				dup.metallic_specular = minf(dup.metallic_specular, 0.30)
+			else:
+				# Wood shelves, mezzanine deck, book bindings, trim: velvety matte antique finish
+				dup.roughness = maxf(dup.roughness, 0.94)
+				dup.metallic = 0.0
+				dup.metallic_specular = 0.02
+				if rname.contains("Oak") or rname.contains("Walnut") or rname.contains("Mahogany") or rname.contains("Wood") or mi.name.contains("Deck") or mi.name.contains("Shelf"):
+					dup.albedo_color = dup.albedo_color * Color(darken_wood, darken_wood * 0.98, darken_wood * 0.94, 1.0)
+			mi.set_surface_override_material(s, dup)
+
+
+## Masks a Library afternoon sky texture strictly inside a pointed Gothic arch or round oculus (zero square ears).
+static func _mask_gothic_sky_material(src_tex: Texture2D, shape: String, key: String) -> StandardMaterial3D:
+	var src_img := src_tex.get_image()
+	var img := src_img.duplicate() as Image
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in range(h):
+		var v := 1.0 - float(y) / float(maxi(1, h - 1)) # 0 bottom .. 1 top
+		for x in range(w):
+			var u := float(x) / float(maxi(1, w - 1))
+			var du := absf(u - 0.5)
+			var inside := false
+			if shape == "oculus":
+				var dv := (float(y) / float(maxi(1, h - 1))) - 0.5
+				inside = (du * du + dv * dv) <= (0.43 * 0.43)
+			elif shape == "lancet_tip":
+				# Sharp pointed Gothic peak tapering strictly inside LancetFrame stone
+				var max_half := 0.40 * pow(maxf(0.0, 1.0 - v), 0.82)
+				inside = du <= max_half
+			else:
+				# Lower Gothic arch shoulder tapering cleanly inward toward the pointed peak
+				var max_half := 0.46 * (1.0 - 0.46 * pow(v, 1.15))
+				inside = du <= max_half
+			var c := img.get_pixel(x, y)
+			if not inside:
+				img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
+			else:
+				# Subtle diamond lead cames drawn cleanly inside the masked stone opening
+				var a_came := fposmod(u * 2.5 + v * 2.5, 1.0)
+				var b_came := fposmod(u * 2.5 - v * 2.5, 1.0)
+				if a_came < 0.055 or b_came < 0.055:
+					c = c.darkened(0.72)
+				img.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
+	var masked_tex := ImageTexture.create_from_image(img)
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = key
+	mat.albedo_texture = masked_tex
+	mat.emission_enabled = true
+	mat.emission_texture = masked_tex
+	mat.emission_energy_multiplier = 1.40
+	mat.roughness = 0.24
+	mat.metallic_specular = 0.08
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.alpha_scissor_threshold = 0.5
+	return mat
 

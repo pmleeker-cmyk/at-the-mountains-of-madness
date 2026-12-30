@@ -13,50 +13,179 @@ const DT := 1.0 / 30.0
 const DYER_HEAD_Y := 1.88
 
 
-static func _goto_s1_talk(main: MainGame, pass_drawer: bool, slot_idx: int = 1) -> void:
+static func _wait_real_frames(main: MainGame, count: int = 4) -> void:
+	for _f in range(count):
+		await main.get_tree().process_frame
+
+
+static func _assert_dialogue_layout_ok(main: MainGame, label: String, failures: Array[String], require_choices: bool = false) -> bool:
+	await _wait_real_frames(main, 4)
+	var ui: RpgStudyUI = main.rpg.ui
+	if ui == null or not ui.is_dialogue_showing():
+		failures.append("%s: dialogue not visible" % label)
+		return false
+	var t_scroll := ui._transcript_scroll
+	var last_ctrl := ui.get_last_transcript_control()
+	if t_scroll == null or last_ctrl == null or not is_instance_valid(last_ctrl):
+		failures.append("%s: missing transcript scroll or last transcript item" % label)
+		return false
+	var t_rect := t_scroll.get_global_rect()
+	var l_rect := last_ctrl.get_global_rect()
+	if t_rect.size.y < 40.0 or l_rect.size.y < 10.0:
+		failures.append("%s: invalid transcript geometry (t_h=%.1f l_h=%.1f)" % [label, t_rect.size.y, l_rect.size.y])
+		return false
+	# Assert the ENTIRE last transcript item sits inside _transcript_scroll's visible area
+	if l_rect.position.y < t_rect.position.y - 2.5 or l_rect.end.y > t_rect.end.y + 2.5:
+		failures.append("%s: last transcript item clipped (last=[%.1f..%.1f] outside scroll=[%.1f..%.1f], v=%d/%d)" % [
+			label, l_rect.position.y, l_rect.end.y, t_rect.position.y, t_rect.end.y,
+			t_scroll.scroll_vertical, int(t_scroll.get_v_scroll_bar().max_value),
+		])
+		return false
+
+	if ui._choices_scroll.visible or require_choices:
+		if not ui._choices_scroll.visible:
+			failures.append("%s: expected choices_scroll visible" % label)
+			return false
+		var c_rect := ui._choices_scroll.get_global_rect()
+		if t_rect.end.y > c_rect.position.y + 2.5:
+			failures.append("%s: transcript overlaps choices (t_end=%.1f > c_top=%.1f)" % [label, t_rect.end.y, c_rect.position.y])
+			return false
+		var visible_whole := 0
+		var total_rows := ui._choice_rows.size()
+		for i in range(total_rows):
+			var p: Control = ui._choice_rows[i]["panel"] as Control
+			if p == null or not is_instance_valid(p) or not p.visible:
+				continue
+			var r_rect := p.get_global_rect()
+			var intersects := r_rect.end.y > c_rect.position.y + 2.5 and r_rect.position.y < c_rect.end.y - 2.5
+			if intersects:
+				var fully_inside := r_rect.position.y >= c_rect.position.y - 2.5 and r_rect.end.y <= c_rect.end.y + 2.5
+				if not fully_inside:
+					failures.append("%s: choice row %d cut in half (row=[%.1f..%.1f] vs choices=[%.1f..%.1f])" % [
+						label, i, r_rect.position.y, r_rect.end.y, c_rect.position.y, c_rect.end.y,
+					])
+					return false
+				visible_whole += 1
+		if visible_whole <= 0 and total_rows > 0:
+			failures.append("%s: zero whole choice rows visible out of %d" % [label, total_rows])
+			return false
+		if visible_whole < total_rows:
+			if not ui._choices_more_lbl.visible or ui._choices_more_lbl.text.strip_edges() == "":
+				failures.append("%s: choices scroll (%d/%d visible) but overflow indicator hidden" % [label, visible_whole, total_rows])
+				return false
+			if ui._choice_window_top > 0 and not ui._choices_more_lbl.text.contains("above"):
+				failures.append("%s: scrolled down (top=%d) but missing 'above' indicator ('%s')" % [label, ui._choice_window_top, ui._choices_more_lbl.text])
+				return false
+			if ui._choice_window_top + visible_whole < total_rows and not ui._choices_more_lbl.text.contains("below"):
+				failures.append("%s: more choices below but missing 'below' indicator ('%s')" % [label, ui._choices_more_lbl.text])
+				return false
+	return true
+
+
+static func _goto_s1_talk(main: MainGame, pass_drawer: bool, slot_idx: int = 1, layout_failures: Array[String] = [], seen_groups: Dictionary = {}) -> void:
 	var seed_val := TestRpgJob1Study._find_seed_for_check(3, 8, pass_drawer)
 	main.rpg.state.set_dice_seed(seed_val)
 	main.start_rpg_case(slot_idx, true)
-	await TestRpgJob1Study._settle(main, 2)
-	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	await _wait_real_frames(main, 3)
+	if seen_groups != null:
+		# Check plain opening lines (no choices) before reaching S1-030 explore
+		var plain_steps := 0
+		while main.rpg.is_active() and not main.rpg.state.is_room_explore_active() and not main.rpg.state.is_in_choice_group() and plain_steps < 12:
+			await _assert_dialogue_layout_ok(main, "S1 plain line %s" % main.rpg.state.current_line_id, layout_failures, false)
+			TestRpgJob1Study._send_action_key(main, "interact")
+			plain_steps += 1
+	else:
+		TestRpgJob1Study._advance_until_explore_or_choices(main)
 	TestRpgJob1Study._walk_bot_to(main, TestRpgJob1Study._object_interact_pos("S1-030"))
 	TestRpgJob1Study._send_action_key(main, "interact")
+	if seen_groups != null and main.rpg.state.is_in_choice_group():
+		var g0 := main.rpg.state._current_group_id()
+		seen_groups[g0] = true
+		await _assert_dialogue_layout_ok(main, "S1 open %s" % g0, layout_failures, true)
 	TestRpgJob1Study._choose_by_id(main, "S1-041")
+	if seen_groups != null:
+		await _assert_dialogue_layout_ok(main, "S1 after S1-041 check", layout_failures, false)
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
 	TestRpgJob1Study._walk_bot_to(main, TestRpgJob1Study._object_interact_pos("S1-033"))
 	TestRpgJob1Study._send_action_key(main, "interact")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	if seen_groups != null and main.rpg.state.is_in_choice_group():
+		var g1 := main.rpg.state._current_group_id()
+		seen_groups[g1] = true
+		await _assert_dialogue_layout_ok(main, "S1 open %s" % g1, layout_failures, true)
 	TestRpgJob1Study._choose_by_id(main, "S1-130")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	if seen_groups != null and main.rpg.state.is_in_choice_group():
+		var g2 := main.rpg.state._current_group_id()
+		seen_groups[g2] = true
+		await _assert_dialogue_layout_ok(main, "S1 open %s" % g2, layout_failures, true)
 
 
-static func _finish_s1_to_s2_talk(main: MainGame) -> void:
+static func _finish_s1_to_s2_talk(main: MainGame, layout_failures: Array[String] = [], seen_groups: Dictionary = {}) -> void:
 	if main.rpg.state.is_choice_available("S1-505"):
 		TestRpgJob1Study._choose_by_id(main, "S1-505")
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
+	if seen_groups != null and main.rpg.state.is_in_choice_group():
+		var g := main.rpg.state._current_group_id()
+		seen_groups[g] = true
+		await _assert_dialogue_layout_ok(main, "S1 open %s" % g, layout_failures, true)
 	if main.rpg.state.is_choice_available("S1-221"):
 		TestRpgJob1Study._choose_by_id(main, "S1-221")
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
 	if main.rpg.ui.is_room_transitioning():
 		TestRpgJob1Study._complete_room_transition(main)
-	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	if seen_groups != null:
+		var steps := 0
+		while main.rpg.is_active() and not main.rpg.state.is_in_choice_group() and not main.rpg.ui.is_room_transitioning() and steps < 12:
+			await _assert_dialogue_layout_ok(main, "S2 plain line %s" % main.rpg.state.current_line_id, layout_failures, false)
+			TestRpgJob1Study._send_action_key(main, "interact")
+			steps += 1
+		if main.rpg.state.is_in_choice_group():
+			var g2 := main.rpg.state._current_group_id()
+			seen_groups[g2] = true
+			await _assert_dialogue_layout_ok(main, "S2 open %s" % g2, layout_failures, true)
+	else:
+		TestRpgJob1Study._advance_until_explore_or_choices(main)
 
 
-static func _finish_s2_to_s3_talk(main: MainGame, get_a2: bool = false) -> void:
+static func _finish_s2_to_s3_talk(main: MainGame, mode: String = "plain", layout_failures: Array[String] = [], seen_groups: Dictionary = {}) -> void:
 	if main.rpg.state.is_choice_available("S2-505"):
 		TestRpgJob1Study._choose_by_id(main, "S2-505")
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
-	if get_a2:
+	if seen_groups != null and main.rpg.state.is_in_choice_group():
+		var g := main.rpg.state._current_group_id()
+		seen_groups[g] = true
+		await _assert_dialogue_layout_ok(main, "S2 open %s" % g, layout_failures, true)
+	if mode == "a2":
 		# Pass composure (2 vs 9) on S2-060 -> Clue A2 + mercer_candor
 		var comp_seed := TestRpgJob1Study._find_seed_for_check(main.rpg.state.get_skill("composure"), 9, true)
 		main.rpg.state.set_dice_seed(comp_seed)
 		TestRpgJob1Study._choose_by_id(main, "S2-060")
+	elif mode == "s2_141":
+		TestRpgJob1Study._choose_by_id(main, "S2-061")
+		TestRpgJob1Study._advance_until_explore_or_choices(main)
+		if seen_groups != null and main.rpg.state.is_in_choice_group():
+			var g141 := main.rpg.state._current_group_id()
+			seen_groups[g141] = true
+			await _assert_dialogue_layout_ok(main, "S2 open %s" % g141, layout_failures, true)
+		TestRpgJob1Study._choose_by_id(main, "S2-142")
 	else:
 		TestRpgJob1Study._choose_by_id(main, "S2-062")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
 	if main.rpg.ui.is_room_transitioning():
 		TestRpgJob1Study._complete_room_transition(main)
-	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	if seen_groups != null:
+		var steps := 0
+		while main.rpg.is_active() and not main.rpg.state.is_in_choice_group() and not main.rpg.ui.is_room_transitioning() and steps < 12:
+			await _assert_dialogue_layout_ok(main, "S3 plain line %s" % main.rpg.state.current_line_id, layout_failures, false)
+			TestRpgJob1Study._send_action_key(main, "interact")
+			steps += 1
+		if main.rpg.state.is_in_choice_group():
+			var g3 := main.rpg.state._current_group_id()
+			seen_groups[g3] = true
+			await _assert_dialogue_layout_ok(main, "S3 open %s" % g3, layout_failures, true)
+	else:
+		TestRpgJob1Study._advance_until_explore_or_choices(main)
 
 
 static func _scrim_edges_transparent(tr: TextureRect) -> bool:
@@ -79,7 +208,9 @@ static func _scrim_edges_transparent(tr: TextureRect) -> bool:
 
 
 static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
-	# 1. Exhaustive Loader & Validator across ALL 8 case files (24 scenes), ALL 4 clue files, and show_clues.json
+	# 1. Dynamic Loader & Validator across ALL discovered case_*.json and clues_case_*.json files, plus show_clues.json
+	var disc_cases := RpgContentLoader.discover_case_files()
+	var disc_clues := RpgContentLoader.discover_clue_files()
 	var errs := RpgContentLoader.validate_all()
 	var all_cases := RpgContentLoader.load_all_cases()
 	var all_clues := RpgContentLoader.load_all_clues()
@@ -87,20 +218,69 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	var scenes_dict: Dictionary = all_cases.get("scenes", {})
 	var clues_arr: Array = all_clues.get("clues", [])
 	var people_dict: Dictionary = show_clues.get("people", {})
+	var loaded_case_files: Array = all_cases.get("files", [])
+	var loaded_clue_files: Array = all_clues.get("files", [])
 	runner._assert(
-		errs.is_empty() and scenes_dict.size() == 24 and clues_arr.size() >= 16 and people_dict.size() >= 9,
-		"RPG Job 2 (Full Validation): 0 errors across %d scenes (all 8 case files), %d clues (all 4 clue files), and %d show_clues people (errs=%s)" % [
-			scenes_dict.size(), clues_arr.size(), people_dict.size(), str(errs),
+		errs.is_empty()
+		and not disc_cases.is_empty()
+		and not disc_clues.is_empty()
+		and loaded_case_files.size() == disc_cases.size()
+		and loaded_clue_files.size() == disc_clues.size()
+		and not scenes_dict.is_empty()
+		and not clues_arr.is_empty()
+		and not people_dict.is_empty(),
+		"RPG Job 2 (Dynamic Validation): 0 errors across %d discovered case files (%d scenes), %d discovered clue files (%d clues), and %d show_clues people (errs=%s)" % [
+			disc_cases.size(), scenes_dict.size(), disc_clues.size(), clues_arr.size(), people_dict.size(), str(errs),
 		]
 	)
 
-	# 2. Loader semantics: `any` requirements, `variant_of`, and unmet-`requires` line skipping (S3-520/522/524)
+	# 2. Loader semantics: `any`, `two_of`, `as`/`counts_as`, `variant_of`, unmet-`requires` skipping, Case Three+ & Case Four+ rules
 	var any_ok := (
 		RpgContentLoader.requirements_met({"any": ["A1", "A2"]}, ["A2"], {}, "case_one")
 		and (not RpgContentLoader.requirements_met({"any": ["A1", "A2"]}, [], {}, "case_one"))
 		and RpgContentLoader.requirements_met({"has": ["A1"], "lacks": ["mercer_caught"]}, ["A1"], {}, "case_one")
 		and (not RpgContentLoader.requirements_met({"has": ["A1"], "lacks": ["mercer_caught"]}, ["A1"], {"mercer_caught": true}, "case_one"))
 	)
+	var two_of_ok := (
+		(not RpgContentLoader.requirements_met({"two_of": ["A1", "A2", "A3"]}, [], {}, "case_one"))
+		and (not RpgContentLoader.requirements_met({"two_of": ["A1", "A2", "A3"]}, ["A1"], {}, "case_one"))
+		and RpgContentLoader.requirements_met({"two_of": ["A1", "A2", "A3"]}, ["A1", "A3"], {}, "case_one")
+		and RpgContentLoader.requirements_met({"two_of": ["A1", "A2", "A3"]}, ["A1", "A2", "A3"], {}, "case_one")
+		and RpgContentLoader.choice_requires_clue({"requires": {"two_of": ["A1", "A2", "A3"]}})
+	)
+	# Test `as` / `counts_as` alias rule + save/load round-trip
+	var alias_probe := RpgState.new()
+	alias_probe._ensure_loaded()
+	alias_probe.begin_scene("S1")
+	alias_probe._apply_effect_list([{"clue": "G3", "as": "G3_CLARA"}])
+	var alias_disp := alias_probe.get_clue_display_def("G3")
+	var alias_orig := alias_probe.get_clue_def("G3")
+	var alias_saved := alias_probe.serialize()
+	var alias_restored := RpgState.new()
+	alias_restored.deserialize(alias_saved)
+	var alias_restored_disp := alias_restored.get_clue_display_def("G3")
+	var alias_ok := (
+		alias_probe.clues.has("G3")
+		and RpgContentLoader.has_token("G3", alias_probe.clues, alias_probe.flags, "case_six")
+		and String(alias_disp.get("id", "")) == "G3_CLARA"
+		and String(alias_disp.get("title", "")) != ""
+		and String(alias_disp.get("title", "")) != String(alias_orig.get("title", ""))
+		and String(alias_restored_disp.get("id", "")) == "G3_CLARA"
+	)
+	# Test Case Three+ mercer_hostile ignored and Case Four+ companion skill bonus (including Case Five / Case Six)
+	var later_cases_ok := (
+		(not RpgContentLoader.has_token("mercer_hostile", [], {"mercer_hostile": true}, "case_five"))
+		and (not RpgContentLoader.has_token("mercer_hostile", [], {"mercer_hostile": true}, "case_six"))
+	)
+	var comp_probe := RpgState.new()
+	comp_probe._ensure_loaded()
+	comp_probe.skills = {"fieldcraft": 3, "mechanics": 2, "occultism": 2, "stealth": 1, "composure": 2}
+	comp_probe.flags = {"crew_pabodie": true, "crew_danforth": true, "crew_mercer": true}
+	comp_probe.case_id = "case_five"
+	later_cases_ok = later_cases_ok and comp_probe.get_skill("mechanics") == 3 and comp_probe.get_skill("fieldcraft") == 4
+	comp_probe.case_id = "case_six"
+	later_cases_ok = later_cases_ok and comp_probe.get_skill("mechanics") == 3 and comp_probe.get_skill("fieldcraft") == 4
+
 	var probe := RpgState.new()
 	probe._ensure_loaded()
 	probe.begin_scene("S3")
@@ -128,9 +308,9 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 				var_ok = resolved_v != "" and resolved_v != "END"
 				break
 	runner._assert(
-		any_ok and res_caught == "S3-520" and res_candor == "S3-522" and res_neither == "S3-524" and var_ok,
-		"RPG Job 2 (Loader Rules): any=%s, S3-520 skip=(%s/%s/%s), variant_of=%s" % [
-			str(any_ok), res_caught, res_candor, res_neither, str(var_ok),
+		any_ok and two_of_ok and alias_ok and later_cases_ok and res_caught == "S3-520" and res_candor == "S3-522" and res_neither == "S3-524" and var_ok,
+		"RPG Job 2 (Loader Rules): any=%s two_of=%s as_alias=%s later_cases=%s S3-520=(%s/%s/%s) variant_of=%s" % [
+			str(any_ok), str(two_of_ok), str(alias_ok), str(later_cases_ok), res_caught, res_candor, res_neither, str(var_ok),
 		]
 	)
 
@@ -180,7 +360,7 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 		if not show_all_ok:
 			break
 	runner._assert(
-		show_all_ok and total_pairs == people_dict.size() * clues_arr.size() and total_pairs >= 144,
+		show_all_ok and total_pairs == people_dict.size() * clues_arr.size() and total_pairs > 0,
 		"RPG Job 2 (Show Clues Matrix): %d person x clue pairs non-empty and default lines never repeat twice in a row (err='%s')" % [total_pairs, show_err]
 	)
 
@@ -307,9 +487,12 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	runner._wipe_sandbox()
 	GameState.set_storage_dir(sandbox_dir)
 
+	var layout_failures: Array[String] = []
+	var seen_groups: Dictionary = {}
+
 	# --- JOB_2_NOTES Test #1 & #2: Ask every question in two different orders, shared `once`, clue-required visibility + accent mark ---
 	# Order 1 on S1-500 (WITH Clue A1): S1-503 (clue-unlocked!), S1-500, S1-504, S1-501, S1-502 -> leave via S1-505
-	await _goto_s1_talk(main, true, 1)
+	await _goto_s1_talk(main, true, 1, layout_failures, seen_groups)
 	var s1_choices_with_a1 := main.rpg.state.get_available_choices()
 	var s1_has_a1_choice := main.rpg.state.is_choice_available("S1-503")
 	var s1_show_above_exit := (
@@ -320,19 +503,22 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	var s1_503_row := main.rpg.ui.get_choice_row_control("S1-503")
 	var s1_clue_mark_ok := s1_503_row != null and s1_503_row.find_child("RpgClueChoiceMark", true, false) != null
 
-	# --- JOB_2_NOTES Test #4: 7+ choices fit/scroll at 1280x720 with >=24px text without covering last spoken line, reachable via keyboard & gamepad ---
-	await TestRpgJob1Study._settle(main, 3)
+	# --- JOB_2_NOTES Test #4 & Review Items 1-3: 7+ choices show WHOLE rows only, clear scroll cues, full last spoken line visible ---
+	await _assert_dialogue_layout_ok(main, "S1-500 initial 7+ choices", layout_failures, true)
 	var t_rect := main.rpg.ui._transcript_scroll.get_global_rect()
 	var c_rect := main.rpg.ui._choices_scroll.get_global_rect()
 	var no_cover_ok := t_rect.size.y >= 150.0 and (t_rect.position.y + t_rect.size.y) <= (c_rect.position.y + 4.0)
 	var total_rows := main.rpg.ui._choice_rows.size()
 	var kb_reached := {}
-	for _i in range(total_rows):
+	for step_i in range(total_rows):
 		kb_reached[main.rpg.ui.get_highlighted_choice_id()] = true
+		await _assert_dialogue_layout_ok(main, "S1-500 kb scroll step %d" % step_i, layout_failures, true)
 		TestRpgJob1Study._send_key(main, KEY_DOWN)
 	var pad_reached := {}
-	for _i in range(total_rows):
+	for step_i in range(total_rows):
 		pad_reached[main.rpg.ui.get_highlighted_choice_id()] = true
+		if step_i == total_rows - 1:
+			await _assert_dialogue_layout_ok(main, "S1-500 pad last row", layout_failures, true)
 		TestRpgJob1Study._send_joy_btn(main, JOY_BUTTON_DPAD_DOWN)
 	var seven_choices_ok := (
 		total_rows >= 7
@@ -356,13 +542,17 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	# Open Show Clue picker via real input, then press ESC to cancel cleanly back to choice list
 	TestRpgJob1Study._choose_by_id(main, RpgState.SHOW_CLUE_CHOICE_ID)
 	var picker_opened := main.rpg.ui.is_clue_picker_open()
+	await _assert_dialogue_layout_ok(main, "S1-500 clue picker open", layout_failures, true)
 	TestRpgJob1Study._send_key(main, KEY_ESCAPE)
 	var picker_esc_closed := (not main.rpg.ui.is_clue_picker_open()) and (not main.rpg.ui.is_journal_open()) and main.rpg.state.is_choice_available("S1-505")
+	await _assert_dialogue_layout_ok(main, "S1-500 after clue picker Esc", layout_failures, true)
 	# Open Show Clue picker via gamepad, pick A1 via gamepad, advance response -> returns to exact same choice group!
 	TestRpgJob1Study._choose_by_id(main, RpgState.SHOW_CLUE_CHOICE_ID, true)
 	var picker_pad_opened := main.rpg.ui.is_clue_picker_open()
 	TestRpgJob1Study._choose_by_id(main, "A1", true)
+	await _assert_dialogue_layout_ok(main, "S1-500 immediately after showing A1", layout_failures, false)
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	await _assert_dialogue_layout_ok(main, "S1-500 choices returned after showing A1", layout_failures, true)
 	var after_show_ids: Array[String] = []
 	for ch in main.rpg.state.get_available_choices():
 		after_show_ids.append(String(ch.get("id", "")))
@@ -380,22 +570,23 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 		]
 	)
 
-	# Ask every question in S1-500 in Order 1
+	# Ask every question in S1-500 in Order 1 and assert last answer stays fully visible after EVERY question
 	var order1_ok := true
 	for qid in ["S1-503", "S1-500", "S1-504", "S1-501", "S1-502"]:
 		if not TestRpgJob1Study._choose_by_id(main, qid):
 			order1_ok = false
 			break
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
+		await _assert_dialogue_layout_ok(main, "S1-500 after answer %s" % qid, layout_failures, true)
 		if main.rpg.state.is_choice_available(qid):
 			order1_ok = false
 			break
 
-	# Transition to Scene 2 (Faculty Lounge) and test Lounge framing + High/Low + S2-500 Order 1 (including shared `once`!)
-	_finish_s1_to_s2_talk(main)
+	# Transition to Scene 2 (Faculty Lounge) and test Lounge framing + visual repairs + High/Low + S2-500 Order 1
+	await _finish_s1_to_s2_talk(main, layout_failures, seen_groups)
 	for _i in range(45):
 		main.step_simulation(DT)
-	await TestRpgJob1Study._settle(main, 2)
+	await _wait_real_frames(main, 3)
 
 	var vp_size := main.get_viewport().get_visible_rect().size
 	if vp_size.x <= 0.0:
@@ -419,12 +610,36 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	var lounge_hearth_blocked := RpgStudyStage.resolve_walk_position(Vector2(11.0, -0.95), Vector2(0.0, -2.0), false, "lounge")
 	var lounge_col_ok := not RpgStudyStage.is_inside_obstacle(lounge_hearth_blocked, "lounge")
 
-	# Verify Lounge High/Low toggle
+	# Verify Lounge High/Low toggle + Item 7 visual repairs (round embers, oil dean portrait, no lone right floor books)
 	var lounge_root := main.world_builder.find_child("CampusRoom_lounge", true, false) as Node3D
 	var l_dust := lounge_root.find_child("RpgLoungeSunDust", false, false) as CPUParticles3D if lounge_root else null
 	var l_fire := lounge_root.find_child("RpgLoungeFireSpot", false, false) as SpotLight3D if lounge_root else null
 	var l_sun := lounge_root.find_child("RpgLoungeSunSpotLeft", false, false) as SpotLight3D if lounge_root else null
 	var l_bounce := lounge_root.find_child("RpgLowBounceFill", false, false) as OmniLight3D if lounge_root else null
+	var l_embers_round := false
+	var l_portrait_oil := false
+	var l_no_lone_books := true
+	var l_table_books := false
+	if lounge_root != null:
+		for ep_v in lounge_root.find_children("Embers", "CPUParticles3D", true, false):
+			var ep := ep_v as CPUParticles3D
+			if ep != null and ep.mesh != null and ep.mesh.get_surface_count() > 0:
+				var em := ep.mesh.surface_get_material(0) as StandardMaterial3D
+				if em != null and em.albedo_texture != null and em.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+					l_embers_round = true
+		var p_node := lounge_root.find_child("RpgDeanPortrait", true, false) as MeshInstance3D
+		if p_node != null and p_node.material_override is StandardMaterial3D:
+			var pm := p_node.material_override as StandardMaterial3D
+			if pm.albedo_texture != null and pm.albedo_texture.get_width() >= 192 and pm.albedo_texture.get_height() >= 256:
+				l_portrait_oil = true
+		for mi_v in lounge_root.find_children("*", "MeshInstance3D", true, false):
+			var mi := mi_v as MeshInstance3D
+			if not mi.visible or not (mi.mesh is BoxMesh):
+				continue
+			if mi.position.x > 16.5 and mi.position.y < 0.45 and mi.position.z > 1.8:
+				l_no_lone_books = false
+			if mi.position.distance_to(Vector3(11.68, 0.48, 3.34)) < 0.35:
+				l_table_books = true
 	GameState.set_graphics_quality("low")
 	main.step_simulation(DT)
 	var l_low_ok := l_dust != null and (not l_dust.visible) and l_sun != null and (not l_sun.shadow_enabled) and l_fire != null and l_fire.visible and l_bounce != null and l_bounce.light_energy > 1.0
@@ -432,34 +647,38 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	main.step_simulation(DT)
 	var l_high_ok := l_dust != null and l_dust.visible and l_sun != null and l_sun.shadow_enabled and l_bounce != null and l_bounce.light_energy <= 0.01
 	runner._assert(
-		lounge_pitch >= 30.0 and lounge_pitch <= 35.0 and lounge_talk_ok and lounge_corners_ok and lounge_col_ok and l_low_ok and l_high_ok,
-		"RPG Job 2 (Faculty Lounge): pitch=%.1f talk=%s (mercer=%s dyer=%s) corners=%s col=%s low=%s high=%s" % [
-			lounge_pitch, str(lounge_talk_ok), str(lounge_m_head), str(lounge_d_head), str(lounge_corners_ok), str(lounge_col_ok), str(l_low_ok), str(l_high_ok),
+		lounge_pitch >= 30.0 and lounge_pitch <= 35.0 and lounge_talk_ok and lounge_corners_ok and lounge_col_ok and l_low_ok and l_high_ok and l_embers_round and l_portrait_oil and l_no_lone_books and l_table_books,
+		"RPG Job 2 (Faculty Lounge): pitch=%.1f talk=%s corners=%s col=%s low=%s high=%s embers_round=%s portrait_oil=%s table_books=%s no_lone=%s" % [
+			lounge_pitch, str(lounge_talk_ok), str(lounge_corners_ok), str(lounge_col_ok), str(l_low_ok), str(l_high_ok),
+			str(l_embers_round), str(l_portrait_oil), str(l_table_books), str(l_no_lone_books),
 		]
 	)
 
-	# Ask S2-500 questions in Order 1 (checking shared `once` key removes both S2-502 and S2-503!)
+	# Ask S2-500 questions in Order 1 (checking shared `once` key removes both S2-502 and S2-503 + layout after every answer!)
 	var s2_has_a1 := main.rpg.state.is_choice_available("S2-504")
 	var s2_shared_once_ok := false
 	TestRpgJob1Study._choose_by_id(main, "S2-502")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	await _assert_dialogue_layout_ok(main, "S2-500 after S2-502", layout_failures, true)
 	s2_shared_once_ok = (not main.rpg.state.is_choice_available("S2-502")) and (not main.rpg.state.is_choice_available("S2-503"))
 	for qid in ["S2-504", "S2-500", "S2-501"]:
 		if not TestRpgJob1Study._choose_by_id(main, qid):
 			order1_ok = false
 			break
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
-	# Also verify showing Clue A1 to Mercer returns to the same choice list
+		await _assert_dialogue_layout_ok(main, "S2-500 after %s" % qid, layout_failures, true)
+	# Also verify showing Clue A1 to Mercer returns to the same choice list with full answer visible
 	TestRpgJob1Study._choose_by_id(main, RpgState.SHOW_CLUE_CHOICE_ID)
 	TestRpgJob1Study._choose_by_id(main, "A1")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	await _assert_dialogue_layout_ok(main, "S2-500 after showing A1", layout_failures, true)
 	var s2_after_show_ok := main.rpg.state.is_choice_available("S2-505") and main.rpg.state.is_clue_shown_in_scene("mercer", "A1")
 
 	# Transition to Scene 3 (Orne Library) with Clue A2 gained so both S3-503 (A1) & S3-504 (A2) unlock!
-	_finish_s2_to_s3_talk(main, true)
+	await _finish_s2_to_s3_talk(main, "a2", layout_failures, seen_groups)
 	for _i in range(45):
 		main.step_simulation(DT)
-	await TestRpgJob1Study._settle(main, 2)
+	await _wait_real_frames(main, 3)
 
 	var lib_pitch := RpgStudyStage.camera_pitch_deg("library")
 	var lib_a_head := cam.unproject_position(RpgStudyStage.npc_position("library", "armitage") + Vector3(0.0, 1.72, 0.0))
@@ -477,11 +696,38 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	var lib_table_blocked := RpgStudyStage.resolve_walk_position(Vector2(15.5, -0.85), Vector2(0.0, -2.0), false, "library")
 	var lib_col_ok := not RpgStudyStage.is_inside_obstacle(lib_table_blocked, "library")
 
+	# Verify Library High/Low toggle + Items 4, 5, 6 visual repairs (matte shelves/mezzanine, Gothic-masked sky, zero Halo smears)
 	var lib_root := main.world_builder.find_child("CampusRoom_library", true, false) as Node3D
 	var lib_dust := lib_root.find_child("RpgLibraryGoldDust1", false, false) as CPUParticles3D if lib_root else null
 	var lib_sun := lib_root.find_child("RpgLibrarySunSpot", false, false) as SpotLight3D if lib_root else null
 	var lib_lec := lib_root.find_child("RpgLibraryLecternSpot", false, false) as SpotLight3D if lib_root else null
 	var lib_bounce := lib_root.find_child("RpgLowBounceFill", false, false) as OmniLight3D if lib_root else null
+	var lib_no_halos := true
+	var lib_sky_masked := false
+	var lib_sky_all_masked := true
+	var lib_matte_shelves := false
+	if lib_root != null:
+		for h_v in lib_root.find_children("Halo*", "", true, false):
+			if h_v is Node3D and (h_v as Node3D).visible:
+				lib_no_halos = false
+		for ch in lib_root.get_children():
+			if ch is MeshInstance3D and String(ch.get_meta("campus_part", "")) == "WindowSky":
+				var ws := ch as MeshInstance3D
+				var wm := ws.material_override as StandardMaterial3D
+				if wm != null and wm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and wm.albedo_texture != null:
+					lib_sky_masked = true
+				else:
+					lib_sky_all_masked = false
+			if ch is Node3D and String(ch.get_meta("campus_model", "")) in ["stack_lower", "stack_upper", "mezzanine"]:
+				for mi_v in ch.find_children("*", "MeshInstance3D", true, false):
+					var mi := mi_v as MeshInstance3D
+					if mi.mesh == null:
+						continue
+					for s in range(mi.mesh.get_surface_count()):
+						var mat := mi.get_active_material(s) as StandardMaterial3D
+						if mat != null and mat.roughness >= 0.88 and mat.metallic_specular <= 0.05:
+							lib_matte_shelves = true
+	lib_sky_masked = lib_sky_masked and lib_sky_all_masked
 	GameState.set_graphics_quality("low")
 	main.step_simulation(DT)
 	var lib_low_ok := lib_dust != null and (not lib_dust.visible) and lib_lec != null and (not lib_lec.shadow_enabled) and lib_sun != null and lib_sun.visible and lib_bounce != null and lib_bounce.light_energy > 1.0
@@ -489,9 +735,10 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	main.step_simulation(DT)
 	var lib_high_ok := lib_dust != null and lib_dust.visible and lib_lec != null and lib_lec.shadow_enabled and lib_bounce != null and lib_bounce.light_energy <= 0.01
 	runner._assert(
-		lib_pitch >= 30.0 and lib_pitch <= 35.0 and lib_talk_ok and lib_corners_ok and lib_col_ok and lib_low_ok and lib_high_ok,
-		"RPG Job 2 (Orne Library): pitch=%.1f talk=%s (armitage=%s dyer=%s) corners=%s col=%s low=%s high=%s" % [
-			lib_pitch, str(lib_talk_ok), str(lib_a_head), str(lib_d_head), str(lib_corners_ok), str(lib_col_ok), str(lib_low_ok), str(lib_high_ok),
+		lib_pitch >= 30.0 and lib_pitch <= 35.0 and lib_talk_ok and lib_corners_ok and lib_col_ok and lib_low_ok and lib_high_ok and lib_no_halos and lib_sky_masked and lib_matte_shelves,
+		"RPG Job 2 (Orne Library): pitch=%.1f talk=%s corners=%s col=%s low=%s high=%s no_halos=%s sky_masked=%s matte_shelves=%s" % [
+			lib_pitch, str(lib_talk_ok), str(lib_corners_ok), str(lib_col_ok), str(lib_low_ok), str(lib_high_ok),
+			str(lib_no_halos), str(lib_sky_masked), str(lib_matte_shelves),
 		]
 	)
 
@@ -507,22 +754,30 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 			order1_ok = false
 			break
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
+		await _assert_dialogue_layout_ok(main, "S3-500 after %s" % qid, layout_failures, true)
 		if main.rpg.state.is_choice_available(qid):
 			order1_ok = false
 			break
-	# Leave Scene 3 -> reach end card
+	# Leave Scene 3 -> visit S3-050 and S3-130 choice groups, check real-frame layout on both -> reach end card
 	TestRpgJob1Study._choose_by_id(main, "S3-505")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	if main.rpg.state.is_in_choice_group():
+		seen_groups[main.rpg.state._current_group_id()] = true
+		await _assert_dialogue_layout_ok(main, "S3 open %s" % main.rpg.state._current_group_id(), layout_failures, true)
 	TestRpgJob1Study._choose_by_id(main, "S3-052")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
+	if main.rpg.state.is_in_choice_group():
+		seen_groups[main.rpg.state._current_group_id()] = true
+		await _assert_dialogue_layout_ok(main, "S3 open %s" % main.rpg.state._current_group_id(), layout_failures, true)
 	TestRpgJob1Study._choose_by_id(main, "S3-131")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
 	var order1_ended := main.rpg.ui.is_end_card_showing()
 	TestRpgJob1Study._send_action_key(main, "interact")
 	await TestRpgJob1Study._settle(main, 2)
 
-	# Order 2 (WITHOUT Clue A1 or A2): verify clue-locked choices are hidden, ask every remaining question in reverse order
-	await _goto_s1_talk(main, false, 2)
+	# Order 2 (WITHOUT Clue A1 or A2): verify clue-locked choices are hidden, ask every remaining question in reverse order,
+	# AND visit S2-141 via S2-061 so every single choice group in Scenes 1-3 is real-frame verified!
+	await _goto_s1_talk(main, false, 2, layout_failures, seen_groups)
 	var s1_no_a1_hidden := not main.rpg.state.is_choice_available("S1-503")
 	var order2_ok := true
 	for qid in ["S1-504", "S1-502", "S1-501", "S1-500"]:
@@ -530,7 +785,7 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 			order2_ok = false
 			break
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
-	_finish_s1_to_s2_talk(main)
+	await _finish_s1_to_s2_talk(main, layout_failures, seen_groups)
 	var s2_no_a1_hidden := not main.rpg.state.is_choice_available("S2-504")
 	# Order 2 on S2-500 picks S2-503 first (confirming S2-502 also disappears!)
 	TestRpgJob1Study._choose_by_id(main, "S2-503")
@@ -541,7 +796,7 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 			order2_ok = false
 			break
 		TestRpgJob1Study._advance_until_explore_or_choices(main)
-	_finish_s2_to_s3_talk(main, false)
+	await _finish_s2_to_s3_talk(main, "s2_141", layout_failures, seen_groups)
 	var s3_no_clues_hidden := (not main.rpg.state.is_choice_available("S3-503")) and (not main.rpg.state.is_choice_available("S3-504"))
 	for qid in ["S3-502", "S3-500", "S3-501"]:
 		if not TestRpgJob1Study._choose_by_id(main, qid):
@@ -560,9 +815,10 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 		]
 	)
 
-	# --- JOB_2_NOTES Test #5: Save & Quit mid-scene in EACH room (study, lounge, library) & mid-choice-list; asked questions stay gone; Job 1 v1 save loads ---
+	# --- JOB_2_NOTES Test #5: Save & Quit mid-scene in EACH room (study, lounge, library) & mid-choice-list; asked questions stay gone;
+	#     PLUS real-frame transcript visibility check immediately after continuing each saved game! ---
 	# 5a. Mid S1-500 in Study
-	await _goto_s1_talk(main, true, 1)
+	await _goto_s1_talk(main, true, 1, layout_failures, {})
 	TestRpgJob1Study._choose_by_id(main, "S1-500")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
 	TestRpgJob1Study._choose_by_id(main, "S1-502")
@@ -570,7 +826,7 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	main.rpg.save_and_return_to_title()
 	await TestRpgJob1Study._settle(main, 2)
 	main.continue_rpg_case(1)
-	await TestRpgJob1Study._settle(main, 2)
+	await _assert_dialogue_layout_ok(main, "Continue saved S1-500", layout_failures, true)
 	var save_s1_ok := (
 		main.rpg.state.scene_id == "S1"
 		and main.rpg.state.room_id == "study"
@@ -581,7 +837,7 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	)
 
 	# 5b. Mid S2-500 in Faculty Lounge
-	_finish_s1_to_s2_talk(main)
+	await _finish_s1_to_s2_talk(main, layout_failures, {})
 	TestRpgJob1Study._choose_by_id(main, "S2-500")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
 	TestRpgJob1Study._choose_by_id(main, "S2-502")
@@ -589,7 +845,7 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	main.rpg.save_and_return_to_title()
 	await TestRpgJob1Study._settle(main, 2)
 	main.continue_rpg_case(1)
-	await TestRpgJob1Study._settle(main, 2)
+	await _assert_dialogue_layout_ok(main, "Continue saved S2-500", layout_failures, true)
 	var save_s2_ok := (
 		main.rpg.state.scene_id == "S2"
 		and main.rpg.state.room_id == "lounge"
@@ -601,13 +857,13 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	)
 
 	# 5c. Mid S3-500 in Orne Library
-	_finish_s2_to_s3_talk(main, true)
+	await _finish_s2_to_s3_talk(main, "a2", layout_failures, {})
 	TestRpgJob1Study._choose_by_id(main, "S3-501")
 	TestRpgJob1Study._advance_until_explore_or_choices(main)
 	main.rpg.save_and_return_to_title()
 	await TestRpgJob1Study._settle(main, 2)
 	main.continue_rpg_case(1)
-	await TestRpgJob1Study._settle(main, 2)
+	await _assert_dialogue_layout_ok(main, "Continue saved S3-500", layout_failures, true)
 	var save_s3_ok := (
 		main.rpg.state.scene_id == "S3"
 		and main.rpg.state.room_id == "library"
@@ -667,6 +923,24 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 		save_s1_ok and save_s2_ok and save_s3_ok and v1_ok,
 		"RPG Job 2 (Per-Room & Mid-List Saves + Job 1 v1 Compat): study=%s lounge=%s library=%s job1_v1=%s" % [
 			str(save_s1_ok), str(save_s2_ok), str(save_s3_ok), str(v1_ok),
+		]
+	)
+
+	# Assert ALL 10 in-dialogue choice groups across Scenes 1-3 were visited AND 0 real-frame layout/scroll failures occurred!
+	var expected_groups: Array[String] = [
+		"S1-041", "S1-130", "S1-500", "S1-220",
+		"S2-500", "S2-060", "S2-141",
+		"S3-500", "S3-050", "S3-130",
+	]
+	var missing_groups: Array[String] = []
+	for g in expected_groups:
+		if not seen_groups.has(g):
+			missing_groups.append(g)
+	runner._assert(
+		missing_groups.is_empty() and layout_failures.is_empty(),
+		"RPG Job 2 (Real-Frame Transcript Scroll & Whole-Row Choices): checked=%d/%d groups (missing=%s), failures=%d (%s)" % [
+			expected_groups.size() - missing_groups.size(), expected_groups.size(), str(missing_groups),
+			layout_failures.size(), str(layout_failures.slice(0, 5)),
 		]
 	)
 

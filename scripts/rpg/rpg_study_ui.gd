@@ -53,19 +53,27 @@ var _leader_segments: Array[Dictionary] = []
 
 # Right-hand Dialogue Panel
 var _dialogue_layer: Control
+var _dialogue_col_vb: VBoxContainer
 var _dlg_room_title_lbl: Label
 var _dlg_room_date_lbl: Label
 var _transcript_scroll: ScrollContainer
 var _transcript_vbox: VBoxContainer
+var _last_transcript_ctrl: Control = null
 var _choices_divider: Control
 var _choices_header_lbl: Label
 var _choices_scroll: ScrollContainer
 var _choices_vbox: VBoxContainer
+var _choices_more_lbl: Label
 var _continue_btn: Button
 var _dlg_hint_lbl: Label
 var _choice_rows: Array[Dictionary] = [] # {"choice_id": String, "btn": Button, "panel": PanelContainer, "num_lbl": Label, "text_lbl": Label, "disabled": bool}
 var _highlighted_choice_idx: int = 0
+var _choice_window_top: int = 0
 var _clue_picker_mode: bool = false
+var _transcript_stick_bottom: bool = true
+var _transcript_scroll_pending: int = 0
+var _choices_layout_pending: int = 0
+var _programmatic_scroll: bool = false
 
 # RPG Journal Overlay
 var _journal_layer: ColorRect
@@ -340,8 +348,9 @@ func _build_dialogue_panel() -> void:
 	var col_vb := VBoxContainer.new()
 	col_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col_vb.add_theme_constant_override("separation", 14)
+	col_vb.add_theme_constant_override("separation", 12)
 	right_margin.add_child(col_vb)
+	_dialogue_col_vb = col_vb
 
 	_transcript_scroll = ScrollContainer.new()
 	_transcript_scroll.name = "RpgTranscriptScroll"
@@ -382,6 +391,15 @@ func _build_dialogue_panel() -> void:
 	_choices_vbox.add_theme_constant_override("separation", 8)
 	_choices_scroll.add_child(_choices_vbox)
 
+	_choices_more_lbl = Label.new()
+	_choices_more_lbl.name = "RpgChoicesMoreHint"
+	_choices_more_lbl.visible = false
+	_choices_more_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_choices_more_lbl.add_theme_font_override("font", EditorialType.sans(true))
+	_choices_more_lbl.add_theme_font_size_override("font_size", 13)
+	_choices_more_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	col_vb.add_child(_choices_more_lbl)
+
 	_continue_btn = Button.new()
 	_continue_btn.name = "RpgContinueBtn"
 	_continue_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -397,6 +415,21 @@ func _build_dialogue_panel() -> void:
 	_dlg_hint_lbl.add_theme_font_size_override("font_size", 13)
 	_dlg_hint_lbl.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM, 0.62))
 	col_vb.add_child(_dlg_hint_lbl)
+
+	# Keep transcript pinned cleanly to the bottom whenever layout or size changes (zero flicker)
+	resized.connect(_on_dialogue_layout_changed)
+	_dialogue_col_vb.resized.connect(_on_dialogue_layout_changed)
+	_transcript_scroll.resized.connect(_on_transcript_area_changed)
+	_transcript_vbox.minimum_size_changed.connect(_on_transcript_area_changed)
+	var t_vbar := _transcript_scroll.get_v_scroll_bar()
+	if t_vbar != null:
+		t_vbar.changed.connect(_on_transcript_vbar_changed)
+		t_vbar.value_changed.connect(_on_transcript_vbar_value_changed)
+	_choices_scroll.resized.connect(_on_choices_area_changed)
+	var c_vbar := _choices_scroll.get_v_scroll_bar()
+	if c_vbar != null:
+		c_vbar.value_changed.connect(_on_choices_scroll_value_changed)
+		c_vbar.changed.connect(_on_choices_scroll_vbar_changed)
 
 
 func _build_journal_overlay() -> void:
@@ -857,10 +890,77 @@ func _draw_leader_lines() -> void:
 # Dialogue Transcript & Choices Rendering
 # ---------------------------------------------------------------------------
 
+func _process(_delta: float) -> void:
+	if not visible or not is_instance_valid(_dialogue_layer) or not _dialogue_layer.visible:
+		return
+	if _choices_layout_pending > 0:
+		_choices_layout_pending -= 1
+		_fit_choices_scroll_height()
+	if _transcript_scroll_pending > 0:
+		_transcript_scroll_pending -= 1
+		_scroll_transcript_bottom()
+
+
+func _on_dialogue_layout_changed() -> void:
+	if not is_instance_valid(_dialogue_layer) or not _dialogue_layer.visible:
+		return
+	_choices_layout_pending = maxi(_choices_layout_pending, 2)
+	if _transcript_stick_bottom:
+		_transcript_scroll_pending = maxi(_transcript_scroll_pending, 2)
+		_scroll_transcript_bottom()
+
+
+func _on_transcript_area_changed() -> void:
+	if not is_instance_valid(_dialogue_layer) or not _dialogue_layer.visible:
+		return
+	if _transcript_stick_bottom:
+		_transcript_scroll_pending = maxi(_transcript_scroll_pending, 2)
+		_scroll_transcript_bottom()
+
+
+func _on_transcript_vbar_changed() -> void:
+	if not is_instance_valid(_dialogue_layer) or not _dialogue_layer.visible:
+		return
+	if _transcript_stick_bottom or _transcript_scroll_pending > 0:
+		_scroll_transcript_bottom()
+
+
+func _on_transcript_vbar_value_changed(_val: float) -> void:
+	if _programmatic_scroll or _transcript_scroll_pending > 0:
+		return
+	if not is_instance_valid(_transcript_scroll):
+		return
+	var vbar := _transcript_scroll.get_v_scroll_bar()
+	if vbar == null:
+		return
+	var at_bottom := (vbar.value + vbar.page) >= (vbar.max_value - 6.0)
+	_transcript_stick_bottom = at_bottom
+
+
+func _on_choices_area_changed() -> void:
+	if not is_instance_valid(_dialogue_layer) or not _dialogue_layer.visible:
+		return
+	_update_choices_more_indicator()
+	if _transcript_stick_bottom:
+		_transcript_scroll_pending = maxi(_transcript_scroll_pending, 2)
+		_scroll_transcript_bottom()
+
+
+func _on_choices_scroll_value_changed(_val: float) -> void:
+	if _programmatic_scroll:
+		return
+	_update_choices_more_indicator()
+
+
+func _on_choices_scroll_vbar_changed() -> void:
+	_update_choices_more_indicator()
+
+
 func _rebuild_dialogue_view(rpg: RpgState) -> void:
 	for c in _transcript_vbox.get_children():
 		_transcript_vbox.remove_child(c)
 		c.queue_free()
+	_last_transcript_ctrl = null
 
 	var entries: Array = rpg.transcript
 	var total := entries.size()
@@ -884,6 +984,7 @@ func _rebuild_dialogue_view(rpg: RpgState) -> void:
 		c.queue_free()
 	_choice_rows.clear()
 	_clue_picker_mode = false
+	_choice_window_top = 0
 
 	if rpg.clue_picker_open and rpg.can_show_clue_now():
 		_clue_picker_mode = true
@@ -893,11 +994,12 @@ func _rebuild_dialogue_view(rpg: RpgState) -> void:
 		_choices_header_lbl.text = "SHOW FROM JOURNAL — %s" % RpgContentLoader.speaker_display_name(talk_who).to_upper()
 		_choices_scroll.visible = true
 		_choices_vbox.visible = true
+		_choices_more_lbl.visible = false
 		_continue_btn.visible = false
 		var row_idx := 0
 		for cid in rpg.clues:
 			var already_shown := rpg.is_clue_shown_in_scene(talk_who, cid)
-			var cdef := rpg.get_clue_def(cid)
+			var cdef := rpg.get_clue_display_def(cid)
 			_add_clue_picker_row(row_idx, cid, String(cdef.get("title", cid)), already_shown)
 			row_idx += 1
 		_add_clue_picker_row(row_idx, CLUE_PICKER_BACK_ID, "Back", false, true)
@@ -916,6 +1018,7 @@ func _rebuild_dialogue_view(rpg: RpgState) -> void:
 			_choices_divider.visible = true
 			_choices_scroll.visible = true
 			_choices_vbox.visible = true
+			_choices_more_lbl.visible = false
 			_continue_btn.visible = false
 			_highlighted_choice_idx = clampi(_highlighted_choice_idx, 0, choices.size() - 1)
 			for idx in range(choices.size()):
@@ -929,41 +1032,180 @@ func _rebuild_dialogue_view(rpg: RpgState) -> void:
 			_choices_divider.visible = true
 			_choices_scroll.visible = false
 			_choices_vbox.visible = false
+			_choices_more_lbl.visible = false
+			_choices_scroll.custom_minimum_size = Vector2.ZERO
 			_continue_btn.visible = true
 			_continue_btn.text = "Continue  [%s]" % _action_prompt_key("interact")
 			_dlg_hint_lbl.text = ""
 
+	# Pin transcript to bottom immediately AND across the next layout frames (zero flicker)
+	_transcript_stick_bottom = true
+	_choices_layout_pending = 3
+	_transcript_scroll_pending = 3
+	_fit_choices_scroll_height()
+	_scroll_transcript_bottom()
 	call_deferred("_fit_choices_scroll_height")
 	call_deferred("_scroll_transcript_bottom")
 
 
+func _row_height(panel: Control) -> float:
+	if not is_instance_valid(panel):
+		return 0.0
+	var h := panel.size.y
+	var min_h := panel.get_combined_minimum_size().y
+	if h < 1.0:
+		return min_h
+	return maxf(h, min_h)
+
+
 func _fit_choices_scroll_height() -> void:
-	if not is_instance_valid(_choices_scroll) or not _choices_scroll.visible:
+	if not is_instance_valid(_choices_scroll) or not _choices_scroll.visible or _choice_rows.is_empty():
+		if is_instance_valid(_choices_more_lbl):
+			_choices_more_lbl.visible = false
 		return
 	var vp_h := get_viewport_rect().size.y
 	if vp_h <= 0.0:
 		vp_h = 720.0
-	# Cap choices area so at least ~175px remains for the latest spoken transcript line at 720p.
-	var max_h := clampf(vp_h * 0.50, 280.0, 420.0)
-	var content_h := _choices_vbox.get_combined_minimum_size().y + 4.0
-	_choices_scroll.custom_minimum_size = Vector2(0.0, minf(content_h, max_h))
-	_ensure_highlighted_choice_visible()
+	var col_h := _dialogue_col_vb.size.y if (is_instance_valid(_dialogue_col_vb) and _dialogue_col_vb.size.y > 100.0) else (vp_h - 62.0)
+
+	# Guarantee enough transcript height so the ENTIRE last spoken line stays completely visible.
+	var last_h := 135.0
+	if is_instance_valid(_last_transcript_ctrl):
+		last_h = maxf(_last_transcript_ctrl.size.y, _last_transcript_ctrl.get_combined_minimum_size().y)
+	var min_transcript_h := clampf(maxf(168.0, last_h + 26.0), 168.0, col_h * 0.54)
+
+	var col_sep := float(_dialogue_col_vb.get_theme_constant("separation")) if is_instance_valid(_dialogue_col_vb) else 12.0
+	var header_h := (_choices_header_lbl.get_combined_minimum_size().y + col_sep) if _choices_header_lbl.visible else 0.0
+	var hint_h := (_dlg_hint_lbl.get_combined_minimum_size().y + col_sep) if _dlg_hint_lbl.text != "" else 0.0
+	var base_overhead := 2.0 + col_sep * 2.0 + header_h + hint_h
+	var max_no_more := maxf(108.0, col_h - base_overhead - min_transcript_h)
+
+	var sep := float(_choices_vbox.get_theme_constant("separation"))
+	var n := _choice_rows.size()
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	var tops: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(n)
+	tops.resize(n)
+	var y_acc := 0.0
+	for i in range(n):
+		var panel := _choice_rows[i]["panel"] as Control
+		var rh := _row_height(panel)
+		heights[i] = rh
+		tops[i] = panel.position.y if (panel.size.y >= 1.0 and panel.position.y >= 0.0) else y_acc
+		y_acc += rh + (sep if i < n - 1 else 0.0)
+	var total_all_h := y_acc
+
+	# Case 1: Every choice fits whole without scrolling.
+	if total_all_h <= max_no_more + 0.5:
+		_choices_more_lbl.visible = false
+		_choice_window_top = 0
+		_choices_scroll.custom_minimum_size = Vector2(0.0, ceilf(total_all_h))
+		_programmatic_scroll = true
+		_choices_scroll.scroll_vertical = 0
+		_programmatic_scroll = false
+		if _transcript_stick_bottom:
+			_scroll_transcript_bottom()
+		return
+
+	# Case 2: Choices must scroll — show WHOLE rows only and display a clear indicator beneath.
+	_choices_more_lbl.visible = true
+	var more_h := maxf(20.0, _choices_more_lbl.get_combined_minimum_size().y) + col_sep
+	var max_with_more := maxf(108.0, max_no_more - more_h)
+
+	var hi := clampi(_highlighted_choice_idx, 0, n - 1)
+	var top := clampi(_choice_window_top, 0, n - 1)
+	if hi < top:
+		top = hi
+
+	# Find the largest whole-row window [top .. end] that fits inside max_with_more.
+	var end_idx := top
+	var win_h := heights[top]
+	while end_idx + 1 < n and (win_h + sep + heights[end_idx + 1]) <= max_with_more + 0.5:
+		end_idx += 1
+		win_h += sep + heights[end_idx]
+
+	# If highlighted choice is below the window, advance `top` so `hi` sits whole at the bottom.
+	if hi > end_idx:
+		end_idx = hi
+		top = hi
+		win_h = heights[hi]
+		while top - 1 >= 0 and (win_h + sep + heights[top - 1]) <= max_with_more + 0.5:
+			top -= 1
+			win_h += sep + heights[top]
+
+	_choice_window_top = top
+	_choices_scroll.custom_minimum_size = Vector2(0.0, ceilf(win_h))
+	_programmatic_scroll = true
+	_choices_scroll.scroll_vertical = int(round(tops[top]))
+	_programmatic_scroll = false
+	_set_choices_more_text(top, n - 1 - end_idx)
+	if _transcript_stick_bottom:
+		_transcript_scroll_pending = maxi(_transcript_scroll_pending, 2)
+		_scroll_transcript_bottom()
+
+
+func _set_choices_more_text(above_count: int, below_count: int) -> void:
+	if not is_instance_valid(_choices_more_lbl):
+		return
+	if above_count > 0 and below_count > 0:
+		_choices_more_lbl.text = "▲  %d more above   ·   ▼  %d more below" % [above_count, below_count]
+		_choices_more_lbl.visible = true
+	elif below_count > 0:
+		_choices_more_lbl.text = "▼  %d more %s below" % [below_count, "choice" if below_count == 1 else "choices"]
+		_choices_more_lbl.visible = true
+	elif above_count > 0:
+		_choices_more_lbl.text = "▲  %d more above" % above_count
+		_choices_more_lbl.visible = true
+	else:
+		_choices_more_lbl.visible = false
+
+
+func _update_choices_more_indicator() -> void:
+	if not is_instance_valid(_choices_scroll) or not _choices_scroll.visible or _choice_rows.is_empty():
+		return
+	var view_h := _choices_scroll.size.y
+	if view_h <= 1.0:
+		return
+	var top_y := float(_choices_scroll.scroll_vertical)
+	var bot_y := top_y + view_h
+	var above := 0
+	var below := 0
+	for r in _choice_rows:
+		var panel := r["panel"] as Control
+		if not is_instance_valid(panel) or panel.size.y <= 0.5:
+			continue
+		if panel.position.y < top_y - 2.0:
+			above += 1
+		elif panel.position.y + panel.size.y > bot_y + 2.0:
+			below += 1
+	_set_choices_more_text(above, below)
 
 
 func _ensure_highlighted_choice_visible() -> void:
 	if not is_instance_valid(_choices_scroll) or _choice_rows.is_empty():
 		return
-	var idx := clampi(_highlighted_choice_idx, 0, _choice_rows.size() - 1)
-	var panel := _choice_rows[idx]["panel"] as Control
-	if is_instance_valid(panel):
-		_choices_scroll.ensure_control_visible(panel)
+	_fit_choices_scroll_height()
 
 
 func _scroll_transcript_bottom() -> void:
-	if is_instance_valid(_transcript_scroll):
-		var vbar := _transcript_scroll.get_v_scroll_bar()
-		if vbar:
-			_transcript_scroll.scroll_vertical = int(vbar.max_value)
+	if not is_instance_valid(_transcript_scroll):
+		return
+	var vbar := _transcript_scroll.get_v_scroll_bar()
+	if vbar == null:
+		return
+	_programmatic_scroll = true
+	var target := int(ceil(vbar.max_value))
+	if is_instance_valid(_last_transcript_ctrl) and _transcript_scroll.size.y > 1.0:
+		var last_bot := _last_transcript_ctrl.position.y + _last_transcript_ctrl.size.y
+		var need := int(ceil(last_bot - _transcript_scroll.size.y))
+		if need > target:
+			target = need
+	_transcript_scroll.scroll_vertical = maxi(0, target)
+	_programmatic_scroll = false
+
+
+func get_last_transcript_control() -> Control:
+	return _last_transcript_ctrl
 
 
 func _add_transcript_line_widget(item: Dictionary, dimmed: bool) -> void:
@@ -976,6 +1218,7 @@ func _add_transcript_line_widget(item: Dictionary, dimmed: bool) -> void:
 	box.add_theme_constant_override("separation", 3)
 	box.modulate = Color(1.0, 1.0, 1.0, 0.46 if dimmed else 1.0)
 	_transcript_vbox.add_child(box)
+	_last_transcript_ctrl = box
 
 	if line_type == "says":
 		var sp := Label.new()
@@ -1037,6 +1280,7 @@ func _add_check_result_widget(chk: Dictionary, dimmed: bool) -> void:
 	sb.content_margin_bottom = 10
 	card.add_theme_stylebox_override("panel", sb)
 	_transcript_vbox.add_child(card)
+	_last_transcript_ctrl = card
 
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -1539,7 +1783,7 @@ func _rebuild_journal(rpg: RpgState) -> void:
 		_journal_clues_vbox.add_child(empty_lbl)
 	else:
 		for cid in rpg.clues:
-			var cdef := rpg.get_clue_def(cid)
+			var cdef := rpg.get_clue_display_def(cid)
 			var cpanel := PanelContainer.new()
 			var csb := StyleBoxFlat.new()
 			csb.bg_color = Color(0.12, 0.098, 0.075, 0.90)

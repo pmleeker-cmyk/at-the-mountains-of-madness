@@ -33,6 +33,7 @@ var trust_min: int = 0
 var trust_max: int = 5
 var trust_log: Array = [] # Array of {"who": String, "delta": int, "value": int, "scene": String}
 var clues: Array[String] = []
+var clue_display_as: Dictionary = {} # canonical clue_id -> alias clue_id (e.g. "G3" -> "G3_CLARA")
 var proved_conclusions: Array[String] = []
 var flags: Dictionary = {}
 var used_once: Dictionary = {}
@@ -93,6 +94,7 @@ func start_new_case(storage_dir: String, slot_idx: int = -1, preserve_rng_seed: 
 	trust = initial_trust.duplicate(true)
 	trust_log.clear()
 	clues.clear()
+	clue_display_as.clear()
 	proved_conclusions.clear()
 	flags.clear()
 	used_once.clear()
@@ -192,6 +194,19 @@ func get_clue_def(clue_id: String) -> Dictionary:
 	_ensure_loaded()
 	var by_id: Dictionary = _clues_data.get("clues_by_id", {})
 	return by_id.get(clue_id, {})
+
+
+## Returns the clue definition to display in the journal and Show Clue picker.
+## When a clue effect specified `as` (e.g. {"clue": "G3", "as": "G3_CLARA"}), the clue
+## still counts as `G3` for requirements and conclusions, while displaying `G3_CLARA`'s
+## title and summary.
+func get_clue_display_def(clue_id: String) -> Dictionary:
+	var alias_id := String(clue_display_as.get(clue_id, ""))
+	if alias_id != "":
+		var alias_def := get_clue_def(alias_id)
+		if not alias_def.is_empty():
+			return alias_def
+	return get_clue_def(clue_id)
 
 
 func get_all_clues() -> Array:
@@ -308,7 +323,7 @@ func is_choice_available(choice_id: String) -> bool:
 func get_skill(skill_key: String) -> int:
 	var base := clampi(int(skills.get(skill_key, 1)), 1, 5)
 	# README rule: From Case Four on, companions add +1 to their specialty (max +1 per skill).
-	if case_id == "case_four":
+	if case_id != "" and not (case_id in ["case_one", "case_two", "case_three"]):
 		var bonus := 0
 		if skill_key == "mechanics" and bool(flags.get("crew_pabodie", false)):
 			bonus = 1
@@ -337,8 +352,14 @@ func _apply_effect_list(effs: Variant) -> void:
 		var eff: Dictionary = eff_v as Dictionary
 		if eff.has("clue"):
 			var cid := String(eff["clue"])
-			if cid != "" and not clues.has(cid):
-				clues.append(cid)
+			if cid != "":
+				var had_already := clues.has(cid)
+				if not had_already:
+					clues.append(cid)
+				if eff.has("as"):
+					var alias_id := String(eff["as"])
+					if alias_id != "" and (not had_already or not clue_display_as.has(cid)):
+						clue_display_as[cid] = alias_id
 		if eff.has("trust"):
 			var who := String(eff["trust"])
 			var delta := int(eff.get("delta", 0))
@@ -722,6 +743,7 @@ func serialize() -> Dictionary:
 		"trust_max": trust_max,
 		"trust_log": trust_log.duplicate(true),
 		"clues": clues.duplicate(),
+		"clue_display_as": clue_display_as.duplicate(true),
 		"proved_conclusions": proved_conclusions.duplicate(),
 		"flags": flags.duplicate(true),
 		"used_once": used_once.duplicate(true),
@@ -783,6 +805,7 @@ func deserialize(d: Dictionary) -> bool:
 			var cs := String(c)
 			if cs != "" and not clues.has(cs):
 				clues.append(cs)
+	clue_display_as = (d.get("clue_display_as", {}) as Dictionary).duplicate(true)
 	proved_conclusions.clear()
 	var raw_proved: Variant = d.get("proved_conclusions", [])
 	if raw_proved is Array:

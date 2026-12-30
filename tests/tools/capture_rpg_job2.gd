@@ -232,10 +232,28 @@ func _run() -> void:
 		for _i in range(50):
 			_main.step_simulation(DT)
 
-		# 4. SPOILER: Scene 2 Faculty Lounge Mercer conversation
+		# 4. Non-spoiler Faculty Lounge close-up: hearth fire (round embers) & former dean oil portrait (zero story text)
+		var prev_lounge_cam := RpgStudyStage.camera_for_room_and_focus("lounge", "mercer")
+		_main.rpg.ui._dialogue_layer.visible = false
+		_main.rpg.ui._explore_layer.visible = false
+		_main.actors.set_rpg_camera_target(Vector3(11.20, 2.38, 2.15), Vector3(11.0, 2.15, -2.70), 48.0, true)
+		for _i in range(20):
+			_main.step_simulation(DT)
+		_save_img(await _snap_img(), "lounge_fire_portrait_720p")
+		_main.actors.set_rpg_camera_target(prev_lounge_cam["pos"] as Vector3, prev_lounge_cam["look_at"] as Vector3, float(prev_lounge_cam["fov"]), true)
+		_main.rpg.ui._dialogue_layer.visible = true
+		_main.rpg.ui.sync_from_state(_main.rpg.state, _main.actors.camera)
+		for _i in range(10):
+			_main.step_simulation(DT)
+
+		# 5. SPOILER: Scene 2 Faculty Lounge talk shot AFTER asking a question (S2-500) so the full answer + choices are visible
+		TestRpgJob1Study._choose_by_id(_main, "S2-500")
+		TestRpgJob1Study._advance_until_explore_or_choices(_main)
+		for _i in range(12):
+			_main.step_simulation(DT)
 		_save_img(await _snap_img(), "spoiler_s2_lounge_mercer_720p")
 
-		# 5. SPOILER: Scene 2 Show Clue picker open
+		# 6. SPOILER: Scene 2 Show Clue picker open
 		TestRpgJob1Study._choose_by_id(_main, RpgState.SHOW_CLUE_CHOICE_ID)
 		for _i in range(8):
 			_main.step_simulation(DT)
@@ -254,7 +272,11 @@ func _run() -> void:
 		for _i in range(50):
 			_main.step_simulation(DT)
 
-		# 6. SPOILER: Scene 3 Orne Library Armitage conversation (upgraded folio model + 7 choices with two clue marks)
+		# 7. SPOILER: Scene 3 Orne Library talk shot AFTER asking a question (S3-500) so the full answer + whole choices + overflow cue are visible
+		TestRpgJob1Study._choose_by_id(_main, "S3-500")
+		TestRpgJob1Study._advance_until_explore_or_choices(_main)
+		for _i in range(12):
+			_main.step_simulation(DT)
 		_save_img(await _snap_img(), "spoiler_s3_library_armitage_720p")
 	else:
 		# 1080p clean room proof shots (NO story text!) + High/Low benchmarks for Lounge & Library
