@@ -1707,7 +1707,374 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "The carrier clicks off. Inside the cold plane, nobody looks at anyone else.",
+     "next": "S33-500"
+    },
+    {
+     "id": "S33-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What was it like, hearing his voice just now?",
+     "spoken": true,
+     "group": "S33-500",
+     "once": "asked_s33_500",
+     "next": "S33-510"
+    },
+    {
+     "id": "S33-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "He sounded more polite than half the faculty.",
+     "spoken": true,
+     "group": "S33-500",
+     "once": "asked_s33_501",
+     "next": "S33-520"
+    },
+    {
+     "id": "S33-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "That was not a man on that wire.",
+     "spoken": true,
+     "group": "S33-500",
+     "once": "asked_s33_501",
+     "next": "S33-530"
+    },
+    {
+     "id": "S33-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "He really does not know what he is.",
+     "spoken": true,
+     "group": "S33-500",
+     "once": "asked_s33_503",
+     "requires": {
+      "has": [
+       "proved_g"
+      ]
+     },
+     "next": "S33-540"
+    },
+    {
+     "id": "S33-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Lake's men closed their tents so it could learn nothing more.",
+     "spoken": true,
+     "group": "S33-500",
+     "once": "asked_s33_504",
+     "requires": {
+      "has": [
+       "proved_e"
+      ],
+      "lacks": [
+       "proved_g"
+      ]
+     },
+     "next": "S33-550"
+    },
+    {
+     "id": "S33-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Sit in the cold cabin and let the quiet hold.",
+     "spoken": false,
+     "group": "S33-500",
+     "once": "asked_s33_505",
+     "next": "S33-560"
+    },
+    {
+     "id": "S33-506",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Set the headphones down on the crate.",
+     "spoken": false,
+     "group": "S33-500",
      "next": "END"
+    },
+    {
+     "id": "S33-510",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Don't ask me that, Bill. I've got nothing good to say about it. He wished us warm and safe, and the real boy is lying right out there in the snow.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S33-512"
+    },
+    {
+     "id": "S33-512",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "He apologized for interrupting! He climbed all those stairs, William, and he apologized. What does one—what are you supposed to do with a voice like that?",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S33-514"
+    },
+    {
+     "id": "S33-514",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I would rather not put words to it, William. When a patient sounds that ordinary, a doctor stops trusting her own ears.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S33-516"
+    },
+    {
+     "id": "S33-516",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Same voice I heard downstairs all autumn. Same way of asking if you're all right. I used to say I was fine. I said it to him, Professor.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S33-518"
+    },
+    {
+     "id": "S33-518",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Worse than Henry's voice on the plateau, Doc. Henry was just a record playing back. That fellow in Arkham actually listened.",
+     "next": "S33-500"
+    },
+    {
+     "id": "S33-520",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "That's what breaks your heart, isn't it? He told us to keep warm and come home safe, and he meant every syllable of it!",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S33-522"
+    },
+    {
+     "id": "S33-522",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Good manners do not tell us what is growing under Mrs. Albright's floorboards. Do not let a soft voice cloud your judgment.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S33-524"
+    },
+    {
+     "id": "S33-524",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Polite doesn't change the dental chart. Still, I'd rather have heard him snarl, Bill. Would have made this easier.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S33-526"
+    },
+    {
+     "id": "S33-526",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "He noticed Clara was quiet. One week, and he noticed. All of Arkham stared at me for a year, and nobody noticed a thing.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S33-500"
+    },
+    {
+     "id": "S33-530",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "No, Bill. It wasn't. Keep saying that to yourself tonight, because it's the only thing that keeps a man's head straight.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S33-532"
+    },
+    {
+     "id": "S33-532",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Easy to say out here, Professor. Harder when he's standing on the stairs holding your umbrella because you forgot it.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S33-534"
+    },
+    {
+     "id": "S33-534",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Correct. Whatever sits at Walt Briggs's desk is not Arthur Gedney. Remember that when you have to make your call.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S33-536"
+    },
+    {
+     "id": "S33-536",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "If it isn't a man, William, then why on earth did it walk over to Garrison Street in the snow just to look for Clara?",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S33-500"
+    },
+    {
+     "id": "S33-540",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Fellow asked if something was wrong down here, Doc. Meant it, too. Doesn't know he's the something.",
+     "next": "S33-542"
+    },
+    {
+     "id": "S33-542",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "None of it's an act, is it? I kept listening for the seam, and there isn't one.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S33-544"
+    },
+    {
+     "id": "S33-544",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Ignorance is not innocence, William, and it does not stop a cellar pipe from filling. Still, I do not envy you your choice.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S33-546"
+    },
+    {
+     "id": "S33-546",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Doesn't know what he is, and doesn't know what's under his floor. Worst kind of mess to clean up, Bill.",
+     "requires": {
+      "has": [
+       "crew_pabodie",
+       "crew_danforth"
+      ]
+     },
+     "next": "S33-500"
+    },
+    {
+     "id": "S33-550",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Did all that so it'd never get another word out of them. And here's one in Arkham, minding its manners.",
+     "next": "S33-552"
+    },
+    {
+     "id": "S33-552",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Lake kept the door shut, Bill. We opened it. I keep coming back to that.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S33-554"
+    },
+    {
+     "id": "S33-554",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Lake's men understood it in a week. We have had a year. Do not waste what they knew.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S33-556"
+    },
+    {
+     "id": "S33-556",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Lake didn't know this one would turn out gentle, Professor. Nobody could have known that.",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "crew_danforth"
+      ]
+     },
+     "next": "S33-500"
+    },
+    {
+     "id": "S33-560",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Armitage was standing right beside him in that room, Doc. Must have taken iron nerves not to say a word.",
+     "requires": {
+      "has": [
+       "proof_to_armitage"
+      ]
+     },
+     "next": "S33-562"
+    },
+    {
+     "id": "S33-562",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Clara stood right beside him while Whitmore's courier envelope sat on the desk. Wonder how she's walking home with him tonight.",
+     "requires": {
+      "has": [
+       "proof_to_whitmore"
+      ]
+     },
+     "next": "S33-564"
+    },
+    {
+     "id": "S33-564",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Clara's walking back to Saltonstall Street with him right now, Doc. Knowing every tooth on that chart, and holding his arm in the snow.",
+     "requires": {
+      "has": [
+       "proof_kept_for_clara"
+      ]
+     },
+     "next": "S33-566"
+    },
+    {
+     "id": "S33-566",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "For a while nobody says anything else. Outside the frosted glass, the wind begins to rise.",
+     "next": "S33-500"
     }
    ]
   },

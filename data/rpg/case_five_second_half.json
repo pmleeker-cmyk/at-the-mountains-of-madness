@@ -1661,14 +1661,14 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "We bank hard snow along the windward side and strap every crate tight. The rations and spare fuel stay dry and accessible.",
-     "next": "S30-370"
+     "next": "S30-500"
     },
     {
      "id": "S30-330",
      "speaker": "dyer",
      "type": "examine",
      "text": "The batteries stay warm under double wool, and the ski braces sit solid against the gusts. Both plane and wireless are ready when we need them.",
-     "next": "S30-370"
+     "next": "S30-500"
     },
     {
      "id": "S30-340",
@@ -1687,7 +1687,7 @@
      "speaker": "halvorsen",
      "type": "says",
      "text": "Lost a chunk of our rations down that crack, Doc. Hope we don't have to sit out here long.",
-     "next": "S30-370"
+     "next": "S30-500"
     },
     {
      "id": "S30-350",
@@ -1706,19 +1706,325 @@
      "speaker": "halvorsen",
      "type": "says",
      "text": "Lost half a tin of stove fuel into the drift. That'll hurt if the weather holds us here.",
-     "next": "S30-370"
+     "next": "S30-500"
     },
     {
      "id": "S30-360",
      "speaker": "dyer",
      "type": "examine",
      "text": "We get in behind the fuselage and wait it out. By the time that anyone looks at the crates, the drift has taken two of them.",
-     "next": "S30-370",
+     "next": "S30-500",
      "effects": [
       {
        "flag": "stores_low"
       }
      ]
+    },
+    {
+     "id": "S30-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What is the first ordinary thing you will do at home?",
+     "spoken": true,
+     "group": "S30-500",
+     "once": "asked_s30_500",
+     "next": "S30-510"
+    },
+    {
+     "id": "S30-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Think the trustees will believe our expense sheet?",
+     "spoken": true,
+     "group": "S30-500",
+     "once": "asked_s30_501",
+     "next": "S30-520"
+    },
+    {
+     "id": "S30-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "We can sit here a minute before raising the ship.",
+     "spoken": true,
+     "group": "S30-500",
+     "once": "asked_s30_502",
+     "next": "S30-530"
+    },
+    {
+     "id": "S30-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Best keep moving before the cold gets our boots.",
+     "spoken": true,
+     "group": "S30-500",
+     "once": "asked_s30_502",
+     "next": "S30-540"
+    },
+    {
+     "id": "S30-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do you suppose Miss Vance is home by now?",
+     "spoken": true,
+     "group": "S30-500",
+     "once": "asked_s30_504",
+     "requires": {
+      "has": [
+       "proof_kept_for_clara"
+      ]
+     },
+     "next": "S30-550"
+    },
+    {
+     "id": "S30-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I wonder what Arkham looks like right now.",
+     "spoken": true,
+     "group": "S30-500",
+     "once": "asked_s30_505",
+     "requires": {
+      "any": [
+       "proof_to_armitage",
+       "proof_to_whitmore"
+      ]
+     },
+     "next": "S30-560"
+    },
+    {
+     "id": "S30-506",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Warm the set, Mr. Halvorsen. Let us raise the ship.",
+     "spoken": true,
+     "group": "S30-500",
+     "next": "S30-370"
+    },
+    {
+     "id": "S30-510",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Put my flannel shirt on, sit in my own kitchen, and listen to Helen complain about the coal delivery. Never thought I'd miss coal bills, Bill.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S30-512"
+    },
+    {
+     "id": "S30-512",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Walk down to the second-hand bookshop on Main Street and smell old paper that hasn't been frozen solid!",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S30-514"
+    },
+    {
+     "id": "S30-514",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Sleep twelve hours in a bed that does not vibrate, with no engine oil anywhere near my pillow.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-516"
+    },
+    {
+     "id": "S30-516",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Walk along the Charles River in Boston with my hands in my pockets and nobody asking me where I've been.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-518"
+    },
+    {
+     "id": "S30-518",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Sit on a dry piling in Gloucester and watch the lobster boats come in. No wireless within half a mile.",
+     "next": "S30-500"
+    },
+    {
+     "id": "S30-520",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Wait till Mrs. Whitmore sees what we paid for fuel, Bill. She'll dock my department till Easter.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S30-522"
+    },
+    {
+     "id": "S30-522",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "She will audit every yard of gauze and every gallon of kerosene. At least she cannot invoice us for the weather.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-524"
+    },
+    {
+     "id": "S30-524",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I'm going to submit a receipt for three pairs of wool socks and watch the bursar's spectacles fog up!",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S30-526"
+    },
+    {
+     "id": "S30-526",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Tell her the wind ate the receipts. Works better than the truth.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-528"
+    },
+    {
+     "id": "S30-528",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Good thing I get paid by the voyage, Doc, not by the rock sample.",
+     "next": "S30-500"
+    },
+    {
+     "id": "S30-530",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Take five, Doc. Wind's steady, and the batteries won't cool that fast. Nobody here's in a rush to talk to anybody.",
+     "next": "S30-532"
+    },
+    {
+     "id": "S30-532",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We lean against the fuselage, out of the wind, and watch fine snow drift past the strut.",
+     "next": "S30-500"
+    },
+    {
+     "id": "S30-540",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Right. Standing still makes a man think, and thinking out here gets expensive. Let's get the ship's schedule.",
+     "next": "S30-542"
+    },
+    {
+     "id": "S30-542",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He blows on his cold knuckles and pulls the brass key closer on the crate.",
+     "next": "S30-500"
+    },
+    {
+     "id": "S30-550",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Hope so, sir. It's not far to Saltonstall Street, and Briggs wouldn't let her walk home alone if she was shaking.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-552"
+    },
+    {
+     "id": "S30-552",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "She has a level head, William. That is the only reason I am not arguing with you over that dispatch right now.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-554"
+    },
+    {
+     "id": "S30-554",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Tough young woman, Bill. Still wish we hadn't left her carrying that whole house on her own shoulders.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S30-556"
+    },
+    {
+     "id": "S30-556",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "She'll be setting out his cold water right now, won't she? Sitting across from him and pretending her hands aren't shaking.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S30-500"
+    },
+    {
+     "id": "S30-560",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Dark by now in Massachusetts. Snow on the quad, and Henry Armitage sitting in his library with every lamp lit.",
+     "requires": {
+      "has": [
+       "proof_to_armitage",
+       "crew_pabodie"
+      ]
+     },
+     "next": "S30-562"
+    },
+    {
+     "id": "S30-562",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Dark. Cold. One old librarian sitting up with the lamps lit. Wouldn't want his watch tonight, Doc.",
+     "requires": {
+      "has": [
+       "proof_to_armitage"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S30-564"
+    },
+    {
+     "id": "S30-564",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Dark in Massachusetts, and Mrs. Whitmore already drafting telegrams to her lawyers. Glad I'm not on her payroll come spring, Doc.",
+     "requires": {
+      "has": [
+       "proof_to_whitmore"
+      ]
+     },
+     "next": "S30-500"
     },
     {
      "id": "S30-370",
