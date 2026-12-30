@@ -1,0 +1,1734 @@
+{
+ "case": "case_three",
+ "part": "second_half",
+ "source": "NW Story 06B - Case Three, Second Half",
+ "scenes": [
+  {
+   "id": "S16",
+   "room": "committee_parlor",
+   "title": "The Committee",
+   "date": "1931-10-21",
+   "time": "morning",
+   "description": "Morning sun strikes the mahogany table in Mrs. Whitmore's committee parlor, where a blank roster sheet lies beside a silver inkwell. Eleanor Whitmore sits upright with her pen uncapped, watching Dyer as the hall clock strikes nine.",
+   "start": "S16-010",
+   "lines": [
+    {
+     "id": "S16-010",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Nine o'clock, Professor. Sit down. Mr. Halvorsen is already on the page, and the pier master wants the final manifest by noon.",
+     "next": "S16-020"
+    },
+    {
+     "id": "S16-020",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Two names, William, and no speeches. I would like to see that you can still make a decision without asking the whole faculty first.",
+     "next": "S16-030"
+    },
+    {
+     "id": "S16-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Two ruled lines wait beneath Tom Halvorsen's name. Her fountain pen hovers over the first.",
+     "next": "S16-040"
+    },
+    {
+     "id": "S16-040",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Prof. Frank H. Pabodie.",
+     "spoken": false,
+     "next": "S16-050",
+     "group": "S16-040"
+    },
+    {
+     "id": "S16-041",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Prof. Albert N. Wilmarth.",
+     "spoken": false,
+     "next": "S16-060",
+     "group": "S16-040"
+    },
+    {
+     "id": "S16-042",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Danforth.",
+     "spoken": false,
+     "next": "S16-070",
+     "group": "S16-040"
+    },
+    {
+     "id": "S16-043",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Dr. Evelyn Mercer.",
+     "spoken": false,
+     "next": "S16-140",
+     "group": "S16-040"
+    },
+    {
+     "id": "S16-050",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Pabodie. The man loves a brass valve more than he loves his own students, though at least he knows what a drill costs.",
+     "next": "S16-180",
+     "effects": [
+      {
+       "flag": "crew_pabodie"
+      }
+     ]
+    },
+    {
+     "id": "S16-060",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Wilmarth? I am paying passage south for a man who collects ghost stories from Vermont farmhands. Very well—his name is down.",
+     "next": "S16-180",
+     "effects": [
+      {
+       "flag": "crew_wilmarth"
+      }
+     ]
+    },
+    {
+     "id": "S16-070",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Danforth? The boy barely sleeps, Professor. Half the faculty says his nerve cracked on that ridge—why should I put him near an airplane?",
+     "next": "S16-080",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": -1
+      },
+      {
+       "flag": "crew_danforth"
+      }
+     ]
+    },
+    {
+     "id": "S16-080",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Dr. Mercer drew his blood last night, Mrs. Whitmore. Clean bill of health—fatigue and black coffee, nothing more.",
+     "next": "S16-135",
+     "requires": {
+      "has": [
+       "D2"
+      ]
+     },
+     "variant_of": "S16-080"
+    },
+    {
+     "id": "S16-085",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "He spent six weeks at the Boston airfield keeping his pilot hours current. I have seen the stamped log myself.",
+     "next": "S16-135",
+     "requires": {
+      "has": [
+       "D4"
+      ],
+      "lacks": [
+       "D2"
+      ]
+     },
+     "variant_of": "S16-080"
+    },
+    {
+     "id": "S16-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her pen stops above the sheet. I have no medical slip or flight log to lay in front of her.",
+     "next": "S16-100",
+     "requires": {
+      "lacks": [
+       "D2",
+       "D4"
+      ]
+     },
+     "variant_of": "S16-080"
+    },
+    {
+     "id": "S16-100",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Gossip does not land a plane on polar snow, Mrs. Whitmore. Danforth flew me off that plateau once, and I trust his hands.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S16-110",
+      "on_fail": "S16-120"
+     },
+     "group": "S16-100"
+    },
+    {
+     "id": "S16-101",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put my own name beside his on the charter. If he falters, the committee answers to no one but me.",
+     "spoken": true,
+     "next": "S16-130",
+     "group": "S16-100"
+    },
+    {
+     "id": "S16-110",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Fair enough. I respect a man who stands behind his pilot. Danforth goes on the list.",
+     "next": "S16-180"
+    },
+    {
+     "id": "S16-120",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "You sound rehearsed, Professor. I will write his name down—and I will note my reservation in the margin beside it.",
+     "next": "S16-180",
+     "effects": [
+      {
+       "flag": "whitmore_doubts_danforth"
+      }
+     ]
+    },
+    {
+     "id": "S16-130",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Your personal guarantee, then. Very well—I will hold you to it, William.",
+     "next": "S16-180",
+     "effects": [
+      {
+       "flag": "vouched_for_danforth"
+      }
+     ]
+    },
+    {
+     "id": "S16-135",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Paper beats campus whispers every time. Very well—Danforth goes down.",
+     "next": "S16-180"
+    },
+    {
+     "id": "S16-140",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Dr. Mercer. She treats this committee like an unruly ward, yet the maritime insurer listens when she speaks.",
+     "next": "S16-150",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": 1
+      },
+      {
+       "flag": "crew_mercer"
+      }
+     ]
+    },
+    {
+     "id": "S16-150",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "She sent word that she is ready to sail if you ask. Sensible choice.",
+     "next": "S16-180",
+     "requires": {
+      "lacks": [
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S16-150"
+    },
+    {
+     "id": "S16-160",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "She told me on Monday she would not sail under you. No matter—the committee funds her infirmary, and she will board as ship's physician on my order.",
+     "next": "S16-180",
+     "requires": {
+      "has": [
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S16-150",
+     "effects": [
+      {
+       "flag": "mercer_unwilling"
+      }
+     ]
+    },
+    {
+     "id": "S16-180",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "One berth left on the sheet, Professor. Give me your second name.",
+     "next": "S16-190"
+    },
+    {
+     "id": "S16-190",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Prof. Frank H. Pabodie.",
+     "spoken": false,
+     "next": "S16-200",
+     "group": "S16-190",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S16-191",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Prof. Albert N. Wilmarth.",
+     "spoken": false,
+     "next": "S16-210",
+     "group": "S16-190",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     }
+    },
+    {
+     "id": "S16-192",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Danforth.",
+     "spoken": false,
+     "next": "S16-220",
+     "group": "S16-190",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S16-193",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Name Dr. Evelyn Mercer.",
+     "spoken": false,
+     "next": "S16-290",
+     "group": "S16-190",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     }
+    },
+    {
+     "id": "S16-200",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Pabodie. He would sooner rescue a broken generator than a colleague, yet he keeps machinery running. Done.",
+     "next": "S16-330",
+     "effects": [
+      {
+       "flag": "crew_pabodie"
+      }
+     ]
+    },
+    {
+     "id": "S16-210",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Wilmarth. Paying polar freight for a folklore collector seems eccentric, Professor, but it is your roster. Done.",
+     "next": "S16-330",
+     "effects": [
+      {
+       "flag": "crew_wilmarth"
+      }
+     ]
+    },
+    {
+     "id": "S16-220",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Danforth? I have heard enough talk about his nerves to fill a ledger. Why should I put him on my ship?",
+     "next": "S16-230",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": -1
+      },
+      {
+       "flag": "crew_danforth"
+      }
+     ]
+    },
+    {
+     "id": "S16-230",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Dr. Mercer tested his blood last night, Mrs. Whitmore. Clean results—he is short on sleep, nothing else.",
+     "next": "S16-285",
+     "requires": {
+      "has": [
+       "D2"
+      ]
+     },
+     "variant_of": "S16-230"
+    },
+    {
+     "id": "S16-235",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "He logged six steady weeks at the Boston airfield this summer. I checked the stamped book myself.",
+     "next": "S16-285",
+     "requires": {
+      "has": [
+       "D4"
+      ],
+      "lacks": [
+       "D2"
+      ]
+     },
+     "variant_of": "S16-230"
+    },
+    {
+     "id": "S16-240",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her pen stops above the second line. I have nothing on paper to set against the rumors.",
+     "next": "S16-250",
+     "requires": {
+      "lacks": [
+       "D2",
+       "D4"
+      ]
+     },
+     "variant_of": "S16-230"
+    },
+    {
+     "id": "S16-250",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Faculty whispers do not fly a plane in crosswinds, Mrs. Whitmore. I saw what Danforth can do last January, and I want him aboard.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S16-260",
+      "on_fail": "S16-270"
+     },
+     "group": "S16-250"
+    },
+    {
+     "id": "S16-251",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Write my own name beside his. If his nerve gives out, lay the bill at my door.",
+     "spoken": true,
+     "next": "S16-280",
+     "group": "S16-250"
+    },
+    {
+     "id": "S16-260",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Spoken like a field leader, for once. Very well—Danforth has the second berth.",
+     "next": "S16-330"
+    },
+    {
+     "id": "S16-270",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "You are asking me to trust your pride over my ears. I will write him down, with a note in the margin.",
+     "next": "S16-330",
+     "effects": [
+      {
+       "flag": "whitmore_doubts_danforth"
+      }
+     ]
+    },
+    {
+     "id": "S16-280",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "On your own head, then. I will note that you vouched for him personally.",
+     "next": "S16-330",
+     "effects": [
+      {
+       "flag": "vouched_for_danforth"
+      }
+     ]
+    },
+    {
+     "id": "S16-285",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Ink settles what rumor cannot. Very well—Danforth takes the second berth.",
+     "next": "S16-330"
+    },
+    {
+     "id": "S16-290",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Dr. Mercer. She has no bedside manner for trustees, yet she keeps the insurer quiet.",
+     "next": "S16-300",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": 1
+      },
+      {
+       "flag": "crew_mercer"
+      }
+     ]
+    },
+    {
+     "id": "S16-300",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "She already let me know she is prepared to sail. A practical choice.",
+     "next": "S16-330",
+     "requires": {
+      "lacks": [
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S16-300"
+    },
+    {
+     "id": "S16-310",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "She informed me on Monday she wanted no part of your voyage. No matter—her stipend comes from this board, and she sails as ship's physician on my order.",
+     "next": "S16-330",
+     "requires": {
+      "has": [
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S16-300",
+     "effects": [
+      {
+       "flag": "mercer_unwilling"
+      }
+     ]
+    },
+    {
+     "id": "S16-330",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "The list is closed. Henry Armitage will sleep better knowing Danforth stays in Arkham—if he sleeps at all.",
+     "next": "S16-350",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S16-330",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 1
+      }
+     ]
+    },
+    {
+     "id": "S16-340",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "The list is closed. Henry Armitage will not thank you for taking Danforth south, though he no longer signs your charter.",
+     "next": "S16-350",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S16-330"
+    },
+    {
+     "id": "S16-350",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She blots the ink and rings for her clerk. Now I have four people to tell before supper.",
+     "next": "S16-360"
+    },
+    {
+     "id": "S16-360",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Good. I'll pack my gauges and see that rig with my own eyes—and I expect straight answers once we're off the pier, Bill.",
+     "next": "S16-390",
+     "requires": {
+      "has": [
+       "crew_pabodie",
+       "pabodie_wary"
+      ]
+     },
+     "variant_of": "S16-360",
+     "room": "pabodie_workshop"
+    },
+    {
+     "id": "S16-370",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "You picked right, Bill. My kit's half-buckled already, and I'm bringing spare coils enough to keep the camp warm till spring.",
+     "next": "S16-390",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "pabodie_wary"
+      ]
+     },
+     "variant_of": "S16-360",
+     "room": "pabodie_workshop"
+    },
+    {
+     "id": "S16-380",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Your call, Bill. Just tell whoever runs your radio to clean the generator brushes before the frost sets in—cold kills a wire before it kills a man.",
+     "next": "S16-390",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "variant_of": "S16-360",
+     "room": "pabodie_workshop"
+    },
+    {
+     "id": "S16-390",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "You actually put my name down! Thank you, William—I'll pack my notebooks tonight and prove a folklorist belongs on the ice.",
+     "next": "S16-420",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "wilmarth_trusts_dyer"
+      ]
+     },
+     "variant_of": "S16-390",
+     "room": "wilmarth_office"
+    },
+    {
+     "id": "S16-400",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I will take the berth, William, and do my work. Do not worry—I will keep my shorthand to myself.",
+     "next": "S16-420",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "wilmarth_wary"
+      ]
+     },
+     "variant_of": "S16-390",
+     "room": "wilmarth_office"
+    },
+    {
+     "id": "S16-405",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "A berth! I won't be in the way, William. I'll have my valise packed within the hour, and I'll keep my ears open.",
+     "next": "S16-420",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "wilmarth_trusts_dyer",
+       "wilmarth_wary"
+      ]
+     },
+     "variant_of": "S16-390",
+     "room": "wilmarth_office"
+    },
+    {
+     "id": "S16-410",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I understand—limited room. Listen carefully out there, William. People carry old habits and turns of phrase farther than they know.",
+     "next": "S16-420",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     },
+     "variant_of": "S16-390",
+     "room": "wilmarth_office"
+    },
+    {
+     "id": "S16-420",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Thank you, Professor. Truly. I'll have my flight charts rolled and ready—you won't regret putting my name on that sheet.",
+     "next": "S16-460",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer"
+      ]
+     },
+     "variant_of": "S16-420",
+     "room": "study_landing"
+    },
+    {
+     "id": "S16-430",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I'll fly your plane and keep my mouth shut, Professor. Neither of us needs to pretend it's anything more than that.",
+     "next": "S16-460",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_wary"
+      ],
+      "lacks": [
+       "danforth_steadier"
+      ]
+     },
+     "variant_of": "S16-420",
+     "room": "study_landing"
+    },
+    {
+     "id": "S16-435",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I'm glad to be on the list, sir. I'll show the committee my hands are as steady as they ever were.",
+     "next": "S16-460",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_trusts_dyer",
+       "danforth_wary"
+      ]
+     },
+     "variant_of": "S16-420",
+     "room": "study_landing"
+    },
+    {
+     "id": "S16-437",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You didn't have to do that, sir. Not after Thursday. I'll have the charts rolled and ready.",
+     "next": "S16-460",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_wary",
+       "danforth_steadier"
+      ]
+     },
+     "variant_of": "S16-420",
+     "room": "study_landing"
+    },
+    {
+     "id": "S16-440",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I understand, Professor. If the fog lifts over the coast, swing wide of the old survey line—there's a shelf out there nobody mapped.",
+     "next": "S16-460",
+     "requires": {
+      "any": [
+       "danforth_trusts_dyer",
+       "danforth_steadier"
+      ],
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S16-420",
+     "room": "study_landing"
+    },
+    {
+     "id": "S16-450",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "So Arkham gets what it wanted. Fine. Don't trust the old coastal charts when you fly south—they leave half the ice out.",
+     "next": "S16-460",
+     "requires": {
+      "lacks": [
+       "crew_danforth",
+       "danforth_trusts_dyer",
+       "danforth_steadier"
+      ]
+     },
+     "variant_of": "S16-420",
+     "room": "study_landing"
+    },
+    {
+     "id": "S16-460",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Good. My field kit is packed, and I would sooner inspect that plateau myself than read another committee summary over the telephone.",
+     "next": "S16-500",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "mercer_ally"
+      ]
+     },
+     "variant_of": "S16-460",
+     "room": "study"
+    },
+    {
+     "id": "S16-470",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I will draw up the medical stores list tonight, William. See that the crates stay dry on the Boston pier.",
+     "next": "S16-500",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "voyage_log_confessed"
+      ]
+     },
+     "variant_of": "S16-460",
+     "room": "study"
+    },
+    {
+     "id": "S16-480",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Eleanor's order puts me on that vessel, William, not your signature. I will tend the crew, and I will keep my own log.",
+     "next": "S16-500",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S16-460",
+     "room": "study"
+    },
+    {
+     "id": "S16-490",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Very well—the infirmary stays open here. Watch your men's hands and pulse in that cold, William, not just their spirits.",
+     "next": "S16-500",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "variant_of": "S16-460",
+     "room": "study"
+    },
+    {
+     "id": "S16-500",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The telephone clicks down in its cradle. Two names on Mrs. Whitmore's sheet, and nine days left before we sail from Boston.",
+     "next": "END",
+     "room": "study"
+    }
+   ]
+  },
+  {
+   "id": "S17",
+   "room": "library",
+   "title": "Goodbyes",
+   "date": "1931-10-29",
+   "time": "afternoon",
+   "description": "Late October wind drives dry leaves across the Miskatonic quad as Dyer makes his final rounds before the Boston train. The Orne Library stands quiet in the gray afternoon, and the lamps at the Arkham railroad station are already lit against the dusk.",
+   "start": "S17-010",
+   "lines": [
+    {
+     "id": "S17-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Inside Orne Library, a young clerk takes my calling card into the back hall and returns a minute later holding it between two fingers.",
+     "next": "S17-020",
+     "requires": {
+      "has": [
+       "told_whitmore"
+      ]
+     },
+     "variant_of": "S17-010"
+    },
+    {
+     "id": "S17-020",
+     "speaker": "library_clerk",
+     "type": "says",
+     "text": "Dr. Armitage is engaged in the stacks, Professor. He asked me to return your card and wish your committee a safe voyage.",
+     "next": "S17-030"
+    },
+    {
+     "id": "S17-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I put the card back in my coat pocket. He has written nothing on it.",
+     "next": "S17-155"
+    },
+    {
+     "id": "S17-040",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Sit down, William. I am done trying to hold that ship at the pier. If you mean to sail, I want one thing from you.",
+     "next": "S17-050",
+     "requires": {
+      "lacks": [
+       "told_whitmore"
+      ]
+     },
+     "variant_of": "S17-010"
+    },
+    {
+     "id": "S17-050",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "When you reach that camp, wire me the truth—not what Eleanor prints. Use a cipher that neither her clerks nor your operator can read.",
+     "next": "S17-060"
+    },
+    {
+     "id": "S17-060",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "At least you left Danforth here in Arkham, where I can keep an eye on the house. That is one weight off my mind.",
+     "next": "S17-070",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S17-060"
+    },
+    {
+     "id": "S17-065",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Taking Danforth south leaves a sore question hanging over this town—and puts a shaken man at your elbow. Still, the ship is yours.",
+     "next": "S17-070",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S17-060"
+    },
+    {
+     "id": "S17-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He slides a worn calfskin folio across the table—an old geographical treatise we both keep on our shelves—with a penciled cipher table tucked inside.",
+     "next": "S17-080"
+    },
+    {
+     "id": "S17-080",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "The second printing with the Latin errata—no telegrapher in Boston would ever match a book code to those misnumbered leaves.",
+     "spoken": true,
+     "check": {
+      "skill": "occultism",
+      "difficulty": 8,
+      "on_pass": "S17-090",
+      "on_fail": "S17-110"
+     },
+     "group": "S17-080"
+    },
+    {
+     "id": "S17-081",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I have my copy packed in my trunk, Henry. Give me the key and I will keep it out of sight.",
+     "spoken": true,
+     "next": "S17-130",
+     "group": "S17-080"
+    },
+    {
+     "id": "S17-090",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You still remember the errata leaves. Good—perhaps you have not forgotten everything outside a rock hammer after all.",
+     "next": "S17-100",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 1
+      },
+      {
+       "flag": "armitage_code"
+      }
+     ]
+    },
+    {
+     "id": "S17-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The stiffness eases from his shoulders as he folds the cipher slip neatly into my palm.",
+     "next": "S17-140"
+    },
+    {
+     "id": "S17-110",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Yes, yes, the errata. And which column? You have forgotten, William. Do geologists read anything past the plates?",
+     "next": "S17-120",
+     "effects": [
+      {
+       "flag": "armitage_code"
+      }
+     ]
+    },
+    {
+     "id": "S17-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He walks me through the key word by word in a dry, stiff voice, then slides the folded slip across the wood anyway.",
+     "next": "S17-140"
+    },
+    {
+     "id": "S17-130",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Keep it sewn inside your coat. Send facts when you have them, William, and nothing until you do.",
+     "next": "S17-140",
+     "effects": [
+      {
+       "flag": "armitage_code"
+      }
+     ]
+    },
+    {
+     "id": "S17-140",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Safe crossing, William. Send word before the winter closes the sea.",
+     "next": "S17-155"
+    },
+    {
+     "id": "S17-155",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I push through the heavy oak doors onto the gray stone steps of Orne Library.",
+     "next": "S17-160",
+     "room": "library_steps"
+    },
+    {
+     "id": "S17-160",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Professor—wait a second. I figured you'd stop by the library before the train. Brought you something.",
+     "next": "S17-170",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S17-160"
+    },
+    {
+     "id": "S17-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "His collar is turned up against the wind, and he holds out a battered linen map tube. I slip the penciled flight chart from last January halfway out.",
+     "next": "S17-180"
+    },
+    {
+     "id": "S17-180",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "My wind bearings and ridge notes from the flight out. Figured whoever takes my seat ought to have them—no sense letting good work sit in a trunk.",
+     "next": "S17-190"
+    },
+    {
+     "id": "S17-190",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clean compass headings across the plateau—and one small pencil cross set off by itself near the coastal shelf.",
+     "next": "S17-195"
+    },
+    {
+     "id": "S17-195",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What is this little pencil mark out by the coast, Danforth?",
+     "spoken": true,
+     "next": "S17-200",
+     "group": "S17-195"
+    },
+    {
+     "id": "S17-196",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Thank you, Danforth. I will keep this in my map case.",
+     "spoken": true,
+     "next": "S17-220",
+     "group": "S17-195"
+    },
+    {
+     "id": "S17-200",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "That? Probably just a dark rock outcrop catching the sun—nothing worth logging. You'd better hurry, sir, the Boston local won't wait on faculty.",
+     "next": "S17-210",
+     "effects": [
+      {
+       "flag": "has_flight_chart"
+      }
+     ]
+    },
+    {
+     "id": "S17-210",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I slide the chart back into its tube as he turns away down the walk, hands shoved deep into his coat pockets.",
+     "next": "S17-240"
+    },
+    {
+     "id": "S17-220",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Glad it's some use, Professor. Clear skies down there.",
+     "next": "S17-230",
+     "effects": [
+      {
+       "flag": "has_flight_chart"
+      }
+     ]
+    },
+    {
+     "id": "S17-230",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He nods once and heads back across the quad. He does not look round.",
+     "next": "S17-240"
+    },
+    {
+     "id": "S17-235",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The library steps stand empty in the October wind. I turn my collar up and walk toward the railroad station.",
+     "next": "S17-240",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S17-160"
+    },
+    {
+     "id": "S17-240",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Yellow platform lamps glow through coal steam at the Arkham station as the Boston local hisses beside the wooden siding.",
+     "next": "S17-250",
+     "room": "arkham_station"
+    },
+    {
+     "id": "S17-250",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara Vance waits beneath the iron canopy with Arthur beside her, his gloved hands deep in his coat pockets.",
+     "next": "S17-260",
+     "requires": {
+      "lacks": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "variant_of": "S17-250"
+    },
+    {
+     "id": "S17-260",
+     "speaker": "clara",
+     "type": "says",
+     "text": "We wanted to see you off properly, Professor. Arthur has been working up his nerve to say something since breakfast—I'll leave you two a minute.",
+     "next": "S17-270"
+    },
+    {
+     "id": "S17-270",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Professor—I need to tell you one thing before you go. Last January, when the weather closed in on the camp, I ran.",
+     "next": "S17-280"
+    },
+    {
+     "id": "S17-280",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I have never said that aloud to anyone, not even Clara. I left the others and I ran, until you found me. Was that a terrible thing to do?",
+     "next": "S17-285"
+    },
+    {
+     "id": "S17-285",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "There was no weather. He remembers a storm because I wrote one for him to remember.",
+     "next": "S17-290"
+    },
+    {
+     "id": "S17-290",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You were young, and you were frightened, Arthur. Wanting to live is nothing to be ashamed of.",
+     "spoken": true,
+     "next": "S17-300",
+     "group": "S17-290"
+    },
+    {
+     "id": "S17-291",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I do not know what any of us would have done in your boots. You are here with Clara, and that is what matters.",
+     "spoken": true,
+     "next": "S17-310",
+     "group": "S17-290"
+    },
+    {
+     "id": "S17-292",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Every man has a breaking point in that cold, Arthur. Leave it on the ice where it belongs.",
+     "spoken": true,
+     "next": "S17-320",
+     "group": "S17-290"
+    },
+    {
+     "id": "S17-300",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Thank you, Professor. I have been turning that over since February. Hearing you say it helps more than you know.",
+     "next": "S17-330"
+    },
+    {
+     "id": "S17-310",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "You have always been fair with me, sir. I'll try to take care of Clara while you're gone.",
+     "next": "S17-330"
+    },
+    {
+     "id": "S17-320",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I'll try, Professor. Truly. Come back safe—all of you.",
+     "next": "S17-330"
+    },
+    {
+     "id": "S17-330",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara comes back and slips her arm through his. He stands a little straighter.",
+     "next": "S17-370"
+    },
+    {
+     "id": "S17-340",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Good evening, Professor. Arthur sends his good wishes for the voyage—he wasn't up to the platform draft tonight.",
+     "next": "S17-350",
+     "requires": {
+      "any": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "variant_of": "S17-250"
+    },
+    {
+     "id": "S17-350",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He still wakes up from bad dreams about running in the snow last January. He won't say why, only that he feels ashamed.",
+     "next": "S17-360"
+    },
+    {
+     "id": "S17-360",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Steam hisses from the engine cylinders along the rails. Her eyes hold mine steadily under the yellow lamp.",
+     "next": "S17-370"
+    },
+    {
+     "id": "S17-370",
+     "speaker": "clara",
+     "type": "says",
+     "text": "One thing before the conductor calls. If you ever need to reach me without Miskatonic reading every word, ask for Walt Briggs.",
+     "next": "S17-380",
+     "requires": {
+      "any": [
+       "asked_clara",
+       "voyage_log_confessed"
+      ]
+     },
+     "variant_of": "S17-370"
+    },
+    {
+     "id": "S17-380",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He's a retired railroad telegrapher with a wireless rig above a garage on Garrison Street. He owes my clinic a kindness, and he keeps his mouth shut.",
+     "next": "S17-400",
+     "effects": [
+      {
+       "flag": "knows_briggs"
+      }
+     ]
+    },
+    {
+     "id": "S17-390",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Don't worry about writing through the committee, Professor. If there is real news from the south, I will find my own way to hear it.",
+     "next": "S17-400",
+     "requires": {
+      "lacks": [
+       "asked_clara",
+       "voyage_log_confessed"
+      ]
+     },
+     "variant_of": "S17-370"
+    },
+    {
+     "id": "S17-400",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The conductor calls all aboard and swings his lantern. I lift my valise onto the iron step as the whistle cuts the dusk.",
+     "next": "S17-410"
+    },
+    {
+     "id": "S17-410",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Through the carriage window, the Arkham platform lamps slide backward into the dark. Tomorrow night, the Boston pier.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S18",
+   "room": "ship_deck",
+   "title": "The Ship",
+   "date": "1931-10-30",
+   "time": "evening",
+   "description": "Salt mist drifts across the Boston pier as cranes swing the last supply crates onto the foredeck of the ship. Yellow bulkhead lamps glow along the rail, and from the aft deckhouse comes the faint hum of a shortwave receiver warming up.",
+   "start": "S18-010",
+   "lines": [
+    {
+     "id": "S18-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I step off the gangplank onto damp planking while stevedores lash canvas over the forward hold. Two of my party are already at the rail.",
+     "next": "S18-020"
+    },
+    {
+     "id": "S18-020",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Good solid hull, Bill—and I checked the winch gears myself. Let's go fetch my drill before the ice claims it for good.",
+     "next": "S18-030",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S18-030",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Smell that salt air, William! I packed three notebooks and a spare coat—I don't think I've ever been this glad to leave a faculty hall.",
+     "next": "S18-040",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     }
+    },
+    {
+     "id": "S18-040",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Harbor fog's thick enough to slice, Professor. Still, it feels better out here than staring at a ceiling in Arkham.",
+     "next": "S18-050",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S18-050",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "The medical lockers are dry and bolted down, William. If we are going back to that camp, I intend to bring everyone home whole.",
+     "next": "S18-055",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "mercer_unwilling"
+      ]
+     }
+    },
+    {
+     "id": "S18-055",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "My trunks are stowed, Professor. Stay out of my sickbay unless someone bleeds, and we will manage the crossing well enough.",
+     "next": "S18-060",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "mercer_unwilling"
+      ]
+     }
+    },
+    {
+     "id": "S18-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "By the forward hatch, double tiers of winter ration crates and spare fuel drums sit lashed under tarpaulin. Mrs. Whitmore kept her word on full winter stores.",
+     "next": "S18-120",
+     "requires": {
+      "has": [
+       "extra_supplies"
+      ]
+     },
+     "variant_of": "S18-060"
+    },
+    {
+     "id": "S18-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "By the forward hatch, the quartermaster waves the winch crew to drop the heavy timber lid over our winter rations.",
+     "next": "S18-080",
+     "requires": {
+      "lacks": [
+       "extra_supplies"
+      ]
+     },
+     "variant_of": "S18-060"
+    },
+    {
+     "id": "S18-080",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Hold the hatch a minute and tally the ration crates against the manifest.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 8,
+      "on_pass": "S18-090",
+      "on_fail": "S18-100"
+     },
+     "group": "S18-080"
+    },
+    {
+     "id": "S18-081",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Wave the winch crew on and let them seal the hold.",
+     "spoken": false,
+     "next": "S18-110",
+     "group": "S18-080"
+    },
+    {
+     "id": "S18-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Two cases of pemmican and a tin of lamp fuel are missing from the stack. I flag the pier foreman and wait until both are swung aboard.",
+     "next": "S18-120",
+     "effects": [
+      {
+       "flag": "stores_checked"
+      }
+     ]
+    },
+    {
+     "id": "S18-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The manifest columns blur in the damp mist. The stack looks full enough, and the heavy timber hatch drops shut.",
+     "next": "S18-120"
+    },
+    {
+     "id": "S18-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I nod to the quartermaster, and the crew dogs the canvas tight over the hold.",
+     "next": "S18-120"
+    },
+    {
+     "id": "S18-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Aft of the bridge, I duck into the cramped wireless room. A spare, weather-beaten man in a wool watch cap sits tuning a brass dial beside a tin mug of coffee.",
+     "next": "S18-130",
+     "room": "wireless_room"
+    },
+    {
+     "id": "S18-130",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Professor Dyer. Tom Halvorsen. Tubes are warm, aerial's tight, and pay clears through Boston. That covers my end.",
+     "next": "S18-140"
+    },
+    {
+     "id": "S18-140",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He does not stand. His eyes stay on me over the rim of his tin mug while the receiver hums softly behind his shoulder.",
+     "next": "S18-150"
+    },
+    {
+     "id": "S18-150",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Worked the whaling fleet twenty years. You learn to respect salt water, good copper, and a clean watch log.",
+     "next": "S18-160"
+    },
+    {
+     "id": "S18-160",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Read your report on the train down. Reads well. Thin on the wireless end.",
+     "next": "S18-170"
+    },
+    {
+     "id": "S18-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He opens his steel locker and lays a salt-stained canvas wireless logbook from last January on the narrow oak shelf between us.",
+     "next": "S18-180"
+    },
+    {
+     "id": "S18-180",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Committee sent it down with the spare tubes. Pages from Lake's last week. Take a look, if you've a mind to.",
+     "next": "S18-190"
+    },
+    {
+     "id": "S18-190",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Open the logbook and check the entry times against the call transcript.",
+     "spoken": false,
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 8,
+      "on_pass": "S18-200",
+      "on_fail": "S18-230"
+     },
+     "group": "S18-190"
+    },
+    {
+     "id": "S18-191",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the logbook shut on the shelf.",
+     "spoken": false,
+     "next": "S18-250",
+     "group": "S18-190"
+    },
+    {
+     "id": "S18-200",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Lake's entry logs Moulton missing underground. Four hours later, the camp's final distress call goes out in Moulton's voice—and cuts off mid-word.",
+     "next": "S18-210",
+     "effects": [
+      {
+       "clue": "B1"
+      }
+     ]
+    },
+    {
+     "id": "S18-210",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Two clocks out of step between the plateau and the ship, Mr. Halvorsen. Polar cold plays tricks on watch springs.",
+     "next": "S18-220"
+    },
+    {
+     "id": "S18-220",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Could be. Clocks drift. Four hours is a long drift for a Navy man's watch, though.",
+     "next": "S18-225"
+    },
+    {
+     "id": "S18-225",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He closes the cover slowly with one salt-scarred thumb and sets it beside his key.",
+     "next": "S18-260"
+    },
+    {
+     "id": "S18-230",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Salt stains and cramped radio shorthand blur the time columns under the swinging bulb. I cannot line the entries up cleanly.",
+     "next": "S18-240"
+    },
+    {
+     "id": "S18-240",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Never mind. Rough ink in cold weather. Better back in my locker anyway.",
+     "next": "S18-245"
+    },
+    {
+     "id": "S18-245",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He slides the canvas logbook out of reach, latches the steel door, and rests his forearm on the desk.",
+     "next": "S18-260"
+    },
+    {
+     "id": "S18-250",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "We have a long crossing ahead for old paperwork, Mr. Halvorsen. Keep it dry in your locker.",
+     "next": "S18-255"
+    },
+    {
+     "id": "S18-255",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Fair enough. Only wondered if you'd read it.",
+     "next": "S18-260"
+    },
+    {
+     "id": "S18-260",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Plain question, Doc, before the lines come off the pier. Your paper says a storm hit Lake's camp. What happened to Henry Moulton?",
+     "next": "S18-270"
+    },
+    {
+     "id": "S18-270",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I will not lie to you, Mr. Halvorsen. We never found Moulton, and my report left that out.",
+     "spoken": true,
+     "next": "S18-280",
+     "group": "S18-270"
+    },
+    {
+     "id": "S18-271",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Wait until we are clear of the harbor, Mr. Halvorsen. I will answer you at sea.",
+     "spoken": true,
+     "next": "S18-295",
+     "group": "S18-270"
+    },
+    {
+     "id": "S18-272",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You were hired to keep a wireless watch, Mr. Halvorsen, not to question last January's report.",
+     "spoken": true,
+     "next": "S18-310",
+     "group": "S18-270"
+    },
+    {
+     "id": "S18-280",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Never found him. All right. Knew Henry ten years. Rather hear an ugly truth on the pier than a smooth one in pack ice.",
+     "next": "S18-290",
+     "effects": [
+      {
+       "flag": "halvorsen_trusts_dyer"
+      }
+     ]
+    },
+    {
+     "id": "S18-290",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He reaches for the chipped enamel pot, pours a second tin mug of black coffee, and slides it across the bolted table toward me.",
+     "next": "S18-330"
+    },
+    {
+     "id": "S18-295",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "At sea, then. I'll hold you to it once the coast drops astern.",
+     "next": "S18-305"
+    },
+    {
+     "id": "S18-305",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He nods once and turns back to check the tension screw on his brass telegraph key.",
+     "next": "S18-330"
+    },
+    {
+     "id": "S18-310",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Copy that, Professor. I'll run your set, and I'll keep my questions to myself.",
+     "next": "S18-320",
+     "effects": [
+      {
+       "flag": "halvorsen_wary"
+      }
+     ]
+    },
+    {
+     "id": "S18-320",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He slips the headset back over one ear and turns his shoulder squarely toward the bulkhead.",
+     "next": "S18-330"
+    },
+    {
+     "id": "S18-330",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Heavy hawsers slap the pier outside, and the deck plates tremble as the ship's screw bites into dark harbor water.",
+     "next": "S18-340"
+    },
+    {
+     "id": "S18-340",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Arkham is behind me now—the library, the parlor, and the boarding house on Saltonstall Street.",
+     "next": "S18-350"
+    },
+    {
+     "id": "S18-350",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Halvorsen throws the brass toggle to warm the set for the night watch. Amber filaments brighten behind the mesh.",
+     "next": "S18-360"
+    },
+    {
+     "id": "S18-360",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Low harbor static fills the room. Then, for a moment, it drops away to nothing, like a parlor going quiet when someone comes in.",
+     "next": "S18-370"
+    },
+    {
+     "id": "S18-370",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Harbor fog on the masthead. Damps the wire every autumn.",
+     "next": "S18-380"
+    },
+    {
+     "id": "S18-380",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Fog on copper wire. Still, neither of us reaches to turn the dial down as the Boston lights fall astern.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}

@@ -12,7 +12,7 @@ Each case file has `scenes`. Each scene has a `room`, a `start` line and `lines`
 | `group` | When `next` points at a line with a `group`, show every choice in that group |
 | `once` | The choice disappears after it is used |
 | `check` | The skill, the difficulty, and where to go on a pass or a fail |
-| `requires` | Clues or flags the player must have (`has`), must not have (`lacks`), or must have at least one of (`any`). Clue IDs are a letter and a number, such as `A1`. Everything else is a flag. On a choice, hide the choice if this is not met |
+| `requires` | Clues or flags the player must have (`has`), must not have (`lacks`), or must have at least one of (`any`). Clue IDs are a letter and a number, such as `A1`. Everything else is a flag. On a choice, hide the choice if this is not met. On a line with no `variant_of`, skip the line and go to its `next` |
 | `variant_of` | When `next` points at a line with `variant_of`, show the one line in that set whose `requires` is met |
 | `room` on a line | Fade to this room before showing the line. Do nothing if the player is already there |
 | `effects` | Applied when the line is shown: `clue`, `trust` with `delta`, `flag`, `open` (a screen) or `prove` (a conclusion) |
