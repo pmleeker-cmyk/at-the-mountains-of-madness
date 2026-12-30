@@ -11,6 +11,11 @@ var dyer_root: Node3D
 var dyer_mesh: Node3D
 var dyer_parka_rig: Node3D
 var dyer_professor_rig: Node3D
+var dyer_rpg_rig: Node3D
+var dyer_rpg_skeleton: Skeleton3D
+var dyer_rpg_anim: AnimationPlayer
+var _rpg_dyer_anim_state: String = ""
+var _rpg_lounge_dof: CameraAttributesPractical
 ## Soft shadow under the Professor's shoes in Chapter 0.
 var campus_contact_shadow: MeshInstance3D
 ## Id of the hotspot the Professor's head is turned toward ("" when he is looking at nothing).
@@ -154,9 +159,12 @@ func set_rpg_fixed_camera(enabled: bool, cam_pos: Vector3 = Vector3.ZERO, look_a
 	rpg_fixed_camera_active = enabled
 	if not enabled:
 		rpg_speaker_mode = ""
+		_rpg_dyer_anim_state = ""
 		if dyer_key != null:
 			dyer_key.light_specular = 0.15
 	_apply_rpg_scarf_mode(enabled)
+	sync_player_costume()
+	sync_rpg_camera_dof()
 	_rpg_cam_pos = cam_pos
 	_rpg_cam_look_at = look_at_pt
 	_rpg_cam_fov = fov_deg
@@ -259,6 +267,67 @@ func set_depth_outline_strength(strength: float) -> void:
 	depth_outline_quad.visible = active
 	if _depth_outline_mat:
 		_depth_outline_mat.set_shader_parameter("outline_strength", strength)
+
+
+func set_depth_outline_profile(prof: Dictionary) -> void:
+	if _depth_outline_mat == null:
+		return
+	_depth_outline_mat.set_shader_parameter("depth_threshold", float(prof.get("depth_threshold", 0.34)))
+	_depth_outline_mat.set_shader_parameter("normal_threshold", float(prof.get("normal_threshold", 0.52)))
+	_depth_outline_mat.set_shader_parameter("depth_fade_start", float(prof.get("depth_fade_start", 12.2)))
+	_depth_outline_mat.set_shader_parameter("depth_fade_end", float(prof.get("depth_fade_end", 25.5)))
+	_depth_outline_mat.set_shader_parameter("near_boost_start", float(prof.get("near_boost_start", 8.5)))
+	_depth_outline_mat.set_shader_parameter("near_boost_end", float(prof.get("near_boost_end", 16.5)))
+	_depth_outline_mat.set_shader_parameter("far_normal_cut", float(prof.get("far_normal_cut", 0.0)))
+	_depth_outline_mat.set_shader_parameter("ink_width", float(prof.get("ink_width", 1.5)))
+
+
+func sync_rpg_camera_dof() -> void:
+	if not is_instance_valid(camera):
+		return
+	var want_dof := (
+		is_forward_plus()
+		and rpg_fixed_camera_active
+		and GameState.campus_room == "lounge"
+		and not GameState.is_low_graphics()
+	)
+	if want_dof:
+		if _rpg_lounge_dof == null:
+			_rpg_lounge_dof = CameraAttributesPractical.new()
+			_rpg_lounge_dof.dof_blur_far_enabled = true
+			_rpg_lounge_dof.dof_blur_far_distance = 12.6
+			_rpg_lounge_dof.dof_blur_far_transition = 6.2
+			_rpg_lounge_dof.dof_blur_near_enabled = false
+			_rpg_lounge_dof.dof_blur_amount = 0.085
+		if camera.attributes != _rpg_lounge_dof:
+			camera.attributes = _rpg_lounge_dof
+	else:
+		if camera.attributes != null:
+			camera.attributes = null
+
+
+func get_rpg_dyer_skeleton() -> Skeleton3D:
+	return dyer_rpg_skeleton
+
+
+func get_rpg_dyer_anim_player() -> AnimationPlayer:
+	return dyer_rpg_anim
+
+
+func get_rpg_dyer_anim_state() -> String:
+	return _rpg_dyer_anim_state
+
+
+func play_rpg_dyer_anim(anim_name: String, blend: float = 0.22, speed: float = 1.0) -> bool:
+	if dyer_rpg_anim == null or not is_instance_valid(dyer_rpg_anim):
+		return false
+	if not dyer_rpg_anim.has_animation(anim_name):
+		return false
+	dyer_rpg_anim.speed_scale = speed
+	if _rpg_dyer_anim_state != anim_name or (not dyer_rpg_anim.is_playing()):
+		dyer_rpg_anim.play(anim_name, blend)
+		_rpg_dyer_anim_state = anim_name
+	return true
 
 
 func update_depth_outline_focus(screen_uv: Vector2, dyer_depth: float, focus_strength: float) -> void:
@@ -562,6 +631,7 @@ func is_professor_rig_articulated() -> bool:
 
 
 func sync_player_costume() -> void:
+	var use_rpg_dyer := rpg_fixed_camera_active and dyer_rpg_rig != null and is_instance_valid(dyer_rpg_rig)
 	var use_professor := GameState.chapter in [0, 4, 5, 6, 8]
 	if GameState.equipped_outfit == "tweed_professor":
 		use_professor = true
@@ -569,11 +639,34 @@ func sync_player_costume() -> void:
 		use_professor = false
 	elif GameState.equipped_outfit in ["innsmouth_oilskin", "carpathian_cloak"]:
 		use_professor = GameState.chapter not in [1, 2, 3, 7]
+	if dyer_rpg_rig and is_instance_valid(dyer_rpg_rig):
+		dyer_rpg_rig.visible = use_rpg_dyer
 	if dyer_professor_rig and is_instance_valid(dyer_professor_rig):
-		dyer_professor_rig.visible = use_professor
+		dyer_professor_rig.visible = (not use_rpg_dyer) and use_professor
 	if dyer_parka_rig and is_instance_valid(dyer_parka_rig):
-		dyer_parka_rig.visible = not use_professor
+		dyer_parka_rig.visible = (not use_rpg_dyer) and (not use_professor)
 	_dyer_joints = _professor_joints if use_professor else _parka_joints
+
+
+func _apply_rpg_dyer_finish(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		# Receive BOTH room lights (firelight, window sun) and subtle portrait fill layer
+		mi.layers = 1 | DYER_LIGHT_LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.material_overlay = null
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+				if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				mat.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				mat.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				mat.stencil_reference = DYER_STENCIL_REF
+	for child in node.get_children():
+		_apply_rpg_dyer_finish(child)
 
 
 ## How far the Professor's head turns (radians, in the body's own frame) to look at something
@@ -628,6 +721,25 @@ func _build_dyer() -> void:
 	_attach_dyer_warm_accent(_professor_joints, "ProfAccentScarf", true)
 	_apply_dyer_clean_finish(dyer_professor_rig)
 	dyer_mesh.add_child(dyer_professor_rig)
+
+	# Skeletal high-detail Detective RPG Prof. Dyer (blender/build_dyer_rpg.py -> char_dyer_rpg.glb)
+	if ResourceLoader.exists("res://assets/models/char_dyer_rpg.glb"):
+		dyer_rpg_rig = _load_glb("res://assets/models/char_dyer_rpg.glb")
+		dyer_rpg_rig.name = "DyerRpgCostume"
+		_apply_rpg_dyer_finish(dyer_rpg_rig)
+		var skels := dyer_rpg_rig.find_children("*", "Skeleton3D", true, false)
+		if not skels.is_empty():
+			dyer_rpg_skeleton = skels[0] as Skeleton3D
+		var anims := dyer_rpg_rig.find_children("*", "AnimationPlayer", true, false)
+		if not anims.is_empty():
+			dyer_rpg_anim = anims[0] as AnimationPlayer
+			for loop_name in ["idle", "walk", "listen", "talk"]:
+				if dyer_rpg_anim.has_animation(loop_name):
+					dyer_rpg_anim.get_animation(loop_name).loop_mode = Animation.LOOP_LINEAR
+			if dyer_rpg_anim.has_animation("examine"):
+				dyer_rpg_anim.get_animation("examine").loop_mode = Animation.LOOP_NONE
+		dyer_rpg_rig.visible = false
+		dyer_mesh.add_child(dyer_rpg_rig)
 
 	sync_player_costume()
 	if _dyer_joints.has("Rig_IcePick") and is_instance_valid(_dyer_joints["Rig_IcePick"]):
@@ -1703,28 +1815,49 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_mesh.scale.y = lerpf(dyer_mesh.scale.y, target_sy, clampf(delta * 11.0, 0.0, 1.0))
 	dyer_mesh.scale.z = lerpf(dyer_mesh.scale.z, target_sx, clampf(delta * 11.0, 0.0, 1.0))
 
+	var is_rpg_skeletal := dyer_rpg_rig != null and is_instance_valid(dyer_rpg_rig) and dyer_rpg_rig.visible
 	var bob := 0.0
-	if not airborne and not sliding and not mantling:
+	if not is_rpg_skeletal and not airborne and not sliding and not mantling:
 		bob = absf(sin(_walk_cycle)) * clampf(speed_abs * 0.011, 0.0, 0.085) if moving else sin(_time * 1.8) * 0.012
-	dyer_mesh.position.y = bob
+	dyer_mesh.position.y = 0.0 if is_rpg_skeletal else bob
 
-	# Kinetic body lean (mantle haul, dash dive, athletic slide, momentum run lean)
+	# Kinetic body lean (mantle haul, dash dive, athletic slide, momentum run lean — skipped on skeletal RPG Dyer)
 	var target_lean := 0.0
-	if mantling:
-		target_lean = -0.26 * float(GameState.player_dir)
-	elif GameState.dash_timer > 0.0:
-		target_lean = -0.30 * float(GameState.dash_dir)
-	elif sliding:
-		target_lean = -0.38 * float(GameState.player_dir)
-	elif GameState.turn_skid > 0.0:
-		target_lean = 0.16 * float(GameState.player_dir)
-	elif airborne:
-		target_lean = -clampf(GameState.player_vx * 0.025, -0.22, 0.22)
-	elif GameState.sneaking:
-		target_lean = -0.14 * float(GameState.player_dir)
-	else:
-		target_lean = -clampf(GameState.player_vx * 0.022, -0.16, 0.16)
-	dyer_mesh.rotation.z = lerpf(dyer_mesh.rotation.z, target_lean, clampf(delta * 14.0, 0.0, 1.0))
+	if not is_rpg_skeletal:
+		if mantling:
+			target_lean = -0.26 * float(GameState.player_dir)
+		elif GameState.dash_timer > 0.0:
+			target_lean = -0.30 * float(GameState.dash_dir)
+		elif sliding:
+			target_lean = -0.38 * float(GameState.player_dir)
+		elif GameState.turn_skid > 0.0:
+			target_lean = 0.16 * float(GameState.player_dir)
+		elif airborne:
+			target_lean = -clampf(GameState.player_vx * 0.025, -0.22, 0.22)
+		elif GameState.sneaking:
+			target_lean = -0.14 * float(GameState.player_dir)
+		else:
+			target_lean = -clampf(GameState.player_vx * 0.022, -0.16, 0.16)
+	dyer_mesh.rotation.z = 0.0 if is_rpg_skeletal else lerpf(dyer_mesh.rotation.z, target_lean, clampf(delta * 14.0, 0.0, 1.0))
+
+	if is_rpg_skeletal:
+		sync_rpg_camera_dof()
+		var target_anim := "idle"
+		var anim_speed := 1.0
+		if moving:
+			target_anim = "walk"
+			# Calibrated to build_dyer_rpg.py WALK_STRIDE_LEN = 1.32 m/cycle so stance feet never slide
+			anim_speed = clampf(speed_abs / 1.32, 0.45, 2.4)
+		elif interacting:
+			target_anim = "examine"
+			anim_speed = 1.0
+		elif rpg_speaker_mode == "self":
+			target_anim = "talk"
+			anim_speed = 1.0
+		elif rpg_speaker_mode == "other":
+			target_anim = "listen"
+			anim_speed = 1.0
+		play_rpg_dyer_anim(target_anim, 0.22, anim_speed)
 
 	# Articulated limb rig responding to sprint, jump, mantle haul, aimed throw, slide, and overhead pick-chop
 	var dyer_sw := sin(_walk_cycle)
@@ -1920,9 +2053,10 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if dyer_rim:
 		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else (1.76 if rpg_fixed_camera_active else 1.55 + bob * 0.4), -1.10 if rpg_fixed_camera_active else -0.58)
 		if rpg_fixed_camera_active:
-			dyer_rim.light_color = Color(0.86, 0.90, 0.96)
-			dyer_rim.light_energy = 0.48
-			dyer_rim.light_specular = 0.06
+			var in_lounge_rpg := GameState.campus_room == "lounge"
+			dyer_rim.light_color = Color(0.84, 0.88, 0.96)
+			dyer_rim.light_energy = 0.10 if in_lounge_rpg else 0.24
+			dyer_rim.light_specular = 0.04
 		elif GameState.hurt_timer > 0.0 and GameState.chapter != 0:
 			dyer_rim.light_color = Color(1.0, 0.28, 0.22)
 			dyer_rim.light_energy = 3.6
@@ -1935,11 +2069,12 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	if dyer_key:
 		var crouched: bool = sliding or GameState.in_low_tunnel
 		if rpg_fixed_camera_active:
-			# Clean warm-neutral portrait key so Dyer stands out clearly everywhere he walks (desk, window, trunk, door) without any pale outline
-			dyer_key.light_color = Color(1.0, 0.91, 0.78)
-			dyer_key.position = Vector3(0.95, 2.30, 2.05)
-			dyer_key.light_energy = 1.42
-			dyer_key.light_specular = 0.08
+			# Subtle warm fill so Dyer reads clearly while real room firelight & window light sculpt his face and tweed
+			var in_lounge_rpg := GameState.campus_room == "lounge"
+			dyer_key.light_color = Color(1.0, 0.84, 0.64) if in_lounge_rpg else Color(1.0, 0.91, 0.78)
+			dyer_key.position = Vector3(-0.65, 2.05, 1.85) if in_lounge_rpg else Vector3(0.95, 2.30, 2.05)
+			dyer_key.light_energy = 0.14 if in_lounge_rpg else 0.72
+			dyer_key.light_specular = 0.04 if in_lounge_rpg else 0.08
 		elif GameState.chapter == 0:
 			dyer_key.light_color = Color(1.0, 0.95, 0.88)
 			dyer_key.position = Vector3(0.65 * float(GameState.player_dir), 1.95, 2.05)

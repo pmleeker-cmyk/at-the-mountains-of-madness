@@ -35,6 +35,7 @@ func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
 	GameState.graphics_quality_changed.connect(world_builder.apply_graphics_quality)
+	GameState.graphics_quality_changed.connect(actors.sync_rpg_camera_dof)
 	GameState.campus_room_entered.connect(_on_campus_room_entered)
 	actors.creatures_rebuilt.connect(mythos.rebuild)
 	hud.actors = actors
@@ -742,25 +743,50 @@ func step_simulation(delta: float) -> void:
 			_last_fx_strain = eff_strain
 			smat.set_shader_parameter("sanity_strain", eff_strain)
 		var is_rpg_study := is_study and rpg != null and rpg.is_active()
-		var eff_edge := 0.0 if is_study else (0.84 * GameState.outline_scale)
-		var eff_vignette := 0.14 if is_rpg_study else (0.20 if is_study else 0.34)
-		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002 or is_rpg_study != bool(get_meta("_last_fx_rpg", false)):
+		var rpg_room := rpg.state.room_id if is_rpg_study else ""
+		var room_ink: Dictionary = RpgStudyStage.room_ink_profile(rpg_room) if is_rpg_study else {}
+		var rpg_ink_on := is_rpg_study and bool(room_ink.get("enabled", false))
+		var eff_edge := 0.0
+		if not is_study:
+			eff_edge = 0.84 * GameState.outline_scale
+		elif rpg_ink_on:
+			eff_edge = float(room_ink.get("outline_strength", 0.80)) * GameState.outline_scale
+		var eff_vignette := (0.16 if rpg_ink_on else 0.14) if is_rpg_study else (0.20 if is_study else 0.34)
+		var last_fx_room := String(get_meta("_last_fx_room", ""))
+		var last_fx_hatch := bool(get_meta("_last_fx_hatch", true))
+		var last_fx_scale := float(get_meta("_last_fx_scale", -1.0))
+		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002 \
+				or is_rpg_study != bool(get_meta("_last_fx_rpg", false)) \
+				or rpg_room != last_fx_room \
+				or GameState.fx_cross_hatch != last_fx_hatch \
+				or absf(GameState.outline_scale - last_fx_scale) > 0.002:
 			set_meta("_last_fx_rpg", is_rpg_study)
+			set_meta("_last_fx_room", rpg_room)
+			set_meta("_last_fx_hatch", GameState.fx_cross_hatch)
+			set_meta("_last_fx_scale", GameState.outline_scale)
 			_last_fx_is_study = is_study
 			_last_fx_edge = eff_edge
 			var use_3d_ink := actors != null and actors.is_forward_plus()
 			if actors != null:
+				actors.set_depth_outline_profile(room_ink if rpg_ink_on else {})
 				actors.set_depth_outline_strength(eff_edge)
 			smat.set_shader_parameter("use_depth_outlines", 1.0 if use_3d_ink else 0.0)
 			smat.set_shader_parameter("edge_strength", eff_edge)
 			var ink_fac := clampf(GameState.outline_scale, 0.0, 1.0)
-			# Forward+ balance (v5.8, tuned on desktop Vulkan): its softer, fog-lit shadows take a firmer
-			# tonal step and a heavier hatch before they read as inked; gl_compatibility keeps 0.28 / 0.26.
-			smat.set_shader_parameter("chiaroscuro_steps", 0.0 if is_study else ((0.36 if use_3d_ink else 0.28) * ink_fac))
-			smat.set_shader_parameter("hatch_strength", 0.0 if (is_study or not GameState.fx_cross_hatch) else ((0.50 if use_3d_ink else 0.26) * ink_fac))
-			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
-			smat.set_shader_parameter("grain_strength", 0.006 if is_rpg_study else (0.005 if is_study else 0.022))
-			smat.set_shader_parameter("contrast_boost", 0.02 if is_rpg_study else (0.04 if is_study else 0.22))
+			if rpg_ink_on:
+				smat.set_shader_parameter("chiaroscuro_steps", float(room_ink.get("chiaroscuro_steps", 0.22)) * ink_fac)
+				smat.set_shader_parameter("hatch_strength", 0.0 if not GameState.fx_cross_hatch else (float(room_ink.get("hatch_strength", 0.28)) * ink_fac))
+				smat.set_shader_parameter("dither_strength", float(room_ink.get("dither_strength", 0.010)))
+				smat.set_shader_parameter("grain_strength", 0.008)
+				smat.set_shader_parameter("contrast_boost", float(room_ink.get("contrast_boost", 0.10)))
+			else:
+				# Forward+ balance (v5.8, tuned on desktop Vulkan): its softer, fog-lit shadows take a firmer
+				# tonal step and a heavier hatch before they read as inked; gl_compatibility keeps 0.28 / 0.26.
+				smat.set_shader_parameter("chiaroscuro_steps", 0.0 if is_study else ((0.36 if use_3d_ink else 0.28) * ink_fac))
+				smat.set_shader_parameter("hatch_strength", 0.0 if (is_study or not GameState.fx_cross_hatch) else ((0.50 if use_3d_ink else 0.26) * ink_fac))
+				smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
+				smat.set_shader_parameter("grain_strength", 0.006 if is_rpg_study else (0.005 if is_study else 0.022))
+				smat.set_shader_parameter("contrast_boost", 0.02 if is_rpg_study else (0.04 if is_study else 0.22))
 			smat.set_shader_parameter("vignette_strength", eff_vignette)
 		if GameState.chapter != _last_fx_chapter or is_rpg_study != bool(get_meta("_last_fx_rpg_tint", false)):
 			set_meta("_last_fx_rpg_tint", is_rpg_study)

@@ -63,6 +63,7 @@ const ROOM_STAGES: Dictionary = {
 	"study": {
 		"spawn": Vector2(13.40, 0.35),
 		"spawn_dir": 1,
+		"ink": {"enabled": false},
 		"explore_cam": {"pos": CAM_POS, "look_at": CAM_LOOK_AT, "fov": CAM_FOV},
 		"talk_cams": {
 			"desk": DIALOGUE_CAMERAS["desk"],
@@ -81,10 +82,26 @@ const ROOM_STAGES: Dictionary = {
 	"lounge": {
 		"spawn": Vector2(11.35, -0.25),
 		"spawn_dir": -1,
+		"ink": {
+			"enabled": true,
+			"outline_strength": 0.80,
+			"chiaroscuro_steps": 0.22,
+			"hatch_strength": 0.28,
+			"contrast_boost": 0.10,
+			"dither_strength": 0.010,
+			"depth_fade_start": 8.4,
+			"depth_fade_end": 15.2,
+			"near_boost_start": 5.0,
+			"near_boost_end": 10.8,
+			"far_normal_cut": 0.72,
+			"depth_threshold": 0.36,
+			"normal_threshold": 0.62,
+			"ink_width": 1.45,
+		},
 		"explore_cam": {
-			"pos": Vector3(5.65, 5.25, 5.65),
-			"look_at": Vector3(11.40, 0.30, -0.45),
-			"fov": 42.5,
+			"pos": Vector3(9.95, 3.68, 7.55),
+			"look_at": Vector3(11.38, 1.14, 0.22),
+			"fov": 32.2,
 		},
 		"talk_cams": {
 			"mercer": {
@@ -109,6 +126,7 @@ const ROOM_STAGES: Dictionary = {
 	"library": {
 		"spawn": Vector2(12.85, -0.25),
 		"spawn_dir": -1,
+		"ink": {"enabled": false},
 		"explore_cam": {
 			"pos": Vector3(7.45, 5.20, 4.95),
 			"look_at": Vector3(13.35, 0.30, -0.75),
@@ -196,6 +214,10 @@ static func spawn_for_room(room_id: String) -> Vector2:
 
 static func spawn_dir_for_room(room_id: String) -> int:
 	return int(_stage(room_id).get("spawn_dir", 1))
+
+
+static func room_ink_profile(room_id: String) -> Dictionary:
+	return (_stage(room_id).get("ink", {"enabled": false}) as Dictionary)
 
 
 static func npc_position(room_id: String, person_id: String) -> Vector3:

@@ -16,6 +16,9 @@ uniform float depth_threshold : hint_range(0.05, 1.5) = 0.34;
 uniform float normal_threshold : hint_range(0.15, 1.2) = 0.52;
 uniform float depth_fade_start : hint_range(5.0, 40.0) = 12.2;
 uniform float depth_fade_end : hint_range(15.0, 80.0) = 25.5;
+uniform float near_boost_start : hint_range(2.0, 20.0) = 8.5;
+uniform float near_boost_end : hint_range(4.0, 30.0) = 16.5;
+uniform float far_normal_cut : hint_range(0.0, 1.0) = 0.0;
 // Line weight in pixels at 720p. It scales with the viewport height, so the ink is the same
 // weight on a 1440p or 4K desktop instead of thinning to a hair.
 uniform float ink_width : hint_range(0.5, 3.0) = 1.5;
@@ -80,8 +83,9 @@ void fragment() {
 	float normal_edge = smoothstep(normal_threshold, normal_threshold + 0.32, n_diff);
 
 	// Distance fade: bold ink on characters/usable lane, thin on midground scenery, almost none in distance
-	float near_boost = mix(1.28, 0.62, smoothstep(8.5, 16.5, dc));
+	float near_boost = mix(1.28, 0.62, smoothstep(near_boost_start, near_boost_end, dc));
 	float dist_fade = (1.0 - smoothstep(depth_fade_start, depth_fade_end - 2.5, dc));
+	float normal_far_fade = 1.0 - smoothstep(near_boost_start + 0.8, depth_fade_end - 2.2, dc) * far_normal_cut;
 
 	// Reduce ink clutter on background surfaces strictly behind Dyer's plane
 	float bg_quiet = 1.0;
@@ -93,7 +97,7 @@ void fragment() {
 		bg_quiet = 1.0 - cut;
 	}
 
-	float edge = max(depth_edge, normal_edge * 0.68) * dist_fade * bg_quiet * near_boost;
+	float edge = max(depth_edge, normal_edge * 0.68 * normal_far_fade) * dist_fade * bg_quiet * near_boost;
 	float alpha = clamp(edge * outline_strength, 0.0, 0.96);
 
 	if (alpha <= 0.01) {
