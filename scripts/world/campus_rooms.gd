@@ -1459,6 +1459,46 @@ static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
 						pp_m.metallic_specular = 0.03
 						dm.set_surface_override_material(s, pp_m)
 
+		# Make wall lamp (sconce) globes visibly glow warm amber rather than looking gray and unlit
+		if model == "sconce":
+			var lit_globe := StandardMaterial3D.new()
+			lit_globe.resource_name = "RpgLitSconceGlass"
+			lit_globe.albedo_color = Color(1.0, 0.92, 0.72)
+			lit_globe.roughness = 0.24
+			lit_globe.metallic_specular = 0.25
+			lit_globe.emission_enabled = true
+			lit_globe.emission = Color(1.0, 0.80, 0.44)
+			lit_globe.emission_energy_multiplier = 2.6
+			for sm_v in n.find_children("*", "MeshInstance3D", true, false):
+				var smi := sm_v as MeshInstance3D
+				if smi.mesh == null:
+					continue
+				for s in range(smi.mesh.get_surface_count()):
+					var surf_m := smi.get_active_material(s)
+					var mname := surf_m.resource_name if surf_m != null else ""
+					var sname := (smi.mesh as ArrayMesh).surface_get_name(s) if smi.mesh is ArrayMesh else ""
+					if smi.name.contains("Globe") or mname.contains("LampGlass") or sname.contains("LampGlass") or mname.contains("Glass"):
+						smi.set_surface_override_material(s, lit_globe)
+
+		# Replace blotchy brass plates on the door beside Lake's trunk with the quiet aged bronze used on the hall door
+		if model == "door" and n.visible:
+			var door_bronze := StandardMaterial3D.new()
+			door_bronze.resource_name = "RpgDoorQuietBronze"
+			door_bronze.albedo_color = Color(0.13, 0.10, 0.075)
+			door_bronze.metallic = 0.18
+			door_bronze.roughness = 0.80
+			door_bronze.metallic_specular = 0.12
+			for dm_v in n.find_children("*", "MeshInstance3D", true, false):
+				var dmi := dm_v as MeshInstance3D
+				if dmi.mesh == null:
+					continue
+				for s in range(dmi.mesh.get_surface_count()):
+					var surf_m := dmi.get_active_material(s)
+					var mname := surf_m.resource_name if surf_m != null else ""
+					var sname := (dmi.mesh as ArrayMesh).surface_get_name(s) if dmi.mesh is ArrayMesh else ""
+					if mname.contains("Brass") or sname.contains("Brass") or mname.contains("Gilt") or sname.contains("Gilt") or dmi.name.contains("KickPlate") or dmi.name.contains("SignPlate") or dmi.name.contains("Escutcheon"):
+						dmi.set_surface_override_material(s, door_bronze)
+
 	# Pass 2: Tune ceiling lights for readable walls/floor while keeping corners darker than the desk; extinguish CrateSeamLight
 	var crate_light := root.find_child("CrateSeamLight", true, false) as OmniLight3D
 	if crate_light:
@@ -1877,3 +1917,621 @@ static func _build_lounge(root: Node3D, amb: CampusAmbience) -> void:
 	prop(root, "ottoman", Vector3(x_hearth + 2.3, 0.0, 3.05), -10.0, Vector2(0.9, 0.7))
 	_book_pile(root, Vector3(4.2, 0.0, 2.85), 4, 6)
 	_book_pile(root, Vector3(18.4, 0.0, 2.95), 5, 9)
+
+
+## Shared helper: extends a room shell forward by extra_front so the angled RPG camera never sees outside.
+static func _extend_rpg_room_shell(root: Node3D, room_len: float, floor_mat: Material, wall_mat: Material, end_mat: Material, wood: Material, trim: Material, wh: float, extra_front: float = 4.6) -> void:
+	var ext_mid_z := FRONT_Z + extra_front * 0.5
+	var segs := int(ceil((room_len + 4.0) / SEG))
+	for i in range(segs):
+		var cx := -2.0 + SEG * (float(i) + 0.5)
+		_flat(root, Vector2(SEG, extra_front), Vector3(cx, 0.0, ext_mid_z), floor_mat).set_meta("campus_part", "Floor")
+		var cp := PlaneMesh.new()
+		cp.size = Vector2(SEG, extra_front)
+		_add(root, cp, wood, Vector3(cx, ROOM_H, ext_mid_z), Vector3(180.0, 0.0, 0.0)).set_meta("campus_part", "Ceiling")
+	for side in [-1.0, 1.0]:
+		var ex: float = -0.9 if side < 0.0 else room_len + 0.9
+		var yaw := 90.0 if side < 0.0 else -90.0
+		_quad(root, Vector2(extra_front, ROOM_H), Vector3(ex, ROOM_H * 0.5, ext_mid_z), end_mat, Vector3(0.0, yaw, 0.0)).set_meta("campus_part", "EndWall")
+		var inx: float = ex - side * 0.03
+		_box(root, Vector3(0.06, wh - 0.20, extra_front), Vector3(inx, 0.20 + (wh - 0.20) * 0.5, ext_mid_z), wood)
+		_box(root, Vector3(0.12, 0.20, extra_front), Vector3(inx - side * 0.03, 0.10, ext_mid_z), trim)
+		_box(root, Vector3(0.14, 0.09, extra_front), Vector3(inx - side * 0.04, wh, ext_mid_z), trim)
+	var fz := FRONT_Z + extra_front
+	_quad(root, Vector2(room_len + 4.0, ROOM_H), Vector3(room_len * 0.5, ROOM_H * 0.5, fz), wall_mat, Vector3(0.0, 180.0, 0.0)).set_meta("campus_part", "FrontWall")
+
+
+## Shared helper: makes sconce globes visibly glow warm amber instead of dull gray.
+static func _light_sconce_globes(node: Node3D, energy: float = 2.4) -> void:
+	var lit_globe := StandardMaterial3D.new()
+	lit_globe.resource_name = "RpgLitSconceGlass"
+	lit_globe.albedo_color = Color(1.0, 0.92, 0.72)
+	lit_globe.roughness = 0.24
+	lit_globe.metallic_specular = 0.25
+	lit_globe.emission_enabled = true
+	lit_globe.emission = Color(1.0, 0.80, 0.44)
+	lit_globe.emission_energy_multiplier = energy
+	for sm_v in node.find_children("*", "MeshInstance3D", true, false):
+		var smi := sm_v as MeshInstance3D
+		if smi.mesh == null:
+			continue
+		for s in range(smi.mesh.get_surface_count()):
+			var surf_m := smi.get_active_material(s)
+			var mname := surf_m.resource_name if surf_m != null else ""
+			var sname := (smi.mesh as ArrayMesh).surface_get_name(s) if smi.mesh is ArrayMesh else ""
+			if smi.name.contains("Globe") or mname.contains("LampGlass") or sname.contains("LampGlass") or mname.contains("Glass"):
+				smi.set_surface_override_material(s, lit_globe)
+
+
+## Adapts the Faculty Lounge built by _build_lounge() for Detective RPG Scene 2 (October 13, 1931, morning):
+## - Main light: low glowing coal fire in the grand stone hearth (warm & slightly stuffy)
+## - Secondary light: pale cool October morning sun slanting through the tall leaded windows
+## - Period details: tufted leather wingback chairs, portrait of a former dean above the hearth,
+##   porcelain coffee cups left behind (with curling steam), and a 1931 newspaper on a stick
+## - Character: Dr. Evelyn Mercer upright beside her leather chair, black medical satchel resting by the fender
+static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
+	var amb := root.find_child("Ambience", false, false) as CampusAmbience
+	var room_len: float = GameState.CAMPUS_ROOMS["lounge"]["len"]
+	var extra_front := 4.6
+	var floor_tile := 2.0
+
+	# Warm waxed parquet floor (readable value separation against dark leather chairs & figures)
+	var floor_rpg_mat := CampusMaterials.tiled(
+		"floor_lounge_rpg_main",
+		CampusTextures.parquet(),
+		Vector2(SEG / floor_tile, (FRONT_Z - WALL_Z) / floor_tile),
+		0.60,
+		StudyTextures.get_wood_normal(),
+		0.24
+	)
+	floor_rpg_mat.albedo_color = Color(1.08, 1.00, 0.90)
+	floor_rpg_mat.metallic_specular = 0.10
+
+	var floor_ext_mat := CampusMaterials.tiled(
+		"floor_lounge_rpg_ext",
+		CampusTextures.parquet(),
+		Vector2(SEG / floor_tile, extra_front / floor_tile),
+		0.60,
+		StudyTextures.get_wood_normal(),
+		0.24
+	)
+	floor_ext_mat.albedo_color = Color(1.08, 1.00, 0.90)
+	floor_ext_mat.metallic_specular = 0.10
+
+	# Rubbed satin mahogany wainscot & walnut trim (no harsh specular lines)
+	var satin_wood := _wood("Mahogany").duplicate() as StandardMaterial3D
+	satin_wood.roughness = 0.74
+	satin_wood.metallic_specular = 0.08
+	var satin_trim := _wood("Walnut").duplicate() as StandardMaterial3D
+	satin_trim.roughness = 0.76
+	satin_trim.metallic_specular = 0.08
+
+	var wall_tex := CampusTextures.damask("lounge", Color(0.185, 0.130, 0.080), Color(0.245, 0.175, 0.105))
+	var end_ext_mat := CampusMaterials.tiled("endwall_lounge_rpg_ext", wall_tex, Vector2(extra_front / 1.2, ROOM_H / 1.2), 0.92)
+	var front_wall_mat := CampusMaterials.tiled("frontwall_lounge_rpg", wall_tex, Vector2((room_len + 4.0) / 1.2, ROOM_H / 1.2), 0.92)
+	_extend_rpg_room_shell(root, room_len, floor_ext_mat, front_wall_mat, end_ext_mat, satin_wood, satin_trim, 1.50, extra_front)
+
+	# Quiet aged warm-ochre/navy club rugs (low enough value that Mercer & Dyer silhouettes read in one glance)
+	var quiet_runner_mat := CampusMaterials.rug("rug_lounge_rpg_runner", CampusTextures.rug("lounge_rpg", Color(0.075, 0.095, 0.145), Color(0.24, 0.098, 0.064), Color(0.38, 0.28, 0.15), Color(0.45, 0.39, 0.30)))
+	quiet_runner_mat.albedo_color = Color(0.84, 0.80, 0.74)
+	quiet_runner_mat.roughness = 0.98
+	quiet_runner_mat.metallic_specular = 0.02
+	var quiet_carpet_mat := CampusMaterials.rug("rug_lounge_rpg_carpet", CampusTextures.rug("lounge_rpg_sq", Color(0.24, 0.098, 0.064), Color(0.075, 0.095, 0.145), Color(0.38, 0.28, 0.15), Color(0.45, 0.39, 0.30), false))
+	quiet_carpet_mat.albedo_color = Color(0.84, 0.80, 0.74)
+	quiet_carpet_mat.roughness = 0.98
+	quiet_carpet_mat.metallic_specular = 0.02
+
+	# Hide classic-only NPCs, square dust, and room signs; disable lightning/rain for crisp October morning
+	for hide_name in ["Faculty_wilmarth", "Faculty_pabodie", "DustMotes", "RoomSignGroup_orne_library"]:
+		var hn := root.find_child(hide_name, false, false) as Node3D
+		if hn != null:
+			hn.visible = false
+			if hn is CPUParticles3D:
+				(hn as CPUParticles3D).emitting = false
+	if amb != null:
+		amb.window_views.clear()
+		amb.rain_materials.clear()
+
+	# Pass 1: Restyle shell, swap windows to pale October morning sky, quiet classic flames into a low coal fire
+	var morning_glass_idx := 0
+	for child in root.get_children():
+		if not (child is Node3D):
+			continue
+		var n := child as Node3D
+		var part := String(n.get_meta("campus_part", ""))
+		var model := String(n.get_meta("campus_model", ""))
+
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if part == "Floor" and mi.position.z < FRONT_Z:
+				mi.material_override = floor_rpg_mat
+			elif part == "RugRunner":
+				mi.material_override = quiet_runner_mat
+			elif part == "RugCarpet":
+				mi.material_override = quiet_carpet_mat
+			elif part == "WindowGlass":
+				var qm := mi.mesh as QuadMesh
+				var asp := (qm.size.x / maxf(0.1, qm.size.y)) if qm != null else 0.85
+				var mtex := WindowViews.arkham_day("morning", morning_glass_idx, asp, false)
+				morning_glass_idx += 1
+				mi.material_override = CampusMaterials.picture("arkham_morn_%d" % morning_glass_idx, mtex, 0.25, 1.35)
+			elif part == "WindowRain":
+				mi.visible = false
+			elif part == "WindowMist":
+				if mi.material_override is StandardMaterial3D:
+					var mm := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+					mm.albedo_color = Color(0.92, 0.95, 1.0, 0.16)
+					mi.material_override = mm
+			elif part == "TwilightShaft":
+				mi.set_meta("rpg_high_only", true)
+				if mi.material_override is StandardMaterial3D:
+					var sm := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+					sm.albedo_color = Color(0.76, 0.86, 1.0, 0.20)
+					mi.material_override = sm
+			elif part == "TwilightPool":
+				if mi.material_override is StandardMaterial3D:
+					var pm := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+					pm.albedo_color = Color(0.72, 0.82, 0.98, 0.24)
+					mi.material_override = pm
+			elif part == "LampBounce":
+				mi.visible = false
+			elif n.name == "Flame":
+				# Lower flames into a steady, glowing low coal fire
+				n.scale = Vector3(0.85, 0.52, 1.0)
+			elif n.name == "Halo" and n.position.y > 4.0:
+				n.visible = false
+			elif mi.mesh is BoxMesh and mi.position.y <= 1.60 and (absf(mi.position.z - WALL_Z) < 0.20 or absf(mi.position.x + 0.9) < 0.25 or absf(mi.position.x - (room_len + 0.9)) < 0.25):
+				if mi.material_override == _wood("Mahogany"):
+					mi.material_override = satin_wood
+				elif mi.material_override == _wood("Walnut"):
+					mi.material_override = satin_trim
+
+		if model in ["chesterfield", "hearth", "chess_table", "sideboard", "coffee_table", "ottoman", "gramophone"]:
+			_enable_shadows_recursive(n, true)
+		if model == "sconce":
+			_light_sconce_globes(n, 2.2)
+
+	# Keep flame ambience bases scaled to low coal fire
+	if amb != null:
+		for fl in amb.flames:
+			fl["scale"] = Vector3(0.85, 0.52, 1.0)
+		for l_entry in amb.lamp_lights:
+			var l := l_entry.get("light", null) as OmniLight3D
+			if is_instance_valid(l) and l.name == "ChandelierLight":
+				l.light_energy = 0.58
+				l.omni_range = 14.0
+				l.shadow_enabled = false
+				l_entry["base"] = 0.58
+		for f_entry in amb.fire_lights:
+			var flt := f_entry.get("light", null) as OmniLight3D
+			if is_instance_valid(flt):
+				flt.light_color = Color(1.0, 0.56, 0.22)
+				flt.light_energy = 3.2
+				flt.omni_range = 11.5
+				f_entry["base"] = 3.2
+
+	var x_hearth := 11.0
+	# Glowing coal ember bed tucked low inside the hearth grate
+	var coal_mat := StandardMaterial3D.new()
+	coal_mat.albedo_color = Color(0.14, 0.05, 0.02)
+	coal_mat.roughness = 0.92
+	coal_mat.emission_enabled = true
+	coal_mat.emission = Color(1.0, 0.34, 0.06)
+	coal_mat.emission_energy_multiplier = 2.8
+	for ci in range(7):
+		var cx := x_hearth - 0.38 + float(ci) * 0.125
+		var cr := 0.065 + float(ci % 3) * 0.015
+		var cs := SphereMesh.new()
+		cs.radius = cr
+		cs.height = cr * 1.4
+		_add(root, cs, coal_mat, Vector3(cx, 0.29 + float(ci % 2) * 0.02, WALL_Z + 0.50))
+
+	# Portrait of a former dean hung prominently on the chimney breast above the hearth mantelpiece (clear of crest relief)
+	var dean_frame := prop(root, "portrait_frame", Vector3(x_hearth, 3.20, WALL_Z + 0.80), 0.0, Vector2.ZERO, 1.15)
+	dean_frame.name = "RpgDeanPortraitFrame"
+	var dean_canvas := _quad(root, Vector2(0.92, 1.26), Vector3(x_hearth, 3.20, WALL_Z + 0.84), CampusMaterials.picture("portrait_dean_rpg", CampusTextures.portrait(1), 0.58))
+	dean_canvas.name = "RpgDeanPortrait"
+	dean_canvas.set_meta("campus_part", "PortraitCanvas")
+
+	# Tufted leather wingback chairs drawn around the coal fire (rich worn oxblood/chestnut leather)
+	var worn_leather := StandardMaterial3D.new()
+	worn_leather.albedo_color = Color(0.24, 0.105, 0.072)
+	worn_leather.roughness = 0.44
+	worn_leather.metallic_specular = 0.24
+	worn_leather.normal_enabled = true
+	worn_leather.normal_texture = CampusTextures.fine_normal()
+	worn_leather.normal_scale = 0.48
+	var dark_leather := worn_leather.duplicate() as StandardMaterial3D
+	dark_leather.albedo_color = Color(0.16, 0.088, 0.065)
+
+	var chair_l := prop(root, "wingback", Vector3(8.55, 0.0, -1.78), 38.0, Vector2(1.5, 1.2), 1.04)
+	chair_l.name = "RpgLoungeChairLeft"
+	var chair_r := prop(root, "wingback", Vector3(13.20, 0.0, -1.78), -38.0, Vector2(1.5, 1.2), 1.04)
+	chair_r.name = "RpgLoungeChairRight"
+	var fg_chair := prop(root, "wingback", Vector3(14.10, 0.0, 2.95), -145.0, Vector2(1.5, 1.2), 1.06)
+	fg_chair.name = "RpgLoungeFgChair"
+	for ch_node in [chair_l, chair_r, fg_chair]:
+		_enable_shadows_recursive(ch_node, true)
+		var lmat := dark_leather if ch_node == fg_chair else worn_leather
+		for cm_v in ch_node.find_children("*", "MeshInstance3D", true, false):
+			var cmi := cm_v as MeshInstance3D
+			if cmi.mesh != null:
+				for s in range(cmi.mesh.get_surface_count()):
+					var sm := cmi.get_active_material(s) as StandardMaterial3D
+					if sm != null and (sm.resource_name.contains("Leather") or sm.resource_name.contains("Velvet")):
+						cmi.set_surface_override_material(s, lmat)
+
+	# Low tea table beside the right leather chair (holds Dyer's cooling coffee cup + curling steam + newspaper on a stick)
+	var hearth_table := prop(root, "coffee_table", Vector3(12.25, 0.0, -1.48), -12.0, Vector2(1.1, 0.65), 0.85)
+	hearth_table.name = "RpgLoungeTeaTable"
+	_enable_shadows_recursive(hearth_table, true)
+
+	# Cups left behind & 1931 newspaper on a stick (sculpted Blender props)
+	var cup_hearth := _rpg_prop(root, "coffee_cup", Vector3(12.04, 0.376, -1.44), 24.0)
+	cup_hearth.name = "RpgLoungeCupHearth"
+	var news_hearth := _rpg_prop(root, "newspaper_stick", Vector3(12.42, 0.376, -1.48), -22.0)
+	news_hearth.name = "RpgLoungeNewspaperStickHearth"
+	var cup_sofa := _rpg_prop(root, "coffee_cup", Vector3(7.42, 0.442, -1.52), -38.0)
+	cup_sofa.name = "RpgLoungeCupSofa"
+	var cup_fg := _rpg_prop(root, "coffee_cup", Vector3(11.42, 0.442, 3.24), 65.0)
+	cup_fg.name = "RpgLoungeCupFg"
+	var news_sofa := _rpg_prop(root, "newspaper_stick", Vector3(7.80, 0.442, -1.62), -14.0)
+	news_sofa.name = "RpgLoungeNewspaperStick"
+	var news_fg := _rpg_prop(root, "newspaper_stick", Vector3(10.88, 0.442, 3.28), 18.0)
+	news_fg.name = "RpgLoungeNewspaperStickFg"
+
+	# Subtle curling steam above Dyer's cooling coffee cup on the hearth tea table (living detail!)
+	if amb != null:
+		var steam_mat := CampusMaterials.overlay("rpg_coffee_steam", CampusTextures.soft_blob(), Color(0.95, 0.92, 0.86, 0.055), true)
+		for wi in range(2):
+			var by := 0.56 + float(wi) * 0.10
+			var wisp := _quad(root, Vector2(0.11, 0.28), Vector3(12.04 + float(wi) * 0.02, by, -1.44), steam_mat)
+			wisp.name = "RpgCoffeeSteam_%d" % wi
+			wisp.set_meta("rpg_high_only", true)
+			amb.shimmer_nodes.append({"node": wisp, "base_y": by, "seed": 1.3 + float(wi) * 2.4})
+
+	# Main Light: Low coal fire warm SpotLight3D casting soft warm glow across Mercer, Dyer, hearth rug, and chairs
+	var fire_spot := SpotLight3D.new()
+	fire_spot.name = "RpgLoungeFireSpot"
+	fire_spot.position = Vector3(x_hearth, 1.35, -2.05)
+	fire_spot.light_color = Color(1.0, 0.64, 0.30)
+	fire_spot.light_energy = 5.4
+	fire_spot.spot_range = 10.5
+	fire_spot.spot_attenuation = 1.05
+	fire_spot.spot_angle = 78.0
+	fire_spot.spot_angle_attenuation = 1.15
+	fire_spot.shadow_enabled = true
+	fire_spot.shadow_bias = 0.04
+	fire_spot.shadow_blur = 2.4
+	fire_spot.light_volumetric_fog_energy = 1.5
+	root.add_child(fire_spot)
+	fire_spot.look_at(Vector3(x_hearth - 0.15, 0.15, 1.10), Vector3.UP)
+
+	# Secondary Cool Light: Pale October morning sun slanting from both leaded windows
+	var sun_spot_l := SpotLight3D.new()
+	sun_spot_l.name = "RpgLoungeSunSpotLeft"
+	sun_spot_l.position = Vector3(7.6, 3.35, -2.65)
+	sun_spot_l.light_color = Color(0.74, 0.86, 1.0)
+	sun_spot_l.light_energy = 4.5
+	sun_spot_l.spot_range = 12.0
+	sun_spot_l.spot_attenuation = 1.0
+	sun_spot_l.spot_angle = 62.0
+	sun_spot_l.spot_angle_attenuation = 1.25
+	sun_spot_l.shadow_enabled = true
+	sun_spot_l.shadow_bias = 0.04
+	sun_spot_l.shadow_blur = 2.6
+	sun_spot_l.light_volumetric_fog_energy = 1.8
+	sun_spot_l.set_meta("rpg_high_shadow", true)
+	root.add_child(sun_spot_l)
+	sun_spot_l.look_at(Vector3(8.5, 0.0, 1.55), Vector3.UP)
+
+	var sun_spot_r := SpotLight3D.new()
+	sun_spot_r.name = "RpgLoungeSunSpotRight"
+	sun_spot_r.position = Vector3(15.4, 3.35, -2.65)
+	sun_spot_r.light_color = Color(0.74, 0.86, 1.0)
+	sun_spot_r.light_energy = 3.6
+	sun_spot_r.spot_range = 11.5
+	sun_spot_r.spot_attenuation = 1.0
+	sun_spot_r.spot_angle = 58.0
+	sun_spot_r.spot_angle_attenuation = 1.25
+	sun_spot_r.shadow_enabled = false
+	sun_spot_r.light_volumetric_fog_energy = 1.4
+	root.add_child(sun_spot_r)
+	sun_spot_r.look_at(Vector3(14.2, 0.0, 1.45), Vector3.UP)
+
+	# Soft warm hearth fill lifting the dean's portrait & room wood without flattening faces
+	var hearth_fill := _light(root, Vector3(10.85, 2.55, -0.45), Color(1.0, 0.76, 0.48), 1.25, 9.5, false)
+	hearth_fill.name = "RpgLoungeHearthFill"
+	hearth_fill.omni_attenuation = 1.15
+	hearth_fill.set_meta("rpg_high_energy", 1.25)
+	hearth_fill.set_meta("rpg_low_energy", 2.10)
+
+	# Low-quality indirect bounce stand-in (0 on High where SSIL handles bounce)
+	var low_bounce := _light(root, Vector3(11.0, 3.20, 1.20), Color(0.95, 0.84, 0.68), 0.0, 18.0, false)
+	low_bounce.name = "RpgLowBounceFill"
+	low_bounce.omni_attenuation = 0.88
+	low_bounce.light_volumetric_fog_energy = 0.0
+	low_bounce.set_meta("rpg_high_energy", 0.0)
+	low_bounce.set_meta("rpg_low_energy", 1.95)
+
+	if amb != null:
+		amb.spot_lamp_lights.append({"light": fire_spot, "base": 5.4, "seed": 3.7, "flicker": 0.065})
+
+	# Faint air you can see: pale morning dust in the October sunbeam & faint coal-warm motes near hearth
+	_make_rpg_dust_zone(root, "RpgLoungeSunDust", Vector3(8.2, 2.10, -1.45), Vector3(1.4, 1.1, 1.1), Color(0.84, 0.90, 1.0, 0.18), 22)
+	_make_rpg_dust_zone(root, "RpgLoungeCoalSmoke", Vector3(x_hearth, 1.55, -1.65), Vector3(1.2, 0.8, 0.8), Color(1.0, 0.78, 0.54, 0.15), 16)
+
+	# Dr. Evelyn Mercer standing crisp & upright beside her leather chair, facing Dyer
+	var mercer_pos := RpgStudyStage.npc_position("lounge", "mercer")
+	var mercer_npc := _faculty(root, "mercer", mercer_pos, -28.0)
+	mercer_npc.name = "RpgNpc_mercer"
+	_enable_shadows_recursive(mercer_npc, true)
+	# Hide handheld satchel in Scene 2 because her satchel rests against the hearth fender beside her ankle
+	var held_satchel := mercer_npc.find_child("Rig_Satchel", true, false) as Node3D
+	if held_satchel != null:
+		held_satchel.visible = false
+	for child in root.get_children():
+		if child is MeshInstance3D and child.name == "ContactShadow" and child.position.distance_to(Vector3(mercer_pos.x, 0.022, mercer_pos.z + 0.04)) < 0.25:
+			child.visible = false
+	var m_shadow_mat := CampusMaterials.overlay("rpg_mercer_foot_shadow", CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, 0.82))
+	var m_shadow := _flat(mercer_npc, Vector2(0.92, 0.72), Vector3(0.0, 0.022, 0.0), m_shadow_mat)
+	m_shadow.name = "RpgMercerShadow"
+
+	# Mercer's black medical satchel resting solidly on the floor beside the hearth fender (clear of both Mercer & Dyer silhouettes)
+	var floor_satchel := _rpg_prop(root, "mercer_satchel", Vector3(10.30, 0.0, -1.68), 18.0, Vector2(0.60, 0.42))
+	floor_satchel.name = "RpgMercerSatchel"
+	_enable_shadows_recursive(floor_satchel, true)
+	var s_shadow_mat := CampusMaterials.overlay("rpg_satchel_floor_shadow", CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, 0.86))
+	_flat(floor_satchel, Vector2(0.66, 0.44), Vector3(0.0, 0.018, 0.0), s_shadow_mat)
+
+	# Gentle warm modeling light for Dr. Mercer so her face & tailored dark suit read with natural shadow contrast
+	var mercer_light := _light(root, Vector3(10.10, 2.02, -0.42), Color(1.0, 0.80, 0.56), 0.52, 4.4, false)
+	mercer_light.name = "MercerPortraitLight"
+	mercer_light.omni_attenuation = 1.40
+
+	return {
+		"npc": mercer_npc,
+		"satchel": floor_satchel,
+		"npc_light": mercer_light,
+		"fire_spot": fire_spot,
+		"sun_spot": sun_spot_l,
+	}
+
+
+## Adapts the Orne Library built by _build_library() for Detective RPG Scene 3 (October 13, 1931, afternoon):
+## - Matches northwing-2-talk-to-armitage.jpg & VISUAL_STANDARD.md
+## - Tall arched Gothic lancet windows pouring warm golden afternoon light + drifting gold dust
+## - Iron mezzanine railings, restricted cage, spiral staircase, long oak reading table, dark towering stacks behind
+## - Quiet lofty atmosphere that feels larger than the player
+## - Character: upgraded 74-year-old Dr. Henry Armitage with folio pressed under his left arm & ash cane
+static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
+	var amb := root.find_child("Ambience", false, false) as CampusAmbience
+	var room_len: float = GameState.CAMPUS_ROOMS["library"]["len"]
+	var extra_front := 4.8
+	var floor_tile := 3.0
+
+	# Worn cool limestone flagstone floor (differentiated roughness & subtle stone grain)
+	var floor_rpg_mat := CampusMaterials.tiled(
+		"floor_library_rpg_main",
+		CampusTextures.flagstone(),
+		Vector2(SEG / floor_tile, (FRONT_Z - WALL_Z) / floor_tile),
+		0.76,
+		CampusTextures.flagstone_normal(),
+		0.65
+	)
+	floor_rpg_mat.albedo_color = Color(1.04, 1.02, 0.98)
+	floor_rpg_mat.metallic_specular = 0.08
+
+	var floor_ext_mat := CampusMaterials.tiled(
+		"floor_library_rpg_ext",
+		CampusTextures.flagstone(),
+		Vector2(SEG / floor_tile, extra_front / floor_tile),
+		0.76,
+		CampusTextures.flagstone_normal(),
+		0.65
+	)
+	floor_ext_mat.albedo_color = Color(1.04, 1.02, 0.98)
+	floor_ext_mat.metallic_specular = 0.08
+
+	var satin_wood := _wood("Oak").duplicate() as StandardMaterial3D
+	satin_wood.roughness = 0.76
+	satin_wood.metallic_specular = 0.08
+	var satin_trim := _wood("Walnut").duplicate() as StandardMaterial3D
+	satin_trim.roughness = 0.76
+	satin_trim.metallic_specular = 0.08
+	var stone_mat := CampusMaterials.masonry("Stone")
+	_extend_rpg_room_shell(root, room_len, floor_ext_mat, stone_mat, stone_mat, satin_wood, satin_trim, 1.05, extra_front)
+
+	# Rich aged emerald/crimson/gold library runner echoing northwing-2-talk-to-armitage.jpg
+	var quiet_runner_mat := CampusMaterials.rug("rug_lib_rpg_runner", CampusTextures.rug("lib_rpg", Color(0.060, 0.135, 0.095), Color(0.22, 0.070, 0.060), Color(0.38, 0.29, 0.14), Color(0.46, 0.41, 0.32)))
+	quiet_runner_mat.albedo_color = Color(0.84, 0.82, 0.76)
+	quiet_runner_mat.roughness = 0.98
+	quiet_runner_mat.metallic_specular = 0.02
+
+	# Hide classic Armitage (replaced by RPG-staged Armitage), classic RpgShowcase tomes, square dust, and cut-off signs
+	for hide_name in ["Faculty_armitage", "RpgShowcase", "DustMotes", "RoomSignGroup_faculty_lounge", "RoomSignGroup_professor's_study"]:
+		var hn := root.find_child(hide_name, false, false) as Node3D
+		if hn != null:
+			hn.visible = false
+			if hn is CPUParticles3D:
+				(hn as CPUParticles3D).emitting = false
+	if amb != null:
+		amb.window_views.clear()
+		amb.rain_materials.clear()
+
+	# Pass 1: Restyle floor, rugs, afternoon arched lancet windows, golden sun shafts, and enable real shadows
+	var aft_glass_idx := 0
+	for child in root.get_children():
+		if not (child is Node3D):
+			continue
+		var n := child as Node3D
+		var part := String(n.get_meta("campus_part", ""))
+		var model := String(n.get_meta("campus_model", ""))
+
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if part == "Floor" and mi.position.z < FRONT_Z:
+				mi.material_override = floor_rpg_mat
+			elif part == "RugRunner":
+				mi.material_override = quiet_runner_mat
+			elif part == "WindowGlass" or part == "WindowSky":
+				var qm := mi.mesh as QuadMesh
+				var asp := (qm.size.x / maxf(0.1, qm.size.y)) if qm != null else 0.5
+				var atex := WindowViews.arkham_day("afternoon", aft_glass_idx, asp, part == "WindowSky")
+				aft_glass_idx += 1
+				mi.material_override = CampusMaterials.picture("arkham_aft_%d" % aft_glass_idx, atex, 0.22, 1.55)
+			elif part == "WindowRain":
+				mi.visible = false
+			elif part == "WindowMist":
+				mi.visible = false
+			elif part == "MoonShaft":
+				# Transform cool moon shafts into warm golden October afternoon sunbeams!
+				mi.set_meta("rpg_high_only", true)
+				if mi.material_override is StandardMaterial3D:
+					var gm := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+					gm.albedo_color = Color(1.0, 0.84, 0.44, 0.28)
+					mi.material_override = gm
+			elif part == "LampBounce":
+				mi.visible = false
+			elif n.name == "Halo" and n.position.y > 4.0:
+				n.visible = false
+
+		if model in ["lectern", "spiral_stair", "reading_table", "cage_gate", "mezzanine", "stack_lower", "stack_upper", "card_catalog", "ottoman"]:
+			_enable_shadows_recursive(n, true)
+		if model == "lectern" or model == "reading_table":
+			# Enhance emerald banker's shade glow on library lamps
+			for dm_v in n.find_children("*", "MeshInstance3D", true, false):
+				var dm := dm_v as MeshInstance3D
+				if dm.mesh == null:
+					continue
+				for s in range(dm.mesh.get_surface_count()):
+					var cur_m := dm.get_active_material(s) as StandardMaterial3D
+					if cur_m != null and (cur_m.resource_name.contains("LampGreen") or cur_m.resource_name.contains("GreenGlass") or cur_m.resource_name.contains("Shade")):
+						var shade_m := cur_m.duplicate() as StandardMaterial3D
+						shade_m.albedo_color = Color(0.08, 0.44, 0.19)
+						shade_m.roughness = 0.14
+						shade_m.emission_enabled = true
+						shade_m.emission = Color(0.16, 0.64, 0.26)
+						shade_m.emission_energy_multiplier = 0.80
+						dm.set_surface_override_material(s, shade_m)
+
+	# Tune ceiling chandeliers down so tall afternoon windows + banker's lamps dominate while dark stacks tower behind
+	if amb != null:
+		for l_entry in amb.lamp_lights:
+			var l := l_entry.get("light", null) as OmniLight3D
+			if not is_instance_valid(l):
+				continue
+			if l.name == "ChandelierLight":
+				l.light_energy = 0.58
+				l.omni_range = 15.0
+				l.shadow_enabled = false
+				l_entry["base"] = 0.58
+			elif l.name == "LecternLampLight":
+				l.light_color = Color(1.0, 0.84, 0.52)
+				l.light_energy = 1.55
+				l.omni_range = 5.5
+				l_entry["base"] = 1.55
+			elif l.name == "ReadingLampLight":
+				l.light_color = Color(1.0, 0.82, 0.48)
+				l.light_energy = 2.0
+				l.omni_range = 6.5
+				l_entry["base"] = 2.0
+
+	# Open January wireless bulletin ledger on the long oak reading table
+	var bulletin_mat := CampusMaterials.picture("lib_wireless_ledger", CampusTextures.printed_page("letter", false), 0.92)
+	bulletin_mat.metallic_specular = 0.03
+	var ledger_cover := _mat("BookNavy")
+	_box(root, Vector3(0.54, 0.028, 0.36), Vector3(16.65, TABLE_TOP_Y + 0.014, -1.62), ledger_cover, Vector3(0.0, -8.0, 0.0), true)
+	_quad(root, Vector2(0.48, 0.32), Vector3(16.65, TABLE_TOP_Y + 0.032, -1.62), bulletin_mat, Vector3(-90.0, -8.0, 0.0))
+
+	# Cast-iron steam radiator tucked beside the stone pier (Scene 3 description: radiators clank softly)
+	_build_rpg_radiator(root, amb, Vector3(14.35, 0.0, WALL_Z + 0.28))
+
+	# Foreground reading-room anchor (low oak book table & stacked folios near camera front-right, clear of z <= 1.15)
+	var fg_table := prop(root, "coffee_table", Vector3(15.20, 0.0, 3.25), -14.0, Vector2(1.4, 0.8), 1.10)
+	fg_table.name = "RpgLibFgTable"
+	_enable_shadows_recursive(fg_table, true)
+	_book_pile(root, Vector3(15.05, LOW_TABLE_TOP_Y * 0.88, 3.20), 5, 13)
+	_book_pile(root, Vector3(14.42, 0.0, 3.22), 4, 7)
+
+	# Main Light: Warm golden October afternoon sun pouring through the tall arched Gothic lancet windows
+	var sun_spot := SpotLight3D.new()
+	sun_spot.name = "RpgLibrarySunSpot"
+	sun_spot.position = Vector3(16.85, 4.15, -2.55)
+	sun_spot.light_color = Color(1.0, 0.84, 0.50)
+	sun_spot.light_energy = 7.2
+	sun_spot.spot_range = 15.0
+	sun_spot.spot_attenuation = 0.95
+	sun_spot.spot_angle = 68.0
+	sun_spot.spot_angle_attenuation = 1.18
+	sun_spot.shadow_enabled = true
+	sun_spot.shadow_bias = 0.04
+	sun_spot.shadow_blur = 2.4
+	sun_spot.light_volumetric_fog_energy = 2.4
+	root.add_child(sun_spot)
+	sun_spot.look_at(Vector3(14.40, 0.0, 1.35), Vector3.UP)
+
+	# Secondary Warm Lectern Key framing Armitage, the iron rail, and Dyer in the left nave
+	var lectern_spot := SpotLight3D.new()
+	lectern_spot.name = "RpgLibraryLecternSpot"
+	lectern_spot.position = Vector3(9.45, 3.15, -1.35)
+	lectern_spot.light_color = Color(1.0, 0.84, 0.52)
+	lectern_spot.light_energy = 3.8
+	lectern_spot.spot_range = 10.5
+	lectern_spot.spot_attenuation = 1.05
+	lectern_spot.spot_angle = 72.0
+	lectern_spot.spot_angle_attenuation = 1.25
+	lectern_spot.shadow_enabled = true
+	lectern_spot.shadow_bias = 0.04
+	lectern_spot.shadow_blur = 2.4
+	lectern_spot.light_volumetric_fog_energy = 1.2
+	lectern_spot.set_meta("rpg_high_shadow", true)
+	root.add_child(lectern_spot)
+	lectern_spot.look_at(Vector3(11.45, 0.45, -0.75), Vector3.UP)
+
+	# Cool quiet stone-hall / north-sky secondary light grazing the towering upper stacks & iron railings
+	var cool_clerestory := _light(root, Vector3(11.8, 4.75, 1.10), Color(0.58, 0.72, 0.94), 1.65, 16.5, false)
+	cool_clerestory.name = "RpgLibraryCoolFill"
+	cool_clerestory.omni_attenuation = 1.05
+	cool_clerestory.set_meta("rpg_high_energy", 1.65)
+	cool_clerestory.set_meta("rpg_low_energy", 2.35)
+
+	# Low-quality indirect bounce stand-in (0 on High where SSIL carries bounce)
+	var low_bounce := _light(root, Vector3(13.2, 3.30, 1.40), Color(0.96, 0.86, 0.68), 0.0, 20.0, false)
+	low_bounce.name = "RpgLowBounceFill"
+	low_bounce.omni_attenuation = 0.85
+	low_bounce.light_volumetric_fog_energy = 0.0
+	low_bounce.set_meta("rpg_high_energy", 0.0)
+	low_bounce.set_meta("rpg_low_energy", 2.05)
+
+	if amb != null:
+		amb.spot_lamp_lights.append({"light": lectern_spot, "base": 3.8, "seed": 4.2, "flicker": 0.025})
+
+	# Gold dust hanging quietly in the tall arched afternoon window light (High-only)
+	_make_rpg_dust_zone(root, "RpgLibraryGoldDust1", Vector3(16.2, 2.35, -1.25), Vector3(1.65, 1.45, 1.25), Color(1.0, 0.86, 0.48, 0.30), 28)
+	_make_rpg_dust_zone(root, "RpgLibraryGoldDust2", Vector3(11.5, 2.55, -0.85), Vector3(1.85, 1.35, 1.15), Color(1.0, 0.88, 0.54, 0.22), 22)
+
+	# Dr. Henry Armitage (upgraded 74-year-old model with folio under left arm & ash cane) beside the iron rail
+	var armitage_pos := RpgStudyStage.npc_position("library", "armitage")
+	var armitage_npc := _faculty(root, "armitage", armitage_pos, -24.0)
+	armitage_npc.name = "RpgNpc_armitage"
+	_enable_shadows_recursive(armitage_npc, true)
+	for child in root.get_children():
+		if child is MeshInstance3D and child.name == "ContactShadow" and child.position.distance_to(Vector3(armitage_pos.x, 0.022, armitage_pos.z + 0.04)) < 0.25:
+			child.visible = false
+	var a_shadow_mat := CampusMaterials.overlay("rpg_armitage_foot_shadow", CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, 0.82))
+	var a_shadow := _flat(armitage_npc, Vector2(0.96, 0.76), Vector3(0.0, 0.022, 0.0), a_shadow_mat)
+	a_shadow.name = "RpgArmitageShadow"
+
+	# Gentle warm modeling light for Armitage so his silver hair, spectacles, and folio read with natural shadow contrast
+	var armitage_light := _light(root, Vector3(11.55, 2.08, -0.35), Color(1.0, 0.84, 0.62), 0.55, 4.6, false)
+	armitage_light.name = "ArmitagePortraitLight"
+	armitage_light.omni_attenuation = 1.35
+
+	return {
+		"npc": armitage_npc,
+		"npc_light": armitage_light,
+		"sun_spot": sun_spot,
+		"lectern_spot": lectern_spot,
+	}
+

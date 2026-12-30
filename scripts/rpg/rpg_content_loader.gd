@@ -1,12 +1,31 @@
 class_name RpgContentLoader
 extends RefCounted
-## Loads and validates all Detective RPG story, clue, and starting-state JSON files
-## from res://data/rpg/. Story prose is never hardcoded in GDScript.
+## Loads and validates all Detective RPG story, clue, show-clue, speaker, and
+## starting-state JSON files from res://data/rpg/. Story prose is never hardcoded in GDScript.
 
 const CASE_ONE_PATH := "res://data/rpg/case_one_first_half.json"
 const CLUES_ONE_PATH := "res://data/rpg/clues_case_one.json"
 const START_PATH := "res://data/rpg/start.json"
 const SPEAKERS_PATH := "res://data/rpg/speakers.json"
+const SHOW_CLUES_PATH := "res://data/rpg/show_clues.json"
+
+const CASE_FILES: Array[String] = [
+	"res://data/rpg/case_one_first_half.json",
+	"res://data/rpg/case_one_second_half.json",
+	"res://data/rpg/case_two_first_half.json",
+	"res://data/rpg/case_two_second_half.json",
+	"res://data/rpg/case_three_first_half.json",
+	"res://data/rpg/case_three_second_half.json",
+	"res://data/rpg/case_four_first_half.json",
+	"res://data/rpg/case_four_second_half.json",
+]
+
+const CLUE_FILES: Array[String] = [
+	"res://data/rpg/clues_case_one.json",
+	"res://data/rpg/clues_case_two.json",
+	"res://data/rpg/clues_case_three.json",
+	"res://data/rpg/clues_case_four.json",
+]
 
 const SKILL_NAMES: Dictionary = {
 	"occultism": "Occultism",
@@ -30,16 +49,22 @@ const MONTHS: Array[String] = [
 ]
 
 static var _case_cache: Dictionary = {}
+static var _all_cases_cache: Dictionary = {}
 static var _clues_cache: Dictionary = {}
+static var _all_clues_cache: Dictionary = {}
 static var _start_cache: Dictionary = {}
 static var _speakers_cache: Dictionary = {}
+static var _show_clues_cache: Dictionary = {}
 
 
 static func clear_cache() -> void:
 	_case_cache.clear()
+	_all_cases_cache.clear()
 	_clues_cache.clear()
+	_all_clues_cache.clear()
 	_start_cache.clear()
 	_speakers_cache.clear()
+	_show_clues_cache.clear()
 
 
 static func _read_json_dict(path: String) -> Dictionary:
@@ -57,14 +82,13 @@ static func _read_json_dict(path: String) -> Dictionary:
 	return parsed as Dictionary
 
 
-static func load_case_one(force_reload: bool = false) -> Dictionary:
-	if not force_reload and not _case_cache.is_empty():
-		return _case_cache
-	var raw := _read_json_dict(CASE_ONE_PATH)
+static func _index_case_file(path: String) -> Dictionary:
+	var raw := _read_json_dict(path)
 	if raw.is_empty():
 		return {}
 	var scenes_by_id: Dictionary = {}
 	var scene_order: Array[String] = []
+	var case_name := String(raw.get("case", ""))
 	var raw_scenes: Variant = raw.get("scenes", [])
 	if raw_scenes is Array:
 		for sc_v in (raw_scenes as Array):
@@ -74,8 +98,11 @@ static func load_case_one(force_reload: bool = false) -> Dictionary:
 			var sid := String(sc.get("id", ""))
 			if sid == "":
 				continue
+			sc["case"] = case_name
 			var lines_by_id: Dictionary = {}
 			var groups: Dictionary = {}
+			var variants: Dictionary = {}
+			var group_talk: Dictionary = {}
 			var raw_lines: Variant = sc.get("lines", [])
 			if raw_lines is Array:
 				for ln_v in (raw_lines as Array):
@@ -90,24 +117,63 @@ static func load_case_one(force_reload: bool = false) -> Dictionary:
 						if not groups.has(grp):
 							groups[grp] = []
 						(groups[grp] as Array).append(ln)
+						var talk_who := String(ln.get("talk", "")).to_lower()
+						if talk_who != "" and not group_talk.has(grp):
+							group_talk[grp] = talk_who
+					var var_key := String(ln.get("variant_of", ""))
+					if var_key != "":
+						if not variants.has(var_key):
+							variants[var_key] = []
+						(variants[var_key] as Array).append(ln)
 			sc["lines_by_id"] = lines_by_id
 			sc["groups"] = groups
+			sc["variants"] = variants
+			sc["group_talk"] = group_talk
 			scenes_by_id[sid] = sc
 			scene_order.append(sid)
-	_case_cache = {
-		"case": String(raw.get("case", "case_one")),
+	return {
+		"path": path,
+		"case": case_name,
 		"part": String(raw.get("part", "")),
 		"source": String(raw.get("source", "")),
 		"scenes": scenes_by_id,
 		"scene_order": scene_order,
 	}
+
+
+static func load_case_one(force_reload: bool = false) -> Dictionary:
+	if not force_reload and not _case_cache.is_empty():
+		return _case_cache
+	_case_cache = _index_case_file(CASE_ONE_PATH)
 	return _case_cache
 
 
-static func load_clues_case_one(force_reload: bool = false) -> Dictionary:
-	if not force_reload and not _clues_cache.is_empty():
-		return _clues_cache
-	var raw := _read_json_dict(CLUES_ONE_PATH)
+static func load_all_cases(force_reload: bool = false) -> Dictionary:
+	if not force_reload and not _all_cases_cache.is_empty():
+		return _all_cases_cache
+	var all_scenes: Dictionary = {}
+	var scene_order: Array[String] = []
+	var files: Array[Dictionary] = []
+	for path in CASE_FILES:
+		var indexed := _index_case_file(path)
+		if indexed.is_empty():
+			return {}
+		files.append(indexed)
+		var sc_map: Dictionary = indexed.get("scenes", {})
+		for sid_v in (indexed.get("scene_order", []) as Array):
+			var sid := String(sid_v)
+			all_scenes[sid] = sc_map[sid]
+			scene_order.append(sid)
+	_all_cases_cache = {
+		"files": files,
+		"scenes": all_scenes,
+		"scene_order": scene_order,
+	}
+	return _all_cases_cache
+
+
+static func _index_clue_file(path: String) -> Dictionary:
+	var raw := _read_json_dict(path)
 	if raw.is_empty():
 		return {}
 	var clues_by_id: Dictionary = {}
@@ -130,13 +196,66 @@ static func load_clues_case_one(force_reload: bool = false) -> Dictionary:
 				if coid != "":
 					conclusions_by_id[coid] = co
 					conclusions_list.append(co)
-	_clues_cache = {
+	return {
+		"path": path,
+		"case": String(raw.get("case", "")),
 		"clues": clues_list,
 		"clues_by_id": clues_by_id,
 		"conclusions": conclusions_list,
 		"conclusions_by_id": conclusions_by_id,
 	}
+
+
+static func load_clues_case_one(force_reload: bool = false) -> Dictionary:
+	if not force_reload and not _clues_cache.is_empty():
+		return _clues_cache
+	_clues_cache = _index_clue_file(CLUES_ONE_PATH)
 	return _clues_cache
+
+
+static func load_all_clues(force_reload: bool = false) -> Dictionary:
+	if not force_reload and not _all_clues_cache.is_empty():
+		return _all_clues_cache
+	var clues_by_id: Dictionary = {}
+	var clues_list: Array = []
+	var conclusions_by_id: Dictionary = {}
+	var conclusions_list: Array = []
+	var files: Array[Dictionary] = []
+	for path in CLUE_FILES:
+		var idx := _index_clue_file(path)
+		if idx.is_empty():
+			return {}
+		files.append(idx)
+		for c_v in (idx.get("clues", []) as Array):
+			var c: Dictionary = c_v as Dictionary
+			var cid := String(c.get("id", ""))
+			if cid != "":
+				clues_by_id[cid] = c
+				clues_list.append(c)
+		for co_v in (idx.get("conclusions", []) as Array):
+			var co: Dictionary = co_v as Dictionary
+			var coid := String(co.get("id", ""))
+			if coid != "":
+				conclusions_by_id[coid] = co
+				conclusions_list.append(co)
+	_all_clues_cache = {
+		"files": files,
+		"clues": clues_list,
+		"clues_by_id": clues_by_id,
+		"conclusions": conclusions_list,
+		"conclusions_by_id": conclusions_by_id,
+	}
+	return _all_clues_cache
+
+
+static func load_show_clues(force_reload: bool = false) -> Dictionary:
+	if not force_reload and not _show_clues_cache.is_empty():
+		return _show_clues_cache
+	var raw := _read_json_dict(SHOW_CLUES_PATH)
+	if raw.is_empty():
+		return {}
+	_show_clues_cache = raw.duplicate(true)
+	return _show_clues_cache
 
 
 static func load_start(force_reload: bool = false) -> Dictionary:
@@ -188,29 +307,136 @@ static func format_scene_datetime(date_iso: String, time_of_day: String) -> Stri
 		var dy := int(parts[2])
 		if mo >= 1 and mo < MONTHS.size():
 			date_str = "%s %d, %d" % [MONTHS[mo], dy, yr]
+	elif parts.size() == 2:
+		var yr := int(parts[0])
+		var mo := int(parts[1])
+		if mo >= 1 and mo < MONTHS.size():
+			date_str = "%s %d" % [MONTHS[mo], yr]
 	if time_of_day.strip_edges() != "":
 		return "%s, %s" % [date_str, time_of_day]
 	return date_str
 
 
-## Validates all data/rpg/*.json files: schema integrity, zero missing targets,
-## every line reachable from its scene's start, and no dead ends (every reachable
-## line has a path to END). Returns an empty array when everything is valid.
+## Clue IDs are a single uppercase letter followed by one or more digits (e.g. A1, C2, D4).
+## Everything else in `requires` is a flag.
+static func is_clue_id(token: String) -> bool:
+	if token.length() < 2:
+		return false
+	var c0 := token.unicode_at(0)
+	if c0 < 65 or c0 > 90: # 'A'..'Z'
+		return false
+	for i in range(1, token.length()):
+		var ci := token.unicode_at(i)
+		if ci < 48 or ci > 57: # '0'..'9'
+			return false
+	return true
+
+
+## Evaluates whether a single clue or flag token is held under the current RPG state.
+static func has_token(token: String, clues: Array[String], flags: Dictionary, case_id: String = "case_one") -> bool:
+	if is_clue_id(token):
+		return clues.has(token)
+	# README rule: In Case Two, mercer_ally wins over mercer_hostile; from Case Three on, ignore mercer_hostile.
+	if token == "mercer_hostile":
+		if case_id in ["case_three", "case_four"]:
+			return false
+		if case_id == "case_two" and bool(flags.get("mercer_ally", false)):
+			return false
+	return bool(flags.get(token, false))
+
+
+## Evaluates a `requires` dictionary (`has`, `lacks`, `any`) against held clues and flags.
+static func requirements_met(req: Variant, clues: Array[String], flags: Dictionary, case_id: String = "case_one") -> bool:
+	if req == null or not (req is Dictionary):
+		return true
+	var r: Dictionary = req as Dictionary
+	if r.is_empty():
+		return true
+	if r.has("has") and r["has"] is Array:
+		for tok_v in (r["has"] as Array):
+			if not has_token(String(tok_v), clues, flags, case_id):
+				return false
+	if r.has("lacks") and r["lacks"] is Array:
+		for tok_v in (r["lacks"] as Array):
+			if has_token(String(tok_v), clues, flags, case_id):
+				return false
+	if r.has("any") and r["any"] is Array:
+		var any_arr: Array = r["any"] as Array
+		if not any_arr.is_empty():
+			var matched := false
+			for tok_v in any_arr:
+				if has_token(String(tok_v), clues, flags, case_id):
+					matched = true
+					break
+			if not matched:
+				return false
+	return true
+
+
+## Returns true if a choice's `requires` block depends on holding at least one clue ID.
+static func choice_requires_clue(ln: Dictionary) -> bool:
+	var req: Variant = ln.get("requires", null)
+	if not (req is Dictionary):
+		return false
+	var r: Dictionary = req as Dictionary
+	for key in ["has", "any"]:
+		if r.has(key) and r[key] is Array:
+			for tok_v in (r[key] as Array):
+				if is_clue_id(String(tok_v)):
+					return true
+	return false
+
+
+static func _expand_target(target_id: String, lines_by_id: Dictionary, groups: Dictionary, variants: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if target_id == "END" or not lines_by_id.has(target_id):
+		out.append(target_id)
+		return out
+	var t_ln: Dictionary = lines_by_id[target_id]
+	var t_grp := String(t_ln.get("group", ""))
+	if t_grp != "" and groups.has(t_grp):
+		for gln_v in (groups[t_grp] as Array):
+			var glid := String((gln_v as Dictionary).get("id", ""))
+			if glid != "" and not out.has(glid):
+				out.append(glid)
+		return out
+	var t_var := String(t_ln.get("variant_of", ""))
+	if t_var != "" and variants.has(t_var):
+		for vln_v in (variants[t_var] as Array):
+			var vlid := String((vln_v as Dictionary).get("id", ""))
+			if vlid != "" and not out.has(vlid):
+				out.append(vlid)
+		return out
+	out.append(target_id)
+	return out
+
+
+## Validates ALL data/rpg/*.json files: every case file (Cases One through Four),
+## every clue file, show_clues.json, speakers.json, and start.json.
+## Checks schema integrity, zero missing targets, variant_of & group expansion,
+## every line reachable from its scene's start, and no dead ends.
 static func validate_all() -> Array[String]:
 	var errors: Array[String] = []
 	var start_data := load_start(true)
-	var clues_data := load_clues_case_one(true)
-	var case_data := load_case_one(true)
+	var all_clues_data := load_all_clues(true)
+	var all_cases_data := load_all_cases(true)
+	var show_clues_data := load_show_clues(true)
 	var speakers_map := load_speakers(true)
+	# Also refresh Case One caches so callers see the latest data.
+	load_case_one(true)
+	load_clues_case_one(true)
 
 	if start_data.is_empty():
 		errors.append("start.json failed to load or is empty")
 		return errors
-	if clues_data.is_empty():
-		errors.append("clues_case_one.json failed to load or is empty")
+	if all_clues_data.is_empty():
+		errors.append("one or more clues_case_*.json files failed to load or are empty")
 		return errors
-	if case_data.is_empty():
-		errors.append("case_one_first_half.json failed to load or is empty")
+	if all_cases_data.is_empty():
+		errors.append("one or more case_*.json files failed to load or are empty")
+		return errors
+	if show_clues_data.is_empty():
+		errors.append("show_clues.json failed to load or is empty")
 		return errors
 	if speakers_map.is_empty():
 		errors.append("speakers.json failed to load or is empty")
@@ -236,8 +462,18 @@ static func validate_all() -> Array[String]:
 		if not speakers_map.has(String(tk).to_lower()):
 			errors.append("start.json trust key '%s' missing from speakers.json" % String(tk))
 
-	var clues_by_id: Dictionary = clues_data.get("clues_by_id", {})
-	for co_v in (clues_data.get("conclusions", []) as Array):
+	var clues_by_id: Dictionary = all_clues_data.get("clues_by_id", {})
+	var conclusions_by_id: Dictionary = all_clues_data.get("conclusions_by_id", {})
+	for c_v in (all_clues_data.get("clues", []) as Array):
+		var c: Dictionary = c_v as Dictionary
+		var cid := String(c.get("id", ""))
+		if not is_clue_id(cid):
+			errors.append("clue id '%s' does not match letter+number format" % cid)
+		if String(c.get("title", "")).strip_edges().is_empty():
+			errors.append("clue '%s' missing title" % cid)
+		if String(c.get("summary", "")).strip_edges().is_empty():
+			errors.append("clue '%s' missing summary" % cid)
+	for co_v in (all_clues_data.get("conclusions", []) as Array):
 		var co: Dictionary = co_v as Dictionary
 		var coid := String(co.get("id", "?"))
 		if int(co.get("needs", 0)) != 2:
@@ -247,15 +483,18 @@ static func validate_all() -> Array[String]:
 			if not clues_by_id.has(cid):
 				errors.append("conclusion '%s' references missing clue '%s'" % [coid, cid])
 
-	var scenes: Dictionary = case_data.get("scenes", {})
-	if scenes.size() < 3:
-		errors.append("case_one_first_half.json expected at least 3 scenes, got %d" % scenes.size())
+	var scenes: Dictionary = all_cases_data.get("scenes", {})
+	if scenes.size() < 24:
+		errors.append("expected all 24 scenes across case_*.json files, got %d" % scenes.size())
 
-	for sid_v in (case_data.get("scene_order", []) as Array):
+	var show_people: Dictionary = show_clues_data.get("people", {}) as Dictionary
+
+	for sid_v in (all_cases_data.get("scene_order", []) as Array):
 		var sid := String(sid_v)
 		var sc: Dictionary = scenes[sid]
 		var lines_by_id: Dictionary = sc.get("lines_by_id", {})
 		var groups: Dictionary = sc.get("groups", {})
+		var variants: Dictionary = sc.get("variants", {})
 		var start_id := String(sc.get("start", ""))
 		if not lines_by_id.has(start_id):
 			errors.append("scene %s: start line '%s' missing" % [sid, start_id])
@@ -276,6 +515,21 @@ static func validate_all() -> Array[String]:
 				var spk := String(ln.get("speaker", "")).to_lower()
 				if spk == "" or not speakers_map.has(spk):
 					errors.append("scene %s line %s: speaker '%s' missing from speakers.json" % [sid, lid, spk])
+			if ln.has("talk"):
+				var twho := String(ln.get("talk", "")).to_lower()
+				if twho == "" or not show_people.has(twho):
+					errors.append("scene %s line %s: talk person '%s' missing from show_clues.json" % [sid, lid, twho])
+			if ln.has("requires"):
+				if not (ln["requires"] is Dictionary):
+					errors.append("scene %s line %s: requires must be an object" % [sid, lid])
+				else:
+					var rq_d: Dictionary = ln["requires"] as Dictionary
+					for rk in rq_d.keys():
+						if not (String(rk) in ["has", "lacks", "any"]):
+							errors.append("scene %s line %s: unknown requires key '%s'" % [sid, lid, String(rk)])
+						elif not (rq_d[rk] is Array):
+							errors.append("scene %s line %s: requires.%s must be an array" % [sid, lid, String(rk)])
+
 			var targets: Array[String] = []
 			if ln.has("check"):
 				var chk: Dictionary = ln["check"]
@@ -312,20 +566,17 @@ static func validate_all() -> Array[String]:
 						var et := String(eff["trust"])
 						if not trust_dict.has(et):
 							errors.append("scene %s line %s: effect references unknown trust key '%s'" % [sid, lid, et])
+					if eff.has("prove"):
+						var ep := String(eff["prove"])
+						if not conclusions_by_id.has(ep):
+							errors.append("scene %s line %s: effect references missing conclusion '%s'" % [sid, lid, ep])
 
-			# When a target points to a line that belongs to a group, every choice in that group is offered.
+			# Expand targets through group and variant_of sets
 			var expanded: Array[String] = []
 			for t in targets:
-				if t != "END" and lines_by_id.has(t):
-					var t_grp := String((lines_by_id[t] as Dictionary).get("group", ""))
-					if t_grp != "" and groups.has(t_grp):
-						for gln_v in (groups[t_grp] as Array):
-							var glid := String((gln_v as Dictionary).get("id", ""))
-							if glid != "" and not expanded.has(glid):
-								expanded.append(glid)
-						continue
-				if not expanded.has(t):
-					expanded.append(t)
+				for et in _expand_target(t, lines_by_id, groups, variants):
+					if not expanded.has(et):
+						expanded.append(et)
 
 			fwd[lid] = expanded
 			for t in expanded:
@@ -333,19 +584,13 @@ static func validate_all() -> Array[String]:
 					rev[t] = []
 				(rev[t] as Array).append(lid)
 
-		# Forward BFS from start_id (including group expansion if start itself is a group)
+		# Forward BFS from start_id (expanding group / variant_of if start itself is one)
 		var reachable: Dictionary = {}
 		var q: Array[String] = []
-		var start_grp := String((lines_by_id[start_id] as Dictionary).get("group", ""))
-		if start_grp != "" and groups.has(start_grp):
-			for gln_v in (groups[start_grp] as Array):
-				var glid := String((gln_v as Dictionary).get("id", ""))
-				if glid != "" and not reachable.has(glid):
-					reachable[glid] = true
-					q.append(glid)
-		else:
-			reachable[start_id] = true
-			q.append(start_id)
+		for sl in _expand_target(start_id, lines_by_id, groups, variants):
+			if sl != "END" and not reachable.has(sl):
+				reachable[sl] = true
+				q.append(sl)
 
 		while not q.is_empty():
 			var cur: String = q.pop_front()
@@ -377,5 +622,56 @@ static func validate_all() -> Array[String]:
 			var lid := String(lid_v)
 			if not can_end.has(lid):
 				errors.append("scene %s: dead-end line '%s' cannot reach END" % [sid, lid])
+
+	# Validate show_clues.json completely
+	if show_people.is_empty():
+		errors.append("show_clues.json has no people entries")
+	for person_v in show_people.keys():
+		var person := String(person_v)
+		if not speakers_map.has(person.to_lower()):
+			errors.append("show_clues.json: unknown person '%s' missing from speakers.json" % person)
+		var pdata: Dictionary = show_people[person_v] as Dictionary
+		var defs: Variant = pdata.get("default", [])
+		if not (defs is Array) or (defs as Array).is_empty():
+			errors.append("show_clues.json: person '%s' missing non-empty default array" % person)
+		else:
+			for dln_v in (defs as Array):
+				var dln: Dictionary = dln_v as Dictionary
+				var dspk := String(dln.get("speaker", "")).to_lower()
+				if not speakers_map.has(dspk):
+					errors.append("show_clues.json: person '%s' default unknown speaker '%s'" % [person, dspk])
+				if String(dln.get("text", "")).strip_edges().is_empty():
+					errors.append("show_clues.json: person '%s' default has empty text" % person)
+		var pclues: Variant = pdata.get("clues", {})
+		if pclues is Dictionary:
+			for cid_v in (pclues as Dictionary).keys():
+				var cid := String(cid_v)
+				if not clues_by_id.has(cid):
+					errors.append("show_clues.json: person '%s' references missing clue '%s'" % [person, cid])
+				var entries: Variant = (pclues as Dictionary)[cid_v]
+				if not (entries is Array) or (entries as Array).is_empty():
+					errors.append("show_clues.json: person '%s' clue '%s' has empty entries" % [person, cid])
+					continue
+				for entry_v in (entries as Array):
+					var entry: Dictionary = entry_v as Dictionary
+					var elines: Variant = entry.get("lines", [])
+					if not (elines is Array) or (elines as Array).is_empty():
+						errors.append("show_clues.json: person '%s' clue '%s' entry has empty lines" % [person, cid])
+					else:
+						for eln_v in (elines as Array):
+							var eln: Dictionary = eln_v as Dictionary
+							var espk := String(eln.get("speaker", "")).to_lower()
+							if not speakers_map.has(espk):
+								errors.append("show_clues.json: person '%s' clue '%s' unknown speaker '%s'" % [person, cid, espk])
+							if String(eln.get("text", "")).strip_edges().is_empty():
+								errors.append("show_clues.json: person '%s' clue '%s' has empty text" % [person, cid])
+					if entry.has("effects") and entry["effects"] is Array:
+						for eff_v in (entry["effects"] as Array):
+							if eff_v is Dictionary:
+								var eff: Dictionary = eff_v as Dictionary
+								if eff.has("clue") and not clues_by_id.has(String(eff["clue"])):
+									errors.append("show_clues.json: person '%s' clue '%s' effect missing clue '%s'" % [person, cid, String(eff["clue"])])
+								if eff.has("trust") and not trust_dict.has(String(eff["trust"])):
+									errors.append("show_clues.json: person '%s' clue '%s' effect unknown trust '%s'" % [person, cid, String(eff["trust"])])
 
 	return errors

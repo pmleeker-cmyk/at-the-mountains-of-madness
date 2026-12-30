@@ -831,6 +831,7 @@ func _run_all() -> void:
 	preload("res://tests/suites/test_part3_ch5_8_gating.gd").run(self, main, SANDBOX_DIR)
 	TestV7PolishAndTrim.run(self, main, SANDBOX_DIR)
 	await TestRpgJob1Study.run(self, main, SANDBOX_DIR)
+	await TestRpgJob2LoungeLibrary.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()

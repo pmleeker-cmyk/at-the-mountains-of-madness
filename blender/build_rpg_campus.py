@@ -293,8 +293,8 @@ def _legs_and_trunk(k, sc, m, pocket_square=True, elbow_room=1.0):
             ellipse(0.002, 0.118, z, 0.056, 0.040, 16),
         ], m["shoe"], "Shoe", smooth=80.0)
         k.sphere(0.05, (0.146, 0.040, z), m["shoe"], scale=(1.0, 0.62, 0.92), segs=12, rings=8, name="ToeCap")
-        k.loft([ellipse(0.062, 0.0, z, 0.142, 0.054, 16), ellipse(0.062, 0.022, z, 0.142, 0.054, 16)], m["sole"], "Sole")
-        k.box((0.075, 0.030, 0.090), (-0.045, 0.004, z), m["sole"], bevel=0.006, name="Heel")
+        k.loft([ellipse(0.058, 0.0, z, 0.136, 0.050, 16), ellipse(0.058, 0.020, z, 0.136, 0.050, 16)], m["sole"], "Sole")
+        k.loft([ellipse(-0.042, 0.0, z, 0.036, 0.044, 12), ellipse(-0.042, 0.022, z, 0.036, 0.044, 12)], m["sole"], "Heel")
 
     k.group("Rig_Torso", (0.0, 0.92, 0.0))
     k.uv_scale = 5.0
@@ -484,23 +484,36 @@ def _stand(k, height):
 
 # ---------------------------------------------------------------------------
 def build_armitage(out_path):
-    """Dr. Henry Armitage, Head Librarian: silver-haired and bearded, in a dark three-piece wool suit with
-    wire spectacles and a brass fob chain, a leather-bound folio held before him in both hands. 1.76 m."""
+    """Dr. Henry Armitage, Head Librarian (age 74): silver-haired and bearded with fine gold wire
+    spectacles, in a dark three-piece wool suit with brass fob chain, holding a leather-bound folio
+    (with a pale yellow customs tag tucked in the pages) pressed firmly under his left arm and his
+    ash walking cane in his right hand. Portrait-grade finish matching Scene 1. 1.765 m."""
     k = Kit()
-    sc = Scholar(width=1.0, depth=1.02, belly=0.008)
-    m = _face_mats("Armitage", (0.76, 0.60, 0.51), (0.60, 0.42, 0.39), (0.56, 0.56, 0.55), (0.86, 0.86, 0.84), (0.30, 0.38, 0.44), (0.80, 0.66, 0.36))
-    m["coat"] = mat("ArmitageSuit", rough=0.93, tex=tex_cloth("armitage_suit", (0.060, 0.062, 0.075), (0.135, 0.138, 0.155), threads=40), normal_strength=0.7)
-    m["vest"] = mat("ArmitageWaistcoat", rough=0.90, tex=tex_cloth("armitage_vest", (0.070, 0.072, 0.085), (0.150, 0.152, 0.170), threads=44))
-    m["trousers"] = mat("ArmitageTrousers", rough=0.92, tex=tex_cloth("armitage_trousers", (0.058, 0.060, 0.072), (0.128, 0.130, 0.148), threads=40))
-    m["shirt"] = mat("ArmitageShirt", rough=0.80, tex=tex_cloth("armitage_shirt", (0.72, 0.70, 0.64), (0.86, 0.85, 0.80), threads=48))
-    m["tie"] = mat("ArmitageTie", rough=0.74, tex=tex_cloth("armitage_tie", (0.10, 0.12, 0.22), (0.19, 0.22, 0.36), threads=40))
-    m["shoe"] = mat("ArmitageShoe", rough=0.42, tex=tex_leather("armitage_shoe", (0.035, 0.030, 0.028), (0.11, 0.095, 0.085)), normal_strength=0.35)
-    brass = mat("ArmitageBrass", (0.84, 0.67, 0.32), rough=0.30, metal=0.9)
-    folio = mat("ArmitageFolio", rough=0.62, tex=tex_leather("armitage_folio", (0.20, 0.07, 0.05), (0.38, 0.15, 0.09)))
-    pages = mat("ArmitagePages", (0.80, 0.74, 0.60), rough=0.9)
+    sc = Scholar(width=0.98, depth=1.00, belly=0.006, jaw=0.98)
+    m = _face_mats(
+        "Armitage",
+        skin=(0.74, 0.59, 0.50),
+        lip=(0.54, 0.36, 0.33),
+        hair_dark=(0.62, 0.62, 0.60),
+        hair_light=(0.90, 0.90, 0.88),
+        iris=(0.24, 0.32, 0.38),
+        rim=(0.82, 0.68, 0.36),
+    )
+    m["coat"] = mat("ArmitageSuit", rough=0.90, tex=tex_cloth("armitage_suit", (0.068, 0.070, 0.084), (0.145, 0.148, 0.168), threads=40), normal_strength=0.72)
+    m["lapel"] = mat("ArmitageLapel", rough=0.88, tex=tex_cloth("armitage_lapel", (0.060, 0.062, 0.076), (0.135, 0.138, 0.158), threads=40), normal_strength=0.70)
+    m["vest"] = mat("ArmitageWaistcoat", rough=0.88, tex=tex_cloth("armitage_vest", (0.082, 0.084, 0.098), (0.165, 0.168, 0.186), threads=44))
+    m["trousers"] = mat("ArmitageTrousers", rough=0.91, tex=tex_cloth("armitage_trousers", (0.064, 0.066, 0.080), (0.138, 0.140, 0.158), threads=40))
+    m["shirt"] = mat("ArmitageShirt", rough=0.80, tex=tex_cloth("armitage_shirt", (0.74, 0.72, 0.66), (0.88, 0.86, 0.82), threads=48))
+    m["tie"] = mat("ArmitageTie", rough=0.74, tex=tex_cloth("armitage_tie", (0.16, 0.08, 0.10), (0.28, 0.14, 0.17), threads=40))
+    m["shoe"] = mat("ArmitageShoe", rough=0.40, tex=tex_leather("armitage_shoe", (0.040, 0.034, 0.030), (0.12, 0.10, 0.09)), normal_strength=0.36)
+    brass = mat("ArmitageBrass", (0.84, 0.67, 0.32), rough=0.28, metal=0.9)
+    folio = mat("ArmitageFolio", rough=0.60, tex=tex_leather("armitage_folio", (0.22, 0.075, 0.055), (0.40, 0.16, 0.10)), normal_strength=0.45)
+    pages = mat("ArmitagePages", (0.82, 0.76, 0.62), rough=0.90)
+    yellow_tag = mat("ArmitageCustomsTag", (0.86, 0.74, 0.28), rough=0.88)
+    ash_wood = mat("ArmitageCaneWood", rough=0.48, tex=tex_leather("armitage_ash", (0.24, 0.15, 0.09), (0.44, 0.29, 0.17)), normal_strength=0.30)
 
     _legs_and_trunk(k, sc, m)
-    # brass fob chain looped across the waistcoat, with its seal hanging at the middle
+    # Brass fob chain looped across the waistcoat with its seal hanging at center
     chain = []
     for i in range(13):
         t = i / 12.0
@@ -510,21 +523,38 @@ def build_armitage(out_path):
     k.tube([mid, (mid[0] + 0.004, mid[1] - 0.030, mid[2])], 0.0026, brass, segs=5, name="FobDrop")
     k.sphere(0.011, (mid[0] + 0.006, mid[1] - 0.040, mid[2]), brass, scale=(0.45, 1.0, 1.0), segs=10, rings=6, name="FobSeal")
 
-    # both forearms come forward to carry the folio, upright and a little tipped back against him
-    for sg in (1.0, -1.0):
-        _bent_arm(k, sc, sg, (-0.100, 1.130, 0.228), (0.118, 1.045, 0.176), m["coat"], m["shirt"], m["skin"], (0.10, 0.10, -1.0), curl=0.9)
+    # Left arm (sg = -1.0): bent against his ribs, pressing the bound folio firmly under his left arm
+    _bent_arm(k, sc, -1.0, (-0.055, 1.095, 0.235), (0.125, 1.040, 0.230), m["coat"], m["shirt"], m["skin"], (0.05, 0.35, -1.0), curl=0.85)
     k.uv_scale = 7.0
-    k.box((0.050, 0.320, 0.250), (0.232, 1.085, 0.0), folio, bevel=0.007, rot=(0, 0, 9), name="Folio")
-    k.box((0.036, 0.306, 0.242), (0.236, 1.085, 0.0), pages, bevel=0.003, rot=(0, 0, 9), name="FolioPages")
-    k.box((0.054, 0.324, 0.036), (0.230, 1.085, 0.0), folio, bevel=0.007, rot=(0, 0, 9), name="FolioSpineBand")
-    k.box((0.004, 0.050, 0.130), (0.262 - 0.075 * math.sin(math.radians(9.0)), 1.160, 0.0), brass, bevel=0.001, rot=(0, 0, 9), name="FolioTitle")
-    for cy in (-0.127, 0.127):
-        for cz in (-0.103, 0.103):
-            off = cy * math.sin(math.radians(9.0))
-            k.box((0.056, 0.050, 0.050), (0.232 - off, 1.085 + cy, cz), brass, bevel=0.004, rot=(0, 0, 9), name="FolioCorner")
-    k.box((0.012, 0.050, 0.030), (0.262, 1.060, 0.108), brass, bevel=0.003, rot=(0, 0, 9), name="FolioClasp")
+    # Folio tucked under left arm (z around -0.205, running fore-and-aft along X, upright along Y)
+    fx, fy, fz = 0.035, 1.075, -0.205
+    k.box((0.275, 0.335, 0.052), (fx, fy, fz), folio, bevel=0.007, rot=(6.0, 4.0, -5.0), name="Folio")
+    k.box((0.264, 0.320, 0.038), (fx + 0.005, fy, fz), pages, bevel=0.003, rot=(6.0, 4.0, -5.0), name="FolioPages")
+    k.box((0.036, 0.340, 0.056), (fx - 0.124, fy + 0.010, fz), folio, bevel=0.007, rot=(6.0, 4.0, -5.0), name="FolioSpine")
+    for cx in (-0.115, 0.115):
+        for cy in (-0.145, 0.145):
+            k.box((0.042, 0.042, 0.056), (fx + cx, fy + cy, fz), brass, bevel=0.004, rot=(6.0, 4.0, -5.0), name="FolioCorner")
+    k.box((0.022, 0.052, 0.058), (fx + 0.132, fy, fz), brass, bevel=0.003, rot=(6.0, 4.0, -5.0), name="FolioClasp")
+    # Small pale yellow customs tag peeking cleanly from the upper front edge of the folio
+    k.box((0.055, 0.088, 0.004), (fx + 0.075, fy + 0.175, fz - 0.004), yellow_tag, bevel=0.001, rot=(8.0, 12.0, -14.0), name="CustomsTag")
 
-    _head(k, sc, m, hair="receding", beard=True, specs="wire")
+    # Right arm (sg = +1.0): holding his slim ash-wood walking cane resting lightly on the floor
+    grip_r, _fr = _bent_arm(k, sc, 1.0, (-0.040, 1.115, 0.215), (0.095, 0.905, 0.228), m["coat"], m["shirt"], m["skin"], (-0.25, -0.35, -1.0), curl=1.15)
+    cx_top, cy_top, cz_top = grip_r[0] + 0.008, grip_r[1] + 0.008, grip_r[2] - 0.004
+    cx_bot, cz_bot = cx_top + 0.048, cz_top + 0.020
+    k.tube([(cx_bot, 0.012, cz_bot), (cx_top, cy_top, cz_top)], 0.0115, ash_wood, segs=10, radii=[0.0095, 0.0125], name="CaneShaft")
+    k.cyl(0.010, 0.010, 0.028, (cx_bot, 0.014, cz_bot), brass, segs=10, name="CaneFerrule")
+    # Classic curved crook handle passing squarely through the right hand
+    k.tube([
+        (cx_top, cy_top - 0.006, cz_top),
+        (cx_top - 0.008, cy_top + 0.030, cz_top),
+        (cx_top - 0.044, cy_top + 0.042, cz_top),
+        (cx_top - 0.082, cy_top + 0.028, cz_top),
+        (cx_top - 0.098, cy_top + 0.002, cz_top),
+    ], 0.0125, ash_wood, segs=8, name="CaneCrook")
+    k.cyl(0.0135, 0.0135, 0.016, (cx_top, cy_top - 0.028, cz_top), brass, segs=10, name="CaneCollar")
+
+    _head(k, sc, m, hair="receding", beard=True, specs="wire", portrait=True)
     _stand(k, 1.765)
     return k.finish(out_path)
 
@@ -1054,3 +1084,364 @@ def build_coat_stand(out_path):
     for sx in (-1, 1):
         k.tube([(sx * 0.2760, 1.020, cz + 0.022), (sx * 0.2775, 0.950, cz + 0.022)], 0.068, fleece, segs=10, name="TierFurCuff")
     return k.finish(out_path)
+
+
+# ===========================================================================
+# Job 2: Dr. Evelyn Mercer & Faculty Lounge period props
+# ===========================================================================
+
+def _build_gladstone_satchel(k, cx, cy, cz, black_leather, brass, ledger_blue=None, pages=None, open_ledger=False, yaw_deg=0.0):
+    """Builds a 1931 black leather physician's Gladstone medical satchel centred at (cx, cy, cz)
+    with its bottom at y = cy. When open_ledger=True, a corner of a blue ship's ledger pokes past
+    the unlatched brass clasp."""
+    k.uv_scale = 8.0
+    # Rounded trapezoidal Gladstone body (wide base tapering neatly up to the hinged brass mouth)
+    rows = [
+        (0.000, 0.172, 0.082),
+        (0.025, 0.178, 0.086),
+        (0.095, 0.172, 0.082),
+        (0.165, 0.156, 0.062),
+        (0.206, 0.146, 0.036),
+        (0.218, 0.142, 0.022),
+    ]
+    rings = []
+    for dy, rx, rz in rows:
+        ring = []
+        for i in range(16):
+            a = math.tau * i / 16.0
+            ca, sa = math.cos(a), math.sin(a)
+            ca = math.copysign(abs(ca) ** 0.72, ca)
+            sa = math.copysign(abs(sa) ** 0.72, sa)
+            ring.append((cx + ca * rx, cy + dy, cz + sa * rz))
+        rings.append(ring)
+    k.loft(rings, black_leather, "SatchelBody", smooth=65.0)
+    # Hinged brass mouth bar & twin brass clasps along top ridge
+    k.box((0.296, 0.018, 0.044), (cx, cy + 0.220, cz), brass, bevel=0.004, name="SatchelBrassFrame")
+    k.box((0.030, 0.026, 0.050), (cx, cy + 0.222, cz), brass, bevel=0.004, name="SatchelCenterClasp")
+    for sx in (-1.0, 1.0):
+        k.box((0.024, 0.022, 0.048), (cx + sx * 0.092, cy + 0.220, cz), brass, bevel=0.003, name="SatchelSideClasp")
+        # Stitched vertical reinforcement straps & brass base studs
+        k.box((0.022, 0.208, 0.168), (cx + sx * 0.092, cy + 0.108, cz), black_leather, bevel=0.003, name="SatchelStrap")
+        for sz in (-0.062, 0.062):
+            k.cyl(0.009, 0.009, 0.008, (cx + sx * 0.115, cy + 0.004, cz + sz), brass, segs=8, name="SatchelFoot")
+    # Arched black leather doctor's grip handle over the top frame
+    k.tube([
+        (cx - 0.072, cy + 0.224, cz),
+        (cx - 0.066, cy + 0.266, cz),
+        (cx - 0.030, cy + 0.284, cz),
+        (cx + 0.030, cy + 0.284, cz),
+        (cx + 0.066, cy + 0.266, cz),
+        (cx + 0.072, cy + 0.224, cz),
+    ], 0.010, black_leather, segs=8, name="SatchelHandle")
+    for sx in (-0.072, 0.072):
+        k.torus(0.012, 0.003, (cx + sx, cy + 0.226, cz), brass, rot=(0, 90, 0), segs=10, tube=5, name="SatchelHandleRing")
+    # Optional blue ship's-ledger corner poking past the brass clasp (Scene 2)
+    if open_ledger and ledger_blue is not None and pages is not None:
+        k.box((0.125, 0.115, 0.016), (cx + 0.042, cy + 0.246, cz + 0.014), ledger_blue, bevel=0.003, rot=(10.0, -8.0, -24.0), name="ShipLedgerCover")
+        k.box((0.118, 0.108, 0.010), (cx + 0.042, cy + 0.246, cz + 0.014), pages, bevel=0.002, rot=(10.0, -8.0, -24.0), name="ShipLedgerPages")
+
+
+def build_mercer(out_path):
+    """Dr. Evelyn Mercer, Miskatonic University's chief physician: crisp, upright and unsentimental,
+    in a plain tailored dark charcoal-navy wool suit (fitted belted jacket over crisp ivory blouse,
+    mid-calf A-line skirt, neat low-heeled oxfords), dark chestnut hair pinned in a tidy 1931 chignon
+    bun, and her black leather Gladstone medical satchel in her right hand (Rig_Satchel).
+    Distinct silhouette unlike any male scholar. Portrait-grade finish matching Scene 1. 1.69 m."""
+    k = Kit()
+    sc = Scholar(width=0.86, depth=0.88, hem=0.72, belly=0.0, jaw=0.86, open_front=0.68)
+    m = _face_mats(
+        "Mercer",
+        skin=(0.74, 0.58, 0.50),
+        lip=(0.56, 0.31, 0.30),
+        hair_dark=(0.095, 0.062, 0.048),
+        hair_light=(0.22, 0.145, 0.105),
+        iris=(0.14, 0.22, 0.24),
+        rim=(0.75, 0.75, 0.75),
+    )
+    suit = mat("MercerSuit", rough=0.88, tex=tex_cloth("mercer_suit", (0.062, 0.068, 0.088), (0.140, 0.150, 0.185), threads=44), normal_strength=0.68)
+    lapel = mat("MercerLapel", rough=0.84, tex=tex_cloth("mercer_lapel", (0.052, 0.058, 0.076), (0.125, 0.135, 0.168), threads=44), normal_strength=0.66)
+    blouse = mat("MercerBlouse", rough=0.78, tex=tex_cloth("mercer_blouse", (0.76, 0.74, 0.68), (0.90, 0.88, 0.83), threads=52))
+    ribbon = mat("MercerNeckBow", rough=0.72, tex=tex_cloth("mercer_bow", (0.07, 0.08, 0.11), (0.15, 0.16, 0.21), threads=46))
+    stocking = mat("MercerStocking", rough=0.84, tex=tex_cloth("mercer_stocking", (0.28, 0.23, 0.20), (0.40, 0.33, 0.28), threads=52))
+    shoe = mat("MercerShoe", rough=0.36, tex=tex_leather("mercer_shoe", (0.032, 0.030, 0.032), (0.10, 0.095, 0.10)), normal_strength=0.32)
+    satchel_leather = mat("MercerSatchelLeather", rough=0.40, tex=tex_leather("mercer_satchel", (0.030, 0.030, 0.034), (0.105, 0.105, 0.118)), normal_strength=0.48)
+    brass = mat("MercerBrass", (0.84, 0.67, 0.32), rough=0.28, metal=0.9)
+    m["coat"] = suit
+    m["lapel"] = lapel
+    m["shirt"] = blouse
+    m["shoe"] = shoe
+
+    # --- Lower Body: Mid-calf tailored A-line skirt, slender lower legs, low-heeled oxford pumps ---
+    k.group("Body")
+    k.uv_scale = 5.5
+    # Crisp 1931 mid-calf A-line skirt (distinctive flared silhouette from waist y=0.98 down to y=0.36)
+    skirt_rows = [
+        (0.36, 0.165, 0.215, -0.002),
+        (0.48, 0.154, 0.200, -0.002),
+        (0.62, 0.140, 0.184, -0.001),
+        (0.76, 0.128, 0.168, 0.000),
+        (0.88, 0.112, 0.148, 0.002),
+        (0.98, 0.094, 0.124, 0.004),
+    ]
+    skirt_rings = []
+    for y, rx, rz, cx in skirt_rows:
+        ring = []
+        for i in range(20):
+            a = math.tau * i / 20.0
+            ca, sa = math.cos(a), math.sin(a)
+            # Subtle box-pleat modulation near hem for authentic tailored wool drape
+            pleat = 1.0 + 0.024 * math.cos(a * 6.0) * max(0.0, (0.82 - y) / 0.46)
+            ring.append((cx + ca * rx * pleat, y, sa * rz * pleat))
+        skirt_rings.append(ring)
+    k.loft(skirt_rings, suit, "Skirt", cap_start=False, cap_end=False, smooth=80.0)
+    # Dark inner skirt shadow plate so viewing from any low angle never sees hollow space
+    k.loft([ellipse(-0.002, 0.37, 0.0, 0.156, 0.204, 16), ellipse(-0.002, 0.44, 0.0, 0.146, 0.190, 16)], m["sole"], "SkirtLining", cap_start=True, cap_end=False)
+
+    # Slender lower calves, ankles, and neat 1931 low-heeled women's oxford pumps
+    for z in (0.068, -0.068):
+        k.uv_scale = 6.0
+        k.loft(limb_rings([
+            (0.000, 0.42, z, 0.048, 0.045),
+            (0.000, 0.30, z, 0.046, 0.043),
+            (-0.002, 0.18, z, 0.036, 0.034),
+            (0.000, 0.095, z, 0.031, 0.029),
+        ], 12), stocking, "LowerLeg", cap_start=False, cap_end=False, smooth=80.0)
+        k.uv_scale = 9.0
+        k.loft([
+            ellipse(0.052, 0.022, z, 0.118, 0.040, 16),
+            ellipse(0.048, 0.046, z, 0.112, 0.039, 16),
+            ellipse(0.032, 0.072, z, 0.088, 0.036, 16),
+            ellipse(0.006, 0.092, z, 0.050, 0.033, 16),
+        ], shoe, "Shoe", smooth=80.0)
+        k.sphere(0.040, (0.128, 0.036, z), shoe, scale=(1.0, 0.60, 0.88), segs=12, rings=8, name="ToeCap")
+        k.loft([ellipse(0.052, 0.0, z, 0.118, 0.040, 16), ellipse(0.052, 0.018, z, 0.118, 0.040, 16)], m["sole"], "Sole")
+        k.loft([ellipse(-0.036, 0.0, z, 0.024, 0.028, 12), ellipse(-0.036, 0.034, z, 0.026, 0.030, 12)], shoe, "LowHeel")
+
+    # --- Torso: Fitted cinched 1931 women's suit jacket over crisp ivory blouse ---
+    k.group("Rig_Torso", (0.0, 0.94, 0.0))
+    k.uv_scale = 5.5
+    # Sculpted feminine tailored jacket profile: flared peplum hem -> cinched waist -> structured bust & crisp shoulders
+    mercer_jacket_rows = [
+        (0.73, 0.124, 0.128, 0.168, -0.002),
+        (0.84, 0.112, 0.116, 0.152, 0.000),
+        (0.96, 0.092, 0.098, 0.124, 0.004),   # cinched waist
+        (1.06, 0.100, 0.098, 0.130, 0.006),
+        (1.18, 0.122, 0.100, 0.148, 0.010),   # tailored bust
+        (1.29, 0.108, 0.102, 0.160, 0.004),
+        (1.37, 0.086, 0.092, 0.158, -0.002),  # crisp upright shoulders
+        (1.43, 0.058, 0.068, 0.088, -0.006),
+    ]
+
+    def M_torso(angle_deg, y, scale=1.0):
+        rows = mercer_jacket_rows
+        if y <= rows[0][0]:
+            front, back, half_w, cx = rows[0][1:]
+        elif y >= rows[-1][0]:
+            front, back, half_w, cx = rows[-1][1:]
+        else:
+            front, back, half_w, cx = rows[-1][1:]
+            for i in range(len(rows) - 1):
+                y0, y1 = rows[i][0], rows[i + 1][0]
+                if y <= y1:
+                    t = (y - y0) / (y1 - y0)
+                    t = t * t * (3.0 - 2.0 * t)
+                    front = rows[i][1] + (rows[i + 1][1] - rows[i][1]) * t
+                    back = rows[i][2] + (rows[i + 1][2] - rows[i][2]) * t
+                    half_w = rows[i][3] + (rows[i + 1][3] - rows[i][3]) * t
+                    cx = rows[i][4] + (rows[i + 1][4] - rows[i][4]) * t
+                    break
+        a = math.radians(angle_deg)
+        ca, sa = math.cos(a), math.sin(a)
+        ca = math.copysign(abs(ca) ** 0.84, ca)
+        sa = math.copysign(abs(sa) ** 0.84, sa)
+        x = cx + (ca * front if ca > 0 else ca * back) * scale
+        return (x, y, sa * half_w * scale)
+
+    # Ivory blouse under-front (clean V neckline)
+    blouse_ys = [1.06, 1.14, 1.22, 1.30, 1.37, 1.43]
+    blouse_rings = []
+    for y in blouse_ys:
+        half = 6.0 + 28.0 * max(0.0, (y - 1.06) / 0.37)
+        blouse_rings.append([M_torso(-half + 2.0 * half * i / 8, y, 0.965) for i in range(9)])
+    k.loft(blouse_rings, blouse, "BlouseFront", cap_start=False, cap_end=False, closed=False, smooth=80.0)
+
+    # Crisp dark silk neck bow / collar tie at throat
+    throat = M_torso(0.0, 1.40, 0.99)
+    k.box((0.022, 0.028, 0.036), (throat[0] + 0.005, 1.405, 0.0), ribbon, bevel=0.006, name="NeckBowKnot")
+    for sz in (-1.0, 1.0):
+        k.box((0.014, 0.026, 0.044), (throat[0] + 0.002, 1.398, 0.032 * sz), ribbon, bevel=0.004, rot=(14 * sz, 0, 0), name="NeckBowLoop")
+
+    # Tailored suit jacket shell (buttoned cleanly at waist, opening into crisp V-lapels above y=1.10)
+    jys = [0.73, 0.80, 0.88, 0.96, 1.04, 1.12, 1.20, 1.29, 1.37, 1.425]
+    coat_rings = []
+    for y in jys:
+        g = 3.0 if y <= 1.08 else 3.0 + 31.0 * min(1.0, (y - 1.08) / 0.34)
+        coat_rings.append([M_torso(g + (360.0 - 2.0 * g) * i / 22, y) for i in range(23)])
+    k.loft(coat_rings, suit, "SuitJacket", cap_start=False, cap_end=False, closed=False, smooth=80.0)
+
+    # Narrow tailored waist belt with subtle brass buckle
+    belt_ring0 = [M_torso(a, 0.942, 1.035) for a in range(0, 360, 18)]
+    belt_ring1 = [M_torso(a, 0.976, 1.035) for a in range(0, 360, 18)]
+    k.loft([belt_ring0, belt_ring1], lapel, "WaistBelt", smooth=50.0)
+    bp = M_torso(0.0, 0.959, 1.055)
+    k.box((0.012, 0.038, 0.044), (bp[0], 0.959, 0.0), brass, bevel=0.003, name="BeltBuckle")
+
+    # Crisp notched lapels & collar + subtle brass medical lapel pin
+    for s in (1.0, -1.0):
+        lrings = []
+        for y in jys:
+            if y < 1.06:
+                continue
+            g = 3.0 + 31.0 * min(1.0, (y - 1.08) / 0.34)
+            w = 5.0 + 22.0 * (y - 1.06) / 0.36
+            if y > 1.38:
+                w *= 0.60
+            lrings.append([M_torso(s * g, y, 1.045), M_torso(s * (g + w), y, 1.045), M_torso(s * (g + w), y, 0.99), M_torso(s * g, y, 0.95)])
+        if s < 0:
+            lrings = [list(reversed(r)) for r in lrings]
+        k.loft(lrings, lapel, "Lapel", smooth=30.0)
+    k.lathe([(0.060, 1.414), (0.070, 1.420), (0.068, 1.448), (0.058, 1.454)], (-0.016, 0.0, 0.0), lapel, segs=18, rot=(0, -75, 0), arc=195.0, name="JacketCollar")
+    k.lathe([(0.048, 1.428), (0.056, 1.434), (0.054, 1.464), (0.046, 1.466)], (-0.004, 0.0, 0.0), blouse, segs=18, name="BlouseCollar")
+    # Small brass medical pin on her left lapel
+    pin_p = M_torso(-26.0, 1.245, 1.065)
+    k.sphere(0.0085, (pin_p[0], 1.245, pin_p[2]), brass, scale=(0.45, 1.0, 1.0), segs=8, rings=5, name="MedicalLapelPin")
+    for by in (0.99, 1.06):
+        p = M_torso(2.0, by, 1.05)
+        k.sphere(0.010, (p[0], by, p[2]), m["horn"], scale=(0.55, 1.0, 1.0), segs=8, rings=5, name="JacketButton")
+
+    # Left arm (sg = -1.0): poised upright bend resting crisply in front of her waist (slimmer tailored sleeve)
+    sc_arm = Scholar(width=0.79, depth=0.84, hem=0.72, belly=0.0, jaw=0.86, open_front=0.68)
+    _bent_arm(k, sc_arm, -1.0, (-0.028, 1.115, 0.186), (0.118, 1.045, 0.088), suit, blouse, m["skin"], (0.05, 0.25, -1.0), curl=0.68)
+    # Right arm (sg = +1.0): straight and steady by her right side, gripping her black medical satchel
+    _hanging_arm(k, sc_arm, 1.0, suit, blouse, m["skin"], m["horn"])
+
+    # Black leather Gladstone medical satchel held cleanly in her right hand (own child group Rig_Satchel!)
+    k.group("Rig_Satchel", (0.014, 0.720, 0.190 * sc_arm.w), parent="Rig_Torso")
+    _build_gladstone_satchel(k, 0.016, 0.452, 0.190 * sc_arm.w + 0.018, satchel_leather, brass)
+
+    # --- Head: Portrait-grade face + distinctive 1931 coiled chignon bun at the back ---
+    k.group("Rig_Head", (-0.004, 1.48, 0.0), parent="Rig_Torso")
+    k.uv_scale = 5.0
+    H = sc.head
+    skin = m["skin"]
+    k.loft([[H(360.0 * i / 20, row[0]) for i in range(20)] for row in _HEAD], skin, "Head", smooth=80.0)
+    nose = []
+    for y, base_x, tip_x, w in [(1.665, 0.092, 0.102, 0.009), (1.644, 0.093, 0.109, 0.010), (1.620, 0.094, 0.118, 0.012), (1.606, 0.094, 0.123, 0.014), (1.598, 0.094, 0.117, 0.014), (1.593, 0.094, 0.105, 0.011)]:
+        nose.append([(base_x + (tip_x - base_x) * f, y, w * t) for t, f in ((-1.0, 0.0), (-0.62, 0.74), (0.0, 1.0), (0.62, 0.74), (1.0, 0.0))])
+    k.loft(nose, skin, "Nose", smooth=80.0, closed=False, cap_start=False, cap_end=False)
+    for sz in (1.0, -1.0):
+        ez = 0.032 * sz
+        k.sphere(0.0140, (0.088, 1.655, ez), m["sclera"], scale=(0.76, 0.78, 1.14), segs=12, rings=8, name="EyeWhite")
+        k.sphere(0.0086, (0.0955, 1.655, ez + 0.0025 * sz), m["iris"], scale=(0.62, 1.0, 1.02), segs=10, rings=6, name="Iris")
+        k.sphere(0.0052, (0.0982, 1.655, ez + 0.003 * sz), m["pupil"], scale=(0.62, 1.0, 1.02), segs=8, rings=5, name="Pupil")
+        k.sphere(0.0138, (0.0865, 1.6615, ez), skin, scale=(0.72, 0.42, 1.12), segs=12, rings=6, name="EyeLid")
+        k.tube([(0.095, 1.6625, 0.017 * sz), (0.0995, 1.6645, 0.032 * sz), (0.089, 1.6605, 0.049 * sz)], 0.0032, m["pupil"], segs=5, name="EyeLash")
+        k.sphere(0.0115, (0.086, 1.645, ez), skin, scale=(0.64, 0.26, 1.05), segs=10, rings=5, name="LowerLid")
+        # Crisp composed arched eyebrows
+        k.tube([(0.099, 1.6765, 0.013 * sz), (0.103, 1.6820, 0.031 * sz), (0.094, 1.6790, 0.049 * sz), (0.081, 1.6745, 0.058 * sz)], 0.0044, m["hair"], segs=6, radii=[0.0044, 0.0042, 0.0034, 0.0022], name="Eyebrow")
+        k.sphere(0.025, (-0.006, 1.633, 0.075 * sz), skin, scale=(0.56, 0.92, 0.24), segs=12, rings=7, rot=(0, -14 * sz, -8), name="Ear")
+    k.sphere(0.019, (0.0945, 1.5765, 0.0), m["lip"], scale=(0.48, 0.24, 1.24), segs=12, rings=5, name="UpperLip")
+    k.sphere(0.019, (0.0928, 1.5665, 0.0), m["lip"], scale=(0.48, 0.28, 1.12), segs=12, rings=5, name="LowerLip")
+    k.tube([(0.080, 1.5718, -0.030), (0.095, 1.5716, -0.015), (0.1005, 1.5720, 0.0), (0.095, 1.5716, 0.015), (0.080, 1.5718, 0.030)], 0.0034, m["mouth_line"], segs=6, radii=[0.0026, 0.0034, 0.0036, 0.0034, 0.0026], name="MouthLine")
+
+    # 1931 neatly waved hair swept smoothly back into a prominent sculptural chignon bun at the back!
+    k.uv_scale = 14.0
+    for piece, ys, start, lift in (
+        ("HairSides", [1.585, 1.615, 1.648, 1.678, 1.705], 88.0, 1.075),
+        ("HairTemples", [1.682, 1.706, 1.724, 1.738], 46.0, 1.080),
+    ):
+        rows = [[H(start + (360.0 - 2.0 * start) * i / 16, y, 1.03 if (n == 0 and piece == "HairSides") else lift) for i in range(17)] for n, y in enumerate(ys)]
+        k.loft(rows, m["hair"], piece, cap_start=False, cap_end=False, closed=False, smooth=80.0)
+    top = []
+    for y, grow, fwd in [(1.706, 1.085, 0.0), (1.729, 1.115, 0.004), (1.749, 1.135, 0.004), (1.766, 1.10, 0.0), (1.778, 0.80, -0.004), (1.784, 0.40, -0.006)]:
+        ring = []
+        for a in range(0, 360, 18):
+            px, _py, pz = H(a, min(y, 1.735), grow)
+            ring.append((px + fwd, y, pz))
+        top.append(ring)
+    k.loft(top, m["hair"], "HairTop", cap_start=False, smooth=80.0)
+    # Soft 1931 side-parted waves framing temples & coiled chignon bun at the occiput (unmistakable silhouette!)
+    k.sphere(0.056, (0.044, 1.742, -0.018), m["hair"], scale=(0.95, 0.42, 1.18), segs=14, rings=8, rot=(0, 0, -14), name="HairWaveLeft")
+    k.sphere(0.048, (0.052, 1.732, 0.032), m["hair"], scale=(0.90, 0.40, 1.08), segs=12, rings=7, rot=(0, 0, -20), name="HairWaveRight")
+    for sz in (-1.0, 1.0):
+        k.sphere(0.044, (-0.012, 1.635, 0.072 * sz), m["hair"], scale=(1.12, 1.08, 0.48), segs=12, rings=7, name="HairSideRoll")
+    # Prominent sculptural chignon bun + coiled hair braid ring + brass hairpin at back of head
+    k.sphere(0.062, (-0.122, 1.612, 0.0), m["hair"], scale=(0.86, 0.92, 1.08), segs=16, rings=10, name="ChignonBun")
+    k.torus(0.054, 0.018, (-0.112, 1.612, 0.0), m["hair"], rot=(0, 90, 0), segs=16, tube=8, name="ChignonCoil")
+    k.cyl(0.0035, 0.0035, 0.135, (-0.116, 1.622, 0.0), brass, segs=8, rot=(74, 0, 0), name="HairPin")
+
+    _stand(k, 1.690)
+    return k.finish(out_path)
+
+
+def build_mercer_satchel(out_path):
+    """Floor-standing black leather medical satchel for Scene 2, resting beside the hearth fender
+    with a blue ship's-ledger corner poking past the brass clasp. Grounded at y = 0."""
+    k = Kit()
+    k.group("Body")
+    black_leather = mat("MercerSatchelLeather", rough=0.40, tex=tex_leather("mercer_satchel_prop", (0.032, 0.032, 0.036), (0.115, 0.115, 0.130)), normal_strength=0.48)
+    brass = mat("MercerBrass", (0.84, 0.67, 0.32), rough=0.28, metal=0.9)
+    ledger_blue = mat("ShipLedgerBlue", rough=0.72, tex=tex_cloth("ship_ledger_blue", (0.09, 0.16, 0.30), (0.18, 0.29, 0.50), threads=34))
+    pages = mat("ShipLedgerPages", (0.84, 0.79, 0.66), rough=0.92)
+    _build_gladstone_satchel(k, 0.0, 0.0, 0.0, black_leather, brass, ledger_blue, pages, open_ledger=True)
+    return k.finish(out_path)
+
+
+def build_newspaper_stick(out_path):
+    """1931 faculty-club wooden newspaper reading rod holding a folded Arkham Advertiser broadsheet.
+    Grounded at y = 0 so it can rest neatly on a side table or coffee table."""
+    k = Kit()
+    k.group("Body")
+    wood = M("Walnut")
+    brass = M("Brass")
+    news = mat("LoungeNewsprint", (0.80, 0.76, 0.65), rough=0.94)
+    ink = mat("LoungeNewsInk", (0.18, 0.16, 0.14), rough=0.95)
+    # Turned wooden newspaper stick spine running along X (length 0.68 m)
+    k.cyl(0.011, 0.011, 0.68, (0.0, 0.014, 0.0), wood, segs=12, rot=(0, 0, 90), name="NewsStickRod")
+    k.cyl(0.014, 0.012, 0.12, (-0.32, 0.014, 0.0), wood, segs=12, rot=(0, 0, 90), name="NewsStickHandle")
+    k.cyl(0.013, 0.013, 0.022, (0.34, 0.014, 0.0), brass, segs=12, rot=(0, 0, 90), name="NewsStickFerrule")
+    k.torus(0.016, 0.003, (-0.388, 0.014, 0.0), brass, rot=(0, 0, 0), segs=12, tube=5, name="NewsStickHook")
+    for cx in (-0.18, 0.02, 0.22):
+        k.cyl(0.013, 0.013, 0.012, (cx, 0.014, 0.0), brass, segs=10, rot=(0, 0, 90), name="NewsStickClip")
+    # Folded newsprint broadsheet clamped along the rod, gently draped onto the tabletop
+    k.box((0.46, 0.010, 0.30), (0.04, 0.007, 0.155), news, bevel=0.002, rot=(1.5, 0, 0), name="NewsSheetTop")
+    k.box((0.45, 0.008, 0.29), (0.042, 0.003, 0.158), news, bevel=0.001, rot=(0.5, 1.5, 0), name="NewsSheetUnder")
+    # Masthead bar and text column blocks so it reads clearly as a printed broadsheet
+    k.box((0.38, 0.002, 0.032), (0.04, 0.013, 0.055), ink, bevel=0.0, name="NewsMasthead")
+    for ci in range(3):
+        k.box((0.11, 0.002, 0.16), (-0.09 + ci * 0.13, 0.013, 0.18), ink, bevel=0.0, name="NewsColumn")
+    return k.finish(out_path)
+
+
+def build_coffee_cup(out_path):
+    """Bone-china saucer, porcelain coffee cup with dark coffee inside, and a small silver spoon
+    left behind by faculty in the Lounge. Grounded at y = 0."""
+    k = Kit()
+    k.group("Body")
+    china = mat("LoungePorcelain", (0.88, 0.85, 0.78), rough=0.18)
+    gilt = mat("LoungeCupGilt", (0.82, 0.66, 0.30), rough=0.26, metal=0.90)
+    coffee = mat("LoungeCoffee", (0.06, 0.032, 0.018), rough=0.12)
+    silver = mat("LoungeSpoon", (0.76, 0.78, 0.80), rough=0.22, metal=0.92)
+    # Saucer
+    k.lathe([
+        (0.0, 0.002), (0.044, 0.002), (0.068, 0.010), (0.078, 0.017),
+        (0.074, 0.019), (0.062, 0.012), (0.040, 0.006), (0.0, 0.006),
+    ], (0.0, 0.0, 0.0), china, segs=18, name="Saucer")
+    # Cup body
+    k.lathe([
+        (0.0, 0.008), (0.028, 0.008), (0.038, 0.026), (0.044, 0.056),
+        (0.046, 0.076), (0.042, 0.076), (0.038, 0.052), (0.026, 0.016), (0.0, 0.016),
+    ], (0.0, 0.0, 0.0), china, segs=18, name="Cup")
+    # Delicate gold rim band
+    k.torus(0.045, 0.0018, (0.0, 0.075, 0.0), gilt, rot=(90, 0, 0), segs=18, tube=5, name="CupGiltRim")
+    # Cup handle
+    k.tube([
+        (0.042, 0.062, 0.0), (0.062, 0.060, 0.0), (0.066, 0.042, 0.0), (0.056, 0.026, 0.0), (0.036, 0.024, 0.0),
+    ], 0.0045, china, segs=8, name="CupHandle")
+    # Coffee liquid inside
+    k.cyl(0.039, 0.039, 0.003, (0.0, 0.058, 0.0), coffee, segs=16, name="CoffeeSurface")
+    # Small silver spoon resting across the saucer rim
+    k.tube([(-0.062, 0.016, 0.038), (0.002, 0.012, 0.046), (0.052, 0.015, 0.052)], 0.0026, silver, segs=6, name="SpoonHandle")
+    k.sphere(0.012, (0.060, 0.016, 0.053), silver, scale=(1.2, 0.25, 0.72), segs=10, rings=5, name="SpoonBowl")
+    return k.finish(out_path)
+

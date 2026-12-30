@@ -10,9 +10,15 @@ extends Control
 signal object_label_clicked(choice_id: String)
 signal dialogue_choice_selected(choice_id: String)
 signal dialogue_continue_pressed
+signal clue_picker_selected(clue_id: String)
+signal clue_picker_cancelled
 signal journal_toggle_requested
 signal save_and_quit_requested
+signal room_transition_midpoint
+signal room_transition_finished
 signal end_card_finished
+
+const CLUE_PICKER_BACK_ID := "__clue_back__"
 
 const STORY_FONT_SIZE := 24 # AGENTS.md: body text is at least 24 px at 1280x720
 const CHOICE_FONT_SIZE := 24
@@ -52,11 +58,14 @@ var _dlg_room_date_lbl: Label
 var _transcript_scroll: ScrollContainer
 var _transcript_vbox: VBoxContainer
 var _choices_divider: Control
+var _choices_header_lbl: Label
+var _choices_scroll: ScrollContainer
 var _choices_vbox: VBoxContainer
 var _continue_btn: Button
 var _dlg_hint_lbl: Label
-var _choice_rows: Array[Dictionary] = [] # {"choice_id": String, "btn": Button, "panel": PanelContainer, "num_lbl": Label, "text_lbl": Label}
+var _choice_rows: Array[Dictionary] = [] # {"choice_id": String, "btn": Button, "panel": PanelContainer, "num_lbl": Label, "text_lbl": Label, "disabled": bool}
 var _highlighted_choice_idx: int = 0
+var _clue_picker_mode: bool = false
 
 # RPG Journal Overlay
 var _journal_layer: ColorRect
@@ -71,7 +80,16 @@ var _journal_date_lbl: Label
 var _journal_open: bool = false
 var _dlg_fade_tween: Tween
 
-# End-of-scene card ("October 13, 1931, morning")
+# Slow room-to-room transition curtain (title + new date and time)
+var _transition_layer: ColorRect
+var _transition_title_lbl: Label
+var _transition_date_lbl: Label
+var _transition_active: bool = false
+var _transition_phase: int = 0 # 0=idle, 1=fade_in, 2=hold, 3=fade_out
+var _transition_timer: float = 0.0
+var _transition_swapped: bool = false
+
+# End-of-scene card
 var _end_card_layer: ColorRect
 var _end_card_lbl: Label
 var _end_card_hint_lbl: Label
@@ -87,28 +105,33 @@ func _ready() -> void:
 	_build_explore_hud()
 	_build_dialogue_panel()
 	_build_journal_overlay()
+	_build_transition_curtain()
 	_build_end_card()
 
 
 static func _make_corner_scrim(scrim_name: String, center_uv: Vector2, size_px: Vector2, preset: Control.LayoutPreset) -> TextureRect:
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.48, 0.80, 1.0])
-	grad.colors = PackedColorArray([
-		Color(0.018, 0.015, 0.012, 0.86),
-		Color(0.018, 0.015, 0.012, 0.62),
-		Color(0.018, 0.015, 0.012, 0.20),
-		Color(0.018, 0.015, 0.012, 0.0),
-	])
-	var rtex := GradientTexture2D.new()
-	rtex.gradient = grad
-	rtex.fill = GradientTexture2D.FILL_RADIAL
-	rtex.fill_from = center_uv
-	rtex.fill_to = Vector2(1.0 - center_uv.x, 1.0 - center_uv.y)
-	rtex.width = 256
-	rtex.height = 128
+	var w := 128
+	var h := 64
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var from_right := center_uv.x > 0.5
+	for y in range(h):
+		var v := float(y) / float(h - 1)
+		for x in range(w):
+			var u := float(x) / float(w - 1)
+			var dx := (1.0 - u) if from_right else u
+			var dy := v
+			# Smooth elliptical distance that reaches 1.0 strictly before the inner edges (dx=0.92 or dy=0.90)
+			var d := sqrt((dx / 0.92) * (dx / 0.92) + (dy / 0.90) * (dy / 0.90))
+			var a := 0.0
+			if d < 1.0:
+				var t := 1.0 - d
+				# Cubic ease-in-out falloff so opacity dissolves imperceptibly to 0 before every border
+				a = 0.84 * (t * t * (3.0 - 2.0 * t)) * (0.45 + 0.55 * t)
+			img.set_pixel(x, y, Color(0.018, 0.015, 0.012, clampf(a, 0.0, 1.0)))
+	var itex := ImageTexture.create_from_image(img)
 	var tr := TextureRect.new()
 	tr.name = scrim_name
-	tr.texture = rtex
+	tr.texture = itex
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.custom_minimum_size = size_px
@@ -147,8 +170,8 @@ func _build_explore_hud() -> void:
 	_label_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_explore_layer.add_child(_label_root)
 
-	# Soft quiet dark corner wash behind top-right room title & date
-	_explore_layer.add_child(_make_corner_scrim("RpgExploreHeaderBackdrop", Vector2(0.95, 0.05), Vector2(460.0, 175.0), Control.PRESET_TOP_RIGHT))
+	# Soft quiet dark corner wash behind top-right room title & date (reaches 0 alpha well before every border)
+	_explore_layer.add_child(_make_corner_scrim("RpgExploreHeaderBackdrop", Vector2(1.0, 0.0), Vector2(560.0, 220.0), Control.PRESET_TOP_RIGHT))
 
 	# Top-right header matching northwing-1-explore-the-study.jpg:
 	# Room title (EB Garamond), Date/time (Inter), and [KEY] Journal button.
@@ -263,7 +286,7 @@ func _build_dialogue_panel() -> void:
 	_dialogue_layer.add_child(scrim)
 
 	# Quiet dark corner backdrop behind top-left room name & date so it stays legible over bright glass or books
-	_dialogue_layer.add_child(_make_corner_scrim("RpgDlgHeaderBackdrop", Vector2(0.05, 0.05), Vector2(460.0, 155.0), Control.PRESET_TOP_LEFT))
+	_dialogue_layer.add_child(_make_corner_scrim("RpgDlgHeaderBackdrop", Vector2(0.0, 0.0), Vector2(560.0, 220.0), Control.PRESET_TOP_LEFT))
 
 	# Top-left room title + date/time (matching northwing-2-talk-to-armitage.jpg)
 	var top_left := MarginContainer.new()
@@ -325,6 +348,8 @@ func _build_dialogue_panel() -> void:
 	_transcript_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_transcript_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_transcript_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_transcript_scroll.size_flags_stretch_ratio = 1.0
+	_transcript_scroll.custom_minimum_size = Vector2(0.0, 165.0)
 	col_vb.add_child(_transcript_scroll)
 
 	_transcript_vbox = VBoxContainer.new()
@@ -336,11 +361,26 @@ func _build_dialogue_panel() -> void:
 	_choices_divider = MenuStyle.divider(Color(MenuStyle.COL_BRASS, 0.55))
 	col_vb.add_child(_choices_divider)
 
+	_choices_header_lbl = Label.new()
+	_choices_header_lbl.name = "RpgChoicesHeader"
+	_choices_header_lbl.visible = false
+	_choices_header_lbl.add_theme_font_override("font", EditorialType.spaced(2))
+	_choices_header_lbl.add_theme_font_size_override("font_size", 14)
+	_choices_header_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	col_vb.add_child(_choices_header_lbl)
+
+	_choices_scroll = ScrollContainer.new()
+	_choices_scroll.name = "RpgChoicesScroll"
+	_choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_choices_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_choices_scroll.size_flags_vertical = Control.SIZE_SHRINK_END
+	col_vb.add_child(_choices_scroll)
+
 	_choices_vbox = VBoxContainer.new()
 	_choices_vbox.name = "RpgChoicesVBox"
 	_choices_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_choices_vbox.add_theme_constant_override("separation", 8)
-	col_vb.add_child(_choices_vbox)
+	_choices_scroll.add_child(_choices_vbox)
 
 	_continue_btn = Button.new()
 	_continue_btn.name = "RpgContinueBtn"
@@ -509,6 +549,45 @@ func _build_journal_overlay() -> void:
 	_journal_quality_btn.focus_neighbor_left = _journal_close_btn.get_path()
 	_journal_quality_btn.focus_neighbor_right = _journal_save_quit_btn.get_path()
 	_refresh_quality_button_text()
+
+
+func _build_transition_curtain() -> void:
+	_transition_layer = ColorRect.new()
+	_transition_layer.name = "RpgRoomTransition"
+	_transition_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_transition_layer.color = Color(0.022, 0.018, 0.014, 1.0)
+	_transition_layer.visible = false
+	_transition_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_transition_layer)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_transition_layer.add_child(center)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	center.add_child(vb)
+
+	vb.add_child(EditorialType.short_rule(110.0, MenuStyle.COL_BRASS))
+
+	_transition_title_lbl = Label.new()
+	_transition_title_lbl.name = "RpgTransitionTitle"
+	_transition_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_transition_title_lbl.add_theme_font_override("font", EditorialType.serif(true))
+	_transition_title_lbl.add_theme_font_size_override("font_size", 40)
+	_transition_title_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
+	vb.add_child(_transition_title_lbl)
+
+	_transition_date_lbl = Label.new()
+	_transition_date_lbl.name = "RpgTransitionDate"
+	_transition_date_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_transition_date_lbl.add_theme_font_override("font", EditorialType.sans(false))
+	_transition_date_lbl.add_theme_font_size_override("font_size", 18)
+	_transition_date_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+	vb.add_child(_transition_date_lbl)
+
+	vb.add_child(EditorialType.short_rule(110.0, MenuStyle.COL_BRASS))
 
 
 func _build_end_card() -> void:
@@ -799,35 +878,85 @@ func _rebuild_dialogue_view(rpg: RpgState) -> void:
 		else:
 			_add_transcript_line_widget(item, is_dim)
 
-	# Choices or Continue button
+	# Choices, Show-Clue Picker, or Continue button
 	for c in _choices_vbox.get_children():
 		_choices_vbox.remove_child(c)
 		c.queue_free()
 	_choice_rows.clear()
+	_clue_picker_mode = false
 
-	var choices: Array[Dictionary] = []
-	if rpg.is_in_choice_group():
-		choices = rpg.get_available_choices()
-	if not choices.is_empty():
+	if rpg.clue_picker_open and rpg.can_show_clue_now():
+		_clue_picker_mode = true
+		var talk_who := rpg.get_current_talk_person()
 		_choices_divider.visible = true
+		_choices_header_lbl.visible = true
+		_choices_header_lbl.text = "SHOW FROM JOURNAL — %s" % RpgContentLoader.speaker_display_name(talk_who).to_upper()
+		_choices_scroll.visible = true
 		_choices_vbox.visible = true
 		_continue_btn.visible = false
-		_highlighted_choice_idx = clampi(_highlighted_choice_idx, 0, choices.size() - 1)
-		for idx in range(choices.size()):
-			_add_choice_widget(idx, choices[idx] as Dictionary, rpg)
+		var row_idx := 0
+		for cid in rpg.clues:
+			var already_shown := rpg.is_clue_shown_in_scene(talk_who, cid)
+			var cdef := rpg.get_clue_def(cid)
+			_add_clue_picker_row(row_idx, cid, String(cdef.get("title", cid)), already_shown)
+			row_idx += 1
+		_add_clue_picker_row(row_idx, CLUE_PICKER_BACK_ID, "Back", false, true)
+		_highlighted_choice_idx = _first_enabled_choice_idx()
 		_apply_choice_highlight()
 		if GameState.using_controller:
-			_dlg_hint_lbl.text = "D-Pad / Stick Choose  ·  A Select"
+			_dlg_hint_lbl.text = "D-Pad / Stick Choose  ·  A Show  ·  B Back"
 		else:
-			_dlg_hint_lbl.text = "1–%d / Click  ·  %s Confirm" % [choices.size(), _action_prompt_key("interact")]
+			_dlg_hint_lbl.text = "1–%d / Click  ·  %s Show  ·  ESC Back" % [_choice_rows.size(), _action_prompt_key("interact")]
 	else:
-		_choices_divider.visible = true
-		_choices_vbox.visible = false
-		_continue_btn.visible = true
-		_continue_btn.text = "Continue  [%s]" % _action_prompt_key("interact")
-		_dlg_hint_lbl.text = ""
+		_choices_header_lbl.visible = false
+		var choices: Array[Dictionary] = []
+		if rpg.is_in_choice_group():
+			choices = rpg.get_available_choices()
+		if not choices.is_empty():
+			_choices_divider.visible = true
+			_choices_scroll.visible = true
+			_choices_vbox.visible = true
+			_continue_btn.visible = false
+			_highlighted_choice_idx = clampi(_highlighted_choice_idx, 0, choices.size() - 1)
+			for idx in range(choices.size()):
+				_add_choice_widget(idx, choices[idx] as Dictionary, rpg)
+			_apply_choice_highlight()
+			if GameState.using_controller:
+				_dlg_hint_lbl.text = "D-Pad / Stick Choose  ·  A Select"
+			else:
+				_dlg_hint_lbl.text = "1–%d / Click  ·  %s Confirm" % [choices.size(), _action_prompt_key("interact")]
+		else:
+			_choices_divider.visible = true
+			_choices_scroll.visible = false
+			_choices_vbox.visible = false
+			_continue_btn.visible = true
+			_continue_btn.text = "Continue  [%s]" % _action_prompt_key("interact")
+			_dlg_hint_lbl.text = ""
 
+	call_deferred("_fit_choices_scroll_height")
 	call_deferred("_scroll_transcript_bottom")
+
+
+func _fit_choices_scroll_height() -> void:
+	if not is_instance_valid(_choices_scroll) or not _choices_scroll.visible:
+		return
+	var vp_h := get_viewport_rect().size.y
+	if vp_h <= 0.0:
+		vp_h = 720.0
+	# Cap choices area so at least ~175px remains for the latest spoken transcript line at 720p.
+	var max_h := clampf(vp_h * 0.50, 280.0, 420.0)
+	var content_h := _choices_vbox.get_combined_minimum_size().y + 4.0
+	_choices_scroll.custom_minimum_size = Vector2(0.0, minf(content_h, max_h))
+	_ensure_highlighted_choice_visible()
+
+
+func _ensure_highlighted_choice_visible() -> void:
+	if not is_instance_valid(_choices_scroll) or _choice_rows.is_empty():
+		return
+	var idx := clampi(_highlighted_choice_idx, 0, _choice_rows.size() - 1)
+	var panel := _choice_rows[idx]["panel"] as Control
+	if is_instance_valid(panel):
+		_choices_scroll.ensure_control_visible(panel)
 
 
 func _scroll_transcript_bottom() -> void:
@@ -972,7 +1101,10 @@ func _add_check_result_widget(chk: Dictionary, dimmed: bool) -> void:
 
 func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 	var cid := String(ch.get("id", ""))
+	var is_clue_unlocked := RpgContentLoader.choice_requires_clue(ch)
+	var is_show_clue := bool(ch.get("is_show_clue_action", false))
 	var holder := PanelContainer.new()
+	holder.name = "RpgChoiceRow_" + cid
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_choices_vbox.add_child(holder)
 
@@ -998,13 +1130,13 @@ func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.add_theme_constant_override("margin_left", 12)
 	pad.add_theme_constant_override("margin_right", 14)
-	pad.add_theme_constant_override("margin_top", 9)
-	pad.add_theme_constant_override("margin_bottom", 9)
+	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_bottom", 8)
 	holder.add_child(pad)
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
 	pad.add_child(row)
 
 	var num_lbl := Label.new()
@@ -1016,6 +1148,18 @@ func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 	num_lbl.add_theme_font_size_override("font_size", 23)
 	num_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	row.add_child(num_lbl)
+
+	# JOB_2_NOTES.md §1: Small accent-color mark on choices unlocked by a clue (never names the clue).
+	if is_clue_unlocked:
+		var mark := Label.new()
+		mark.name = "RpgClueChoiceMark"
+		mark.text = "◆"
+		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.add_theme_font_override("font", EditorialType.sans(true))
+		mark.add_theme_font_size_override("font_size", 15)
+		mark.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
+		row.add_child(mark)
 
 	var content_vb := VBoxContainer.new()
 	content_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1056,9 +1200,9 @@ func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 	txt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	txt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	txt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	txt_lbl.add_theme_font_override("font", EditorialType.serif(false))
+	txt_lbl.add_theme_font_override("font", EditorialType.serif_italic() if is_show_clue else EditorialType.serif(false))
 	txt_lbl.add_theme_font_size_override("font_size", CHOICE_FONT_SIZE)
-	txt_lbl.add_theme_color_override("font_color", COL_BRIGHT_TEXT)
+	txt_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI if is_show_clue else COL_BRIGHT_TEXT)
 	content_vb.add_child(txt_lbl)
 
 	_choice_rows.append({
@@ -1067,14 +1211,108 @@ func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 		"btn": btn,
 		"num_lbl": num_lbl,
 		"text_lbl": txt_lbl,
+		"disabled": false,
+		"clue_marked": is_clue_unlocked,
 	})
+
+
+func _add_clue_picker_row(idx: int, item_id: String, title_txt: String, already_shown: bool, is_back: bool = false) -> void:
+	var holder := PanelContainer.new()
+	holder.name = "RpgCluePickRow_" + item_id
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if already_shown:
+		holder.modulate = Color(1.0, 1.0, 1.0, 0.44)
+	_choices_vbox.add_child(holder)
+
+	var btn := Button.new()
+	btn.name = "RpgCluePickBtn_%d" % (idx + 1)
+	btn.flat = true
+	btn.disabled = already_shown
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	btn.mouse_default_cursor_shape = Control.CURSOR_ARROW if already_shown else Control.CURSOR_POINTING_HAND
+	var empty := StyleBoxEmpty.new()
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(st, empty)
+	var cap_idx := idx
+	var cap_id := item_id
+	if not already_shown:
+		btn.mouse_entered.connect(func():
+			_highlighted_choice_idx = cap_idx
+			_apply_choice_highlight()
+		)
+		if is_back:
+			btn.pressed.connect(func(): clue_picker_cancelled.emit())
+		else:
+			btn.pressed.connect(func(): clue_picker_selected.emit(cap_id))
+	holder.add_child(btn)
+
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_left", 12)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_bottom", 8)
+	holder.add_child(pad)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	pad.add_child(row)
+
+	var num_lbl := Label.new()
+	num_lbl.text = str(idx + 1)
+	num_lbl.custom_minimum_size = Vector2(22, 0)
+	num_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	num_lbl.add_theme_font_override("font", EditorialType.serif(true))
+	num_lbl.add_theme_font_size_override("font_size", 23)
+	num_lbl.add_theme_color_override("font_color", Color(MenuStyle.COL_BRASS_HI, 0.55 if already_shown else 1.0))
+	row.add_child(num_lbl)
+
+	var txt_lbl := Label.new()
+	txt_lbl.text = title_txt
+	txt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	txt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	txt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	txt_lbl.add_theme_font_override("font", EditorialType.serif_italic() if is_back else EditorialType.serif(false))
+	txt_lbl.add_theme_font_size_override("font_size", CHOICE_FONT_SIZE)
+	txt_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI if is_back else COL_BRIGHT_TEXT)
+	row.add_child(txt_lbl)
+
+	if already_shown:
+		var tag := Label.new()
+		tag.text = "Shown"
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.add_theme_font_override("font", EditorialType.sans(false))
+		tag.add_theme_font_size_override("font_size", 14)
+		tag.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM, 0.72))
+		row.add_child(tag)
+
+	_choice_rows.append({
+		"choice_id": item_id,
+		"panel": holder,
+		"btn": btn,
+		"num_lbl": num_lbl,
+		"text_lbl": txt_lbl,
+		"disabled": already_shown,
+		"is_back": is_back,
+	})
+
+
+func _first_enabled_choice_idx() -> int:
+	for i in range(_choice_rows.size()):
+		if not bool(_choice_rows[i].get("disabled", false)):
+			return i
+	return 0
 
 
 func _apply_choice_highlight() -> void:
 	for i in range(_choice_rows.size()):
 		var r: Dictionary = _choice_rows[i]
 		var panel := r["panel"] as PanelContainer
-		var selected := (i == _highlighted_choice_idx)
+		var selected := (i == _highlighted_choice_idx) and not bool(r.get("disabled", false))
 		var sb := StyleBoxFlat.new()
 		if selected:
 			sb.bg_color = Color(0.16, 0.125, 0.078, 0.88)
@@ -1090,26 +1328,55 @@ func _apply_choice_highlight() -> void:
 			sb.set_border_width_all(1)
 			sb.set_corner_radius_all(4)
 		panel.add_theme_stylebox_override("panel", sb)
+	call_deferred("_ensure_highlighted_choice_visible")
 
 
 func step_highlighted_choice(delta_idx: int) -> void:
 	if _choice_rows.is_empty():
 		return
-	_highlighted_choice_idx = posmod(_highlighted_choice_idx + delta_idx, _choice_rows.size())
-	_apply_choice_highlight()
+	var n := _choice_rows.size()
+	var nxt := _highlighted_choice_idx
+	for _tries in range(n):
+		nxt = posmod(nxt + delta_idx, n)
+		if not bool(_choice_rows[nxt].get("disabled", false)):
+			_highlighted_choice_idx = nxt
+			_apply_choice_highlight()
+			return
 
 
 func get_highlighted_choice_id() -> String:
 	if _choice_rows.is_empty():
 		return ""
 	var idx := clampi(_highlighted_choice_idx, 0, _choice_rows.size() - 1)
+	if bool(_choice_rows[idx].get("disabled", false)):
+		return ""
 	return String(_choice_rows[idx]["choice_id"])
 
 
 func get_choice_id_by_index(idx: int) -> String:
 	if idx < 0 or idx >= _choice_rows.size():
 		return ""
+	if bool(_choice_rows[idx].get("disabled", false)):
+		return ""
 	return String(_choice_rows[idx]["choice_id"])
+
+
+func get_choice_index_by_id(choice_id: String) -> int:
+	for i in range(_choice_rows.size()):
+		if String(_choice_rows[i]["choice_id"]) == choice_id:
+			return i
+	return -1
+
+
+func get_choice_row_control(choice_id: String) -> Control:
+	var idx := get_choice_index_by_id(choice_id)
+	if idx < 0:
+		return null
+	return _choice_rows[idx]["panel"] as Control
+
+
+func is_clue_picker_open() -> bool:
+	return _dialogue_layer.visible and _clue_picker_mode
 
 
 func has_dialogue_choices() -> bool:
@@ -1380,10 +1647,82 @@ func _make_meter_row(name_txt: String, value: int, max_val: int, delta: int, fil
 
 
 # ---------------------------------------------------------------------------
-# End-of-Scene Card ("October 13, 1931, morning")
+# Slow Room-to-Room Transition Curtain (with new room title + date/time)
 # ---------------------------------------------------------------------------
 
-func show_end_card(text: String = "October 13, 1931, morning") -> void:
+func show_room_transition(room_title: String, datetime_text: String) -> void:
+	_transition_active = true
+	_transition_swapped = false
+	_transition_phase = 1
+	_transition_timer = 0.0
+	_transition_title_lbl.text = room_title
+	_transition_date_lbl.text = datetime_text
+	_transition_layer.visible = true
+	_transition_layer.modulate.a = 0.0
+	_journal_open = false
+	_journal_layer.visible = false
+
+
+func is_room_transitioning() -> bool:
+	return _transition_active
+
+
+func get_transition_text() -> String:
+	return "%s — %s" % [_transition_title_lbl.text, _transition_date_lbl.text] if _transition_title_lbl else ""
+
+
+func step_room_transition(dt: float) -> void:
+	if not _transition_active:
+		return
+	const FADE_IN_SEC := 0.55
+	const HOLD_SEC := 0.75
+	const FADE_OUT_SEC := 0.55
+	_transition_timer += dt
+	if _transition_phase == 1:
+		var t := clampf(_transition_timer / FADE_IN_SEC, 0.0, 1.0)
+		_transition_layer.modulate.a = t * t * (3.0 - 2.0 * t)
+		if t >= 1.0:
+			_transition_layer.modulate.a = 1.0
+			if not _transition_swapped:
+				_transition_swapped = true
+				room_transition_midpoint.emit()
+			_transition_phase = 2
+			_transition_timer = 0.0
+	elif _transition_phase == 2:
+		_transition_layer.modulate.a = 1.0
+		if _transition_timer >= HOLD_SEC:
+			_transition_phase = 3
+			_transition_timer = 0.0
+	elif _transition_phase == 3:
+		var t := clampf(_transition_timer / FADE_OUT_SEC, 0.0, 1.0)
+		_transition_layer.modulate.a = 1.0 - (t * t * (3.0 - 2.0 * t))
+		if t >= 1.0:
+			_finish_room_transition()
+
+
+func skip_room_transition() -> void:
+	if not _transition_active:
+		return
+	if not _transition_swapped:
+		_transition_swapped = true
+		room_transition_midpoint.emit()
+	_finish_room_transition()
+
+
+func _finish_room_transition() -> void:
+	_transition_active = false
+	_transition_phase = 0
+	_transition_timer = 0.0
+	_transition_layer.visible = false
+	_transition_layer.modulate.a = 0.0
+	room_transition_finished.emit()
+
+
+# ---------------------------------------------------------------------------
+# End-of-Scene Card
+# ---------------------------------------------------------------------------
+
+func show_end_card(text: String = "January 1931, noon") -> void:
 	_end_card_active = true
 	_end_card_timer = 2.8
 	_end_card_lbl.text = text

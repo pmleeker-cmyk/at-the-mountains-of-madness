@@ -1,12 +1,15 @@
 class_name RpgState
 extends RefCounted
-## Runtime state, dialogue engine, and dedicated save persistence for the Detective RPG.
+## Runtime state, dialogue engine, Show Clue state machine, and dedicated save persistence
+## for the Detective RPG (Scenes 1-3 in Job 2).
 ## Stored completely separately from classic action expedition saves (save_rpg_slot_*.json).
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const RPG_SLOT_COUNT := 3
 const STUDY_EXPLORE_GROUP := "S1-030"
 const STUDY_SPAWN_POS := Vector2(13.4, 0.35)
+const SHOW_CLUE_CHOICE_ID := "__show_clue__"
+const PLAYABLE_SCENES: Array[String] = ["S1", "S2", "S3"]
 
 var active: bool = false
 var case_id: String = "case_one"
@@ -17,7 +20,11 @@ var awaiting_room_explore: bool = false
 var scene_ended: bool = false
 var gedney_arrived: bool = false
 var gedney_departed: bool = false
+var mercer_away: bool = false
 var active_focus: String = "desk"
+var conversation_partner: String = ""
+var pending_scene_transition: String = ""
+var pending_room_change: String = ""
 
 var skills: Dictionary = {}
 var initial_trust: Dictionary = {}
@@ -26,9 +33,15 @@ var trust_min: int = 0
 var trust_max: int = 5
 var trust_log: Array = [] # Array of {"who": String, "delta": int, "value": int, "scene": String}
 var clues: Array[String] = []
+var proved_conclusions: Array[String] = []
 var flags: Dictionary = {}
 var used_once: Dictionary = {}
 var applied_effect_lines: Dictionary = {}
+var shown_clues_in_scene: Dictionary = {} # "scene:person:clue" -> true
+var applied_show_clue_effects: Dictionary = {} # "person:clue:entry_idx" -> true
+var show_clue_default_idx: Dictionary = {} # person -> int
+var active_show_clue_queue: Array = [] # Remaining lines from show_clues.json response
+var clue_picker_open: bool = false
 var transcript: Array = [] # Entries rendered in the right-hand dialogue panel
 var last_check_result: Dictionary = {}
 
@@ -38,8 +51,9 @@ var player_dir: int = 1
 var active_slot: int = 1
 
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _case_data: Dictionary = {}
+var _all_cases: Dictionary = {}
 var _clues_data: Dictionary = {}
+var _show_clues_data: Dictionary = {}
 var _start_data: Dictionary = {}
 
 
@@ -52,27 +66,26 @@ func set_dice_seed(seed_value: int) -> void:
 
 
 func _ensure_loaded() -> void:
-	if _case_data.is_empty():
-		_case_data = RpgContentLoader.load_case_one()
+	if _all_cases.is_empty():
+		_all_cases = RpgContentLoader.load_all_cases()
 	if _clues_data.is_empty():
-		_clues_data = RpgContentLoader.load_clues_case_one()
+		_clues_data = RpgContentLoader.load_all_clues()
+	if _show_clues_data.is_empty():
+		_show_clues_data = RpgContentLoader.load_show_clues()
 	if _start_data.is_empty():
 		_start_data = RpgContentLoader.load_start()
 
 
 func start_new_case(storage_dir: String, slot_idx: int = -1, preserve_rng_seed: bool = false) -> bool:
 	_ensure_loaded()
-	if _case_data.is_empty() or _start_data.is_empty():
+	if _all_cases.is_empty() or _start_data.is_empty():
 		return false
 	if slot_idx >= 1 and slot_idx <= RPG_SLOT_COUNT:
 		active_slot = slot_idx
 	if not preserve_rng_seed:
 		dice_rng.randomize()
 	active = true
-	case_id = String(_case_data.get("case", "case_one"))
-	scene_id = "S1"
-	var sc := get_current_scene()
-	room_id = String(sc.get("room", "study"))
+	case_id = "case_one"
 	skills = (_start_data.get("skills", {}) as Dictionary).duplicate(true)
 	trust_min = int(_start_data.get("trust_min", 0))
 	trust_max = int(_start_data.get("trust_max", 5))
@@ -80,31 +93,76 @@ func start_new_case(storage_dir: String, slot_idx: int = -1, preserve_rng_seed: 
 	trust = initial_trust.duplicate(true)
 	trust_log.clear()
 	clues.clear()
+	proved_conclusions.clear()
 	flags.clear()
 	used_once.clear()
 	applied_effect_lines.clear()
+	shown_clues_in_scene.clear()
+	applied_show_clue_effects.clear()
+	show_clue_default_idx.clear()
+	active_show_clue_queue.clear()
+	clue_picker_open = false
 	transcript.clear()
 	last_check_result.clear()
-	awaiting_room_explore = false
 	scene_ended = false
-	gedney_arrived = false
-	gedney_departed = false
-	active_focus = "desk"
-	player_x = STUDY_SPAWN_POS.x
-	player_z = STUDY_SPAWN_POS.y
-	player_dir = 1
+	pending_scene_transition = ""
+	pending_room_change = ""
 
-	var start_lid := String(sc.get("start", "S1-010"))
-	_enter_line(start_lid, true)
+	begin_scene("S1")
 	# Save automatically at the start of the scene.
 	save_to_slot(storage_dir, active_slot)
 	return true
 
 
-func get_current_scene() -> Dictionary:
+## Begins a playable scene (S1, S2, or S3), placing Dyer at that room's spawn and entering its start line.
+func begin_scene(target_scene_id: String) -> bool:
 	_ensure_loaded()
-	var scenes: Dictionary = _case_data.get("scenes", {})
-	return scenes.get(scene_id, {})
+	var scenes: Dictionary = _all_cases.get("scenes", {})
+	if not scenes.has(target_scene_id):
+		return false
+	scene_id = target_scene_id
+	var sc: Dictionary = scenes[scene_id]
+	case_id = String(sc.get("case", case_id))
+	room_id = String(sc.get("room", "study"))
+	awaiting_room_explore = false
+	scene_ended = false
+	gedney_arrived = false
+	gedney_departed = false
+	mercer_away = false
+	conversation_partner = ""
+	pending_scene_transition = ""
+	pending_room_change = ""
+	active_show_clue_queue.clear()
+	clue_picker_open = false
+	transcript.clear()
+	last_check_result.clear()
+
+	var spawn := RpgStudyStage.spawn_for_room(room_id)
+	player_x = spawn.x
+	player_z = spawn.y
+	player_dir = RpgStudyStage.spawn_dir_for_room(room_id)
+	active_focus = "desk" if room_id == "study" else "explore"
+
+	var start_lid := String(sc.get("start", ""))
+	_enter_line(start_lid, true)
+	return true
+
+
+func next_playable_scene_id() -> String:
+	var idx := PLAYABLE_SCENES.find(scene_id)
+	if idx >= 0 and idx + 1 < PLAYABLE_SCENES.size():
+		return PLAYABLE_SCENES[idx + 1]
+	return ""
+
+
+func get_scene_by_id(sid: String) -> Dictionary:
+	_ensure_loaded()
+	var scenes: Dictionary = _all_cases.get("scenes", {})
+	return scenes.get(sid, {})
+
+
+func get_current_scene() -> Dictionary:
+	return get_scene_by_id(scene_id)
 
 
 func get_scene_title() -> String:
@@ -113,6 +171,11 @@ func get_scene_title() -> String:
 
 func get_scene_datetime() -> String:
 	var sc := get_current_scene()
+	return RpgContentLoader.format_scene_datetime(String(sc.get("date", "")), String(sc.get("time", "")))
+
+
+func get_scene_datetime_for(sid: String) -> String:
+	var sc := get_scene_by_id(sid)
 	return RpgContentLoader.format_scene_datetime(String(sc.get("date", "")), String(sc.get("time", "")))
 
 
@@ -141,13 +204,19 @@ func get_all_conclusions() -> Array:
 	return _clues_data.get("conclusions", [])
 
 
+func is_playing_show_clue() -> bool:
+	return not active_show_clue_queue.is_empty()
+
+
 func is_in_choice_group() -> bool:
+	if is_playing_show_clue() or pending_scene_transition != "":
+		return false
 	var ln := get_current_line()
 	return not ln.is_empty() and String(ln.get("group", "")) != ""
 
 
 func is_room_explore_active() -> bool:
-	if not active or scene_ended:
+	if not active or scene_ended or pending_scene_transition != "" or is_playing_show_clue():
 		return false
 	return awaiting_room_explore and _current_group_id() == STUDY_EXPLORE_GROUP
 
@@ -156,18 +225,76 @@ func _current_group_id() -> String:
 	return String(get_current_line().get("group", ""))
 
 
+func get_current_talk_person() -> String:
+	var grp_id := _current_group_id()
+	if grp_id == "":
+		return ""
+	var group_talk: Dictionary = get_current_scene().get("group_talk", {})
+	return String(group_talk.get(grp_id, "")).to_lower()
+
+
+func can_show_clue_now() -> bool:
+	return is_in_choice_group() and get_current_talk_person() != "" and not clues.is_empty()
+
+
+func is_clue_shown_in_scene(person: String, clue_id: String) -> bool:
+	var key := "%s:%s:%s" % [scene_id, person.to_lower(), clue_id]
+	return bool(shown_clues_in_scene.get(key, false))
+
+
 func get_available_choices() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if not is_in_choice_group():
+		return out
 	var grp_id := _current_group_id()
 	if grp_id == "":
 		return out
 	var groups: Dictionary = get_current_scene().get("groups", {})
+	var regular: Array[Dictionary] = []
+	var exit_choices: Array[Dictionary] = []
+	var talk_person := get_current_talk_person()
+
 	for ln_v in (groups.get(grp_id, []) as Array):
 		var ln: Dictionary = ln_v as Dictionary
 		var once_key := String(ln.get("once", ""))
 		if once_key != "" and bool(used_once.get(once_key, false)):
 			continue
-		out.append(ln)
+		if ln.has("requires") and not RpgContentLoader.requirements_met(ln.get("requires"), clues, flags, case_id):
+			continue
+		if talk_person != "" and once_key == "":
+			exit_choices.append(ln)
+		else:
+			regular.append(ln)
+
+	for ch in regular:
+		out.append(ch)
+
+	# JOB_2_NOTES.md §2: In a group with `talk`, add "Show something from the journal." right above the last choice
+	# whenever the player holds at least one clue.
+	if talk_person != "" and not clues.is_empty():
+		var show_choice := {
+			"id": SHOW_CLUE_CHOICE_ID,
+			"type": "choice",
+			"speaker": "dyer",
+			"text": "Show something from the journal.",
+			"spoken": false,
+			"talk": talk_person,
+			"is_show_clue_action": true,
+		}
+		if not exit_choices.is_empty():
+			out.append(show_choice)
+			for ech in exit_choices:
+				out.append(ech)
+		elif out.size() >= 1:
+			var last_ch: Dictionary = out.pop_back()
+			out.append(show_choice)
+			out.append(last_ch)
+		else:
+			out.append(show_choice)
+	else:
+		for ech in exit_choices:
+			out.append(ech)
+
 	return out
 
 
@@ -179,7 +306,18 @@ func is_choice_available(choice_id: String) -> bool:
 
 
 func get_skill(skill_key: String) -> int:
-	return clampi(int(skills.get(skill_key, 1)), 1, 5)
+	var base := clampi(int(skills.get(skill_key, 1)), 1, 5)
+	# README rule: From Case Four on, companions add +1 to their specialty (max +1 per skill).
+	if case_id == "case_four":
+		var bonus := 0
+		if skill_key == "mechanics" and bool(flags.get("crew_pabodie", false)):
+			bonus = 1
+		elif skill_key == "occultism" and bool(flags.get("crew_wilmarth", false)):
+			bonus = 1
+		elif skill_key == "fieldcraft" and (bool(flags.get("crew_danforth", false)) or bool(flags.get("crew_mercer", false))):
+			bonus = 1
+		return base + bonus
+	return base
 
 
 func get_trust(who: String) -> int:
@@ -190,12 +328,7 @@ func get_trust_delta_from_start(who: String) -> int:
 	return get_trust(who) - int(initial_trust.get(who, 0))
 
 
-func _apply_effects(ln: Dictionary) -> void:
-	var lid := String(ln.get("id", ""))
-	if lid == "" or bool(applied_effect_lines.get(lid, false)):
-		return
-	applied_effect_lines[lid] = true
-	var effs: Variant = ln.get("effects", [])
+func _apply_effect_list(effs: Variant) -> void:
 	if not (effs is Array):
 		return
 	for eff_v in (effs as Array):
@@ -223,66 +356,254 @@ func _apply_effects(ln: Dictionary) -> void:
 			var fl := String(eff["flag"])
 			if fl != "":
 				flags[fl] = true
+		if eff.has("prove"):
+			var coid := String(eff["prove"])
+			if coid != "" and not proved_conclusions.has(coid):
+				proved_conclusions.append(coid)
+
+
+func _apply_effects(ln: Dictionary) -> void:
+	var lid := String(ln.get("id", ""))
+	if lid == "" or bool(applied_effect_lines.get(lid, false)):
+		return
+	applied_effect_lines[lid] = true
+	_apply_effect_list(ln.get("effects", []))
+
+
+## Purely resolves the next actually visible line ID (expanding variant_of and skipping
+## non-choice lines whose `requires` is not met) without mutating runtime state.
+func _resolve_next_visible_id(start_id: String) -> String:
+	var cur := start_id
+	var visited: Dictionary = {}
+	var sc := get_current_scene()
+	var lines_by_id: Dictionary = sc.get("lines_by_id", {})
+	var variants: Dictionary = sc.get("variants", {})
+
+	while cur != "" and cur != "END":
+		if visited.has(cur):
+			return "END"
+		visited[cur] = true
+		if not lines_by_id.has(cur):
+			return "END"
+		var ln: Dictionary = lines_by_id[cur]
+		var var_key := String(ln.get("variant_of", ""))
+		if var_key != "" and variants.has(var_key):
+			var matched_id := ""
+			for v_v in (variants[var_key] as Array):
+				var vln: Dictionary = v_v as Dictionary
+				if RpgContentLoader.requirements_met(vln.get("requires"), clues, flags, case_id):
+					matched_id = String(vln.get("id", ""))
+					break
+			if matched_id != "":
+				return matched_id
+			cur = String(ln.get("next", "END"))
+			continue
+		var grp := String(ln.get("group", ""))
+		if grp == "" and ln.has("requires") and not RpgContentLoader.requirements_met(ln.get("requires"), clues, flags, case_id):
+			cur = String(ln.get("next", "END"))
+			continue
+		return cur
+	return "END"
+
+
+func _handle_scene_end() -> void:
+	awaiting_room_explore = false
+	clue_picker_open = false
+	active_show_clue_queue.clear()
+	var nxt_scene := next_playable_scene_id()
+	if nxt_scene != "":
+		pending_scene_transition = nxt_scene
+	else:
+		scene_ended = true
+
+
+func _update_staging_for_line(target_id: String, ln: Dictionary) -> void:
+	var spk := String(ln.get("speaker", "")).to_lower()
+	var talk_who := String(ln.get("talk", "")).to_lower()
+	if talk_who != "":
+		conversation_partner = talk_who
+	elif spk != "" and spk != "dyer":
+		conversation_partner = spk
+
+	# Room override on a line (README.md: fade to this room if not already there)
+	var line_room := String(ln.get("room", ""))
+	if line_room != "" and line_room != room_id:
+		room_id = line_room
+		pending_room_change = line_room
+
+	# Scene 1 doorway arrival/departure
+	if scene_id == "S1":
+		if spk == "gedney" or talk_who == "gedney":
+			gedney_arrived = true
+			gedney_departed = false
+			active_focus = "gedney"
+		elif target_id == "S1-280":
+			gedney_departed = true
+	# Scene 2 Mercer leaves for the hall to check on the porter (S2-130 -> S2-140..S2-150) and returns on S2-160/S2-170
+	elif scene_id == "S2":
+		if target_id == "S2-140" or target_id == "S2-141" or target_id == "S2-150":
+			mercer_away = true
+		elif spk == "mercer" or talk_who == "mercer":
+			mercer_away = false
 
 
 func _enter_line(target_id: String, clear_transcript: bool = false) -> void:
-	if target_id == "END":
-		scene_ended = true
-		awaiting_room_explore = false
+	var resolved_id := _resolve_next_visible_id(target_id)
+	if resolved_id == "END":
+		_handle_scene_end()
 		return
-	var ln := get_line(target_id)
+	var ln := get_line(resolved_id)
 	if ln.is_empty():
-		scene_ended = true
-		awaiting_room_explore = false
+		_handle_scene_end()
 		return
-	current_line_id = target_id
+	current_line_id = resolved_id
 	if clear_transcript:
 		transcript.clear()
 
-	# Scene 1 doorway choreography tied to exact story line IDs.
-	if scene_id == "S1":
-		if target_id == "S1-110":
-			gedney_arrived = true
-			gedney_departed = false
-			active_focus = "door"
-		elif target_id == "S1-280":
-			gedney_departed = true
+	_update_staging_for_line(resolved_id, ln)
 
 	var grp := String(ln.get("group", ""))
 	if grp != "":
 		if scene_id == "S1" and grp == STUDY_EXPLORE_GROUP:
 			awaiting_room_explore = true
 			active_focus = "explore"
+			conversation_partner = ""
 		else:
 			awaiting_room_explore = false
+			var twho := get_current_talk_person()
+			if twho != "":
+				conversation_partner = twho
 		return
 
 	awaiting_room_explore = false
 	_apply_effects(ln)
 	transcript.append({
 		"kind": "line",
-		"id": target_id,
+		"id": resolved_id,
 		"speaker": String(ln.get("speaker", "")),
 		"type": String(ln.get("type", "examine")),
 		"text": String(ln.get("text", "")),
 	})
 
-	# If the line immediately transitions into an in-dialogue choice group (not room explore),
-	# expose those choices directly below this line so the player sees the prompt + choices together,
-	# matching the concept layout.
+	# If the line immediately transitions (after skipping unmet-requires lines) into an in-dialogue choice group,
+	# expose those choices directly below this line so the player sees prompt + choices together.
 	var nxt := String(ln.get("next", ""))
 	if nxt != "" and nxt != "END":
-		var nxt_ln := get_line(nxt)
-		var nxt_grp := String(nxt_ln.get("group", ""))
-		if nxt_grp != "" and not (scene_id == "S1" and nxt_grp == STUDY_EXPLORE_GROUP):
-			current_line_id = nxt
+		var nxt_resolved := _resolve_next_visible_id(nxt)
+		if nxt_resolved != "" and nxt_resolved != "END":
+			var nxt_ln := get_line(nxt_resolved)
+			var nxt_grp := String(nxt_ln.get("group", ""))
+			if nxt_grp != "" and not (scene_id == "S1" and nxt_grp == STUDY_EXPLORE_GROUP):
+				current_line_id = nxt_resolved
+				var nxt_talk := get_current_talk_person()
+				if nxt_talk != "":
+					conversation_partner = nxt_talk
 
 
-## Advances a non-choice line (pressing Continue / Interact / Click).
-## Returns the new state: "line", "choices", "explore", or "end".
+## Looks up the show_clues.json response for showing `clue_id` to `person` without mutating state.
+func resolve_show_clue(person: String, clue_id: String, peek_only: bool = false) -> Dictionary:
+	_ensure_loaded()
+	var pkey := person.to_lower()
+	var people: Dictionary = _show_clues_data.get("people", {}) as Dictionary
+	if not people.has(pkey):
+		return {"ok": false, "lines": [], "effects": [], "is_default": true, "effect_key": ""}
+	var pdata: Dictionary = people[pkey] as Dictionary
+	var pclues: Dictionary = pdata.get("clues", {}) as Dictionary
+	if pclues.has(clue_id) and pclues[clue_id] is Array:
+		var entries: Array = pclues[clue_id] as Array
+		for ei in range(entries.size()):
+			var entry: Dictionary = entries[ei] as Dictionary
+			if RpgContentLoader.requirements_met(entry.get("requires"), clues, flags, case_id):
+				return {
+					"ok": true,
+					"lines": (entry.get("lines", []) as Array).duplicate(true),
+					"effects": (entry.get("effects", []) as Array).duplicate(true),
+					"is_default": false,
+					"effect_key": "%s:%s:%d" % [pkey, clue_id, ei],
+				}
+	# Fallback to person's default lines in rotation so the same default never comes twice in a row.
+	var defs: Array = pdata.get("default", []) as Array
+	if defs.is_empty():
+		return {"ok": false, "lines": [], "effects": [], "is_default": true, "effect_key": ""}
+	var idx := int(show_clue_default_idx.get(pkey, 0)) % defs.size()
+	if not peek_only:
+		show_clue_default_idx[pkey] = (idx + 1) % defs.size()
+	return {
+		"ok": true,
+		"lines": [(defs[idx] as Dictionary).duplicate(true)],
+		"effects": [],
+		"is_default": true,
+		"effect_key": "",
+	}
+
+
+## Shows `clue_id` to the current `talk` person. Applies effects once per game, marks the clue
+## shown for this person in this scene, plays response lines, and returns to the same choice group.
+func show_clue_to_person(clue_id: String) -> Dictionary:
+	if not active or scene_ended or not can_show_clue_now():
+		return {"ok": false}
+	if not clues.has(clue_id):
+		return {"ok": false}
+	var person := get_current_talk_person()
+	if person == "" or is_clue_shown_in_scene(person, clue_id):
+		return {"ok": false}
+	var res := resolve_show_clue(person, clue_id, false)
+	if not bool(res.get("ok", false)):
+		return {"ok": false}
+	var lines: Array = res.get("lines", []) as Array
+	if lines.is_empty():
+		return {"ok": false}
+
+	clue_picker_open = false
+	shown_clues_in_scene["%s:%s:%s" % [scene_id, person, clue_id]] = true
+	var eff_key := String(res.get("effect_key", ""))
+	if eff_key != "" and not bool(applied_show_clue_effects.get(eff_key, false)):
+		applied_show_clue_effects[eff_key] = true
+		_apply_effect_list(res.get("effects", []))
+
+	# Push first line into the transcript and queue any remaining lines.
+	var first_ln: Dictionary = lines[0] as Dictionary
+	transcript.append({
+		"kind": "line",
+		"id": "show_%s_%s_0" % [person, clue_id],
+		"speaker": String(first_ln.get("speaker", person)),
+		"type": String(first_ln.get("type", "says")),
+		"text": String(first_ln.get("text", "")),
+	})
+	active_show_clue_queue.clear()
+	for i in range(1, lines.size()):
+		var qln: Dictionary = (lines[i] as Dictionary).duplicate(true)
+		qln["_id"] = "show_%s_%s_%d" % [person, clue_id, i]
+		active_show_clue_queue.append(qln)
+
+	return {
+		"ok": true,
+		"person": person,
+		"clue_id": clue_id,
+		"lines_count": lines.size(),
+		"is_default": bool(res.get("is_default", false)),
+	}
+
+
+## Advances a non-choice line (or queued show_clues.json response line).
+## Returns the new state: "line", "choices", "explore", "transition", or "end".
 func advance_line() -> String:
 	if not active or scene_ended:
 		return "end"
+	if pending_scene_transition != "":
+		return "transition"
+	if not active_show_clue_queue.is_empty():
+		var nxt_q: Dictionary = active_show_clue_queue.pop_front() as Dictionary
+		transcript.append({
+			"kind": "line",
+			"id": String(nxt_q.get("_id", "show_clue")),
+			"speaker": String(nxt_q.get("speaker", "")),
+			"type": String(nxt_q.get("type", "says")),
+			"text": String(nxt_q.get("text", "")),
+		})
+		if active_show_clue_queue.is_empty():
+			return "choices"
+		return "line"
 	if is_in_choice_group():
 		return "explore" if is_room_explore_active() else "choices"
 	var ln := get_current_line()
@@ -290,6 +611,8 @@ func advance_line() -> String:
 	_enter_line(nxt, false)
 	if scene_ended:
 		return "end"
+	if pending_scene_transition != "":
+		return "transition"
 	if is_room_explore_active():
 		return "explore"
 	if is_in_choice_group():
@@ -300,8 +623,14 @@ func advance_line() -> String:
 ## Selects a choice from the active choice group (either from a Study object label
 ## in S1-030 or from the right-hand dialogue panel).
 func select_choice(choice_id: String, clear_beat: bool = false) -> Dictionary:
-	if not active or scene_ended:
+	if not active or scene_ended or pending_scene_transition != "":
 		return {"ok": false}
+	if choice_id == SHOW_CLUE_CHOICE_ID:
+		if not can_show_clue_now():
+			return {"ok": false}
+		clue_picker_open = true
+		return {"ok": true, "open_clue_picker": true}
+
 	var chosen: Dictionary = {}
 	for ch in get_available_choices():
 		if String(ch.get("id", "")) == choice_id:
@@ -310,6 +639,7 @@ func select_choice(choice_id: String, clear_beat: bool = false) -> Dictionary:
 	if chosen.is_empty():
 		return {"ok": false}
 
+	clue_picker_open = false
 	var obj_focus := RpgStudyStage.focus_for_choice_id(choice_id)
 	if obj_focus != "":
 		active_focus = obj_focus
@@ -354,6 +684,7 @@ func select_choice(choice_id: String, clear_beat: bool = false) -> Dictionary:
 		"choice": chosen,
 		"check_result": check_result,
 		"next_id": next_id,
+		"transition": pending_scene_transition,
 	}
 
 
@@ -380,7 +711,10 @@ func serialize() -> Dictionary:
 		"scene_ended": scene_ended,
 		"gedney_arrived": gedney_arrived,
 		"gedney_departed": gedney_departed,
+		"mercer_away": mercer_away,
 		"active_focus": active_focus,
+		"conversation_partner": conversation_partner,
+		"pending_scene_transition": pending_scene_transition,
 		"skills": skills.duplicate(true),
 		"initial_trust": initial_trust.duplicate(true),
 		"trust": trust.duplicate(true),
@@ -388,9 +722,14 @@ func serialize() -> Dictionary:
 		"trust_max": trust_max,
 		"trust_log": trust_log.duplicate(true),
 		"clues": clues.duplicate(),
+		"proved_conclusions": proved_conclusions.duplicate(),
 		"flags": flags.duplicate(true),
 		"used_once": used_once.duplicate(true),
 		"applied_effect_lines": applied_effect_lines.duplicate(true),
+		"shown_clues_in_scene": shown_clues_in_scene.duplicate(true),
+		"applied_show_clue_effects": applied_show_clue_effects.duplicate(true),
+		"show_clue_default_idx": show_clue_default_idx.duplicate(true),
+		"active_show_clue_queue": active_show_clue_queue.duplicate(true),
 		"transcript": transcript.duplicate(true),
 		"last_check_result": last_check_result.duplicate(true),
 		"player_x": player_x,
@@ -404,7 +743,7 @@ func deserialize(d: Dictionary) -> bool:
 	if d.is_empty() or not d.has("scene_id") or not d.has("current_line_id"):
 		return false
 	var sid := String(d.get("scene_id", "S1"))
-	var scenes: Dictionary = _case_data.get("scenes", {})
+	var scenes: Dictionary = _all_cases.get("scenes", {})
 	if not scenes.has(sid):
 		return false
 	active = true
@@ -416,7 +755,21 @@ func deserialize(d: Dictionary) -> bool:
 	scene_ended = bool(d.get("scene_ended", false))
 	gedney_arrived = bool(d.get("gedney_arrived", false))
 	gedney_departed = bool(d.get("gedney_departed", false))
-	active_focus = String(d.get("active_focus", "door" if gedney_arrived else ("explore" if awaiting_room_explore else "desk")))
+	mercer_away = bool(d.get("mercer_away", false))
+	active_focus = String(d.get("active_focus", "gedney" if gedney_arrived else ("explore" if awaiting_room_explore else "desk")))
+	if active_focus == "door":
+		active_focus = "gedney"
+	conversation_partner = String(d.get("conversation_partner", ""))
+	if conversation_partner == "":
+		if scene_id == "S1" and gedney_arrived:
+			conversation_partner = "gedney"
+		elif scene_id == "S2":
+			conversation_partner = "mercer"
+		elif scene_id == "S3":
+			conversation_partner = "armitage"
+	pending_scene_transition = String(d.get("pending_scene_transition", ""))
+	pending_room_change = ""
+	clue_picker_open = false
 	skills = (d.get("skills", _start_data.get("skills", {})) as Dictionary).duplicate(true)
 	trust_min = int(d.get("trust_min", 0))
 	trust_max = int(d.get("trust_max", 5))
@@ -430,14 +783,26 @@ func deserialize(d: Dictionary) -> bool:
 			var cs := String(c)
 			if cs != "" and not clues.has(cs):
 				clues.append(cs)
+	proved_conclusions.clear()
+	var raw_proved: Variant = d.get("proved_conclusions", [])
+	if raw_proved is Array:
+		for p in (raw_proved as Array):
+			var ps := String(p)
+			if ps != "" and not proved_conclusions.has(ps):
+				proved_conclusions.append(ps)
 	flags = (d.get("flags", {}) as Dictionary).duplicate(true)
 	used_once = (d.get("used_once", {}) as Dictionary).duplicate(true)
 	applied_effect_lines = (d.get("applied_effect_lines", {}) as Dictionary).duplicate(true)
+	shown_clues_in_scene = (d.get("shown_clues_in_scene", {}) as Dictionary).duplicate(true)
+	applied_show_clue_effects = (d.get("applied_show_clue_effects", {}) as Dictionary).duplicate(true)
+	show_clue_default_idx = (d.get("show_clue_default_idx", {}) as Dictionary).duplicate(true)
+	active_show_clue_queue = (d.get("active_show_clue_queue", []) as Array).duplicate(true)
 	transcript = (d.get("transcript", []) as Array).duplicate(true)
 	last_check_result = (d.get("last_check_result", {}) as Dictionary).duplicate(true)
-	player_x = float(d.get("player_x", STUDY_SPAWN_POS.x))
-	player_z = float(d.get("player_z", STUDY_SPAWN_POS.y))
-	player_dir = int(d.get("player_dir", 1))
+	var default_spawn := RpgStudyStage.spawn_for_room(room_id)
+	player_x = float(d.get("player_x", default_spawn.x))
+	player_z = float(d.get("player_z", default_spawn.y))
+	player_dir = int(d.get("player_dir", RpgStudyStage.spawn_dir_for_room(room_id)))
 	return true
 
 
@@ -475,8 +840,8 @@ static func summarize_slot(storage_dir: String, slot_idx: int) -> Dictionary:
 	var sid := String(d.get("scene_id", ""))
 	if sid == "":
 		return {}
-	var case_d := RpgContentLoader.load_case_one()
-	var sc: Dictionary = (case_d.get("scenes", {}) as Dictionary).get(sid, {})
+	var all_c := RpgContentLoader.load_all_cases()
+	var sc: Dictionary = (all_c.get("scenes", {}) as Dictionary).get(sid, {})
 	var raw_clues: Variant = d.get("clues", [])
 	var clue_n := (raw_clues as Array).size() if raw_clues is Array else 0
 	return {
