@@ -44,7 +44,9 @@ Paul wants the dialogue to be as flexible as possible. All of it is written. The
 
 ## 3. Scene 1
 
-New questions for Scene 1 are coming from the story side. Its tests press choices by number, so Claude will not add them to the data file until this job. Add them then, and change the tests to find a choice by its line ID. The tests must still use real key, mouse and gamepad events.
+The new questions for Scene 1 are approved. They are in `docs/handoff/job_2_scene_one_lines.json`, and not in the data yet, because the Job 1 tests press choices by number. In this job, add those lines to Scene 1 in `data/rpg/case_one_first_half.json`. Point the lines in `comes_after` to the first new line. Then change the tests to find a choice by its line ID. The tests must still use real key, mouse and gamepad events.
+
+Two questions with the same `once` value are two ways of asking the same thing. Using one removes both.
 
 ## Tests to add
 

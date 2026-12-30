@@ -358,7 +358,147 @@
      "speaker": "dyer",
      "type": "thinks",
      "text": "March fourth. The week we crossed the convergence. Keep your voice flat, William.",
+     "next": "S2-500"
+    },
+    {
+     "id": "S2-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the infirmary holding up this term?",
+     "spoken": true,
+     "group": "S2-500",
+     "talk": "mercer",
+     "once": "asked_s2_500",
+     "next": "S2-510"
+    },
+    {
+     "id": "S2-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Is the lounge coffee always this bitter?",
+     "spoken": true,
+     "group": "S2-500",
+     "talk": "mercer",
+     "once": "asked_s2_501",
+     "next": "S2-520"
+    },
+    {
+     "id": "S2-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why is Whitmore suddenly rushing your clearance?",
+     "spoken": true,
+     "group": "S2-500",
+     "talk": "mercer",
+     "once": "asked_s2_502",
+     "next": "S2-530"
+    },
+    {
+     "id": "S2-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Give me a minute, Evelyn. Why the rush?",
+     "spoken": true,
+     "group": "S2-500",
+     "talk": "mercer",
+     "once": "asked_s2_502",
+     "next": "S2-540"
+    },
+    {
+     "id": "S2-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have you looked at our ship's weather log?",
+     "spoken": true,
+     "group": "S2-500",
+     "talk": "mercer",
+     "once": "asked_s2_504",
+     "requires": {
+      "has": [
+       "A1"
+      ]
+     },
+     "next": "S2-550"
+    },
+    {
+     "id": "S2-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Enough stalling. Let us talk about those pages.",
+     "spoken": true,
+     "group": "S2-500",
+     "talk": "mercer",
      "next": "S2-060"
+    },
+    {
+     "id": "S2-510",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Three freshmen with influenza because nobody in this college owns a wool coat. And my left knee aches every time the wind turns east.",
+     "next": "S2-512"
+    },
+    {
+     "id": "S2-512",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I have twelve minutes before rounds. Spend them on March fourth, not my clinic.",
+     "next": "S2-500"
+    },
+    {
+     "id": "S2-520",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Boiled since seven. Good for cleaning forceps, poor for digestion.",
+     "next": "S2-522"
+    },
+    {
+     "id": "S2-522",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Drink it or leave it. It will not buy you another minute.",
+     "next": "S2-500"
+    },
+    {
+     "id": "S2-530",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Eleanor wants her ship off the Boston pier before November gales set in. She thinks a checkbook signs medical clearances. It does not.",
+     "next": "S2-532"
+    },
+    {
+     "id": "S2-532",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Do you intend to answer me about those missing pages before the clock strikes nine?",
+     "next": "S2-500"
+    },
+    {
+     "id": "S2-540",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Because the underwriter telephoned at eight. I do not sign for a log with two pages gone.",
+     "next": "S2-542"
+    },
+    {
+     "id": "S2-542",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Stop studying the fender and tell me what happened on that crossing.",
+     "next": "S2-500"
+    },
+    {
+     "id": "S2-550",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I read pulses and charts, not barometers. If the weather was wrong too, that is your department's mess.",
+     "next": "S2-552"
+    },
+    {
+     "id": "S2-552",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Why is a geologist changing the subject from March fourth to the barometer?",
+     "next": "S2-500"
     },
     {
      "id": "S2-060",
@@ -625,7 +765,196 @@
      "speaker": "armitage",
      "type": "says",
      "text": "Cancel the charter, William. Tell Mrs. Whitmore the ice is closed.",
+     "next": "S3-500"
+    },
+    {
+     "id": "S3-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Are these stone stairs treating you kindly?",
+     "spoken": true,
+     "group": "S3-500",
+     "talk": "armitage",
+     "once": "asked_s3_500",
+     "next": "S3-510"
+    },
+    {
+     "id": "S3-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has Dr. Mercer spoken to you today?",
+     "spoken": true,
+     "group": "S3-500",
+     "talk": "armitage",
+     "once": "asked_s3_501",
+     "next": "S3-520"
+    },
+    {
+     "id": "S3-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do you ever let students borrow a book?",
+     "spoken": true,
+     "group": "S3-500",
+     "talk": "armitage",
+     "once": "asked_s3_502",
+     "next": "S3-530"
+    },
+    {
+     "id": "S3-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How far do you trust an old instrument, Henry?",
+     "spoken": true,
+     "group": "S3-500",
+     "talk": "armitage",
+     "once": "asked_s3_503",
+     "requires": {
+      "has": [
+       "A1"
+      ]
+     },
+     "next": "S3-540"
+    },
+    {
+     "id": "S3-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I have seen our ship's medical log, Henry.",
+     "spoken": true,
+     "group": "S3-500",
+     "talk": "armitage",
+     "once": "asked_s3_504",
+     "requires": {
+      "has": [
+       "A2"
+      ]
+     },
+     "next": "S3-550"
+    },
+    {
+     "id": "S3-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "We are talking in circles, Henry.",
+     "spoken": true,
+     "group": "S3-500",
+     "talk": "armitage",
      "next": "S3-050"
+    },
+    {
+     "id": "S3-510",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I still walk two miles every morning with my ash cane, William, and I eat plain oatmeal at six. My legs will outlast this committee.",
+     "next": "S3-512"
+    },
+    {
+     "id": "S3-512",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Have you already put your pen to Eleanor's paper? Tell me you have at least delayed it.",
+     "next": "S3-514"
+    },
+    {
+     "id": "S3-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Tomorrow morning is soon enough for ink.",
+     "next": "S3-500"
+    },
+    {
+     "id": "S3-520",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "She passed me on the quad before noon in a black temper. Whatever you did in the faculty lounge, you did not improve her opinion of geologists.",
+     "requires": {
+      "has": [
+       "mercer_caught"
+      ]
+     },
+     "next": "S3-522"
+    },
+    {
+     "id": "S3-522",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Briefly, on the quad. She remarked that you were more candid than she expected, which is high praise from Evelyn Mercer.",
+     "requires": {
+      "has": [
+       "mercer_candor"
+      ]
+     },
+     "next": "S3-524"
+    },
+    {
+     "id": "S3-524",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Only in passing on the quad. She is a sensible physician, though she believes every malady in Arkham can be cured with iodine and fresh air.",
+     "requires": {
+      "lacks": [
+       "mercer_caught",
+       "mercer_candor"
+      ]
+     },
+     "next": "S3-500"
+    },
+    {
+     "id": "S3-530",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Undergraduates treat calfskin bindings as coasters, William. I am a librarian, not a philanthropist.",
+     "next": "S3-532"
+    },
+    {
+     "id": "S3-532",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Prof. Wilmarth is the only man on campus who returns a volume with its spine unbroken. One must hear about it afterward, at length.",
+     "next": "S3-500"
+    },
+    {
+     "id": "S3-540",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Farther than I trust the man who reads it. An instrument has no committee to please.",
+     "next": "S3-542"
+    },
+    {
+     "id": "S3-542",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "It is an odd question from a geologist. Had you a particular instrument in mind?",
+     "next": "S3-544"
+    },
+    {
+     "id": "S3-544",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "None worth naming.",
+     "next": "S3-500"
+    },
+    {
+     "id": "S3-550",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Indeed. And what did the physician make of your voyage home?",
+     "next": "S3-552"
+    },
+    {
+     "id": "S3-552",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "She has questions about two missing pages. Nothing more.",
+     "next": "S3-554"
+    },
+    {
+     "id": "S3-554",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Missing pages are seldom an accident in this university, William. I should know.",
+     "next": "S3-500"
     },
     {
      "id": "S3-050",

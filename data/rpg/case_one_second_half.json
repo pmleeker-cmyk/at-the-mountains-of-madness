@@ -593,7 +593,180 @@
      "speaker": "armitage",
      "type": "says",
      "text": "Yet Eleanor still pays for a ship. You ought to have brought me this in March.",
+     "next": "S6-500"
+    },
+    {
+     "id": "S6-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do you ever leave these stacks before midnight?",
+     "spoken": true,
+     "group": "S6-500",
+     "talk": "armitage",
+     "once": "asked_s6_500",
+     "next": "S6-510"
+    },
+    {
+     "id": "S6-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What will Whitmore do when I do not sign?",
+     "spoken": true,
+     "group": "S6-500",
+     "talk": "armitage",
+     "once": "asked_s6_501",
+     "next": "S6-520"
+    },
+    {
+     "id": "S6-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Did you expect a confession at faculty tea?",
+     "spoken": true,
+     "group": "S6-500",
+     "talk": "armitage",
+     "once": "asked_s6_502",
+     "next": "S6-530"
+    },
+    {
+     "id": "S6-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Every tent at Lake's camp was laced from inside.",
+     "spoken": true,
+     "group": "S6-500",
+     "talk": "armitage",
+     "once": "asked_s6_503",
+     "requires": {
+      "has": [
+       "saw_tents_laced"
+      ]
+     },
+     "next": "S6-540"
+    },
+    {
+     "id": "S6-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing and let him hold the note.",
+     "spoken": false,
+     "group": "S6-500",
+     "talk": "armitage",
+     "once": "asked_s6_504",
+     "next": "S6-550"
+    },
+    {
+     "id": "S6-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stop him there, and press him for an answer.",
+     "spoken": false,
+     "group": "S6-500",
+     "talk": "armitage",
      "next": "S6-070"
+    },
+    {
+     "id": "S6-510",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "My late sister left a parlor clock in my house on High Street that chimes every quarter hour. The stacks are quieter.",
+     "next": "S6-512"
+    },
+    {
+     "id": "S6-512",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Besides, someone must keep watch over what is locked below these tiles.",
+     "next": "S6-500"
+    },
+    {
+     "id": "S6-520",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "She will send a sharp note on cream paper, and then she will threaten your department's budget. Eleanor treats scholars as contractors.",
+     "next": "S6-522"
+    },
+    {
+     "id": "S6-522",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Let her threaten. A lost appropriation is cheaper than a second voyage.",
+     "next": "S6-500"
+    },
+    {
+     "id": "S6-530",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Hardly. The cucumber sandwiches are dreadful, and the dean listens at every elbow.",
+     "next": "S6-532"
+    },
+    {
+     "id": "S6-532",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You might have knocked on my study door, William. You knew where to find me.",
+     "next": "S6-500"
+    },
+    {
+     "id": "S6-540",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Laced from inside. And you have carried that about with you since January.",
+     "next": "S6-542"
+    },
+    {
+     "id": "S6-542",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Tell me you did not cut a single cord, William.",
+     "next": "S6-544"
+    },
+    {
+     "id": "S6-544",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I called their names and left the knots alone.",
+     "next": "S6-500"
+    },
+    {
+     "id": "S6-550",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The morning bells fade across the quad. Armitage looks down at Lake's steady handwriting for a long count.",
+     "next": "S6-552"
+    },
+    {
+     "id": "S6-552",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Your hands are not quite steady this morning, William. Did you sleep at all?",
+     "requires": {
+      "has": [
+       "shaken"
+      ]
+     },
+     "variant_of": "S6-552",
+     "next": "S6-556"
+    },
+    {
+     "id": "S6-554",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You look remarkably composed for a man who sat up all night with a dead friend's letter.",
+     "requires": {
+      "lacks": [
+       "shaken"
+      ]
+     },
+     "variant_of": "S6-552",
+     "next": "S6-556"
+    },
+    {
+     "id": "S6-556",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Sleep was not on the schedule last night, Henry.",
+     "next": "S6-500"
     },
     {
      "id": "S6-070",
@@ -681,7 +854,7 @@
      "speaker": "whitmore",
      "type": "says",
      "text": "Then he will hear it from me, and he will hear no. Take double rations, spare coils and full winter stores.",
-     "next": "S6-170",
+     "next": "S6-600",
      "effects": [
       {
        "trust": "whitmore",
@@ -698,6 +871,153 @@
        "flag": "note_shown_whitmore"
       }
      ]
+    },
+    {
+     "id": "S6-600",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why keep funding polar ships after last January?",
+     "spoken": true,
+     "group": "S6-600",
+     "talk": "whitmore",
+     "once": "asked_s6_600",
+     "next": "S6-610"
+    },
+    {
+     "id": "S6-601",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Does this committee ever meet before noon?",
+     "spoken": true,
+     "group": "S6-600",
+     "talk": "whitmore",
+     "once": "asked_s6_601",
+     "next": "S6-620"
+    },
+    {
+     "id": "S6-602",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What is Pabodie's gear actually costing you?",
+     "spoken": true,
+     "group": "S6-600",
+     "talk": "whitmore",
+     "once": "asked_s6_602",
+     "next": "S6-630"
+    },
+    {
+     "id": "S6-603",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How soon can Pabodie outfit a second ship?",
+     "spoken": true,
+     "group": "S6-600",
+     "talk": "whitmore",
+     "once": "asked_s6_602",
+     "next": "S6-640"
+    },
+    {
+     "id": "S6-604",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Pabodie's drill was still standing upright at camp.",
+     "spoken": true,
+     "group": "S6-600",
+     "talk": "whitmore",
+     "once": "asked_s6_604",
+     "requires": {
+      "has": [
+       "can_ask_about_drill"
+      ]
+     },
+     "next": "S6-650"
+    },
+    {
+     "id": "S6-605",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Thank her, and get up to go.",
+     "spoken": false,
+     "group": "S6-600",
+     "talk": "whitmore",
+     "next": "S6-170"
+    },
+    {
+     "id": "S6-610",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "My late husband collected brass astrolabes and detested an unbalanced ledger, Professor. He left me both.",
+     "next": "S6-612"
+    },
+    {
+     "id": "S6-612",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "I will not let Charles's endowment end as a cautionary tale over Boston tea tables.",
+     "next": "S6-600"
+    },
+    {
+     "id": "S6-620",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Committees exist to delay decisions until someone else pays for them. I prefer nine o'clock, one room, and one signature.",
+     "next": "S6-622"
+    },
+    {
+     "id": "S6-622",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Now, are we conducting business, or are you writing a column for the alumni bulletin?",
+     "next": "S6-600"
+    },
+    {
+     "id": "S6-630",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "More than a Beacon Hill townhouse, Professor. And a townhouse would have come home.",
+     "next": "S6-632"
+    },
+    {
+     "id": "S6-632",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "At least his drills do not complain about the sherry.",
+     "next": "S6-600"
+    },
+    {
+     "id": "S6-640",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Prof. Pabodie already has half his crates numbered in the basement of Science Hall. The man packs faster than my maids.",
+     "next": "S6-642"
+    },
+    {
+     "id": "S6-642",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "The ship can sail before November, provided that nobody else discovers a conscience.",
+     "next": "S6-600"
+    },
+    {
+     "id": "S6-650",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Upright and intact. Good. That is one expensive piece of university property I do not have to write off.",
+     "next": "S6-652"
+    },
+    {
+     "id": "S6-652",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Does Prof. Pabodie know that, or have you been sparing his pride too?",
+     "next": "S6-654"
+    },
+    {
+     "id": "S6-654",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I have not spoken with him about it yet.",
+     "next": "S6-600"
     },
     {
      "id": "S6-170",
@@ -801,7 +1121,186 @@
      "speaker": "clara",
      "type": "says",
      "text": "Not the way she thinks. If she puts him in a ward, Professor, he won't come out.",
+     "next": "S6-700"
+    },
+    {
+     "id": "S6-700",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Are you calling from your clinic, Miss Vance?",
+     "spoken": true,
+     "group": "S6-700",
+     "talk": "clara",
+     "once": "asked_s6_700",
+     "next": "S6-710"
+    },
+    {
+     "id": "S6-701",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is Mrs. Albright treating Arthur?",
+     "spoken": true,
+     "group": "S6-700",
+     "talk": "clara",
+     "once": "asked_s6_701",
+     "next": "S6-720"
+    },
+    {
+     "id": "S6-702",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Is the Arkham operator listening in?",
+     "spoken": true,
+     "group": "S6-700",
+     "talk": "clara",
+     "once": "asked_s6_702",
+     "next": "S6-730"
+    },
+    {
+     "id": "S6-703",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell me gently how he is holding up.",
+     "spoken": true,
+     "group": "S6-700",
+     "talk": "clara",
+     "once": "asked_s6_703",
+     "next": "S6-740"
+    },
+    {
+     "id": "S6-704",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why has he missed four appointments with Mercer?",
+     "spoken": true,
+     "group": "S6-700",
+     "talk": "clara",
+     "once": "asked_s6_703",
+     "next": "S6-750"
+    },
+    {
+     "id": "S6-705",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has Dr. Mercer asked Arthur about the voyage home?",
+     "spoken": true,
+     "group": "S6-700",
+     "talk": "clara",
+     "once": "asked_s6_705",
+     "requires": {
+      "has": [
+       "A2"
+      ]
+     },
+     "next": "S6-760"
+    },
+    {
+     "id": "S6-706",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I hear you. What do you want me to do?",
+     "spoken": true,
+     "group": "S6-700",
+     "talk": "clara",
      "next": "S6-310"
+    },
+    {
+     "id": "S6-710",
+     "speaker": "clara",
+     "type": "says",
+     "text": "No, I'm in the corner drugstore booth. Our clinic shares a line with a tailor downstairs, and I only brought two nickels.",
+     "next": "S6-712"
+    },
+    {
+     "id": "S6-712",
+     "speaker": "clara",
+     "type": "says",
+     "text": "The line's popping like bacon grease. Can you still hear me alright?",
+     "next": "S6-714"
+    },
+    {
+     "id": "S6-714",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Clearly enough. Go on.",
+     "next": "S6-700"
+    },
+    {
+     "id": "S6-720",
+     "speaker": "clara",
+     "type": "says",
+     "text": "She's kind enough, even if her hall pipes hammer all morning. She leaves lemon-oil rags on the bottom step where everybody trips.",
+     "next": "S6-722"
+    },
+    {
+     "id": "S6-722",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Your pilot Mr. Danforth lives upstairs too, and he's been pacing till two in the morning. It's a loud house for a man with headaches.",
+     "next": "S6-700"
+    },
+    {
+     "id": "S6-730",
+     "speaker": "clara",
+     "type": "says",
+     "text": "That's Maeve on the switchboard. If we talk another minute, half of Saltonstall Street'll know what you had for breakfast.",
+     "next": "S6-732"
+    },
+    {
+     "id": "S6-732",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Honestly, Professor, I wouldn't be paying ten cents to whisper to a stranger if I had any choice.",
+     "next": "S6-700"
+    },
+    {
+     "id": "S6-740",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He's trying so hard, Professor. He types his chapters every morning, and he's learned to darn his own socks. Badly.",
+     "next": "S6-742"
+    },
+    {
+     "id": "S6-742",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He just gets terrible headaches in warm rooms, and the thought of a doctor's ward terrifies him. You saw how quiet he is.",
+     "next": "S6-700"
+    },
+    {
+     "id": "S6-750",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Because every time a notice comes, he can't hold a pencil for the rest of the day. He's not ducking her for fun.",
+     "next": "S6-752"
+    },
+    {
+     "id": "S6-752",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He's your student, Professor. Don't you care what Dr. Mercer's notices are doing to him?",
+     "next": "S6-700"
+    },
+    {
+     "id": "S6-760",
+     "speaker": "clara",
+     "type": "says",
+     "text": "She's asked him everything, by post. He says he slept through most of it. Should he have said something else?",
+     "next": "S6-762"
+    },
+    {
+     "id": "S6-762",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "No. That will do.",
+     "next": "S6-764"
+    },
+    {
+     "id": "S6-764",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You went quiet, Professor. It's my nickel, you know.",
+     "next": "S6-700"
     },
     {
      "id": "S6-310",
