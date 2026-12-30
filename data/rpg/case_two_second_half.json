@@ -1,0 +1,1431 @@
+{
+ "case": "case_two",
+ "part": "second_half",
+ "source": "NW Story 05B - Case Two, Second Half",
+ "scenes": [
+  {
+   "id": "S10",
+   "room": "library",
+   "title": "Orne Library",
+   "date": "1931-10-16",
+   "time": "night",
+   "description": "One brass reading lamp pools amber light across the long reference table of Orne Library while the towering stacks fall away into shadow. Dr. Henry Armitage sits alone beside a heavy leather folio and a gray municipal folder, his chair turned to face the door.",
+   "start": "S10-010",
+   "lines": [
+    {
+     "id": "S10-010",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You brought me Lake's note on Wednesday, William, and I put you off. Lock the reading-room door behind you. I mean to keep my promise about the vault.",
+     "next": "S10-040",
+     "requires": {
+      "has": [
+       "vault_open"
+      ]
+     },
+     "variant_of": "S10-010"
+    },
+    {
+     "id": "S10-020",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Eleanor told me you carried Lake's note to her parlor first. Come in anyway—she counts ledgers, not what walks behind them.",
+     "next": "S10-040",
+     "requires": {
+      "has": [
+       "note_shown_whitmore"
+      ]
+     },
+     "variant_of": "S10-010"
+    },
+    {
+     "id": "S10-030",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You signed Eleanor's confirmation without bringing me a word. Lock the door anyway, William—someone must look before that ship sails.",
+     "next": "S10-040",
+     "requires": {
+      "has": [
+       "note_hidden"
+      ]
+     },
+     "variant_of": "S10-010"
+    },
+    {
+     "id": "S10-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "His fingers shake as he sets his spectacles beside an iron vault key. A heavy bound folio and a tied civic folder rest by his lamp.",
+     "next": "S10-050"
+    },
+    {
+     "id": "S10-050",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I am seventy-four, William, and last night I went downstairs twice to be sure that I had bolted my own door. It shames me to say so.",
+     "next": "S10-060"
+    },
+    {
+     "id": "S10-060",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Something came home with your party. I have watched Danforth for months, and I like it less each week. I need a younger man to act before that ship sails.",
+     "next": "S10-070"
+    },
+    {
+     "id": "S10-070",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He is frightened, and ashamed that I can see it. And of all of us who came home, it is still Danforth he has settled on.",
+     "next": "S10-080"
+    },
+    {
+     "id": "S10-080",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You showed me Lake's warning, so I will not hide these from you. Three sketches. I took them from his trunk before the inquest.",
+     "next": "S10-090",
+     "requires": {
+      "has": [
+       "vault_open"
+      ]
+     },
+     "variant_of": "S10-080"
+    },
+    {
+     "id": "S10-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Three pencil sketches in Lake's neat hand—five-pointed ridges and barrel-shaped forms—laid beside a woodcut in an open restricted folio.",
+     "next": "S10-100"
+    },
+    {
+     "id": "S10-100",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I have seen those five-pointed proportions in ink three centuries old, William. Do not go looking for the mason.",
+     "next": "S10-110"
+    },
+    {
+     "id": "S10-110",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Unusual geometry, certainly, yet Paleozoic sea lilies share that exact five-fold symmetry. An old woodcut and three fossil sketches prove nothing by themselves.",
+     "next": "S10-200",
+     "effects": [
+      {
+       "clue": "C1"
+      }
+     ]
+    },
+    {
+     "id": "S10-120",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You will have noticed the book, William. It belongs in the vault. Until I am sure whose side you are on, it stays shut.",
+     "next": "S10-130",
+     "requires": {
+      "lacks": [
+       "vault_open"
+      ]
+     },
+     "variant_of": "S10-080"
+    },
+    {
+     "id": "S10-130",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Something of Lake's is in that book, Henry. I know his hand, and you know the page. Let me set them side by side.",
+     "spoken": true,
+     "check": {
+      "skill": "occultism",
+      "difficulty": 9,
+      "on_pass": "S10-140",
+      "on_fail": "S10-170"
+     },
+     "group": "S10-130"
+    },
+    {
+     "id": "S10-131",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Wait until he goes to try the door again, then lift the cover of the folio.",
+     "spoken": false,
+     "check": {
+      "skill": "stealth",
+      "difficulty": 11,
+      "on_pass": "S10-150",
+      "on_fail": "S10-180"
+     },
+     "group": "S10-130"
+    },
+    {
+     "id": "S10-132",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Keep your book shut, Henry. What else brought me here after dark?",
+     "spoken": true,
+     "next": "S10-190",
+     "group": "S10-130"
+    },
+    {
+     "id": "S10-140",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You know the older volumes better than I credited. Look quickly, then. I took these three from his trunk before the inquest.",
+     "next": "S10-160",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 1
+      }
+     ]
+    },
+    {
+     "id": "S10-150",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "While he rattles the far door, I open the folio: three sketches in Lake's hand, five-pointed forms, tucked beside an ancient woodcut.",
+     "next": "S10-160"
+    },
+    {
+     "id": "S10-160",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Five-fold symmetry—striking, yes, though Paleozoic crinoids show the same radial plan. Fossil drawings could easily rattle a tired librarian.",
+     "next": "S10-200",
+     "effects": [
+      {
+       "clue": "C1"
+      }
+     ]
+    },
+    {
+     "id": "S10-170",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You still talk like a geologist weighing gravel. I will not open the restricted vault for a man who treats this as a curiosity.",
+     "next": "S10-185",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": -1
+      }
+     ]
+    },
+    {
+     "id": "S10-180",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Take your hand off that folio, William. My knees are old, not my eyes.",
+     "next": "S10-185",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": -1
+      }
+     ]
+    },
+    {
+     "id": "S10-185",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He snaps the brass clasp shut, carries the folio into the vault behind his chair, and turns the iron key on it.",
+     "next": "S10-200"
+    },
+    {
+     "id": "S10-190",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Very well—we waste no more breath on old ink. There is a plainer matter on Saltonstall Street.",
+     "next": "S10-200"
+    },
+    {
+     "id": "S10-200",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Near his elbow sits a gray Arkham Water Works folder, stamped with a Saltonstall Street address and bound in cotton tape.",
+     "next": "S10-210"
+    },
+    {
+     "id": "S10-210",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I have been following municipal complaints near campus. Mrs. Albright's boarding house has troubled the water office three times since August.",
+     "next": "S10-220"
+    },
+    {
+     "id": "S10-220",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Let me read the water-office figures, Henry. Subsurface drainage is half my field.",
+     "spoken": true,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 9,
+      "on_pass": "S10-230",
+      "on_fail": "S10-250"
+     },
+     "group": "S10-220"
+    },
+    {
+     "id": "S10-221",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Slip the top complaint sheet free while he reaches for his cold teacup.",
+     "spoken": false,
+     "check": {
+      "skill": "stealth",
+      "difficulty": 9,
+      "on_pass": "S10-240",
+      "on_fail": "S10-260"
+     },
+     "group": "S10-220"
+    },
+    {
+     "id": "S10-222",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Slow drains in an old frame house? Leave the plumbing to the city.",
+     "spoken": true,
+     "next": "S10-270",
+     "group": "S10-220"
+    },
+    {
+     "id": "S10-230",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Three complaints since August: slow drains across Mrs. Albright's house, and the main pipe choked with pale fibers. No boarder is named.",
+     "next": "S10-245"
+    },
+    {
+     "id": "S10-240",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I catch the inspector's margin note before he turns back: three slow-drain calls at Mrs. Albright's, main pipe choked with pale fibers.",
+     "next": "S10-245"
+    },
+    {
+     "id": "S10-245",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "An old house on an old street. Elm roots split clay pipe and choke it just like this.",
+     "next": "S10-280",
+     "effects": [
+      {
+       "clue": "C2"
+      }
+     ]
+    },
+    {
+     "id": "S10-250",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "This is not a quarry survey, William. I will keep the clerk's file where it belongs.",
+     "next": "S10-280"
+    },
+    {
+     "id": "S10-260",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Leave my papers alone, William. I asked for your help, not sleight of hand.",
+     "next": "S10-280",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": -1
+      }
+     ]
+    },
+    {
+     "id": "S10-270",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Dismiss the pipes if you wish. Something is wrong on that street, and Danforth sleeps under that roof.",
+     "next": "S10-280"
+    },
+    {
+     "id": "S10-280",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Danforth rents upstairs at Mrs. Albright's, and young Gedney has the basement. Before I accuse the one, I must be able to rule out the other.",
+     "next": "S10-290"
+    },
+    {
+     "id": "S10-290",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Go to Saltonstall Street tomorrow, when the boy is out. Look the room over quietly, and let me move on Danforth with a clear conscience.",
+     "next": "S10-300"
+    },
+    {
+     "id": "S10-300",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He is asking me to go through Arthur's room behind his back, so that he may think worse of Danforth. I owe him an answer.",
+     "next": "S10-310"
+    },
+    {
+     "id": "S10-310",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Agree to slip into the basement room tomorrow while Arthur is out.",
+     "spoken": false,
+     "next": "S10-320",
+     "group": "S10-310"
+    },
+    {
+     "id": "S10-311",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Refuse to sneak in—I will ask Clara Vance honestly tomorrow.",
+     "spoken": false,
+     "next": "S10-330",
+     "group": "S10-310"
+    },
+    {
+     "id": "S10-312",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Refuse outright, and tell Mrs. Whitmore what Armitage asked.",
+     "spoken": false,
+     "next": "S10-340",
+     "group": "S10-310"
+    },
+    {
+     "id": "S10-320",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Thank you, William. Go quietly, look closely, and bring me word before Monday.",
+     "next": "END",
+     "effects": [
+      {
+       "flag": "chose_break_in"
+      }
+     ]
+    },
+    {
+     "id": "S10-330",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Ask the girl? You will put the whole house on guard, William. Do it your own way, then.",
+     "next": "END",
+     "effects": [
+      {
+       "flag": "asked_clara"
+      }
+     ]
+    },
+    {
+     "id": "S10-340",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Run to Eleanor if you must. You are handing a committee chair a match in a powder room.",
+     "next": "END",
+     "effects": [
+      {
+       "flag": "told_whitmore"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S11",
+   "room": "gedney_room",
+   "title": "Saturday Afternoon",
+   "date": "1931-10-17",
+   "time": "afternoon",
+   "description": "A brisk Saturday afternoon settles over Arkham as Dyer acts on his answer to Dr. Armitage. Depending on his choice, the afternoon leads either to Arthur Gedney's neat basement room on Saltonstall Street or to Mrs. Whitmore's paneled committee parlor.",
+   "start": "S11-010",
+   "lines": [
+    {
+     "id": "S11-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The side areaway at Mrs. Albright's stands empty. Arthur's basement window is cracked an inch to the cool air, and the brass catch is loose.",
+     "next": "S11-020",
+     "requires": {
+      "has": [
+       "chose_break_in"
+      ]
+     },
+     "variant_of": "S11-010",
+     "room": "albright_areaway"
+    },
+    {
+     "id": "S11-020",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ease the sash up quietly and slip inside while the room is empty.",
+     "spoken": false,
+     "check": {
+      "skill": "stealth",
+      "difficulty": 10,
+      "on_pass": "S11-030",
+      "on_fail": "S11-110"
+     },
+     "group": "S11-020"
+    },
+    {
+     "id": "S11-021",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stay on the walk, look in through the narrow gap, and leave the latch alone.",
+     "spoken": false,
+     "next": "S11-190",
+     "group": "S11-020"
+    },
+    {
+     "id": "S11-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The sash rises without a sound. Inside, the room is cold, clean, and very neat, with the radiator turned tight off.",
+     "next": "S11-040",
+     "room": "gedney_room",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 1
+      }
+     ]
+    },
+    {
+     "id": "S11-040",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The window open an inch, the radiator off. Heat brings on his headaches. It is the room of a man who folds his shirts.",
+     "next": "S11-050"
+    },
+    {
+     "id": "S11-050",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "On the tidy desk sit two cheap composition notebooks beside a ribbon-tied packet of Clara's letters. I lift the top cover.",
+     "next": "S11-060"
+    },
+    {
+     "id": "S11-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Neat columns of dates copied straight from Clara's letters, followed by painstaking lists of ordinary things he ought to remember.",
+     "next": "S11-070"
+    },
+    {
+     "id": "S11-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "On the last lined page, one small, honest sentence in pencil: \"My hands will not warm up. What if I never mend?\"",
+     "next": "S11-080"
+    },
+    {
+     "id": "S11-080",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I shut the notebook. I have read a good many field books that were not mine. None of them ever made me ashamed.",
+     "next": "S11-090",
+     "effects": [
+      {
+       "clue": "G1"
+      }
+     ]
+    },
+    {
+     "id": "S11-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I climb back into the areaway and lower the sash until it rests cracked an inch, just as I found it.",
+     "next": "S11-100",
+     "room": "albright_areaway"
+    },
+    {
+     "id": "S11-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Nothing here for Henry Armitage. Only a young man trying to hold on to his own memory. I am glad he did not see me.",
+     "next": "END"
+    },
+    {
+     "id": "S11-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The sash sticks, then thumps hard against the frame as I climb in. A cold, clean, very neat room. The radiator is off.",
+     "next": "S11-120",
+     "room": "gedney_room",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 1
+      }
+     ]
+    },
+    {
+     "id": "S11-120",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He keeps it cool for his headaches, and that is all there is to see. Then footsteps stop in the hall, and the doorknob turns.",
+     "next": "S11-130"
+    },
+    {
+     "id": "S11-130",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Professor Dyer? What in God's name are you doing in Arthur's room?",
+     "next": "S11-140"
+    },
+    {
+     "id": "S11-140",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Arthur stands behind her holding a paper sack of groceries. He does not raise his voice; his face simply goes hollow.",
+     "next": "S11-150"
+    },
+    {
+     "id": "S11-150",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "You came in while we were out, sir. You thought I was hiding something from you.",
+     "next": "S11-160"
+    },
+    {
+     "id": "S11-160",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Get out of here, Professor. Don't say a word to him—just leave.",
+     "next": "S11-170"
+    },
+    {
+     "id": "S11-170",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I'd like to walk for a while, Clara. Please don't wait up.",
+     "next": "S11-180"
+    },
+    {
+     "id": "S11-180",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He sets the sack down gently and goes back up the stairs into the dusk. He takes care not to slam the door.",
+     "next": "S11-185",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": -2
+      },
+      {
+       "trust": "gedney",
+       "delta": -2
+      },
+      {
+       "flag": "caught_in_room"
+      }
+     ]
+    },
+    {
+     "id": "S11-185",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He was not even angry. I climbed through a sick boy's window for Henry Armitage, and he is the one who has gone out into the cold.",
+     "next": "END"
+    },
+    {
+     "id": "S11-190",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Through the gap I can see a made bed, a squared desk and a cold radiator. There is nothing else to see.",
+     "next": "S11-200"
+    },
+    {
+     "id": "S11-200",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The window open for his headaches, the books in a neat pile. I will not climb into a student's room for Henry Armitage.",
+     "next": "END"
+    },
+    {
+     "id": "S11-210",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Dr. Armitage asked me to look over Arthur's room while he was out, Miss Vance. I would sooner ask you.",
+     "next": "S11-220",
+     "requires": {
+      "has": [
+       "asked_clara"
+      ]
+     },
+     "variant_of": "S11-010",
+     "room": "albright_parlor"
+    },
+    {
+     "id": "S11-220",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He asked you to do what? Well. Thank you for telling me straight, Professor. Arthur is out. You may look while I stand in the doorway.",
+     "next": "S11-240",
+     "requires": {
+      "lacks": [
+       "gedney_fled_exam",
+       "clara_guarded"
+      ]
+     },
+     "variant_of": "S11-220",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": 1
+      },
+      {
+       "trust": "gedney",
+       "delta": 1
+      },
+      {
+       "trust": "armitage",
+       "delta": -1
+      }
+     ]
+    },
+    {
+     "id": "S11-230",
+     "speaker": "clara",
+     "type": "says",
+     "text": "At least you asked this time. Arthur is out. Look quickly while I stand here, and then leave us in peace.",
+     "next": "S11-240",
+     "requires": {
+      "any": [
+       "gedney_fled_exam",
+       "clara_guarded"
+      ]
+     },
+     "variant_of": "S11-220",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": 1
+      },
+      {
+       "trust": "gedney",
+       "delta": 1
+      },
+      {
+       "trust": "armitage",
+       "delta": -1
+      }
+     ]
+    },
+    {
+     "id": "S11-240",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The room is cold, clean, and very neat. The radiator is off, and the window stands open an inch.",
+     "next": "S11-250",
+     "room": "gedney_room"
+    },
+    {
+     "id": "S11-250",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You see? He keeps the heat off because warm rooms split his head. There is nothing here for Dr. Armitage.",
+     "next": "S11-260"
+    },
+    {
+     "id": "S11-260",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Two cheap composition notebooks lie on the desk, the top one open, beside Clara's letters, tied in ribbon.",
+     "next": "S11-270"
+    },
+    {
+     "id": "S11-270",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "May I ask about his notebooks, Miss Vance? I am not looking for ammunition—I want to understand.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 8,
+      "on_pass": "S11-280",
+      "on_fail": "S11-330"
+     },
+     "group": "S11-270"
+    },
+    {
+     "id": "S11-271",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I have seen enough, Miss Vance. Thank you for letting me look.",
+     "spoken": true,
+     "next": "S11-370",
+     "group": "S11-270"
+    },
+    {
+     "id": "S11-280",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Read it, then. Maybe you'll see what he is carrying, instead of whatever the faculty imagines.",
+     "next": "S11-290"
+    },
+    {
+     "id": "S11-290",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Dates copied neatly from Clara's letters, lists of everyday things he ought to remember, and careful reminders of small habits.",
+     "next": "S11-300"
+    },
+    {
+     "id": "S11-300",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "At the bottom of the final page, one honest line in pencil: \"My hands will not warm up. What if I never mend?\"",
+     "next": "S11-310"
+    },
+    {
+     "id": "S11-310",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I close the cover softly. That is a man's diary, whatever he calls it, and I had no business in it.",
+     "next": "S11-320",
+     "effects": [
+      {
+       "clue": "G1"
+      }
+     ]
+    },
+    {
+     "id": "S11-320",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He is trying so hard to be himself again, Professor. Tell Dr. Armitage to leave him alone.",
+     "next": "END"
+    },
+    {
+     "id": "S11-330",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara steps smoothly from the doorway and closes the top notebook herself, resting her palm over the cover.",
+     "next": "S11-340"
+    },
+    {
+     "id": "S11-340",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Those are private, Professor. He has enough people watching him without you grading his reminders.",
+     "next": "S11-350"
+    },
+    {
+     "id": "S11-350",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I will tell you one small, true thing instead: he still walks me to the trolley in every rainstorm, even when his fingers ache.",
+     "next": "S11-360"
+    },
+    {
+     "id": "S11-360",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She holds the door until I step into the hall. Whatever Armitage fears, Clara is standing guard over a gentle man.",
+     "next": "END"
+    },
+    {
+     "id": "S11-370",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Good. Tell Dr. Armitage there is nothing down here but a cold radiator and a man trying to recover.",
+     "next": "S11-380"
+    },
+    {
+     "id": "S11-380",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She nods once as I step into the corridor. I left his notebooks unread. I think she noticed.",
+     "next": "END"
+    },
+    {
+     "id": "S11-400",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Afternoon light gleams on mahogany and silver tea service in Mrs. Whitmore's committee parlor. She listens without interrupting until I finish.",
+     "next": "S11-410",
+     "requires": {
+      "has": [
+       "told_whitmore"
+      ]
+     },
+     "variant_of": "S11-010",
+     "room": "committee_parlor"
+    },
+    {
+     "id": "S11-410",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "He asked you to go through a student's room? How remarkably foolish of him.",
+     "next": "S11-420"
+    },
+    {
+     "id": "S11-420",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "He believes something came home with us, Mrs. Whitmore. He would stop the voyage if he could.",
+     "next": "S11-430"
+    },
+    {
+     "id": "S11-430",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Dr. Armitage prefers shadows. I prefer balance sheets. Decide which of us signs your charter.",
+     "next": "S11-440"
+    },
+    {
+     "id": "S11-440",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She is pleased. I have brought her something to use against Armitage, and I carried it here myself.",
+     "next": "S11-450"
+    },
+    {
+     "id": "S11-450",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "I will speak quietly to the library trustees on Monday. Henry will remain inside his stacks where he belongs.",
+     "next": "S11-460"
+    },
+    {
+     "id": "S11-460",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "My price is simple, Professor: loyalty to this committee alone. No secret errands, no backroom bargains, and no delays at the pier.",
+     "next": "S11-470"
+    },
+    {
+     "id": "S11-470",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "My duty is to the expedition, Mrs. Whitmore. We will sail on schedule.",
+     "next": "S11-480"
+    },
+    {
+     "id": "S11-480",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "See that you do. A scandal is merely an expense you failed to budget for in advance.",
+     "next": "S11-490",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": 1
+      },
+      {
+       "trust": "armitage",
+       "delta": -2
+      }
+     ]
+    },
+    {
+     "id": "S11-490",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The charter is safe, and Henry is cut off. I went in to make a report and came out with an employer.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S12",
+   "room": "infirmary",
+   "title": "The Infirmary",
+   "date": "1931-10-19",
+   "time": "morning",
+   "description": "Gray Monday rain streaks the infirmary glass while the office door stands propped open onto the waiting room, where Clara Vance sits with her coat folded across her lap. Dr. Evelyn Mercer stands behind her steel desk, the blue ship's medical log laid flat beneath her palm.",
+   "start": "S12-010",
+   "lines": [
+    {
+     "id": "S12-010",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You went over my head to Eleanor on Friday, William, so you may wonder why I sent for you. Sit down anyway.",
+     "next": "S12-030",
+     "requires": {
+      "has": [
+       "mercer_overridden"
+      ]
+     },
+     "variant_of": "S12-010"
+    },
+    {
+     "id": "S12-020",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Come in, William, and leave the door open. Miss Vance is here about Mr. Gedney's next appointment, and I won't have her think we are whispering.",
+     "next": "S12-030",
+     "requires": {
+      "lacks": [
+       "mercer_overridden"
+      ]
+     },
+     "variant_of": "S12-010"
+    },
+    {
+     "id": "S12-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Through the open doorway, Clara watches me steadily over her coat collar. Mercer taps the blue voyage-home log on her blotter.",
+     "next": "S12-040",
+     "requires": {
+      "lacks": [
+       "caught_in_room"
+      ]
+     },
+     "variant_of": "S12-030"
+    },
+    {
+     "id": "S12-035",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara sits outside the open doorway and will not look at me. Mrs. Albright told me that Arthur was out until daylight on Sunday. Mercer taps the blue voyage-home log.",
+     "next": "S12-040",
+     "requires": {
+      "has": [
+       "caught_in_room"
+      ]
+     },
+     "variant_of": "S12-030"
+    },
+    {
+     "id": "S12-040",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Those two March pages did not fall out, William. They were cut. So on Saturday I telephoned your ship's doctor in Boston.",
+     "next": "S12-050"
+    },
+    {
+     "id": "S12-050",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "He refused to break your confidence, which answered my question. You told him to leave something out of this log, William. Why?",
+     "next": "S12-060"
+    },
+    {
+     "id": "S12-060",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Clara can hear every word from the waiting room. Whatever I say here settles more than my sailing papers.",
+     "next": "S12-070"
+    },
+    {
+     "id": "S12-070",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ask Clara into the office and tell them both what happened on the voyage home.",
+     "spoken": false,
+     "next": "S12-080",
+     "group": "S12-070"
+    },
+    {
+     "id": "S12-071",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Shut the office door and tell Dr. Mercer alone.",
+     "spoken": false,
+     "next": "S12-230",
+     "group": "S12-070"
+    },
+    {
+     "id": "S12-072",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Deny it with the door open and blame a harbor clerk.",
+     "spoken": false,
+     "next": "S12-340",
+     "group": "S12-070"
+    },
+    {
+     "id": "S12-080",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Come inside, Miss Vance. You have a right to hear this too.",
+     "next": "S12-090"
+    },
+    {
+     "id": "S12-090",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "On the voyage home, Arthur asked to sleep in the cold specimen hold. Warm cabins made him miserable.",
+     "next": "S12-100"
+    },
+    {
+     "id": "S12-100",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "The ship's doctor logged abnormally low readings. I told him to leave them out so Boston wouldn't lock Arthur in quarantine.",
+     "next": "S12-110"
+    },
+    {
+     "id": "S12-110",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You have kept that from me since March? And you did it to keep him out of a quarantine ward?",
+     "next": "S12-120"
+    },
+    {
+     "id": "S12-120",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I am angry with you, Professor—and God help me, I am grateful too. Thank you for finally telling me plain.",
+     "next": "S12-130",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": 1
+      },
+      {
+       "trust": "gedney",
+       "delta": 1
+      },
+      {
+       "trust": "whitmore",
+       "delta": -1
+      },
+      {
+       "flag": "voyage_log_confessed"
+      }
+     ]
+    },
+    {
+     "id": "S12-130",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Low readings from an unheated hold. That is cold exposure, not an outbreak—though you had no right to butcher a medical log.",
+     "next": "S12-140"
+    },
+    {
+     "id": "S12-140",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara says that she will tell Arthur herself, and goes. When the outer door has closed, Mercer's eyes go once to the steel safe beneath the window.",
+     "next": "S12-150"
+    },
+    {
+     "id": "S12-150",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I gave you my secret, Evelyn. Tell me what you are keeping in that safe.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 10,
+      "on_pass": "S12-160",
+      "on_fail": "S12-200"
+     },
+     "group": "S12-150"
+    },
+    {
+     "id": "S12-151",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You have your answer, Evelyn. Where do we stand on the clearance?",
+     "spoken": true,
+     "next": "S12-220",
+     "group": "S12-150"
+    },
+    {
+     "id": "S12-160",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Fair trade. I made this slide in May, from a stained wool glove that somebody dropped in my hallway.",
+     "next": "S12-170"
+    },
+    {
+     "id": "S12-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She works the dial and sets one slide under her microscope. The stained cells lie in irregular clumps, like no animal tissue I have ever seen.",
+     "next": "S12-180"
+    },
+    {
+     "id": "S12-180",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "The slide may be spoiled, yet Danforth had an appointment that afternoon. I locked it away until I could get a blood draw from him.",
+     "next": "S12-190"
+    },
+    {
+     "id": "S12-190",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A wool glove dropped in May, and cells she cannot place. Spoiled glass or not, she is sure the glove belongs to Danforth.",
+     "next": "S12-430",
+     "effects": [
+      {
+       "clue": "C3"
+      }
+     ]
+    },
+    {
+     "id": "S12-200",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "One candid morning does not buy you the combination to my safe, William. My lab work stays locked.",
+     "next": "S12-210"
+    },
+    {
+     "id": "S12-210",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She rests her hand on the desk and says no more. Whatever she keeps in there stays behind steel.",
+     "next": "S12-430"
+    },
+    {
+     "id": "S12-220",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Straight back to paperwork, as usual. Very well—let us settle your sailing papers.",
+     "next": "S12-430"
+    },
+    {
+     "id": "S12-230",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I step to the threshold and pull the frosted glass door shut until the latch clicks, leaving Clara in the waiting room.",
+     "next": "S12-240"
+    },
+    {
+     "id": "S12-240",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Keep this between us, Evelyn. On the voyage home, Arthur slept in the cold specimen hold because warm cabins made him ill.",
+     "next": "S12-250"
+    },
+    {
+     "id": "S12-250",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "The ship's doctor logged low body readings. I had them omitted to spare a frostbitten boy a Boston quarantine.",
+     "next": "S12-260"
+    },
+    {
+     "id": "S12-260",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You should have told me in March, William. Still—you gave me the truth instead of another committee excuse.",
+     "next": "S12-270",
+     "effects": [
+      {
+       "flag": "mercer_ally"
+      }
+     ]
+    },
+    {
+     "id": "S12-270",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She kneels by the steel safe beneath the window, works the dial, and slips a single glass slide under her microscope.",
+     "next": "S12-280"
+    },
+    {
+     "id": "S12-280",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Look for yourself. I made this slide in May from a stained wool glove dropped in my hallway.",
+     "next": "S12-290"
+    },
+    {
+     "id": "S12-290",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Through the brass eyepiece, the stained cells cluster in strange, ungrouped shapes matching no animal I know.",
+     "next": "S12-300"
+    },
+    {
+     "id": "S12-300",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "The slide may be spoiled—I hope it is. Danforth had an appointment that afternoon, and he still refuses to sit for a blood draw.",
+     "next": "S12-310"
+    },
+    {
+     "id": "S12-310",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She hopes it is spoiled, and so do I. Danforth is stared at enough in this town as it is.",
+     "next": "S12-320",
+     "effects": [
+      {
+       "clue": "C3"
+      }
+     ]
+    },
+    {
+     "id": "S12-320",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Keep that to yourself, William. Above all, not a word of it to Danforth.",
+     "next": "S12-430"
+    },
+    {
+     "id": "S12-340",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I ordered nothing cut out, Evelyn. Harbor clerks tear shipping logs apart every week in Boston.",
+     "next": "S12-350"
+    },
+    {
+     "id": "S12-350",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "A Boston clerk with a razor blade who only wanted March fourth through the ninth? Spare me, William.",
+     "next": "S12-360"
+    },
+    {
+     "id": "S12-360",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Through the open doorway, Clara rises from the waiting bench. Her eyes meet mine, cold and disappointed.",
+     "next": "S12-370"
+    },
+    {
+     "id": "S12-370",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You can't even tell the truth about a ship's log, Professor. I heard every word.",
+     "next": "S12-380"
+    },
+    {
+     "id": "S12-380",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She pulls her coat tight and walks briskly down the corridor without waiting for an answer.",
+     "next": "S12-390",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": -1
+      }
+     ]
+    },
+    {
+     "id": "S12-390",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Well done, William. That girl has had nothing but polite lies from this university since March. You might have been the one to stop.",
+     "next": "S12-400"
+    },
+    {
+     "id": "S12-400",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She slides the blue medical log back into her desk drawer and glances once at the locked steel safe.",
+     "next": "S12-410"
+    },
+    {
+     "id": "S12-410",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "We are finished here. My safe stays shut, and you will get no further help from my infirmary.",
+     "next": "S12-420",
+     "effects": [
+      {
+       "flag": "mercer_hostile"
+      },
+      {
+       "flag": "voyage_log_denied"
+      }
+     ]
+    },
+    {
+     "id": "S12-420",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Both doors have closed on me in one morning. All that remains is the sailing clearance.",
+     "next": "S12-430"
+    },
+    {
+     "id": "S12-430",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Mercer uncaps her fountain pen, draws the insurer's clearance sheet across the blotter, and signs her name in sharp black ink.",
+     "next": "S12-440",
+     "requires": {
+      "lacks": [
+       "mercer_overridden",
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S12-430"
+    },
+    {
+     "id": "S12-440",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Low readings in a cold hold are not a contagion. And I would like to see that camp for myself. Put me down as willing to sail.",
+     "next": "S12-450"
+    },
+    {
+     "id": "S12-450",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She wants a berth on that ship, and her signature is her way of asking. Either way, we are cleared to sail.",
+     "next": "S12-490",
+     "effects": [
+      {
+       "flag": "clearance_mercer"
+      }
+     ]
+    },
+    {
+     "id": "S12-460",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You needn't ask for my pen. Mrs. Whitmore has sent word that she will satisfy the insurer without me.",
+     "next": "S12-470",
+     "requires": {
+      "any": [
+       "mercer_overridden",
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S12-430"
+    },
+    {
+     "id": "S12-470",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "An underwriter's letter rests on the corner of her desk. He will take Eleanor Whitmore's guarantee in place of a physician's signature.",
+     "next": "S12-480"
+    },
+    {
+     "id": "S12-480",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Eleanor has bought my sailing date. A favor like that always comes due.",
+     "next": "S12-490",
+     "effects": [
+      {
+       "flag": "clearance_whitmore"
+      }
+     ]
+    },
+    {
+     "id": "S12-490",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Out in the corridor, a campus courier is waiting with a cream envelope, sealed with Mrs. Whitmore's crest.",
+     "next": "S12-500",
+     "room": "infirmary_corridor"
+    },
+    {
+     "id": "S12-500",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Inside: \"Professor—The ship sails before the end of the month. Mr. Halvorsen will run the wireless. Bring me two more names by Wednesday. —E.W.\"",
+     "next": "S12-510"
+    },
+    {
+     "id": "S12-510",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Halvorsen on the radio, and two berths left to fill by Wednesday. The ship is sailing, whether Arkham is ready or not.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}
