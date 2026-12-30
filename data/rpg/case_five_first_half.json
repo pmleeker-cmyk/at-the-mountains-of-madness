@@ -1067,7 +1067,7 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "Four of us lift him gently in clean canvas and set him in the lee of the fuselage, out of the wind. He stays close at hand.",
-     "next": "S26-280",
+     "next": "S26-500",
      "effects": [
       {
        "flag": "carried_him"
@@ -1079,12 +1079,225 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "We drive four stakes into the hard crust and raise a spare canvas shelter over him where he fell, lacing the windward side tight.",
-     "next": "S26-280",
+     "next": "S26-500",
      "effects": [
       {
        "flag": "sheltered_him"
       }
      ]
+    },
+    {
+     "id": "S26-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How far do you think he walked from camp?",
+     "spoken": true,
+     "group": "S26-500",
+     "once": "asked_s26_500",
+     "next": "S26-510"
+    },
+    {
+     "id": "S26-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Should we mark this spot on the chart?",
+     "spoken": true,
+     "group": "S26-500",
+     "once": "asked_s26_501",
+     "next": "S26-520"
+    },
+    {
+     "id": "S26-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Who tells his family when we get home?",
+     "spoken": true,
+     "group": "S26-500",
+     "once": "asked_s26_502",
+     "next": "S26-530"
+    },
+    {
+     "id": "S26-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stand in the wind beside him and say nothing.",
+     "spoken": false,
+     "group": "S26-500",
+     "once": "asked_s26_503",
+     "next": "S26-540"
+    },
+    {
+     "id": "S26-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Step back from the canvas and let the others breathe.",
+     "spoken": false,
+     "group": "S26-500",
+     "next": "S26-280"
+    },
+    {
+     "id": "S26-510",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "All the way off the foothills in a straight line toward the sea. Must have walked till his legs simply quit, Professor.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-512"
+    },
+    {
+     "id": "S26-512",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Farther than a freezing man ought to manage. I have no medical word for that. Stubbornness will do.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S26-514"
+    },
+    {
+     "id": "S26-514",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "He aimed straight for open water, Bill. Knew his bearings even at the end.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S26-516"
+    },
+    {
+     "id": "S26-516",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "All alone across all this white, with nothing behind him but those peaks. Good God.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S26-500"
+    },
+    {
+     "id": "S26-520",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Already penciled the bearing in my log, Doc. Right beside the frozen inlet. Won't lose it.",
+     "next": "S26-522"
+    },
+    {
+     "id": "S26-522",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Should've marked it a year ago. Should've landed. Should've looked. Sorry.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-524"
+    },
+    {
+     "id": "S26-524",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Good. Keep the log dry, Mr. Halvorsen.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-500"
+    },
+    {
+     "id": "S26-530",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You do, William. In person, not by university letterhead. First we establish who he is.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S26-532"
+    },
+    {
+     "id": "S26-532",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Whoever led the expedition knocks on the door, Bill. That's the rule. I'll walk up the porch steps with you if you want.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S26-534"
+    },
+    {
+     "id": "S26-534",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Somebody's had a whole year to get used to a telegram, and now there'll be a knock as well. Let's be certain of his name first.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S26-536"
+    },
+    {
+     "id": "S26-536",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "We're not leaving him out here, are we, Professor? Not twice.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-500"
+    },
+    {
+     "id": "S26-540",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Saw you reach for that canvas, Doc. Not asking. Just so you know I've got eyes.",
+     "requires": {
+      "has": [
+       "caught_hiding_ring"
+      ]
+     },
+     "next": "S26-542"
+    },
+    {
+     "id": "S26-542",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Good on you for speaking up about that band, Doc. Easier to stand here when nobody's hiding things.",
+     "requires": {
+      "has": [
+       "told_about_ring"
+      ]
+     },
+     "next": "S26-544"
+    },
+    {
+     "id": "S26-544",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Quiet out here. Wind's the only thing moving. Better get the aerial up before the sun dips any lower.",
+     "requires": {
+      "lacks": [
+       "caught_hiding_ring",
+       "told_about_ring"
+      ]
+     },
+     "next": "S26-500"
     },
     {
      "id": "S26-280",
@@ -1797,7 +2010,205 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "Halvorsen leaves the carrier open. Nobody beside the plane speaks while the wind combs fine snow over the skis.",
+     "next": "S27-500"
+    },
+    {
+     "id": "S27-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How did you build that transmitter, Mr. Briggs?",
+     "spoken": true,
+     "group": "S27-500",
+     "once": "asked_s27_500",
+     "next": "S27-510"
+    },
+    {
+     "id": "S27-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What do you have against Miskatonic University, Mr. Briggs?",
+     "spoken": true,
+     "group": "S27-500",
+     "once": "asked_s27_501",
+     "next": "S27-520"
+    },
+    {
+     "id": "S27-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What kind of tea are you brewing up there?",
+     "spoken": true,
+     "group": "S27-500",
+     "once": "asked_s27_502",
+     "next": "S27-530"
+    },
+    {
+     "id": "S27-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Miss Vance said that you owed her clinic a kindness.",
+     "spoken": true,
+     "group": "S27-500",
+     "once": "asked_s27_503",
+     "requires": {
+      "has": [
+       "knows_briggs"
+      ]
+     },
+     "next": "S27-540"
+    },
+    {
+     "id": "S27-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How long has Miss Vance been coming to see you?",
+     "spoken": true,
+     "group": "S27-500",
+     "once": "asked_s27_504",
+     "requires": {
+      "lacks": [
+       "knows_briggs"
+      ]
+     },
+     "next": "S27-550"
+    },
+    {
+     "id": "S27-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stay quiet and let the two wireless men talk.",
+     "spoken": false,
+     "group": "S27-500",
+     "once": "asked_s27_505",
+     "next": "S27-560"
+    },
+    {
+     "id": "S27-506",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Listen to the static and wait for Clara's footsteps.",
+     "spoken": false,
+     "group": "S27-500",
      "next": "S27-400"
+    },
+    {
+     "id": "S27-510",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Wound the plate coil myself out of salvaged trolley wire and mounted it on a butcher's block. Holds a cleaner note than half the commercial sets in Boston.",
+     "next": "S27-512"
+    },
+    {
+     "id": "S27-512",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Butcher's block? Good dry maple, no hum in the frame. Running Navy surplus down here, Walt. Heavy brass, zero drift once warm.",
+     "next": "S27-514"
+    },
+    {
+     "id": "S27-514",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Navy surplus! Now I know why your carrier sounds like a bell. Tell the Professor to buy you a decent dinner when you get home.",
+     "next": "S27-500"
+    },
+    {
+     "id": "S27-520",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Three years back, a trustee sent a boy over to complain my aerial wire spoiled his view of the elm trees. Told him the elms weren't talking to Nova Scotia.",
+     "next": "S27-522"
+    },
+    {
+     "id": "S27-522",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Ha! Should have asked him if he wanted to climb the mast and take it down himself.",
+     "next": "S27-524"
+    },
+    {
+     "id": "S27-524",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "I did! Boy ran down the stairs so fast he left his derby hat on my landing. Still use it to cover the spare tubes.",
+     "next": "S27-500"
+    },
+    {
+     "id": "S27-530",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Black Ceylon, steeped till a horseshoe floats on top. Railroad habit. Keeps you awake on the midnight freight out of Fitchburg.",
+     "next": "S27-532"
+    },
+    {
+     "id": "S27-532",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Sounds like proper watch tea, Walt. Down here we're boiling melted snow that tastes like an old radiator.",
+     "next": "S27-534"
+    },
+    {
+     "id": "S27-534",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Come up to Garrison Street when your boat docks, son. I'll pour you a cup that'll straighten your hair.",
+     "next": "S27-500"
+    },
+    {
+     "id": "S27-540",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Paid it, too. Not a dean, not a clerk, and not a policeman without a warrant gets up those stairs. Miss Vance has a key. She doesn't talk down to a working man.",
+     "next": "S27-542"
+    },
+    {
+     "id": "S27-542",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "She told me you were decent enough for a geologist, Professor. Don't prove her wrong tonight.",
+     "next": "S27-500"
+    },
+    {
+     "id": "S27-550",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Knew her from the clinic. Then she showed up after New Year's with a tin of shortbread and asked if my set could reach the southern ice. Didn't even blink at the grease on my stairs.",
+     "next": "S27-552"
+    },
+    {
+     "id": "S27-552",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Smart girl. Brought her own wool shawl and never touched a dial without asking.",
+     "next": "S27-500"
+    },
+    {
+     "id": "S27-560",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "You ever work the coastal wire out of Gloucester, Walt? Old spark-gap shack by the fish pier?",
+     "next": "S27-562"
+    },
+    {
+     "id": "S27-562",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Filled in there two winters, nineteen-eleven and twelve! Stove smoked like a tugboat, and the gulls nested right on the lead-in insulator.",
+     "next": "S27-564"
+    },
+    {
+     "id": "S27-564",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Still do! Same gulls, same smoky stove. First chowder's on me when we get off this ice, Walt.",
+     "next": "S27-566"
+    },
+    {
+     "id": "S27-566",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Hold you to it, Tom. Kettle's going again. Keep talking, the both of you. Beats listening to the stairs.",
+     "next": "S27-500"
     },
     {
      "id": "S27-400",

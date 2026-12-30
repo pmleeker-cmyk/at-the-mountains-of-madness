@@ -1012,7 +1012,7 @@
      "speaker": "mercer",
      "type": "says",
      "text": "Do not mistake this for trust. Someone with eyes has to see what is down here.",
-     "next": "S23-030",
+     "next": "S23-500",
      "requires": {
       "has": [
        "shaft_mercer"
@@ -1021,6 +1021,189 @@
        "mercer_ally"
       ]
      }
+    },
+    {
+     "id": "S23-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Are you sure about your footing on this slope?",
+     "spoken": true,
+     "group": "S23-500",
+     "once": "asked_s23_500",
+     "next": "S23-510"
+    },
+    {
+     "id": "S23-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ever been down in a dark shaft before?",
+     "spoken": true,
+     "group": "S23-500",
+     "once": "asked_s23_501",
+     "next": "S23-520"
+    },
+    {
+     "id": "S23-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Still thinking about that voice on the wireless?",
+     "spoken": true,
+     "group": "S23-500",
+     "once": "asked_s23_502",
+     "next": "S23-530"
+    },
+    {
+     "id": "S23-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Hold the rope steady. Let us go down.",
+     "spoken": true,
+     "group": "S23-500",
+     "next": "S23-030"
+    },
+    {
+     "id": "S23-510",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Hobnailed soles, Bill. Same boots I wore in the copper mines up in Michigan. Worry about your own ankles.",
+     "requires": {
+      "has": [
+       "shaft_pabodie"
+      ]
+     },
+     "next": "S23-512"
+    },
+    {
+     "id": "S23-512",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Boots are fine. Knees are fine. Just don't look straight down into the black part, right? Right.",
+     "requires": {
+      "has": [
+       "shaft_danforth"
+      ]
+     },
+     "next": "S23-514"
+    },
+    {
+     "id": "S23-514",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "My left knee aches in this cold, and it will still hold my weight longer than yours will. Keep moving.",
+     "requires": {
+      "has": [
+       "shaft_mercer"
+      ]
+     },
+     "next": "S23-516"
+    },
+    {
+     "id": "S23-516",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Reasonably sure! Well, mostly sure—if I slip, you did check my knot twice, didn't you, William?",
+     "requires": {
+      "has": [
+       "shaft_wilmarth"
+      ]
+     },
+     "next": "S23-500"
+    },
+    {
+     "id": "S23-520",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Four summers testing steam pumps in a Pennsylvania coal seam before Miskatonic hired me. Nothing down a mine surprises me except bad shoring.",
+     "requires": {
+      "has": [
+       "shaft_pabodie"
+      ]
+     },
+     "next": "S23-522"
+    },
+    {
+     "id": "S23-522",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Never. Give me three thousand feet of empty sky over ten feet of cellar any day of the week.",
+     "requires": {
+      "has": [
+       "shaft_danforth"
+      ]
+     },
+     "next": "S23-524"
+    },
+    {
+     "id": "S23-524",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Once, when a quarry wall came down outside Lowell. Two men with broken ribs and a lantern that smelled of bad oil. I prefer daylight.",
+     "requires": {
+      "has": [
+       "shaft_mercer"
+      ]
+     },
+     "next": "S23-526"
+    },
+    {
+     "id": "S23-526",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Only the sub-basement of Orne Library, and Dr. Armitage keeps a lock on that! This is rather wider than a coal chute.",
+     "requires": {
+      "has": [
+       "shaft_wilmarth"
+      ]
+     },
+     "next": "S23-500"
+    },
+    {
+     "id": "S23-530",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Upper-air skip or a bad joke, Bill. Either way, I want to see what's sitting at the bottom of my bore-hole before supper.",
+     "requires": {
+      "has": [
+       "shaft_pabodie"
+      ]
+     },
+     "next": "S23-532"
+    },
+    {
+     "id": "S23-532",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Trying not to, Professor. Hard not to when it sounds like a man standing ten feet behind you. Let's make this quick.",
+     "requires": {
+      "has": [
+       "shaft_danforth"
+      ]
+     },
+     "next": "S23-534"
+    },
+    {
+     "id": "S23-534",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Strange acoustics do not change our schedule, William. We inspect the rim, we log what we find, and we climb back up.",
+     "requires": {
+      "has": [
+       "shaft_mercer"
+      ]
+     },
+     "next": "S23-536"
+    },
+    {
+     "id": "S23-536",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Constantly! I keep trying to recall whether it breathed. People do, you know, between names. I can't remember that it did.",
+     "requires": {
+      "has": [
+       "shaft_wilmarth"
+      ]
+     },
+     "next": "S23-500"
     },
     {
      "id": "S23-030",
@@ -1540,7 +1723,395 @@
      "speaker": "halvorsen",
      "type": "says",
      "text": "Tea's hot. Stove's drawing clean. Worse places to sit out a watch.",
+     "next": "S24-500"
+    },
+    {
+     "id": "S24-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Who is the worst cook on this expedition?",
+     "spoken": true,
+     "group": "S24-500",
+     "once": "asked_s24_500",
+     "next": "S24-510"
+    },
+    {
+     "id": "S24-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What are you missing most from Massachusetts tonight?",
+     "spoken": true,
+     "group": "S24-500",
+     "once": "asked_s24_501",
+     "next": "S24-520"
+    },
+    {
+     "id": "S24-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Thank you all for sticking with me today.",
+     "spoken": true,
+     "group": "S24-500",
+     "once": "asked_s24_502",
+     "next": "S24-530"
+    },
+    {
+     "id": "S24-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Nobody is sleeping until we clear the air.",
+     "spoken": true,
+     "group": "S24-500",
+     "once": "asked_s24_502",
+     "next": "S24-540"
+    },
+    {
+     "id": "S24-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Sorry about leaving that rope down the shaft.",
+     "spoken": true,
+     "group": "S24-500",
+     "once": "asked_s24_504",
+     "requires": {
+      "has": [
+       "rope_lost"
+      ]
+     },
+     "next": "S24-550"
+    },
+    {
+     "id": "S24-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do we have another storm lamp for tomorrow?",
+     "spoken": true,
+     "group": "S24-500",
+     "once": "asked_s24_505",
+     "requires": {
+      "has": [
+       "it_heard_us"
+      ],
+      "lacks": [
+       "rope_lost"
+      ]
+     },
+     "next": "S24-560"
+    },
+    {
+     "id": "S24-506",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Eat while the pemmican is still warm.",
+     "spoken": true,
+     "group": "S24-500",
      "next": "S24-050"
+    },
+    {
+     "id": "S24-510",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Ship's steward wins by a mile. Boiled a salt cod three hours once and called it soup.",
+     "next": "S24-512"
+    },
+    {
+     "id": "S24-512",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Don't look at me, Bill. Helen won't let me near a skillet since I scorched her good copper kettle in twenty-four.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S24-514"
+    },
+    {
+     "id": "S24-514",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I can boil an egg and burn toast simultaneously! My landlady says it's a talent.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "wilmarth_walked_out"
+      ]
+     },
+     "next": "S24-516"
+    },
+    {
+     "id": "S24-516",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Still beats Mrs. Albright's mutton stew, Professor. At least pemmican doesn't pretend to have turnip in it.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S24-518"
+    },
+    {
+     "id": "S24-518",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I have treated the results of worse cooking than this. Most of it came from the faculty dining hall. Eat.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "mercer_walked_out"
+      ]
+     },
+     "next": "S24-519"
+    },
+    {
+     "id": "S24-519",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Somebody at this table almost laughs, and then remembers not to.",
+     "requires": {
+      "has": [
+       "party_divided"
+      ]
+     },
+     "next": "S24-500"
+    },
+    {
+     "id": "S24-520",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Sunday pot roast and a quiet workbench without wind hammering the roof. What about you, Bill?",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S24-522"
+    },
+    {
+     "id": "S24-522",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "A dry pair of slippers and a radiator that ticks! Though I'd settle for a chair that isn't a crate of kerosene tins.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S24-524"
+    },
+    {
+     "id": "S24-524",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "The first streetcar, six in the morning. Hated it all summer. I'd pay a nickel to hear it now, sir.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S24-526"
+    },
+    {
+     "id": "S24-526",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Clean linen and running hot water. And a desk that does not tilt when someone shifts their boots.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S24-528"
+    },
+    {
+     "id": "S24-528",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Gloucester clam chowder and a coal stove that doesn't smell of paraffin. You haven't told us yours, Doc.",
+     "next": "S24-529"
+    },
+    {
+     "id": "S24-529",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "A quiet oak desk, and rain on the glass.",
+     "next": "S24-500"
+    },
+    {
+     "id": "S24-530",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Came back for hot tea, Professor, not a handshake. Still, I'm here. Don't push your luck tonight.",
+     "requires": {
+      "has": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S24-532"
+    },
+    {
+     "id": "S24-532",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I'm still sore about this afternoon, William. I'm not going to freeze in the plane to prove a point, though.",
+     "requires": {
+      "has": [
+       "wilmarth_walked_out"
+      ]
+     },
+     "next": "S24-534"
+    },
+    {
+     "id": "S24-534",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I do not need your thanks, William. I need you to stop treating this tent like a private study.",
+     "requires": {
+      "has": [
+       "mercer_walked_out"
+      ]
+     },
+     "next": "S24-536"
+    },
+    {
+     "id": "S24-536",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Rough watch, Doc, and nobody bolted for the plane. That's all a captain can ask for.",
+     "requires": {
+      "lacks": [
+       "party_divided"
+      ]
+     },
+     "next": "S24-538"
+    },
+    {
+     "id": "S24-538",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Around the stove, shoulders ease an inch. It is not much. I will take it.",
+     "next": "S24-500"
+    },
+    {
+     "id": "S24-540",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Clear the air? You yelled me out of this tent four hours ago, sir. Let me eat my supper first.",
+     "requires": {
+      "has": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S24-542"
+    },
+    {
+     "id": "S24-542",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "You want to clear the air now, William? Fine, start by telling us everything you're still keeping in your coat!",
+     "requires": {
+      "has": [
+       "wilmarth_walked_out"
+      ]
+     },
+     "next": "S24-544"
+    },
+    {
+     "id": "S24-544",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Then put your cards on that folding table, William, where we can all see them.",
+     "requires": {
+      "has": [
+       "mercer_walked_out"
+      ]
+     },
+     "next": "S24-546"
+    },
+    {
+     "id": "S24-546",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Air's clear enough in here, Doc. Only smells of tea and wet wool. Let folks finish their plates before we start arguing.",
+     "requires": {
+      "lacks": [
+       "party_divided"
+      ]
+     },
+     "next": "S24-500"
+    },
+    {
+     "id": "S24-550",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Spare hemp's still lashed in the plane, Doc. Good rope's cheap. Going back down that slope for it isn't.",
+     "next": "S24-552"
+    },
+    {
+     "id": "S24-552",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Leave it tied to my drill frame. Better a lost line than a broken neck on glare ice.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S24-554"
+    },
+    {
+     "id": "S24-554",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Agreed. We do not go back down there for hemp.",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S24-500"
+    },
+    {
+     "id": "S24-560",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Two spare storm lamps in the plane crate, wicks trimmed dry. Try to keep a tighter grip on the next one, Doc.",
+     "next": "S24-562"
+    },
+    {
+     "id": "S24-562",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Drop another lamp down a shaft and I will tape it to your wrist myself, William.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "mercer_walked_out"
+      ]
+     },
+     "next": "S24-564"
+    },
+    {
+     "id": "S24-564",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "My fingers were stiff, Mr. Halvorsen. It will not happen again.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S24-500"
     },
     {
      "id": "S24-050",

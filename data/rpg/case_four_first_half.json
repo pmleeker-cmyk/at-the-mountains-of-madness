@@ -161,7 +161,7 @@
      "speaker": "halvorsen",
      "type": "says",
      "text": "Crate's lashed. Batteries wrapped in wool. Henry always said wool.",
-     "next": "S19-090",
+     "next": "S19-500",
      "requires": {
       "has": [
        "halvorsen_trusts_dyer"
@@ -174,7 +174,7 @@
      "speaker": "halvorsen",
      "type": "says",
      "text": "Cold enough to crack solder. Said you'd answer me at sea, Doc. Ran out of sea.",
-     "next": "S19-090",
+     "next": "S19-500",
      "requires": {
       "lacks": [
        "halvorsen_trusts_dyer",
@@ -188,13 +188,254 @@
      "speaker": "halvorsen",
      "type": "says",
      "text": "Crate's lashed. Batteries are dry. That's all I'm paid to tell you.",
-     "next": "S19-090",
+     "next": "S19-500",
      "requires": {
       "has": [
        "halvorsen_wary"
       ]
      },
      "variant_of": "S19-080"
+    },
+    {
+     "id": "S19-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ever fly before this charter, Mr. Halvorsen?",
+     "spoken": true,
+     "group": "S19-500",
+     "once": "asked_s19_500",
+     "next": "S19-510"
+    },
+    {
+     "id": "S19-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What do you make of our passengers so far?",
+     "spoken": true,
+     "group": "S19-500",
+     "once": "asked_s19_501",
+     "next": "S19-520"
+    },
+    {
+     "id": "S19-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You have been quiet about Moulton since Boston.",
+     "spoken": true,
+     "group": "S19-500",
+     "once": "asked_s19_502",
+     "next": "S19-530"
+    },
+    {
+     "id": "S19-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave Moulton out of this flight, Mr. Halvorsen.",
+     "spoken": true,
+     "group": "S19-500",
+     "once": "asked_s19_502",
+     "next": "S19-540"
+    },
+    {
+     "id": "S19-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Still carrying last year's wireless log?",
+     "spoken": true,
+     "group": "S19-500",
+     "once": "asked_s19_504",
+     "requires": {
+      "has": [
+       "B1"
+      ]
+     },
+     "next": "S19-550"
+    },
+    {
+     "id": "S19-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look ahead. The haze is clearing.",
+     "spoken": true,
+     "group": "S19-500",
+     "next": "S19-090"
+    },
+    {
+     "id": "S19-510",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Once, off a Gloucester floatplane for five bucks. Pilot lost his hat over the harbor and made me hold the stick while he leaned out.",
+     "next": "S19-512"
+    },
+    {
+     "id": "S19-512",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Prefer wood decks, Doc. At least a boat tells you where the bottom is. You ever get sick up here?",
+     "next": "S19-514"
+    },
+    {
+     "id": "S19-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Only when I look at the altimeter, Mr. Halvorsen.",
+     "next": "S19-500"
+    },
+    {
+     "id": "S19-520",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Quietest bunch of college people I ever sailed with. Usually they argue over whose chair is closer to the stove.",
+     "next": "S19-522"
+    },
+    {
+     "id": "S19-522",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Only because the ship's stove was bolted to the deck, Tom. Otherwise I'd have moved it myself.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S19-524"
+    },
+    {
+     "id": "S19-524",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I did ask the steward if we had any books aboard besides tide tables—he handed me a manual on diesel valves!",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S19-526"
+    },
+    {
+     "id": "S19-526",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Quiet? I talked the whole way down. The second engineer asked me to stop. Sorry. Watching the gauges.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S19-528"
+    },
+    {
+     "id": "S19-528",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "A quiet ship is a healthy ship, Mr. Halvorsen. Keep your eyes on your crate.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S19-500"
+    },
+    {
+     "id": "S19-530",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "You gave me a straight word back in Boston, Doc. Good enough till our boots hit Lake's snow. Then we look together.",
+     "requires": {
+      "has": [
+       "halvorsen_trusts_dyer"
+      ]
+     },
+     "next": "S19-532"
+    },
+    {
+     "id": "S19-532",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Nothing left to talk about, Professor. You drew the line in Boston. I work the key, you write the report.",
+     "requires": {
+      "has": [
+       "halvorsen_wary"
+      ]
+     },
+     "next": "S19-534"
+    },
+    {
+     "id": "S19-534",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Waiting on you, Doc. You promised me the truth once we were out of port. We're out of port.",
+     "requires": {
+      "lacks": [
+       "halvorsen_trusts_dyer",
+       "halvorsen_wary"
+      ]
+     },
+     "next": "S19-536"
+    },
+    {
+     "id": "S19-536",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Once we are on the ground at Lake's camp, Mr. Halvorsen. Not over an engine.",
+     "requires": {
+      "lacks": [
+       "halvorsen_trusts_dyer",
+       "halvorsen_wary"
+      ]
+     },
+     "next": "S19-500"
+    },
+    {
+     "id": "S19-540",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Fair deal. Keep our minds on the landing first. Henry can wait twenty minutes.",
+     "requires": {
+      "has": [
+       "halvorsen_trusts_dyer"
+      ]
+     },
+     "next": "S19-542"
+    },
+    {
+     "id": "S19-542",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Wouldn't dream of troubling you, Professor. Paid to haul wire, not ask questions.",
+     "requires": {
+      "has": [
+       "halvorsen_wary"
+      ]
+     },
+     "next": "S19-544"
+    },
+    {
+     "id": "S19-544",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "You're the captain up here, Doc. Just don't think I forgot what you owe me once the skis stop.",
+     "requires": {
+      "lacks": [
+       "halvorsen_trusts_dyer",
+       "halvorsen_wary"
+      ]
+     },
+     "next": "S19-500"
+    },
+    {
+     "id": "S19-550",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "In my kit, wrapped in oilcloth. Four-hour gap still stares at me every time I open it.",
+     "next": "S19-552"
+    },
+    {
+     "id": "S19-552",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "First thing I check at Lake's bench is his brass key. If it's still there, I'll sleep better.",
+     "next": "S19-500"
     },
     {
      "id": "S19-090",
@@ -794,12 +1035,385 @@
      "speaker": "mercer",
      "type": "says",
      "text": "Enough guessing in the open. If Lake left a record, it is inside the command tent.",
-     "next": "S20-320",
+     "next": "S20-500",
      "requires": {
       "has": [
        "crew_mercer"
       ]
      }
+    },
+    {
+     "id": "S20-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Anyone want hot tea before we go in?",
+     "spoken": true,
+     "group": "S20-500",
+     "once": "asked_s20_500",
+     "next": "S20-510"
+    },
+    {
+     "id": "S20-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What does this plateau remind you of?",
+     "spoken": true,
+     "group": "S20-500",
+     "once": "asked_s20_501",
+     "next": "S20-520"
+    },
+    {
+     "id": "S20-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Those tent knots look too neat for a gale.",
+     "spoken": true,
+     "group": "S20-500",
+     "once": "asked_s20_502",
+     "requires": {
+      "has": [
+       "E1"
+      ]
+     },
+     "next": "S20-530"
+    },
+    {
+     "id": "S20-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I lost a compass here a year ago.",
+     "spoken": true,
+     "group": "S20-500",
+     "once": "asked_s20_503",
+     "requires": {
+      "has": [
+       "lost_compass"
+      ]
+     },
+     "next": "S20-540"
+    },
+    {
+     "id": "S20-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stand in the snow and say nothing.",
+     "spoken": false,
+     "group": "S20-500",
+     "once": "asked_s20_504",
+     "next": "S20-550"
+    },
+    {
+     "id": "S20-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Let us open Lake's command tent.",
+     "spoken": true,
+     "group": "S20-500",
+     "next": "S20-320"
+    },
+    {
+     "id": "S20-510",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Not if it's brewed from ship's snow-melt, Bill. Tastes like wet iron filings. Give me five minutes with a Primus stove first.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S20-512"
+    },
+    {
+     "id": "S20-512",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Oh, yes, please! My fingers have gone the color of library paste. Do we have sugar, or is that still in the plane?",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S20-514"
+    },
+    {
+     "id": "S20-514",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Coffee, if there's any left. No, tea's fine. Anything hot that keeps my hands busy. Sorry.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S20-516"
+    },
+    {
+     "id": "S20-516",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Drink water first, all of you. Dry polar air strips the lungs before you notice thirst. Tea can wait until we are under canvas.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S20-500"
+    },
+    {
+     "id": "S20-520",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "A factory floor after the whistles blow on a Saturday. Everything in its rack, nobody left to throw a switch.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S20-522"
+    },
+    {
+     "id": "S20-522",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "An empty parish in northern Vermont after a winter fever—every gate shut, every chimney cold, and nobody left to tell the tale.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S20-524"
+    },
+    {
+     "id": "S20-524",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Looks just like it did last year, Professor. Too bright. Too flat. Wish the sun would set for an hour so a man could blink.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S20-526"
+    },
+    {
+     "id": "S20-526",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "An isolation ward after the beds have been stripped. Quiet, cold, and waiting for someone to sign the ledger.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S20-500"
+    },
+    {
+     "id": "S20-530",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "My drill valves were closed by hand, Bill. Nobody closes four valves and ties bowlines in a hurricane. You know that as well as I do.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S20-532"
+    },
+    {
+     "id": "S20-532",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Orderly work does not disprove bad weather, William. Experienced men secure gear before a squall. Let us read Lake's papers before we argue.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S20-534"
+    },
+    {
+     "id": "S20-534",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "That isn't a knot tied in a hurry, William. That's—well, that's needlework. Who does needlework in a hurricane?",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S20-536"
+    },
+    {
+     "id": "S20-536",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Tents whole. Pegs straight. I counted the pegs. Don't ask me why I counted the pegs. Let's not stand here staring at them.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S20-500"
+    },
+    {
+     "id": "S20-540",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Here? Where we're standing? Oh, don't look at the snow like that. Now I'm looking for it too.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S20-542"
+    },
+    {
+     "id": "S20-542",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "And never put in for a new one. I'd wondered about that, Bill. You're a man who puts in for pencils.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S20-544"
+    },
+    {
+     "id": "S20-544",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Then you were in a hurry. You do not drop things, William. I should like to know what hurried you.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S20-546"
+    },
+    {
+     "id": "S20-546",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You never said, sir. I'd have gone back for it. No. I wouldn't have. Sorry.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S20-500"
+    },
+    {
+     "id": "S20-550",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Still keeping your own counsel, Bill? You wouldn't clear my drill in Arkham, and you're still standing here with your mouth shut.",
+     "requires": {
+      "has": [
+       "crew_pabodie",
+       "pabodie_wary"
+      ]
+     },
+     "next": "S20-552"
+    },
+    {
+     "id": "S20-552",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Take your minute, Bill. I know you knew Lake a long time. Just don't freeze your boots to the crust.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "pabodie_wary"
+      ]
+     },
+     "next": "S20-554"
+    },
+    {
+     "id": "S20-554",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Standing in the wind will not finish this inspection, William. Eleanor ordered me onto this ship, not into a vigil.",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "mercer_unwilling"
+      ]
+     },
+     "next": "S20-556"
+    },
+    {
+     "id": "S20-556",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You are stalling, William. Whatever is inside that command tent has waited a year. Open the flap.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "mercer_unwilling"
+      ]
+     },
+     "next": "S20-558"
+    },
+    {
+     "id": "S20-558",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "It's alright, sir. Take a breath. I'm right behind you when you're ready to untie it.",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S20-560"
+    },
+    {
+     "id": "S20-560",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "We going in or standing out here till the oil freezes in the plane? Just asking, Professor.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S20-562"
+    },
+    {
+     "id": "S20-562",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Take all the time you need, William. He was your friend, not just a name on a map.",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "wilmarth_trusts_dyer"
+      ]
+     },
+     "next": "S20-564"
+    },
+    {
+     "id": "S20-564",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Are we waiting for something, William? My toes are going numb again.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "wilmarth_trusts_dyer"
+      ]
+     },
+     "next": "S20-500"
     },
     {
      "id": "S20-320",
