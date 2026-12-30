@@ -16,7 +16,7 @@
      "id": "S7-010",
      "speaker": "clara",
      "type": "says",
-     "text": "Thank you for coming, Professor. Take off your coat—Arthur is washing up downstairs and will be up shortly.",
+     "text": "Thank you for coming, Professor. Take off your coat. Arthur's washing up downstairs. He won't be long.",
      "next": "S7-020"
     },
     {
@@ -110,7 +110,7 @@
      "id": "S7-070",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Two different hands in the margins—his tidy print and her brisk bookkeeper's slant. They are rebuilding his work together.",
+     "text": "There are two hands in the margins, his tidy print and her brisk bookkeeper's slant. They are rebuilding his work together.",
      "next": "S7-030"
     },
     {
@@ -290,7 +290,7 @@
      "id": "S7-260",
      "speaker": "clara",
      "type": "says",
-     "text": "You sound like a committee man, Professor. Still—he quotes my letters by heart, then forgets small things we never wrote down.",
+     "text": "You sound like a committee man, Professor. He quotes my letters by heart, if you must know. Then he forgets small things we never wrote down.",
      "next": "S7-270"
     },
     {
@@ -304,14 +304,14 @@
      "id": "S7-280",
      "speaker": "clara",
      "type": "says",
-     "text": "Thank you for saying that. What scares me is small—he remembers every line of my letters, yet forgets our oldest habits.",
+     "text": "Thank you for saying that. It's the small things that scare me. He remembers every line of my letters, and he forgets our oldest habits.",
      "next": "S7-290"
     },
     {
      "id": "S7-290",
      "speaker": "clara",
      "type": "says",
-     "text": "My mother's soap, a chipped porch step—gone. Months in that cold would bruise anyone's memory, wouldn't they?",
+     "text": "My mother's soap. The chipped porch step. Gone. Months in that cold would bruise anyone's memory, wouldn't they?",
      "next": "S7-300"
     },
     {
@@ -325,7 +325,7 @@
      "id": "S7-310",
      "speaker": "gedney",
      "type": "says",
-     "text": "Professor! Forgive me for keeping you—Mrs. Albright's hall pipes were hammering like a boiler room.",
+     "text": "Professor! Forgive me for keeping you. Mrs. Albright's hall pipes were hammering like a boiler room.",
      "next": "S7-320"
     },
     {
@@ -374,7 +374,7 @@
      "id": "S7-380",
      "speaker": "gedney",
      "type": "says",
-     "text": "Forgive me, sir—the parlor is terribly warm today, and my head is starting to drum. I'd better lie down downstairs.",
+     "text": "Forgive me, sir. The parlor is terribly warm today, and my head has started to drum. I had better go down and lie in the cool.",
      "next": "S7-390"
     },
     {
@@ -388,7 +388,7 @@
      "id": "S7-400",
      "speaker": "clara",
      "type": "says",
-     "text": "You see him now, Professor. Please—speak to Dr. Mercer tomorrow before she ruins his life.",
+     "text": "You've seen him now, Professor. Please speak to Dr. Mercer tomorrow, before she ruins his life.",
      "next": "S7-410"
     },
     {
@@ -499,7 +499,7 @@
      "id": "S8-090",
      "speaker": "dyer",
      "type": "examine",
-     "text": "A Boston & Maine railroad stub and a stamped Boston flight-school log poke from the pocket—dated August fourth through September nineteenth.",
+     "text": "A Boston & Maine railroad stub and a stamped Boston flight-school log poke from the pocket. August fourth through September nineteenth.",
      "next": "S8-100",
      "effects": [
       {
@@ -511,7 +511,7 @@
      "id": "S8-100",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Six weeks away in Boston keeping his pilot hours current. Ordinary enough—hardly worth noting beside Mercer's demands.",
+     "text": "Six weeks away in Boston, keeping his pilot hours current. It is hardly worth noting beside Mercer's demands.",
      "next": "S8-190"
     },
     {
@@ -532,7 +532,7 @@
      "id": "S8-130",
      "speaker": "danforth",
      "type": "says",
-     "text": "Staying sharp, sir. Spent August and half of September at the Boston airfield—here's my rail stub and flight log if you don't believe me.",
+     "text": "Staying sharp, sir. August, half of September, all at the Boston airfield. Rail stub. Flight log. Check the dates if you like. Sorry. People keep asking.",
      "next": "S8-140",
      "effects": [
       {
@@ -572,7 +572,7 @@
      "id": "S8-180",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Stubborn, rattled, and hiding something—yet a man terrified of a hospital ward talks just like this.",
+     "text": "Stubborn, rattled, and hiding something. Then again, a man terrified of a hospital ward talks just like this.",
      "next": "S8-190"
     },
     {
@@ -613,7 +613,7 @@
      "id": "S8-210",
      "speaker": "danforth",
      "type": "says",
-     "text": "Thank you, sir. Truly. If you take me back over the ice, I won't let you down.",
+     "text": "Thank you, sir. I mean it. If you take me back over the ice, I won't let you down.",
      "next": "S8-220",
      "effects": [
       {
@@ -632,7 +632,7 @@
      "id": "S8-230",
      "speaker": "danforth",
      "type": "says",
-     "text": "So you believe them too. Fine—go tell Armitage whatever you like. I'm done talking.",
+     "text": "So you believe them too. Fine. Tell Armitage whatever you like. I'm done talking.",
      "next": "S8-240",
      "effects": [
       {
@@ -651,7 +651,7 @@
      "id": "S8-250",
      "speaker": "danforth",
      "type": "says",
-     "text": "Yeah. Sure, Professor. Just—don't let Mercer sign me off the ship without hearing my side.",
+     "text": "Yeah. Sure, Professor. Just don't let Mercer sign me off the ship without hearing my side.",
      "next": "S8-260"
     },
     {
@@ -765,7 +765,7 @@
      "id": "S9-080",
      "speaker": "mercer",
      "type": "says",
-     "text": "Save the committee manner, William. I asked you for a patient, not for an opinion of me.",
+     "text": "Save the committee manner. I asked you for a patient, not for an opinion of me.",
      "next": "S9-100"
     },
     {
@@ -893,7 +893,7 @@
      "id": "S9-210",
      "speaker": "mercer",
      "type": "says",
-     "text": "Well. Healthy men do not run, William. Half the building saw that, and Henry Armitage will hear of it by noon.",
+     "text": "Healthy men do not run, William. Half the building saw that, and Henry Armitage will hear of it by noon.",
      "next": "S9-450"
     },
     {
@@ -907,7 +907,7 @@
      "id": "S9-240",
      "speaker": "mercer",
      "type": "says",
-     "text": "You would take a polite note over a physician's judgment, William?",
+     "text": "You would take a polite note over a physician's judgment?",
      "next": "S9-250"
     },
     {
@@ -935,7 +935,7 @@
      "id": "S9-280",
      "speaker": "mercer",
      "type": "says",
-     "text": "There was something I had meant to show you this morning, William. Now I will not.",
+     "text": "There was something I had meant to show you this morning. Now I will not.",
      "next": "S9-290",
      "effects": [
       {
@@ -962,7 +962,7 @@
      "id": "S9-310",
      "speaker": "clara",
      "type": "says",
-     "text": "Thank you, Professor. We won't forget this—neither of us.",
+     "text": "Thank you, Professor. We won't forget this. Neither of us.",
      "next": "S9-320",
      "effects": [
       {
@@ -1028,7 +1028,7 @@
      "id": "S9-390",
      "speaker": "mercer",
      "type": "says",
-     "text": "My infirmary is closed to your voyage, William. Do not ask me for supplies, records, or advice.",
+     "text": "My infirmary is closed to your voyage. Do not ask me for supplies, records, or advice.",
      "next": "S9-400",
      "effects": [
       {
@@ -1062,7 +1062,7 @@
      "id": "S9-420",
      "speaker": "clara",
      "type": "says",
-     "text": "Wait, Professor—what did she say? Is she letting Arthur alone?",
+     "text": "Wait, Professor. What did she say? Is she letting Arthur alone?",
      "next": "S9-430"
     },
     {

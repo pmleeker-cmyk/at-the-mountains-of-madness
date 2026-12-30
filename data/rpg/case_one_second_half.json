@@ -203,7 +203,7 @@
      "id": "S4-150",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Wind-scoured crust. Nothing left to read—though my stomach turns at how quiet the snow feels without the dogs.",
+     "text": "Wind-scoured crust. Nothing left to read. My stomach turns at how quiet the snow feels without the dogs.",
      "next": "S4-040"
     },
     {
@@ -485,7 +485,7 @@
      "id": "S5-083",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "I have no charts on this desk and no medical pages—only Lake's note and my own memory of a cloudless noon. That is enough.",
+     "text": "I have no charts on this desk and no medical pages. I have Lake's note, and my own memory of a cloudless noon. That is enough.",
      "requires": {
       "lacks": [
        "A1",
@@ -779,7 +779,7 @@
      "id": "S6-270",
      "speaker": "clara",
      "type": "says",
-     "text": "Professor, it's Clara Vance—Arthur's fiancée. Forgive me for ringing your office directly.",
+     "text": "Professor, it's Clara Vance. Arthur's fiancée. I'm sorry to ring you at your office.",
      "next": "S6-280"
     },
     {

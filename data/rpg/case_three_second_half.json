@@ -85,7 +85,7 @@
      "id": "S16-060",
      "speaker": "whitmore",
      "type": "says",
-     "text": "Wilmarth? I am paying passage south for a man who collects ghost stories from Vermont farmhands. Very well—his name is down.",
+     "text": "Wilmarth? I am paying passage south for a man who collects ghost stories from Vermont farmhands. His name is down. I shall try not to look at it.",
      "next": "S16-180",
      "effects": [
       {
@@ -97,7 +97,7 @@
      "id": "S16-070",
      "speaker": "whitmore",
      "type": "says",
-     "text": "Danforth? The boy barely sleeps, Professor. Half the faculty says his nerve cracked on that ridge—why should I put him near an airplane?",
+     "text": "Danforth? The boy barely sleeps, Professor. Half the faculty says that his nerve cracked on that ridge. Why should I put him near an airplane?",
      "next": "S16-080",
      "effects": [
       {
@@ -113,7 +113,7 @@
      "id": "S16-080",
      "speaker": "dyer",
      "type": "says",
-     "text": "Dr. Mercer drew his blood last night, Mrs. Whitmore. Clean bill of health—fatigue and black coffee, nothing more.",
+     "text": "Dr. Mercer drew his blood last night, Mrs. Whitmore. It was entirely ordinary. He needs more sleep and less coffee.",
      "next": "S16-135",
      "requires": {
       "has": [
@@ -179,14 +179,14 @@
      "id": "S16-110",
      "speaker": "whitmore",
      "type": "says",
-     "text": "Fair enough. I respect a man who stands behind his pilot. Danforth goes on the list.",
+     "text": "I respect a man who stands behind his pilot. Danforth goes on the list.",
      "next": "S16-180"
     },
     {
      "id": "S16-120",
      "speaker": "whitmore",
      "type": "says",
-     "text": "You sound rehearsed, Professor. I will write his name down—and I will note my reservation in the margin beside it.",
+     "text": "You sound rehearsed, Professor. I will write his name down. I will also note my reservation in the margin.",
      "next": "S16-180",
      "effects": [
       {
@@ -198,7 +198,7 @@
      "id": "S16-130",
      "speaker": "whitmore",
      "type": "says",
-     "text": "Your personal guarantee, then. Very well—I will hold you to it, William.",
+     "text": "Your personal guarantee, then. I collect on those, William.",
      "next": "S16-180",
      "effects": [
       {
@@ -210,7 +210,7 @@
      "id": "S16-135",
      "speaker": "whitmore",
      "type": "says",
-     "text": "Paper beats campus whispers every time. Very well—Danforth goes down.",
+     "text": "Paper beats campus whispers every time. Danforth goes down.",
      "next": "S16-180"
     },
     {
@@ -246,7 +246,7 @@
      "id": "S16-160",
      "speaker": "whitmore",
      "type": "says",
-     "text": "She told me on Monday she would not sail under you. No matter—the committee funds her infirmary, and she will board as ship's physician on my order.",
+     "text": "She told me on Monday that she would not sail under you. No matter. The committee funds her infirmary, and she will board as ship's physician on my order.",
      "next": "S16-180",
      "requires": {
       "has": [
@@ -367,7 +367,7 @@
      "id": "S16-230",
      "speaker": "dyer",
      "type": "says",
-     "text": "Dr. Mercer tested his blood last night, Mrs. Whitmore. Clean results—he is short on sleep, nothing else.",
+     "text": "Dr. Mercer tested his blood last night, Mrs. Whitmore. He is short of sleep. She found nothing else.",
      "next": "S16-285",
      "requires": {
       "has": [
@@ -433,7 +433,7 @@
      "id": "S16-260",
      "speaker": "whitmore",
      "type": "says",
-     "text": "Spoken like a field leader, for once. Very well—Danforth has the second berth.",
+     "text": "Spoken like a field leader, for once. Danforth has the second berth.",
      "next": "S16-330"
     },
     {
@@ -464,7 +464,7 @@
      "id": "S16-285",
      "speaker": "whitmore",
      "type": "says",
-     "text": "Ink settles what rumor cannot. Very well—Danforth takes the second berth.",
+     "text": "Ink settles what rumor cannot. Danforth takes the second berth.",
      "next": "S16-330"
     },
     {
@@ -500,7 +500,7 @@
      "id": "S16-310",
      "speaker": "whitmore",
      "type": "says",
-     "text": "She informed me on Monday she wanted no part of your voyage. No matter—her stipend comes from this board, and she sails as ship's physician on my order.",
+     "text": "She informed me on Monday that she wanted no part of your voyage. Her stipend comes from this board. She sails as ship's physician, on my order.",
      "next": "S16-330",
      "requires": {
       "has": [
@@ -518,7 +518,7 @@
      "id": "S16-330",
      "speaker": "whitmore",
      "type": "says",
-     "text": "The list is closed. Henry Armitage will sleep better knowing Danforth stays in Arkham—if he sleeps at all.",
+     "text": "The list is closed. Henry Armitage will sleep better knowing that Danforth stays in Arkham, if he sleeps at all.",
      "next": "S16-350",
      "requires": {
       "lacks": [
@@ -557,7 +557,7 @@
      "id": "S16-360",
      "speaker": "pabodie",
      "type": "says",
-     "text": "Good. I'll pack my gauges and see that rig with my own eyes—and I expect straight answers once we're off the pier, Bill.",
+     "text": "Good. I'll pack my gauges and see that rig with my own eyes. And I expect straight answers once we're off the pier, Bill.",
      "next": "S16-390",
      "requires": {
       "has": [
@@ -589,7 +589,7 @@
      "id": "S16-380",
      "speaker": "pabodie",
      "type": "says",
-     "text": "Your call, Bill. Just tell whoever runs your radio to clean the generator brushes before the frost sets in—cold kills a wire before it kills a man.",
+     "text": "Your call, Bill. Tell whoever runs your radio to clean the generator brushes before the frost sets in. Cold kills a wire before it kills a man.",
      "next": "S16-390",
      "requires": {
       "lacks": [
@@ -603,7 +603,7 @@
      "id": "S16-390",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "You actually put my name down! Thank you, William—I'll pack my notebooks tonight and prove a folklorist belongs on the ice.",
+     "text": "You actually put my name down! Thank you, William. I'll pack my notebooks tonight. I'll prove that a folklorist belongs on the ice.",
      "next": "S16-420",
      "requires": {
       "has": [
@@ -618,7 +618,7 @@
      "id": "S16-400",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "I will take the berth, William, and do my work. Do not worry—I will keep my shorthand to myself.",
+     "text": "I will take the berth, William, and do my work. You needn't worry. I will keep my shorthand to myself.",
      "next": "S16-420",
      "requires": {
       "has": [
@@ -651,7 +651,7 @@
      "id": "S16-410",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "I understand—limited room. Listen carefully out there, William. People carry old habits and turns of phrase farther than they know.",
+     "text": "I understand, limited room. Only—listen carefully out there, William. People carry old habits and turns of phrase farther than they know.",
      "next": "S16-420",
      "requires": {
       "lacks": [
@@ -665,7 +665,7 @@
      "id": "S16-420",
      "speaker": "danforth",
      "type": "says",
-     "text": "Thank you, Professor. Truly. I'll have my flight charts rolled and ready—you won't regret putting my name on that sheet.",
+     "text": "Thank you, Professor. I'll have my flight charts rolled by tonight. You won't regret it. You won't.",
      "next": "S16-460",
      "requires": {
       "has": [
@@ -732,7 +732,7 @@
      "id": "S16-440",
      "speaker": "danforth",
      "type": "says",
-     "text": "I understand, Professor. If the fog lifts over the coast, swing wide of the old survey line—there's a shelf out there nobody mapped.",
+     "text": "I understand, Professor. If the fog lifts over the coast, swing wide of the old survey line. There's a shelf out there nobody mapped.",
      "next": "S16-460",
      "requires": {
       "any": [
@@ -750,7 +750,7 @@
      "id": "S16-450",
      "speaker": "danforth",
      "type": "says",
-     "text": "So Arkham gets what it wanted. Fine. Don't trust the old coastal charts when you fly south—they leave half the ice out.",
+     "text": "So Arkham gets what it wanted. Fine. Don't trust the old coastal charts when you fly south. They leave half the ice out.",
      "next": "S16-460",
      "requires": {
       "lacks": [
@@ -781,7 +781,7 @@
      "id": "S16-470",
      "speaker": "mercer",
      "type": "says",
-     "text": "I will draw up the medical stores list tonight, William. See that the crates stay dry on the Boston pier.",
+     "text": "I will draw up the medical stores list tonight. See that the crates stay dry on the Boston pier.",
      "next": "S16-500",
      "requires": {
       "has": [
@@ -796,7 +796,7 @@
      "id": "S16-480",
      "speaker": "mercer",
      "type": "says",
-     "text": "Eleanor's order puts me on that vessel, William, not your signature. I will tend the crew, and I will keep my own log.",
+     "text": "Eleanor's order puts me on that vessel, not your signature. I will tend the crew, and I will keep my own log.",
      "next": "S16-500",
      "requires": {
       "has": [
@@ -811,7 +811,7 @@
      "id": "S16-490",
      "speaker": "mercer",
      "type": "says",
-     "text": "Very well—the infirmary stays open here. Watch your men's hands and pulse in that cold, William, not just their spirits.",
+     "text": "Then the infirmary stays open. Watch your men's hands and pulse in that cold, William, not just their spirits.",
      "next": "S16-500",
      "requires": {
       "lacks": [
@@ -884,7 +884,7 @@
      "id": "S17-050",
      "speaker": "armitage",
      "type": "says",
-     "text": "When you reach that camp, wire me the truth—not what Eleanor prints. Use a cipher that neither her clerks nor your operator can read.",
+     "text": "When you reach that camp, wire me the truth, and not what Eleanor prints. Use a cipher that neither her clerks nor your operator can read.",
      "next": "S17-060"
     },
     {
@@ -904,7 +904,7 @@
      "id": "S17-065",
      "speaker": "armitage",
      "type": "says",
-     "text": "Taking Danforth south leaves a sore question hanging over this town—and puts a shaken man at your elbow. Still, the ship is yours.",
+     "text": "You take Danforth south. That leaves a sore question hanging over this town, and it puts a shaken man at your elbow. Still, the ship is yours.",
      "next": "S17-070",
      "requires": {
       "has": [
@@ -917,14 +917,14 @@
      "id": "S17-070",
      "speaker": "dyer",
      "type": "examine",
-     "text": "He slides a worn calfskin folio across the table—an old geographical treatise we both keep on our shelves—with a penciled cipher table tucked inside.",
+     "text": "He slides a worn calfskin folio across the table. It is an old geographical treatise that we both own. A penciled cipher table is tucked inside.",
      "next": "S17-080"
     },
     {
      "id": "S17-080",
      "speaker": "dyer",
      "type": "choice",
-     "text": "The second printing with the Latin errata—no telegrapher in Boston would ever match a book code to those misnumbered leaves.",
+     "text": "The second printing, with the Latin errata. No telegrapher in Boston would ever match a book code to those misnumbered leaves.",
      "spoken": true,
      "check": {
       "skill": "occultism",
@@ -947,7 +947,7 @@
      "id": "S17-090",
      "speaker": "armitage",
      "type": "says",
-     "text": "You still remember the errata leaves. Good—perhaps you have not forgotten everything outside a rock hammer after all.",
+     "text": "You remember the errata leaves. Then you have not forgotten everything outside a rock hammer after all.",
      "next": "S17-100",
      "effects": [
       {
@@ -1036,14 +1036,14 @@
      "id": "S17-180",
      "speaker": "danforth",
      "type": "says",
-     "text": "My wind bearings and ridge notes from the flight out. Figured whoever takes my seat ought to have them—no sense letting good work sit in a trunk.",
+     "text": "Wind bearings, ridge notes, all of it, from the flight out. Whoever takes my seat ought to have them. No sense letting good work sit in a trunk.",
      "next": "S17-190"
     },
     {
      "id": "S17-190",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Clean compass headings across the plateau—and one small pencil cross set off by itself near the coastal shelf.",
+     "text": "Clean compass headings across the plateau, and one small pencil cross set off by itself near the coastal shelf.",
      "next": "S17-195"
     },
     {
@@ -1068,7 +1068,7 @@
      "id": "S17-200",
      "speaker": "danforth",
      "type": "says",
-     "text": "That? Probably just a dark rock outcrop catching the sun—nothing worth logging. You'd better hurry, sir, the Boston local won't wait on faculty.",
+     "text": "That? A rock, probably. Dark rock, catching the sun. Nothing worth logging. You'd better hurry, sir, the Boston local won't wait on faculty.",
      "next": "S17-210",
      "effects": [
       {
@@ -1141,14 +1141,14 @@
      "id": "S17-260",
      "speaker": "clara",
      "type": "says",
-     "text": "We wanted to see you off properly, Professor. Arthur has been working up his nerve to say something since breakfast—I'll leave you two a minute.",
+     "text": "We wanted to see you off properly, Professor. Arthur's been working up his nerve to say something since breakfast. I'll leave you two a minute.",
      "next": "S17-270"
     },
     {
      "id": "S17-270",
      "speaker": "gedney",
      "type": "says",
-     "text": "Professor—I need to tell you one thing before you go. Last January, when the weather closed in on the camp, I ran.",
+     "text": "Professor, I would like to tell you one thing before you go. Last January, when the weather closed in on the camp, I ran.",
      "next": "S17-280"
     },
     {
@@ -1210,7 +1210,7 @@
      "id": "S17-320",
      "speaker": "gedney",
      "type": "says",
-     "text": "I'll try, Professor. Truly. Come back safe—all of you.",
+     "text": "I'll try, Professor. Truly. Please come back safe. All of you.",
      "next": "S17-330"
     },
     {
@@ -1224,7 +1224,7 @@
      "id": "S17-340",
      "speaker": "clara",
      "type": "says",
-     "text": "Good evening, Professor. Arthur sends his good wishes for the voyage—he wasn't up to the platform draft tonight.",
+     "text": "Good evening, Professor. Arthur sends his good wishes for the voyage. He wasn't up to the draft on the platform tonight.",
      "next": "S17-350",
      "requires": {
       "any": [
@@ -1278,7 +1278,7 @@
      "id": "S17-390",
      "speaker": "clara",
      "type": "says",
-     "text": "Don't worry about writing through the committee, Professor. If there is real news from the south, I will find my own way to hear it.",
+     "text": "Don't worry about writing through the committee, Professor. If there's real news from the south, I'll find my own way to hear it.",
      "next": "S17-400",
      "requires": {
       "lacks": [
@@ -1324,7 +1324,7 @@
      "id": "S18-020",
      "speaker": "pabodie",
      "type": "says",
-     "text": "Good solid hull, Bill—and I checked the winch gears myself. Let's go fetch my drill before the ice claims it for good.",
+     "text": "Good solid hull, Bill. I checked the winch gears myself. Let's go fetch my drill before the ice claims it for good.",
      "next": "S18-030",
      "requires": {
       "has": [
@@ -1360,7 +1360,7 @@
      "id": "S18-050",
      "speaker": "mercer",
      "type": "says",
-     "text": "The medical lockers are dry and bolted down, William. If we are going back to that camp, I intend to bring everyone home whole.",
+     "text": "The medical lockers are dry and bolted down. If we are going back to that camp, I intend to bring everyone home whole.",
      "next": "S18-055",
      "requires": {
       "has": [
@@ -1536,7 +1536,7 @@
      "id": "S18-200",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Lake's entry logs Moulton missing underground. Four hours later, the camp's final distress call goes out in Moulton's voice—and cuts off mid-word.",
+     "text": "Lake's entry logs Moulton missing underground. Four hours later, the camp's final distress call goes out in Moulton's voice, and cuts off mid-word.",
      "next": "S18-210",
      "effects": [
       {
@@ -1597,7 +1597,7 @@
      "id": "S18-255",
      "speaker": "halvorsen",
      "type": "says",
-     "text": "Fair enough. Only wondered if you'd read it.",
+     "text": "Suit yourself. Only wondered if you'd read it.",
      "next": "S18-260"
     },
     {
@@ -1697,7 +1697,7 @@
      "id": "S18-340",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Arkham is behind me now—the library, the parlor, and the boarding house on Saltonstall Street.",
+     "text": "Arkham is behind me now. The library, the parlor, the boarding house on Saltonstall Street.",
      "next": "S18-350"
     },
     {

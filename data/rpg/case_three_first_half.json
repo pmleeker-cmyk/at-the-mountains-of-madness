@@ -16,7 +16,7 @@
      "id": "S13-010",
      "speaker": "pabodie",
      "type": "says",
-     "text": "Morning, Bill. Shut the door behind you—the hall draft sets my calipers shivering.",
+     "text": "Morning, Bill. Shut the door behind you. The hall draft sets my calipers shivering.",
      "next": "S13-020"
     },
     {
@@ -287,7 +287,7 @@
      "id": "S13-230",
      "speaker": "pabodie",
      "type": "says",
-     "text": "You've been dodging me in the corridors since spring, Bill. Don't spare my feelings now—tell me plainly whether my gear failed those men.",
+     "text": "You've been dodging me in the corridors since spring, Bill. Don't spare my feelings now. Did my gear fail those men or didn't it?",
      "next": "S13-240"
     },
     {
@@ -321,7 +321,7 @@
      "id": "S13-250",
      "speaker": "pabodie",
      "type": "says",
-     "text": "Good. That is all I wanted to hear—plain English, from the man who was there.",
+     "text": "Good. That's all I wanted to hear. Plain English, from the man who was there.",
      "next": "S13-260",
      "effects": [
       {
@@ -415,7 +415,7 @@
      "id": "S13-370",
      "speaker": "pabodie",
      "type": "says",
-     "text": "Fair enough. Just bring a wrench if you leave me behind—geologists always strip the threads.",
+     "text": "Fair enough. Just take a good wrench if you leave me behind. Geologists always strip the threads.",
      "next": "S13-380"
     },
     {
@@ -447,7 +447,7 @@
      "id": "S14-020",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "I heard Mrs. Whitmore's charter is nearly set. If you have even one berth left, I can catalog coastal motifs, place-names, oral variants—I won't get underfoot, I promise.",
+     "text": "I heard Mrs. Whitmore's charter is nearly set. If you have even one berth left, I can catalog coastal motifs, place-names, oral variants. I won't get underfoot, I promise.",
      "next": "S14-030"
     },
     {
@@ -468,21 +468,21 @@
      "id": "S14-050",
      "speaker": "dyer",
      "type": "says",
-     "text": "Slow down, Albert. You don't have to sell me a syllabus—and you don't need to keep pressing your palm on that blotter.",
+     "text": "Slow down, Albert. You don't have to sell me a syllabus, and you don't need to keep your palm on that blotter.",
      "next": "S14-060"
     },
     {
      "id": "S14-060",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "Oh—that. It's nothing official, really, just field jottings. Well—actually, I ought to tell you, since he's your student, though it isn't quite decent of me.",
+     "text": "Oh—that. It's nothing official, really, just field jottings. Well, actually, I ought to tell you, since he's your student, though it isn't quite decent of me.",
      "next": "S14-070"
     },
     {
      "id": "S14-070",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "I have been buying Arthur Gedney coffee at the corner shop this past month. Just talking, you understand—and writing down a few odd things he lets slip.",
+     "text": "I have been buying Arthur Gedney coffee at the corner shop this past month. Just talking, you understand. And writing down a few odd things he lets slip.",
      "next": "S14-080"
     },
     {
@@ -540,14 +540,14 @@
      "id": "S14-110",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "You're right. I felt like a snoop taking a sick boy's words down over doughnuts. Look at it yourself, William—tell me I'm not imagining things.",
+     "text": "You're right. I felt like a snoop taking a sick boy's words down over doughnuts. Look at it yourself, William. Tell me I'm not imagining things.",
      "next": "S14-120"
     },
     {
      "id": "S14-120",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Neat shorthand lines record Arthur dropping old Gloucester sailor phrases—\"thick o' fog,\" \"watch below\"—beside a coffeehouse napkin taped to the margin, covered in small five-pointed sketches.",
+     "text": "Neat shorthand records Arthur dropping old Gloucester sailors' phrases, \"thick o' fog\" and \"watch below.\" A coffeehouse napkin is taped to the margin, covered in small five-pointed sketches.",
      "next": "S14-130"
     },
     {
@@ -620,7 +620,7 @@
      "id": "S14-190",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "Probably wisest, yes—just rough jottings anyway. Still, I wish you knew how much a folklorist catches when people stop watching their tongues.",
+     "text": "Probably wisest, yes. Just rough jottings anyway. Still, I wish you knew how much a folklorist catches when people stop watching their tongues.",
      "next": "S14-200"
     },
     {
@@ -634,7 +634,7 @@
      "id": "S14-210",
      "speaker": "dyer",
      "type": "choice",
-     "text": "Careful fieldwork is worth doing, Albert—even when other departments smile at it.",
+     "text": "Careful fieldwork is worth doing, Albert, whoever smiles at it.",
      "spoken": true,
      "next": "S14-220",
      "group": "S14-210"
@@ -694,7 +694,7 @@
      "id": "S14-260",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "Threaten me with Mrs. Whitmore, will you? Fine—keep your geology and your polite blinders. My notes are my own business.",
+     "text": "Threaten me with Mrs. Whitmore, will you? Then keep your geology and your polite blinders. My notes are my own business.",
      "next": "S14-270",
      "effects": [
       {
@@ -727,7 +727,7 @@
      "id": "S14-300",
      "speaker": "wilmarth",
      "type": "says",
-     "text": "Understood—completely understood. Only remember me when you write those two names down, William.",
+     "text": "Understood. Completely understood. Only remember me when you write those two names down, William.",
      "next": "S14-310"
     },
     {
@@ -752,7 +752,7 @@
      "id": "S15-010",
      "speaker": "danforth",
      "type": "says",
-     "text": "Evening, Professor. Sorry to camp on your landing—after Thursday, I figured you were the one man on campus who'd hear me out straight.",
+     "text": "Evening, Professor. Sorry to camp on your landing. After Thursday, I figured you were the one man on campus who'd hear me out.",
      "next": "S15-040",
      "requires": {
       "has": [
@@ -778,7 +778,7 @@
      "id": "S15-030",
      "speaker": "danforth",
      "type": "says",
-     "text": "Evening, Professor. Hope I'm not interrupting your supper—I heard the roster closes tomorrow, and I wanted five minutes before you turn in.",
+     "text": "Evening, Professor. Sorry. I know it's late. I heard the roster closes tomorrow. Five minutes, that's all.",
      "next": "S15-040",
      "requires": {
       "lacks": [
@@ -814,7 +814,7 @@
      "id": "S15-070",
      "speaker": "danforth",
      "type": "says",
-     "text": "Fair enough. I'd sooner look at those mountains again in plain daylight than lie awake upstairs at Mrs. Albright's, thinking about them until spring.",
+     "text": "All right. I'd sooner look at those mountains again in plain daylight than lie awake upstairs at Mrs. Albright's, thinking about them until spring.",
      "next": "S15-080"
     },
     {
@@ -835,7 +835,7 @@
      "id": "S15-100",
      "speaker": "danforth",
      "type": "says",
-     "text": "I know I haven't been easy to talk to, sir. There are things from last January I am not going to talk about—not to Mercer, not to anyone.",
+     "text": "I know I haven't been easy to talk to, sir. There are things from last January I'm not going to talk about. Not to Mercer. Not to anyone.",
      "next": "S15-110"
     },
     {
@@ -955,7 +955,7 @@
      "id": "S15-210",
      "speaker": "mercer",
      "type": "says",
-     "text": "A word alone, William. That slide I showed you from May—it must have been spoiled in the stain after all. I am glad we checked.",
+     "text": "A word alone, William. That slide I showed you from May. It must have been spoiled in the stain after all. I am glad we checked.",
      "next": "S15-225",
      "requires": {
       "has": [
@@ -968,7 +968,7 @@
      "id": "S15-220",
      "speaker": "mercer",
      "type": "says",
-     "text": "He is wound too tight, William, but his blood is sound. Keep that in mind when you pick your crew tomorrow.",
+     "text": "He is wound too tight, but his blood is sound. Keep that in mind when you pick your crew tomorrow.",
      "next": "S15-225",
      "requires": {
       "lacks": [
@@ -989,7 +989,7 @@
      "id": "S15-230",
      "speaker": "danforth",
      "type": "says",
-     "text": "Thank you for walking over with me, sir. I hope I'm on your list tomorrow—either way, I'll sleep tonight.",
+     "text": "Thank you for walking over with me, sir. I hope I'm on your list tomorrow. Either way, I'll sleep tonight.",
      "next": "S15-240"
     },
     {
@@ -1003,7 +1003,7 @@
      "id": "S15-260",
      "speaker": "danforth",
      "type": "says",
-     "text": "I appreciate you asking straight instead of ordering me, Professor—truly. I just can't sit under her lamp tonight. I'm sorry.",
+     "text": "Thanks for asking, sir, instead of ordering. I just can't sit under her lamp tonight. I can't. Sorry.",
      "next": "S15-270"
     },
     {
@@ -1017,7 +1017,7 @@
      "id": "S15-280",
      "speaker": "danforth",
      "type": "says",
-     "text": "Thank you, sir. I'll turn in early for once—and I'll be ready if you call my name tomorrow.",
+     "text": "Thank you, sir. I'll turn in early, for once. And I'll be ready if you call my name tomorrow.",
      "next": "S15-340"
     },
     {
@@ -1051,7 +1051,7 @@
      "id": "S15-300",
      "speaker": "dyer",
      "type": "choice",
-     "text": "You flew well last January, Danforth. Arkham gossip has a short memory—get some rest tonight.",
+     "text": "You flew well last January, Danforth. Arkham gossip has a short memory. Get some rest tonight.",
      "spoken": true,
      "next": "S15-310",
      "group": "S15-300"
@@ -1069,7 +1069,7 @@
      "id": "S15-310",
      "speaker": "danforth",
      "type": "says",
-     "text": "I needed to hear that, Professor. Truly—thank you. I'll wait for your word tomorrow.",
+     "text": "I needed to hear that, Professor. More than I'd like. I'll wait for your word tomorrow.",
      "next": "S15-320",
      "effects": [
       {
@@ -1088,7 +1088,7 @@
      "id": "S15-325",
      "speaker": "danforth",
      "type": "says",
-     "text": "Strictly on the record. Right—I'll leave my hours with the clerk. Good night, Professor.",
+     "text": "Strictly on the record. Right. I'll leave my hours with the clerk. Good night, Professor.",
      "next": "S15-330"
     },
     {
@@ -1117,28 +1117,28 @@
      "id": "S15-360",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Frank Pabodie can keep any rig or radio running in a gale—yet if I hide what happened on that plateau, he will smell the lie.",
+     "text": "Frank Pabodie can keep any rig or radio running in a gale. If I hide what happened on that plateau, he will smell the lie.",
      "next": "S15-370"
     },
     {
      "id": "S15-370",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Albert Wilmarth catches patterns the rest of us walk right past—yet his eagerness could carry him too far from the tents.",
+     "text": "Albert Wilmarth catches patterns the rest of us walk right past. His eagerness could carry him too far from the tents.",
      "next": "S15-380"
     },
     {
      "id": "S15-380",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Danforth knows every ridge and air current over that coast—yet I do not know how much more strain his nerve can take.",
+     "text": "Danforth knows every ridge and air current over that coast. I do not know how much more strain his nerve can take.",
      "next": "S15-390"
     },
     {
      "id": "S15-390",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Evelyn Mercer brings sharp clinical eyes and a steady hand—yet she answers to no one, and she will not bend to protect my peace of mind.",
+     "text": "Evelyn Mercer brings sharp eyes and a steady hand. She answers to no one, and she will not bend to protect my peace of mind.",
      "next": "END"
     }
    ]

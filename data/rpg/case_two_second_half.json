@@ -29,7 +29,7 @@
      "id": "S10-020",
      "speaker": "armitage",
      "type": "says",
-     "text": "Eleanor told me you carried Lake's note to her parlor first. Come in anyway—she counts ledgers, not what walks behind them.",
+     "text": "Eleanor tells me that you carried Lake's note to her parlor first. Come in all the same. She counts ledgers. She does not count what walks behind them.",
      "next": "S10-040",
      "requires": {
       "has": [
@@ -42,7 +42,7 @@
      "id": "S10-030",
      "speaker": "armitage",
      "type": "says",
-     "text": "You signed Eleanor's confirmation without bringing me a word. Lock the door anyway, William—someone must look before that ship sails.",
+     "text": "You signed Eleanor's confirmation and sent me no word of it. Lock the door all the same. Someone must look before that ship sails.",
      "next": "S10-040",
      "requires": {
       "has": [
@@ -96,7 +96,7 @@
      "id": "S10-090",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Three pencil sketches in Lake's neat hand—five-pointed ridges and barrel-shaped forms—laid beside a woodcut in an open restricted folio.",
+     "text": "Three pencil sketches in Lake's neat hand, five-pointed ridges and barrel-shaped forms, laid beside a woodcut in an open restricted folio.",
      "next": "S10-100"
     },
     {
@@ -192,7 +192,7 @@
      "id": "S10-160",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Five-fold symmetry—striking, yes, though Paleozoic crinoids show the same radial plan. Fossil drawings could easily rattle a tired librarian.",
+     "text": "Five-fold symmetry. Striking, but Paleozoic crinoids show the same radial plan. Fossil drawings could easily rattle a tired librarian.",
      "next": "S10-200",
      "effects": [
       {
@@ -237,7 +237,7 @@
      "id": "S10-190",
      "speaker": "armitage",
      "type": "says",
-     "text": "Very well—we waste no more breath on old ink. There is a plainer matter on Saltonstall Street.",
+     "text": "As you like. We shall waste no more breath on old ink. There is a plainer matter on Saltonstall Street.",
      "next": "S10-200"
     },
     {
@@ -321,7 +321,7 @@
      "id": "S10-250",
      "speaker": "armitage",
      "type": "says",
-     "text": "This is not a quarry survey, William. I will keep the clerk's file where it belongs.",
+     "text": "This is not a quarry survey. I will keep the clerk's file where it belongs.",
      "next": "S10-280"
     },
     {
@@ -378,7 +378,7 @@
      "id": "S10-311",
      "speaker": "dyer",
      "type": "choice",
-     "text": "Refuse to sneak in—I will ask Clara Vance honestly tomorrow.",
+     "text": "Refuse to sneak in. I will ask Clara Vance honestly tomorrow.",
      "spoken": false,
      "next": "S10-330",
      "group": "S10-310"
@@ -408,7 +408,7 @@
      "id": "S10-330",
      "speaker": "armitage",
      "type": "says",
-     "text": "Ask the girl? You will put the whole house on guard, William. Do it your own way, then.",
+     "text": "Ask the girl? You will put the whole house on guard. Do it in your own way, then.",
      "next": "END",
      "effects": [
       {
@@ -591,7 +591,7 @@
      "id": "S11-160",
      "speaker": "clara",
      "type": "says",
-     "text": "Get out of here, Professor. Don't say a word to him—just leave.",
+     "text": "Get out of here, Professor. Don't say a word to him. Just go.",
      "next": "S11-170"
     },
     {
@@ -724,7 +724,7 @@
      "id": "S11-250",
      "speaker": "clara",
      "type": "says",
-     "text": "You see? He keeps the heat off because warm rooms split his head. There is nothing here for Dr. Armitage.",
+     "text": "You see? He keeps the heat off because warm rooms split his head. There's nothing here for Dr. Armitage.",
      "next": "S11-260"
     },
     {
@@ -738,7 +738,7 @@
      "id": "S11-270",
      "speaker": "dyer",
      "type": "choice",
-     "text": "May I ask about his notebooks, Miss Vance? I am not looking for ammunition—I want to understand.",
+     "text": "May I ask about his notebooks, Miss Vance? I am not looking for ammunition. I want to understand.",
      "spoken": true,
      "check": {
       "skill": "composure",
@@ -794,7 +794,7 @@
      "id": "S11-320",
      "speaker": "clara",
      "type": "says",
-     "text": "He is trying so hard to be himself again, Professor. Tell Dr. Armitage to leave him alone.",
+     "text": "He's trying so hard to be himself again, Professor. Tell Dr. Armitage to leave him alone.",
      "next": "END"
     },
     {
@@ -815,7 +815,7 @@
      "id": "S11-350",
      "speaker": "clara",
      "type": "says",
-     "text": "I will tell you one small, true thing instead: he still walks me to the trolley in every rainstorm, even when his fingers ache.",
+     "text": "I'll tell you one small, true thing instead. He still walks me to the trolley in every rainstorm, even when his fingers ache.",
      "next": "S11-360"
     },
     {
@@ -829,7 +829,7 @@
      "id": "S11-370",
      "speaker": "clara",
      "type": "says",
-     "text": "Good. Tell Dr. Armitage there is nothing down here but a cold radiator and a man trying to recover.",
+     "text": "Good. Tell Dr. Armitage there's nothing down here but a cold radiator and a man trying to recover.",
      "next": "S11-380"
     },
     {
@@ -993,14 +993,14 @@
      "id": "S12-040",
      "speaker": "mercer",
      "type": "says",
-     "text": "Those two March pages did not fall out, William. They were cut. So on Saturday I telephoned your ship's doctor in Boston.",
+     "text": "Those two March pages did not fall out. They were cut. So on Saturday I telephoned your ship's doctor in Boston.",
      "next": "S12-050"
     },
     {
      "id": "S12-050",
      "speaker": "mercer",
      "type": "says",
-     "text": "He refused to break your confidence, which answered my question. You told him to leave something out of this log, William. Why?",
+     "text": "He refused to break your confidence, which answered my question. You told him to leave something out of this log. Why?",
      "next": "S12-060"
     },
     {
@@ -1062,14 +1062,14 @@
      "id": "S12-110",
      "speaker": "clara",
      "type": "says",
-     "text": "You have kept that from me since March? And you did it to keep him out of a quarantine ward?",
+     "text": "You've kept that from me since March? And you did it to keep him out of a quarantine ward?",
      "next": "S12-120"
     },
     {
      "id": "S12-120",
      "speaker": "clara",
      "type": "says",
-     "text": "I am angry with you, Professor—and God help me, I am grateful too. Thank you for finally telling me plain.",
+     "text": "I'm angry with you, Professor. And God help me, I'm grateful too. Thank you for finally telling me plain.",
      "next": "S12-130",
      "effects": [
       {
@@ -1093,7 +1093,7 @@
      "id": "S12-130",
      "speaker": "mercer",
      "type": "says",
-     "text": "Low readings from an unheated hold. That is cold exposure, not an outbreak—though you had no right to butcher a medical log.",
+     "text": "Low readings from an unheated hold. That is cold exposure, not an outbreak. You still had no right to butcher a medical log.",
      "next": "S12-140"
     },
     {
@@ -1163,7 +1163,7 @@
      "id": "S12-200",
      "speaker": "mercer",
      "type": "says",
-     "text": "One candid morning does not buy you the combination to my safe, William. My lab work stays locked.",
+     "text": "One candid morning does not buy you the combination to my safe. My lab work stays locked.",
      "next": "S12-210"
     },
     {
@@ -1177,7 +1177,7 @@
      "id": "S12-220",
      "speaker": "mercer",
      "type": "says",
-     "text": "Straight back to paperwork, as usual. Very well—let us settle your sailing papers.",
+     "text": "Straight back to paperwork, as usual. All right. Your sailing papers.",
      "next": "S12-430"
     },
     {
@@ -1205,7 +1205,7 @@
      "id": "S12-260",
      "speaker": "mercer",
      "type": "says",
-     "text": "You should have told me in March, William. Still—you gave me the truth instead of another committee excuse.",
+     "text": "You should have told me in March. But that is the truth, and nobody else on this campus has tried it on me.",
      "next": "S12-270",
      "effects": [
       {
@@ -1238,7 +1238,7 @@
      "id": "S12-300",
      "speaker": "mercer",
      "type": "says",
-     "text": "The slide may be spoiled—I hope it is. Danforth had an appointment that afternoon, and he still refuses to sit for a blood draw.",
+     "text": "The slide may be spoiled. I hope it is. Danforth had an appointment that afternoon, and he still refuses to sit for a blood draw.",
      "next": "S12-310"
     },
     {
@@ -1271,7 +1271,7 @@
      "id": "S12-350",
      "speaker": "mercer",
      "type": "says",
-     "text": "A Boston clerk with a razor blade who only wanted March fourth through the ninth? Spare me, William.",
+     "text": "A Boston clerk with a razor blade who only wanted March fourth through the ninth? Spare me.",
      "next": "S12-360"
     },
     {

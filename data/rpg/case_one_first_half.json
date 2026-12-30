@@ -160,7 +160,7 @@
      "id": "S1-130",
      "speaker": "dyer",
      "type": "choice",
-     "text": "Come in, Arthur. Take your coat off—the radiator's running.",
+     "text": "Come in, Arthur. Take your coat off. The radiator's running.",
      "spoken": true,
      "next": "S1-140",
      "group": "S1-130"
@@ -194,14 +194,14 @@
      "id": "S1-150",
      "speaker": "gedney",
      "type": "says",
-     "text": "Clara says I'm stubborn. She sends her regards, by the way—and hopes you're sleeping better.",
+     "text": "Clara says I'm stubborn. She sends her regards, by the way, and she hopes you're sleeping better.",
      "next": "S1-200"
     },
     {
      "id": "S1-160",
      "speaker": "gedney",
      "type": "says",
-     "text": "I sent a note last Tuesday. My thesis chapters are behind, and—well, infirmaries smell too sharp.",
+     "text": "I sent a note last Tuesday. My thesis chapters are behind. And infirmaries smell so very sharp.",
      "next": "S1-170"
     },
     {
@@ -229,7 +229,7 @@
      "id": "S1-200",
      "speaker": "gedney",
      "type": "says",
-     "text": "Look, I marked page eighty with a ribbon. About pressure under deep ice—it reads quieter than it sounds.",
+     "text": "I marked page eighty for you with a ribbon. It is about pressure under deep ice. It reads quieter than it sounds.",
      "next": "S1-210"
     },
     {
@@ -284,7 +284,7 @@
      "id": "S1-250",
      "speaker": "gedney",
      "type": "says",
-     "text": "She'll be glad to hear it. Good night, Professor—and thank you for the book.",
+     "text": "She'll be glad to hear it. Good night, Professor. Thank you for the book.",
      "next": "S1-280",
      "effects": [
       {
@@ -304,7 +304,7 @@
      "id": "S1-270",
      "speaker": "gedney",
      "type": "says",
-     "text": "Forgive me—my fingers went stiff. Good night, Professor.",
+     "text": "Forgive me, my fingers went stiff. Good night, Professor.",
      "next": "S1-280"
     },
     {
@@ -350,7 +350,7 @@
      "id": "S2-040",
      "speaker": "mercer",
      "type": "says",
-     "text": "Two pages are gone from the binding—March fourth through the ninth. Care to explain?",
+     "text": "Two pages are gone from the binding. March fourth through the ninth. Care to explain?",
      "next": "S2-050"
     },
     {
@@ -403,7 +403,7 @@
      "id": "S2-080",
      "speaker": "mercer",
      "type": "says",
-     "text": "That's half an answer, and more than I expected. Take it—copy the surviving dates, then hand it back.",
+     "text": "That's half an answer, and more than I expected. Take it. Copy the surviving dates, then hand it back.",
      "next": "S2-090",
      "effects": [
       {
@@ -418,7 +418,7 @@
      "id": "S2-090",
      "speaker": "mercer",
      "type": "says",
-     "text": "Four cancelled appointments in ten months, William. Either Mr. Gedney sits on my exam table Friday, or I pull your clearance.",
+     "text": "Four cancelled appointments in ten months. Either Mr. Gedney sits on my exam table Friday, or I pull your clearance.",
      "next": "S2-220",
      "effects": [
       {
@@ -437,14 +437,14 @@
      "id": "S2-110",
      "speaker": "mercer",
      "type": "says",
-     "text": "Your wrist went rigid when I said March fourth. Don't insult my eyes, William.",
+     "text": "Your wrist went rigid when I said March fourth. Don't insult my eyes.",
      "next": "S2-120"
     },
     {
      "id": "S2-120",
      "speaker": "mercer",
      "type": "says",
-     "text": "I'm locking this in the infirmary safe—and Mrs. Whitmore will hear why my signature is delayed.",
+     "text": "This goes in the infirmary safe. And Mrs. Whitmore will hear why my signature is late.",
      "next": "S2-220",
      "effects": [
       {
@@ -500,7 +500,7 @@
      "id": "S2-150",
      "speaker": "dyer",
      "type": "thinks",
-     "text": "Clean razor cut along the spine. On the facing page, a faint pencil imprint: \"Specimen hold—subnormal.\"",
+     "text": "Clean razor cut along the spine. On the facing page, a faint pencil imprint: \"Specimen hold. Subnormal.\"",
      "next": "S2-160",
      "effects": [
       {
@@ -512,7 +512,7 @@
      "id": "S2-160",
      "speaker": "mercer",
      "type": "says",
-     "text": "False alarm. You're still standing by my chair, William—and I still want Gedney examined before Friday.",
+     "text": "False alarm. You're still standing by my chair, William. And I still want Gedney examined before Friday.",
      "next": "S2-220",
      "effects": [
       {
@@ -531,7 +531,7 @@
      "id": "S2-180",
      "speaker": "mercer",
      "type": "says",
-     "text": "You're hiding something from the voyage home—and I'm wiring Mrs. Whitmore before lunch.",
+     "text": "You're hiding something from the voyage home. I'm wiring Mrs. Whitmore before lunch.",
      "next": "S2-220",
      "effects": [
       {
@@ -585,7 +585,7 @@
      "id": "S2-220",
      "speaker": "mercer",
      "type": "says",
-     "text": "Confirm your storm report all you like, William. Paper remembers what men try to tear out.",
+     "text": "Confirm your storm report all you like. Paper remembers what men try to tear out.",
      "next": "END"
     }
    ]
@@ -603,7 +603,7 @@
      "id": "S3-010",
      "speaker": "armitage",
      "type": "says",
-     "text": "You're early, William. Or did Eleanor's committee send you to count my shelves?",
+     "text": "You are early, William. Or did Eleanor's committee send you to count my shelves?",
      "next": "S3-020"
     },
     {
@@ -774,7 +774,7 @@
      "id": "S3-160",
      "speaker": "armitage",
      "type": "says",
-     "text": "Closing the book won't change the weather, William. Your own ship never logged that hurricane.",
+     "text": "Closing the book will not change the weather, William. Your own ship never logged that hurricane.",
      "next": "S3-190",
      "effects": [
       {
@@ -800,7 +800,7 @@
      "id": "S3-190",
      "speaker": "armitage",
      "type": "says",
-     "text": "Sign Eleanor's paper tomorrow if you must. Just ask yourself why you're still afraid to read your own report.",
+     "text": "Sign Eleanor's paper tomorrow if you must. Only ask yourself why you are still afraid to read your own report.",
      "next": "S3-200"
     },
     {
