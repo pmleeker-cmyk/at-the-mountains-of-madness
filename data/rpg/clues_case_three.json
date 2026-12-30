@@ -1,0 +1,15 @@
+{
+ "clues": [
+  {
+   "id": "D2",
+   "title": "Danforth's blood test",
+   "summary": "Dr. Mercer looked at it herself. It is entirely ordinary."
+  },
+  {
+   "id": "G2",
+   "title": "Wilmarth's notebook",
+   "summary": "Gloucester sailor's phrases and small five-pointed drawings. When Wilmarth asked about them, Arthur honestly did not know."
+  }
+ ],
+ "conclusions": []
+}

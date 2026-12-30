@@ -1,0 +1,1147 @@
+{
+ "case": "case_three",
+ "part": "first_half",
+ "source": "NW Story 06A - Case Three, First Half",
+ "scenes": [
+  {
+   "id": "S13",
+   "room": "pabodie_workshop",
+   "title": "Prof. Pabodie's Workshop",
+   "date": "1931-10-20",
+   "time": "morning",
+   "description": "Machine oil and brass shavings scent the long engineering workshop beneath the Science Hall, where pale morning light falls through high factory glass. Prof. Frank H. Pabodie stands over his oak workbench with a spare thermal drill coil laid out in numbered pieces, wiping grease from his knuckles with a shop rag.",
+   "start": "S13-010",
+   "lines": [
+    {
+     "id": "S13-010",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Morning, Bill. Shut the door behind you—the hall draft sets my calipers shivering.",
+     "next": "S13-020"
+    },
+    {
+     "id": "S13-020",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Word reached the machine shop that Mrs. Whitmore wants two more names by tomorrow. I figured you'd be round before noon.",
+     "next": "S13-030"
+    },
+    {
+     "id": "S13-030",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Before we talk berths, give me a straight answer. You have been polite since last January, and I am tired of polite. What broke on my drill?",
+     "next": "S13-040"
+    },
+    {
+     "id": "S13-040",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "His knuckles are white on the shop rag. He has been carrying that question for nine months. Before I answer it, I want to see what he has on this bench.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look at the spare drill coil laid out in numbered pieces.",
+     "spoken": false,
+     "once": "workshop_coil",
+     "next": "S13-060",
+     "group": "S13-050"
+    },
+    {
+     "id": "S13-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Inspect the open drill maintenance log beside the bench vise.",
+     "spoken": false,
+     "once": "workshop_log",
+     "next": "S13-080",
+     "group": "S13-050"
+    },
+    {
+     "id": "S13-052",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Check the wooden crate of basalt rock cores under the lamp.",
+     "spoken": false,
+     "once": "workshop_cores",
+     "next": "S13-130",
+     "group": "S13-050"
+    },
+    {
+     "id": "S13-053",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Glance at the strapped canvas tool roll resting by the workshop door.",
+     "spoken": false,
+     "once": "workshop_tool_roll",
+     "next": "S13-180",
+     "group": "S13-050"
+    },
+    {
+     "id": "S13-054",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Settle at the bench and answer Pabodie's question.",
+     "spoken": false,
+     "next": "S13-200",
+     "group": "S13-050"
+    },
+    {
+     "id": "S13-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Copper windings, brass couplings, and steel collars lie in an exact row on oiled canvas, each part tagged in Frank's square pencil hand.",
+     "next": "S13-070"
+    },
+    {
+     "id": "S13-070",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He has stripped this spare down to the threads, looking for whatever he thinks failed last January. Not a single bearing shows wear.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The cloth-bound maintenance log for last January's thermal drill lies open beside the vise, its columns dense with pressure and load figures.",
+     "next": "S13-090"
+    },
+    {
+     "id": "S13-090",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Study the stress-test entries and binding closely.",
+     "spoken": false,
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 8,
+      "on_pass": "S13-100",
+      "on_fail": "S13-110"
+     },
+     "group": "S13-090"
+    },
+    {
+     "id": "S13-091",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the shop ledger where it lies.",
+     "spoken": false,
+     "next": "S13-120",
+     "group": "S13-090"
+    },
+    {
+     "id": "S13-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Four leaves near the middle have been copied out again in fresher ink. Same hand, neater margins. When I look up, he is studying the vise.",
+     "next": "S13-105",
+     "effects": [
+      {
+       "flag": "saw_drill_log"
+      }
+     ]
+    },
+    {
+     "id": "S13-105",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A careful man recopies a stained page. He also recopies one that he would rather nobody read. I cannot tell which this is.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-110",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Leave the shop book alone, Bill. That's department paperwork, not a geology exhibit.",
+     "next": "S13-115"
+    },
+    {
+     "id": "S13-115",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He reaches past my elbow, snaps the cloth ledger shut, and slides it under a stack of rolled blueprints.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-120",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Shop records are Frank's domain. No sense prying into his bench books while he is standing two feet away.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-130",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A slatted pine box holds short basalt cylinders tagged from Lake's early test bores, their grey faces dusty under the work lamp.",
+     "next": "S13-140"
+    },
+    {
+     "id": "S13-140",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Turn a core under the lamp and read the cut marks.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 8,
+      "on_pass": "S13-150",
+      "on_fail": "S13-160"
+     },
+     "group": "S13-140"
+    },
+    {
+     "id": "S13-141",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the cores in the crate.",
+     "spoken": false,
+     "next": "S13-170",
+     "group": "S13-140"
+    },
+    {
+     "id": "S13-150",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Smooth walls, an even glaze from collar to tip, no chatter and no wobble. Whatever he is afraid of, this bit cut true all the way down.",
+     "next": "S13-050",
+     "effects": [
+      {
+       "flag": "saw_clean_cores"
+      }
+     ]
+    },
+    {
+     "id": "S13-160",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Workshop dust has settled into the scoring, and my hand lens is in my other coat. I cannot read the cut marks like this.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-170",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Good Antarctic basalt, packed carefully in shavings. I have seen enough stone from that ridge to last a lifetime.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-180",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A heavy canvas roll sits buckled beside the door, packed with wrenches, brass fittings, and two spare pressure gauges wrapped in felt.",
+     "next": "S13-190"
+    },
+    {
+     "id": "S13-190",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He is half-packed already. Whether I put his name on Whitmore's list or not, Frank expects to see his drill again.",
+     "next": "S13-050"
+    },
+    {
+     "id": "S13-200",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I stood beside your rig at Lake's camp, Frank. Every valve on the housing was shut tight, and the pressure gauge sat flat at zero.",
+     "next": "S13-210",
+     "requires": {
+      "has": [
+       "can_ask_about_drill"
+      ]
+     },
+     "variant_of": "S13-200"
+    },
+    {
+     "id": "S13-210",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Shut valves and a dead needle? Then no seal blew, and no boiler split. Somebody turned that machine off properly, by hand.",
+     "next": "S13-220"
+    },
+    {
+     "id": "S13-220",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Some of the iron stiffness leaves his shoulders. He sets the grease rag down beside the coil and looks straight into my face.",
+     "next": "S13-230"
+    },
+    {
+     "id": "S13-225",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He waits for me. The rag goes round and round in his hands.",
+     "next": "S13-230",
+     "requires": {
+      "lacks": [
+       "can_ask_about_drill"
+      ]
+     },
+     "variant_of": "S13-200"
+    },
+    {
+     "id": "S13-230",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "You've been dodging me in the corridors since spring, Bill. Don't spare my feelings now—tell me plainly whether my gear failed those men.",
+     "next": "S13-240"
+    },
+    {
+     "id": "S13-240",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Your drill was sound, Frank. You are not to blame for what happened up there.",
+     "spoken": true,
+     "next": "S13-250",
+     "group": "S13-240"
+    },
+    {
+     "id": "S13-241",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "The committee report covers the camp, Frank. There is nothing to add to it.",
+     "spoken": true,
+     "next": "S13-270",
+     "group": "S13-240"
+    },
+    {
+     "id": "S13-242",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I am a geologist, not an engineer. I cannot swear nothing gave way in that cold.",
+     "spoken": true,
+     "next": "S13-290",
+     "group": "S13-240"
+    },
+    {
+     "id": "S13-250",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Good. That is all I wanted to hear—plain English, from the man who was there.",
+     "next": "S13-260",
+     "effects": [
+      {
+       "flag": "pabodie_trusts_dyer"
+      }
+     ]
+    },
+    {
+     "id": "S13-260",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He exhales like a man setting down a crate he has carried up four flights. He needed that word more than he would ever admit.",
+     "next": "S13-310"
+    },
+    {
+     "id": "S13-270",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "The report. Three pages of weather and polite sympathy. You sound like a trustee, Bill.",
+     "next": "S13-280"
+    },
+    {
+     "id": "S13-280",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He picks up a brass collar and turns it in his thumb, unsatisfied, yet he does not press me a second time.",
+     "next": "S13-310"
+    },
+    {
+     "id": "S13-290",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Then you might have said so last spring, instead of letting me guess over blueprints. A man can fix a bad valve if he knows that it failed.",
+     "next": "S13-300",
+     "effects": [
+      {
+       "flag": "pabodie_wary"
+      }
+     ]
+    },
+    {
+     "id": "S13-300",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "His jaw sets hard and he turns half away from me toward the vise. Leaving him with that doubt will not be forgotten easily.",
+     "next": "S13-310"
+    },
+    {
+     "id": "S13-310",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "One more thing, Bill. That hurricane in your report. How did a gale catch experienced men before they could even strike camp?",
+     "next": "S13-320"
+    },
+    {
+     "id": "S13-320",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Wind comes off the plateau faster than any barometer reads, Frank. Tell me, will that spare coil fit the old frame?",
+     "next": "S13-330"
+    },
+    {
+     "id": "S13-330",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "It will. And you change the subject faster than a Boston alderman, Bill, but I won't pry.",
+     "next": "S13-340"
+    },
+    {
+     "id": "S13-340",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He lets it go, and he lets me see him do it.",
+     "next": "S13-350"
+    },
+    {
+     "id": "S13-350",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "My best drill is still sitting on that plateau, and I mean to bring it home. If you put my name down tomorrow, I'll be on the pier with my kit.",
+     "next": "S13-360"
+    },
+    {
+     "id": "S13-360",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I have two berths and four names, Frank. I will let you know after the committee meets.",
+     "next": "S13-370"
+    },
+    {
+     "id": "S13-370",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Fair enough. Just bring a wrench if you leave me behind—geologists always strip the threads.",
+     "next": "S13-380"
+    },
+    {
+     "id": "S13-380",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He turns back to his brass windings as I step into the hall. Next on my list is Wilmarth, up on the third floor.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S14",
+   "room": "wilmarth_office",
+   "title": "Prof. Wilmarth's Office",
+   "date": "1931-10-20",
+   "time": "afternoon",
+   "description": "Stacks of folklore journals, yellowed clippings, and tied manuscript bundles crowd every chair and windowsill in Prof. Albert N. Wilmarth's cramped third-floor office. Wilmarth rises quickly from behind a leaning tower of folders, slightly out of breath, with a small black-bound shorthand notebook half-slipped beneath his desk blotter.",
+   "start": "S14-010",
+   "lines": [
+    {
+     "id": "S14-010",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "William! Come in—wait, let me move those Vermont broadsides off the chair—no, set them on the radiator, it's barely warm.",
+     "next": "S14-020"
+    },
+    {
+     "id": "S14-020",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I heard Mrs. Whitmore's charter is nearly set. If you have even one berth left, I can catalog coastal motifs, place-names, oral variants—I won't get underfoot, I promise.",
+     "next": "S14-030"
+    },
+    {
+     "id": "S14-030",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Half the faculty smiles behind his back, so he talks twice as fast to outrun the joke. Still, his eyes keep darting down to his blotter.",
+     "next": "S14-040"
+    },
+    {
+     "id": "S14-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The black linen corner of a pocket shorthand notebook sticks out from beneath his green blotter, beside two crumpled paper slips from the corner coffee shop.",
+     "next": "S14-050"
+    },
+    {
+     "id": "S14-050",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Slow down, Albert. You don't have to sell me a syllabus—and you don't need to keep pressing your palm on that blotter.",
+     "next": "S14-060"
+    },
+    {
+     "id": "S14-060",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Oh—that. It's nothing official, really, just field jottings. Well—actually, I ought to tell you, since he's your student, though it isn't quite decent of me.",
+     "next": "S14-070"
+    },
+    {
+     "id": "S14-070",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I have been buying Arthur Gedney coffee at the corner shop this past month. Just talking, you understand—and writing down a few odd things he lets slip.",
+     "next": "S14-080"
+    },
+    {
+     "id": "S14-080",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Buying a tired student coffee and taking shorthand behind his back. Albert knows that it looks shabby. I doubt he has told anyone else.",
+     "next": "S14-090"
+    },
+    {
+     "id": "S14-090",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "A turn of phrase can travel farther than the man who carries it, Albert. Show me where you think this one came from.",
+     "spoken": true,
+     "check": {
+      "skill": "occultism",
+      "difficulty": 8,
+      "on_pass": "S14-100",
+      "on_fail": "S14-160"
+     },
+     "group": "S14-090"
+    },
+    {
+     "id": "S14-091",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What is it that you are ashamed of, Albert? I am asking you, not accusing you.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S14-110",
+      "on_fail": "S14-170"
+     },
+     "group": "S14-090"
+    },
+    {
+     "id": "S14-092",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Keep the notebook shut, Albert. I don't need to read private coffeehouse gossip.",
+     "spoken": true,
+     "next": "S14-190",
+     "group": "S14-090"
+    },
+    {
+     "id": "S14-100",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "You mean that? Nobody in Science Hall has called my work scholarship since—well, never mind. Here, look at these three pages.",
+     "next": "S14-120"
+    },
+    {
+     "id": "S14-110",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "You're right. I felt like a snoop taking a sick boy's words down over doughnuts. Look at it yourself, William—tell me I'm not imagining things.",
+     "next": "S14-120"
+    },
+    {
+     "id": "S14-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Neat shorthand lines record Arthur dropping old Gloucester sailor phrases—\"thick o' fog,\" \"watch below\"—beside a coffeehouse napkin taped to the margin, covered in small five-pointed sketches.",
+     "next": "S14-130"
+    },
+    {
+     "id": "S14-130",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Below the napkin, Wilmarth has written in pencil: \"Asked where he learned the phrase, and what the figure was. He honestly did not know. He apologized to me.\"",
+     "next": "S14-140",
+     "effects": [
+      {
+       "clue": "G2"
+      }
+     ]
+    },
+    {
+     "id": "S14-140",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Arthur spent weeks on a ship with Henry Moulton, who came from Gloucester. And the figure is Lake's, line for line. Arthur must have watched him draw it every day.",
+     "next": "S14-155",
+     "requires": {
+      "has": [
+       "C1"
+      ]
+     },
+     "variant_of": "S14-140"
+    },
+    {
+     "id": "S14-145",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Arthur spent weeks on a ship with Henry Moulton, who came from Gloucester. And Lake was forever sketching five-pointed fossils. A boy picks up habits from his campmates.",
+     "next": "S14-155",
+     "requires": {
+      "lacks": [
+       "C1"
+      ]
+     },
+     "variant_of": "S14-140"
+    },
+    {
+     "id": "S14-155",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "It explains itself. Still, I am sorry for Arthur, apologizing for his own doodles, and I do not much like watching Albert turn him into a specimen.",
+     "next": "S14-200"
+    },
+    {
+     "id": "S14-160",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "No—no, you're humoring me the way the dean does. Let's leave it alone, William. I shouldn't have brought it up.",
+     "next": "S14-180"
+    },
+    {
+     "id": "S14-170",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Ashamed? I am a folklorist collecting speech idioms, William, not a schoolboy caught smoking! Let's talk about the expedition instead.",
+     "next": "S14-180"
+    },
+    {
+     "id": "S14-180",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He slides the black notebook into his top desk drawer, turns the brass key, and briskly rearranges a stack of clippings to change the subject.",
+     "next": "S14-200"
+    },
+    {
+     "id": "S14-190",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Probably wisest, yes—just rough jottings anyway. Still, I wish you knew how much a folklorist catches when people stop watching their tongues.",
+     "next": "S14-200"
+    },
+    {
+     "id": "S14-200",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "We both know now what he has been doing at that coffee shop. He is waiting to hear what I make of it.",
+     "next": "S14-210"
+    },
+    {
+     "id": "S14-210",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Careful fieldwork is worth doing, Albert—even when other departments smile at it.",
+     "spoken": true,
+     "next": "S14-220",
+     "group": "S14-210"
+    },
+    {
+     "id": "S14-211",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stop writing down what a sick young man says over coffee, Albert. Let Arthur recover in peace.",
+     "spoken": true,
+     "next": "S14-240",
+     "group": "S14-210"
+    },
+    {
+     "id": "S14-212",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Coffeehouse shorthand? If you pester my student again, I'll take that notebook straight to the committee.",
+     "spoken": true,
+     "next": "S14-260",
+     "group": "S14-210"
+    },
+    {
+     "id": "S14-220",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Thank you, William. Really—you don't know what it means to hear a scientist say that without a smirk.",
+     "next": "S14-230",
+     "effects": [
+      {
+       "flag": "wilmarth_trusts_dyer"
+      }
+     ]
+    },
+    {
+     "id": "S14-230",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He straightens his spectacles and, for once, says nothing more. I had not known that he could.",
+     "next": "S14-280"
+    },
+    {
+     "id": "S14-240",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "You're right, of course. He's been through enough without me hovering with a pencil. I'll put the book away.",
+     "next": "S14-250"
+    },
+    {
+     "id": "S14-250",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He looks chastened, though I doubt his curiosity will stay in a drawer for long.",
+     "next": "S14-280"
+    },
+    {
+     "id": "S14-260",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Threaten me with Mrs. Whitmore, will you? Fine—keep your geology and your polite blinders. My notes are my own business.",
+     "next": "S14-270",
+     "effects": [
+      {
+       "flag": "wilmarth_wary"
+      }
+     ]
+    },
+    {
+     "id": "S14-270",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The warmth vanishes from his face in an instant. He has been laughed at in these halls too many times to forgive a threat.",
+     "next": "S14-280"
+    },
+    {
+     "id": "S14-280",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "One thing before you go, William. Give me a berth on that ship. Let me prove that my discipline belongs on the ice beside yours.",
+     "next": "S14-290"
+    },
+    {
+     "id": "S14-290",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "The committee meets in the morning, Albert. I cannot promise you a place tonight.",
+     "next": "S14-300"
+    },
+    {
+     "id": "S14-300",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Understood—completely understood. Only remember me when you write those two names down, William.",
+     "next": "S14-310"
+    },
+    {
+     "id": "S14-310",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He is already turning back to his towers of paper as I close the door. Supper first, then back to my study.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S15",
+   "room": "study_landing",
+   "title": "Professor's Study",
+   "date": "1931-10-20",
+   "time": "evening",
+   "description": "Supper is over and the corridor outside Dyer's study has gone quiet except for the hiss of the hall radiator. Danforth waits on the landing beside the shut oak door, his flight cap twisted between his hands as Dyer climbs the last stair.",
+   "start": "S15-010",
+   "lines": [
+    {
+     "id": "S15-010",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Evening, Professor. Sorry to camp on your landing—after Thursday, I figured you were the one man on campus who'd hear me out straight.",
+     "next": "S15-040",
+     "requires": {
+      "has": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "variant_of": "S15-010"
+    },
+    {
+     "id": "S15-020",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Don't worry, Professor, I didn't touch your doorknob. I know how you looked at me Thursday, but I'm not letting that ship sail without my say.",
+     "next": "S15-040",
+     "requires": {
+      "has": [
+       "danforth_wary"
+      ]
+     },
+     "variant_of": "S15-010"
+    },
+    {
+     "id": "S15-030",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Evening, Professor. Hope I'm not interrupting your supper—I heard the roster closes tomorrow, and I wanted five minutes before you turn in.",
+     "next": "S15-040",
+     "requires": {
+      "lacks": [
+       "danforth_trusts_dyer",
+       "danforth_wary"
+      ]
+     },
+     "variant_of": "S15-010"
+    },
+    {
+     "id": "S15-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I unlock the study and switch on the green desk lamp. Danforth steps inside, glancing once down the empty hall before easing the door shut.",
+     "next": "S15-050",
+     "room": "study"
+    },
+    {
+     "id": "S15-050",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Half of Arkham already thinks I lost my nerve last January. If my name isn't on that sailing list tomorrow, they'll be sure of it.",
+     "next": "S15-060"
+    },
+    {
+     "id": "S15-060",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Sit down, Danforth. Pride is a poor reason to fly back into an Antarctic summer. Tell me the real one.",
+     "next": "S15-070"
+    },
+    {
+     "id": "S15-070",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Fair enough. I'd sooner look at those mountains again in plain daylight than lie awake upstairs at Mrs. Albright's, thinking about them until spring.",
+     "next": "S15-080"
+    },
+    {
+     "id": "S15-080",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Besides, the plateau never whispers behind its hand at breakfast, and the rations taste better than Mrs. Albright's burnt toast.",
+     "next": "S15-090"
+    },
+    {
+     "id": "S15-090",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A crooked grin flashes and disappears. Beneath the tired nerves, he is still the sharp young pilot who kept my wings level in a crosswind.",
+     "next": "S15-100"
+    },
+    {
+     "id": "S15-100",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I know I haven't been easy to talk to, sir. There are things from last January I am not going to talk about—not to Mercer, not to anyone.",
+     "next": "S15-110"
+    },
+    {
+     "id": "S15-110",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I can still read a compass and land on snow, Professor. That's what you need up there.",
+     "next": "S15-120"
+    },
+    {
+     "id": "S15-120",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Dr. Mercer and I have been honest with each other, and it has done us both good. If he gave her one vial of blood tonight, she might leave him in peace.",
+     "next": "S15-130",
+     "requires": {
+      "has": [
+       "danforth_trusts_dyer",
+       "mercer_ally"
+      ]
+     },
+     "variant_of": "S15-120"
+    },
+    {
+     "id": "S15-125",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Dr. Mercer still answers when I knock. If he gave her one vial of blood tonight, she might leave him in peace.",
+     "next": "S15-130",
+     "requires": {
+      "has": [
+       "danforth_trusts_dyer",
+       "voyage_log_confessed"
+      ]
+     },
+     "variant_of": "S15-120"
+    },
+    {
+     "id": "S15-130",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "No orders, Danforth. Walk over to Dr. Mercer with me tonight and give her one vial of blood. It would take the wind out of her sails.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S15-140",
+      "on_fail": "S15-260"
+     },
+     "group": "S15-130"
+    },
+    {
+     "id": "S15-131",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave Dr. Mercer out of tonight. Get some sleep, Danforth, and let me handle the committee.",
+     "spoken": true,
+     "next": "S15-280",
+     "group": "S15-130"
+    },
+    {
+     "id": "S15-140",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You won't leave me in there alone with her? All right. If you walk over with me, Professor, let's get it over with tonight.",
+     "next": "S15-150"
+    },
+    {
+     "id": "S15-150",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We cross the dark quad together. Dr. Mercer is still at her infirmary desk under a single white lamp, and she wastes no words when we step in.",
+     "next": "S15-160",
+     "room": "infirmary"
+    },
+    {
+     "id": "S15-160",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Roll up your sleeve, Mr. Danforth, and stop gripping the chair arms. One vial, and you can have your arm back.",
+     "next": "S15-170"
+    },
+    {
+     "id": "S15-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth stares fixedly at the wall chart while she draws the blood, labels the glass, and carries it straight to her microscope bench.",
+     "next": "S15-180"
+    },
+    {
+     "id": "S15-180",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Twenty minutes, and there is nothing here to excite a first-year student. Red count, white count, smear. All as dull as dishwater.",
+     "next": "S15-190",
+     "effects": [
+      {
+       "clue": "D2"
+      }
+     ]
+    },
+    {
+     "id": "S15-190",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You are running on black coffee and four hours of sleep, Mr. Danforth, not a polar mystery. Button your cuff and go home to bed.",
+     "next": "S15-200"
+    },
+    {
+     "id": "S15-200",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You hear that, Professor? Dull as dishwater. I'll wait by the outer door while I find my scarf.",
+     "next": "S15-210"
+    },
+    {
+     "id": "S15-210",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "A word alone, William. That slide I showed you from May—it must have been spoiled in the stain after all. I am glad we checked.",
+     "next": "S15-225",
+     "requires": {
+      "has": [
+       "C3"
+      ]
+     },
+     "variant_of": "S15-210"
+    },
+    {
+     "id": "S15-220",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "He is wound too tight, William, but his blood is sound. Keep that in mind when you pick your crew tomorrow.",
+     "next": "S15-225",
+     "requires": {
+      "lacks": [
+       "C3"
+      ]
+     },
+     "variant_of": "S15-210"
+    },
+    {
+     "id": "S15-225",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Outside on the infirmary steps, Danforth pulls his flight cap straight, looking lighter than I have seen him since winter.",
+     "next": "S15-230",
+     "room": "infirmary_steps"
+    },
+    {
+     "id": "S15-230",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Thank you for walking over with me, sir. I hope I'm on your list tomorrow—either way, I'll sleep tonight.",
+     "next": "S15-240"
+    },
+    {
+     "id": "S15-240",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Good night, Danforth. I will give you my answer after the committee meets.",
+     "next": "S15-350"
+    },
+    {
+     "id": "S15-260",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I appreciate you asking straight instead of ordering me, Professor—truly. I just can't sit under her lamp tonight. I'm sorry.",
+     "next": "S15-270"
+    },
+    {
+     "id": "S15-270",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "There is no anger in it. He has simply had enough of being looked at.",
+     "next": "S15-340"
+    },
+    {
+     "id": "S15-280",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Thank you, sir. I'll turn in early for once—and I'll be ready if you call my name tomorrow.",
+     "next": "S15-340"
+    },
+    {
+     "id": "S15-290",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He would not go near the infirmary on my word, and I have not earned the right to ask. All I can decide is how I send him back down the stairs.",
+     "next": "S15-300",
+     "requires": {
+      "lacks": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "variant_of": "S15-120"
+    },
+    {
+     "id": "S15-295",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "If Dr. Mercer and I were speaking, I might ask something of him tonight. We are not. All I can decide is how I send him back down the stairs.",
+     "next": "S15-300",
+     "requires": {
+      "has": [
+       "danforth_trusts_dyer",
+       "voyage_log_denied"
+      ]
+     },
+     "variant_of": "S15-120"
+    },
+    {
+     "id": "S15-300",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You flew well last January, Danforth. Arkham gossip has a short memory—get some rest tonight.",
+     "spoken": true,
+     "next": "S15-310",
+     "group": "S15-300"
+    },
+    {
+     "id": "S15-301",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Keep your flight log in order, Danforth. The committee will weigh every name strictly on the record.",
+     "spoken": true,
+     "next": "S15-325",
+     "group": "S15-300"
+    },
+    {
+     "id": "S15-310",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I needed to hear that, Professor. Truly—thank you. I'll wait for your word tomorrow.",
+     "next": "S15-320",
+     "effects": [
+      {
+       "flag": "danforth_steadier"
+      }
+     ]
+    },
+    {
+     "id": "S15-320",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "His grip on the flight cap loosens. He takes the stairs like a man who has been let off something.",
+     "next": "S15-350"
+    },
+    {
+     "id": "S15-325",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Strictly on the record. Right—I'll leave my hours with the clerk. Good night, Professor.",
+     "next": "S15-330"
+    },
+    {
+     "id": "S15-330",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He pulls his cap low and steps back onto the landing without another word.",
+     "next": "S15-350"
+    },
+    {
+     "id": "S15-340",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Good night, Danforth. I will let you know after the committee meets in the morning.",
+     "next": "S15-350"
+    },
+    {
+     "id": "S15-350",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Alone again under the green desk lamp, I set Mrs. Whitmore's note flat on the blotter. Four names, two berths, and the committee at nine.",
+     "next": "S15-360",
+     "room": "study"
+    },
+    {
+     "id": "S15-360",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Frank Pabodie can keep any rig or radio running in a gale—yet if I hide what happened on that plateau, he will smell the lie.",
+     "next": "S15-370"
+    },
+    {
+     "id": "S15-370",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Albert Wilmarth catches patterns the rest of us walk right past—yet his eagerness could carry him too far from the tents.",
+     "next": "S15-380"
+    },
+    {
+     "id": "S15-380",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Danforth knows every ridge and air current over that coast—yet I do not know how much more strain his nerve can take.",
+     "next": "S15-390"
+    },
+    {
+     "id": "S15-390",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Evelyn Mercer brings sharp clinical eyes and a steady hand—yet she answers to no one, and she will not bend to protect my peace of mind.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}
