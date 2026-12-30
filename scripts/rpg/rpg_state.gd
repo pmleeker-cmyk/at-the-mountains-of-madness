@@ -18,6 +18,7 @@ var room_id: String = "study"
 var current_line_id: String = ""
 var awaiting_room_explore: bool = false
 var scene_ended: bool = false
+var game_ended: bool = false
 var gedney_arrived: bool = false
 var gedney_departed: bool = false
 var mercer_away: bool = false
@@ -107,6 +108,7 @@ func start_new_case(storage_dir: String, slot_idx: int = -1, preserve_rng_seed: 
 	transcript.clear()
 	last_check_result.clear()
 	scene_ended = false
+	game_ended = false
 	pending_scene_transition = ""
 	pending_room_change = ""
 
@@ -117,17 +119,21 @@ func start_new_case(storage_dir: String, slot_idx: int = -1, preserve_rng_seed: 
 
 
 ## Begins a playable scene (S1, S2, or S3), placing Dyer at that room's spawn and entering its start line.
+## Skips scene if its `requires` is not met.
 func begin_scene(target_scene_id: String) -> bool:
 	_ensure_loaded()
 	var scenes: Dictionary = _all_cases.get("scenes", {})
 	if not scenes.has(target_scene_id):
 		return false
+	var sc: Dictionary = scenes[target_scene_id]
+	if sc.has("requires") and not RpgContentLoader.requirements_met(sc.get("requires"), clues, flags, case_id, trust):
+		return false
 	scene_id = target_scene_id
-	var sc: Dictionary = scenes[scene_id]
 	case_id = String(sc.get("case", case_id))
 	room_id = String(sc.get("room", "study"))
 	awaiting_room_explore = false
 	scene_ended = false
+	game_ended = false
 	gedney_arrived = false
 	gedney_departed = false
 	mercer_away = false
@@ -152,8 +158,19 @@ func begin_scene(target_scene_id: String) -> bool:
 
 func next_playable_scene_id() -> String:
 	var idx := PLAYABLE_SCENES.find(scene_id)
-	if idx >= 0 and idx + 1 < PLAYABLE_SCENES.size():
-		return PLAYABLE_SCENES[idx + 1]
+	if idx < 0:
+		return ""
+	var candidate_idx := idx + 1
+	while candidate_idx < PLAYABLE_SCENES.size():
+		var cand_id: String = PLAYABLE_SCENES[candidate_idx]
+		var sc := get_scene_by_id(cand_id)
+		if sc.is_empty():
+			candidate_idx += 1
+			continue
+		if sc.has("requires") and not RpgContentLoader.requirements_met(sc.get("requires"), clues, flags, case_id, trust):
+			candidate_idx += 1
+			continue
+		return cand_id
 	return ""
 
 
@@ -274,7 +291,7 @@ func get_available_choices() -> Array[Dictionary]:
 		var once_key := String(ln.get("once", ""))
 		if once_key != "" and bool(used_once.get(once_key, false)):
 			continue
-		if ln.has("requires") and not RpgContentLoader.requirements_met(ln.get("requires"), clues, flags, case_id):
+		if ln.has("requires") and not RpgContentLoader.requirements_met(ln.get("requires"), clues, flags, case_id, trust):
 			continue
 		if talk_person != "" and once_key == "":
 			exit_choices.append(ln)
@@ -400,7 +417,7 @@ func _resolve_next_visible_id(start_id: String) -> String:
 	var lines_by_id: Dictionary = sc.get("lines_by_id", {})
 	var variants: Dictionary = sc.get("variants", {})
 
-	while cur != "" and cur != "END":
+	while cur != "" and cur != "END" and cur != "END_GAME":
 		if visited.has(cur):
 			return "END"
 		visited[cur] = true
@@ -412,7 +429,7 @@ func _resolve_next_visible_id(start_id: String) -> String:
 			var matched_id := ""
 			for v_v in (variants[var_key] as Array):
 				var vln: Dictionary = v_v as Dictionary
-				if RpgContentLoader.requirements_met(vln.get("requires"), clues, flags, case_id):
+				if RpgContentLoader.requirements_met(vln.get("requires"), clues, flags, case_id, trust):
 					matched_id = String(vln.get("id", ""))
 					break
 			if matched_id != "":
@@ -420,17 +437,21 @@ func _resolve_next_visible_id(start_id: String) -> String:
 			cur = String(ln.get("next", "END"))
 			continue
 		var grp := String(ln.get("group", ""))
-		if grp == "" and ln.has("requires") and not RpgContentLoader.requirements_met(ln.get("requires"), clues, flags, case_id):
+		if grp == "" and ln.has("requires") and not RpgContentLoader.requirements_met(ln.get("requires"), clues, flags, case_id, trust):
 			cur = String(ln.get("next", "END"))
 			continue
 		return cur
-	return "END"
+	return cur if cur == "END_GAME" else "END"
 
 
 func _handle_scene_end() -> void:
 	awaiting_room_explore = false
 	clue_picker_open = false
 	active_show_clue_queue.clear()
+	if game_ended:
+		scene_ended = true
+		pending_scene_transition = ""
+		return
 	var nxt_scene := next_playable_scene_id()
 	if nxt_scene != "":
 		pending_scene_transition = nxt_scene
@@ -470,7 +491,9 @@ func _update_staging_for_line(target_id: String, ln: Dictionary) -> void:
 
 func _enter_line(target_id: String, clear_transcript: bool = false) -> void:
 	var resolved_id := _resolve_next_visible_id(target_id)
-	if resolved_id == "END":
+	if resolved_id == "END" or resolved_id == "END_GAME":
+		if resolved_id == "END_GAME":
+			game_ended = true
 		_handle_scene_end()
 		return
 	var ln := get_line(resolved_id)
@@ -509,9 +532,9 @@ func _enter_line(target_id: String, clear_transcript: bool = false) -> void:
 	# If the line immediately transitions (after skipping unmet-requires lines) into an in-dialogue choice group,
 	# expose those choices directly below this line so the player sees prompt + choices together.
 	var nxt := String(ln.get("next", ""))
-	if nxt != "" and nxt != "END":
+	if nxt != "" and nxt != "END" and nxt != "END_GAME":
 		var nxt_resolved := _resolve_next_visible_id(nxt)
-		if nxt_resolved != "" and nxt_resolved != "END":
+		if nxt_resolved != "" and nxt_resolved != "END" and nxt_resolved != "END_GAME":
 			var nxt_ln := get_line(nxt_resolved)
 			var nxt_grp := String(nxt_ln.get("group", ""))
 			if nxt_grp != "" and not (scene_id == "S1" and nxt_grp == STUDY_EXPLORE_GROUP):
@@ -534,7 +557,7 @@ func resolve_show_clue(person: String, clue_id: String, peek_only: bool = false)
 		var entries: Array = pclues[clue_id] as Array
 		for ei in range(entries.size()):
 			var entry: Dictionary = entries[ei] as Dictionary
-			if RpgContentLoader.requirements_met(entry.get("requires"), clues, flags, case_id):
+			if RpgContentLoader.requirements_met(entry.get("requires"), clues, flags, case_id, trust):
 				return {
 					"ok": true,
 					"lines": (entry.get("lines", []) as Array).duplicate(true),
@@ -609,7 +632,7 @@ func show_clue_to_person(clue_id: String) -> Dictionary:
 ## Advances a non-choice line (or queued show_clues.json response line).
 ## Returns the new state: "line", "choices", "explore", "transition", or "end".
 func advance_line() -> String:
-	if not active or scene_ended:
+	if not active or scene_ended or game_ended:
 		return "end"
 	if pending_scene_transition != "":
 		return "transition"
@@ -730,6 +753,7 @@ func serialize() -> Dictionary:
 		"current_line_id": current_line_id,
 		"awaiting_room_explore": awaiting_room_explore,
 		"scene_ended": scene_ended,
+		"game_ended": game_ended,
 		"gedney_arrived": gedney_arrived,
 		"gedney_departed": gedney_departed,
 		"mercer_away": mercer_away,
@@ -775,6 +799,7 @@ func deserialize(d: Dictionary) -> bool:
 	current_line_id = String(d.get("current_line_id", ""))
 	awaiting_room_explore = bool(d.get("awaiting_room_explore", false))
 	scene_ended = bool(d.get("scene_ended", false))
+	game_ended = bool(d.get("game_ended", false))
 	gedney_arrived = bool(d.get("gedney_arrived", false))
 	gedney_departed = bool(d.get("gedney_departed", false))
 	mercer_away = bool(d.get("mercer_away", false))

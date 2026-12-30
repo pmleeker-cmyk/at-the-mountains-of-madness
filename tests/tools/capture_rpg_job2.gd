@@ -302,7 +302,15 @@ func _run() -> void:
 		TestRpgJob1Study._choose_by_id(_main, "S2-062")
 		TestRpgJob1Study._advance_until_explore_or_choices(_main)
 		TestRpgJob1Study._complete_room_transition(_main)
-		TestRpgJob1Study._advance_until_explore_or_choices(_main)
 		await _capture_room_suite("library", "library")
+
+		# Close picture of the reading table with the banker's lamps and Gothic window behind it
+		_main.rpg.ui._dialogue_layer.visible = false
+		_main.rpg.ui._explore_layer.visible = false
+		_main.actors.set_rpg_camera_target(Vector3(16.50, 1.75, 0.50), Vector3(16.50, 1.15, -1.80), 38.0, true)
+		for _i in range(16):
+			_main.step_simulation(DT)
+		var table_win_img := await _snap_img()
+		_save_img(table_win_img, "library_reading_table_window_1080p")
 
 	get_tree().quit(0)

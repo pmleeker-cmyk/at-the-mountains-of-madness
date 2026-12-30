@@ -2410,14 +2410,9 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 				aft_glass_idx += 1
 				mi.material_override = CampusMaterials.picture("arkham_aft_%d" % aft_glass_idx, atex, 0.22, 1.45)
 			elif part == "WindowSky":
-				# Mask Gothic lancet top & oculus sky strictly inside the pointed stone openings (no white ears sticking out!)
-				var qm := mi.mesh as QuadMesh
-				var asp := (qm.size.x / maxf(0.1, qm.size.y)) if qm != null else 1.0
-				var atex := WindowViews.arkham_day("afternoon", aft_glass_idx, asp, true)
-				aft_glass_idx += 1
-				var shape := "oculus" if mi.position.y > 3.45 else ("lancet_tip" if mi.position.y > 3.05 else "lancet_arch")
-				mi.position.z = WALL_Z + 0.14
-				mi.material_override = _mask_gothic_sky_material(atex, shape, "arkham_aft_sky_%d" % aft_glass_idx)
+				# Upper tracery quads at y > 2.5 lie behind the stone arch at z = -3.16 and leak past stone at oblique camera angles.
+				# Remove/hide them completely so zero white shapes show outside the stone arches!
+				mi.visible = false
 			elif part == "WindowRain":
 				mi.visible = false
 			elif part == "WindowMist":
@@ -2444,23 +2439,29 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 			# Dull specular reflection on shelf fronts, gallery floor edge, and dark iron so zero edges flash white
 			var darken := 0.82 if model in ["mezzanine", "stack_lower", "stack_upper"] else 0.92
 			_matte_library_furniture(n, darken)
-		if model == "lectern" or model == "reading_table" or model == "card_catalog":
-			# Crisp warm emerald glass glow directly ON each 3D banker's lamp shade (zero offset smear)
+		if model == "reading_table":
+			# Two banker's desk lamps on the long reading table: full emerald glass half-cylinder shades over bulb glowing softly
+			_add_banker_lamp_shade(n, Vector3(-0.70, 1.20, -0.063), 0.30, 0.055, "Left")
+			_add_banker_lamp_shade(n, Vector3(0.70, 1.20, -0.063), 0.30, 0.055, "Right")
+		elif model == "card_catalog":
+			# One banker's desk lamp on the card catalog: full emerald glass half-cylinder shade over bulb glowing softly
+			_add_banker_lamp_shade(n, Vector3(-0.48, 1.8175, -0.049), 0.25, 0.048, "Catalog")
+		elif model == "lectern":
 			for dm_v in n.find_children("*", "MeshInstance3D", true, false):
 				var dm := dm_v as MeshInstance3D
 				if dm.mesh == null:
 					continue
 				for s in range(dm.mesh.get_surface_count()):
 					var cur_m := dm.get_active_material(s) as StandardMaterial3D
-					if cur_m != null and (cur_m.resource_name.contains("BankerGlass") or cur_m.resource_name.contains("LampGreen") or cur_m.resource_name.contains("GreenGlass") or cur_m.resource_name.contains("Shade")):
+					if cur_m != null and cur_m.resource_name.contains("BankerGlass"):
 						var shade_m := cur_m.duplicate() as StandardMaterial3D
-						shade_m.albedo_color = Color(0.06, 0.46, 0.18)
-						shade_m.roughness = 0.24
+						shade_m.albedo_color = Color(0.06, 0.40, 0.16)
+						shade_m.roughness = 0.20
 						shade_m.metallic = 0.0
-						shade_m.metallic_specular = 0.16
+						shade_m.metallic_specular = 0.28
 						shade_m.emission_enabled = true
-						shade_m.emission = Color(0.10, 0.72, 0.26)
-						shade_m.emission_energy_multiplier = 1.65
+						shade_m.emission = Color(0.08, 0.60, 0.22)
+						shade_m.emission_energy_multiplier = 1.35
 						dm.set_surface_override_material(s, shade_m)
 
 	# Tune ceiling chandeliers down so tall afternoon windows + banker's lamps dominate while dark stacks tower behind
@@ -2682,4 +2683,143 @@ static func _mask_gothic_sky_material(src_tex: Texture2D, shape: String, key: St
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.alpha_scissor_threshold = 0.5
 	return mat
+
+
+## Builds a 3D half-cylinder mesh arched over the bulb along the X axis.
+## The half-cylinder arches along the local Y-Z plane from -Z to +Z over +Y (theta 0 to PI),
+## with circular half-disc caps at x = -length/2 and x = +length/2.
+static func _make_banker_half_cylinder_mesh(length: float, radius: float, segments: int = 16) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	var half_len := length * 0.5
+	# Outer curved mantle: theta from 0 to PI (z = -radius * cos(theta), y = radius * sin(theta))
+	for i in range(segments + 1):
+		var frac := float(i) / float(segments)
+		var theta := frac * PI
+		var nz := -cos(theta)
+		var ny := sin(theta)
+		var pz := radius * nz
+		var py := radius * ny
+
+		verts.append(Vector3(-half_len, py, pz))
+		normals.append(Vector3(0.0, ny, nz))
+		uvs.append(Vector2(0.0, frac))
+
+		verts.append(Vector3(half_len, py, pz))
+		normals.append(Vector3(0.0, ny, nz))
+		uvs.append(Vector2(1.0, frac))
+
+	for i in range(segments):
+		var v0 := i * 2
+		var v1 := v0 + 1
+		var v2 := (i + 1) * 2
+		var v3 := v2 + 1
+		indices.append(v0)
+		indices.append(v2)
+		indices.append(v3)
+		indices.append(v0)
+		indices.append(v3)
+		indices.append(v1)
+
+	# Left cap at x = -half_len (normal = Vector3(-1, 0, 0))
+	var left_center_idx := verts.size()
+	verts.append(Vector3(-half_len, 0.0, 0.0))
+	normals.append(Vector3(-1.0, 0.0, 0.0))
+	uvs.append(Vector2(0.5, 0.5))
+	for i in range(segments + 1):
+		var frac := float(i) / float(segments)
+		var theta := frac * PI
+		var nz := -cos(theta)
+		var ny := sin(theta)
+		verts.append(Vector3(-half_len, radius * ny, radius * nz))
+		normals.append(Vector3(-1.0, 0.0, 0.0))
+		uvs.append(Vector2(0.5 + 0.5 * nz, 0.5 + 0.5 * ny))
+	for i in range(segments):
+		indices.append(left_center_idx)
+		indices.append(left_center_idx + 2 + i)
+		indices.append(left_center_idx + 1 + i)
+
+	# Right cap at x = +half_len (normal = Vector3(1, 0, 0))
+	var right_center_idx := verts.size()
+	verts.append(Vector3(half_len, 0.0, 0.0))
+	normals.append(Vector3(1.0, 0.0, 0.0))
+	uvs.append(Vector2(0.5, 0.5))
+	for i in range(segments + 1):
+		var frac := float(i) / float(segments)
+		var theta := frac * PI
+		var nz := -cos(theta)
+		var ny := sin(theta)
+		verts.append(Vector3(half_len, radius * ny, radius * nz))
+		normals.append(Vector3(1.0, 0.0, 0.0))
+		uvs.append(Vector2(0.5 - 0.5 * nz, 0.5 + 0.5 * ny))
+	for i in range(segments):
+		indices.append(right_center_idx)
+		indices.append(right_center_idx + 1 + i)
+		indices.append(right_center_idx + 2 + i)
+
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = normals
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = indices
+
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+
+## Adds a full 3D emerald glass banker's desk lamp shade over the bulb that glows softly from inside.
+static func _add_banker_lamp_shade(parent: Node3D, local_pos: Vector3, length: float, radius: float, name_suffix: String) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "BankerShade_" + name_suffix
+	mi.mesh = _make_banker_half_cylinder_mesh(length, radius, 16)
+	mi.position = local_pos
+
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "BankerEmeraldGlass_" + name_suffix
+	mat.albedo_color = Color(0.06, 0.40, 0.16)
+	mat.roughness = 0.20
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.28
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.emission_enabled = true
+	mat.emission = Color(0.08, 0.60, 0.22)
+	mat.emission_energy_multiplier = 1.35
+	mi.material_override = mat
+
+	# Inner glowing warm incandescent bulb
+	var bulb := MeshInstance3D.new()
+	bulb.name = "Bulb"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.012
+	cyl.bottom_radius = 0.012
+	cyl.height = length * 0.72
+	bulb.mesh = cyl
+	bulb.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	bulb.position = Vector3(0.0, radius * 0.20, 0.0)
+	var bmat := StandardMaterial3D.new()
+	bmat.resource_name = "BankerBulbLit"
+	bmat.albedo_color = Color(1.0, 0.95, 0.82)
+	bmat.emission_enabled = true
+	bmat.emission = Color(1.0, 0.88, 0.60)
+	bmat.emission_energy_multiplier = 2.8
+	bulb.material_override = bmat
+	mi.add_child(bulb)
+
+	# Local warm omni light casting a soft golden pool on the reading table / catalog surface
+	var lamp_light := OmniLight3D.new()
+	lamp_light.name = "ShadePoolLight"
+	lamp_light.light_color = Color(1.0, 0.88, 0.62)
+	lamp_light.light_energy = 0.85
+	lamp_light.omni_range = 2.4
+	lamp_light.omni_attenuation = 1.35
+	lamp_light.shadow_enabled = false
+	lamp_light.position = Vector3(0.0, -0.04, 0.0)
+	mi.add_child(lamp_light)
+
+	parent.add_child(mi)
 
