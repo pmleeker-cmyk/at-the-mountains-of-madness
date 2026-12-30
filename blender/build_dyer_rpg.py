@@ -199,7 +199,7 @@ def stance(rig):
         turn(rig, f"clavicle.{s}", (0, 1, 0), 2 * k); turn(rig, f"shoulder01.{s}", (0, 1, 0), 4 * k); turn(rig, f"shoulder01.{s}", (0, 0, 1), -3 * k)
         turn(rig, f"upperarm01.{s}", (0, 1, 0), 33 * k); turn(rig, f"upperarm01.{s}", (1, 0, 0), 5)
         turn(rig, f"lowerarm01.{s}", (0, 1, 0), 3 * k); turn(rig, f"lowerarm01.{s}", (1, 0, 0), 4)
-        roll(rig, f"lowerarm01.{s}", -8 * k); roll(rig, f"lowerarm02.{s}", -14 * k)
+        roll(rig, f"lowerarm01.{s}", 4 * k); roll(rig, f"lowerarm02.{s}", 8 * k)
         for i in range(2, 6):
             for j, a in ((1, 10 + 3 * i), (2, 14 + 2 * i), (3, 9)): curl(rig, f"finger{i}-{j}.{s}", a, k)
         turn(rig, f"upperleg01.{s}", (0, 1, 0), 7.6 * k); turn(rig, f"foot.{s}", (0, 1, 0), -7.6 * k)
@@ -365,12 +365,26 @@ def satchel(rig, obs):
     for o in made: glue(o, rig, "root")
     join("Dyer_satchel", made + [strap], obs)
 
+def export(rig, obs):
+    path = os.path.join(HERE, "..", "assets", "models", "char_dyer_rpg.glb"); bpy.ops.object.select_all(action="DESELECT")
+    rig.rotation_euler = (0, 0, math.radians(90))                   # the game's figures face +X
+    rig.animation_data.action = None; bpy.context.scene.render.fps = 30
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=False, export_optimize_animation_size=True, export_image_format="AUTO", export_apply=False)
+    rig.rotation_euler = (0, 0, 0); print("wrote", os.path.normpath(path), os.path.getsize(path) // 1024, "KB")
+
 if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--render") + 1] if "--render" in sys.argv else None
     rig, obs = build(*(sys.argv[sys.argv.index("--hair") + 1:][:1] if "--hair" in sys.argv else ()))
     print({n: len(o.data.polygons) for n, o in obs.items()})
+    import dyer_rpg_motion as motion
+    acts = motion.make_all(rig, sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None)
+    if "--no-export" not in sys.argv: export(rig, obs)
     if out:
-        lights(); tag = sys.argv[sys.argv.index("--hair") + 1] if "--hair" in sys.argv else "x"
-        scene((1.1, -3.6, 1.45), (0, 0, .92), 62, (620, 1000), 24, f"{out}/full_{tag}.png")
-        scene((-1.5, -3.2, 1.45), (0, 0, .92), 62, (620, 1000), 24, f"{out}/side_{tag}.png")
-        scene((.28, -.95, 1.68), (0, -.02, 1.63), 85, (760, 760), 32, f"{out}/face_{tag}.png")
+        lights(); s = bpy.context.scene; s.render.fps = motion.FPS
+        def shot(clip, frame, name, cam, look, lens, res):
+            if clip: rig.animation_data.action = acts[clip]; s.frame_set(frame)
+            scene(cam, look, lens, res, 16, f"{out}/{name}.png")
+        if "idle" in acts:
+            shot("idle", 0, "full_x", (1.1, -3.6, 1.45), (0, 0, .92), 62, (620, 1000)); shot("idle", 0, "side_x", (-2.2, -2.9, 1.45), (0, 0, .92), 62, (620, 1000)); shot("idle", 0, "face_x", (.28, -.95, 1.68), (0, -.02, 1.62), 85, (760, 760))
+        for c, fr in (("walk", (0, 4, 8, 12, 15, 19, 23, 27)), ("talk", (60, 130)), ("listen", (128,)), ("reach", (20,))):
+            for f in fr if c in acts else (): shot(c, f, f"{c}_{f:03d}", (-3.4, -1.6, 1.3) if c == "walk" else (-1.7, -3.1, 1.4), (0, 0, .92), 62, (300, 520))
