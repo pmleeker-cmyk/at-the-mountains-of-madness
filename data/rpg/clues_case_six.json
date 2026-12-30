@@ -1,0 +1,37 @@
+{
+ "clues": [
+  {
+   "id": "D3",
+   "title": "The plumber's drawing",
+   "summary": "The blockage begins under the unheated room in the basement, and nowhere else in the house."
+  },
+  {
+   "id": "G3_CLARA",
+   "counts_as": "G3",
+   "title": "What Clara saw",
+   "summary": "At night, alone, he says the dates from her letters out loud so that he will not lose them. He is frightened."
+  }
+ ],
+ "conclusions": [
+  {
+   "id": "E",
+   "title": "They closed their tents so that it could learn nothing more",
+   "needs": 2,
+   "clues": [
+    "E1",
+    "E2",
+    "E3"
+   ]
+  },
+  {
+   "id": "G",
+   "title": "He does not know what he is",
+   "needs": 2,
+   "clues": [
+    "G1",
+    "G2",
+    "G3"
+   ]
+  }
+ ]
+}

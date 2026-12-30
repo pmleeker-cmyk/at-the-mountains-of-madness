@@ -1,0 +1,41 @@
+{
+ "clues": [
+  {
+   "id": "F1",
+   "title": "The man on the shelf",
+   "summary": "One of Lake's party, a year in the ice. He has no coat."
+  },
+  {
+   "id": "F2",
+   "title": "The ring",
+   "summary": "A plain old band, wound with thread to make it fit. I saw it every day on the voyage south."
+  },
+  {
+   "id": "F3",
+   "title": "Arthur's dental chart",
+   "summary": "Clara read it aloud, one tooth at a time. Every entry agrees."
+  },
+  {
+   "id": "D1",
+   "title": "The borrowed gloves",
+   "summary": "Danforth borrowed a pair of Arthur's wool gloves from the basement, and dropped one at the infirmary."
+  },
+  {
+   "id": "G3",
+   "title": "What Danforth saw",
+   "summary": "On the flight out he sat without blinking, both hands on Clara's letters. Danforth says that he was terrified."
+  }
+ ],
+ "conclusions": [
+  {
+   "id": "F",
+   "title": "The man in Arkham is not Arthur Gedney",
+   "needs": 2,
+   "clues": [
+    "F1",
+    "F2",
+    "F3"
+   ]
+  }
+ ]
+}

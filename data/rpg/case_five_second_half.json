@@ -1,0 +1,1795 @@
+{
+ "case": "case_five",
+ "part": "second_half",
+ "source": "NW Story 08B - Case Five, Second Half",
+ "scenes": [
+  {
+   "id": "S28",
+   "room": "coastal_shelf",
+   "title": "The Chart",
+   "date": "1932-01",
+   "time": "late",
+   "description": "Wind scrapes dry snow across the coastal ice shelf while the shortwave receiver hums steadily on the ration crate. Far north in Arkham, Clara Vance sits down at Walt Briggs's desk and spreads Arthur Gedney's dental chart flat beneath the lamp.",
+   "start": "S28-010",
+   "lines": [
+    {
+     "id": "S28-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Beside the fuselage, the canvas-wrapped shape lies out of the wind. Dr. Mercer kneels with a pocket lamp ready.",
+     "requires": {
+      "has": [
+       "carried_him",
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-012"
+    },
+    {
+     "id": "S28-012",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Beside the fuselage, the canvas-wrapped shape lies out of the wind. I kneel beside it while Halvorsen holds the pocket lamp steady.",
+     "requires": {
+      "has": [
+       "carried_him"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-014"
+    },
+    {
+     "id": "S28-014",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Under the low shelter tent, Dr. Mercer kneels beside the dead man with a pocket lamp while Halvorsen runs the headset wire under the flap.",
+     "requires": {
+      "has": [
+       "sheltered_him",
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-016"
+    },
+    {
+     "id": "S28-016",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Under the low shelter tent, I kneel beside the dead man while Halvorsen holds the pocket lamp and keeps the headset wire clear of the snow.",
+     "requires": {
+      "has": [
+       "sheltered_him"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-018"
+    },
+    {
+     "id": "S28-018",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Static saws across the speaker cone. Halvorsen trims the dial until her voice comes through the hiss.",
+     "requires": {
+      "has": [
+       "weak_signal"
+      ]
+     },
+     "next": "S28-020"
+    },
+    {
+     "id": "S28-020",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'm back, Professor. Got the chart right here, though I still don't know what mix-up your committee could possibly have made.",
+     "requires": {
+      "has": [
+       "asked_gently"
+      ]
+     },
+     "next": "S28-022"
+    },
+    {
+     "id": "S28-022",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'm back, Professor. Ran the whole way from the clinic. Tell me what you're ruling out, and tell me straight.",
+     "requires": {
+      "has": [
+       "clara_uneasy"
+      ]
+     },
+     "next": "S28-024"
+    },
+    {
+     "id": "S28-024",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I've got the chart, Professor. My hands are shaking a little from the cold. Let's settle that ring right now.",
+     "requires": {
+      "has": [
+       "told_clara_ring"
+      ]
+     },
+     "next": "S28-026"
+    },
+    {
+     "id": "S28-026",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I've got Arthur's chart on Walt's desk, Professor. Let's get your insurer's paperwork over with so I can get home to supper.",
+     "requires": {
+      "has": [
+       "asked_for_files"
+      ]
+     },
+     "next": "S28-030"
+    },
+    {
+     "id": "S28-030",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Read from the top of the column, Miss Vance. Slowly, one entry at a time.",
+     "next": "S28-040"
+    },
+    {
+     "id": "S28-040",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Upper right first molar. Small silver filling on the biting surface, placed when he was a boy.",
+     "next": "S28-050"
+    },
+    {
+     "id": "S28-050",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Upper right first molar. Silver filling on the crown. It agrees.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-052"
+    },
+    {
+     "id": "S28-052",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Upper right first molar. Silver filling on the surface. It agrees.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-060"
+    },
+    {
+     "id": "S28-060",
+     "speaker": "clara",
+     "type": "says",
+     "text": "That's common enough. Next one down. Upper left second bicuspid, small gold inlay on the cheek side.",
+     "next": "S28-070"
+    },
+    {
+     "id": "S28-070",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Upper left second bicuspid. Gold inlay on the outer face. It agrees.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-072"
+    },
+    {
+     "id": "S28-072",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Upper left second bicuspid. Gold inlay on the outside edge. It agrees.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-080"
+    },
+    {
+     "id": "S28-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her voice slows a fraction as her finger moves down the inked column in Arkham.",
+     "next": "S28-090"
+    },
+    {
+     "id": "S28-090",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Lower left first molar. Silver filling, and a slight chip on the inside corner from an old fall.",
+     "next": "S28-100"
+    },
+    {
+     "id": "S28-100",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Lower left first molar. Silver filling, chipped inner edge. It agrees.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-102"
+    },
+    {
+     "id": "S28-102",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Lower left first molar. Silver filling, chipped inside corner. It agrees.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-110"
+    },
+    {
+     "id": "S28-110",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Lower right second molar, two-surface amalgam, placed in—",
+     "next": "S28-120"
+    },
+    {
+     "id": "S28-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She stops in the middle of the line. Through all that static, I hear her breath catch once, and then go completely still.",
+     "next": "S28-130"
+    },
+    {
+     "id": "S28-130",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Nobody has to say it. She has added the column herself.",
+     "next": "S28-140"
+    },
+    {
+     "id": "S28-140",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Speak quietly and steady her so she can finish the column.",
+     "spoken": false,
+     "group": "S28-140",
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S28-150",
+      "on_fail": "S28-160"
+     }
+    },
+    {
+     "id": "S28-141",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing and keep the line open until she is ready.",
+     "spoken": false,
+     "group": "S28-140",
+     "next": "S28-170"
+    },
+    {
+     "id": "S28-150",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I am still here, Miss Vance. We will stay on this line for as long as you like.",
+     "next": "S28-155"
+    },
+    {
+     "id": "S28-155",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Placed in the spring of twenty-nine. Lower left third molar, never came through. And the last one.",
+     "next": "S28-180"
+    },
+    {
+     "id": "S28-160",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Miss Vance. Are you still on the line? We need the last two entries.",
+     "next": "S28-162"
+    },
+    {
+     "id": "S28-162",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Only open carrier hiss answers from Arkham. Then a rough, steady voice leans into the microphone.",
+     "next": "S28-164"
+    },
+    {
+     "id": "S28-164",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Give her a second, Professor. She isn't going anywhere. Easy, girl. Take a sip of tea.",
+     "next": "S28-166"
+    },
+    {
+     "id": "S28-166",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'm all right, Walt. Placed in twenty-nine. Lower left third molar never came through. And there's one more.",
+     "next": "S28-180"
+    },
+    {
+     "id": "S28-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I keep my thumb off the switch and let the quiet hold. On the shelf, nobody moves.",
+     "next": "S28-172"
+    },
+    {
+     "id": "S28-172",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Placed in twenty-nine. Lower left third molar never came through. I don't need the paper for the last one.",
+     "next": "S28-180"
+    },
+    {
+     "id": "S28-180",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Lower right first molar. Porcelain crown, over a clean split. That's the walnut, Professor. He walked in holding his jaw. That's how we met.",
+     "next": "S28-190"
+    },
+    {
+     "id": "S28-190",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Lower right first molar. Porcelain crown. Every entry on your chart agrees, Miss Vance.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-192",
+     "effects": [
+      {
+       "clue": "F3"
+      },
+      {
+       "prove": "F"
+      }
+     ]
+    },
+    {
+     "id": "S28-192",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Lower right first molar. Porcelain crown. Every single entry agrees, Miss Vance.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S28-200",
+     "effects": [
+      {
+       "clue": "F3"
+      },
+      {
+       "prove": "F"
+      }
+     ]
+    },
+    {
+     "id": "S28-200",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody speaks. The lamp burns in the cold air, and the wind combs dry snow over the canvas.",
+     "next": "S28-210"
+    },
+    {
+     "id": "S28-210",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Then who's waiting for me to come home to supper, Professor?",
+     "next": "S28-220"
+    },
+    {
+     "id": "S28-220",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I do not know, Miss Vance. All I know is that he is not Arthur Gedney.",
+     "spoken": true,
+     "group": "S28-220",
+     "next": "S28-230"
+    },
+    {
+     "id": "S28-221",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I found him in Arthur's coat, and I brought him home.",
+     "spoken": true,
+     "group": "S28-220",
+     "next": "S28-240"
+    },
+    {
+     "id": "S28-222",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I have no answer that will help you tonight, Miss Vance. I wish I did.",
+     "spoken": true,
+     "group": "S28-220",
+     "next": "S28-250"
+    },
+    {
+     "id": "S28-230",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Not Arthur. My Arthur has been lying out there in the snow since last January.",
+     "next": "S28-260"
+    },
+    {
+     "id": "S28-240",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Wearing Arthur's coat, with my letters in the pocket. That's why he knew every date I wrote, and nothing else.",
+     "next": "S28-260"
+    },
+    {
+     "id": "S28-250",
+     "speaker": "clara",
+     "type": "says",
+     "text": "No. There isn't one, is there. Only the column, and every line matching.",
+     "next": "S28-260"
+    },
+    {
+     "id": "S28-260",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Paper rustles softly across the band as she folds the chart neatly along its original creases.",
+     "next": "S28-270"
+    },
+    {
+     "id": "S28-270",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Funny what comes back to you when your head's spinning. Mrs. Albright told me in May that Mr. Danforth borrowed a pair of Arthur's wool gloves from the basement and dropped one at the infirmary.",
+     "next": "S28-280",
+     "effects": [
+      {
+       "clue": "D1"
+      }
+     ]
+    },
+    {
+     "id": "S28-280",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "The glove in my hallway was not Danforth's.",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "C3"
+      ]
+     },
+     "next": "S28-282"
+    },
+    {
+     "id": "S28-282",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The stained wool glove in Evelyn's safe was never Danforth's. It came out of the basement room.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ],
+      "has": [
+       "C3"
+      ]
+     },
+     "next": "S28-283"
+    },
+    {
+     "id": "S28-283",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I borrowed those. My hands were cold. I dropped one, and I never told him. Sorry. I never told him.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S28-284"
+    },
+    {
+     "id": "S28-284",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody says another word about gloves. Through the speaker, Clara draws a long, steady breath.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S29",
+   "room": "coastal_shelf",
+   "title": "Who Else Must Know",
+   "date": "1932-01",
+   "time": "late",
+   "description": "The shortwave carrier remains open beside the plane while the coastal wind sharpens and the pale sun inches along the horizon. Dyer stands over the crate with the microphone in his hand as his companions gather close to hear Clara's voice.",
+   "start": "S29-010",
+   "lines": [
+    {
+     "id": "S29-010",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I have to go home, Professor. It's nearly suppertime here, and he'll be sitting in the parlor with his hat on, waiting to walk me in.",
+     "next": "S29-020"
+    },
+    {
+     "id": "S29-020",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Before you say anything, listen to me. He's never hurt a soul in ten months. Not once.",
+     "next": "S29-030"
+    },
+    {
+     "id": "S29-030",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What will you do when you walk through that door?",
+     "spoken": true,
+     "group": "S29-030",
+     "once": "asked_s29_030",
+     "next": "S29-040"
+    },
+    {
+     "id": "S29-031",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Will you be safe in that house tonight?",
+     "spoken": true,
+     "group": "S29-030",
+     "once": "asked_s29_031",
+     "next": "S29-050"
+    },
+    {
+     "id": "S29-032",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Go to your sister's in Danvers. Do not go back there.",
+     "spoken": true,
+     "group": "S29-030",
+     "once": "asked_s29_031",
+     "next": "S29-060"
+    },
+    {
+     "id": "S29-033",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What is he like when nobody is watching?",
+     "spoken": true,
+     "group": "S29-030",
+     "once": "asked_s29_033",
+     "next": "S29-070"
+    },
+    {
+     "id": "S29-034",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I read his notebooks. He is frightened of himself.",
+     "spoken": true,
+     "group": "S29-030",
+     "once": "asked_s29_034",
+     "requires": {
+      "has": [
+       "G1"
+      ]
+     },
+     "next": "S29-080"
+    },
+    {
+     "id": "S29-035",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What do you want from me now, Miss Vance?",
+     "spoken": true,
+     "group": "S29-030",
+     "once": "asked_s29_035",
+     "next": "S29-090"
+    },
+    {
+     "id": "S29-036",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Hold the line, Miss Vance. We have to decide.",
+     "spoken": true,
+     "group": "S29-030",
+     "next": "S29-100"
+    },
+    {
+     "id": "S29-040",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'll take off my coat, set out his glass of cold water, and eat supper like any other night. If I don't come home, he'll walk the streets looking for me in the snow.",
+     "next": "S29-042"
+    },
+    {
+     "id": "S29-042",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Whatever he is, he doesn't know it. I'd stake my life on that.",
+     "next": "S29-030"
+    },
+    {
+     "id": "S29-050",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Safe? He holds my coat when my hands are full and apologizes if the stair creaks. I'm not afraid of him, Professor. I'm afraid for him.",
+     "next": "S29-030"
+    },
+    {
+     "id": "S29-060",
+     "speaker": "clara",
+     "type": "says",
+     "text": "And leave him sitting in a cold room wondering what he did wrong? I won't do it.",
+     "next": "S29-062"
+    },
+    {
+     "id": "S29-062",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Don't give me orders from the bottom of the world, Professor. I'm the one who has to look him in the eye.",
+     "next": "S29-030"
+    },
+    {
+     "id": "S29-070",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Quiet. Careful. He sits by his unlit radiator copying out dates from my letters so he won't disappoint me.",
+     "next": "S29-072"
+    },
+    {
+     "id": "S29-072",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He doesn't even know why his own hands won't warm up. He thinks he's just a sick man trying to mend.",
+     "next": "S29-030"
+    },
+    {
+     "id": "S29-080",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Then you saw it yourself. Every line in those books is a man copying himself out so that he won't get lost.",
+     "requires": {
+      "has": [
+       "asked_clara"
+      ]
+     },
+     "next": "S29-081"
+    },
+    {
+     "id": "S29-081",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You read them? When? No. Never mind when. Then you know. That's a man copying himself out so that he won't get lost.",
+     "requires": {
+      "lacks": [
+       "asked_clara"
+      ]
+     },
+     "next": "S29-082"
+    },
+    {
+     "id": "S29-082",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Remember that before you decide who in Arkham gets to hear this.",
+     "next": "S29-030"
+    },
+    {
+     "id": "S29-090",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I want you to think before you send the university down Saltonstall Street. He's not a monster hiding in a cellar, Professor.",
+     "next": "S29-092"
+    },
+    {
+     "id": "S29-092",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Give me the truth when you have it, and don't hand him to people who've already made up their minds.",
+     "next": "S29-030"
+    },
+    {
+     "id": "S29-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I flip the microphone switch down for a moment so Arkham cannot hear us. Around the crate, my companions close in.",
+     "next": "S29-110"
+    },
+    {
+     "id": "S29-110",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Somebody in Arkham has to be told, Bill. Wire Mrs. Whitmore. She owns the ships and the board, and you don't handle a mess this size behind the owner's back.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S29-112"
+    },
+    {
+     "id": "S29-112",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Tell Henry Armitage! He's the only one back there who knows what's in the old vaults—he was right that something came home, even if he had the wrong man!",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S29-114"
+    },
+    {
+     "id": "S29-114",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You cannot leave that young woman alone with something that none of us can name, William. Tell Armitage, or tell Eleanor. I do not care which. Tell one of them tonight.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S29-116"
+    },
+    {
+     "id": "S29-116",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Don't send Armitage down that street, Professor. You saw how he looked at me. Keep the line between us and Miss Vance until we know what we're doing.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S29-120"
+    },
+    {
+     "id": "S29-120",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Your call, Doc. Once a dispatch leaves this key, you can't haul it back in. Who gets the proof?",
+     "next": "S29-130"
+    },
+    {
+     "id": "S29-130",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Send the proof to Dr. Armitage alone.",
+     "spoken": false,
+     "group": "S29-130",
+     "next": "S29-140"
+    },
+    {
+     "id": "S29-131",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Wire a full accounting to Mrs. Whitmore and take the blame.",
+     "spoken": false,
+     "group": "S29-130",
+     "next": "S29-240"
+    },
+    {
+     "id": "S29-132",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell nobody else in Arkham and keep the line for Clara alone.",
+     "spoken": false,
+     "group": "S29-130",
+     "next": "S29-340"
+    },
+    {
+     "id": "S29-140",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Miss Vance, I am sorry. Dr. Armitage has to know what we found here.",
+     "next": "S29-145",
+     "effects": [
+      {
+       "trust": "armitage",
+       "delta": 2
+      },
+      {
+       "trust": "clara",
+       "delta": -2
+      },
+      {
+       "flag": "proof_to_armitage"
+      }
+     ]
+    },
+    {
+     "id": "S29-145",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Dr. Armitage? After everything I just told you? He locks up books because they frighten him, Professor. What will he do with Arthur?",
+     "next": "S29-150"
+    },
+    {
+     "id": "S29-150",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Don't call this station again unless you mean to tell me what he's going to do, Professor.",
+     "next": "S29-155"
+    },
+    {
+     "id": "S29-155",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I take Armitage's cipher slip from my coat. Halvorsen taps out the coded groups for Briggs to carry to the library, and nobody asks me what they say.",
+     "requires": {
+      "has": [
+       "armitage_code"
+      ]
+     },
+     "next": "S29-160"
+    },
+    {
+     "id": "S29-160",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Don't like it, Professor, and I don't like librarians. Still, I'll write your proof down and walk it over to Orne Library myself.",
+     "requires": {
+      "lacks": [
+       "armitage_code"
+      ]
+     },
+     "next": "S29-165"
+    },
+    {
+     "id": "S29-165",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "An hour passes in the cold wind before Briggs's station comes back. The next voice in the speaker is not his.",
+     "next": "S29-170"
+    },
+    {
+     "id": "S29-170",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You went to Eleanor behind my back in October, William, and I swore I would not speak to you again. This outweighs my pride.",
+     "requires": {
+      "has": [
+       "told_whitmore"
+      ]
+     },
+     "next": "S29-175"
+    },
+    {
+     "id": "S29-175",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I have read your proof, William. God forgive me, I watched Danforth for ten months while the thing lived in the cellar right beneath him.",
+     "next": "S29-180"
+    },
+    {
+     "id": "S29-180",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "There is no triumph in being half-right. My hands are shaking as I hold this paper.",
+     "next": "S29-185"
+    },
+    {
+     "id": "S29-185",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I shall do nothing at all until I have your word from the ice. I shall only make ready. Keep your band clear, William.",
+     "next": "S29-190"
+    },
+    {
+     "id": "S29-190",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Armitage is awake and ready in Arkham, and Clara's line has gone cold.",
+     "next": "END"
+    },
+    {
+     "id": "S29-240",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Miss Vance, I have to report this to Mrs. Whitmore. She controls both ships, and I am putting my own name to the blame.",
+     "next": "S29-245",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": 2
+      },
+      {
+       "trust": "armitage",
+       "delta": -1
+      },
+      {
+       "trust": "clara",
+       "delta": -1
+      },
+      {
+       "flag": "proof_to_whitmore"
+      }
+     ]
+    },
+    {
+     "id": "S29-245",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Mrs. Whitmore? You're handing Arthur to a balance sheet, Professor. I thought you had more spine than that.",
+     "next": "S29-250"
+    },
+    {
+     "id": "S29-250",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Halvorsen switches to the committee relay and sends my full account, including my falsified report from last year and the dental match.",
+     "next": "S29-255"
+    },
+    {
+     "id": "S29-255",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The wind bites through my mittens while we wait. Then Eleanor Whitmore's reply clatters back through the key, brisk and clipped.",
+     "next": "S29-260"
+    },
+    {
+     "id": "S29-260",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "From Whitmore. \"Received. I do not credit your fanciful theories regarding Mr. Gedney's identity.\"",
+     "next": "S29-265"
+    },
+    {
+     "id": "S29-265",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "\"I do recognize a catastrophic public scandal. Both vessels remain at my disposal, provided you sign a full statement accepting sole blame for both expeditions.\"",
+     "next": "S29-270"
+    },
+    {
+     "id": "S29-270",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "\"Speak to no press, no clergy, and above all not to Henry Armitage. Await my instructions.\" That's the lot, Doc.",
+     "next": "S29-275"
+    },
+    {
+     "id": "S29-275",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She does not believe a word of what sits in Arkham. She believes in ledgers, ships, and my signature on the blame.",
+     "next": "END"
+    },
+    {
+     "id": "S29-340",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Nobody else in Arkham gets this, Miss Vance. Not Dr. Armitage, and not Mrs. Whitmore. It stays between the two of us.",
+     "next": "S29-345",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": 2
+      },
+      {
+       "trust": "gedney",
+       "delta": 1
+      },
+      {
+       "trust": "armitage",
+       "delta": -1
+      },
+      {
+       "trust": "whitmore",
+       "delta": -1
+      },
+      {
+       "flag": "proof_kept_for_clara"
+      }
+     ]
+    },
+    {
+     "id": "S29-345",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You mean that? After everything, you aren't sending them down Saltonstall Street?",
+     "next": "S29-350"
+    },
+    {
+     "id": "S29-350",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Thank you, Professor. I didn't expect that from you. How much time can you give me before the ship has to sail?",
+     "next": "S29-355"
+    },
+    {
+     "id": "S29-355",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Not long, Miss Vance. Mrs. Whitmore has already redirected the ship ahead of schedule. Keep Walt's set warm when you can.",
+     "requires": {
+      "has": [
+       "early_recall"
+      ]
+     },
+     "next": "S29-360"
+    },
+    {
+     "id": "S29-360",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Until the pack ice starts closing the bay, Miss Vance. Take what time you need tonight, and call us when you are ready.",
+     "requires": {
+      "lacks": [
+       "early_recall"
+      ]
+     },
+     "next": "S29-365"
+    },
+    {
+     "id": "S29-365",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Fair deal, Professor. My shack stays open after hours, and no university man gets past my stairs.",
+     "next": "S29-370"
+    },
+    {
+     "id": "S29-370",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'm going home to make supper now. I'll be back at Walt's desk when I can think straight.",
+     "next": "S29-375"
+    },
+    {
+     "id": "S29-375",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The carrier drops quiet. Clara has her breathing room, and whatever happens next rests on the two of us.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S30",
+   "room": "coastal_shelf",
+   "title": "The End of the Day",
+   "date": "1932-01",
+   "time": "late",
+   "description": "Halvorsen switches the shortwave off, leaving only the dry rush of coastal wind against the fuselage under a pale, unsetting sun. Beside the plane, Dyer's companions and Halvorsen stand among the ration crates, worn thin and quiet.",
+   "start": "S30-010",
+   "lines": [
+    {
+     "id": "S30-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody sits down. We have a dead man on the shelf, a plane on rough ice, and a ship out past the pack that will not wait forever.",
+     "next": "S30-020"
+    },
+    {
+     "id": "S30-020",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "I came for that drill, Bill, and I find that I don't much care about it. I want to go home and see Helen. That's all I've got to say.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S30-022"
+    },
+    {
+     "id": "S30-022",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Tell me one thing, William. If Arthur Gedney died out here a year ago, then what—what did I buy coffee for in Arkham?",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S30-024"
+    },
+    {
+     "id": "S30-024",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I want one thing settled before we leave this shelf, William. Give me an honest clinical record of every man who came off your rescue plane.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-026"
+    },
+    {
+     "id": "S30-026",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I just want off this flat ice before the wind picks up, Professor. Feels too open out here.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-030"
+    },
+    {
+     "id": "S30-030",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Would you have left him out there, Mr. Halvorsen?",
+     "spoken": true,
+     "group": "S30-030",
+     "once": "asked_s30_030",
+     "next": "S30-040"
+    },
+    {
+     "id": "S30-031",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What made that smooth hollow beside him?",
+     "spoken": true,
+     "group": "S30-030",
+     "once": "asked_s30_031",
+     "requires": {
+      "has": [
+       "saw_smooth_ice"
+      ]
+     },
+     "next": "S30-050"
+    },
+    {
+     "id": "S30-032",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "That stained glove in your safe came from his room.",
+     "spoken": true,
+     "group": "S30-030",
+     "once": "asked_s30_032",
+     "requires": {
+      "has": [
+       "C3",
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-060"
+    },
+    {
+     "id": "S30-033",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "About the ring I tried to cover earlier.",
+     "spoken": true,
+     "group": "S30-030",
+     "once": "asked_s30_033",
+     "requires": {
+      "any": [
+       "caught_hiding_ring",
+       "hid_ring"
+      ]
+     },
+     "next": "S30-070"
+    },
+    {
+     "id": "S30-034",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the plane holding up, Mr. Halvorsen?",
+     "spoken": true,
+     "group": "S30-030",
+     "once": "asked_s30_034",
+     "next": "S30-080"
+    },
+    {
+     "id": "S30-035",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stand beside the wing and say nothing.",
+     "spoken": false,
+     "group": "S30-030",
+     "once": "asked_s30_035",
+     "next": "S30-090"
+    },
+    {
+     "id": "S30-036",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "There is no sense hiding the rest of it.",
+     "spoken": true,
+     "group": "S30-030",
+     "next": "S30-100"
+    },
+    {
+     "id": "S30-040",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "No, sir. Fellow comes walking in out of the snow, you open the door. Nobody'd fault you for the door, Doc. It's what came after.",
+     "next": "S30-041"
+    },
+    {
+     "id": "S30-041",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I would have opened it too, William. Then I would have examined him, and I would have written down what I found.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-042"
+    },
+    {
+     "id": "S30-042",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Not a man here who'd have left him, Bill. Helen wouldn't have let me back in the house.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S30-043"
+    },
+    {
+     "id": "S30-043",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I would have talked his ear off all the way home, William. I'd have told everyone how quiet he was, and never once asked why!",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S30-044"
+    },
+    {
+     "id": "S30-044",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I was there too, Professor. I didn't say anything either.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-030"
+    },
+    {
+     "id": "S30-050",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "A man-sized hollow melted into the ice beside a freezing man, not beneath him. Something stayed with him until the end.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-052"
+    },
+    {
+     "id": "S30-052",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "It lay down next to him, William. It didn't drag him, it didn't—it just lay down.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-054"
+    },
+    {
+     "id": "S30-054",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Something warm enough to melt packed crust lay right next to him, Bill. Not under him. Next to him.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "crew_mercer",
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S30-030"
+    },
+    {
+     "id": "S30-060",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I hounded Danforth for five months over a glove that he had borrowed from a neighbor. I owe that boy an apology, and I do not know how to write one.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-061"
+    },
+    {
+     "id": "S30-061",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Mr. Danforth. I hounded you for five months over a glove that you had borrowed. I was wrong, and I am sorry. I do not say that often.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-030"
+    },
+    {
+     "id": "S30-070",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You saw the ring and tried to bury it under canvas, William. Old habits die hard in you.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-072"
+    },
+    {
+     "id": "S30-072",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "You tried to hide it because you didn't want to believe your own eyes, Bill. I can understand that, even if I don't like it.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-074"
+    },
+    {
+     "id": "S30-074",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "You knew that ring the second you saw it, didn't you? I suppose I might have reached for the canvas too.",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-030"
+    },
+    {
+     "id": "S30-080",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Port ski brace is cracked, fuel's tight, and the wind's building. She'll fly, Doc, long as we treat her gentle.",
+     "requires": {
+      "has": [
+       "ski_damaged",
+       "fuel_short"
+      ]
+     },
+     "next": "S30-081"
+    },
+    {
+     "id": "S30-081",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Port ski brace is cracked. Rest of her's sound. She'll fly, Doc, long as we treat her gentle.",
+     "requires": {
+      "has": [
+       "ski_damaged"
+      ],
+      "lacks": [
+       "fuel_short"
+      ]
+     },
+     "next": "S30-083"
+    },
+    {
+     "id": "S30-083",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "She's sound. She's thirsty, that's all. One good climb and one good landing, and I wouldn't ask her for a second.",
+     "requires": {
+      "has": [
+       "fuel_short"
+      ],
+      "lacks": [
+       "ski_damaged"
+      ]
+     },
+     "next": "S30-082"
+    },
+    {
+     "id": "S30-082",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Struts are sound, oil's clean, plenty of gas. Plane's in better shape than the rest of us.",
+     "requires": {
+      "lacks": [
+       "ski_damaged",
+       "fuel_short"
+      ]
+     },
+     "next": "S30-030"
+    },
+    {
+     "id": "S30-090",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Quiet won't make it go away, Doc. We're all staring at the same snow.",
+     "next": "S30-030"
+    },
+    {
+     "id": "S30-100",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Say it plainly, William. You brought him home. How did it happen?",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-102"
+    },
+    {
+     "id": "S30-102",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Say it straight, Bill. How did he come to be on that plane?",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S30-104"
+    },
+    {
+     "id": "S30-104",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Say it plain, Doc. How'd he come aboard?",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S30-110"
+    },
+    {
+     "id": "S30-110",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "He was walking in the snow near Lake's camp, in that coat, with her letters in the pocket. I put him on my plane. I did not ask him one question that I was afraid of.",
+     "next": "S30-120"
+    },
+    {
+     "id": "S30-120",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "On the ship he slept in the cold hold, and the doctor wrote down what he found. I told him to take it out. I have no excuse for it.",
+     "next": "S30-200"
+    },
+    {
+     "id": "S30-200",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Professor. Remember what I said could wait? About the flight out from Lake's camp? You need to hear it now.",
+     "variant_of": "S30-200",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer"
+      ],
+      "lacks": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S30-210"
+    },
+    {
+     "id": "S30-202",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody answers my admission. The wind rattles the canvas wing skin while we stand in the pale glare.",
+     "variant_of": "S30-200",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S30-300"
+    },
+    {
+     "id": "S30-204",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth keeps his eyes on the plane and says nothing. Whatever he is holding back from last year stays with him.",
+     "variant_of": "S30-200",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S30-300"
+    },
+    {
+     "id": "S30-206",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth glances at me once, his jaw tight, and turns back toward the plane's nose without speaking.",
+     "variant_of": "S30-200",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer",
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S30-300"
+    },
+    {
+     "id": "S30-210",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What did you see in the plane, Danforth? Take your time.",
+     "spoken": true,
+     "group": "S30-210",
+     "check": {
+      "skill": "composure",
+      "difficulty": 10,
+      "on_pass": "S30-220",
+      "on_fail": "S30-240"
+     }
+    },
+    {
+     "id": "S30-211",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Not now, Danforth. You have carried enough today.",
+     "spoken": true,
+     "group": "S30-210",
+     "next": "S30-250"
+    },
+    {
+     "id": "S30-220",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "When we lifted off the plateau, I looked back into the rear cabin. He sat completely still, the whole flight, with his eyes wide open. He never blinked. Not once.",
+     "next": "S30-225"
+    },
+    {
+     "id": "S30-225",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "He wasn't watching us, Professor. He had both hands on a packet of letters, inside that pocket. He was terrified. I know what that looks like.",
+     "next": "S30-230",
+     "effects": [
+      {
+       "clue": "G3"
+      }
+     ]
+    },
+    {
+     "id": "S30-230",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I sat in front of him for that whole flight. I never once turned round.",
+     "next": "S30-300"
+    },
+    {
+     "id": "S30-240",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I looked into the rear cabin on the flight out. He sat there without blinking once, gripping that coat—sorry, Professor, I can't get the rest out right now.",
+     "next": "S30-300"
+    },
+    {
+     "id": "S30-250",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Thanks, sir. Maybe once we're back on the ship. My head's full enough already.",
+     "next": "S30-300"
+    },
+    {
+     "id": "S30-300",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Fine drift is piling fast against the plane's skis and the ration crates, and the cold is biting into the wireless batteries.",
+     "next": "S30-310"
+    },
+    {
+     "id": "S30-310",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Dig a low snowbreak and lash the ration crates clear of the drift.",
+     "spoken": false,
+     "group": "S30-310",
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 9,
+      "on_pass": "S30-320",
+      "on_fail": "S30-340"
+     }
+    },
+    {
+     "id": "S30-311",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Wrap the wireless batteries in wool and wedge the ski struts tight.",
+     "spoken": false,
+     "group": "S30-310",
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 9,
+      "on_pass": "S30-330",
+      "on_fail": "S30-350"
+     }
+    },
+    {
+     "id": "S30-312",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the crates where they sit and get everyone into the lee of the plane.",
+     "spoken": false,
+     "group": "S30-310",
+     "next": "S30-360"
+    },
+    {
+     "id": "S30-320",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We bank hard snow along the windward side and strap every crate tight. The rations and spare fuel stay dry and accessible.",
+     "next": "S30-370"
+    },
+    {
+     "id": "S30-330",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The batteries stay warm under double wool, and the ski braces sit solid against the gusts. Both plane and wireless are ready when we need them.",
+     "next": "S30-370"
+    },
+    {
+     "id": "S30-340",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A sudden gust catches the loose canvas cover. Two ration tins tumble down a deep pressure crack before anyone can grab the strap.",
+     "next": "S30-345",
+     "effects": [
+      {
+       "flag": "stores_low"
+      }
+     ]
+    },
+    {
+     "id": "S30-345",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Lost a chunk of our rations down that crack, Doc. Hope we don't have to sit out here long.",
+     "next": "S30-370"
+    },
+    {
+     "id": "S30-350",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "My cold wrench slips off the tie-down, cracking the casing on a spare fuel tin. Kerosene darkens the snow before I can right it.",
+     "next": "S30-355",
+     "effects": [
+      {
+       "flag": "stores_low"
+      }
+     ]
+    },
+    {
+     "id": "S30-355",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Lost half a tin of stove fuel into the drift. That'll hurt if the weather holds us here.",
+     "next": "S30-370"
+    },
+    {
+     "id": "S30-360",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We get in behind the fuselage and wait it out. By the time that anyone looks at the crates, the drift has taken two of them.",
+     "next": "S30-370",
+     "effects": [
+      {
+       "flag": "stores_low"
+      }
+     ]
+    },
+    {
+     "id": "S30-370",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Halvorsen warms the wireless set so that he can raise the ship. Amber filaments glow behind the mesh, and static fills the cold air.",
+     "next": "S30-375"
+    },
+    {
+     "id": "S30-375",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Before Halvorsen can touch the key, a voice comes through the speaker, friendly, a little out of breath, and almost right.",
+     "next": "S30-380"
+    },
+    {
+     "id": "S30-380",
+     "speaker": "wireless_voice",
+     "type": "says",
+     "text": "I'm back, Professor. Got the chart right here, though I still don't know what mix-up your committee could possibly have made.",
+     "requires": {
+      "has": [
+       "asked_gently"
+      ]
+     },
+     "next": "S30-382"
+    },
+    {
+     "id": "S30-382",
+     "speaker": "wireless_voice",
+     "type": "says",
+     "text": "I'm back, Professor. Ran the whole way from the clinic. Tell me what you're ruling out, and tell me straight.",
+     "requires": {
+      "has": [
+       "clara_uneasy"
+      ]
+     },
+     "next": "S30-384"
+    },
+    {
+     "id": "S30-384",
+     "speaker": "wireless_voice",
+     "type": "says",
+     "text": "I've got the chart, Professor. My hands are shaking a little from the cold. Let's settle that ring right now.",
+     "requires": {
+      "has": [
+       "told_clara_ring"
+      ]
+     },
+     "next": "S30-386"
+    },
+    {
+     "id": "S30-386",
+     "speaker": "wireless_voice",
+     "type": "says",
+     "text": "I've got Arthur's chart on Walt's desk, Professor. Let's get your insurer's paperwork over with so I can get home to supper.",
+     "requires": {
+      "has": [
+       "asked_for_files"
+      ]
+     },
+     "next": "S30-390"
+    },
+    {
+     "id": "S30-390",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Halvorsen's hand freezes an inch above the key. Out across the empty white shelf, the wind keeps blowing, and the voice on the band waits for an answer.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}
