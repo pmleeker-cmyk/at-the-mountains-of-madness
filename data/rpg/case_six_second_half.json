@@ -1378,6 +1378,42 @@
        "crew_danforth"
       ]
      },
+     "next": "S37-500"
+    },
+    {
+     "id": "S37-500",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie sees me outside the shop, touches the calipers in his pocket as if about to ask after his drill, then shuts his mouth and nods.",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S37-510"
+    },
+    {
+     "id": "S37-510",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth starts to ask if his book of sea tales came out of Saltonstall Street. He stops halfway through and walks back to his office.",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S37-520"
+    },
+    {
+     "id": "S37-520",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer moves Arthur Gedney's empty folder to the dead file and locks the cabinet. She meets me in the corridor and asks no questions.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
      "next": "S37-100"
     },
     {
@@ -1497,6 +1533,54 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "Dr. Armitage writes one letter to the trustees and asks them for nothing. He wants it on paper that he was afraid.",
+     "next": "S38-500"
+    },
+    {
+     "id": "S38-500",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Walt Briggs says Frank Pabodie read my statement in the paper, called it bad engineering, and wired instructions for rewiring our generator.",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S38-510"
+    },
+    {
+     "id": "S38-510",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Walt says Albert Wilmarth comes up to Garrison Street every Friday with fresh questions about the ice, and has to be steered back down the stairs.",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S38-520"
+    },
+    {
+     "id": "S38-520",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Walt says Danforth stopped by the garage with his flight bag packed for Boston, asking how my voice sounded on the air.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S38-530"
+    },
+    {
+     "id": "S38-530",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Walt says Evelyn Mercer read my confession in silence, sent a box of frostbite salve down to the Boston pier, and went back to her clinic.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
      "next": "S38-030"
     },
     {
@@ -2229,6 +2313,54 @@
        "crew_danforth"
       ]
      },
+     "next": "S39-500"
+    },
+    {
+     "id": "S39-500",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie hears that his drill stayed on the ice, calls geologists a menace to good steel, and starts rebuilding the campus steam pump.",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S39-510"
+    },
+    {
+     "id": "S39-510",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth stands at the back of the hillside burial, hat in hand. He shakes my hand afterward and takes care not to ask a single question.",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S39-520"
+    },
+    {
+     "id": "S39-520",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Mrs. Albright says Danforth has stopped brewing coffee at midnight and asked for seconds of her mutton stew. He nods to me in the quad, steady as anyone.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S39-530"
+    },
+    {
+     "id": "S39-530",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer signs the burial papers for Arthur Gedney without comment. Before closing the file, she draws one neat ink line through his four cancelled appointments.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
      "next": "S39-147"
     },
     {
@@ -2422,6 +2554,54 @@
      "requires": {
       "has": [
        "crew_danforth"
+      ]
+     },
+     "next": "S40-500"
+    },
+    {
+     "id": "S40-500",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie reads my second storm report, snorts at the barometer figures, and invites me to dinner anyway because Helen made too much pot roast.",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S40-510"
+    },
+    {
+     "id": "S40-510",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth borrows three books on Antarctic gales from the library, reads my report beside them, and politely refrains from telling me what he found.",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S40-520"
+    },
+    {
+     "id": "S40-520",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth reads the newspaper summary of my storm report, shakes his head at the word gale, and packs his flight bag for a week in Portland.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S40-530"
+    },
+    {
+     "id": "S40-530",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer reads my weather report from cover to cover, marks three dates in red pencil, and locks it in her cabinet without calling my office.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
       ]
      },
      "next": "S40-070"
@@ -2658,6 +2838,54 @@
       ],
       "lacks": [
        "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S41-500"
+    },
+    {
+     "id": "S41-500",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie stops by my study after dark with a thermos of coffee and tells me the trustees could not run a lawnmower.",
+     "requires": {
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S41-510"
+    },
+    {
+     "id": "S41-510",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth copies the broadcast transcript off a student's receiver and underlines every third line in red ink, certain at last that he was right.",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S41-520"
+    },
+    {
+     "id": "S41-520",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth reads a copied transcript of my broadcast at the diner, folds it neatly into his wallet, and orders a plate of pancakes.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S41-530"
+    },
+    {
+     "id": "S41-530",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer hears the talk in the faculty lounge and shuts her clinic door early. The next morning she sends me a single note asking for the chart.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
       ]
      },
      "next": "S41-070"
