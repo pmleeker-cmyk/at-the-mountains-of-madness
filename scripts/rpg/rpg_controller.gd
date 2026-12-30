@@ -20,6 +20,8 @@ var _active_npc_id: String = ""
 var _active_npc_light: OmniLight3D = null
 var _mercer_satchel_node: Node3D = null
 var _door_light: OmniLight3D = null
+var _lounge_fx: Dictionary = {}
+var _lounge_time: float = 0.0
 var _pending_transition_scene: String = ""
 var _step_timer: float = 0.0
 var _stick_nav_cd: float = 0.0
@@ -95,6 +97,8 @@ func _enter_rpg_room(ease_from_explore: bool = false) -> void:
 	_active_npc_light = null
 	_mercer_satchel_node = null
 	_door_light = null
+	_lounge_fx.clear()
+	_lounge_time = 0.0
 
 	var room_root := game.world_builder.find_child("CampusRoom_" + state.room_id, true, false) as Node3D
 	if room_root != null:
@@ -106,6 +110,7 @@ func _enter_rpg_room(ease_from_explore: bool = false) -> void:
 			_door_light = enh.get("door_light", null) as OmniLight3D
 		elif state.room_id == "lounge":
 			var enh := CampusRooms.enhance_lounge_for_rpg(room_root)
+			_lounge_fx = enh
 			_active_npc_node = enh.get("npc", null) as Node3D
 			_active_npc_id = "mercer"
 			_active_npc_light = enh.get("npc_light", null) as OmniLight3D
@@ -117,6 +122,7 @@ func _enter_rpg_room(ease_from_explore: bool = false) -> void:
 			_active_npc_light = enh.get("npc_light", null) as OmniLight3D
 
 	game.world_builder.set_rpg_room_lighting(true, state.room_id)
+	game.actors.set_rpg_room_id(state.room_id)
 
 	var clamped := RpgStudyStage.resolve_walk_position(
 		Vector2(state.player_x, state.player_z),
@@ -136,14 +142,17 @@ func _enter_rpg_room(ease_from_explore: bool = false) -> void:
 	GameState.player_grounded = true
 	_step_timer = 0.0
 
-	var init_focus := "explore" if ease_from_explore else RpgStudyStage.camera_focus_for_state(state)
+	var init_focus := "explore" if (ease_from_explore and state.room_id != "lounge") else RpgStudyStage.camera_focus_for_state(state)
 	var init_cam := RpgStudyStage.camera_for_room_and_focus(state.room_id, init_focus)
 	game.actors.set_rpg_fixed_camera(true, init_cam["pos"] as Vector3, init_cam["look_at"] as Vector3, float(init_cam["fov"]))
+	if state.room_id == "lounge":
+		CampusRooms.set_lounge_backdrop_camera(_lounge_fx, init_focus, init_cam["pos"] as Vector3, init_cam["look_at"] as Vector3, float(init_cam["fov"]))
+		CampusRooms.update_lounge_backdrop_live(_lounge_fx, 0.0, GameState.is_low_graphics())
 	game.actors.sync_visuals(0.016, false)
 	game.actors.snap_camera()
 
 	_sync_npc_visuals()
-	_sync_camera_for_state(not ease_from_explore)
+	_sync_camera_for_state(true if state.room_id == "lounge" else (not ease_from_explore))
 	if ui != null:
 		ui.set_journal_open(false, state, game.actors.camera)
 		ui.sync_from_state(state, game.actors.camera)
@@ -230,7 +239,11 @@ func _sync_camera_for_state(instant: bool = false) -> void:
 		return
 	var focus_key := RpgStudyStage.camera_focus_for_state(state)
 	var cam := RpgStudyStage.camera_for_room_and_focus(state.room_id, focus_key)
-	game.actors.set_rpg_camera_target(cam["pos"] as Vector3, cam["look_at"] as Vector3, float(cam["fov"]), instant)
+	# Fixed Cycles-rendered lounge cameras ALWAYS cut cleanly (never slide between fixed projection viewpoints)
+	var use_instant := true if state.room_id == "lounge" else instant
+	game.actors.set_rpg_camera_target(cam["pos"] as Vector3, cam["look_at"] as Vector3, float(cam["fov"]), use_instant)
+	if state.room_id == "lounge":
+		CampusRooms.set_lounge_backdrop_camera(_lounge_fx, focus_key, cam["pos"] as Vector3, cam["look_at"] as Vector3, float(cam["fov"]))
 
 
 func save_progress() -> bool:
@@ -257,6 +270,8 @@ func exit_to_title() -> void:
 	_active_npc_light = null
 	_mercer_satchel_node = null
 	_door_light = null
+	_lounge_fx.clear()
+	_lounge_time = 0.0
 	_pending_transition_scene = ""
 	if game.world_builder != null:
 		game.world_builder.set_rpg_room_lighting(false, prev_room)
@@ -266,6 +281,7 @@ func exit_to_title() -> void:
 			ui._journal_open = false
 			ui._journal_layer.visible = false
 	if game.actors != null:
+		game.actors.set_rpg_room_id("study")
 		game.actors.set_rpg_fixed_camera(false)
 		game.actors.set_rpg_dyer_look_target(false)
 	GameState.started = false
@@ -335,8 +351,15 @@ func update(dt: float) -> void:
 		ui.step_room_transition(dt)
 		if game.world_builder != null:
 			game.world_builder.update_atmosphere(dt, GameState.get_current_zone())
+		if state.room_id == "lounge" and not _lounge_fx.is_empty():
+			_lounge_time += dt
+			CampusRooms.update_lounge_backdrop_live(_lounge_fx, _lounge_time, GameState.is_low_graphics())
 		game.actors.sync_visuals(dt, false)
 		return
+
+	if state.room_id == "lounge" and not _lounge_fx.is_empty():
+		_lounge_time += dt
+		CampusRooms.update_lounge_backdrop_live(_lounge_fx, _lounge_time, GameState.is_low_graphics())
 
 	var moving := false
 	if state.is_room_explore_active() and (ui == null or not ui.is_journal_open()):

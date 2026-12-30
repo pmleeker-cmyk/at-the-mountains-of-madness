@@ -3337,22 +3337,26 @@ func set_rpg_room_lighting(enabled: bool, room_id: String = "study") -> void:
 		var is_low_q := GameState.is_low_graphics()
 		var env := _world_env.environment
 		if rpg_room_id == "lounge":
-			env.background_color = Color(0.055, 0.044, 0.036)
-			env.ambient_light_color = Color(0.38, 0.34, 0.30)
-			env.ambient_light_energy = 0.68 if is_low_q else 0.48
-			env.fog_density = 0.0020
-			env.tonemap_exposure = 1.26
+			env.background_color = Color(0.032, 0.025, 0.020)
+			env.ambient_light_color = Color(0.28, 0.24, 0.22)
+			env.ambient_light_energy = 0.26 if is_low_q else 0.18
+			env.fog_enabled = false
+			env.fog_density = 0.0
+			env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			env.tonemap_exposure = 1.0
 			if _sun_light:
-				_sun_light.light_color = Color(0.84, 0.88, 0.96)
-				_sun_light.light_energy = 0.34 if is_low_q else 0.24
+				_sun_light.light_color = Color(0.76, 0.84, 0.96)
+				_sun_light.light_energy = 0.10 if is_low_q else 0.07
 			if _rim_light:
-				_rim_light.light_color = Color(0.95, 0.78, 0.58)
-				_rim_light.light_energy = 0.44 if is_low_q else 0.34
+				_rim_light.light_color = Color(1.0, 0.72, 0.44)
+				_rim_light.light_energy = 0.14 if is_low_q else 0.10
 		elif rpg_room_id == "library":
 			env.background_color = Color(0.040, 0.044, 0.052)
 			env.ambient_light_color = Color(0.34, 0.36, 0.42)
 			env.ambient_light_energy = 0.72 if is_low_q else 0.50
+			env.fog_enabled = true
 			env.fog_density = 0.0018
+			env.tonemap_mode = Environment.TONE_MAPPER_ACES
 			env.tonemap_exposure = 1.28
 			if _sun_light:
 				_sun_light.light_color = Color(0.96, 0.86, 0.66)
@@ -3364,7 +3368,9 @@ func set_rpg_room_lighting(enabled: bool, room_id: String = "study") -> void:
 			env.background_color = Color(0.036, 0.046, 0.062)
 			env.ambient_light_color = Color(0.30, 0.32, 0.38)
 			env.ambient_light_energy = 0.64 if is_low_q else 0.42
+			env.fog_enabled = true
 			env.fog_density = 0.0022
+			env.tonemap_mode = Environment.TONE_MAPPER_ACES
 			env.tonemap_exposure = 1.24
 			if _sun_light:
 				_sun_light.light_color = Color(0.88, 0.82, 0.74)
@@ -3373,6 +3379,8 @@ func set_rpg_room_lighting(enabled: bool, room_id: String = "study") -> void:
 				_rim_light.light_color = Color(0.60, 0.70, 0.85)
 				_rim_light.light_energy = 0.40 if is_low_q else 0.30
 	elif _world_env and _world_env.environment:
+		_world_env.environment.fog_enabled = true
+		_world_env.environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 		_world_env.environment.tonemap_exposure = 1.12
 	apply_graphics_quality()
 
@@ -3383,50 +3391,57 @@ func set_rpg_room_lighting(enabled: bool, room_id: String = "study") -> void:
 func apply_graphics_quality() -> void:
 	var is_low := GameState.is_low_graphics()
 	var is_fp := RenderingServer.get_current_rendering_method() == "forward_plus"
+	var is_lounge_cycles := rpg_study_lighting and rpg_room_id == "lounge"
 	if _world_env and _world_env.environment:
 		var env := _world_env.environment
 		if rpg_study_lighting:
 			if rpg_room_id == "lounge":
-				env.ambient_light_energy = 0.68 if is_low else 0.48
-				env.tonemap_exposure = 1.30 if is_low else 1.26
+				env.ambient_light_energy = 0.26 if is_low else 0.18
+				env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+				env.tonemap_exposure = 1.0
+				env.fog_enabled = false
 				if _sun_light:
-					_sun_light.light_energy = 0.34 if is_low else 0.24
+					_sun_light.light_energy = 0.10 if is_low else 0.07
 				if _rim_light:
-					_rim_light.light_energy = 0.44 if is_low else 0.34
+					_rim_light.light_energy = 0.14 if is_low else 0.10
 			elif rpg_room_id == "library":
 				env.ambient_light_energy = 0.72 if is_low else 0.50
+				env.tonemap_mode = Environment.TONE_MAPPER_ACES
 				env.tonemap_exposure = 1.32 if is_low else 1.28
+				env.fog_enabled = true
 				if _sun_light:
 					_sun_light.light_energy = 0.38 if is_low else 0.26
 				if _rim_light:
 					_rim_light.light_energy = 0.42 if is_low else 0.32
 			else:
 				env.ambient_light_energy = 0.64 if is_low else 0.42
+				env.tonemap_mode = Environment.TONE_MAPPER_ACES
 				env.tonemap_exposure = 1.28 if is_low else 1.24
+				env.fog_enabled = true
 				if _sun_light:
 					_sun_light.light_energy = 0.28 if is_low else 0.18
 				if _rim_light:
 					_rim_light.light_energy = 0.40 if is_low else 0.30
 		if is_fp:
-			env.ssao_enabled = not is_low
-			env.ssil_enabled = not is_low
-			if not is_low and rpg_study_lighting:
+			env.ssao_enabled = (not is_low) and (not is_lounge_cycles)
+			env.ssil_enabled = (not is_low) and (not is_lounge_cycles)
+			if not is_low and not is_lounge_cycles and rpg_study_lighting:
 				env.ssao_radius = 0.80
 				env.ssao_intensity = 1.05
 				env.ssao_power = 1.8
 				env.ssao_light_affect = 0.12
 				env.ssil_radius = 5.4
 				env.ssil_intensity = 1.30
-			elif not is_low:
+			elif not is_low and not is_lounge_cycles:
 				env.ssao_radius = 1.15
 				env.ssao_intensity = 1.25
 				env.ssao_power = 1.8
 				env.ssao_light_affect = 0.12
 				env.ssil_radius = 4.2
 				env.ssil_intensity = 0.80
-			env.volumetric_fog_enabled = not is_low
-		env.glow_enabled = not is_low
-		if not is_low:
+			env.volumetric_fog_enabled = (not is_low) and (not is_lounge_cycles)
+		env.glow_enabled = (not is_low) and (not is_lounge_cycles)
+		if not is_low and not is_lounge_cycles:
 			env.glow_intensity = 0.16 if rpg_study_lighting else 0.32
 			env.glow_bloom = 0.025 if rpg_study_lighting else 0.06
 	var vp := get_viewport()

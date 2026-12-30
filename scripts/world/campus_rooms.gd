@@ -20,6 +20,8 @@ const TWILIGHT_TILT := 24.0 # degrees the dusk shaft under a sash window leans o
 const FLOOR_SPECULAR_MAX := 0.15 # polished floors above this threw white glare under the chandeliers
 const LANE_CLEAR_Z := -1.2
 const FOREGROUND_MAX_H := 0.46
+const LOUNGE_SHADOW_LAYER := 1 << 6
+const LOUNGE_RENDER_ASPECT := 5184.0 / 2160.0
 
 ## The three faculty patrons of the Scholarly RPG and the room each keeps to.
 const FACULTY_ROOMS: Dictionary = {"armitage": "library", "wilmarth": "lounge", "pabodie": "lounge"}
@@ -2046,9 +2048,9 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 			if part == "Floor" and mi.position.z < FRONT_Z:
 				mi.material_override = floor_rpg_mat
 			elif part == "RugRunner":
-				mi.material_override = quiet_runner_mat
+				mi.visible = false
 			elif part == "RugCarpet":
-				mi.material_override = quiet_carpet_mat
+				mi.visible = false
 			elif part == "WindowGlass":
 				var qm := mi.mesh as QuadMesh
 				var asp := (qm.size.x / maxf(0.1, qm.size.y)) if qm != null else 0.85
@@ -2080,6 +2082,12 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 				n.scale = Vector3(0.85, 0.52, 1.0)
 			elif String(n.name).begins_with("Halo") and n.position.y > 4.0:
 				n.visible = false
+			elif mi.mesh is QuadMesh and mi.position.distance_to(Vector3(7.88, 0.452, -1.50)) < 0.25:
+				# Hide classic action-game printed letter quad so no unintended readable text appears in RPG lounge
+				mi.visible = false
+			elif mi.mesh is QuadMesh and mi.position.distance_to(Vector3(15.4, 0.80, -2.315)) < 0.25:
+				# Hide classic action-game gazette text quad in chess nook
+				mi.visible = false
 			elif mi.mesh is BoxMesh and mi.position.x > 16.5 and mi.position.y < 0.45 and mi.position.z > 1.8:
 				# Move lone right-side floor book pile off the bare floor (restacked onto foreground coffee table below)
 				mi.visible = false
@@ -2091,6 +2099,12 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 
 		if model in ["chesterfield", "hearth", "chess_table", "sideboard", "coffee_table", "ottoman", "gramophone"]:
 			_enable_shadows_recursive(n, true)
+		if model == "chesterfield":
+			# Hide the blocky built-in paper and the center seat cushion so our sculpted dented leather cushion sits flush
+			for cch in n.find_children("*", "MeshInstance3D", true, false):
+				var cmi := cch as MeshInstance3D
+				if cmi.name.contains("FoldedNewspaper"):
+					cmi.visible = false
 		if model == "sconce":
 			_light_sconce_globes(n, 2.2)
 
@@ -2130,10 +2144,17 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 		var cs := SphereMesh.new()
 		cs.radius = cr
 		cs.height = cr * 1.4
-		_add(root, cs, coal_mat, Vector3(cx, 0.29 + float(ci % 2) * 0.02, WALL_Z + 0.50))
+		var coal_mi := _add(root, cs, coal_mat, Vector3(cx, 0.29 + float(ci % 2) * 0.02, WALL_Z + 0.50))
+		coal_mi.name = "RpgCoalEmber_%d" % ci
 
-	# Dim, serious 19th-century oil portrait of a former dean above the hearth mantelpiece
-	var dean_frame := prop(root, "portrait_frame", Vector3(x_hearth, 3.30, WALL_Z + 0.80), 0.0, Vector2.ZERO, 1.15)
+	# Smaller, quieter woven wool rugs with real beveled thickness & fringe, exposing fire-reflecting floorboards
+	var rug_hearth := _rpg_prop(root, "lounge_rug_hearth", Vector3(10.85, 0.002, -0.45), 0.0)
+	rug_hearth.name = "RpgLoungeRugHearth"
+	var rug_fg := _rpg_prop(root, "lounge_rug_fg", Vector3(11.35, 0.002, 3.22), 2.5)
+	rug_fg.name = "RpgLoungeRugFg"
+
+	# Dim, serious 19th-century oil portrait of a former dean hung cleanly in full camera view beside the hearth
+	var dean_frame := prop(root, "portrait_frame", Vector3(13.56, 1.94, WALL_Z + 0.06), 0.0, Vector2.ZERO, 0.76)
 	dean_frame.name = "RpgDeanPortraitFrame"
 	for fm_v in dean_frame.find_children("*", "MeshInstance3D", true, false):
 		var fm := fm_v as MeshInstance3D
@@ -2150,7 +2171,7 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 				fm.set_surface_override_material(s, aged_gilt)
 	var dean_oil_mat := CampusMaterials.picture("portrait_dean_oil_rpg", CampusTextures.dean_oil_portrait(), 0.78)
 	dean_oil_mat.metallic_specular = 0.04
-	var dean_canvas := _quad(root, Vector2(0.92, 1.26), Vector3(x_hearth, 3.30, WALL_Z + 0.84), dean_oil_mat)
+	var dean_canvas := _quad(root, Vector2(0.62, 0.84), Vector3(13.56, 1.94, WALL_Z + 0.095), dean_oil_mat)
 	dean_canvas.name = "RpgDeanPortrait"
 	dean_canvas.set_meta("campus_part", "PortraitCanvas")
 	# Place tidy books on the foreground coffee table instead of bare floor
@@ -2184,101 +2205,131 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 					if sm != null and (sm.resource_name.contains("Leather") or sm.resource_name.contains("Velvet")):
 						cmi.set_surface_override_material(s, lmat)
 
-	# Low tea table beside the right leather chair (holds Dyer's cooling coffee cup + curling steam + newspaper on a stick)
+	# Lived-in details: dark wool overcoat draped over right wingback arm, dented leather cushion on Chesterfield,
+	# heavy brass club ashtray & pipe, creased folded broadsheets (no readable text), and crooked book clusters.
+	var draped_coat := _rpg_prop(chair_r, "lounge_coat", Vector3(-0.365, 0.652, 0.02), 180.0)
+	draped_coat.name = "RpgLoungeDrapedCoat"
+	var dented_cushion := _rpg_prop(root, "lounge_cushion_dent", Vector3(7.58, 0.445, WALL_Z + 0.63), 5.0)
+	dented_cushion.name = "RpgLoungeDentedCushion"
+	var ashtray_sofa := _rpg_prop(root, "lounge_ashtray", Vector3(7.16, 0.442, -1.52), 27.0)
+	ashtray_sofa.name = "RpgLoungeAshtraySofa"
+	var ashtray_hearth := _rpg_prop(root, "lounge_ashtray", Vector3(12.22, 0.376, -1.32), -44.0)
+	ashtray_hearth.name = "RpgLoungeAshtrayHearth"
+	var folded_sofa := _rpg_prop(root, "lounge_folded_paper", Vector3(7.84, 0.442, -1.61), -18.0)
+	folded_sofa.name = "RpgLoungeFoldedPaperSofa"
+	var folded_fg := _rpg_prop(root, "lounge_folded_paper", Vector3(10.86, 0.442, 3.20), 16.0)
+	folded_fg.name = "RpgLoungeFoldedPaperFg"
+	var books_sofa := _rpg_prop(root, "lounge_books_crooked", Vector3(7.46, 0.442, -1.66), 13.0)
+	books_sofa.name = "RpgLoungeBooksCrookedSofa"
+	var books_side := _rpg_prop(root, "lounge_books_crooked", Vector3(18.22, 0.92, WALL_Z + 0.42), -14.0)
+	books_side.name = "RpgLoungeBooksCrookedSide"
+
+	# Low tea table beside the right leather chair (holds Dyer's cooling coffee cup + curling steam + ashtray)
 	var hearth_table := prop(root, "coffee_table", Vector3(12.25, 0.0, -1.48), -12.0, Vector2(1.1, 0.65), 0.85)
 	hearth_table.name = "RpgLoungeTeaTable"
 	_enable_shadows_recursive(hearth_table, true)
 
-	# Cups left behind & 1931 newspaper on a stick (sculpted Blender props)
-	var cup_hearth := _rpg_prop(root, "coffee_cup", Vector3(12.04, 0.376, -1.44), 24.0)
+	# Cups left behind & 1931 newspaper on a stick (sculpted Blender props, unevenly placed)
+	var cup_hearth := _rpg_prop(root, "coffee_cup", Vector3(12.02, 0.376, -1.46), 24.0)
 	cup_hearth.name = "RpgLoungeCupHearth"
-	var news_hearth := _rpg_prop(root, "newspaper_stick", Vector3(12.42, 0.376, -1.48), -22.0)
+	var news_hearth := _rpg_prop(root, "newspaper_stick", Vector3(12.46, 0.376, -1.53), -26.0)
 	news_hearth.name = "RpgLoungeNewspaperStickHearth"
-	var cup_sofa := _rpg_prop(root, "coffee_cup", Vector3(7.42, 0.442, -1.52), -38.0)
+	var cup_sofa := _rpg_prop(root, "coffee_cup", Vector3(7.38, 0.442, -1.42), -38.0)
 	cup_sofa.name = "RpgLoungeCupSofa"
-	var cup_fg := _rpg_prop(root, "coffee_cup", Vector3(11.42, 0.442, 3.24), 65.0)
+	var cup_fg := _rpg_prop(root, "coffee_cup", Vector3(11.38, 0.442, 3.18), 65.0)
 	cup_fg.name = "RpgLoungeCupFg"
-	var news_sofa := _rpg_prop(root, "newspaper_stick", Vector3(7.80, 0.442, -1.62), -14.0)
-	news_sofa.name = "RpgLoungeNewspaperStick"
-	var news_fg := _rpg_prop(root, "newspaper_stick", Vector3(10.88, 0.442, 3.28), 18.0)
-	news_fg.name = "RpgLoungeNewspaperStickFg"
 
 	# Subtle curling steam above Dyer's cooling coffee cup on the hearth tea table (living detail!)
 	if amb != null:
 		var steam_mat := CampusMaterials.overlay("rpg_coffee_steam", CampusTextures.soft_blob(), Color(0.95, 0.92, 0.86, 0.055), true)
 		for wi in range(2):
 			var by := 0.56 + float(wi) * 0.10
-			var wisp := _quad(root, Vector2(0.11, 0.28), Vector3(12.04 + float(wi) * 0.02, by, -1.44), steam_mat)
+			var wisp := _quad(root, Vector2(0.11, 0.28), Vector3(12.02 + float(wi) * 0.02, by, -1.46), steam_mat)
 			wisp.name = "RpgCoffeeSteam_%d" % wi
 			wisp.set_meta("rpg_high_only", true)
 			amb.shimmer_nodes.append({"node": wisp, "base_y": by, "seed": 1.3 + float(wi) * 2.4})
 
-	# Main Light: Low coal fire warm SpotLight3D casting soft warm glow across Mercer, Dyer, hearth rug, and chairs
+	var char_light_mask: int = 1 | Actors3D.DYER_LIGHT_LAYER
+
+	# Main Light: Low coal fire warm SpotLight3D matching Blender FireKey (warm orange fire side on Dyer & Mercer, falling off far from fire)
 	var fire_spot := SpotLight3D.new()
 	fire_spot.name = "RpgLoungeFireSpot"
-	fire_spot.position = Vector3(x_hearth, 1.35, -2.05)
-	fire_spot.light_color = Color(1.0, 0.64, 0.30)
-	fire_spot.light_energy = 5.4
-	fire_spot.spot_range = 10.5
-	fire_spot.spot_attenuation = 1.05
+	fire_spot.position = Vector3(x_hearth, 0.92, -2.18)
+	fire_spot.light_color = Color(1.0, 0.56, 0.22)
+	fire_spot.light_energy = 7.6
+	fire_spot.spot_range = 10.2
+	fire_spot.spot_attenuation = 1.25
 	fire_spot.spot_angle = 78.0
 	fire_spot.spot_angle_attenuation = 1.15
 	fire_spot.shadow_enabled = true
 	fire_spot.shadow_bias = 0.04
-	fire_spot.shadow_blur = 2.4
-	fire_spot.light_volumetric_fog_energy = 1.5
+	fire_spot.shadow_blur = 2.6
+	fire_spot.light_volumetric_fog_energy = 0.0
+	fire_spot.light_cull_mask = char_light_mask
 	root.add_child(fire_spot)
-	fire_spot.look_at(Vector3(x_hearth - 0.15, 0.15, 1.10), Vector3.UP)
+	fire_spot.look_at(Vector3(x_hearth - 0.10, 0.72, 1.35), Vector3.UP)
 
-	# Secondary Cool Light: Pale October morning sun slanting from both leaded windows
+	# Secondary Cool Light: Pale October morning sun slanting from both leaded windows (cool blue-white on window side of Dyer & Mercer)
 	var sun_spot_l := SpotLight3D.new()
 	sun_spot_l.name = "RpgLoungeSunSpotLeft"
-	sun_spot_l.position = Vector3(7.6, 3.35, -2.65)
-	sun_spot_l.light_color = Color(0.74, 0.86, 1.0)
-	sun_spot_l.light_energy = 4.5
-	sun_spot_l.spot_range = 12.0
-	sun_spot_l.spot_attenuation = 1.0
-	sun_spot_l.spot_angle = 62.0
-	sun_spot_l.spot_angle_attenuation = 1.25
+	sun_spot_l.position = Vector3(7.6, 3.15, -2.65)
+	sun_spot_l.light_color = Color(0.66, 0.80, 1.0)
+	sun_spot_l.light_energy = 4.6
+	sun_spot_l.spot_range = 12.5
+	sun_spot_l.spot_attenuation = 1.10
+	sun_spot_l.spot_angle = 66.0
+	sun_spot_l.spot_angle_attenuation = 1.20
 	sun_spot_l.shadow_enabled = true
 	sun_spot_l.shadow_bias = 0.04
 	sun_spot_l.shadow_blur = 2.6
-	sun_spot_l.light_volumetric_fog_energy = 1.8
+	sun_spot_l.light_volumetric_fog_energy = 0.0
+	sun_spot_l.light_cull_mask = char_light_mask
 	sun_spot_l.set_meta("rpg_high_shadow", true)
 	root.add_child(sun_spot_l)
-	sun_spot_l.look_at(Vector3(8.5, 0.0, 1.55), Vector3.UP)
+	sun_spot_l.look_at(Vector3(8.6, 0.85, 1.55), Vector3.UP)
 
 	var sun_spot_r := SpotLight3D.new()
 	sun_spot_r.name = "RpgLoungeSunSpotRight"
-	sun_spot_r.position = Vector3(15.4, 3.35, -2.65)
-	sun_spot_r.light_color = Color(0.74, 0.86, 1.0)
+	sun_spot_r.position = Vector3(15.4, 3.15, -2.65)
+	sun_spot_r.light_color = Color(0.66, 0.80, 1.0)
 	sun_spot_r.light_energy = 3.6
 	sun_spot_r.spot_range = 11.5
-	sun_spot_r.spot_attenuation = 1.0
-	sun_spot_r.spot_angle = 58.0
-	sun_spot_r.spot_angle_attenuation = 1.25
+	sun_spot_r.spot_attenuation = 1.15
+	sun_spot_r.spot_angle = 62.0
+	sun_spot_r.spot_angle_attenuation = 1.20
 	sun_spot_r.shadow_enabled = false
-	sun_spot_r.light_volumetric_fog_energy = 1.4
+	sun_spot_r.light_volumetric_fog_energy = 0.0
+	sun_spot_r.light_cull_mask = char_light_mask
 	root.add_child(sun_spot_r)
-	sun_spot_r.look_at(Vector3(14.2, 0.0, 1.45), Vector3.UP)
+	sun_spot_r.look_at(Vector3(14.2, 0.85, 1.45), Vector3.UP)
 
-	# Soft warm hearth fill lifting the dean's portrait & room wood without flattening faces
-	var hearth_fill := _light(root, Vector3(10.85, 2.55, -0.45), Color(1.0, 0.76, 0.48), 1.25, 9.5, false)
+	# Soft warm hearth bounce fill on Dyer & Mercer (brighter near fire, dimmer far from fire)
+	var hearth_fill := _light(root, Vector3(11.0, 1.85, -0.55), Color(1.0, 0.72, 0.44), 1.45, 7.8, false)
 	hearth_fill.name = "RpgLoungeHearthFill"
-	hearth_fill.omni_attenuation = 1.15
-	hearth_fill.set_meta("rpg_high_energy", 1.25)
-	hearth_fill.set_meta("rpg_low_energy", 2.10)
+	hearth_fill.omni_attenuation = 1.35
+	hearth_fill.light_cull_mask = char_light_mask
+	hearth_fill.set_meta("rpg_high_energy", 1.45)
+	hearth_fill.set_meta("rpg_low_energy", 1.65)
 
-	# Low-quality indirect bounce stand-in (0 on High where SSIL handles bounce)
+	# Subtle cool-neutral front fill matching Blender FrontSoftFill so characters read cleanly everywhere without flattening fire contrast
+	var front_fill := _light(root, Vector3(8.5, 2.95, 5.20), Color(0.84, 0.82, 0.80), 0.72, 16.0, false)
+	front_fill.name = "RpgLoungeFrontFill"
+	front_fill.omni_attenuation = 0.90
+	front_fill.light_cull_mask = char_light_mask
+	front_fill.set_meta("rpg_high_energy", 0.72)
+	front_fill.set_meta("rpg_low_energy", 0.82)
+
+	# Low-quality indirect bounce stand-in (0 on High; compensated on Low)
 	var low_bounce := _light(root, Vector3(11.0, 3.20, 1.20), Color(0.95, 0.84, 0.68), 0.0, 18.0, false)
 	low_bounce.name = "RpgLowBounceFill"
 	low_bounce.omni_attenuation = 0.88
 	low_bounce.light_volumetric_fog_energy = 0.0
+	low_bounce.light_cull_mask = 1
 	low_bounce.set_meta("rpg_high_energy", 0.0)
-	low_bounce.set_meta("rpg_low_energy", 1.95)
+	low_bounce.set_meta("rpg_low_energy", 1.45)
 
 	if amb != null:
-		amb.spot_lamp_lights.append({"light": fire_spot, "base": 5.4, "seed": 3.7, "flicker": 0.065})
+		amb.spot_lamp_lights.append({"light": fire_spot, "base": 7.6, "seed": 3.7, "flicker": 0.075})
 
 	# Faint air you can see: pale morning dust in the October sunbeam & faint coal-warm motes near hearth
 	_make_rpg_dust_zone(root, "RpgLoungeSunDust", Vector3(8.2, 2.10, -1.45), Vector3(1.4, 1.1, 1.1), Color(0.84, 0.90, 1.0, 0.18), 22)
@@ -2296,29 +2347,233 @@ static func enhance_lounge_for_rpg(root: Node3D) -> Dictionary:
 	for child in root.get_children():
 		if child is MeshInstance3D and child.name == "ContactShadow" and child.position.distance_to(Vector3(mercer_pos.x, 0.022, mercer_pos.z + 0.04)) < 0.25:
 			child.visible = false
-	var m_shadow_mat := CampusMaterials.overlay("rpg_mercer_foot_shadow", CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, 0.82))
-	var m_shadow := _flat(mercer_npc, Vector2(0.92, 0.72), Vector3(0.0, 0.022, 0.0), m_shadow_mat)
+	# Soft dark contact shadow under EACH of Mercer's shoes (above 0.018 hearth rug thickness)
+	var m_shoe_mat := CampusMaterials.overlay("rpg_mercer_foot_shadow", CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, 0.88))
+	m_shoe_mat.render_priority = 2
+	var m_shadow := _flat(mercer_npc, Vector2(0.32, 0.24), Vector3(-0.08, 0.023, 0.11), m_shoe_mat)
 	m_shadow.name = "RpgMercerShadow"
+	var m_shadow_r := _flat(mercer_npc, Vector2(0.32, 0.24), Vector3(0.08, 0.023, -0.11), m_shoe_mat)
+	m_shadow_r.name = "RpgMercerShadowR"
 
 	# Mercer's black medical satchel resting solidly on the floor beside the hearth fender (clear of both Mercer & Dyer silhouettes)
 	var floor_satchel := _rpg_prop(root, "mercer_satchel", Vector3(10.30, 0.0, -1.68), 18.0, Vector2(0.60, 0.42))
 	floor_satchel.name = "RpgMercerSatchel"
 	_enable_shadows_recursive(floor_satchel, true)
 	var s_shadow_mat := CampusMaterials.overlay("rpg_satchel_floor_shadow", CampusTextures.soft_blob(), Color(0.0, 0.0, 0.0, 0.86))
-	_flat(floor_satchel, Vector2(0.66, 0.44), Vector3(0.0, 0.018, 0.0), s_shadow_mat)
+	s_shadow_mat.render_priority = 2
+	_flat(floor_satchel, Vector2(0.66, 0.44), Vector3(0.0, 0.023, 0.0), s_shadow_mat)
 
-	# Gentle warm modeling light for Dr. Mercer so her face & tailored dark suit read with natural shadow contrast
-	var mercer_light := _light(root, Vector3(10.10, 2.02, -0.42), Color(1.0, 0.80, 0.56), 0.52, 4.4, false)
+	# Gentle warm modeling light for Dr. Mercer so her face & tailored dark suit read with natural firelight warmth
+	var mercer_light := _light(root, Vector3(10.20, 1.85, -0.55), Color(1.0, 0.72, 0.42), 0.78, 4.2, false)
 	mercer_light.name = "MercerPortraitLight"
-	mercer_light.omni_attenuation = 1.40
+	mercer_light.omni_attenuation = 1.45
+	mercer_light.light_cull_mask = 1
 
-	return {
+	var backdrop_fx := setup_lounge_blender_backdrop(root, mercer_npc, floor_satchel)
+	var out: Dictionary = {
 		"npc": mercer_npc,
 		"satchel": floor_satchel,
 		"npc_light": mercer_light,
 		"fire_spot": fire_spot,
 		"sun_spot": sun_spot_l,
 	}
+	for k in backdrop_fx.keys():
+		out[k] = backdrop_fx[k]
+	return out
+
+
+## Exact View-Projection matrix for a fixed Cycles render camera (vertical FOV, wide render aspect)
+## so the Cycles room backdrop stays pixel-locked to the real 3D Faculty Lounge at 16:9, 16:10, and 21:9.
+static func compute_render_cam_vp(pos: Vector3, look_at_pt: Vector3, fov_deg: float, aspect: float = LOUNGE_RENDER_ASPECT) -> Projection:
+	var cam_xf := Transform3D(Basis.IDENTITY, pos).looking_at(look_at_pt, Vector3.UP)
+	var proj := Projection.create_perspective(fov_deg, aspect, 0.05, 200.0)
+	return proj * Projection(cam_xf.affine_inverse())
+
+
+static func _set_layers_recursive(node: Node, layer_mask: int) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).layers = layer_mask
+	for ch in node.get_children():
+		_set_layers_recursive(ch, layer_mask)
+
+
+static func _disable_shadows_only_recursive(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in node.get_children():
+		_disable_shadows_only_recursive(ch)
+
+
+static func _apply_lounge_backdrop_recursive(node: Node, proj_mat: ShaderMaterial) -> void:
+	var nm := String(node.name)
+	# Never overwrite live characters or shadow catcher
+	if nm in ["RpgNpc_mercer", "RpgMercerSatchel", "RpgLoungeShadowCatcher"]:
+		return
+	# Keep live flames/sparks/dust/steam/embers materials intact, but NEVER let them cast shadows onto the shadow catcher!
+	if nm in ["RpgLoungeSunDust", "RpgLoungeCoalSmoke", "Embers"] or nm.begins_with("Flame") or nm.begins_with("Halo") or nm.begins_with("RpgCoalEmber") or nm.begins_with("RpgCoffeeSteam"):
+		_disable_shadows_only_recursive(node)
+		return
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var part := String(mi.get_meta("campus_part", ""))
+		if nm.begins_with("ContactShadow"):
+			mi.visible = false
+			return
+		if part in ["TwilightShaft", "TwilightPool", "WindowMist"]:
+			if mi.has_meta("rpg_high_only"):
+				mi.remove_meta("rpg_high_only")
+			mi.visible = false
+			return
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nm == "RpgDeanPortrait":
+			# Preserve material_override (StandardMaterial3D w/ portrait texture) for compatibility while projecting Cycles render via overlay
+			mi.material_overlay = proj_mat
+		else:
+			mi.material_override = proj_mat
+	for ch in node.get_children():
+		_apply_lounge_backdrop_recursive(ch, proj_mat)
+
+
+## Projects the Cycles-rendered Faculty Lounge onto the real 3D room, adds the dynamic firelight
+## shadow catcher for Dyer & Mercer, and builds the High-only planar floor reflection SubViewport.
+static func setup_lounge_blender_backdrop(root: Node3D, mercer_npc: Node3D, floor_satchel: Node3D) -> Dictionary:
+	var tex_explore: Texture2D = load("res://assets/textures/rpg_lounge_backdrop_explore.webp") as Texture2D
+	var tex_mercer: Texture2D = load("res://assets/textures/rpg_lounge_backdrop_mercer.webp") as Texture2D
+	var proj_shader: Shader = load("res://assets/shaders/lounge_backdrop_proj.gdshader") as Shader
+	var shadow_shader: Shader = load("res://assets/shaders/lounge_shadow_catcher.gdshader") as Shader
+	if proj_shader == null or tex_explore == null:
+		return {}
+
+	var proj_mat := ShaderMaterial.new()
+	proj_mat.shader = proj_shader
+	proj_mat.set_shader_parameter("backdrop_tex", tex_explore)
+	proj_mat.set_shader_parameter("fire_flicker", 0.0)
+	proj_mat.set_shader_parameter("reflection_strength", 0.0)
+	var init_cam := RpgStudyStage.camera_for_room_and_focus("lounge", "explore")
+	var init_vp := compute_render_cam_vp(init_cam["pos"] as Vector3, init_cam["look_at"] as Vector3, float(init_cam["fov"]))
+	proj_mat.set_shader_parameter("render_cam_vp", init_vp)
+
+	_apply_lounge_backdrop_recursive(root, proj_mat)
+
+	# Ensure Dr. Mercer & her floor satchel cast dynamic firelight shadows onto the shadow catcher plane
+	# (kept on layer 1 so the shadow catcher's isolated LOUNGE_SHADOW_LAYER light never brightens them)
+	if mercer_npc != null and is_instance_valid(mercer_npc):
+		_set_layers_recursive(mercer_npc, 1)
+		_enable_shadows_recursive(mercer_npc, true)
+		for sn in ["RpgMercerShadow", "RpgMercerShadowR"]:
+			var ms := mercer_npc.find_child(sn, true, false) as MeshInstance3D
+			if ms != null:
+				ms.layers = 1
+				ms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if floor_satchel != null and is_instance_valid(floor_satchel):
+		_set_layers_recursive(floor_satchel, 1)
+		_enable_shadows_recursive(floor_satchel, true)
+
+	# Dynamic firelight shadow catcher on the floor (above the 0.018 hearth rug; receives moving shadows from Dyer & Mercer only)
+	var shadow_catcher: MeshInstance3D = null
+	var shadow_spot: SpotLight3D = null
+	if shadow_shader != null:
+		var sc_mat := ShaderMaterial.new()
+		sc_mat.shader = shadow_shader
+		sc_mat.set_shader_parameter("shadow_strength", 0.62)
+		sc_mat.render_priority = 1
+		var sc_mesh := PlaneMesh.new()
+		sc_mesh.size = Vector2(14.5, 6.2)
+		shadow_catcher = MeshInstance3D.new()
+		shadow_catcher.name = "RpgLoungeShadowCatcher"
+		shadow_catcher.mesh = sc_mesh
+		shadow_catcher.material_override = sc_mat
+		shadow_catcher.position = Vector3(11.4, 0.022, 0.90)
+		shadow_catcher.layers = LOUNGE_SHADOW_LAYER
+		shadow_catcher.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(shadow_catcher)
+
+		shadow_spot = SpotLight3D.new()
+		shadow_spot.name = "RpgLoungeCharShadowSpot"
+		shadow_spot.transform = Transform3D(Basis.IDENTITY, Vector3(11.0, 1.78, -3.60)).looking_at(Vector3(11.0, 0.0, 0.90), Vector3.UP)
+		shadow_spot.light_color = Color(0.0, 1.0, 0.0) # pure-green tag recognized exclusively by lounge_shadow_catcher.gdshader
+		shadow_spot.light_energy = 1.0
+		shadow_spot.spot_range = 18.0
+		shadow_spot.spot_attenuation = 0.0001
+		shadow_spot.spot_angle = 78.0
+		shadow_spot.spot_angle_attenuation = 0.0001
+		shadow_spot.shadow_enabled = true
+		shadow_spot.shadow_bias = 0.012
+		shadow_spot.shadow_normal_bias = 0.0
+		shadow_spot.shadow_blur = 2.2
+		shadow_spot.light_volumetric_fog_energy = 0.0
+		shadow_spot.light_cull_mask = LOUNGE_SHADOW_LAYER
+		shadow_spot.shadow_caster_mask = 1 | Actors3D.DYER_LIGHT_LAYER
+		root.add_child(shadow_spot)
+
+	# Faint planar reflection of Prof. Dyer in the exposed polished herringbone floorboards (High only)
+	var refl_vp := SubViewport.new()
+	refl_vp.name = "RpgLoungeReflViewport"
+	refl_vp.size = Vector2i(480, 270)
+	refl_vp.transparent_bg = true
+	refl_vp.own_world_3d = false
+	refl_vp.handle_input_locally = false
+	refl_vp.gui_disable_input = true
+	refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(refl_vp)
+
+	var refl_cam := Camera3D.new()
+	refl_cam.name = "RpgLoungeReflCam"
+	refl_cam.cull_mask = Actors3D.DYER_LIGHT_LAYER
+	refl_cam.near = 0.05
+	refl_cam.far = 60.0
+	refl_cam.fov = float(init_cam["fov"])
+	refl_vp.add_child(refl_cam)
+	var p0 := init_cam["pos"] as Vector3
+	var t0 := init_cam["look_at"] as Vector3
+	refl_cam.transform = Transform3D(Basis.IDENTITY, Vector3(p0.x, -p0.y, p0.z)).looking_at(Vector3(t0.x, -t0.y, t0.z), Vector3.UP)
+	proj_mat.set_shader_parameter("dyer_refl_tex", refl_vp.get_texture())
+
+	return {
+		"backdrop_proj_mat": proj_mat,
+		"backdrop_tex_explore": tex_explore,
+		"backdrop_tex_mercer": tex_mercer if tex_mercer != null else tex_explore,
+		"backdrop_refl_vp": refl_vp,
+		"backdrop_refl_cam": refl_cam,
+		"backdrop_shadow_catcher": shadow_catcher,
+		"backdrop_shadow_spot": shadow_spot,
+		"backdrop_focus": "explore",
+	}
+
+
+## Switches the Cycles Faculty Lounge backdrop & mirrored reflection camera atomically on camera cut/fade.
+static func set_lounge_backdrop_camera(lounge_fx: Dictionary, focus_key: String, cam_pos: Vector3, look_at_pt: Vector3, fov_deg: float) -> void:
+	if lounge_fx.is_empty():
+		return
+	var proj_mat := lounge_fx.get("backdrop_proj_mat", null) as ShaderMaterial
+	if proj_mat == null:
+		return
+	var is_mercer := (focus_key == "mercer")
+	var tex: Texture2D = (lounge_fx.get("backdrop_tex_mercer", null) if is_mercer else lounge_fx.get("backdrop_tex_explore", null)) as Texture2D
+	if tex != null:
+		proj_mat.set_shader_parameter("backdrop_tex", tex)
+	var vp := compute_render_cam_vp(cam_pos, look_at_pt, fov_deg)
+	proj_mat.set_shader_parameter("render_cam_vp", vp)
+	lounge_fx["backdrop_focus"] = "mercer" if is_mercer else "explore"
+
+	var refl_cam := lounge_fx.get("backdrop_refl_cam", null) as Camera3D
+	if refl_cam != null and is_instance_valid(refl_cam):
+		refl_cam.fov = fov_deg
+		refl_cam.transform = Transform3D(Basis.IDENTITY, Vector3(cam_pos.x, -cam_pos.y, cam_pos.z)).looking_at(Vector3(look_at_pt.x, -look_at_pt.y, look_at_pt.z), Vector3.UP)
+
+
+## Updates live slow warm hearth flicker and High/Low floor reflection state on the Cycles lounge backdrop.
+static func update_lounge_backdrop_live(lounge_fx: Dictionary, time_sec: float, is_low: bool) -> void:
+	if lounge_fx.is_empty():
+		return
+	var proj_mat := lounge_fx.get("backdrop_proj_mat", null) as ShaderMaterial
+	if proj_mat != null:
+		var flicker := 0.0 if is_low else (0.045 * sin(time_sec * 1.85) + 0.032 * sin(time_sec * 3.10 + 1.4) + 0.020 * sin(time_sec * 4.70 + 2.9))
+		proj_mat.set_shader_parameter("fire_flicker", flicker)
+		proj_mat.set_shader_parameter("reflection_strength", 0.0 if is_low else 0.22)
+	var refl_vp := lounge_fx.get("backdrop_refl_vp", null) as SubViewport
+	if refl_vp != null and is_instance_valid(refl_vp):
+		refl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if is_low else SubViewport.UPDATE_ALWAYS
 
 
 ## Adapts the Orne Library built by _build_library() for Detective RPG Scene 3 (October 13, 1931, afternoon):

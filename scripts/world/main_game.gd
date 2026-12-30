@@ -742,35 +742,52 @@ func step_simulation(delta: float) -> void:
 			_last_fx_strain = eff_strain
 			smat.set_shader_parameter("sanity_strain", eff_strain)
 		var is_rpg_study := is_study and rpg != null and rpg.is_active()
-		var eff_edge := 0.0 if is_study else (0.84 * GameState.outline_scale)
-		var eff_vignette := 0.14 if is_rpg_study else (0.20 if is_study else 0.34)
-		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002 or is_rpg_study != bool(get_meta("_last_fx_rpg", false)):
+		var is_rpg_lounge := is_rpg_study and rpg.state.room_id == "lounge"
+		var eff_edge := (0.54 * GameState.outline_scale) if is_rpg_lounge else (0.0 if is_study else (0.84 * GameState.outline_scale))
+		var eff_vignette := 0.08 if is_rpg_lounge else (0.14 if is_rpg_study else (0.20 if is_study else 0.34))
+		var fx_hatch_flag := GameState.fx_cross_hatch
+		if (is_study != _last_fx_is_study
+				or absf(eff_edge - _last_fx_edge) > 0.002
+				or is_rpg_study != bool(get_meta("_last_fx_rpg", false))
+				or is_rpg_lounge != bool(get_meta("_last_fx_rpg_lounge", false))
+				or fx_hatch_flag != bool(get_meta("_last_fx_hatch", true))):
 			set_meta("_last_fx_rpg", is_rpg_study)
+			set_meta("_last_fx_rpg_lounge", is_rpg_lounge)
+			set_meta("_last_fx_hatch", fx_hatch_flag)
 			_last_fx_is_study = is_study
 			_last_fx_edge = eff_edge
 			var use_3d_ink := actors != null and actors.is_forward_plus()
 			if actors != null:
+				actors.set_depth_outline_lounge_mode(is_rpg_lounge)
 				actors.set_depth_outline_strength(eff_edge)
 			smat.set_shader_parameter("use_depth_outlines", 1.0 if use_3d_ink else 0.0)
 			smat.set_shader_parameter("edge_strength", eff_edge)
 			var ink_fac := clampf(GameState.outline_scale, 0.0, 1.0)
 			# Forward+ balance (v5.8, tuned on desktop Vulkan): its softer, fog-lit shadows take a firmer
 			# tonal step and a heavier hatch before they read as inked; gl_compatibility keeps 0.28 / 0.26.
+			# In the Cycles-projected Faculty Lounge, ink is ON with subtle hatching while preserving AgX tones.
 			smat.set_shader_parameter("chiaroscuro_steps", 0.0 if is_study else ((0.36 if use_3d_ink else 0.28) * ink_fac))
-			smat.set_shader_parameter("hatch_strength", 0.0 if (is_study or not GameState.fx_cross_hatch) else ((0.50 if use_3d_ink else 0.26) * ink_fac))
+			var lounge_hatch := (0.14 * ink_fac) if (is_rpg_lounge and fx_hatch_flag) else 0.0
+			smat.set_shader_parameter("hatch_strength", lounge_hatch if is_study else (0.0 if not fx_hatch_flag else ((0.50 if use_3d_ink else 0.26) * ink_fac)))
 			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
-			smat.set_shader_parameter("grain_strength", 0.006 if is_rpg_study else (0.005 if is_study else 0.022))
-			smat.set_shader_parameter("contrast_boost", 0.02 if is_rpg_study else (0.04 if is_study else 0.22))
+			smat.set_shader_parameter("grain_strength", 0.004 if is_rpg_lounge else (0.006 if is_rpg_study else (0.005 if is_study else 0.022)))
+			smat.set_shader_parameter("contrast_boost", 0.0 if is_rpg_lounge else (0.02 if is_rpg_study else (0.04 if is_study else 0.22)))
 			smat.set_shader_parameter("vignette_strength", eff_vignette)
-		if GameState.chapter != _last_fx_chapter or is_rpg_study != bool(get_meta("_last_fx_rpg_tint", false)):
+		if GameState.chapter != _last_fx_chapter or is_rpg_study != bool(get_meta("_last_fx_rpg_tint", false)) or is_rpg_lounge != bool(get_meta("_last_fx_rpg_lounge_tint", false)):
 			set_meta("_last_fx_rpg_tint", is_rpg_study)
+			set_meta("_last_fx_rpg_lounge_tint", is_rpg_lounge)
 			_last_fx_chapter = GameState.chapter
 			var s_tint := Vector3(0.86, 0.95, 1.08)
 			var h_tint := Vector3(1.0, 1.0, 1.0)
 			var bloom := 0.14
 			match GameState.chapter:
 				0:
-					if is_rpg_study:
+					if is_rpg_lounge:
+						# Preserve Cycles AgX color grade identically without extra tint or bloom wash
+						s_tint = Vector3(1.0, 1.0, 1.0)
+						h_tint = Vector3(1.0, 1.0, 1.0)
+						bloom = 0.0
+					elif is_rpg_study:
 						s_tint = Vector3(0.90, 0.95, 1.08)
 						h_tint = Vector3(1.05, 0.99, 0.90)
 						bloom = 0.04 if not GameState.is_low_graphics() else 0.0
