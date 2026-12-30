@@ -1,11 +1,27 @@
 # Antigravity: next job
 
-**Status:** READY
+**Status:** CHANGES NEEDED
 **Job:** 1B. The look of the Study
-**Branch:** `feat/rpg-job-1b-study-look`, a new branch from the latest `rpg`
-**Pull request into:** `rpg`
+**Branch:** `feat/rpg-job-1b-study-look`, the branch you already have
+**Pull request into:** `rpg` (update #175, don't open a new one)
 
-Job 1 is merged. Thank you: all seven fixes work. Do not push to its old branch.
+## Changes needed on #175
+
+Reviewed at `35e7f19`. Both suites pass (1535 and 91), saving and continuing work, and nothing is outside the job. Keep the open door, clock, radiator, rain shadow, closer talking shot, panel, dice, High and Low, and the new camera code. The room itself is too dark to merge.
+
+1. **Raise the light in the whole room.** In your 1920x1080 picture, 71% of the pixels are almost black (below 16 of 255), and the middle value is 8. In `concept/northwing-1-explore-the-study.jpg` those figures are 10% and 38. Aim for no more than 35% almost black and a middle value of 20 or more, on High and on Low. Keep the lamp as the main light and keep the corners darker than the desk. Darker than the desk still means that furniture and walls can be made out.
+2. **Dyer must stand out everywhere he can walk.** Beside the trunk he nearly vanishes, and in the 320x180 and gray pictures he is lost even at the desk. Light him, or what is behind him, so that he is the first thing seen at the desk, the window, the trunk and the door.
+3. **Light the trunk shot.** 90% of its left half is almost black. Give it a reason for light, such as the wall lamp that is already there. The trunk's metal straps now show as bright blue. Make them read as dark iron.
+4. **Remove the pale outline on Dyer.** At the trunk and the door a thin white line runs around his legs and shoes, and a flat pale plate shows under each shoe. His collar has a torn white edge at the back of the neck. White edges are on the "Never" list.
+5. **Fix the trousers.** Both men's legs change shade in a hard line at the knee.
+6. **Remove the small bright red bar** below Gedney's book, at the front of his coat. If it is a bookmark, make it dull cloth that hangs from the book.
+7. **Quiet the doorway.** The brass strip on the floor and the plate along the bottom of the open door are the brightest things on that side, and the plate's texture is blotchy. Dull them. Let the hallway lamp show, so that the opening reads as a lit hall and not as a black hole.
+8. **Make the foreground chair readable.** The chair, table and right-hand bookcase are almost invisible. They should be a dark shape against a lighter floor.
+9. **Don't search the whole room on every game change.** `_on_state_changed` calls `apply_graphics_quality`, which walks every node each time. Call it only when the setting changes or a room is built.
+
+Send new pictures: the room at 1920x1080 on High and Low, the 320x180 and gray copies, and the desk, window, trunk and door shots at 1280x720. In the pull request, give the share of almost-black pixels for each. Run both suites again. Do not loosen a test.
+
+The rest of this file is the original job, for reference.
 
 Read `AGENTS.md` and `docs/handoff/VISUAL_STANDARD.md` first. The concept pictures are in `docs/handoff/concept/`. Where files disagree, `AGENTS.md` and this file win.
 
