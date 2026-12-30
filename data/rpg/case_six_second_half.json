@@ -1,0 +1,2721 @@
+{
+ "case": "case_six",
+ "part": "second_half",
+ "source": "NW Story 09B - Case Six, Second Half",
+ "scenes": [
+  {
+   "id": "S35",
+   "room": "coastal_shelf",
+   "title": "The Last Morning",
+   "date": "1932-01",
+   "time": "morning",
+   "description": "The gale has dropped to a thin, dry breath across the coastal shelf, leaving the white flats glaring under a low summer sun. Far out past the broken pack ice, a faint smudge of coal smoke marks where the relief ship waits for the last time.",
+   "start": "S35-010",
+   "lines": [
+    {
+     "id": "S35-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The wind has left the shelf clean and hard. Out toward the sea, the ship's funnel smoke stands straight up against the pale sky.",
+     "next": "S35-012"
+    },
+    {
+     "id": "S35-012",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ship lifts anchor tonight. By tomorrow morning that horizon will be empty.",
+     "requires": {
+      "has": [
+       "early_recall"
+      ]
+     },
+     "next": "S35-014"
+    },
+    {
+     "id": "S35-014",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ship lifts anchor tomorrow. By the day after, the pack will close the bay for good.",
+     "requires": {
+      "lacks": [
+       "early_recall"
+      ]
+     },
+     "next": "S35-020"
+    },
+    {
+     "id": "S35-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Beside the plane's lee wing, we lay the canvas-wrapped body straight on the sledge so he is ready for the flight to the ship.",
+     "requires": {
+      "has": [
+       "carried_him"
+      ]
+     },
+     "next": "S35-022"
+    },
+    {
+     "id": "S35-022",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We strike the low shelter tent, wrap the dead man cleanly in dry canvas, and lay him on the sledge beside the plane.",
+     "requires": {
+      "has": [
+       "sheltered_him"
+      ]
+     },
+     "next": "S35-030"
+    },
+    {
+     "id": "S35-030",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Arthur Gedney. Good student, steady hand on a survey rod. He deserved a better winter than this one.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S35-032"
+    },
+    {
+     "id": "S35-032",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Arthur Gedney. He died of the cold, a long way from anybody. We are taking him home.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S35-034"
+    },
+    {
+     "id": "S35-034",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Arthur Gedney. He brought a broken tooth to a church supper and walked out with a life ahead of him. Rest easy, son.",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "crew_danforth"
+      ]
+     },
+     "next": "S35-040"
+    },
+    {
+     "id": "S35-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Tom Halvorsen left his wool watch cap beside the brass key. Somebody has folded it. Nobody touches it.",
+     "requires": {
+      "has": [
+       "halvorsen_lost"
+      ]
+     },
+     "next": "S35-045"
+    },
+    {
+     "id": "S35-045",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Before we close the canvas over his left hand, the old band catches the sun. Clara's grandfather's ring, and Clara's thread.",
+     "next": "S35-050"
+    },
+    {
+     "id": "S35-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Slip the ring gently from his finger and put it in your own watch pocket.",
+     "spoken": false,
+     "group": "S35-050",
+     "next": "S35-060"
+    },
+    {
+     "id": "S35-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ask one of the others to keep the ring safe for Clara.",
+     "spoken": false,
+     "group": "S35-050",
+     "next": "S35-065"
+    },
+    {
+     "id": "S35-052",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the ring on his hand inside the canvas for the voyage home.",
+     "spoken": false,
+     "group": "S35-050",
+     "next": "S35-075"
+    },
+    {
+     "id": "S35-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The thread is stiff with frost. I ease the plain band off his knuckle and button it inside my waistcoat pocket.",
+     "next": "S35-080",
+     "effects": [
+      {
+       "flag": "ring_with_dyer"
+      }
+     ]
+    },
+    {
+     "id": "S35-065",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "I'll keep it in my watch pocket, Doc. Won't lose it. She ought to have her grandfather's ring back.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S35-067",
+     "effects": [
+      {
+       "flag": "ring_with_crew"
+      }
+     ]
+    },
+    {
+     "id": "S35-067",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Put it in my pocket, Bill. I'll see it gets back to Miss Vance, whatever happens to the rest of us.",
+     "requires": {
+      "has": [
+       "halvorsen_lost",
+       "crew_pabodie"
+      ]
+     },
+     "next": "S35-069",
+     "effects": [
+      {
+       "flag": "ring_with_crew"
+      }
+     ]
+    },
+    {
+     "id": "S35-069",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Give it to me, William. I will wrap it in clean gauze and return it to Miss Vance myself.",
+     "requires": {
+      "has": [
+       "halvorsen_lost",
+       "crew_mercer"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S35-071",
+     "effects": [
+      {
+       "flag": "ring_with_crew"
+      }
+     ]
+    },
+    {
+     "id": "S35-071",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I'll carry it, Professor. Inside my flight jacket. I won't let it out of my sight.",
+     "requires": {
+      "has": [
+       "halvorsen_lost",
+       "crew_danforth",
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S35-080",
+     "effects": [
+      {
+       "flag": "ring_with_crew"
+      }
+     ]
+    },
+    {
+     "id": "S35-075",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I fold the canvas over his hand. The ring stays where Clara's thread has kept it for a year.",
+     "next": "S35-080",
+     "effects": [
+      {
+       "flag": "ring_on_hand"
+      }
+     ]
+    },
+    {
+     "id": "S35-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The sledge straps are stiff with frost, and a shallow drift is already creeping across the plane's skis.",
+     "next": "S35-085"
+    },
+    {
+     "id": "S35-085",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Double-lash the sledge and clear the ice crust from the plane's skis yourself.",
+     "spoken": false,
+     "group": "S35-085",
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 9,
+      "on_pass": "S35-090",
+      "on_fail": "S35-092"
+     }
+    },
+    {
+     "id": "S35-086",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stand by the wingtip and listen to the quiet along the ridge.",
+     "spoken": false,
+     "group": "S35-085",
+     "check": {
+      "skill": "occultism",
+      "difficulty": 9,
+      "on_pass": "S35-094",
+      "on_fail": "S35-096"
+     }
+    },
+    {
+     "id": "S35-087",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Step back into the cabin and let the others finish the lashings.",
+     "spoken": false,
+     "group": "S35-085",
+     "next": "S35-098"
+    },
+    {
+     "id": "S35-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Every knot bites clean and the skis sit clear on hard crust. If we lift off today, nothing will snag us.",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-092",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "My numb fingers slip on the frozen hemp. It takes twice as long to tie down, and my knuckles come away raw.",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-094",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Only wind over packed snow. Whatever came past the wingtip has gone back to the high ground. It is waiting for the wireless, as I am.",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-096",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The white glare makes my eyes water. Every shadow along the pressure ridge looks like something standing still.",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-098",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I climb into the cold cabin and take my seat by the ration crate. The others follow a minute later, stamping snow from their boots.",
+     "room": "plane_cabin",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-100",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Any last word before I raise Arkham, Frank?",
+     "spoken": true,
+     "group": "S35-100",
+     "once": "asked_s35_100",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S35-110"
+    },
+    {
+     "id": "S35-101",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Anything left unsaid, Albert?",
+     "spoken": true,
+     "group": "S35-100",
+     "once": "asked_s35_101",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S35-120"
+    },
+    {
+     "id": "S35-102",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How are you holding up, Danforth?",
+     "spoken": true,
+     "group": "S35-100",
+     "once": "asked_s35_102",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S35-130"
+    },
+    {
+     "id": "S35-103",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What is on your mind, Evelyn?",
+     "spoken": true,
+     "group": "S35-100",
+     "once": "asked_s35_103",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S35-140"
+    },
+    {
+     "id": "S35-104",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ready on the key, Mr. Halvorsen?",
+     "spoken": true,
+     "group": "S35-100",
+     "once": "asked_s35_104",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S35-150"
+    },
+    {
+     "id": "S35-105",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Sit with the headphones in your lap without speaking.",
+     "spoken": false,
+     "group": "S35-100",
+     "once": "asked_s35_105",
+     "next": "S35-160"
+    },
+    {
+     "id": "S35-106",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put the headphones on and raise Garrison Street.",
+     "spoken": false,
+     "group": "S35-100",
+     "next": "END"
+    },
+    {
+     "id": "S35-110",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Make a clean choice, Bill. Whatever you wire north, don't do it halfway. Halfway gets people killed.",
+     "next": "S35-112"
+    },
+    {
+     "id": "S35-112",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "And when we get home, I'm buying Helen a new porch rail. Promised her that in August and never got round to it.",
+     "next": "S35-114"
+    },
+    {
+     "id": "S35-114",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "See that you use brass screws this time, Frank. Iron rusts in Arkham damp.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-120",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Whatever you say to Arkham, William, remember that he never asked for any of this. That has to count for something, doesn't it?",
+     "next": "S35-122"
+    },
+    {
+     "id": "S35-122",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "And I've just remembered the rent! Four checks, all under the sugar bowl, and I never told my landlady where to look. I may not have a room.",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-130",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Whatever you decide, Professor, I'll fly the plane where you point it. Just don't leave Miss Vance in the dark.",
+     "next": "S35-132"
+    },
+    {
+     "id": "S35-132",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Pancakes first, when we get to Boston. Then fried clams on the pier, two plates. No mutton stew for a year. Sorry. Hungry.",
+     "next": "S35-134"
+    },
+    {
+     "id": "S35-134",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Make it three plates, kid. I'll buy.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-140",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Do what you can live with at sixty, William. Not what sounds neat in a committee room today.",
+     "next": "S35-142"
+    },
+    {
+     "id": "S35-142",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "My left knee has not stopped aching since we landed on this shelf. I intend to spend March in a hot bath.",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-150",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Tubes are warm, Doc. Whatever you send, remember the ridge is listening. Say it clean.",
+     "next": "S35-152"
+    },
+    {
+     "id": "S35-152",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "My sister's barn cat is going to hiss at me for a week when I get back to Gloucester. Always does when I miss winter.",
+     "next": "S35-100"
+    },
+    {
+     "id": "S35-160",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The quiet inside the cabin lasts a full minute. Nobody coughs, and nobody reaches for the stove.",
+     "next": "S35-162"
+    },
+    {
+     "id": "S35-162",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Take your time, Doc. Set's warm. It'll keep.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S35-164"
+    },
+    {
+     "id": "S35-164",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Take a breath, Bill. We're right here when you're ready.",
+     "requires": {
+      "has": [
+       "halvorsen_lost",
+       "crew_pabodie"
+      ]
+     },
+     "next": "S35-166"
+    },
+    {
+     "id": "S35-166",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Whenever you are ready, William. The band is waiting.",
+     "requires": {
+      "has": [
+       "halvorsen_lost",
+       "crew_mercer"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S35-168"
+    },
+    {
+     "id": "S35-168",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Whenever you're ready, Professor.",
+     "requires": {
+      "has": [
+       "halvorsen_lost",
+       "crew_danforth",
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S35-100"
+    }
+   ]
+  },
+  {
+   "id": "S36",
+   "room": "plane_cabin",
+   "title": "The Final Choice",
+   "date": "1932-01",
+   "time": "morning",
+   "description": "Inside the cold fuselage, amber filaments brighten behind the wireless mesh while static rolls softly out of the speaker. Far north in Arkham, Walt Briggs's station is waiting to hear whom Dyer will ask for.",
+   "start": "S36-010",
+   "lines": [
+    {
+     "id": "S36-010",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Calling Garrison Street, Arkham. Field party on the coastal shelf. Come in, Walt.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S36-012"
+    },
+    {
+     "id": "S36-012",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Garrison Street, this is Pabodie on Tom's key. Field party on the shelf. Come in, Mr. Briggs.",
+     "requires": {
+      "has": [
+       "halvorsen_lost",
+       "crew_pabodie"
+      ]
+     },
+     "next": "S36-014"
+    },
+    {
+     "id": "S36-014",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Garrison Street, Arkham. This is Prof. Dyer on the coastal shelf. Come in, Mr. Briggs.",
+     "requires": {
+      "has": [
+       "halvorsen_lost"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S36-016"
+    },
+    {
+     "id": "S36-016",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Thick static saws across the carrier. I press the earpiece tight against my temple to catch his answer.",
+     "requires": {
+      "has": [
+       "weak_signal"
+      ]
+     },
+     "next": "S36-020"
+    },
+    {
+     "id": "S36-020",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Garrison Street here, Professor. Kettle's on, and the street's quiet. Who do you want me to fetch to the microphone?",
+     "next": "S36-030"
+    },
+    {
+     "id": "S36-030",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Something out on the shelf is listening to every word that leaves this wire. Before I ask for anyone, I want to look squarely at what each way will cost.",
+     "next": "S36-050"
+    },
+    {
+     "id": "S36-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Think about asking Dr. Armitage to end it.",
+     "spoken": false,
+     "group": "S36-050",
+     "once": "asked_s36_050",
+     "requires": {
+      "trust": {
+       "armitage": 4
+      }
+     },
+     "next": "S36-060"
+    },
+    {
+     "id": "S36-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Think about missing the ship, and calling him south.",
+     "spoken": false,
+     "group": "S36-050",
+     "once": "asked_s36_051",
+     "requires": {
+      "trust": {
+       "whitmore": 4
+      },
+      "has": [
+       "proved_e"
+      ]
+     },
+     "next": "S36-070"
+    },
+    {
+     "id": "S36-052",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Think about telling him the truth, with Clara beside him.",
+     "spoken": false,
+     "group": "S36-050",
+     "once": "asked_s36_052",
+     "requires": {
+      "trust": {
+       "clara": 4,
+       "gedney": 4
+      },
+      "has": [
+       "proved_g"
+      ]
+     },
+     "next": "S36-080"
+    },
+    {
+     "id": "S36-053",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Think about saying nothing, and sailing home.",
+     "spoken": false,
+     "group": "S36-050",
+     "once": "asked_s36_053",
+     "next": "S36-090"
+    },
+    {
+     "id": "S36-054",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Think about saying all of it on the open band.",
+     "spoken": false,
+     "group": "S36-050",
+     "once": "asked_s36_054",
+     "next": "S36-100"
+    },
+    {
+     "id": "S36-055",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Lift the microphone and give Walt Briggs your answer.",
+     "spoken": false,
+     "group": "S36-050",
+     "next": "S36-120"
+    },
+    {
+     "id": "S36-060",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Henry would not need to be told twice. It would be over before daylight, and the cellar with it. There are people asleep above that cellar. Arthur would never know why. Clara would.",
+     "next": "S36-050"
+    },
+    {
+     "id": "S36-070",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He came out of this ice. If we went on calling, I believe that he would come back to it. We would have to let our own ship go. Mrs. Whitmore's price is my name. Some of us might not see the spring.",
+     "next": "S36-050"
+    },
+    {
+     "id": "S36-080",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "They would both have to hear it, side by side, and I would have to be the one to say it. He asked me a plain question. Clara will lose him, one way or another. This way, she would know why, and so would he.",
+     "next": "S36-050"
+    },
+    {
+     "id": "S36-090",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I could shut off the set, board the ship, and write a second report. Everybody here goes home. Clara knows what she knows. Nobody would ever say it aloud, and what is under that floor would go on growing.",
+     "next": "S36-050"
+    },
+    {
+     "id": "S36-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I could tell all of it, in plain English, to anybody with a receiver. The university would bury me for it, and nobody who matters would believe a word. Somebody would. I could not choose who.",
+     "next": "S36-050"
+    },
+    {
+     "id": "S36-120",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Dr. Armitage sent word, Professor. Says that you've asked him to trust you once too often. He won't be coming to the microphone.",
+     "requires": {
+      "unless": {
+       "trust": {
+        "armitage": 4
+       }
+      }
+     },
+     "next": "S36-122"
+    },
+    {
+     "id": "S36-122",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Mrs. Whitmore's office sent a wire, too. Her clerk reads your messages now. She doesn't.",
+     "requires": {
+      "unless": {
+       "trust": {
+        "whitmore": 4
+       }
+      }
+     },
+     "next": "S36-123"
+    },
+    {
+     "id": "S36-123",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I could ask Mrs. Whitmore for a ship and a winter. She would ask me why Lake's men did what they did, and I could not swear to it.",
+     "requires": {
+      "trust": {
+       "whitmore": 4
+      },
+      "lacks": [
+       "proved_e"
+      ]
+     },
+     "next": "S36-124"
+    },
+    {
+     "id": "S36-124",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Miss Vance isn't here. I asked her. She said not today, and she didn't say it unkindly.",
+     "requires": {
+      "unless": {
+       "trust": {
+        "clara": 4
+       }
+      }
+     },
+     "next": "S36-125"
+    },
+    {
+     "id": "S36-125",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "The young fellow won't come up. Miss Vance asked him. He says that you've always been very polite to him, and he'd rather not.",
+     "requires": {
+      "trust": {
+       "clara": 4
+      },
+      "unless": {
+       "trust": {
+        "gedney": 4
+       }
+      }
+     },
+     "next": "S36-126"
+    },
+    {
+     "id": "S36-126",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I could call them both to the microphone. But I would have to tell him what he believes, and I am not certain of it. I will not guess at that with him listening.",
+     "requires": {
+      "trust": {
+       "clara": 4,
+       "gedney": 4
+      },
+      "lacks": [
+       "proved_g"
+      ]
+     },
+     "next": "S36-200"
+    },
+    {
+     "id": "S36-200",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ask Briggs to fetch Dr. Armitage, and tell him to end it.",
+     "spoken": false,
+     "group": "S36-200",
+     "requires": {
+      "trust": {
+       "armitage": 4
+      }
+     },
+     "next": "S36-210"
+    },
+    {
+     "id": "S36-201",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Let the ship go, sign for Mrs. Whitmore, and call him south.",
+     "spoken": false,
+     "group": "S36-200",
+     "requires": {
+      "trust": {
+       "whitmore": 4
+      },
+      "has": [
+       "proved_e"
+      ]
+     },
+     "next": "S36-240"
+    },
+    {
+     "id": "S36-202",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ask Briggs to bring Clara and Arthur to the microphone.",
+     "spoken": false,
+     "group": "S36-200",
+     "requires": {
+      "trust": {
+       "clara": 4,
+       "gedney": 4
+      },
+      "has": [
+       "proved_g"
+      ]
+     },
+     "next": "S36-270"
+    },
+    {
+     "id": "S36-203",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell Briggs that we are coming home, and nothing else.",
+     "spoken": false,
+     "group": "S36-200",
+     "next": "S36-300"
+    },
+    {
+     "id": "S36-204",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Open the band and tell all of it to anybody who can hear.",
+     "spoken": false,
+     "group": "S36-200",
+     "next": "S36-330"
+    },
+    {
+     "id": "S36-210",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Once I give Henry Armitage the word, he will walk down Saltonstall Street before sunrise, and there will be no calling him back.",
+     "next": "S36-215"
+    },
+    {
+     "id": "S36-215",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Go on. Tell Briggs to fetch Dr. Armitage.",
+     "spoken": false,
+     "group": "S36-215",
+     "next": "S36-220"
+    },
+    {
+     "id": "S36-216",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put the headphones down and think again.",
+     "spoken": false,
+     "group": "S36-215",
+     "next": "S36-200"
+    },
+    {
+     "id": "S36-220",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Fetch Dr. Armitage to your station, Mr. Briggs. Tell him it is time.",
+     "next": "S36-222",
+     "effects": [
+      {
+       "flag": "ending_one"
+      }
+     ]
+    },
+    {
+     "id": "S36-222",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Henry, the man on this coast is Arthur Gedney. Clara read us his chart, and every tooth agrees. The man in the basement is something else, and what is choking those pipes begins under his floor.",
+     "requires": {
+      "lacks": [
+       "proof_to_armitage"
+      ]
+     },
+     "next": "S36-225"
+    },
+    {
+     "id": "S36-225",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "God help us both, William. I have what I need. Clear the band, and board your ship.",
+     "next": "END"
+    },
+    {
+     "id": "S36-240",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "If I sign her statement and stay on this shelf, the ship sails without us. We sit through the Antarctic night at the end of a wire, and we call.",
+     "next": "S36-245"
+    },
+    {
+     "id": "S36-245",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Go on. Wire Mrs. Whitmore, and let the ship sail.",
+     "spoken": false,
+     "group": "S36-245",
+     "next": "S36-250"
+    },
+    {
+     "id": "S36-246",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put the headphones down and think again.",
+     "spoken": false,
+     "group": "S36-245",
+     "next": "S36-200"
+    },
+    {
+     "id": "S36-250",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Wire Mrs. Whitmore, Mr. Briggs. I accept the blame for both voyages, in writing. Ask her to keep a berth open on her February ship. He will come for it himself.",
+     "next": "S36-252",
+     "effects": [
+      {
+       "flag": "ending_two"
+      }
+     ]
+    },
+    {
+     "id": "S36-252",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Tell her that she need not believe the reason. Arthur Gedney is dead on this shelf. The man in Arkham came out of this ice, and I think that he will follow our signal back to it.",
+     "next": "S36-255"
+    },
+    {
+     "id": "S36-255",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Your funeral, Professor. Sending it to her office now. Keep that stove lit down there.",
+     "next": "END"
+    },
+    {
+     "id": "S36-270",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Once I say it aloud with Clara sitting beside him, Arthur will never be able to unhear it. Neither will she.",
+     "next": "S36-275"
+    },
+    {
+     "id": "S36-275",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Go on. Ask Briggs to bring Clara and Arthur to the desk.",
+     "spoken": false,
+     "group": "S36-275",
+     "next": "S36-280"
+    },
+    {
+     "id": "S36-276",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put the headphones down and think again.",
+     "spoken": false,
+     "group": "S36-275",
+     "next": "S36-200"
+    },
+    {
+     "id": "S36-280",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Bring Clara and Arthur to the microphone, Mr. Briggs. Both of them. I am going to tell him the truth.",
+     "next": "S36-285",
+     "effects": [
+      {
+       "flag": "ending_three"
+      }
+     ]
+    },
+    {
+     "id": "S36-285",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "They're already sitting by the stove, Professor. Putting them both on the headset now. Say it gentle.",
+     "next": "END"
+    },
+    {
+     "id": "S36-300",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "If I shut this switch and climb aboard that ship, I am filing a second lie, and leaving Saltonstall Street to whatever happens next.",
+     "next": "S36-305"
+    },
+    {
+     "id": "S36-305",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Go on. Tell Briggs we are boarding the ship, and shut the set off.",
+     "spoken": false,
+     "group": "S36-305",
+     "next": "S36-310"
+    },
+    {
+     "id": "S36-306",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put the headphones down and think again.",
+     "spoken": false,
+     "group": "S36-305",
+     "next": "S36-200"
+    },
+    {
+     "id": "S36-310",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Nobody, Mr. Briggs. Tell Miss Vance we are heading for the ship. We will be home in the spring.",
+     "next": "S36-315",
+     "effects": [
+      {
+       "flag": "ending_four"
+      }
+     ]
+    },
+    {
+     "id": "S36-315",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Quiet it is, then. Safe crossing, Professor. Garrison Street, clear.",
+     "next": "END"
+    },
+    {
+     "id": "S36-330",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "If I open this band, every amateur, every newspaper and every harbor office from Boston to Maine can copy it down. Nobody will control what happens after that. I certainly will not.",
+     "next": "S36-335"
+    },
+    {
+     "id": "S36-335",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Go on. Open the frequency and read every word of it.",
+     "spoken": false,
+     "group": "S36-335",
+     "next": "S36-340"
+    },
+    {
+     "id": "S36-336",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put the headphones down and think again.",
+     "spoken": false,
+     "group": "S36-335",
+     "next": "S36-200"
+    },
+    {
+     "id": "S36-340",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Open the band, Mr. Briggs. Every station listening on the coast, take this down. My name is Prof. William Dyer of Miskatonic University.",
+     "next": "S36-345",
+     "effects": [
+      {
+       "flag": "ending_five"
+      }
+     ]
+    },
+    {
+     "id": "S36-345",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Last year's storm report was false. Arthur Gedney died on this coastal shelf a year ago. The man living under his name on Saltonstall Street is not Arthur Gedney.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S37",
+   "room": "plane_cabin",
+   "title": "Ash on Saltonstall Street",
+   "date": "1932-01",
+   "time": "late",
+   "description": "The shortwave receiver stays open on the ration crate while the wind combs fine snow across the fuselage. The Garrison Street station comes back on the air with news that nobody in the plane wants to hear.",
+   "requires": {
+    "has": [
+     "ending_one"
+    ]
+   },
+   "start": "S37-010",
+   "lines": [
+    {
+     "id": "S37-010",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "It's done, Professor. Before daylight. Dr. Armitage went down there by himself.",
+     "next": "S37-020"
+    },
+    {
+     "id": "S37-020",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Fire brigade kept it to the one house. Mrs. Albright's in the hospital, and two of her boarders. The basement's gone.",
+     "next": "S37-030"
+    },
+    {
+     "id": "S37-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody in the cabin speaks. Then another voice comes onto the band, flat and quiet.",
+     "next": "S37-040"
+    },
+    {
+     "id": "S37-040",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He asked me on Sunday what he'd done to make everybody so quiet. I told him he hadn't done a thing.",
+     "next": "S37-045"
+    },
+    {
+     "id": "S37-045",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You'd hurt him before, Professor, and I came down to that platform all the same. I won't do it twice. Don't write to me.",
+     "requires": {
+      "any": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S37-050"
+    },
+    {
+     "id": "S37-050",
+     "speaker": "clara",
+     "type": "says",
+     "text": "We came to see you off, the two of us. He stood up so straight for you. Don't you ever say my name again.",
+     "requires": {
+      "lacks": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S37-055"
+    },
+    {
+     "id": "S37-055",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The line clicks dead. Clara Vance never answers another wire or letter.",
+     "next": "S37-060"
+    },
+    {
+     "id": "S37-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "March 1932, Arkham. We have come home with a dead man in the hold, and left the thing in the ice behind us. Nobody asks me anything, and I do not offer.",
+     "room": "study",
+     "next": "S37-070"
+    },
+    {
+     "id": "S37-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We bury Arthur Gedney on a hillside outside the town. The ring goes into the ground on his hand. Clara does not come.",
+     "requires": {
+      "has": [
+       "ring_on_hand"
+      ]
+     },
+     "next": "S37-072"
+    },
+    {
+     "id": "S37-072",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We bury Arthur Gedney on a hillside outside the town. I leave the ring with Clara's sister in Danvers, because Clara will not open her door to me.",
+     "requires": {
+      "lacks": [
+       "ring_on_hand"
+      ]
+     },
+     "next": "S37-080"
+    },
+    {
+     "id": "S37-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Tom Halvorsen collects his wages at the Boston pier, shakes nobody's hand, and is on a Gloucester schooner the next morning.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S37-082"
+    },
+    {
+     "id": "S37-082",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I take Tom Halvorsen's cap to his sister in Gloucester myself. She does not ask how the wind took him.",
+     "requires": {
+      "has": [
+       "halvorsen_lost"
+      ]
+     },
+     "next": "S37-090"
+    },
+    {
+     "id": "S37-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie locks his workshop doors early now and speaks to me only about department requisitions.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S37-092"
+    },
+    {
+     "id": "S37-092",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth puts his folklore notebooks into a trunk and stops eating at the corner coffee shop.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S37-094"
+    },
+    {
+     "id": "S37-094",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer fills in one death certificate for Arthur Gedney, and asks me which of them it is for.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S37-096"
+    },
+    {
+     "id": "S37-096",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth gives up his room in Arkham and goes back to the Boston airfield. He shakes my hand before he goes. He does not say why.",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S37-098"
+    },
+    {
+     "id": "S37-098",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth packs his flight log without a word to me and leaves Arkham on the first morning train.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S37-099"
+    },
+    {
+     "id": "S37-099",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth got Mrs. Albright down the stairs that night, on his back. Nobody in Arkham crosses the street to avoid him any more.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S37-100"
+    },
+    {
+     "id": "S37-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Mrs. Whitmore pays the hospital bills out of a private fund and closes the expedition's ledger. Nothing about Saltonstall Street reaches the newspapers.",
+     "next": "S37-110"
+    },
+    {
+     "id": "S37-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Henry Armitage is an old man by the spring. He tells me once, in the corridor, that I trusted him with Lake's note, and that he has tried to deserve it. Neither of us looks at the other.",
+     "requires": {
+      "has": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S37-112"
+    },
+    {
+     "id": "S37-112",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Henry Armitage is an old man by the spring. He never speaks of Saltonstall Street, and he goes down three times a night to see that his own door is bolted.",
+     "requires": {
+      "lacks": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S37-120"
+    },
+    {
+     "id": "S37-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Black soot drifts across the late snow on Saltonstall Street, while Dr. Armitage locks a soot-stained padlock key into his desk drawer.",
+     "room": "library",
+     "next": "END_GAME"
+    }
+   ]
+  },
+  {
+   "id": "S38",
+   "room": "plane_cabin",
+   "title": "The Winter Signal",
+   "date": "1932-01",
+   "time": "day",
+   "description": "The relief ship lifts anchor at the edge of the pack, its dark smoke thinning to nothing against the pale horizon. On the coastal shelf, Dyer and his crew bolt the plane's door against the coming dark and turn the shortwave dial to transmit.",
+   "requires": {
+    "has": [
+     "ending_two"
+    ]
+   },
+   "start": "S38-010",
+   "lines": [
+    {
+     "id": "S38-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "February 1932. In Arkham, Mrs. Whitmore publishes my signed statement. I am to blame for both voyages, and Miskatonic is to blame for nothing.",
+     "next": "S38-015"
+    },
+    {
+     "id": "S38-015",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I put Lake's note into her hands once, before I showed it to anyone. She has not forgotten it. She keeps the berth, and she asks no questions.",
+     "next": "S38-017"
+    },
+    {
+     "id": "S38-017",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She keeps to the letter of the bargain. A berth is held on her February ship, which will winter at South Georgia and come on to us in the spring.",
+     "next": "S38-020"
+    },
+    {
+     "id": "S38-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Walt Briggs says that Arthur went aboard by himself, very quietly, like a man walking in his sleep. He left Clara a letter. It is an apology, and it is not finished.",
+     "next": "S38-025"
+    },
+    {
+     "id": "S38-025",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara knows what he was. She thanked me once for telling her the truth about the voyage home. She does not thank me for this, and she never forgives it.",
+     "requires": {
+      "has": [
+       "voyage_log_confessed"
+      ]
+     },
+     "next": "S38-027"
+    },
+    {
+     "id": "S38-027",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara knows what he was. She never forgives me for calling him away from her table.",
+     "requires": {
+      "lacks": [
+       "voyage_log_confessed"
+      ]
+     },
+     "next": "S38-028"
+    },
+    {
+     "id": "S38-028",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Dr. Armitage writes one letter to the trustees and asks them for nothing. He wants it on paper that he was afraid.",
+     "next": "S38-030"
+    },
+    {
+     "id": "S38-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "June 1932. The sun is gone. Every night it is my own voice that goes out. I read him whatever I have: an old letter, a page of field notes, the label on a tin. I call him Arthur, because he answers to it.",
+     "next": "S38-032"
+    },
+    {
+     "id": "S38-032",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Some nights, when I stop, something out on the ice reads it back to me.",
+     "next": "S38-040"
+    },
+    {
+     "id": "S38-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Then the cold gets into the set. The coil begins to whine, and the signal drifts.",
+     "next": "S38-045"
+    },
+    {
+     "id": "S38-045",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Rewind the coil and balance the load by lamplight.",
+     "spoken": false,
+     "group": "S38-045",
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 9,
+      "on_pass": "S38-050",
+      "on_fail": "S38-055"
+     }
+    },
+    {
+     "id": "S38-046",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Wrap the set in spare blankets and let the signal run rough through the night.",
+     "spoken": false,
+     "group": "S38-045",
+     "next": "S38-060"
+    },
+    {
+     "id": "S38-050",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The coil seats cleanly and the carrier steadies. My voice goes north, clear and even, across the dark.",
+     "next": "S38-070"
+    },
+    {
+     "id": "S38-055",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The bare copper takes the skin off my fingers before the joint holds. The signal lasts. My left hand is stiff for the rest of the winter.",
+     "next": "S38-070"
+    },
+    {
+     "id": "S38-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Under double wool, the set hums raggedly through the night, carrying my voice north in broken bursts until the wind eases.",
+     "next": "S38-070"
+    },
+    {
+     "id": "S38-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "November 1932. The sun comes back, and Mrs. Whitmore's ship comes through the spring pack from South Georgia.",
+     "next": "S38-080"
+    },
+    {
+     "id": "S38-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We are still here when the ship's horn sounds across the bay. Arthur Gedney lies in the snow beside our camp, and Clara's ring is ready to go home to her.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      }
+     },
+     "next": "S38-082"
+    },
+    {
+     "id": "S38-082",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie kept the generator turning through six months of night. He swore at every bolt in it by name.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      },
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S38-084"
+    },
+    {
+     "id": "S38-084",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer rationed the lamp oil, counted our fingers every morning, and did not lose one.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      },
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S38-086"
+    },
+    {
+     "id": "S38-086",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth filled three notebooks by candle stub. He never once stopped talking. I had not known that I would be grateful for it.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      },
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S38-088"
+    },
+    {
+     "id": "S38-088",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth held his nerve through the whole of the dark, and slept better than any of us.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      },
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S38-090"
+    },
+    {
+     "id": "S38-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Tom Halvorsen kept the night watch on the key, and never once answered the other voice.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      },
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S38-092"
+    },
+    {
+     "id": "S38-092",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Tom Halvorsen's wool cap sat beside the key all winter. We are taking it back to Gloucester.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      },
+      "has": [
+       "halvorsen_lost"
+      ]
+     },
+     "next": "S38-095"
+    },
+    {
+     "id": "S38-095",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The last page of this notebook is in another hand. \"November 1932. Prof. Dyer did not see the sun come back. He is beside Arthur Gedney. He asked us to go on calling, and we did.\"",
+     "requires": {
+      "unless": {
+       "count_of": {
+        "n": 2,
+        "of": [
+         {
+          "any": [
+           "crew_pabodie",
+           "crew_mercer"
+          ]
+         },
+         {
+          "lacks": [
+           "stores_low"
+          ]
+         },
+         {
+          "has": [
+           "halvorsen_alive"
+          ]
+         }
+        ]
+       }
+      }
+     },
+     "next": "S38-097"
+    },
+    {
+     "id": "S38-097",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "\"We are carrying his notebook down to the ship, and Miss Vance's ring with it.\"",
+     "requires": {
+      "unless": {
+       "count_of": {
+        "n": 2,
+        "of": [
+         {
+          "any": [
+           "crew_pabodie",
+           "crew_mercer"
+          ]
+         },
+         {
+          "lacks": [
+           "stores_low"
+          ]
+         },
+         {
+          "has": [
+           "halvorsen_alive"
+          ]
+         }
+        ]
+       }
+      }
+     },
+     "next": "S38-110"
+    },
+    {
+     "id": "S38-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The man who sailed from Arkham steps off the gangplank without looking back. He walks into the blowing snow, toward the mountains, as if somebody had called his name.",
+     "room": "coastal_shelf",
+     "next": "S38-120"
+    },
+    {
+     "id": "S38-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A single set of footprints walks off a November gangplank into the pack ice while a frost-rimmed shortwave key still hums in the distance.",
+     "next": "END_GAME"
+    }
+   ]
+  },
+  {
+   "id": "S39",
+   "room": "plane_cabin",
+   "title": "The Choice",
+   "date": "1932-01",
+   "time": "morning",
+   "description": "Inside the quiet plane, the shortwave carrier holds steady. Far north in Arkham, Arthur sits down at Walt Briggs's desk with Clara Vance's hand resting on his sleeve.",
+   "requires": {
+    "has": [
+     "ending_three"
+    ]
+   },
+   "start": "S39-010",
+   "lines": [
+    {
+     "id": "S39-010",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Professor Dyer? Clara asked me to sit down here with her. She will not look at me, sir. Please, will you tell me what you found?",
+     "next": "S39-020"
+    },
+    {
+     "id": "S39-020",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "We found a man on the coast, Arthur. He was wearing Clara's ring.",
+     "spoken": true,
+     "group": "S39-020",
+     "next": "S39-030"
+    },
+    {
+     "id": "S39-021",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Clara read us Arthur Gedney's dental chart. It belongs to a man who died here.",
+     "spoken": true,
+     "group": "S39-020",
+     "next": "S39-035"
+    },
+    {
+     "id": "S39-022",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You are not Arthur Gedney. I brought you home, and I did not know it either.",
+     "spoken": true,
+     "group": "S39-020",
+     "next": "S39-040"
+    },
+    {
+     "id": "S39-030",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "My ring? No, sir. I lost that on the ice. I told her so. Why is Clara crying?",
+     "next": "S39-045"
+    },
+    {
+     "id": "S39-035",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "But I broke a tooth on a walnut, sir. It is in one of her letters. Forgive me, I do not understand.",
+     "next": "S39-045"
+    },
+    {
+     "id": "S39-040",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "That cannot be right, sir. I have all her letters. I know every date in them. Truly, I do.",
+     "next": "S39-045"
+    },
+    {
+     "id": "S39-045",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Professor, please. Am I ill?",
+     "next": "S39-050"
+    },
+    {
+     "id": "S39-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell him plainly, and leave nothing out.",
+     "spoken": false,
+     "group": "S39-050",
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S39-055",
+      "on_fail": "S39-060"
+     }
+    },
+    {
+     "id": "S39-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Let Clara tell him.",
+     "spoken": false,
+     "group": "S39-050",
+     "next": "S39-065"
+    },
+    {
+     "id": "S39-055",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "You are not ill. Arthur Gedney died here a year ago, and something was with him. It came away with his coat, and with all of him that it could carry. That was you. You did not know it, and neither did I.",
+     "next": "S39-070"
+    },
+    {
+     "id": "S39-060",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "You are not ill. You are—I found you in his coat, Arthur. I brought you home in it, and I was afraid to ask.",
+     "next": "S39-062"
+    },
+    {
+     "id": "S39-062",
+     "speaker": "clara",
+     "type": "says",
+     "text": "It's true. I read the chart myself. And you've never hurt me, not once. Sit still. Breathe.",
+     "next": "S39-070"
+    },
+    {
+     "id": "S39-065",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Look at me. I read them the chart, every line, and it was him. You're not sick, and you're not crazy. You're somebody else, and you learned how to be good out of a packet of letters.",
+     "next": "S39-067"
+    },
+    {
+     "id": "S39-067",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Every word of that is true.",
+     "next": "S39-070"
+    },
+    {
+     "id": "S39-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The line is quiet for a long minute. When he speaks again, it is very softly, and there is no tremor in it.",
+     "next": "S39-075"
+    },
+    {
+     "id": "S39-075",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "My hands. The words that I could not place. All those dates that I copied out so that I would not lose them. I thought that I was only tired.",
+     "next": "S39-080"
+    },
+    {
+     "id": "S39-080",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Forgive me, Clara. I truly thought that I was him.",
+     "next": "S39-082"
+    },
+    {
+     "id": "S39-082",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I know you did. So did I.",
+     "next": "S39-084"
+    },
+    {
+     "id": "S39-084",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "What should I do now, sir?",
+     "next": "S39-085"
+    },
+    {
+     "id": "S39-085",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Choose a name of your own, and go somewhere cold, and live.",
+     "spoken": true,
+     "group": "S39-085",
+     "next": "S39-090"
+    },
+    {
+     "id": "S39-086",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I cannot tell you that. It belongs to you.",
+     "spoken": true,
+     "group": "S39-085",
+     "next": "S39-092"
+    },
+    {
+     "id": "S39-087",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave Arkham before the university comes to look for you.",
+     "spoken": true,
+     "group": "S39-085",
+     "next": "S39-094"
+    },
+    {
+     "id": "S39-090",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "A name of my own. I should like that. Somewhere north, I think, where the winter is long. Thank you for telling me, Professor.",
+     "next": "S39-100"
+    },
+    {
+     "id": "S39-092",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "To me. I do not think that anything has, before. Then I should like to go north, sir, where it is cold, and find out who I am.",
+     "next": "S39-100"
+    },
+    {
+     "id": "S39-094",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Tonight, then. I would never bring trouble to Clara's door. I shall go north, and I shall find some other name to answer to.",
+     "next": "S39-100"
+    },
+    {
+     "id": "S39-100",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You always walk me to the trolley. I'll walk you to the train.",
+     "next": "S39-102"
+    },
+    {
+     "id": "S39-102",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Goodbye, Professor. Come and see me when you're home. Not right away.",
+     "next": "S39-110"
+    },
+    {
+     "id": "S39-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "April 1932, Arkham. We bury Arthur Gedney in Massachusetts, under his own name. I put the ring into Clara's hand myself. Nobody from Miskatonic will go south again.",
+     "room": "study",
+     "next": "S39-120"
+    },
+    {
+     "id": "S39-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Under Mrs. Albright's floor, the pale growth has begun to wither since he left. Clara knows what it was. Whether anyone else ever does is hers to decide.",
+     "next": "S39-130"
+    },
+    {
+     "id": "S39-130",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Tom Halvorsen takes a berth on a North Atlantic freighter. He nods to me once from the rail.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S39-132"
+    },
+    {
+     "id": "S39-132",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I take Tom Halvorsen's cap to his sister in Gloucester, and tell her that he kept his watch to the end.",
+     "requires": {
+      "has": [
+       "halvorsen_lost"
+      ]
+     },
+     "next": "S39-140"
+    },
+    {
+     "id": "S39-140",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie goes back to his workshop, and Helen gets her porch rail.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S39-142"
+    },
+    {
+     "id": "S39-142",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth locks his coffeehouse shorthand in a drawer and writes a quiet book about weather-rhymes. He dedicates it to a friend, and does not give the name.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S39-144"
+    },
+    {
+     "id": "S39-144",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer informs the insurer that all of last year's party are accounted for. She does not tell him how she counted.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S39-146"
+    },
+    {
+     "id": "S39-146",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth flies the night mail out of Boston, and sleeps in the daytime, all the way through.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S39-147"
+    },
+    {
+     "id": "S39-147",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Mrs. Whitmore closes the polar committee. She is not pleased with our crates, which are empty, or with me, for not explaining it.",
+     "next": "S39-150"
+    },
+    {
+     "id": "S39-150",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Henry Armitage watches Saltonstall Street until the drains run clear. Then, I am told, he sleeps in his own bed for a week.",
+     "next": "S39-155"
+    },
+    {
+     "id": "S39-155",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara has not forgotten that I stood up for him at the infirmary. She gives me tea on Sundays. We do not always talk.",
+     "requires": {
+      "has": [
+       "gedney_shielded"
+      ]
+     },
+     "next": "S39-156"
+    },
+    {
+     "id": "S39-156",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara has not forgotten that I came to her front door once, and asked. She gives me tea on Sundays. We do not always talk.",
+     "requires": {
+      "has": [
+       "asked_clara"
+      ],
+      "lacks": [
+       "gedney_shielded"
+      ]
+     },
+     "next": "S39-160"
+    },
+    {
+     "id": "S39-160",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "An envelope lies on Clara's table with no return address, addressed in neat, steady handwriting that is no longer Arthur Gedney's.",
+     "room": "albright_parlor",
+     "next": "END_GAME"
+    }
+   ]
+  },
+  {
+   "id": "S40",
+   "room": "coastal_shelf",
+   "title": "The Quiet Return",
+   "date": "1932-01",
+   "time": "morning",
+   "description": "The shortwave switch clicks off, leaving only the thin rush of coastal wind outside the plane. On the horizon, the relief ship's smoke rises cleanly into the bright summer air.",
+   "requires": {
+    "has": [
+     "ending_four"
+    ]
+   },
+   "start": "S40-010",
+   "lines": [
+    {
+     "id": "S40-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We lift off the shelf that afternoon and board the ship before the pack closes. We leave the dead man in clean snow on the coast. Nobody says his name.",
+     "next": "S40-020"
+    },
+    {
+     "id": "S40-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "April 1932. In Boston I file a second report, about polar gales and shifting ice. My signature is quite steady.",
+     "room": "study",
+     "next": "S40-030"
+    },
+    {
+     "id": "S40-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Mrs. Whitmore accepts it without a smile, closes the polar ledger, and goes home to her leaking conservatory.",
+     "next": "S40-040"
+    },
+    {
+     "id": "S40-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Henry Armitage reads my pages once. He stops me in the corridor and asks if it was the same storm.",
+     "requires": {
+      "lacks": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S40-042"
+    },
+    {
+     "id": "S40-042",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Henry Armitage reads my pages once. He has held Lake's note in his own hand, and he knows what I am doing. He does not say a word.",
+     "requires": {
+      "has": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S40-044"
+    },
+    {
+     "id": "S40-044",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He had promised to wait for my word from the ice. I never sent it.",
+     "requires": {
+      "has": [
+       "proof_to_armitage"
+      ]
+     },
+     "next": "S40-050"
+    },
+    {
+     "id": "S40-050",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Tom Halvorsen draws his pay, refuses a second drink, and ships out on a Pacific steamer before May.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S40-052"
+    },
+    {
+     "id": "S40-052",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I send Tom Halvorsen's cap to his sister in Gloucester, with a formal letter about a squall.",
+     "requires": {
+      "has": [
+       "halvorsen_lost"
+      ]
+     },
+     "next": "S40-060"
+    },
+    {
+     "id": "S40-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie goes back to his machine shop. He never asks me about the weather again.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S40-062"
+    },
+    {
+     "id": "S40-062",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth keeps his office door shut more often than he used to, and stops buying coffee at the corner shop.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S40-064"
+    },
+    {
+     "id": "S40-064",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer signs my papers. For the first time, she does not read them.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S40-066"
+    },
+    {
+     "id": "S40-066",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth signs on with a mail route in Maine. He sends me a postcard, with nothing on it but the wind and the visibility.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S40-070"
+    },
+    {
+     "id": "S40-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "May 1932. A cream envelope arrives on my desk. Clara Vance and Arthur Gedney are to be married in Mrs. Albright's front parlor, and Clara is baking the cake herself.",
+     "next": "S40-072"
+    },
+    {
+     "id": "S40-072",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "You came, sir! Truly, I was afraid that you would find a reason not to.",
+     "room": "albright_parlor",
+     "next": "S40-074"
+    },
+    {
+     "id": "S40-074",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara shakes my hand, as she would shake the minister's.",
+     "requires": {
+      "any": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S40-076"
+    },
+    {
+     "id": "S40-076",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara kisses me on the cheek, and holds on to my sleeve a moment longer than she needs to.",
+     "requires": {
+      "lacks": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S40-078"
+    },
+    {
+     "id": "S40-078",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Before the guests come, I put her grandfather's ring into her hand. She closes her fingers on it. She does not put it on.",
+     "requires": {
+      "lacks": [
+       "ring_on_hand"
+      ]
+     },
+     "next": "S40-079"
+    },
+    {
+     "id": "S40-079",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "One of her nephews asks where the old ring went. \"It's where it belongs,\" Clara says, and gives him cake.",
+     "requires": {
+      "has": [
+       "ring_on_hand"
+      ]
+     },
+     "next": "S40-080"
+    },
+    {
+     "id": "S40-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She read every line of that chart. She knows who is lying under the snow on the southern shelf. She marries the man who is standing in front of her.",
+     "next": "S40-090"
+    },
+    {
+     "id": "S40-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I have brought a small piece of basalt for her parlor table. We talk about the cake. Neither of us says a word about the floor.",
+     "next": "S40-100"
+    },
+    {
+     "id": "S40-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A spring wedding photograph stands on Clara's mantelpiece, beside a pair of wool gloves folded neatly on a radiator turned permanently off.",
+     "next": "END_GAME"
+    }
+   ]
+  },
+  {
+   "id": "S41",
+   "room": "plane_cabin",
+   "title": "The Open Band",
+   "date": "1932-01",
+   "time": "morning",
+   "description": "Dyer keeps his thumb on the switch until every word of Lake's camp, the coastal body and the dental chart has gone out in plain English across the open band. All along the New England coast, people copy it down in silence.",
+   "requires": {
+    "has": [
+     "ending_five"
+    ]
+   },
+   "start": "S41-010",
+   "lines": [
+    {
+     "id": "S41-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "March 1932, Boston. We come home with Arthur Gedney in the hold and his ring in an envelope. Mrs. Whitmore's lawyer is waiting on the pier.",
+     "room": "study",
+     "next": "S41-020"
+    },
+    {
+     "id": "S41-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "My charter is revoked before I have both feet on the dock. The committee calls what I sent out polar exhaustion. I am given a sabbatical. It is a very polite letter, and there is no date in it.",
+     "next": "S41-030"
+    },
+    {
+     "id": "S41-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody in authority believes a word. The man we brought home is buried without a name, because the university will not allow that he has one. The ring is put away in a safe.",
+     "next": "S41-040"
+    },
+    {
+     "id": "S41-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Henry Armitage writes to the board on my behalf, too late, and finds his own library correspondence routed through Mrs. Whitmore's clerk.",
+     "requires": {
+      "has": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S41-042"
+    },
+    {
+     "id": "S41-042",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Henry Armitage hears the rumors with his hat already on, as if he meant to go somewhere. Mrs. Whitmore's lawyers have been to see him first.",
+     "requires": {
+      "lacks": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S41-050"
+    },
+    {
+     "id": "S41-050",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Tom Halvorsen gives me his own copy of what I sent. He took it down while I was talking. Then he signs onto a collier out of Gloucester.",
+     "requires": {
+      "has": [
+       "halvorsen_alive"
+      ]
+     },
+     "next": "S41-052"
+    },
+    {
+     "id": "S41-052",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I take Tom Halvorsen's cap to Gloucester myself. His sister thanks me politely and closes the door.",
+     "requires": {
+      "has": [
+       "halvorsen_lost"
+      ]
+     },
+     "next": "S41-060"
+    },
+    {
+     "id": "S41-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Frank Pabodie tells the trustees that I am not mad, and is told to keep to engineering.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S41-062"
+    },
+    {
+     "id": "S41-062",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Albert Wilmarth writes to the newspaper in my defense. It is a very long letter, and they do not print it.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S41-064"
+    },
+    {
+     "id": "S41-064",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Evelyn Mercer testifies for an hour, in short sentences. It is filed under a wrong date.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S41-066"
+    },
+    {
+     "id": "S41-066",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth is cleared at last, by every word that I sent. He comes to tell me so, because nobody else in Arkham will.",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S41-068"
+    },
+    {
+     "id": "S41-068",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth leaves Arkham without speaking to me, tired of hearing his name beside mine.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S41-070"
+    },
+    {
+     "id": "S41-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "April 1932. The university does not believe me. Other people do.",
+     "next": "S41-080"
+    },
+    {
+     "id": "S41-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "On a gray afternoon, a state health inspector and two asylum orderlies call at Mrs. Albright's house. They have the right papers, and they wipe their feet.",
+     "next": "S41-090"
+    },
+    {
+     "id": "S41-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He goes with them. Clara says that he apologized to her for the fuss, and that he asked the driver if the road was icy.",
+     "next": "S41-100"
+    },
+    {
+     "id": "S41-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Clara comes to find me afterwards. She does not raise her voice.",
+     "room": "study",
+     "next": "S41-102"
+    },
+    {
+     "id": "S41-102",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You told me it would stay between the two of us, Professor. I believed you.",
+     "requires": {
+      "has": [
+       "proof_kept_for_clara"
+      ]
+     },
+     "next": "S41-104"
+    },
+    {
+     "id": "S41-104",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You asked me, once, before you'd look in his room. You might have asked me this time.",
+     "requires": {
+      "has": [
+       "asked_clara"
+      ],
+      "lacks": [
+       "proof_kept_for_clara"
+      ]
+     },
+     "next": "S41-106"
+    },
+    {
+     "id": "S41-106",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You might have told me first, Professor. Only me. I'd have thought of something.",
+     "requires": {
+      "lacks": [
+       "proof_kept_for_clara",
+       "asked_clara"
+      ]
+     },
+     "next": "S41-108"
+    },
+    {
+     "id": "S41-108",
+     "speaker": "clara",
+     "type": "says",
+     "text": "They've put him in a good ward. It's clean, and it's kind, and they keep it so warm.",
+     "next": "S41-110"
+    },
+    {
+     "id": "S41-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "None of them understands what they have locked in there. The radiators run day and night.",
+     "next": "S41-120"
+    },
+    {
+     "id": "S41-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A frosted glass door closes down a quiet hospital corridor while a nurse notes on a clipboard that the new patient refuses to take off his coat.",
+     "room": "hospital_corridor",
+     "next": "END_GAME"
+    }
+   ]
+  }
+ ]
+}

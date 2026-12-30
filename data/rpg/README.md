@@ -18,6 +18,16 @@ Each case file has `scenes`. Each scene has a `room`, a `start` line and `lines`
 | `room` on a line | Fade to this room before showing the line. Do nothing if the player is already there |
 | `effects` | Applied when the line is shown: `clue`, `trust` with `delta`, `flag`, `open` (a screen) or `prove` (a conclusion) |
 
+`requires` may also hold these, from Case Six on. All parts of one `requires` must be met.
+
+| Key | Meaning |
+|---|---|
+| `trust` | The least trust the player must have, such as `{"clara": 4, "gedney": 4}` |
+| `unless` | Holds another `requires`. Met only when that one is not met |
+| `count_of` | `n`, and a list `of` other `requires`. Met when at least `n` of them are met |
+
+A scene may have `requires`. Skip the scene if it is not met. Each player gets exactly one of Scenes 37 to 41. `next` may be `END_GAME`: the game is over. Show the last line for a while, then the credits, then the title.
+
 An effect of `prove` proves the conclusion even if fewer than two clues are held.
 
 An effect of `clue` may have `as`, such as `{"clue": "G3", "as": "G3_CLARA"}`. The clue counts as `G3`, but the journal shows the title and summary of `G3_CLARA`, because another person told it.
