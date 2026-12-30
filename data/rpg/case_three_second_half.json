@@ -519,7 +519,7 @@
      "speaker": "whitmore",
      "type": "says",
      "text": "The list is closed. Henry Armitage will sleep better knowing that Danforth stays in Arkham, if he sleeps at all.",
-     "next": "S16-350",
+     "next": "S16-600",
      "requires": {
       "lacks": [
        "crew_danforth"
@@ -538,13 +538,258 @@
      "speaker": "whitmore",
      "type": "says",
      "text": "The list is closed. Henry Armitage will not thank you for taking Danforth south, though he no longer signs your charter.",
-     "next": "S16-350",
+     "next": "S16-600",
      "requires": {
       "has": [
        "crew_danforth"
       ]
      },
      "variant_of": "S16-330"
+    },
+    {
+     "id": "S16-600",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What occupies you once a ship leaves Boston?",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_600",
+     "next": "S16-610"
+    },
+    {
+     "id": "S16-601",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How did you find Mr. Halvorsen for the wireless?",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_601",
+     "next": "S16-620"
+    },
+    {
+     "id": "S16-602",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Will the trustees ever stop arguing over budgets?",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_602",
+     "next": "S16-630"
+    },
+    {
+     "id": "S16-603",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Are you satisfied with the roster I gave you?",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_603",
+     "next": "S16-640"
+    },
+    {
+     "id": "S16-604",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You would have preferred to pick them yourself.",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_603",
+     "next": "S16-650"
+    },
+    {
+     "id": "S16-605",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What if Dr. Mercer refuses to board on your order?",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_605",
+     "requires": {
+      "has": [
+       "mercer_unwilling"
+      ],
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S16-660"
+    },
+    {
+     "id": "S16-606",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why make such an issue of Danforth's nerves?",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_606",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S16-670"
+    },
+    {
+     "id": "S16-607",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You seemed relieved that Danforth is staying behind.",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "once": "asked_s16_607",
+     "requires": {
+      "lacks": [
+       "crew_danforth",
+       "mercer_unwilling"
+      ]
+     },
+     "next": "S16-680"
+    },
+    {
+     "id": "S16-608",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Then I will not keep you, Mrs. Whitmore.",
+     "spoken": true,
+     "group": "S16-600",
+     "talk": "whitmore",
+     "next": "S16-350"
+    },
+    {
+     "id": "S16-610",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "The conservatory roof is leaking over the grand piano, and two Boston cousins wish to advise me on railroad bonds. I shall not lack for employment.",
+     "next": "S16-612"
+    },
+    {
+     "id": "S16-612",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "You have five minutes, Professor. Spend them wisely.",
+     "next": "S16-600"
+    },
+    {
+     "id": "S16-620",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Through a Gloucester shipping broker who owes my late husband's firm a favor. Mr. Halvorsen asked two sensible questions about pay, and none about faculty politics.",
+     "next": "S16-622"
+    },
+    {
+     "id": "S16-622",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "I wish I could say the same for the rest of this university.",
+     "next": "S16-600"
+    },
+    {
+     "id": "S16-630",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Only when someone else pays the deficit, Professor. Three of them voted against polar research last month and then asked for front-row seats at the lecture.",
+     "next": "S16-632"
+    },
+    {
+     "id": "S16-632",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Do bring back something that fits in a glass case. It quiets the board.",
+     "next": "S16-600"
+    },
+    {
+     "id": "S16-640",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "You made a choice without forming a subcommittee, William. In your profession, that is very nearly courage.",
+     "next": "S16-642"
+    },
+    {
+     "id": "S16-642",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Now see that your chosen people keep their disagreements off the Boston pier.",
+     "next": "S16-600"
+    },
+    {
+     "id": "S16-650",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "If I had wanted to run an expedition myself, I would have bought wool boots instead of a charter. I hired a geologist to choose geologists.",
+     "next": "S16-652"
+    },
+    {
+     "id": "S16-652",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Do not make me regret the delegation.",
+     "next": "S16-600"
+    },
+    {
+     "id": "S16-660",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "She will board. Evelyn Mercer values her laboratory far too much to surrender its endowment over bruised pride.",
+     "next": "S16-662"
+    },
+    {
+     "id": "S16-662",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Handle her politely at sea, Professor. Good physicians are expensive to replace.",
+     "next": "S16-600"
+    },
+    {
+     "id": "S16-670",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Because an airplane costs a good deal more than a professor, and I noted my reservation in ink. See that he lands it in one piece.",
+     "requires": {
+      "has": [
+       "whitmore_doubts_danforth"
+      ]
+     },
+     "next": "S16-672"
+    },
+    {
+     "id": "S16-672",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Because you put your own name beside his, William. I expect a return on both of you.",
+     "requires": {
+      "has": [
+       "vouched_for_danforth"
+      ]
+     },
+     "next": "S16-674"
+    },
+    {
+     "id": "S16-674",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Because rumors reach Boston faster than ships do. You answered them, so the matter is closed.",
+     "requires": {
+      "lacks": [
+       "whitmore_doubts_danforth",
+       "vouched_for_danforth"
+      ]
+     },
+     "next": "S16-600"
+    },
+    {
+     "id": "S16-680",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Relieved is a strong word. Practical is better. Leaving a nervous pilot ashore saves me two hours of explaining him to the maritime insurer.",
+     "next": "S16-600"
     },
     {
      "id": "S16-350",
@@ -964,7 +1209,7 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "The stiffness eases from his shoulders as he folds the cipher slip neatly into my palm.",
-     "next": "S17-140"
+     "next": "S17-500"
     },
     {
      "id": "S17-110",
@@ -983,19 +1228,172 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "He walks me through the key word by word in a dry, stiff voice, then slides the folded slip across the wood anyway.",
-     "next": "S17-140"
+     "next": "S17-500"
     },
     {
      "id": "S17-130",
      "speaker": "armitage",
      "type": "says",
      "text": "Keep it sewn inside your coat. Send facts when you have them, William, and nothing until you do.",
-     "next": "S17-140",
+     "next": "S17-500",
      "effects": [
       {
        "flag": "armitage_code"
       }
      ]
+    },
+    {
+     "id": "S17-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Will you manage alone here through the winter, Henry?",
+     "spoken": true,
+     "group": "S17-500",
+     "talk": "armitage",
+     "once": "asked_s17_500",
+     "next": "S17-510"
+    },
+    {
+     "id": "S17-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have you seen anything of Prof. Wilmarth lately?",
+     "spoken": true,
+     "group": "S17-500",
+     "talk": "armitage",
+     "once": "asked_s17_501",
+     "next": "S17-520"
+    },
+    {
+     "id": "S17-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Who will argue with Mrs. Whitmore while I am gone?",
+     "spoken": true,
+     "group": "S17-500",
+     "talk": "armitage",
+     "once": "asked_s17_502",
+     "next": "S17-530"
+    },
+    {
+     "id": "S17-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has the water office cleared Saltonstall Street yet?",
+     "spoken": true,
+     "group": "S17-500",
+     "talk": "armitage",
+     "once": "asked_s17_503",
+     "requires": {
+      "has": [
+       "C2"
+      ]
+     },
+     "next": "S17-540"
+    },
+    {
+     "id": "S17-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing and tuck the cipher inside your coat.",
+     "spoken": false,
+     "group": "S17-500",
+     "talk": "armitage",
+     "once": "asked_s17_504",
+     "next": "S17-550"
+    },
+    {
+     "id": "S17-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "My train leaves at dusk, Henry.",
+     "spoken": true,
+     "group": "S17-500",
+     "talk": "armitage",
+     "next": "S17-140"
+    },
+    {
+     "id": "S17-510",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I have my coal grate, my sister's loud clock, and two crates of uncataloged parish records. An old man does not require much company.",
+     "next": "S17-512"
+    },
+    {
+     "id": "S17-512",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Promise me one ordinary thing, William. Pack spare wool stockings, and do not sleep in damp boots.",
+     "next": "S17-514"
+    },
+    {
+     "id": "S17-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Four pairs, Henry. Already in the trunk.",
+     "next": "S17-500"
+    },
+    {
+     "id": "S17-520",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "He came in yesterday to borrow a volume on polar currents and nearly knocked over my globe. Keep an eye on him down there, William. His curiosity outruns his caution.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S17-522"
+    },
+    {
+     "id": "S17-522",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "He stopped by this morning looking crestfallen, then talked for twenty minutes about Newfoundland ballads. He will be useful to me here, once I persuade him to sit still.",
+     "requires": {
+      "lacks": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S17-500"
+    },
+    {
+     "id": "S17-530",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I shall compose three polite letters to the trustees and let Eleanor sharpen her lorgnette on them. It keeps us both vigorous through January.",
+     "next": "S17-500"
+    },
+    {
+     "id": "S17-540",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "They have promised to send a man. They did not say in which year.",
+     "next": "S17-500"
+    },
+    {
+     "id": "S17-550",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You put Lake's note in my hands when you might have buried it, William. Whatever lies ahead, I am glad that you are the one carrying that cipher.",
+     "requires": {
+      "has": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S17-552"
+    },
+    {
+     "id": "S17-552",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "We have disagreed bitterly this month, William, and I have not always spoken gently. You are still a good colleague. Come back in one piece.",
+     "requires": {
+      "lacks": [
+       "note_shown_armitage"
+      ]
+     },
+     "next": "S17-500"
     },
     {
      "id": "S17-140",
@@ -1218,7 +1616,194 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "Clara comes back and slips her arm through his. He stands a little straighter.",
+     "next": "S17-600"
+    },
+    {
+     "id": "S17-600",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What are your plans for Thanksgiving, you two?",
+     "spoken": true,
+     "group": "S17-600",
+     "talk": "gedney",
+     "once": "asked_s17_600",
+     "next": "S17-610"
+    },
+    {
+     "id": "S17-601",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What will the house be like this winter?",
+     "spoken": true,
+     "group": "S17-600",
+     "talk": "gedney",
+     "once": "asked_s17_601",
+     "next": "S17-620"
+    },
+    {
+     "id": "S17-602",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Who is correcting your spelling now, Arthur?",
+     "spoken": true,
+     "group": "S17-600",
+     "talk": "gedney",
+     "once": "asked_s17_602",
+     "next": "S17-630"
+    },
+    {
+     "id": "S17-603",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Did Miss Vance tell you about the voyage log, Arthur?",
+     "spoken": true,
+     "group": "S17-600",
+     "talk": "gedney",
+     "once": "asked_s17_603",
+     "requires": {
+      "has": [
+       "voyage_log_confessed"
+      ]
+     },
+     "next": "S17-640"
+    },
+    {
+     "id": "S17-604",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has Dr. Armitage left you both in peace?",
+     "spoken": true,
+     "group": "S17-600",
+     "talk": "gedney",
+     "once": "asked_s17_604",
+     "requires": {
+      "has": [
+       "asked_clara"
+      ]
+     },
+     "next": "S17-650"
+    },
+    {
+     "id": "S17-605",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Stand together under the yellow lamp for a quiet moment.",
+     "spoken": false,
+     "group": "S17-600",
+     "talk": "gedney",
+     "once": "asked_s17_605",
+     "next": "S17-660"
+    },
+    {
+     "id": "S17-606",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "The conductor is checking his pocket watch.",
+     "spoken": true,
+     "group": "S17-600",
+     "talk": "gedney",
      "next": "S17-370"
+    },
+    {
+     "id": "S17-610",
+     "speaker": "clara",
+     "type": "says",
+     "text": "My sister's having us over to Danvers. Her three boys already asked if Arthur'll draw penguins on the back of their school slates.",
+     "next": "S17-612"
+    },
+    {
+     "id": "S17-612",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I have been practicing. Truly, they look more like bowling pins with scarves, though Clara says the boys will not mind.",
+     "next": "S17-600"
+    },
+    {
+     "id": "S17-620",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Quieter, with Mr. Danforth sailing with you. No boots pacing the ceiling at two in the morning.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S17-622"
+    },
+    {
+     "id": "S17-622",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Still busy, sir. Mr. Danforth is staying on upstairs, and Mrs. Albright has started knitting winter curtains for the parlor.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S17-600"
+    },
+    {
+     "id": "S17-630",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Clara has bought a pocket dictionary and underlined every geological term in red ink. I am not permitted to guess anymore.",
+     "next": "S17-632"
+    },
+    {
+     "id": "S17-632",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Somebody has to keep your committee from laughing at him while you're gone, Professor.",
+     "next": "S17-600"
+    },
+    {
+     "id": "S17-640",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I told him that same night. He was quiet a long time, and then he said he understood why you did it.",
+     "next": "S17-642"
+    },
+    {
+     "id": "S17-642",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "You kept me out of a Boston ward, Professor. I am grateful, even if I wish I had known sooner.",
+     "next": "S17-600"
+    },
+    {
+     "id": "S17-650",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Not a peep since you came to see me. I think asking at the front door spoiled it for him.",
+     "next": "S17-652"
+    },
+    {
+     "id": "S17-652",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Clara told me that you were very decent about it, sir. Thank you for knocking.",
+     "next": "S17-600"
+    },
+    {
+     "id": "S17-660",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Coal smoke drifts past the iron canopy. Arthur smiles down at Clara, and she adjusts his scarf without fussing.",
+     "next": "S17-662"
+    },
+    {
+     "id": "S17-662",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Bring back a smooth stone for my parlor table, Professor. One that doesn't weigh down your valise.",
+     "next": "S17-664"
+    },
+    {
+     "id": "S17-664",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I will find a good piece of basalt, Miss Vance.",
+     "next": "S17-600"
     },
     {
      "id": "S17-340",
@@ -1246,7 +1831,197 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "Steam hisses from the engine cylinders along the rails. Her eyes hold mine steadily under the yellow lamp.",
+     "next": "S17-700"
+    },
+    {
+     "id": "S17-700",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is your own family, Miss Vance?",
+     "spoken": true,
+     "group": "S17-700",
+     "talk": "clara",
+     "once": "asked_s17_700",
+     "next": "S17-710"
+    },
+    {
+     "id": "S17-701",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why did you come to the platform tonight, Miss Vance?",
+     "spoken": true,
+     "group": "S17-700",
+     "talk": "clara",
+     "once": "asked_s17_701",
+     "next": "S17-720"
+    },
+    {
+     "id": "S17-702",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Thank you for coming down in this wind, Miss Vance.",
+     "spoken": true,
+     "group": "S17-700",
+     "talk": "clara",
+     "once": "asked_s17_701",
+     "next": "S17-730"
+    },
+    {
+     "id": "S17-703",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has Dr. Mercer bothered Arthur again this week?",
+     "spoken": true,
+     "group": "S17-700",
+     "talk": "clara",
+     "once": "asked_s17_703",
+     "next": "S17-740"
+    },
+    {
+     "id": "S17-704",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I should never have climbed through that window.",
+     "spoken": true,
+     "group": "S17-700",
+     "talk": "clara",
+     "once": "asked_s17_704",
+     "requires": {
+      "has": [
+       "caught_in_room"
+      ]
+     },
+     "next": "S17-750"
+    },
+    {
+     "id": "S17-705",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I should never have called him into Mercer's office.",
+     "spoken": true,
+     "group": "S17-700",
+     "talk": "clara",
+     "once": "asked_s17_705",
+     "requires": {
+      "has": [
+       "gedney_fled_exam"
+      ],
+      "lacks": [
+       "caught_in_room"
+      ]
+     },
+     "next": "S17-760"
+    },
+    {
+     "id": "S17-706",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "The train is about to leave, Miss Vance.",
+     "spoken": true,
+     "group": "S17-700",
+     "talk": "clara",
      "next": "S17-370"
+    },
+    {
+     "id": "S17-710",
+     "speaker": "clara",
+     "type": "says",
+     "text": "My sister has two boys down with head colds and a kitchen full of applesauce. She's already asking if we're coming for Thanksgiving.",
+     "next": "S17-712"
+    },
+    {
+     "id": "S17-712",
+     "speaker": "clara",
+     "type": "says",
+     "text": "It's a relief to talk to someone who only worries about pie crust.",
+     "next": "S17-700"
+    },
+    {
+     "id": "S17-720",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Because somebody ought to remind you before you sail that Arthur's a person, not a piece of committee business.",
+     "next": "S17-722"
+    },
+    {
+     "id": "S17-722",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'm not here to forgive you, Professor. I'm not wishing a bad crossing on anyone, either.",
+     "next": "S17-700"
+    },
+    {
+     "id": "S17-730",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Don't thank me yet. I walked down here because you're the one going back to the place that did this to him.",
+     "next": "S17-732"
+    },
+    {
+     "id": "S17-732",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You owe him a straight answer when you come home. Will you give him one?",
+     "next": "S17-734"
+    },
+    {
+     "id": "S17-734",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I will, Miss Vance.",
+     "next": "S17-700"
+    },
+    {
+     "id": "S17-740",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Not since she started packing for your ship. Silver lining, I suppose. We get a whole winter without her notices in the mail.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S17-742"
+    },
+    {
+     "id": "S17-742",
+     "speaker": "clara",
+     "type": "says",
+     "text": "She sent one last polite slip on Tuesday. I filed it right in the coal scuttle, where it belongs.",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S17-700"
+    },
+    {
+     "id": "S17-750",
+     "speaker": "clara",
+     "type": "says",
+     "text": "No, you shouldn't have. He walked all night in the cold because of it.",
+     "next": "S17-752"
+    },
+    {
+     "id": "S17-752",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Hearing you say it out loud is a start, Professor. Don't make me regret coming down here.",
+     "next": "S17-700"
+    },
+    {
+     "id": "S17-760",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He shook for two hours after he got back to Saltonstall Street. You saw his face in that hall.",
+     "next": "S17-762"
+    },
+    {
+     "id": "S17-762",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You can't undo that morning. You can do better by him once you reach that ice.",
+     "next": "S17-700"
     },
     {
      "id": "S17-370",
@@ -1486,7 +2261,200 @@
      "speaker": "halvorsen",
      "type": "says",
      "text": "Worked the whaling fleet twenty years. You learn to respect salt water, good copper, and a clean watch log.",
+     "next": "S18-500"
+    },
+    {
+     "id": "S18-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Where do you call home when you are ashore?",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
+     "once": "asked_s18_500",
+     "next": "S18-510"
+    },
+    {
+     "id": "S18-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What did you make of Mrs. Whitmore?",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
+     "once": "asked_s18_501",
+     "next": "S18-520"
+    },
+    {
+     "id": "S18-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How do you like the wireless rig aboard?",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
+     "once": "asked_s18_502",
+     "next": "S18-530"
+    },
+    {
+     "id": "S18-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Will that old brass box survive southern ice?",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
+     "once": "asked_s18_502",
+     "next": "S18-540"
+    },
+    {
+     "id": "S18-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Prof. Pabodie is aboard if you need generator work.",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
+     "once": "asked_s18_504",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S18-550"
+    },
+    {
+     "id": "S18-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Dr. Mercer is aboard if the cold bites.",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
+     "once": "asked_s18_505",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S18-560"
+    },
+    {
+     "id": "S18-506",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Danforth flew with me last January. You will like him.",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
+     "once": "asked_s18_506",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "crew_pabodie",
+       "crew_mercer"
+      ]
+     },
+     "next": "S18-570"
+    },
+    {
+     "id": "S18-507",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell me what is on your mind, Mr. Halvorsen.",
+     "spoken": true,
+     "group": "S18-500",
+     "talk": "halvorsen",
      "next": "S18-160"
+    },
+    {
+     "id": "S18-510",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Gloucester. Rented room over a sail loft. Stove smokes when wind's northeast. Sister's barn cat sleeps on my boots.",
+     "next": "S18-512"
+    },
+    {
+     "id": "S18-512",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Good town to leave. Better town to come back to. You got people waiting in Arkham, Doc?",
+     "next": "S18-514"
+    },
+    {
+     "id": "S18-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "A desk full of rock samples, Mr. Halvorsen.",
+     "next": "S18-500"
+    },
+    {
+     "id": "S18-520",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Hired me in four minutes flat. Never blinked at my wage. Reminded me of a Boston harbor master I knew, except she wears better gloves.",
+     "next": "S18-522"
+    },
+    {
+     "id": "S18-522",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Pays on time. That's enough for me.",
+     "next": "S18-500"
+    },
+    {
+     "id": "S18-530",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Solid Navy surplus. Heavy transformers, clean dial, zero drift once tubes warm. Treated right, she'll raise Boston through a gale.",
+     "next": "S18-532"
+    },
+    {
+     "id": "S18-532",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Keep salt spray off the key and she won't quit on us.",
+     "next": "S18-500"
+    },
+    {
+     "id": "S18-540",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Old brass box outlived two whalers and a boiler fire, Doc. Worry about your sledges, not my tubes.",
+     "next": "S18-542"
+    },
+    {
+     "id": "S18-542",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Cold doesn't break a good set. Careless hands do.",
+     "next": "S18-500"
+    },
+    {
+     "id": "S18-550",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Saw him checking winch gears on deck. Man's got oil under his nails. Good sign in a professor.",
+     "next": "S18-500"
+    },
+    {
+     "id": "S18-560",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Saw her bolting down her own crates. Doesn't ask deckhands to carry her kit. I can sail with that.",
+     "next": "S18-500"
+    },
+    {
+     "id": "S18-570",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Saw him at the rail. Eyes look like he hasn't slept since August. Still, kid knew how to tie off a cleat.",
+     "next": "S18-500"
     },
     {
      "id": "S18-160",

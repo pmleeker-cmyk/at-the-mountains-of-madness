@@ -416,7 +416,192 @@
      "speaker": "pabodie",
      "type": "says",
      "text": "Fair enough. Just take a good wrench if you leave me behind. Geologists always strip the threads.",
+     "next": "S13-500"
+    },
+    {
+     "id": "S13-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is your wife taking talk of another trip?",
+     "spoken": true,
+     "group": "S13-500",
+     "talk": "pabodie",
+     "once": "asked_s13_500",
+     "next": "S13-510"
+    },
+    {
+     "id": "S13-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How did your physical go with Dr. Mercer?",
+     "spoken": true,
+     "group": "S13-500",
+     "talk": "pabodie",
+     "once": "asked_s13_501",
+     "next": "S13-520"
+    },
+    {
+     "id": "S13-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Who else on campus would you take south?",
+     "spoken": true,
+     "group": "S13-500",
+     "talk": "pabodie",
+     "once": "asked_s13_502",
+     "next": "S13-530"
+    },
+    {
+     "id": "S13-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Those middle pages in your log looked freshly copied.",
+     "spoken": true,
+     "group": "S13-500",
+     "talk": "pabodie",
+     "once": "asked_s13_503",
+     "requires": {
+      "has": [
+       "saw_drill_log"
+      ]
+     },
+     "next": "S13-540"
+    },
+    {
+     "id": "S13-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Those basalt cores under the lamp cut very clean.",
+     "spoken": true,
+     "group": "S13-500",
+     "talk": "pabodie",
+     "once": "asked_s13_504",
+     "requires": {
+      "has": [
+       "saw_clean_cores"
+      ]
+     },
+     "next": "S13-550"
+    },
+    {
+     "id": "S13-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I had better leave you to your bench, Frank.",
+     "spoken": true,
+     "group": "S13-500",
+     "talk": "pabodie",
      "next": "S13-380"
+    },
+    {
+     "id": "S13-510",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Helen's already packing my flannel shirts in mothballs and telling me not to lose my good thermos this time. Thirty years of marriage, and she still thinks I'll forget dry socks.",
+     "next": "S13-512"
+    },
+    {
+     "id": "S13-512",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "You check the crane winch on the Boston pier yet, Bill? My spare housing weighs four hundred pounds.",
+     "next": "S13-514"
+    },
+    {
+     "id": "S13-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "The pier is Mrs. Whitmore's department, Frank. I only bring the rocks home.",
+     "next": "S13-500"
+    },
+    {
+     "id": "S13-520",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Six minutes, and most of that was advice. Told me to stop yelling at the power-plant crew. She doesn't have to rewind a burned armature in a basement.",
+     "next": "S13-522"
+    },
+    {
+     "id": "S13-522",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Good doctor, though. Doesn't waste breath.",
+     "next": "S13-500"
+    },
+    {
+     "id": "S13-530",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Danforth knows an engine, even if he looks half-starved. And Mercer wouldn't panic if a boiler split. Wilmarth's fine in a library, Bill, not on a sledge.",
+     "requires": {
+      "has": [
+       "pabodie_trusts_dyer"
+      ]
+     },
+     "next": "S13-532"
+    },
+    {
+     "id": "S13-532",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Take whoever you like, Bill. Just pick somebody who won't fold when you decide to keep the rest of your notes to yourself.",
+     "requires": {
+      "has": [
+       "pabodie_wary"
+      ]
+     },
+     "next": "S13-534"
+    },
+    {
+     "id": "S13-534",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Take a steady hand over a clever tongue. Danforth can fly, and Mercer knows her trade. That's my two cents.",
+     "requires": {
+      "lacks": [
+       "pabodie_trusts_dyer",
+       "pabodie_wary"
+      ]
+     },
+     "next": "S13-500"
+    },
+    {
+     "id": "S13-540",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "You here to pick a crew, Bill, or to audit my department?",
+     "next": "S13-542"
+    },
+    {
+     "id": "S13-542",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Every load figure in that book is gospel. Leave the shop ledgers to the shop.",
+     "next": "S13-500"
+    },
+    {
+     "id": "S13-550",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Knew it. Clean bore from collar to bottom, no chatter on the bit. Good to hear a geologist admit when steel did its job.",
+     "requires": {
+      "lacks": [
+       "pabodie_wary"
+      ]
+     },
+     "next": "S13-552"
+    },
+    {
+     "id": "S13-552",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Clean bore from collar to bottom. Funny how you noticed that on my bench and still wouldn't clear my rig a minute ago.",
+     "requires": {
+      "has": [
+       "pabodie_wary"
+      ]
+     },
+     "next": "S13-500"
     },
     {
      "id": "S13-380",
@@ -728,7 +913,209 @@
      "speaker": "wilmarth",
      "type": "says",
      "text": "Understood. Completely understood. Only remember me when you write those two names down, William.",
+     "next": "S14-500"
+    },
+    {
+     "id": "S14-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What are you actually writing under all these piles?",
+     "spoken": true,
+     "group": "S14-500",
+     "talk": "wilmarth",
+     "once": "asked_s14_500",
+     "next": "S14-510"
+    },
+    {
+     "id": "S14-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Does Dr. Armitage still let you borrow his books?",
+     "spoken": true,
+     "group": "S14-500",
+     "talk": "wilmarth",
+     "once": "asked_s14_501",
+     "next": "S14-520"
+    },
+    {
+     "id": "S14-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have you ever been south of Cape Cod, Albert?",
+     "spoken": true,
+     "group": "S14-500",
+     "talk": "wilmarth",
+     "once": "asked_s14_502",
+     "next": "S14-530"
+    },
+    {
+     "id": "S14-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You would really trade warm stacks for polar ice?",
+     "spoken": true,
+     "group": "S14-500",
+     "talk": "wilmarth",
+     "once": "asked_s14_502",
+     "next": "S14-540"
+    },
+    {
+     "id": "S14-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Who else has seen that notebook, Albert?",
+     "spoken": true,
+     "group": "S14-500",
+     "talk": "wilmarth",
+     "once": "asked_s14_504",
+     "requires": {
+      "has": [
+       "G2"
+      ]
+     },
+     "next": "S14-550"
+    },
+    {
+     "id": "S14-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Pause with your hand on the brass doorknob.",
+     "spoken": false,
+     "group": "S14-500",
+     "talk": "wilmarth",
+     "once": "asked_s14_505",
+     "next": "S14-560"
+    },
+    {
+     "id": "S14-506",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I need to get to supper, Albert.",
+     "spoken": true,
+     "group": "S14-500",
+     "talk": "wilmarth",
      "next": "S14-310"
+    },
+    {
+     "id": "S14-510",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "A monograph on coastal weather-rhymes from Maine to Newburyport, though it keeps—oh, look, a fisherman in Ipswich gave me a variant nobody's printed since 1840!",
+     "next": "S14-512"
+    },
+    {
+     "id": "S14-512",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Do miners or drill crews ever tell odd stories around a camp stove, William? You must hear dozens.",
+     "next": "S14-514"
+    },
+    {
+     "id": "S14-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Mostly they complain about the beans, Albert.",
+     "next": "S14-500"
+    },
+    {
+     "id": "S14-520",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Oh, he lets me! He also locks three shelves whenever I walk past the desk, mind you, as if I'd smudge the margins.",
+     "next": "S14-522"
+    },
+    {
+     "id": "S14-522",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Still, I'd rather owe him a favor than owe Mrs. Whitmore a dime.",
+     "next": "S14-500"
+    },
+    {
+     "id": "S14-530",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I took a steamer to Nova Scotia in twenty-six! Rough crossing, dreadful tea, and I didn't miss a single meal—well, one breakfast, off Yarmouth.",
+     "next": "S14-532"
+    },
+    {
+     "id": "S14-532",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Give me wool mittens and a pencil that won't freeze, William. I'll keep up.",
+     "next": "S14-500"
+    },
+    {
+     "id": "S14-540",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "In a heartbeat! A folklorist spends his whole life reading copies of copies, William. Once in a career, you want to see the real thing with your own eyes.",
+     "next": "S14-542"
+    },
+    {
+     "id": "S14-542",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Just tell me honestly, do I stand a chance tomorrow morning?",
+     "next": "S14-544"
+    },
+    {
+     "id": "S14-544",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "You are on my short list, Albert. That is all I can say tonight.",
+     "next": "S14-500"
+    },
+    {
+     "id": "S14-550",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Nobody! Well, my landlady, but she thinks that shorthand is a Swedish knitting pattern.",
+     "next": "S14-552"
+    },
+    {
+     "id": "S14-552",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I'd never print a word of it, William. He's a nice boy. He still stands up when I leave the table.",
+     "next": "S14-500"
+    },
+    {
+     "id": "S14-560",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Wait, before you go, take this clipping on polar mirages—no, it's buried under the Vermont folder. Thank you again for taking my notes seriously, William.",
+     "requires": {
+      "has": [
+       "wilmarth_trusts_dyer"
+      ]
+     },
+     "next": "S14-562"
+    },
+    {
+     "id": "S14-562",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Standing there won't make me hand over my notebook, William. If you're done threatening me with the committee, the stairs are right outside.",
+     "requires": {
+      "has": [
+       "wilmarth_wary"
+      ]
+     },
+     "next": "S14-564"
+    },
+    {
+     "id": "S14-564",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Oh, sorry, I'm blocking the latch! Always piling journals by the hinge. Don't forget your hat, William, it's on the radiator.",
+     "requires": {
+      "lacks": [
+       "wilmarth_trusts_dyer",
+       "wilmarth_wary"
+      ]
+     },
+     "next": "S14-500"
     },
     {
      "id": "S14-310",
@@ -843,7 +1230,177 @@
      "speaker": "danforth",
      "type": "says",
      "text": "I can still read a compass and land on snow, Professor. That's what you need up there.",
+     "next": "S15-500"
+    },
+    {
+     "id": "S15-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Where did you learn to fly, Danforth?",
+     "spoken": true,
+     "group": "S15-500",
+     "talk": "danforth",
+     "once": "asked_s15_500",
+     "next": "S15-510"
+    },
+    {
+     "id": "S15-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How are Arthur and Clara managing downstairs?",
+     "spoken": true,
+     "group": "S15-500",
+     "talk": "danforth",
+     "once": "asked_s15_501",
+     "next": "S15-520"
+    },
+    {
+     "id": "S15-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do you ever sit still, Danforth?",
+     "spoken": true,
+     "group": "S15-500",
+     "talk": "danforth",
+     "once": "asked_s15_502",
+     "next": "S15-530"
+    },
+    {
+     "id": "S15-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How were the crosswinds at the Boston airfield?",
+     "spoken": true,
+     "group": "S15-500",
+     "talk": "danforth",
+     "once": "asked_s15_503",
+     "requires": {
+      "has": [
+       "D4"
+      ]
+     },
+     "next": "S15-540"
+    },
+    {
+     "id": "S15-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing, and wait.",
+     "spoken": false,
+     "group": "S15-500",
+     "talk": "danforth",
+     "once": "asked_s15_504",
+     "next": "S15-550"
+    },
+    {
+     "id": "S15-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Lean back in your chair and think it over.",
+     "spoken": false,
+     "group": "S15-500",
+     "talk": "danforth",
      "next": "S15-120"
+    },
+    {
+     "id": "S15-510",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Night mail up to Portland, summers, before graduate school. Leaky oil sump. Two crates of lobsters once, in thick fog. Don't ask how the cockpit smelled.",
+     "next": "S15-512"
+    },
+    {
+     "id": "S15-512",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Point is, I know weather and I know engines. You remember how we set her down in January, don't you?",
+     "next": "S15-514"
+    },
+    {
+     "id": "S15-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Smoothly enough, Danforth.",
+     "next": "S15-500"
+    },
+    {
+     "id": "S15-520",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Quiet. Real quiet. Hear his typewriter some mornings when I'm tying my boots. Miss Vance brings bakery tarts on Fridays and always leaves me a piece on the stair rail.",
+     "next": "S15-522"
+    },
+    {
+     "id": "S15-522",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Good people, both of them. They never stare.",
+     "next": "S15-500"
+    },
+    {
+     "id": "S15-530",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Cockpit. Barber's chair. Church, if the sermon's short.",
+     "next": "S15-532"
+    },
+    {
+     "id": "S15-532",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I'm sitting now, aren't I? Both feet on your floor. Look. Sorry about the mud.",
+     "next": "S15-500"
+    },
+    {
+     "id": "S15-540",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Gusty off the harbor, shifting twenty degrees right over the runway. Good practice. Instructor said my landings were cleaner than half the mail pilots.",
+     "next": "S15-542"
+    },
+    {
+     "id": "S15-542",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Glad you know about that, sir. Keeps people from saying I just sat in my room all summer.",
+     "next": "S15-500"
+    },
+    {
+     "id": "S15-550",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Sorry. I'm talking too fast again. I figured I could drop the act in here. You're really considering me for the roster, aren't you?",
+     "requires": {
+      "has": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S15-552"
+    },
+    {
+     "id": "S15-552",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Go ahead, look me over like Armitage does. I didn't come up here to beg, Professor. Just wanted my name heard before you shut the list.",
+     "requires": {
+      "has": [
+       "danforth_wary"
+      ]
+     },
+     "next": "S15-554"
+    },
+    {
+     "id": "S15-554",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Quiet in here. Radiator doesn't bang like Mrs. Albright's. Look, I'm not trying to waste your evening, sir. I just need to know I'm still a pilot.",
+     "requires": {
+      "lacks": [
+       "danforth_trusts_dyer",
+       "danforth_wary"
+      ]
+     },
+     "next": "S15-500"
     },
     {
      "id": "S15-120",
