@@ -5,7 +5,27 @@
 **Branch:** `feat/rpg-job-2b-blender-lounge`, a new branch from the latest `rpg`
 **Pull request into:** `rpg`
 
-This replaces the job of the same number that was here for a short time this morning. **If you started that one, stop.** Keep what you made for Prof. Dyer, and leave its live lighting behind.
+This replaces the job of the same number that was here for a short time this morning. **If you started that one, stop.**
+
+**Pull request #179 is that old version.** It is not this job's pull request, so its being open is no reason to stop. Do not push to it, and do not build on its branch. Start the new branch named above from the latest `rpg`. Claude reviewed #179 at head commit 7d5fa1a on December 30, 2026. Both test suites pass (1552 and 102), but it will not be merged, because this job replaces it.
+
+You may copy these from #179, if they still fit:
+
+- The smaller rug, and the idea of showing more of the boards.
+- The coat, cushion, ashtray, newspaper and books, after new surfaces.
+- The per-room ink settings, with the live outline and cross-hatching controls, and the tests for them.
+- The tests that all of Dyer stays inside the picture at every corner, and that High and Low can be switched during play.
+
+Leave the rest behind: its live lighting, its camera, its surfaces, and its Prof. Dyer. Its `char_dyer_rpg.glb` has the same file name as the new Dyer that Claude is making, so do not bring it, or the changes to `actors_3d.gd` that belong to it, into this job.
+
+Do not repeat these faults, which can be seen in its pictures:
+
+1. Dyer stands as a dark shape against the brightest part of the fireplace, and his face cannot be read.
+2. The whole hearth wall is one bright orange. The fire should be the brightest thing, and the stone around it should fall off into shadow.
+3. Fine stripes from the hatching and the weave cover the floor, the wood panels and the clothes.
+4. The leather is speckled like stone, and the floor reads as gray tiles, not as polished boards.
+5. The top of the portrait is cut off by the edge of the picture.
+6. People and furniture still look like simple 3D models.
 
 Job 2 is merged (#178). Do not push to the old branches.
 
