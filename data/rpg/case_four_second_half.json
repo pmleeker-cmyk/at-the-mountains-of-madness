@@ -296,7 +296,7 @@
      "id": "S22-152",
      "speaker": "mercer",
      "type": "says",
-     "text": "You did not flinch once, William. That tells me you expected something on this band.",
+     "text": "When that voice started, you did not look surprised, William. That tells me you expected something on this band.",
      "next": "S22-154",
      "requires": {
       "has": [
@@ -1589,7 +1589,7 @@
      "id": "S24-060",
      "speaker": "dyer",
      "type": "choice",
-     "text": "No. I never cut the laces, and I never counted. The roster is ash.",
+     "text": "No. I never cut the laces, and I never counted.",
      "spoken": true,
      "next": "S24-065",
      "group": "S24-060"
@@ -1630,7 +1630,7 @@
      "id": "S24-075",
      "speaker": "halvorsen",
      "type": "says",
-     "text": "That's a no. Roster's burned, tents stayed shut. Means a man could have made a break for the coast.",
+     "text": "That's a no. Tents stayed shut, nobody counted. Means a man could have made a break for the coast.",
      "next": "S24-080"
     },
     {
