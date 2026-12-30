@@ -7,6 +7,8 @@
 
 Job 1B is finished: #175 and #176 are merged. Thank you. The study is now the room that every other room is measured against. Do not push to the old branches.
 
+Pull request #177 is a second version of work that #176 had already finished. It will not be merged. Do not push to it, and do not take anything from it. It does not stop you from starting this job.
+
 Read `AGENTS.md`, `docs/handoff/VISUAL_STANDARD.md` and `docs/handoff/JOB_2_NOTES.md` first, then `data/rpg/README.md`. The concept pictures are in `docs/handoff/concept/`. `northwing-2-talk-to-armitage.jpg` shows the library. Where files disagree, `AGENTS.md` and this file win.
 
 ## Goal
