@@ -962,6 +962,84 @@ static func _build_study(root: Node3D, amb: CampusAmbience) -> void:
 	_book_pile(root, Vector3(20.2, 0.0, 2.90), 4, 8)
 
 
+## Adapts the Study built by _build_study() for Detective RPG Scene 1:
+## deepens the floor and side walls forward so the fixed angled camera never sees
+## white edges or missing walls, tones down the supernatural crate glow for Case One,
+## places Whitmore's cream stationery on the oak desk, and stages Arthur Gedney at
+## the hallway doorway (initially hidden until the evening ends).
+static func enhance_study_for_rpg(root: Node3D) -> Dictionary:
+	var room_len: float = GameState.CAMPUS_ROOMS["study"]["len"]
+	var extra_front := 4.4 # extends FRONT_Z from 6.6 to 11.0
+	var ext_mid_z := FRONT_Z + extra_front * 0.5
+	var floor_tile := 2.0
+	var floor_mat := CampusMaterials.tiled(
+		"floor_study_rpg_ext",
+		StudyTextures.get_plank_floor_albedo(),
+		Vector2(SEG / floor_tile, extra_front / floor_tile),
+		0.62,
+		StudyTextures.get_wood_normal(),
+		0.22
+	)
+	floor_mat.metallic_specular = minf(floor_mat.metallic_specular, FLOOR_SPECULAR_MAX)
+	var wall_tex := CampusTextures.damask("study", Color(0.105, 0.165, 0.130), Color(0.150, 0.225, 0.170))
+	var end_ext_mat := CampusMaterials.tiled("endwall_study_rpg_ext", wall_tex, Vector2(extra_front / 1.2, ROOM_H / 1.2), 0.90)
+	var front_wall_mat := CampusMaterials.tiled("frontwall_study_rpg", wall_tex, Vector2((room_len + 4.0) / 1.2, ROOM_H / 1.2), 0.90)
+	var wood := _wood("Walnut")
+	var trim := _wood("Mahogany")
+	var ceil_mat := _wood("Walnut")
+	var wh := 1.40
+
+	var segs := int(ceil((room_len + 4.0) / SEG))
+	for i in range(segs):
+		var cx := -2.0 + SEG * (float(i) + 0.5)
+		_flat(root, Vector2(SEG, extra_front), Vector3(cx, 0.0, ext_mid_z), floor_mat).set_meta("campus_part", "Floor")
+		var cp := PlaneMesh.new()
+		cp.size = Vector2(SEG, extra_front)
+		_add(root, cp, ceil_mat, Vector3(cx, ROOM_H, ext_mid_z), Vector3(180.0, 0.0, 0.0)).set_meta("campus_part", "Ceiling")
+	for side in [-1.0, 1.0]:
+		var ex: float = -0.9 if side < 0.0 else room_len + 0.9
+		var yaw := 90.0 if side < 0.0 else -90.0
+		_quad(root, Vector2(extra_front, ROOM_H), Vector3(ex, ROOM_H * 0.5, ext_mid_z), end_ext_mat, Vector3(0.0, yaw, 0.0)).set_meta("campus_part", "EndWall")
+		var inx: float = ex - side * 0.03
+		_box(root, Vector3(0.06, wh - 0.20, extra_front), Vector3(inx, 0.20 + (wh - 0.20) * 0.5, ext_mid_z), wood)
+		_box(root, Vector3(0.12, 0.20, extra_front), Vector3(inx - side * 0.03, 0.10, ext_mid_z), trim)
+		_box(root, Vector3(0.14, 0.09, extra_front), Vector3(inx - side * 0.04, wh, ext_mid_z), trim)
+	# Seal the far front wall behind the camera so no void can ever appear in any angle
+	var fz := FRONT_Z + extra_front
+	_quad(root, Vector2(room_len + 4.0, ROOM_H), Vector3(room_len * 0.5, ROOM_H * 0.5, fz), front_wall_mat, Vector3(0.0, 180.0, 0.0)).set_meta("campus_part", "FrontWall")
+
+	# Tone down the supernatural violet crate glow: in Case One Scene 1 this is Lake's strapped trunk.
+	var crate_light := root.find_child("CrateSeamLight", true, false) as OmniLight3D
+	if crate_light:
+		crate_light.light_color = Color(0.95, 0.78, 0.52)
+		crate_light.light_energy = 0.25
+
+	# Whitmore's open cream stationery resting on the left side of Dyer's oak desk.
+	var x_desk := 13.4
+	var letter_mat := CampusMaterials.picture("whitmore_letter_sheet", CampusTextures.printed_page("letter", false), 0.90)
+	var letter := _quad(root, Vector2(0.32, 0.24), Vector3(x_desk - 0.72, DESK_TOP_Y + 0.008, -1.52), letter_mat, Vector3(-90.0, 10.0, 0.0))
+	letter.name = "WhitmoreLetter"
+	letter.set_meta("rpg_prop", "whitmore_letter")
+
+	# Arthur Gedney staged just inside the hallway doorway (left door, x = 10.2), facing Dyer at the desk.
+	# Hidden until Whitmore's letter ends the evening (S1-110), then exits at S1-280.
+	var gedney_pos := Vector3(10.72, 0.0, -1.65)
+	var gedney_npc := _faculty(root, "gedney", gedney_pos, -42.0)
+	gedney_npc.name = "RpgNpc_gedney"
+	gedney_npc.visible = false
+
+	# Soft warm doorway spill light that turns on when Gedney arrives so his coat, gloves,
+	# book, and tired expression read clearly in the doorway.
+	var door_light := _light(root, Vector3(11.15, 2.05, -1.05), Color(1.0, 0.84, 0.62), 1.45, 4.6, false)
+	door_light.name = "GedneyDoorLight"
+	door_light.visible = false
+
+	return {
+		"gedney": gedney_npc,
+		"door_light": door_light,
+	}
+
+
 static func _build_library(root: Node3D, amb: CampusAmbience) -> void:
 	var room_len: float = GameState.CAMPUS_ROOMS["library"]["len"]
 	_shell(root, room_len, {

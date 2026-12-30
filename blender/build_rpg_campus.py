@@ -617,6 +617,54 @@ def build_pabodie(out_path):
     return k.finish(out_path)
 
 
+# ---------------------------------------------------------------------------
+def build_gedney(out_path):
+    """Arthur Gedney, graduate student: slight, gentle and tired, in a damp dark-slate wool overcoat
+    with an unbuttoned collar and thin knitted driving gloves, clutching Dyer's glacial strata
+    volume (with a pale ribbon bookmark) carefully before him in both hands. 1.75 m."""
+    k = Kit()
+    sc = Scholar(width=0.93, depth=0.94, hem=0.50, belly=0.0, jaw=0.92, open_front=0.55)
+    m = _face_mats(
+        "Gedney",
+        skin=(0.74, 0.60, 0.53),
+        lip=(0.58, 0.41, 0.39),
+        hair_dark=(0.13, 0.095, 0.072),
+        hair_light=(0.28, 0.21, 0.16),
+        iris=(0.24, 0.29, 0.32),
+        rim=(0.5, 0.5, 0.5),
+    )
+    # Damp wool overcoat (slightly cooler/darker charcoal-slate with subtle rain-dampened sheen)
+    m["coat"] = mat("GedneyOvercoat", rough=0.84, tex=tex_cloth("gedney_overcoat", (0.075, 0.085, 0.098), (0.155, 0.168, 0.185), threads=34), normal_strength=0.75)
+    m["lapel"] = mat("GedneyOvercoatLapel", rough=0.86, tex=tex_cloth("gedney_lapel", (0.068, 0.078, 0.090), (0.145, 0.158, 0.175), threads=34), normal_strength=0.75)
+    m["vest"] = mat("GedneySweater", rough=0.94, tex=tex_cloth("gedney_sweater", (0.17, 0.155, 0.135), (0.28, 0.255, 0.225), threads=22))
+    m["trousers"] = mat("GedneyTrousers", rough=0.92, tex=tex_cloth("gedney_trousers", (0.11, 0.105, 0.10), (0.20, 0.19, 0.18), threads=34))
+    m["shirt"] = mat("GedneyShirt", rough=0.82, tex=tex_cloth("gedney_shirt", (0.68, 0.67, 0.62), (0.83, 0.82, 0.77), threads=48))
+    m["tie"] = mat("GedneyTie", rough=0.78, tex=tex_cloth("gedney_tie", (0.16, 0.12, 0.11), (0.26, 0.19, 0.17), threads=38))
+    m["shoe"] = mat("GedneyShoe", rough=0.48, tex=tex_leather("gedney_shoe", (0.08, 0.052, 0.038), (0.18, 0.12, 0.085)), normal_strength=0.38)
+    glove = mat("GedneyGlove", rough=0.95, tex=tex_cloth("gedney_glove", (0.23, 0.21, 0.185), (0.37, 0.34, 0.30), threads=18), normal_strength=0.65)
+    book_cover = mat("GedneyBookCover", rough=0.72, tex=tex_cloth("gedney_book", (0.10, 0.18, 0.16), (0.18, 0.28, 0.25), threads=30))
+    pages = mat("GedneyBookPages", (0.82, 0.77, 0.64), rough=0.90)
+    ribbon = mat("GedneyRibbon", (0.76, 0.24, 0.20), rough=0.80)
+    gilt = mat("GedneyBookGilt", (0.80, 0.65, 0.34), rough=0.36, metal=0.85)
+
+    _legs_and_trunk(k, sc, m, pocket_square=False)
+
+    # Both gloved hands hold Dyer's glacial strata volume carefully against his chest
+    for sg in (1.0, -1.0):
+        _bent_arm(k, sc, sg, (-0.085, 1.125, 0.210), (0.118, 1.055, 0.155), m["coat"], m["shirt"], glove, (0.12, 0.14, -1.0), curl=0.92)
+    k.uv_scale = 7.0
+    k.box((0.044, 0.275, 0.210), (0.222, 1.095, 0.0), book_cover, bevel=0.006, rot=(0, 0, 11), name="StrataBook")
+    k.box((0.032, 0.262, 0.202), (0.226, 1.095, 0.0), pages, bevel=0.003, rot=(0, 0, 11), name="StrataPages")
+    k.box((0.048, 0.278, 0.030), (0.220, 1.095, 0.0), book_cover, bevel=0.006, rot=(0, 0, 11), name="StrataSpine")
+    k.box((0.004, 0.036, 0.105), (0.248 - 0.055 * math.sin(math.radians(11.0)), 1.150, 0.0), gilt, bevel=0.001, rot=(0, 0, 11), name="StrataTitle")
+    # Ribbon bookmark marking page eighty, trailing softly from the bottom of the page block
+    k.box((0.005, 0.095, 0.014), (0.236, 0.945, 0.025), ribbon, bevel=0.001, rot=(0, 8, 6), name="PageRibbon")
+
+    _head(k, sc, m, hair="parted", beard=False, moustache=False, specs=None)
+    _stand(k, 1.750)
+    return k.finish(out_path)
+
+
 # ===========================================================================
 # Northwing Study: gear and commission props
 # ===========================================================================

@@ -20,6 +20,7 @@ var survival := Survival.new(self)
 var mythos := MythosCreatures.new(self)
 var innsmouth := InnsmouthMechanics.new()
 var dunwich := DunwichMechanics.new()
+var rpg := RpgController.new(self)
 var _last_fx_strain: float = -1.0
 var _last_fx_is_study: bool = false
 var _last_fx_edge: float = -1.0
@@ -37,6 +38,7 @@ func _ready() -> void:
 	actors.creatures_rebuilt.connect(mythos.rebuild)
 	hud.actors = actors
 	hud.game = self
+	rpg.setup_ui($UILayer)
 	# The Study is only the backdrop of the title screen here: no run has begun,
 	# so nothing may be saved over the player's checkpoint and no play input runs.
 	GameState.enter_miskatonic_campus(true)
@@ -49,6 +51,12 @@ func _ready() -> void:
 		MenuStyle.apply_text_scale(modals, GameState.ui_text_scale)
 	# Run live simulation exclusively on fixed-rate physics ticks for frame-rate independence.
 	set_process(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if rpg != null and rpg.is_active():
+			rpg.save_progress()
 
 
 func rebuild_all() -> void:
@@ -172,7 +180,26 @@ func _on_state_changed() -> void:
 	hud.refresh()
 
 
+func _deactivate_rpg_if_needed() -> void:
+	if rpg != null and rpg.is_active():
+		rpg.state.active = false
+		if rpg.ui != null:
+			rpg.ui.visible = false
+		if actors != null:
+			actors.set_rpg_fixed_camera(false)
+			actors.set_rpg_dyer_look_target(false)
+
+
+func start_rpg_case(slot_idx: int = -1, preserve_rng_seed: bool = false) -> bool:
+	return rpg.start_new_case(slot_idx, preserve_rng_seed)
+
+
+func continue_rpg_case(slot_idx: int = -1) -> bool:
+	return rpg.continue_case(slot_idx)
+
+
 func start_expedition() -> void:
+	_deactivate_rpg_if_needed()
 	GameState.started = true
 	GameState.run_start_msec = Time.get_ticks_msec()
 	GameState.run_elapsed_sec = 0.0
@@ -188,6 +215,7 @@ func start_expedition() -> void:
 
 
 func start_miskatonic_campus(roll_fresh_world: bool = false) -> void:
+	_deactivate_rpg_if_needed()
 	if roll_fresh_world:
 		GameState.return_expedition_ngplus = false
 		GameState.is_daily_dispatch = false
@@ -325,6 +353,9 @@ func resume_saved_expedition() -> bool:
 
 
 func save_and_return_to_title() -> void:
+	if rpg != null and rpg.is_active():
+		rpg.save_and_return_to_title()
+		return
 	if not GameState.started or GameState.ended:
 		return
 	GameState.aim_active = false
@@ -346,6 +377,9 @@ func save_and_return_to_title() -> void:
 
 
 func return_to_title_screen() -> void:
+	if rpg != null and rpg.is_active():
+		rpg.exit_to_title()
+		return
 	GameState.aim_active = false
 	GameState.aim_kind = ""
 	modals.ending.hide_ending()
@@ -363,6 +397,7 @@ func return_to_title_screen() -> void:
 
 
 func restart_expedition(new_random_seed: bool) -> void:
+	_deactivate_rpg_if_needed()
 	if new_random_seed:
 		GameState.return_expedition_ngplus = false
 		GameState.is_daily_dispatch = false
@@ -379,6 +414,10 @@ func restart_expedition(new_random_seed: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if rpg != null and rpg.is_active():
+		if rpg.handle_input(event):
+			get_viewport().set_input_as_handled()
+		return
 	if not GameState.started:
 		return
 
@@ -802,6 +841,10 @@ func step_simulation(delta: float) -> void:
 	if world_builder != null and actors != null:
 		var occ := world_builder.update_occluder_fades(Vector3(GameState.player_x, GameState.player_y, GameState.player_z), dt) if GameState.started else false
 		actors.set_dyer_occluded(occ)
+
+	if rpg != null and rpg.is_active():
+		rpg.update(dt)
+		return
 
 	if not GameState.started or GameState.ended:
 		AudioEngine.set_acoustics(in_ruins, is_sea, false, false)

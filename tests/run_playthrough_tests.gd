@@ -647,6 +647,8 @@ func _run_all() -> void:
 	_release_all()
 	for kind in GameState.PUZZLE_KINDS:
 		_assert(_puzzles_solved.has(kind), "Apparatus puzzle '%s' was found on the way and solved with the keyboard" % kind)
+	# 11. Detective RPG Case One, Scene 1 (Study): pass check, fail check, and save/quit/continue via inputs only
+	TestRpgJob1Study.run_bot_playthroughs(self, main, SANDBOX_DIR)
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
 	main.queue_free()

@@ -94,6 +94,7 @@ GENERATED = {
     "char_armitage.glb": ("build_rpg_campus", "build_armitage"),
     "char_wilmarth.glb": ("build_rpg_campus", "build_wilmarth"),
     "char_pabodie.glb": ("build_rpg_campus", "build_pabodie"),
+    "char_gedney.glb": ("build_rpg_campus", "build_gedney"),
     "prop_rpg_commission_board.glb": ("build_rpg_campus", "build_commission_board"),
     "prop_rpg_condenser_lens.glb": ("build_rpg_campus", "build_condenser_lens"),
     "prop_rpg_ice_pick_rack.glb": ("build_rpg_campus", "build_ice_pick_rack"),

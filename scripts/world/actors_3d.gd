@@ -110,6 +110,36 @@ var _prev_shog_pos: Vector3 = Vector3.ZERO
 var _curr_shog_pos: Vector3 = Vector3.ZERO
 var _dyer_z_sim: float = 0.0
 var _shog_z_sim: float = 0.05
+var rpg_fixed_camera_active: bool = false
+var _rpg_cam_pos: Vector3 = Vector3.ZERO
+var _rpg_cam_look_at: Vector3 = Vector3.ZERO
+var _rpg_cam_fov: float = 44.0
+var rpg_look_target_active: bool = false
+var _rpg_look_target: Vector3 = Vector3.ZERO
+
+
+func set_rpg_fixed_camera(enabled: bool, cam_pos: Vector3 = Vector3.ZERO, look_at_pt: Vector3 = Vector3.ZERO, fov_deg: float = 44.0) -> void:
+	rpg_fixed_camera_active = enabled
+	_rpg_cam_pos = cam_pos
+	_rpg_cam_look_at = look_at_pt
+	_rpg_cam_fov = fov_deg
+	if enabled and is_instance_valid(camera):
+		camera.position = cam_pos
+		camera.fov = fov_deg
+		camera.look_at(look_at_pt, Vector3.UP)
+		_cam_x = cam_pos.x
+		_cam_y = cam_pos.y
+		_cam_z = cam_pos.z
+		_cam_fov = fov_deg
+		_prev_cam_pos = cam_pos
+		_curr_cam_pos = cam_pos
+		_prev_cam_fov = fov_deg
+		_curr_cam_fov = fov_deg
+
+
+func set_rpg_dyer_look_target(enabled: bool, target_world: Vector3 = Vector3.ZERO) -> void:
+	rpg_look_target_active = enabled
+	_rpg_look_target = target_world
 
 
 func _ready() -> void:
@@ -1558,7 +1588,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	var interacting := _interact_timer > 0.0
 	_interact_timer = maxf(0.0, _interact_timer - delta)
 	var yaw_rate := 12.0
-	if absf(GameState.player_vz) > 0.25 and not interacting:
+	if rpg_fixed_camera_active and rpg_look_target_active and not moving:
+		var dx_t := _rpg_look_target.x - dyer_root.position.x
+		var dz_t := _rpg_look_target.z - dyer_root.position.z
+		if Vector2(dx_t, dz_t).length() > 0.05:
+			target_yaw = atan2(-dz_t, dx_t)
+		yaw_rate = 8.0
+	elif rpg_fixed_camera_active and Vector2(GameState.player_vx, GameState.player_vz).length() > 0.15 and not interacting:
+		target_yaw = atan2(-GameState.player_vz, GameState.player_vx)
+		yaw_rate = 10.0
+	elif absf(GameState.player_vz) > 0.25 and not interacting:
 		# When stepping across 2.5D depth lanes (Campus or Expedition), face the actual 2D walk vector
 		target_yaw = atan2(-GameState.player_vz, GameState.player_vx if absf(GameState.player_vx) > 0.1 else float(GameState.player_dir) * 0.4)
 		yaw_rate = 9.0 if GameState.chapter == 0 else 11.5
@@ -2399,9 +2438,14 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	_curr_cam_roll = _cam_roll
 	_curr_shog_pos = new_shog_pos
 
-	camera.position = new_cam_pos
-	camera.fov = _cam_fov
-	camera.rotation_degrees = Vector3(-6.0, 0.0, _cam_roll)
+	if rpg_fixed_camera_active:
+		camera.position = _rpg_cam_pos
+		camera.fov = _rpg_cam_fov
+		camera.look_at(_rpg_cam_look_at, Vector3.UP)
+	else:
+		camera.position = new_cam_pos
+		camera.fov = _cam_fov
+		camera.rotation_degrees = Vector3(-6.0, 0.0, _cam_roll)
 
 
 func _process(_delta: float) -> void:
@@ -2419,9 +2463,14 @@ func apply_render_interpolation(alpha: float) -> void:
 		if campus_contact_shadow and is_instance_valid(campus_contact_shadow) and campus_contact_shadow.visible:
 			campus_contact_shadow.position = Vector3(dp.x, CAMPUS_SHADOW_Y, dp.z)
 	if is_instance_valid(camera):
-		camera.position = _prev_cam_pos.lerp(_curr_cam_pos, t)
-		camera.fov = lerpf(_prev_cam_fov, _curr_cam_fov, t)
-		camera.rotation_degrees = Vector3(-6.0, 0.0, lerpf(_prev_cam_roll, _curr_cam_roll, t))
+		if rpg_fixed_camera_active:
+			camera.position = _rpg_cam_pos
+			camera.fov = _rpg_cam_fov
+			camera.look_at(_rpg_cam_look_at, Vector3.UP)
+		else:
+			camera.position = _prev_cam_pos.lerp(_curr_cam_pos, t)
+			camera.fov = lerpf(_prev_cam_fov, _curr_cam_fov, t)
+			camera.rotation_degrees = Vector3(-6.0, 0.0, lerpf(_prev_cam_roll, _curr_cam_roll, t))
 	if is_instance_valid(shoggoth_root):
 		shoggoth_root.position = _prev_shog_pos.lerp(_curr_shog_pos, t)
 
@@ -2432,6 +2481,12 @@ func reset_render_interpolation() -> void:
 
 ## Put the camera straight onto the Professor (used when a door leads to another room).
 func snap_camera() -> void:
+	if rpg_fixed_camera_active and is_instance_valid(camera):
+		camera.position = _rpg_cam_pos
+		camera.fov = _rpg_cam_fov
+		camera.look_at(_rpg_cam_look_at, Vector3.UP)
+		reset_render_interpolation()
+		return
 	_cam_x = clampf(GameState.player_x + float(GameState.player_dir) * 1.15, 7.2, maxf(7.2, GameState.world_len - 7.2))
 	_cam_y = 2.55
 	reset_render_interpolation()

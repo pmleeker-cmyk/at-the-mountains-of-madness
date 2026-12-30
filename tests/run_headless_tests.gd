@@ -830,6 +830,7 @@ func _run_all() -> void:
 	TestPart5GuidedOpening.run(self, main, SANDBOX_DIR)
 	preload("res://tests/suites/test_part3_ch5_8_gating.gd").run(self, main, SANDBOX_DIR)
 	TestV7PolishAndTrim.run(self, main, SANDBOX_DIR)
+	TestRpgJob1Study.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
@@ -1781,7 +1782,7 @@ func _run_regressions(main: MainGame) -> void:
 	main.hud.set_gameplay_visible(false)
 	var ts: TitleScreen = main.modals.title
 	ts.show_title()
-	_assert(ts.is_showing() and not ts._options_box.visible and ts._start_btn.is_visible_in_tree() and ts._start_btn.text.contains("BEGIN AUTUMN TERM"), "Title screen opens with only Begin Autumn Term and one options button")
+	_assert(ts.is_showing() and not ts._options_box.visible and ts._rpg_start_btn.is_visible_in_tree() and ts._start_btn.is_visible_in_tree() and ts._start_btn.text.contains("CLASSIC EXPEDITION"), "Title screen opens with main Case button, smaller Classic Expedition button, and tucked options")
 	_assert((not ts._options_btn.text.contains(GameState.seed_code)) and (not ts._options_btn.text.to_lower().contains("seed")) and ts._options_btn.text.contains("Standard"), "The options button shows difficulty in use without exposing world seeds")
 	ts._options_btn.pressed.emit()
 	_assert(ts._options_box.visible and ts._btn_hard.is_visible_in_tree(), "Pressing it reveals difficulty and harder rules")
