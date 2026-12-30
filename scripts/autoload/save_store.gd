@@ -134,6 +134,11 @@ static func load_settings(gs: Node) -> void:
 		gs.dyer_highlight = dh
 	else:
 		gs.dyer_highlight = "subtle"
+	var gq := String(cfg.get_value("video", "graphics_quality", "high")).to_lower()
+	if gs.GRAPHICS_QUALITY_MODES.has(gq):
+		gs.graphics_quality = gq
+	else:
+		gs.graphics_quality = "high"
 	var ts_val := float(cfg.get_value("video", "ui_text_scale", 1.0))
 	if absf(ts_val - 1.5) < 0.05:
 		gs.ui_text_scale = 1.5
@@ -210,6 +215,7 @@ static func save_settings(gs: Node) -> void:
 	cfg.set_value("video", "outline_scale", gs.outline_scale)
 	cfg.set_value("video", "brightness", gs.brightness)
 	cfg.set_value("video", "dyer_highlight", gs.dyer_highlight)
+	cfg.set_value("video", "graphics_quality", gs.graphics_quality)
 	cfg.set_value("video", "ui_text_scale", gs.ui_text_scale)
 	cfg.set_value("video", "fx_screen_shake", gs.fx_screen_shake)
 	cfg.set_value("video", "fx_camera_roll_lock", gs.fx_camera_roll_lock)

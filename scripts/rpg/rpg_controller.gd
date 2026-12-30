@@ -79,6 +79,8 @@ func _enter_rpg_study() -> void:
 		_gedney_node = enh.get("gedney", null) as Node3D
 		_door_light = enh.get("door_light", null) as OmniLight3D
 
+	game.world_builder.set_rpg_study_lighting(true)
+
 	var clamped := RpgStudyStage.resolve_walk_position(Vector2(state.player_x, state.player_z), Vector2.ZERO, state.gedney_arrived and not state.gedney_departed)
 	state.player_x = clamped.x
 	state.player_z = clamped.y
@@ -104,16 +106,32 @@ func _enter_rpg_study() -> void:
 		ui.sync_from_state(state, game.actors.camera)
 
 
+func _latest_transcript_speaker() -> String:
+	for i in range(state.transcript.size() - 1, -1, -1):
+		var item: Dictionary = state.transcript[i]
+		if String(item.get("kind", "")) == "line":
+			return String(item.get("speaker", ""))
+	return ""
+
+
 func _sync_gedney_visuals() -> void:
 	var show_gedney := state.active and state.gedney_arrived and not state.gedney_departed
+	var spk := _latest_transcript_speaker()
 	if is_instance_valid(_gedney_node):
 		_gedney_node.visible = show_gedney
+		if _gedney_node.has_method("set_rpg_speaker_role"):
+			if show_gedney:
+				_gedney_node.call("set_rpg_speaker_role", "self" if spk == "gedney" else "listener")
+			else:
+				_gedney_node.call("set_rpg_speaker_role", "")
 	if is_instance_valid(_door_light):
 		_door_light.visible = show_gedney
 	if game.actors != null:
 		if show_gedney:
 			game.actors.set_rpg_dyer_look_target(true, GEDNEY_DOOR_POS)
+			game.actors.set_rpg_speaker_mode("self" if spk == "dyer" else "other")
 		else:
+			game.actors.set_rpg_speaker_mode("")
 			var focus_key := RpgStudyStage.camera_focus_for_state(state)
 			if focus_key == "trunk":
 				game.actors.set_rpg_dyer_look_target(true, Vector3(20.60, 0.95, -2.25))
@@ -152,6 +170,8 @@ func exit_to_title() -> void:
 	state.active = false
 	_gedney_node = null
 	_door_light = null
+	if game.world_builder != null:
+		game.world_builder.set_rpg_study_lighting(false)
 	if ui != null:
 		ui.visible = false
 		if ui.is_journal_open():

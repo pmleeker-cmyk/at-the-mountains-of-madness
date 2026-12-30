@@ -31,6 +31,7 @@ var _brightness_slider: HSlider
 var _brightness_label: Label
 var _highlight_btns: Dictionary = {}
 var _text_scale_btns: Dictionary = {}
+var _quality_btns: Dictionary = {}
 var _fx_shake_check: CheckBox
 var _fx_roll_check: CheckBox
 var _fx_chrom_check: CheckBox
@@ -540,6 +541,31 @@ func _build_journal() -> void:
 		hl_row.add_child(tbtn)
 		_text_scale_btns[s_lbl] = tbtn
 	_refresh_text_scale_buttons()
+
+	var q_row := HBoxContainer.new()
+	q_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	q_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ctrl_tab.add_child(q_row)
+	var ql := Label.new()
+	ql.text = "GRAPHICS QUALITY"
+	MenuStyle.style_label(ql, "caption", MenuStyle.COL_BRASS_HI)
+	q_row.add_child(ql)
+	_quality_btns.clear()
+	for q_pair in [["high", "HIGH"], ["low", "LOW"]]:
+		var q_key: String = String(q_pair[0])
+		var q_lbl: String = String(q_pair[1])
+		var qbtn := Button.new()
+		qbtn.name = "GraphicsQualityBtn_" + q_key
+		qbtn.text = q_lbl
+		qbtn.custom_minimum_size = Vector2(78, 28)
+		qbtn.focus_mode = Control.FOCUS_ALL
+		qbtn.pressed.connect(func():
+			GameState.set_graphics_quality(q_key)
+			_refresh_quality_buttons()
+		)
+		q_row.add_child(qbtn)
+		_quality_btns[q_key] = qbtn
+	_refresh_quality_buttons()
 
 	_fx_grid = GridContainer.new()
 	_fx_grid.columns = 3
@@ -1198,9 +1224,21 @@ func _refresh_text_scale_buttons() -> void:
 			MenuStyle.style_button_subtle(tbtn)
 
 
+func _refresh_quality_buttons() -> void:
+	for q_key in _quality_btns.keys():
+		var qbtn: Button = _quality_btns[q_key]
+		if not is_instance_valid(qbtn):
+			continue
+		if String(q_key) == GameState.graphics_quality:
+			MenuStyle.style_button_primary(qbtn)
+		else:
+			MenuStyle.style_button_subtle(qbtn)
+
+
 func _refresh_settings_controls() -> void:
 	_refresh_highlight_buttons()
 	_refresh_text_scale_buttons()
+	_refresh_quality_buttons()
 	if _vol_slider and _vol_label:
 		_vol_slider.set_value_no_signal(GameState.volume * 100.0)
 		_vol_label.text = "%d%%" % roundi(GameState.volume * 100.0)

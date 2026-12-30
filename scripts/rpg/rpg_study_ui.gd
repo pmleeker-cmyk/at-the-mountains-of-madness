@@ -66,8 +66,10 @@ var _journal_skills_vbox: VBoxContainer
 var _journal_trust_vbox: VBoxContainer
 var _journal_close_btn: Button
 var _journal_save_quit_btn: Button
+var _journal_quality_btn: Button
 var _journal_date_lbl: Label
 var _journal_open: bool = false
+var _dlg_fade_tween: Tween
 
 # End-of-scene card ("October 13, 1931, morning")
 var _end_card_layer: ColorRect
@@ -86,6 +88,43 @@ func _ready() -> void:
 	_build_dialogue_panel()
 	_build_journal_overlay()
 	_build_end_card()
+
+
+static func _make_corner_scrim(scrim_name: String, center_uv: Vector2, size_px: Vector2, preset: Control.LayoutPreset) -> TextureRect:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.48, 0.80, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.018, 0.015, 0.012, 0.86),
+		Color(0.018, 0.015, 0.012, 0.62),
+		Color(0.018, 0.015, 0.012, 0.20),
+		Color(0.018, 0.015, 0.012, 0.0),
+	])
+	var rtex := GradientTexture2D.new()
+	rtex.gradient = grad
+	rtex.fill = GradientTexture2D.FILL_RADIAL
+	rtex.fill_from = center_uv
+	rtex.fill_to = Vector2(1.0 - center_uv.x, 1.0 - center_uv.y)
+	rtex.width = 256
+	rtex.height = 128
+	var tr := TextureRect.new()
+	tr.name = scrim_name
+	tr.texture = rtex
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.custom_minimum_size = size_px
+	tr.set_anchors_and_offsets_preset(preset)
+	if preset == Control.PRESET_TOP_RIGHT:
+		tr.offset_left = -size_px.x
+		tr.offset_right = 0.0
+		tr.offset_top = 0.0
+		tr.offset_bottom = size_px.y
+	else:
+		tr.offset_left = 0.0
+		tr.offset_right = size_px.x
+		tr.offset_top = 0.0
+		tr.offset_bottom = size_px.y
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
 
 
 func _build_explore_hud() -> void:
@@ -108,6 +147,9 @@ func _build_explore_hud() -> void:
 	_label_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_explore_layer.add_child(_label_root)
 
+	# Soft quiet dark corner wash behind top-right room title & date
+	_explore_layer.add_child(_make_corner_scrim("RpgExploreHeaderBackdrop", Vector2(0.95, 0.05), Vector2(460.0, 175.0), Control.PRESET_TOP_RIGHT))
+
 	# Top-right header matching northwing-1-explore-the-study.jpg:
 	# Room title (EB Garamond), Date/time (Inter), and [KEY] Journal button.
 	var top_right := MarginContainer.new()
@@ -129,7 +171,7 @@ func _build_explore_hud() -> void:
 	_room_title_lbl.add_theme_font_override("font", EditorialType.serif(true))
 	_room_title_lbl.add_theme_font_size_override("font_size", 32)
 	_room_title_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
-	_room_title_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_room_title_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.90))
 	_room_title_lbl.add_theme_constant_override("shadow_offset_x", 1)
 	_room_title_lbl.add_theme_constant_override("shadow_offset_y", 2)
 	tr_vb.add_child(_room_title_lbl)
@@ -138,8 +180,8 @@ func _build_explore_hud() -> void:
 	_room_date_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_room_date_lbl.add_theme_font_override("font", EditorialType.sans(false))
 	_room_date_lbl.add_theme_font_size_override("font_size", 16)
-	_room_date_lbl.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM, 0.86))
-	_room_date_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_room_date_lbl.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM, 0.88))
+	_room_date_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.90))
 	_room_date_lbl.add_theme_constant_override("shadow_offset_x", 1)
 	_room_date_lbl.add_theme_constant_override("shadow_offset_y", 1)
 	tr_vb.add_child(_room_date_lbl)
@@ -151,7 +193,7 @@ func _build_explore_hud() -> void:
 
 	var j_cap := PanelContainer.new()
 	var j_sb := StyleBoxFlat.new()
-	j_sb.bg_color = Color(MenuStyle.COL_INK, 0.82)
+	j_sb.bg_color = Color(MenuStyle.COL_INK, 0.84)
 	j_sb.border_color = MenuStyle.COL_BRASS
 	j_sb.set_border_width_all(1)
 	j_sb.set_corner_radius_all(3)
@@ -200,13 +242,13 @@ func _build_dialogue_panel() -> void:
 
 	# Smooth horizontal dark fade: room completely clear on left, deep ink on right.
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.40, 0.52, 0.64, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.52, 0.63, 1.0])
 	grad.colors = PackedColorArray([
-		Color(0.03, 0.024, 0.018, 0.0),
-		Color(0.03, 0.024, 0.018, 0.0),
-		Color(0.03, 0.024, 0.018, 0.76),
-		Color(0.03, 0.024, 0.018, 0.94),
-		Color(0.025, 0.020, 0.015, 0.97),
+		Color(0.022, 0.018, 0.014, 0.0),
+		Color(0.022, 0.018, 0.014, 0.0),
+		Color(0.022, 0.018, 0.014, 0.78),
+		Color(0.022, 0.018, 0.014, 0.94),
+		Color(0.018, 0.015, 0.012, 0.97),
 	])
 	var gtex := GradientTexture2D.new()
 	gtex.gradient = grad
@@ -219,6 +261,9 @@ func _build_dialogue_panel() -> void:
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dialogue_layer.add_child(scrim)
+
+	# Quiet dark corner backdrop behind top-left room name & date so it stays legible over bright glass or books
+	_dialogue_layer.add_child(_make_corner_scrim("RpgDlgHeaderBackdrop", Vector2(0.05, 0.05), Vector2(460.0, 155.0), Control.PRESET_TOP_LEFT))
 
 	# Top-left room title + date/time (matching northwing-2-talk-to-armitage.jpg)
 	var top_left := MarginContainer.new()
@@ -237,7 +282,7 @@ func _build_dialogue_panel() -> void:
 	_dlg_room_title_lbl.add_theme_font_override("font", EditorialType.serif(true))
 	_dlg_room_title_lbl.add_theme_font_size_override("font_size", 32)
 	_dlg_room_title_lbl.add_theme_color_override("font_color", MenuStyle.COL_VELLUM)
-	_dlg_room_title_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_dlg_room_title_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
 	_dlg_room_title_lbl.add_theme_constant_override("shadow_offset_x", 1)
 	_dlg_room_title_lbl.add_theme_constant_override("shadow_offset_y", 2)
 	tl_vb.add_child(_dlg_room_title_lbl)
@@ -245,8 +290,8 @@ func _build_dialogue_panel() -> void:
 	_dlg_room_date_lbl = Label.new()
 	_dlg_room_date_lbl.add_theme_font_override("font", EditorialType.sans(false))
 	_dlg_room_date_lbl.add_theme_font_size_override("font_size", 16)
-	_dlg_room_date_lbl.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM, 0.86))
-	_dlg_room_date_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_dlg_room_date_lbl.add_theme_color_override("font_color", Color(MenuStyle.COL_VELLUM, 0.90))
+	_dlg_room_date_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.92))
 	_dlg_room_date_lbl.add_theme_constant_override("shadow_offset_x", 1)
 	_dlg_room_date_lbl.add_theme_constant_override("shadow_offset_y", 1)
 	tl_vb.add_child(_dlg_room_date_lbl)
@@ -429,6 +474,14 @@ func _build_journal_overlay() -> void:
 	foot.add_theme_constant_override("separation", 12)
 	root_vb.add_child(foot)
 
+	_journal_quality_btn = Button.new()
+	_journal_quality_btn.name = "RpgQualityBtn"
+	_journal_quality_btn.focus_mode = Control.FOCUS_ALL
+	_journal_quality_btn.add_theme_font_size_override("font_size", 15)
+	MenuStyle.style_button_subtle(_journal_quality_btn)
+	_journal_quality_btn.pressed.connect(_toggle_graphics_quality)
+	foot.add_child(_journal_quality_btn)
+
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(spacer)
@@ -444,13 +497,18 @@ func _build_journal_overlay() -> void:
 
 	_journal_close_btn.focus_mode = Control.FOCUS_ALL
 	_journal_close_btn.focus_neighbor_bottom = _journal_save_quit_btn.get_path()
-	_journal_close_btn.focus_neighbor_top = _journal_save_quit_btn.get_path()
-	_journal_close_btn.focus_neighbor_left = _journal_save_quit_btn.get_path()
+	_journal_close_btn.focus_neighbor_top = _journal_quality_btn.get_path()
+	_journal_close_btn.focus_neighbor_left = _journal_quality_btn.get_path()
 	_journal_close_btn.focus_neighbor_right = _journal_save_quit_btn.get_path()
 	_journal_save_quit_btn.focus_neighbor_top = _journal_close_btn.get_path()
-	_journal_save_quit_btn.focus_neighbor_bottom = _journal_close_btn.get_path()
-	_journal_save_quit_btn.focus_neighbor_left = _journal_close_btn.get_path()
+	_journal_save_quit_btn.focus_neighbor_bottom = _journal_quality_btn.get_path()
+	_journal_save_quit_btn.focus_neighbor_left = _journal_quality_btn.get_path()
 	_journal_save_quit_btn.focus_neighbor_right = _journal_close_btn.get_path()
+	_journal_quality_btn.focus_neighbor_top = _journal_save_quit_btn.get_path()
+	_journal_quality_btn.focus_neighbor_bottom = _journal_close_btn.get_path()
+	_journal_quality_btn.focus_neighbor_left = _journal_close_btn.get_path()
+	_journal_quality_btn.focus_neighbor_right = _journal_save_quit_btn.get_path()
+	_refresh_quality_button_text()
 
 
 func _build_end_card() -> void:
@@ -586,10 +644,21 @@ func sync_from_state(rpg: RpgState, camera: Camera3D) -> void:
 		_explore_layer.visible = not _journal_open
 		update_world_labels(rpg, camera)
 	else:
+		var was_dlg := _dialogue_layer.visible
 		_explore_layer.visible = false
 		_dialogue_layer.visible = not _journal_open
+		if _dialogue_layer.visible and not was_dlg:
+			if _dlg_fade_tween and _dlg_fade_tween.is_valid():
+				_dlg_fade_tween.kill()
+			if DisplayServer.get_name() == "headless":
+				_dialogue_layer.modulate.a = 1.0
+			else:
+				_dialogue_layer.modulate.a = 0.0
+				_dlg_fade_tween = create_tween()
+				_dlg_fade_tween.tween_property(_dialogue_layer, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_rebuild_dialogue_view(rpg)
 
+	_refresh_quality_button_text()
 	if _journal_open:
 		_rebuild_journal(rpg)
 
@@ -821,12 +890,18 @@ func _add_check_result_widget(chk: Dictionary, dimmed: bool) -> void:
 	var card := PanelContainer.new()
 	card.name = "RpgDiceResultCard"
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.modulate = Color(1.0, 1.0, 1.0, 0.55 if dimmed else 1.0)
+	card.modulate = Color(1.0, 1.0, 1.0, 0.52 if dimmed else 1.0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = COL_PASS_BG if passed else COL_FAIL_BG
 	sb.border_color = COL_PASS_BORDER if passed else COL_FAIL_BORDER
-	sb.set_border_width_all(2)
+	sb.border_width_left = 3
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
 	sb.set_corner_radius_all(4)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 2)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 10
@@ -841,19 +916,25 @@ func _add_check_result_widget(chk: Dictionary, dimmed: bool) -> void:
 
 	for die_val in [d1, d2]:
 		var die_box := PanelContainer.new()
-		die_box.custom_minimum_size = Vector2(36, 36)
+		die_box.custom_minimum_size = Vector2(38, 38)
 		var dsb := StyleBoxFlat.new()
 		dsb.bg_color = COL_DIE_FACE
-		dsb.border_color = Color(0.75, 0.68, 0.52, 1.0)
-		dsb.set_border_width_all(1)
-		dsb.set_corner_radius_all(5)
+		dsb.border_color = Color(0.68, 0.60, 0.44, 1.0)
+		dsb.border_width_left = 1
+		dsb.border_width_top = 1
+		dsb.border_width_right = 2
+		dsb.border_width_bottom = 3
+		dsb.set_corner_radius_all(6)
+		dsb.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+		dsb.shadow_size = 2
+		dsb.shadow_offset = Vector2(0, 1)
 		die_box.add_theme_stylebox_override("panel", dsb)
 		var dl := Label.new()
 		dl.text = str(die_val)
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		dl.add_theme_font_override("font", EditorialType.sans(true))
-		dl.add_theme_font_size_override("font_size", DICE_FONT_SIZE)
+		dl.add_theme_font_override("font", EditorialType.serif(true))
+		dl.add_theme_font_size_override("font_size", DICE_FONT_SIZE + 2)
 		dl.add_theme_color_override("font_color", COL_DIE_INK)
 		die_box.add_child(dl)
 		hb.add_child(die_box)
@@ -869,12 +950,24 @@ func _add_check_result_widget(chk: Dictionary, dimmed: bool) -> void:
 	sp_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(sp_mid)
 
+	var badge := PanelContainer.new()
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.09, 0.25, 0.21, 0.90) if passed else Color(0.28, 0.09, 0.08, 0.90)
+	bsb.border_color = Color(COL_PASS_BORDER, 0.72) if passed else Color(COL_FAIL_BORDER, 0.72)
+	bsb.set_border_width_all(1)
+	bsb.set_corner_radius_all(3)
+	bsb.content_margin_left = 10
+	bsb.content_margin_right = 10
+	bsb.content_margin_top = 3
+	bsb.content_margin_bottom = 3
+	badge.add_theme_stylebox_override("panel", bsb)
 	var verdict_lbl := Label.new()
 	verdict_lbl.text = "%s (%d)" % ["Passed" if passed else "Failed", diff]
 	verdict_lbl.add_theme_font_override("font", EditorialType.sans(true))
-	verdict_lbl.add_theme_font_size_override("font_size", 18)
+	verdict_lbl.add_theme_font_size_override("font_size", 16)
 	verdict_lbl.add_theme_color_override("font_color", COL_PASS_BORDER if passed else COL_FAIL_BORDER)
-	hb.add_child(verdict_lbl)
+	badge.add_child(verdict_lbl)
+	hb.add_child(badge)
 
 
 func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
@@ -903,10 +996,10 @@ func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_theme_constant_override("margin_left", 10)
-	pad.add_theme_constant_override("margin_right", 12)
-	pad.add_theme_constant_override("margin_top", 8)
-	pad.add_theme_constant_override("margin_bottom", 8)
+	pad.add_theme_constant_override("margin_left", 12)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 9)
+	pad.add_theme_constant_override("margin_bottom", 9)
 	holder.add_child(pad)
 
 	var row := HBoxContainer.new()
@@ -916,18 +1009,18 @@ func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 
 	var num_lbl := Label.new()
 	num_lbl.text = str(idx + 1)
-	num_lbl.custom_minimum_size = Vector2(20, 0)
+	num_lbl.custom_minimum_size = Vector2(22, 0)
 	num_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	num_lbl.add_theme_font_override("font", EditorialType.serif(false))
-	num_lbl.add_theme_font_size_override("font_size", 22)
+	num_lbl.add_theme_font_override("font", EditorialType.serif(true))
+	num_lbl.add_theme_font_size_override("font_size", 23)
 	num_lbl.add_theme_color_override("font_color", MenuStyle.COL_BRASS_HI)
 	row.add_child(num_lbl)
 
 	var content_vb := VBoxContainer.new()
 	content_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content_vb.add_theme_constant_override("separation", 2)
+	content_vb.add_theme_constant_override("separation", 4)
 	row.add_child(content_vb)
 
 	if ch.has("check") and ch["check"] is Dictionary:
@@ -935,14 +1028,28 @@ func _add_choice_widget(idx: int, ch: Dictionary, rpg: RpgState) -> void:
 		var sk := String(chk.get("skill", "fieldcraft"))
 		var diff := int(chk.get("difficulty", 8))
 		var rank := rpg.get_skill(sk)
+		var odds_pill := PanelContainer.new()
+		odds_pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		odds_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var osb := StyleBoxFlat.new()
+		osb.bg_color = Color(0.055, 0.135, 0.125, 0.86)
+		osb.border_color = Color(MenuStyle.COL_VERDIGRIS, 0.60)
+		osb.set_border_width_all(1)
+		osb.set_corner_radius_all(3)
+		osb.content_margin_left = 8
+		osb.content_margin_right = 9
+		osb.content_margin_top = 2
+		osb.content_margin_bottom = 2
+		odds_pill.add_theme_stylebox_override("panel", osb)
 		var odds_lbl := Label.new()
 		odds_lbl.name = "RpgChoiceOdds_%d" % (idx + 1)
 		odds_lbl.text = RpgDice.format_odds_label(sk, rank, diff)
 		odds_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		odds_lbl.add_theme_font_override("font", EditorialType.sans(true))
 		odds_lbl.add_theme_font_size_override("font_size", ODDS_FONT_SIZE)
-		odds_lbl.add_theme_color_override("font_color", MenuStyle.COL_VERDIGRIS)
-		content_vb.add_child(odds_lbl)
+		odds_lbl.add_theme_color_override("font_color", Color(0.58, 0.88, 0.78))
+		odds_pill.add_child(odds_lbl)
+		content_vb.add_child(odds_pill)
 
 	var txt_lbl := Label.new()
 	txt_lbl.text = String(ch.get("text", ""))
@@ -970,13 +1077,16 @@ func _apply_choice_highlight() -> void:
 		var selected := (i == _highlighted_choice_idx)
 		var sb := StyleBoxFlat.new()
 		if selected:
-			sb.bg_color = COL_CHOICE_HI_BG
+			sb.bg_color = Color(0.16, 0.125, 0.078, 0.88)
 			sb.border_color = COL_CHOICE_HI_BORDER
-			sb.set_border_width_all(1)
+			sb.border_width_left = 3
+			sb.border_width_top = 1
+			sb.border_width_right = 1
+			sb.border_width_bottom = 1
 			sb.set_corner_radius_all(4)
 		else:
-			sb.bg_color = Color(0, 0, 0, 0)
-			sb.border_color = Color(0, 0, 0, 0)
+			sb.bg_color = Color(0.05, 0.04, 0.03, 0.25)
+			sb.border_color = Color(MenuStyle.COL_BRASS, 0.14)
 			sb.set_border_width_all(1)
 			sb.set_corner_radius_all(4)
 		panel.add_theme_stylebox_override("panel", sb)
@@ -1024,12 +1134,25 @@ func is_journal_open() -> bool:
 	return _journal_open
 
 
+func _refresh_quality_button_text() -> void:
+	if is_instance_valid(_journal_quality_btn):
+		_journal_quality_btn.text = "GRAPHICS: %s" % GameState.graphics_quality.to_upper()
+
+
+func _toggle_graphics_quality() -> void:
+	var nxt := "low" if GameState.graphics_quality == "high" else "high"
+	GameState.set_graphics_quality(nxt)
+	_refresh_quality_button_text()
+
+
 func _journal_buttons() -> Array[Button]:
 	var btns: Array[Button] = []
 	if is_instance_valid(_journal_close_btn):
 		btns.append(_journal_close_btn)
 	if is_instance_valid(_journal_save_quit_btn):
 		btns.append(_journal_save_quit_btn)
+	if is_instance_valid(_journal_quality_btn):
+		btns.append(_journal_quality_btn)
 	return btns
 
 
@@ -1054,6 +1177,9 @@ func _activate_focused_journal_button() -> bool:
 		return true
 	if owner == _journal_save_quit_btn:
 		save_and_quit_requested.emit()
+		return true
+	if owner == _journal_quality_btn:
+		_toggle_graphics_quality()
 		return true
 	return false
 

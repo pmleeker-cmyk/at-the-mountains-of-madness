@@ -350,7 +350,7 @@ const WORLD_SAVE_FLAGS: Array[Dictionary] = [
 
 const SAVE_EXEMPT_FIELDS := {
 	"Settings, kept in settings.cfg instead": [
-		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "ui_text_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
+		"volume", "muted", "outline_scale", "brightness", "dyer_highlight", "graphics_quality", "ui_text_scale", "equipped_curio", "custom_keybinds", "custom_joybinds",
 		"fx_screen_shake", "fx_camera_roll_lock", "fx_chromatic_aberration", "fx_haptics", "fx_cross_hatch", "fx_full_advice", "fx_steady_instruments",
 		"tutorial_status", "tutorial_step", "tutorial_steps_done",
 		"_default_input_events", "_storage_dir", "active_save_slot", "settings_path", "archive_path", "save_run_path",
@@ -411,6 +411,7 @@ const SAVE_EXEMPT_FIELDS := {
 }
 
 const DYER_HIGHLIGHT_MODES: Array[String] = ["off", "subtle", "strong"]
+const GRAPHICS_QUALITY_MODES: Array[String] = ["low", "high"]
 
 # Persistent settings & accessibility
 var volume: float = 0.8
@@ -419,6 +420,7 @@ var difficulty: String = "standard"
 var outline_scale: float = 1.0
 var brightness: float = 1.0
 var dyer_highlight: String = "subtle"
+var graphics_quality: String = "high"
 var ui_text_scale: float = 1.0 # 1.0 (100%), 1.25 (125%), or 1.5 (150%)
 const TUTORIAL_RUINS_PROTECT_MAX_SEC := 180.0
 var tutorial_status: String = "active" # "active", "completed", "skipped" (stored in settings.cfg)
@@ -1036,6 +1038,19 @@ func get_dyer_highlight_factor() -> float:
 			return 1.55
 		_:
 			return 1.0
+
+
+func set_graphics_quality(mode: String) -> void:
+	var norm := mode.strip_edges().to_lower()
+	if not GRAPHICS_QUALITY_MODES.has(norm):
+		norm = "high"
+	graphics_quality = norm
+	save_settings()
+	state_changed.emit()
+
+
+func is_low_graphics() -> bool:
+	return graphics_quality == "low"
 
 
 func set_ui_text_scale(scale_val: float) -> void:
