@@ -1,31 +1,34 @@
 # Antigravity: next job
 
-**Status:** READY
+**Status:** CHANGES NEEDED
 **Job:** 2B, new version. A Blender-made room
-**Branch:** `feat/rpg-job-2b-blender-lounge`, a new branch from the latest `rpg`
-**Pull request into:** `rpg`
+**Pull request:** #180, branch `feat/rpg-job-2b-blender-lounge`. Push the changes to that branch. Do not open a new pull request.
+**Into:** `rpg`
 
-This replaces the job of the same number that was here for a short time this morning. **If you started that one, stop.**
+## Changes needed on #180
 
-**Pull request #179 is that old version.** It is not this job's pull request, so its being open is no reason to stop. Do not push to it, and do not build on its branch. Start the new branch named above from the latest `rpg`. Claude reviewed #179 at head commit 7d5fa1a on December 30, 2026. Both test suites pass (1552 and 102), but it will not be merged, because this job replaces it.
+Claude reviewed #180 at head commit ae7547e on December 30, 2026. The method is right and the room is a big step forward. Keep the projection, the two cameras and the clean cut between them, the walnut, the stone, the herringbone boards, the smaller rugs, the ink settings and the High and Low switch. Both suites pass (1560 and 98). 24 random games finished with no dead ends and no hidden lines. The room is also faster than before: about 39% on High and 21% on Low, on Claude's machine.
 
-You may copy these from #179, if they still fit:
+It is not merged yet. Please do these:
 
-- The smaller rug, and the idea of showing more of the boards.
-- The coat, cushion, ashtray, newspaper and books, after new surfaces.
-- The per-room ink settings, with the live outline and cross-hatching controls, and the tests for them.
-- The tests that all of Dyer stays inside the picture at every corner, and that High and Low can be switched during play.
+1. **Take out the new Prof. Dyer.** You began from an earlier version of this file, which asked for him. Since then, Paul chose a face, and Claude is making that Dyer on `feat/rpg-dyer-model`, with the same file names. Remove every `assets/models/char_dyer_rpg*` file, `blender/build_dyer_rpg.py`, his credits, his pictures, and the parts of `actors_3d.gd` and the tests that load or move him. The old Dyer goes back into all three rooms. Keep what the room needs for any Dyer: the lounge lights, the shadow under each shoe, the floor reflection and `set_rpg_room_id`. Make them work with the old Dyer.
+2. **Black holes in the fireplace arch.** Black wedges show between the arch stones, in both camera views. They are in the Blender picture itself. Fix the stones and render again.
+3. **A black line across the whole floor**, in front of the hearth and on to the far right wall. It is also in the Blender picture, where two pieces of floor meet. Close the gap.
+4. **Dyer's long shadow does not move.** It stays on the rug at his starting place when he stands somewhere else. This can be seen in your own pictures `dyer_pos_2` to `dyer_pos_5`. The cause: `RpgLoungeCharShadowSpot` has a `light_cull_mask` that leaves out Dyer's layer, so Godot does not redraw its shadow when he moves. Claude added his layer to that mask as a test, and the shadow followed him. But the green light then tints him, so find a way without the tint. Add a test or a picture that shows the shadow in two places.
+5. **The long shadows are made of dots.** At 1280x720 and at 1920x1080 a grid of dots shows in them, most of all on the pale floor. Make them smooth.
+6. **The window light on the floor is too bright.** The two patches are almost pure white, and they pull the eye away from the fire and from Dyer. Bring them down to a pale, cool blue-gray that still shows the boards. The fire must be the brightest thing in the picture.
+7. **The fire.** The coals are one flat white shape, with flat orange circles on top. The live flames are tiny. Make glowing coals with dark gaps between them, and flames that fill the grate. Let the back wall of the fireplace fall off into soot and shadow.
+8. **Surfaces that still look like plain 3D.** The rugs are flat color with no weave. The footstool in front is pink and looks like plastic. The red-orange wall is one even tone. The coat on the chair cannot be recognized as a coat. Use `lounge-target.jpg` for the depth of the leather.
+9. **New engine errors.** `Parameter "material" is null` is printed many times when the lounge is left or built again. There were none before this job. Find the cause and remove it.
+10. **The "partly hidden" picture and the furniture test** use places where Dyer can never stand (outside the walking area). Use places that he can reach. If no furniture can hide him there, say so.
 
-Leave the rest behind: its live lighting, its camera, its surfaces, and its Prof. Dyer. Its `char_dyer_rpg.glb` has the same file name as the new Dyer that Claude is making, so do not bring it, or the changes to `actors_3d.gd` that belong to it, into this job.
+Then run both suites, make the room pictures again with the old Dyer, and update the text of the pull request. The Study and the Library must look the same as they do on `rpg`.
 
-Do not repeat these faults, which can be seen in its pictures:
+**Pull request #179 is the old version of this job.** Leave it alone. It will not be merged.
 
-1. Dyer stands as a dark shape against the brightest part of the fireplace, and his face cannot be read.
-2. The whole hearth wall is one bright orange. The fire should be the brightest thing, and the stone around it should fall off into shadow.
-3. Fine stripes from the hatching and the weave cover the floor, the wood panels and the clothes.
-4. The leather is speckled like stone, and the floor reads as gray tiles, not as polished boards.
-5. The top of the portrait is cut off by the edge of the picture.
-6. People and furniture still look like simple 3D models.
+---
+
+The rest of this file is the job as it was. It still counts, except where the list above says otherwise.
 
 Job 2 is merged (#178). Do not push to the old branches.
 
