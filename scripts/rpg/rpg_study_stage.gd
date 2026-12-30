@@ -82,9 +82,9 @@ const ROOM_STAGES: Dictionary = {
 		"spawn": Vector2(11.35, -0.25),
 		"spawn_dir": -1,
 		"explore_cam": {
-			"pos": Vector3(5.65, 5.25, 5.65),
-			"look_at": Vector3(11.40, 0.30, -0.45),
-			"fov": 42.5,
+			"pos": Vector3(6.35, 3.00, 5.75),
+			"look_at": Vector3(10.28, 0.72, 0.24),
+			"fov": 35.0,
 		},
 		"talk_cams": {
 			"mercer": {
