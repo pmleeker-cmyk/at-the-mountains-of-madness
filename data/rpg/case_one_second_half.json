@@ -602,7 +602,6 @@
      "text": "Do you ever leave these stacks before midnight?",
      "spoken": true,
      "group": "S6-500",
-     "talk": "armitage",
      "once": "asked_s6_500",
      "next": "S6-510"
     },
@@ -613,7 +612,6 @@
      "text": "What will Whitmore do when I do not sign?",
      "spoken": true,
      "group": "S6-500",
-     "talk": "armitage",
      "once": "asked_s6_501",
      "next": "S6-520"
     },
@@ -624,7 +622,6 @@
      "text": "Did you expect a confession at faculty tea?",
      "spoken": true,
      "group": "S6-500",
-     "talk": "armitage",
      "once": "asked_s6_502",
      "next": "S6-530"
     },
@@ -635,7 +632,6 @@
      "text": "Every tent at Lake's camp was laced from inside.",
      "spoken": true,
      "group": "S6-500",
-     "talk": "armitage",
      "once": "asked_s6_503",
      "requires": {
       "has": [
@@ -651,7 +647,6 @@
      "text": "Say nothing and let him hold the note.",
      "spoken": false,
      "group": "S6-500",
-     "talk": "armitage",
      "once": "asked_s6_504",
      "next": "S6-550"
     },
@@ -662,7 +657,6 @@
      "text": "Stop him there, and press him for an answer.",
      "spoken": false,
      "group": "S6-500",
-     "talk": "armitage",
      "next": "S6-070"
     },
     {
@@ -879,7 +873,6 @@
      "text": "Why keep funding polar ships after last January?",
      "spoken": true,
      "group": "S6-600",
-     "talk": "whitmore",
      "once": "asked_s6_600",
      "next": "S6-610"
     },
@@ -890,7 +883,6 @@
      "text": "Does this committee ever meet before noon?",
      "spoken": true,
      "group": "S6-600",
-     "talk": "whitmore",
      "once": "asked_s6_601",
      "next": "S6-620"
     },
@@ -901,7 +893,6 @@
      "text": "What is Pabodie's gear actually costing you?",
      "spoken": true,
      "group": "S6-600",
-     "talk": "whitmore",
      "once": "asked_s6_602",
      "next": "S6-630"
     },
@@ -912,7 +903,6 @@
      "text": "How soon can Pabodie outfit a second ship?",
      "spoken": true,
      "group": "S6-600",
-     "talk": "whitmore",
      "once": "asked_s6_602",
      "next": "S6-640"
     },
@@ -923,7 +913,6 @@
      "text": "Pabodie's drill was still standing upright at camp.",
      "spoken": true,
      "group": "S6-600",
-     "talk": "whitmore",
      "once": "asked_s6_604",
      "requires": {
       "has": [
@@ -939,7 +928,6 @@
      "text": "Thank her, and get up to go.",
      "spoken": false,
      "group": "S6-600",
-     "talk": "whitmore",
      "next": "S6-170"
     },
     {
@@ -1130,7 +1118,6 @@
      "text": "Are you calling from your clinic, Miss Vance?",
      "spoken": true,
      "group": "S6-700",
-     "talk": "clara",
      "once": "asked_s6_700",
      "next": "S6-710"
     },
@@ -1141,7 +1128,6 @@
      "text": "How is Mrs. Albright treating Arthur?",
      "spoken": true,
      "group": "S6-700",
-     "talk": "clara",
      "once": "asked_s6_701",
      "next": "S6-720"
     },
@@ -1152,7 +1138,6 @@
      "text": "Is the Arkham operator listening in?",
      "spoken": true,
      "group": "S6-700",
-     "talk": "clara",
      "once": "asked_s6_702",
      "next": "S6-730"
     },
@@ -1163,7 +1148,6 @@
      "text": "Tell me gently how he is holding up.",
      "spoken": true,
      "group": "S6-700",
-     "talk": "clara",
      "once": "asked_s6_703",
      "next": "S6-740"
     },
@@ -1174,7 +1158,6 @@
      "text": "Why has he missed four appointments with Mercer?",
      "spoken": true,
      "group": "S6-700",
-     "talk": "clara",
      "once": "asked_s6_703",
      "next": "S6-750"
     },
@@ -1185,7 +1168,6 @@
      "text": "Has Dr. Mercer asked Arthur about the voyage home?",
      "spoken": true,
      "group": "S6-700",
-     "talk": "clara",
      "once": "asked_s6_705",
      "requires": {
       "has": [
@@ -1201,7 +1183,6 @@
      "text": "I hear you. What do you want me to do?",
      "spoken": true,
      "group": "S6-700",
-     "talk": "clara",
      "next": "S6-310"
     },
     {

@@ -14,7 +14,7 @@ Paul wants the dialogue to be as flexible as possible. All of it is written. The
 
 ## 2. Show a clue
 
-- When a group has `talk`, such as `"talk": "armitage"`, add one more choice above the last one: "Show something from the journal." Leave it out if the player has no clues.
+- When a group has `talk`, such as `"talk": "armitage"`, add one more choice above the last one: "Show something from the journal." Leave it out if the player has no clues. A group without `talk`, such as those in Scene 6, never has it.
 - It opens the clue list. The player picks a clue with mouse, keyboard or gamepad, or goes back without picking one.
 - The answer comes from `data/rpg/show_clues.json`. Play its lines in the dialogue panel, then return to the same list of questions.
 - Each clue can be shown to each person once in a scene. After that it is dimmed in the list for that person.
