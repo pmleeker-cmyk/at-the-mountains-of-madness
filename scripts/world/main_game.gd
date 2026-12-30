@@ -34,6 +34,7 @@ var _last_fx_brightness: float = -1.0
 func _ready() -> void:
 	GameState.chapter_entered.connect(_on_chapter_entered)
 	GameState.state_changed.connect(_on_state_changed)
+	GameState.graphics_quality_changed.connect(world_builder.apply_graphics_quality)
 	GameState.campus_room_entered.connect(_on_campus_room_entered)
 	actors.creatures_rebuilt.connect(mythos.rebuild)
 	hud.actors = actors
@@ -177,7 +178,6 @@ func is_room_fading() -> bool:
 
 func _on_state_changed() -> void:
 	world_builder.refresh_prop_visuals()
-	world_builder.apply_graphics_quality()
 	hud.refresh()
 
 
@@ -743,7 +743,7 @@ func step_simulation(delta: float) -> void:
 			smat.set_shader_parameter("sanity_strain", eff_strain)
 		var is_rpg_study := is_study and rpg != null and rpg.is_active()
 		var eff_edge := 0.0 if is_study else (0.84 * GameState.outline_scale)
-		var eff_vignette := 0.34 if is_rpg_study else (0.20 if is_study else 0.34)
+		var eff_vignette := 0.14 if is_rpg_study else (0.20 if is_study else 0.34)
 		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002 or is_rpg_study != bool(get_meta("_last_fx_rpg", false)):
 			set_meta("_last_fx_rpg", is_rpg_study)
 			_last_fx_is_study = is_study
@@ -759,8 +759,8 @@ func step_simulation(delta: float) -> void:
 			smat.set_shader_parameter("chiaroscuro_steps", 0.0 if is_study else ((0.36 if use_3d_ink else 0.28) * ink_fac))
 			smat.set_shader_parameter("hatch_strength", 0.0 if (is_study or not GameState.fx_cross_hatch) else ((0.50 if use_3d_ink else 0.26) * ink_fac))
 			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
-			smat.set_shader_parameter("grain_strength", 0.008 if is_rpg_study else (0.005 if is_study else 0.022))
-			smat.set_shader_parameter("contrast_boost", 0.10 if is_rpg_study else (0.04 if is_study else 0.22))
+			smat.set_shader_parameter("grain_strength", 0.006 if is_rpg_study else (0.005 if is_study else 0.022))
+			smat.set_shader_parameter("contrast_boost", 0.02 if is_rpg_study else (0.04 if is_study else 0.22))
 			smat.set_shader_parameter("vignette_strength", eff_vignette)
 		if GameState.chapter != _last_fx_chapter or is_rpg_study != bool(get_meta("_last_fx_rpg_tint", false)):
 			set_meta("_last_fx_rpg_tint", is_rpg_study)

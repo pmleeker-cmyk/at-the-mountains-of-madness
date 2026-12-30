@@ -133,6 +133,7 @@ func _apply_rpg_scarf_mode(rpg_on: bool) -> void:
 		var back_trail := dyer_professor_rig.find_child("ProfAccentScarf_Trail", true, false) as Node3D
 		if back_trail != null:
 			back_trail.visible = not rpg_on
+		_apply_dyer_rim_overlay(dyer_professor_rig, null if rpg_on else _dyer_rim_mat)
 		CampusRooms._enable_shadows_recursive(dyer_professor_rig, rpg_on)
 	if campus_contact_shadow != null and is_instance_valid(campus_contact_shadow):
 		var sm := campus_contact_shadow.mesh as PlaneMesh
@@ -331,19 +332,20 @@ func _build_dyer_rim_material() -> ShaderMaterial:
 ## Attaches Dyer's thin pale silhouette rim as material_overlay on opaque rig meshes
 ## without modifying base materials, textures, roughness, or surface_override_material.
 func _apply_dyer_rim_overlay(node: Node, rim_mat: ShaderMaterial) -> void:
-	if rim_mat == null:
-		return
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:
-			var is_glass := false
-			for s in range(mi.mesh.get_surface_count()):
-				var sm := mi.mesh.surface_get_material(s) as BaseMaterial3D
-				if sm != null and (sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.resource_name in ["DyerLens", "ProfLens"]):
-					is_glass = true
-					break
-			if not is_glass:
-				mi.material_overlay = rim_mat
+			if rim_mat == null:
+				mi.material_overlay = null
+			else:
+				var is_glass := false
+				for s in range(mi.mesh.get_surface_count()):
+					var sm := mi.mesh.surface_get_material(s) as BaseMaterial3D
+					if sm != null and (sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.resource_name in ["DyerLens", "ProfLens"]):
+						is_glass = true
+						break
+				if not is_glass:
+					mi.material_overlay = rim_mat
 	for child in node.get_children():
 		_apply_dyer_rim_overlay(child, rim_mat)
 
@@ -1914,24 +1916,28 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_halo.light_energy = 0.0 if rpg_fixed_camera_active else ((2.2 * lamp_mul) if lamp_active else (0.38 if GameState.hidden_full else 0.85))
 	dyer_halo.visible = not rpg_fixed_camera_active
 	if dyer_rim:
-		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else 1.55 + bob * 0.4, -0.58)
+		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else (1.76 if rpg_fixed_camera_active else 1.62 + bob * 0.4), -1.10 if rpg_fixed_camera_active else -0.58)
 		if rpg_fixed_camera_active:
-			dyer_rim.light_color = Color(0.56, 0.74, 0.98)
-			dyer_rim.light_energy = 0.42
+			dyer_rim.light_color = Color(0.86, 0.90, 0.96)
+			dyer_rim.light_energy = 0.48
+			dyer_rim.light_specular = 0.06
 		elif GameState.hurt_timer > 0.0 and GameState.chapter != 0:
 			dyer_rim.light_color = Color(1.0, 0.28, 0.22)
 			dyer_rim.light_energy = 3.6
+			dyer_rim.light_specular = 0.5
 		else:
 			dyer_rim.light_color = Color(0.96, 0.88, 0.74) if GameState.chapter == 0 else Color(0.84, 0.92, 0.98)
 			dyer_rim.light_energy = 0.45 if GameState.hidden_full else (1.35 if GameState.hidden else (2.6 if GameState.chapter == 0 else 2.1))
+			dyer_rim.light_specular = 0.5
 
 	if dyer_key:
 		var crouched: bool = sliding or GameState.in_low_tunnel
 		if rpg_fixed_camera_active:
-			# Soft warm side-key that keeps Dyer's eyes & face readable in shadow without blowing out near lamps
-			dyer_key.light_color = Color(1.0, 0.88, 0.72)
-			dyer_key.position = Vector3(0.85, 1.88, 1.65)
-			dyer_key.light_energy = 0.68
+			# Clean warm-neutral portrait key so Dyer stands out clearly everywhere he walks (desk, window, trunk, door) without any pale outline
+			dyer_key.light_color = Color(1.0, 0.91, 0.78)
+			dyer_key.position = Vector3(0.95, 2.30, 2.05)
+			dyer_key.light_energy = 1.42
+			dyer_key.light_specular = 0.08
 		elif GameState.chapter == 0:
 			dyer_key.light_color = Color(1.0, 0.95, 0.88)
 			dyer_key.position = Vector3(0.65 * float(GameState.player_dir), 1.95, 2.05)
@@ -1955,8 +1961,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		else:
 			dyer_belt_lantern.light_energy = (3.2 + sin(_time * 9.5) * 0.22) * (0.88 + 0.12 * lamp_mul)
 
-	# Stage 1: thin pale silhouette edge & warm accent (responds to Highlight Dyer setting,
-	# dims cleanly in stealth without ever vanishing, and sharpens when behind cover)
+	# Stage 1: thin pale silhouette edge & warm accent (disabled completely in RPG Study so Dyer has zero white outline)
 	var hl_fac := GameState.get_dyer_highlight_factor()
 	var stealth_mul := 1.0
 	if GameState.hidden_full:
@@ -1964,13 +1969,13 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	elif GameState.hidden:
 		stealth_mul = 0.62
 	var rim_base := 1.15 * hl_fac * stealth_mul
-	if hl_fac > 0.01:
+	if rpg_fixed_camera_active:
+		rim_base = 0.0
+	elif hl_fac > 0.01:
 		rim_base = maxf(rim_base, 0.44 if GameState.hidden_full else 0.62)
 		if _dyer_occluded:
 			rim_base = minf(2.15, rim_base + 0.42 * hl_fac)
-		if rpg_fixed_camera_active:
-			rim_base = 0.36 * hl_fac
-		elif GameState.chapter == 0:
+		if GameState.chapter == 0:
 			rim_base *= 0.86
 	_dyer_rim_strength = rim_base
 	if _dyer_rim_mat != null:

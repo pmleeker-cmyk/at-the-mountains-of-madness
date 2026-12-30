@@ -33,10 +33,73 @@ func _snap_img() -> Image:
 	return get_viewport().get_texture().get_image()
 
 
+func _log_luminance_stats(img: Image, shot_name: String) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var hist_luma: PackedInt32Array = PackedInt32Array()
+	var hist_val: PackedInt32Array = PackedInt32Array()
+	var hist_left_luma: PackedInt32Array = PackedInt32Array()
+	var hist_left_val: PackedInt32Array = PackedInt32Array()
+	hist_luma.resize(256)
+	hist_val.resize(256)
+	hist_left_luma.resize(256)
+	hist_left_val.resize(256)
+	var total := w * h
+	var half_w := w / 2
+	var left_total := half_w * h
+	var dark_luma := 0
+	var dark_val := 0
+	var left_dark_luma := 0
+	var left_dark_val := 0
+	for y in range(h):
+		for x in range(w):
+			var c := img.get_pixel(x, y)
+			var r8 := clampi(int(round(c.r * 255.0)), 0, 255)
+			var g8 := clampi(int(round(c.g * 255.0)), 0, 255)
+			var b8 := clampi(int(round(c.b * 255.0)), 0, 255)
+			var l8 := clampi(int(round(c.r * 54.213 + c.g * 182.376 + c.b * 18.411)), 0, 255)
+			var v8 := maxi(r8, maxi(g8, b8))
+			hist_luma[l8] += 1
+			hist_val[v8] += 1
+			if l8 < 16:
+				dark_luma += 1
+			if v8 < 16:
+				dark_val += 1
+			if x < half_w:
+				hist_left_luma[l8] += 1
+				hist_left_val[v8] += 1
+				if l8 < 16:
+					left_dark_luma += 1
+				if v8 < 16:
+					left_dark_val += 1
+	var med_luma := _median_from_hist(hist_luma, total)
+	var med_val := _median_from_hist(hist_val, total)
+	var left_med_luma := _median_from_hist(hist_left_luma, left_total)
+	var left_med_val := _median_from_hist(hist_left_val, left_total)
+	print("[RPG_1B_STATS] %s | full: luma<16=%.1f%% med=%d, val<16=%.1f%% med=%d | left_half: luma<16=%.1f%% med=%d, val<16=%.1f%% med=%d" % [
+		shot_name,
+		100.0 * float(dark_luma) / float(maxi(1, total)), med_luma,
+		100.0 * float(dark_val) / float(maxi(1, total)), med_val,
+		100.0 * float(left_dark_luma) / float(maxi(1, left_total)), left_med_luma,
+		100.0 * float(left_dark_val) / float(maxi(1, left_total)), left_med_val,
+	])
+
+
+func _median_from_hist(hist: PackedInt32Array, total: int) -> int:
+	var target := total / 2
+	var acc := 0
+	for i in range(256):
+		acc += hist[i]
+		if acc >= target:
+			return i
+	return 255
+
+
 func _save_img(img: Image, shot_name: String) -> void:
 	var path := _out_dir.path_join(shot_name + ".png")
 	img.save_png(path)
 	print("[RPG_1B_SHOT] %s (%dx%d, renderer=%s)" % [path, img.get_width(), img.get_height(), RenderingServer.get_current_rendering_method()])
+	_log_luminance_stats(img, shot_name)
 
 
 func _to_grayscale(src: Image) -> Image:
