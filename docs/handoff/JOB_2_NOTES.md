@@ -1,6 +1,6 @@
 # Notes for Job 2: talking freely
 
-Claude copies this into `ANTIGRAVITY_NEXT.md` when Job 1B is merged. Do not start it before then.
+Claude copies this into `ANTIGRAVITY_NEXT.md` when Job 1C is merged. Do not start it before then.
 
 Paul wants the dialogue to be as flexible as possible. All of it is written. There is no AI model in the game. Job 2 is still the Faculty Lounge, the Orne Library and the caseboard. These two things join it.
 
