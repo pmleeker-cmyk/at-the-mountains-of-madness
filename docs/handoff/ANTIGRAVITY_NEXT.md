@@ -5,24 +5,18 @@
 **Branch:** `feat/rpg-job-2-lounge-library`, a new branch from the latest `rpg`
 **Pull request into:** `rpg`
 
-## Changes needed on pull request #178, second round
+## One line left on pull request #178
 
-Reviewed at head commit `3edb8f4`. Very good work. The last spoken line is visible in every list now: 24 full playthroughs with real key and gamepad events, 636 lists, none hidden, no row cut in half, no dead end, and all 83 saves came back right. The shelves, the fire, the portrait and the books are good too. Keep all of it. Three things are left.
+Reviewed at head commit `408f1d9`, on the branch and merged with the latest `rpg`. The new story rules work in the game, the validator finds no errors in the whole story, and the library windows are clean on High and on Low. 24 full playthroughs with real key and gamepad events found no hidden line and no dead end, and all 83 saves came back right. The playthrough suite passes (98). Thank you.
 
-Push to the same branch, `feat/rpg-job-2-lounge-library`. **Merge the latest `rpg` into it first.** The story on `rpg` has grown since your last merge.
+1. **One test is wrong, and it stops the merge.** `RPG Job 2 (Loader Rules)` fails with `case_six=false` (1546 passed, 1 failed), here and in GitHub's check. The game is right. In `tests/suites/test_rpg_job2_lounge_library.gd`, `end_game_probe` is a new `RpgState` that was never made active, so `advance_line()` returns at its first line and `game_ended` stays false. Add this after `end_game_probe._ensure_loaded()`:
 
-1. **GitHub's check fails, and this stops the merge.** On your branch alone, both suites pass. Merged with `rpg`, two tests fail (1545 passed, 2 failed), because the second half of Case Six uses rules that the loader does not know yet. They are explained in `data/rpg/README.md` on `rpg`. Support them in the game and check them in the validator:
-   - `trust` in `requires`: the least trust the player must have, such as `{"clara": 4, "gedney": 4}`.
-   - `unless` in `requires`: holds another `requires`, and is met only when that one is not met.
-   - `count_of` in `requires`: `n`, and a list `of` other `requires`. Met when at least `n` of them are met.
-   - `requires` on a scene: skip the scene if it is not met.
-   - `next` may be `END_GAME`.
-   - These may be nested, so check them with the same function at every depth. `requirements_met` needs the trust values as well as the clues and flags. Add a small test for each rule, met and not met.
-   - Before you push, run both suites on your branch **after** the merge with `rpg`. Then wait for GitHub's check and see that it is green.
-2. **The library windows still show white shapes outside the stone.** The mask has no effect that can be seen: the edges are still straight, on High and on Low. I colored the parts to find the cause. The shapes are the `WindowSky` quads, 0.48 x 0.44 at a height of 2.84 and 0.24 x 0.26 at a height of 3.17, at z = -3.16. They lie behind the stone arch, and the camera looks from the side, so it sees them past the edge of the arch. A mask made for a view from the front cannot hide that. Cut the panes as real geometry that sits inside the arch opening, or fill the wall around each arch with stone, or remove the upper panes. Then look at `library_high_1080p.png` at full size, above and beside all four arches. The test `sky_masked` passes while the fault is there, so replace it with one that would fail today.
-3. **The desk lamps in the library do not look like lamps.** The green smear is gone, which is right. What is left reads as two brass discs with a thin green line between them, like a cable reel. Give each lamp a full green glass shade, a half cylinder over the bulb, that glows softly from inside. There are three: two on the reading table and one on the card catalog.
+   ```gdscript
+   end_game_probe.active = true
+   ```
 
-Send new pictures of the library: wide, on High and on Low, and one close picture of the reading table with a window behind it.
+   I tried exactly this on the merged code, and all 1547 tests pass. Merge the latest `rpg` first, run both suites, push, and then wait until GitHub's check is green.
+2. **If it is quick, in the same push: the desk lamps up close.** From the game's camera they are good now. In the close picture, the glass is about half as tall as the brass discs, it is so bright that the green turns white, and a thin green line from the old shade floats above it. Make the glass as large as the discs, make it a deeper green with less glow, and hide the old line. This does not stop the merge.
 
 Everything below is the job as it was first written.
 
@@ -70,6 +64,8 @@ If anything in Scenes 2 or 3 asks for a room or an object that you cannot build 
 For each new room: 1920x1080 on High and on Low, 320x180 and gray, with no story text. Then the study's trunk and door shots again, for the repairs. Put pictures with story text at the end, under SPOILERS, in a collapsed block. Give the frame time of each room on High and on Low.
 
 ## Coming next, not now
+
+Paul plays Job 2 before Job 3 starts. Do not start Job 3 until this file says READY for it.
 
 1. Job 3: Case One's second half, and the caseboard. The caseboard moved there, because Scene 5 is where the player first needs it.
 2. Job 4: Case Two.

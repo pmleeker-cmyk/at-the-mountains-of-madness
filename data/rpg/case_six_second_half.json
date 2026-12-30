@@ -524,7 +524,7 @@
      "id": "S35-160",
      "speaker": "dyer",
      "type": "examine",
-     "text": "The quiet inside the cabin lasts a full minute. Nobody coughs, and nobody reaches for the stove.",
+     "text": "The quiet inside the cabin lasts a full minute. I count it.",
      "next": "S35-162"
     },
     {
@@ -1205,7 +1205,7 @@
      "id": "S37-030",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Nobody in the cabin speaks. Then another voice comes onto the band, flat and quiet.",
+     "text": "We do not look at one another. Then another voice comes onto the band, flat and quiet.",
      "next": "S37-040"
     },
     {
@@ -1447,6 +1447,11 @@
      "speaker": "dyer",
      "type": "examine",
      "text": "I put Lake's note into her hands once, before I showed it to anyone. She has not forgotten it. She keeps the berth, and she asks no questions.",
+     "requires": {
+      "has": [
+       "note_shown_whitmore"
+      ]
+     },
      "next": "S38-017"
     },
     {
@@ -1723,6 +1728,39 @@
        ]
       },
       "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S38-089"
+    },
+    {
+     "id": "S38-089",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ship's pilot wintered with us because he had no choice. He beat everyone at cards, and said so.",
+     "requires": {
+      "count_of": {
+       "n": 2,
+       "of": [
+        {
+         "any": [
+          "crew_pabodie",
+          "crew_mercer"
+         ]
+        },
+        {
+         "lacks": [
+          "stores_low"
+         ]
+        },
+        {
+         "has": [
+          "halvorsen_alive"
+         ]
+        }
+       ]
+      },
+      "lacks": [
        "crew_danforth"
       ]
      },
@@ -2494,7 +2532,7 @@
      "id": "S41-010",
      "speaker": "dyer",
      "type": "examine",
-     "text": "March 1932, Boston. We come home with Arthur Gedney in the hold and his ring in an envelope. Mrs. Whitmore's lawyer is waiting on the pier.",
+     "text": "March 1932, Boston. We come home with Arthur Gedney in the hold. Mrs. Whitmore's lawyer is waiting on the pier.",
      "room": "study",
      "next": "S41-020"
     },

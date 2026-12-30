@@ -741,7 +741,7 @@
      "id": "S26-045",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Nobody looks long at the body. Hands find coat buttons, strap buckles, anything to hold while the wind blows past.",
+     "text": "Their eyes slide off the body and find other work. Coat buttons, strap buckles, anything to hold while the wind blows past.",
      "next": "S26-050"
     },
     {
@@ -2009,7 +2009,7 @@
      "id": "S27-390",
      "speaker": "dyer",
      "type": "examine",
-     "text": "Halvorsen leaves the carrier open. Nobody beside the plane speaks while the wind combs fine snow over the skis.",
+     "text": "Halvorsen leaves the carrier open. The wind combs fine snow over the skis.",
      "next": "S27-500"
     },
     {
