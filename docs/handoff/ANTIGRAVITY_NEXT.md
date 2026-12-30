@@ -1,9 +1,28 @@
 # Antigravity: next job
 
-**Status:** READY
+**Status:** CHANGES NEEDED
 **Job:** 2. Two new rooms and free conversation
 **Branch:** `feat/rpg-job-2-lounge-library`, a new branch from the latest `rpg`
 **Pull request into:** `rpg`
+
+## Changes needed on pull request #178
+
+Reviewed at head commit `5e597a1`. Both suites pass (1546 and 97), on the branch and merged with the latest `rpg`. 24 full playthroughs with real key and gamepad events found no dead end, and every save came back right. The two rooms, both people, the clue list and the five repairs in the study are good. Keep all of it.
+
+Push these changes to the same branch, `feat/rpg-job-2-lounge-library`. Merge the latest `rpg` into it first.
+
+1. **The last spoken line is hidden. This one stops the merge.** When a list of choices appears, the text above it is not scrolled to the end. In 303 of 386 lists, the last line could not be read. After a question, the player often never sees the answer. `spoiler_s3_library_armitage_720p.png` shows it too. The cause: `_scroll_transcript_bottom` runs in the same frame as `_fit_choices_scroll_height`, before the new layout exists, so it scrolls to the old end. Waiting two process frames before reading `max_value` fixed it in a trial (0 of 165). Do it in a way that does not flicker, and scroll again whenever the size of either area changes. The same fault cuts plain lines that have no choices.
+2. **Test it with real frames.** For every list in Scenes 1 to 3, wait for the layout, then check that the whole last line is inside the visible area. Check it after an answer, after showing a clue, and after continuing a saved game. The present tests step the game without a layout pass, so they cannot see this.
+3. **The seventh choice is cut in half** at the lower edge at 1280x720. Show whole rows only. If the list has to scroll, make it plain that there is more below. The last spoken line must stay visible at the same time.
+4. **White edges in the library.** In the wide shot, on High and on Low, the front edges of the shelves in the middle shine pure white, and so does the edge of the gallery floor. White edges are on the "Never" list. Dull the wood, or move the light that hits it. The closer talking shot is fine.
+5. **The library windows.** White shapes stick out past the pointed tops of the windows. Keep the sky inside the stone.
+6. **The green lamps in the library.** The glow sits above and to the right of each shade, like a smear. Put it on the shade.
+7. **Three small things in the lounge.** The sparks from the fire are square. The dean's face in the portrait looks like a cartoon, with round staring eyes: make it a dim, serious oil painting. One small pile of books lies alone in the middle of the empty floor on the right: move it to a table.
+8. **The loader must not list the files by name.** Cases Five and Six are on `rpg` now, and more is coming. Read every `case_*.json` and `clues_case_*.json` in `data/rpg/`. `data/rpg/README.md` has two new things to support and validate: `two_of` in `requires`, and `as` in a `clue` effect, with `counts_as` in the clue file. Tests must not expect a fixed number of scenes or clues.
+
+Send new pictures of the library (wide, High and Low), the lounge fire and portrait, and one talk in each new room after a question has been answered.
+
+Everything below is the job as it was first written.
 
 Job 1B is finished: #175 and #176 are merged. Thank you. The study is now the room that every other room is measured against. Do not push to the old branches.
 
