@@ -77,7 +77,169 @@
      "speaker": "dyer",
      "type": "thinks",
      "text": "He is frightened, and ashamed that I can see it. And of all of us who came home, it is still Danforth he has settled on.",
+     "next": "S10-500"
+    },
+    {
+     "id": "S10-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Are you still taking your morning walks, Henry?",
+     "spoken": true,
+     "group": "S10-500",
+     "talk": "armitage",
+     "once": "asked_s10_500",
+     "next": "S10-510"
+    },
+    {
+     "id": "S10-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What do you make of Prof. Wilmarth's work?",
+     "spoken": true,
+     "group": "S10-500",
+     "talk": "armitage",
+     "once": "asked_s10_501",
+     "next": "S10-520"
+    },
+    {
+     "id": "S10-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Does the campus watchman ever check these doors?",
+     "spoken": true,
+     "group": "S10-500",
+     "talk": "armitage",
+     "once": "asked_s10_502",
+     "next": "S10-530"
+    },
+    {
+     "id": "S10-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Danforth was in Boston from August to mid-September, Henry.",
+     "spoken": true,
+     "group": "S10-500",
+     "talk": "armitage",
+     "once": "asked_s10_503",
+     "requires": {
+      "has": [
+       "D4"
+      ]
+     },
+     "next": "S10-540"
+    },
+    {
+     "id": "S10-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing and let the reading room stay quiet.",
+     "spoken": false,
+     "group": "S10-500",
+     "talk": "armitage",
+     "once": "asked_s10_504",
+     "next": "S10-550"
+    },
+    {
+     "id": "S10-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You asked me here after dark. Show me why.",
+     "spoken": true,
+     "group": "S10-500",
+     "talk": "armitage",
      "next": "S10-080"
+    },
+    {
+     "id": "S10-510",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I shortened my route by half a mile this week. The fog along the river settles in the chest, and the house seems very quiet when I return.",
+     "next": "S10-512"
+    },
+    {
+     "id": "S10-512",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Do you still sleep soundly in your own quarters, William?",
+     "next": "S10-514"
+    },
+    {
+     "id": "S10-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Soundly enough, Henry.",
+     "next": "S10-500"
+    },
+    {
+     "id": "S10-520",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Albert has a sharp nose for old ballads and no sense of when to stop digging. I keep three shelves locked purely to save him from himself.",
+     "next": "S10-522"
+    },
+    {
+     "id": "S10-522",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Still, he listens when I warn him. The science faculty has never acquired the habit.",
+     "next": "S10-500"
+    },
+    {
+     "id": "S10-530",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Old Perkins tries the brass handle at ten, finds it locked, and goes straight back to his stove. He thinks the only thieves on campus are sophomores after Latin cribs.",
+     "next": "S10-500"
+    },
+    {
+     "id": "S10-540",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "A man may travel to Boston and still carry what he brought home in March. Absence does not wash a slate clean.",
+     "next": "S10-542"
+    },
+    {
+     "id": "S10-542",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Are you defending the boy because you trust him, William, or because you need a pilot?",
+     "next": "S10-500"
+    },
+    {
+     "id": "S10-550",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You put young Gedney in front of Evelyn today, and he bolted like a hare. Even you must see that something in this town is frayed to breaking.",
+     "requires": {
+      "has": [
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S10-552"
+    },
+    {
+     "id": "S10-552",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I hear that you went over Evelyn Mercer's head this morning. Eleanor can put you to sea, William. She cannot bring anyone home.",
+     "requires": {
+      "has": [
+       "mercer_overridden"
+      ]
+     },
+     "next": "S10-554"
+    },
+    {
+     "id": "S10-554",
+     "speaker": "armitage",
+     "type": "says",
+     "text": "You stood between young Gedney and Evelyn's table today. That was kind. I only wish that you kept a little of your doubt for Danforth.",
+     "requires": {
+      "has": [
+       "gedney_shielded"
+      ]
+     },
+     "next": "S10-500"
     },
     {
      "id": "S10-080",
@@ -725,7 +887,176 @@
      "speaker": "clara",
      "type": "says",
      "text": "You see? He keeps the heat off because warm rooms split his head. There's nothing here for Dr. Armitage.",
+     "next": "S11-500"
+    },
+    {
+     "id": "S11-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do you have family left near Arkham?",
+     "spoken": true,
+     "group": "S11-500",
+     "talk": "clara",
+     "once": "asked_s11_500",
+     "next": "S11-510"
+    },
+    {
+     "id": "S11-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why did Dr. Armitage settle on this house?",
+     "spoken": true,
+     "group": "S11-500",
+     "talk": "clara",
+     "once": "asked_s11_501",
+     "next": "S11-520"
+    },
+    {
+     "id": "S11-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Does Mrs. Albright let you visit him down here?",
+     "spoken": true,
+     "group": "S11-500",
+     "talk": "clara",
+     "once": "asked_s11_502",
+     "next": "S11-530"
+    },
+    {
+     "id": "S11-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Mrs. Albright mentioned her drains have been slow.",
+     "spoken": true,
+     "group": "S11-500",
+     "talk": "clara",
+     "once": "asked_s11_503",
+     "requires": {
+      "has": [
+       "C2"
+      ]
+     },
+     "next": "S11-540"
+    },
+    {
+     "id": "S11-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look around the neat room without speaking.",
+     "spoken": false,
+     "group": "S11-500",
+     "talk": "clara",
+     "once": "asked_s11_504",
+     "next": "S11-550"
+    },
+    {
+     "id": "S11-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Step closer to the tidy wooden desk.",
+     "spoken": false,
+     "group": "S11-500",
+     "talk": "clara",
      "next": "S11-260"
+    },
+    {
+     "id": "S11-510",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Just my married sister over in Danvers. She's got three boys who eat like locusts and think Arthur's a hero because he's seen penguins.",
+     "next": "S11-512"
+    },
+    {
+     "id": "S11-512",
+     "speaker": "clara",
+     "type": "says",
+     "text": "She keeps asking when we're setting a date. What am I supposed to tell her, Professor?",
+     "next": "S11-500"
+    },
+    {
+     "id": "S11-520",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Because Mr. Danforth lives upstairs, and half the college whispers whenever he crosses the quad. Old men with locked libraries see ghosts in every cellar.",
+     "next": "S11-522"
+    },
+    {
+     "id": "S11-522",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Do you really believe a word Dr. Armitage says, or are you just humoring him?",
+     "next": "S11-524"
+    },
+    {
+     "id": "S11-524",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I prefer to look for myself, Miss Vance.",
+     "next": "S11-500"
+    },
+    {
+     "id": "S11-530",
+     "speaker": "clara",
+     "type": "says",
+     "text": "With the door open and both feet on the floor. She times it by the kitchen clock.",
+     "next": "S11-532"
+    },
+    {
+     "id": "S11-532",
+     "speaker": "clara",
+     "type": "says",
+     "text": "She's coughed at the top of those stairs twice since we came down. You're the chaperone today, Professor.",
+     "next": "S11-500"
+    },
+    {
+     "id": "S11-540",
+     "speaker": "clara",
+     "type": "says",
+     "text": "She tells everybody. She's been after the city about it for weeks. It's an old street, Professor. Everything leaks.",
+     "next": "S11-542"
+    },
+    {
+     "id": "S11-542",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Is that what Dr. Armitage has you looking for? Slow drains?",
+     "next": "S11-500"
+    },
+    {
+     "id": "S11-550",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Don't stand there looking sorry now, Professor. After yesterday morning, it's a wonder I let you past the stairs at all.",
+     "requires": {
+      "has": [
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S11-552"
+    },
+    {
+     "id": "S11-552",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'm sorry if I sound sharp. You stood up for him at the infirmary yesterday, and I haven't forgotten it. I'm just tired of people staring at his things.",
+     "requires": {
+      "has": [
+       "gedney_shielded"
+      ]
+     },
+     "next": "S11-554"
+    },
+    {
+     "id": "S11-554",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You got Dr. Mercer off our backs yesterday, so I owe you a look. Just don't go making a report out of his folded shirts.",
+     "requires": {
+      "has": [
+       "mercer_overridden"
+      ]
+     },
+     "next": "S11-500"
     },
     {
      "id": "S11-260",
@@ -893,7 +1224,159 @@
      "speaker": "whitmore",
      "type": "says",
      "text": "My price is simple, Professor: loyalty to this committee alone. No secret errands, no backroom bargains, and no delays at the pier.",
+     "next": "S11-600"
+    },
+    {
+     "id": "S11-600",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do you still keep Mr. Whitmore's astrolabes, Mrs. Whitmore?",
+     "spoken": true,
+     "group": "S11-600",
+     "talk": "whitmore",
+     "once": "asked_s11_600",
+     "next": "S11-610"
+    },
+    {
+     "id": "S11-601",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Will Dr. Armitage make trouble with the board?",
+     "spoken": true,
+     "group": "S11-600",
+     "talk": "whitmore",
+     "once": "asked_s11_601",
+     "next": "S11-620"
+    },
+    {
+     "id": "S11-602",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Is your tea always poured at four sharp?",
+     "spoken": true,
+     "group": "S11-600",
+     "talk": "whitmore",
+     "once": "asked_s11_602",
+     "next": "S11-630"
+    },
+    {
+     "id": "S11-603",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What did you tell the underwriter about Mercer?",
+     "spoken": true,
+     "group": "S11-600",
+     "talk": "whitmore",
+     "once": "asked_s11_603",
+     "requires": {
+      "has": [
+       "mercer_overridden"
+      ]
+     },
+     "next": "S11-640"
+    },
+    {
+     "id": "S11-604",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You read Lake's note. Did it not trouble you?",
+     "spoken": true,
+     "group": "S11-600",
+     "talk": "whitmore",
+     "once": "asked_s11_604",
+     "requires": {
+      "has": [
+       "note_shown_whitmore"
+      ]
+     },
+     "next": "S11-650"
+    },
+    {
+     "id": "S11-605",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Give her your answer.",
+     "spoken": false,
+     "group": "S11-600",
+     "talk": "whitmore",
      "next": "S11-470"
+    },
+    {
+     "id": "S11-610",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Three of them in the front cabinet, polished every Friday. Charles claimed they taught a person where he stood.",
+     "next": "S11-612"
+    },
+    {
+     "id": "S11-612",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Few faculty committees could tell you as much. Do you navigate by brass or by rumor, Professor?",
+     "next": "S11-600"
+    },
+    {
+     "id": "S11-620",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Henry has been threatening to resign since the Coolidge administration. He will write two indignant letters on heavy stationery, and then he will go back to dusting his Latin.",
+     "next": "S11-622"
+    },
+    {
+     "id": "S11-622",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "You did right to bring his meddling to me before it cost us a week at the pier.",
+     "next": "S11-600"
+    },
+    {
+     "id": "S11-630",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "At four sharp, with lemon and no small talk. Punctuality is the only virtue that costs nothing to maintain.",
+     "next": "S11-632"
+    },
+    {
+     "id": "S11-632",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "You may take a second biscuit, Professor. You look as though you have been dining on crackers.",
+     "next": "S11-600"
+    },
+    {
+     "id": "S11-640",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "I reminded him that my husband's estate carries half his Boston policies. He discovered a sudden flexibility regarding physicians' signatures.",
+     "next": "S11-642"
+    },
+    {
+     "id": "S11-642",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Evelyn Mercer is a capable doctor, and a terrible politician. Do you intend to keep her off your deck?",
+     "next": "S11-644"
+    },
+    {
+     "id": "S11-644",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I have not settled the roster yet.",
+     "next": "S11-600"
+    },
+    {
+     "id": "S11-650",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Troubled people do not endow universities, Professor. Lake found something remarkable, and then he lost his nerve.",
+     "next": "S11-652"
+    },
+    {
+     "id": "S11-652",
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "You will not lose yours. Are we agreed?",
+     "next": "S11-600"
     },
     {
      "id": "S11-470",
@@ -1258,7 +1741,172 @@
      "speaker": "mercer",
      "type": "says",
      "text": "Keep that to yourself, William. Above all, not a word of it to Danforth.",
+     "next": "S12-600"
+    },
+    {
+     "id": "S12-600",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You could have practiced in Boston, Evelyn. Why here?",
+     "spoken": true,
+     "group": "S12-600",
+     "talk": "mercer",
+     "once": "asked_s12_600",
+     "next": "S12-610"
+    },
+    {
+     "id": "S12-601",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What do you make of Clara Vance?",
+     "spoken": true,
+     "group": "S12-600",
+     "talk": "mercer",
+     "once": "asked_s12_601",
+     "next": "S12-620"
+    },
+    {
+     "id": "S12-602",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do you keep a flask behind that safe?",
+     "spoken": true,
+     "group": "S12-600",
+     "talk": "mercer",
+     "once": "asked_s12_602",
+     "next": "S12-630"
+    },
+    {
+     "id": "S12-603",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You have carried that slide alone since May.",
+     "spoken": true,
+     "group": "S12-600",
+     "talk": "mercer",
+     "once": "asked_s12_603",
+     "next": "S12-640"
+    },
+    {
+     "id": "S12-604",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why did you never send that slide to Boston?",
+     "spoken": true,
+     "group": "S12-600",
+     "talk": "mercer",
+     "once": "asked_s12_603",
+     "next": "S12-650"
+    },
+    {
+     "id": "S12-605",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Danforth was in Boston for most of August, Evelyn.",
+     "spoken": true,
+     "group": "S12-600",
+     "talk": "mercer",
+     "once": "asked_s12_605",
+     "requires": {
+      "has": [
+       "D4"
+      ]
+     },
+     "next": "S12-660"
+    },
+    {
+     "id": "S12-606",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Then let us settle the clearance.",
+     "spoken": true,
+     "group": "S12-600",
+     "talk": "mercer",
      "next": "S12-430"
+    },
+    {
+     "id": "S12-610",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Quiet hours and a laboratory nobody else touches. Boston hospitals are full of men who think loud voices cure sepsis.",
+     "next": "S12-612"
+    },
+    {
+     "id": "S12-612",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Here they leave me my microscope. What keeps a field geologist in Arkham between winters?",
+     "next": "S12-614"
+    },
+    {
+     "id": "S12-614",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Good rock samples, and a quiet desk.",
+     "next": "S12-600"
+    },
+    {
+     "id": "S12-620",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Stubborn, sharp, and terrified for her fiancé. If half the physicians in this town watched their patients the way she watches Gedney, my wards would be empty.",
+     "next": "S12-622"
+    },
+    {
+     "id": "S12-622",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "She is not going to thank you for shutting that door, William.",
+     "next": "S12-600"
+    },
+    {
+     "id": "S12-630",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Pure grain alcohol, ninety-five percent, strictly for slides. Touch it and I will wash your stomach out myself.",
+     "next": "S12-600"
+    },
+    {
+     "id": "S12-640",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Five months of checking the stain and hoping I made a mistake. It is a relief to have another pair of eyes on it, William.",
+     "next": "S12-642"
+    },
+    {
+     "id": "S12-642",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Even if they belong to a man who cuts pages out of medical logs.",
+     "next": "S12-600"
+    },
+    {
+     "id": "S12-650",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Because a Boston lab would have published a rumor before checking the glass. If the sample was spoiled, my career would be over by Tuesday.",
+     "next": "S12-652"
+    },
+    {
+     "id": "S12-652",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You are not the only one in this college who hates a scandal.",
+     "next": "S12-600"
+    },
+    {
+     "id": "S12-660",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "The glove was dropped in May, William, not August. His summer calendar does not clear him.",
+     "next": "S12-662"
+    },
+    {
+     "id": "S12-662",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Get me a clean blood sample from him and I will drop the matter.",
+     "next": "S12-600"
     },
     {
      "id": "S12-340",

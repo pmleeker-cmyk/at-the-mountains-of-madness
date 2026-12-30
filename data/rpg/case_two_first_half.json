@@ -242,7 +242,164 @@
      "speaker": "clara",
      "type": "says",
      "text": "Dr. Mercer wants him in a ward. You want him in a footnote. Neither of you asks what he's afraid of.",
+     "next": "S7-500"
+    },
+    {
+     "id": "S7-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How long have you worked at the clinic?",
+     "spoken": true,
+     "group": "S7-500",
+     "talk": "clara",
+     "once": "asked_s7_500",
+     "next": "S7-510"
+    },
+    {
+     "id": "S7-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How does Mrs. Albright keep this house running?",
+     "spoken": true,
+     "group": "S7-500",
+     "talk": "clara",
+     "once": "asked_s7_501",
+     "next": "S7-520"
+    },
+    {
+     "id": "S7-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has Dr. Mercer been fair to you?",
+     "spoken": true,
+     "group": "S7-500",
+     "talk": "clara",
+     "once": "asked_s7_502",
+     "next": "S7-530"
+    },
+    {
+     "id": "S7-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why not let Mercer examine him and end this?",
+     "spoken": true,
+     "group": "S7-500",
+     "talk": "clara",
+     "once": "asked_s7_502",
+     "next": "S7-540"
+    },
+    {
+     "id": "S7-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Your handwriting is very neat, Miss Vance.",
+     "spoken": true,
+     "group": "S7-500",
+     "talk": "clara",
+     "once": "asked_s7_504",
+     "requires": {
+      "has": [
+       "saw_draft_note"
+      ]
+     },
+     "next": "S7-550"
+    },
+    {
+     "id": "S7-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Set your teacup down and answer her.",
+     "spoken": false,
+     "group": "S7-500",
+     "talk": "clara",
      "next": "S7-230"
+    },
+    {
+     "id": "S7-510",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Five years. Keeping books, boiling trays, calming down grown men who'd rather face a bear than a drill. It's honest work.",
+     "next": "S7-512"
+    },
+    {
+     "id": "S7-512",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You ever sit in a dentist's chair, Professor? You look like a man who puts it off till a tooth cracks.",
+     "next": "S7-514"
+    },
+    {
+     "id": "S7-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Once a year, Miss Vance, and I do not enjoy it.",
+     "next": "S7-500"
+    },
+    {
+     "id": "S7-520",
+     "speaker": "clara",
+     "type": "says",
+     "text": "On black tea, gossip, and mutton stew thick enough to patch a roof. She's got a good heart. She just can't abide people who lift things to look under them.",
+     "requires": {
+      "has": [
+       "clara_guarded"
+      ]
+     },
+     "next": "S7-522"
+    },
+    {
+     "id": "S7-522",
+     "speaker": "clara",
+     "type": "says",
+     "text": "On black tea, gossip, and mutton stew thick enough to patch a roof. She's got a good heart, even if she does count the sugar lumps.",
+     "requires": {
+      "lacks": [
+       "clara_guarded"
+      ]
+     },
+     "next": "S7-500"
+    },
+    {
+     "id": "S7-530",
+     "speaker": "clara",
+     "type": "says",
+     "text": "She's thorough, I'll give her that. She just doesn't see a person when she looks at a chart. She sees a problem to lock in a room.",
+     "next": "S7-532"
+    },
+    {
+     "id": "S7-532",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Would you sit still for someone who reads you like a bill that won't add up?",
+     "next": "S7-500"
+    },
+    {
+     "id": "S7-540",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Because one afternoon in that office and she'll write him down as unfit. I won't hand him over just so your ship sails on time.",
+     "next": "S7-542"
+    },
+    {
+     "id": "S7-542",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You've got your committee, Professor. Arthur's only got me.",
+     "next": "S7-500"
+    },
+    {
+     "id": "S7-550",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Comes from five years of clinic ledgers. My father was a clerk at the mill, and he'd rap my knuckles if my sevens leaned.",
+     "next": "S7-552"
+    },
+    {
+     "id": "S7-552",
+     "speaker": "clara",
+     "type": "says",
+     "text": "If you're asking about my blotter, Professor, I'd rather you kept your eyes on your tea.",
+     "next": "S7-500"
     },
     {
      "id": "S7-230",
@@ -347,7 +504,175 @@
      "speaker": "clara",
      "type": "says",
      "text": "Sit down, Arthur. Your water is on the sideboard.",
+     "next": "S7-600"
+    },
+    {
+     "id": "S7-600",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How did you two meet in the first place?",
+     "spoken": true,
+     "group": "S7-600",
+     "talk": "gedney",
+     "once": "asked_s7_600",
+     "next": "S7-610"
+    },
+    {
+     "id": "S7-601",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What do the two of you do with your Sundays?",
+     "spoken": true,
+     "group": "S7-600",
+     "talk": "gedney",
+     "once": "asked_s7_601",
+     "next": "S7-620"
+    },
+    {
+     "id": "S7-602",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have you seen Prof. Wilmarth around campus lately?",
+     "spoken": true,
+     "group": "S7-600",
+     "talk": "gedney",
+     "once": "asked_s7_602",
+     "next": "S7-630"
+    },
+    {
+     "id": "S7-603",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How are your wedding plans coming along?",
+     "spoken": true,
+     "group": "S7-600",
+     "talk": "gedney",
+     "once": "asked_s7_603",
+     "requires": {
+      "has": [
+       "clara_confided"
+      ]
+     },
+     "next": "S7-640"
+    },
+    {
+     "id": "S7-604",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Sit back and let them talk for a minute.",
+     "spoken": false,
+     "group": "S7-600",
+     "talk": "gedney",
+     "once": "asked_s7_604",
+     "next": "S7-650"
+    },
+    {
+     "id": "S7-605",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the thesis committee treating you, Arthur?",
+     "spoken": true,
+     "group": "S7-600",
+     "talk": "gedney",
      "next": "S7-350"
+    },
+    {
+     "id": "S7-610",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He broke a molar on a walnut at a church supper and walked into the clinic looking like he'd lost a fistfight.",
+     "next": "S7-612"
+    },
+    {
+     "id": "S7-612",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "In my defense, it was a very stubborn walnut. You put the peppermint in one of your letters, Clara. The extra one, with my change.",
+     "next": "S7-614"
+    },
+    {
+     "id": "S7-614",
+     "speaker": "clara",
+     "type": "says",
+     "text": "I only gave you an extra so you'd come back the next week, Arthur. You didn't take a hint till Easter.",
+     "next": "S7-600"
+    },
+    {
+     "id": "S7-620",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "We walk by the river, rain or shine. Clara says the fresh air keeps the dust out of my notes.",
+     "next": "S7-622"
+    },
+    {
+     "id": "S7-622",
+     "speaker": "clara",
+     "type": "says",
+     "text": "It keeps you out of that cellar, too. Though last Sunday he lectured me on river silt for two whole miles.",
+     "next": "S7-624"
+    },
+    {
+     "id": "S7-624",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Truly, you asked why the bank was crooked. A geologist cannot leave a question like that unanswered.",
+     "next": "S7-600"
+    },
+    {
+     "id": "S7-630",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Only in passing, sir. He is very kind, though he talks so fast that I have never once got to the end of a sentence.",
+     "next": "S7-632"
+    },
+    {
+     "id": "S7-632",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He's the one who drops papers all over the quad, isn't he? Always looks like he's running for a train that already left.",
+     "next": "S7-600"
+    },
+    {
+     "id": "S7-640",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Spring, maybe, if the university ever lets us catch our breath. No date yet. Just the parlor, a few friends, and a cake I bake myself.",
+     "next": "S7-642"
+    },
+    {
+     "id": "S7-642",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I have been told I am not allowed anywhere near the frosting. Forgive me, sir, but will you come if you are back from the south?",
+     "next": "S7-644"
+    },
+    {
+     "id": "S7-644",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I will make a point of it.",
+     "next": "S7-600"
+    },
+    {
+     "id": "S7-650",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "You have ink on your thumb again, Clara. From my chapter four margins.",
+     "next": "S7-652"
+    },
+    {
+     "id": "S7-652",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Well, somebody has to spell \"moraine\" right, and it wasn't going to be you.",
+     "next": "S7-654"
+    },
+    {
+     "id": "S7-654",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "She wipes her thumb on her cuff and laughs. He watches her with a quiet, careful smile, sitting well back from the ticking radiator.",
+     "next": "S7-600"
     },
     {
      "id": "S7-350",
@@ -456,7 +781,161 @@
      "speaker": "dyer",
      "type": "thinks",
      "text": "He refuses a simple blood test and won't give a reason. He has not slept, and I doubt that cup is his first.",
+     "next": "S8-500"
+    },
+    {
+     "id": "S8-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is that upstairs room treating you?",
+     "spoken": true,
+     "group": "S8-500",
+     "talk": "danforth",
+     "once": "asked_s8_500",
+     "next": "S8-510"
+    },
+    {
+     "id": "S8-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have you spoken with Pabodie about the plane?",
+     "spoken": true,
+     "group": "S8-500",
+     "talk": "danforth",
+     "once": "asked_s8_501",
+     "next": "S8-520"
+    },
+    {
+     "id": "S8-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "When did you last get a full night's sleep?",
+     "spoken": true,
+     "group": "S8-500",
+     "talk": "danforth",
+     "once": "asked_s8_502",
+     "next": "S8-530"
+    },
+    {
+     "id": "S8-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Put the mug down, Danforth. You are shaking.",
+     "spoken": true,
+     "group": "S8-500",
+     "talk": "danforth",
+     "once": "asked_s8_502",
+     "next": "S8-540"
+    },
+    {
+     "id": "S8-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Remember the barometer needle on our rescue flight?",
+     "spoken": true,
+     "group": "S8-500",
+     "talk": "danforth",
+     "once": "asked_s8_504",
+     "requires": {
+      "has": [
+       "A1"
+      ]
+     },
+     "next": "S8-550"
+    },
+    {
+     "id": "S8-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Glance past him, at his open door.",
+     "spoken": false,
+     "group": "S8-500",
+     "talk": "danforth",
      "next": "S8-080"
+    },
+    {
+     "id": "S8-510",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Fine. Good light. You can see the library roof if you lean out. I don't lean out. My radiator clanks like a Model T throwing a rod.",
+     "next": "S8-512"
+    },
+    {
+     "id": "S8-512",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Mrs. Albright says it builds character. Sorry. I know I'm rambling.",
+     "next": "S8-500"
+    },
+    {
+     "id": "S8-520",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Saw him Tuesday. Man talks about carburetors like they're his children. Good man to have on a wrench, though.",
+     "next": "S8-522"
+    },
+    {
+     "id": "S8-522",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You taking him south, sir? A pilot likes to know who's tuning the engine.",
+     "next": "S8-524"
+    },
+    {
+     "id": "S8-524",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "The roster is not settled yet, Danforth.",
+     "next": "S8-500"
+    },
+    {
+     "id": "S8-530",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Last Tuesday. Wait, Monday. Plenty of sleep, really. Just too much coffee and a hard mattress.",
+     "next": "S8-532"
+    },
+    {
+     "id": "S8-532",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Look, I'm fine. Ask anybody. Not Armitage. Sorry, I know how I look.",
+     "next": "S8-500"
+    },
+    {
+     "id": "S8-540",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "I'm not shaking. It's the floorboard. Whole hall vibrates when the furnace kicks on.",
+     "next": "S8-542"
+    },
+    {
+     "id": "S8-542",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "See? Steady as a rock. Mostly. Why is everybody watching my hands this week?",
+     "next": "S8-500"
+    },
+    {
+     "id": "S8-550",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Needle? Sure. Never moved. Cold does that to brass, doesn't it? Tell me it does.",
+     "next": "S8-552"
+    },
+    {
+     "id": "S8-552",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You wrote the report, Professor. I just flew the plane. Why, did somebody ask?",
+     "next": "S8-554"
+    },
+    {
+     "id": "S8-554",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Checking my notes. Nothing more.",
+     "next": "S8-500"
     },
     {
      "id": "S8-080",
@@ -724,7 +1203,195 @@
      "speaker": "mercer",
      "type": "says",
      "text": "It is Friday, and my table is empty. Either Arthur Gedney sits on it this morning, or I pull your voyage clearance.",
+     "next": "S9-500"
+    },
+    {
+     "id": "S9-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is that left knee holding up today?",
+     "spoken": true,
+     "group": "S9-500",
+     "talk": "mercer",
+     "once": "asked_s9_500",
+     "next": "S9-510"
+    },
+    {
+     "id": "S9-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have you heard from Mrs. Whitmore this week?",
+     "spoken": true,
+     "group": "S9-500",
+     "talk": "mercer",
+     "once": "asked_s9_501",
+     "next": "S9-520"
+    },
+    {
+     "id": "S9-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Does anyone pass your physicals on the first try?",
+     "spoken": true,
+     "group": "S9-500",
+     "talk": "mercer",
+     "once": "asked_s9_502",
+     "next": "S9-530"
+    },
+    {
+     "id": "S9-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "I saw Arthur yesterday, Evelyn. He is worn thin.",
+     "spoken": true,
+     "group": "S9-500",
+     "talk": "mercer",
+     "once": "asked_s9_503",
+     "next": "S9-540"
+    },
+    {
+     "id": "S9-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Why single out Arthur over everyone else?",
+     "spoken": true,
+     "group": "S9-500",
+     "talk": "mercer",
+     "once": "asked_s9_503",
+     "next": "S9-550"
+    },
+    {
+     "id": "S9-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Danforth spent six weeks flying in Boston, Evelyn.",
+     "spoken": true,
+     "group": "S9-500",
+     "talk": "mercer",
+     "once": "asked_s9_505",
+     "requires": {
+      "has": [
+       "D4"
+      ]
+     },
+     "next": "S9-560"
+    },
+    {
+     "id": "S9-506",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Measure her expression before you press further.",
+     "spoken": false,
+     "group": "S9-500",
+     "talk": "mercer",
      "next": "S9-060"
+    },
+    {
+     "id": "S9-510",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Stiff. River damp gets into old joints. Sit down, William, you are blocking my light.",
+     "next": "S9-512"
+    },
+    {
+     "id": "S9-512",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Save the bedside manner. Are you bringing Mr. Gedney through that door or not?",
+     "next": "S9-500"
+    },
+    {
+     "id": "S9-520",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Twice. I told her that my signature would be late. I did not tell her that you lied to me. Yet.",
+     "requires": {
+      "has": [
+       "mercer_caught"
+      ]
+     },
+     "next": "S9-522"
+    },
+    {
+     "id": "S9-522",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Once. She wants ink by Monday. I said that I had not finished reading. You bought yourself that much, William.",
+     "requires": {
+      "has": [
+       "mercer_candor"
+      ]
+     },
+     "next": "S9-524"
+    },
+    {
+     "id": "S9-524",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Once. She sent a courier with a fountain pen as if I did not own one. I sent the pen back.",
+     "requires": {
+      "lacks": [
+       "mercer_caught",
+       "mercer_candor"
+      ]
+     },
+     "next": "S9-500"
+    },
+    {
+     "id": "S9-530",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Prof. Pabodie passed in six minutes. High blood pressure from arguing with electricians, otherwise built like a draft horse.",
+     "next": "S9-532"
+    },
+    {
+     "id": "S9-532",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "That is what a healthy man looks like. Now give me Mr. Gedney.",
+     "next": "S9-500"
+    },
+    {
+     "id": "S9-540",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Exhaustion shows on a chart. So does anemia, and so does infection. Bring him in and I will prescribe iron and bed rest.",
+     "next": "S9-542"
+    },
+    {
+     "id": "S9-542",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I am a physician, not a magistrate. Why are you afraid of a stethoscope, William?",
+     "next": "S9-500"
+    },
+    {
+     "id": "S9-550",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Because he is the sole survivor of Lake's camp, and he has dodged four appointments since March.",
+     "next": "S9-552"
+    },
+    {
+     "id": "S9-552",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I do not sign blind clearances for a maritime insurer. Bring him in.",
+     "next": "S9-500"
+    },
+    {
+     "id": "S9-560",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Good for his flying hours. That does not give me a blood count.",
+     "next": "S9-562"
+    },
+    {
+     "id": "S9-562",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "One reluctant young man at a time, William. Where is mine?",
+     "next": "S9-500"
     },
     {
      "id": "S9-060",
