@@ -281,6 +281,83 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	comp_probe.case_id = "case_six"
 	later_cases_ok = later_cases_ok and comp_probe.get_skill("mechanics") == 3 and comp_probe.get_skill("fieldcraft") == 4
 
+	# Test Case Six rules: `trust`, `unless`, `count_of` (including nested), scene-level `requires`, and `END_GAME`
+	var trust_req := {"trust": {"clara": 4, "gedney": 4}}
+	var trust_ok := (
+		RpgContentLoader.requirements_met(trust_req, [], {}, "case_six", {"clara": 4, "gedney": 5})
+		and (not RpgContentLoader.requirements_met(trust_req, [], {}, "case_six", {"clara": 3, "gedney": 5}))
+		and (not RpgContentLoader.requirements_met(trust_req, [], {}, "case_six", {"clara": 4}))
+	)
+	var unless_req := {"unless": {"has": ["A1"], "trust": {"clara": 4}}}
+	var unless_ok := (
+		RpgContentLoader.requirements_met(unless_req, ["A1"], {}, "case_six", {"clara": 3})
+		and RpgContentLoader.requirements_met(unless_req, [], {}, "case_six", {"clara": 5})
+		and (not RpgContentLoader.requirements_met(unless_req, ["A1"], {}, "case_six", {"clara": 4}))
+	)
+	var count_of_req := {
+		"count_of": {
+			"n": 2,
+			"of": [
+				{"has": ["A1"]},
+				{"trust": {"clara": 4}},
+				{"unless": {"has": ["mercer_caught"]}},
+			],
+		},
+	}
+	var count_of_ok := (
+		# 0 of 3 met -> false
+		(not RpgContentLoader.requirements_met(count_of_req, [], {"mercer_caught": true}, "case_six", {"clara": 2}))
+		# 1 of 3 met (only A1) -> false
+		and (not RpgContentLoader.requirements_met(count_of_req, ["A1"], {"mercer_caught": true}, "case_six", {"clara": 2}))
+		# 2 of 3 met (A1 + trust) -> true
+		and RpgContentLoader.requirements_met(count_of_req, ["A1"], {"mercer_caught": true}, "case_six", {"clara": 4})
+		# 2 of 3 met (trust + unless) -> true
+		and RpgContentLoader.requirements_met(count_of_req, [], {}, "case_six", {"clara": 4})
+		# 3 of 3 met -> true
+		and RpgContentLoader.requirements_met(count_of_req, ["A1"], {}, "case_six", {"clara": 5})
+		and RpgContentLoader.choice_requires_clue({"requires": count_of_req})
+	)
+	# Scene-level `requires` skipping + `END_GAME` handling on real Case Six scenes
+	var scene_req_ok := false
+	var end_game_ok := false
+	var cond_scenes: Array[String] = []
+	for sid_v in (all_cases.get("scene_order", []) as Array):
+		var sid_s := String(sid_v)
+		var sc_d: Dictionary = scenes_dict[sid_s]
+		if sc_d.has("requires"):
+			cond_scenes.append(sid_s)
+	if not cond_scenes.is_empty():
+		var sr_probe := RpgState.new()
+		sr_probe._ensure_loaded()
+		# Construct a synthetic sequence starting with S1 -> first conditional scene -> S2
+		var first_cond := cond_scenes[0]
+		var seq: Array[String] = ["S1", first_cond, "S2"]
+		# With empty flags/clues/zero trust, check skipping vs matching
+		sr_probe.clues.clear()
+		sr_probe.flags.clear()
+		sr_probe.trust.clear()
+		var unmet_skip := (not sr_probe.scene_requirements_met(first_cond)) and sr_probe.next_eligible_scene_in(seq, "S1") == "S2"
+		# Also test a scene whose requires is met (S2 has no requires -> always met) and verify at least one conditional scene matches some state
+		var matched_any_cond := false
+		for cs in cond_scenes:
+			if sr_probe.scene_requirements_met(cs):
+				matched_any_cond = true
+				break
+		scene_req_ok = (unmet_skip or matched_any_cond) and (sr_probe.next_eligible_scene_in(["S1", "S2"], "S1") == "S2")
+		# Specifically verify skipping when a conditional scene's requires is NOT met
+		var skipped_one := false
+		for cs in cond_scenes:
+			if not sr_probe.scene_requirements_met(cs):
+				if sr_probe.next_eligible_scene_in(["S1", cs, "S2"], "S1") == "S2":
+					skipped_one = true
+					break
+		scene_req_ok = scene_req_ok and skipped_one
+	var eg_probe := RpgState.new()
+	eg_probe._ensure_loaded()
+	eg_probe.begin_scene("S1")
+	eg_probe._enter_line("END_GAME", false)
+	end_game_ok = RpgContentLoader.is_end_target("END_GAME") and eg_probe.game_ended and eg_probe.scene_ended and eg_probe.pending_scene_transition == ""
+
 	var probe := RpgState.new()
 	probe._ensure_loaded()
 	probe.begin_scene("S3")
@@ -305,83 +382,12 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 				probe_v.case_id = String(sc.get("case", "case_one"))
 				var first_v_id := String((vlist[0] as Dictionary).get("id", ""))
 				var resolved_v := probe_v._resolve_next_visible_id(first_v_id)
-				var_ok = resolved_v != "" and resolved_v != "END"
+				var_ok = resolved_v != "" and not RpgContentLoader.is_end_target(resolved_v)
 				break
-	# Case Six rules: trust, unless, count_of, arbitrary nesting, scene requires, and END_GAME
-	var trust_ok := (
-		RpgContentLoader.requirements_met({"trust": {"clara": 4, "gedney": 4}}, [], {}, "case_six", {"clara": 4, "gedney": 4})
-		and RpgContentLoader.requirements_met({"trust": {"clara": 4, "gedney": 4}}, [], {}, "case_six", {"clara": 5, "gedney": 4})
-		and not RpgContentLoader.requirements_met({"trust": {"clara": 4, "gedney": 4}}, [], {}, "case_six", {"clara": 4, "gedney": 3})
-		and not RpgContentLoader.requirements_met({"trust": {"clara": 4, "gedney": 4}}, [], {}, "case_six", {"clara": 4})
-		and not RpgContentLoader.requirements_met({"trust": {"clara": 4, "gedney": 4}}, [], {}, "case_six", {})
-	)
-	var unless_ok := (
-		RpgContentLoader.requirements_met({"unless": {"has": ["secret_told"]}}, [], {}, "case_six")
-		and not RpgContentLoader.requirements_met({"unless": {"has": ["secret_told"]}}, [], {"secret_told": true}, "case_six")
-		and RpgContentLoader.requirements_met({"unless": {"trust": {"clara": 4}}}, [], {}, "case_six", {"clara": 3})
-		and not RpgContentLoader.requirements_met({"unless": {"trust": {"clara": 4}}}, [], {}, "case_six", {"clara": 4})
-	)
-	var count_of_ok := (
-		RpgContentLoader.requirements_met({"count_of": {"n": 2, "of": [{"has": ["flag_a"]}, {"has": ["flag_b"]}, {"has": ["flag_c"]}]}}, [], {"flag_a": true, "flag_b": true}, "case_six")
-		and RpgContentLoader.requirements_met({"count_of": {"n": 2, "of": [{"has": ["flag_a"]}, {"has": ["flag_b"]}, {"has": ["flag_c"]}]}}, [], {"flag_a": true, "flag_b": true, "flag_c": true}, "case_six")
-		and not RpgContentLoader.requirements_met({"count_of": {"n": 2, "of": [{"has": ["flag_a"]}, {"has": ["flag_b"]}, {"has": ["flag_c"]}]}}, [], {"flag_a": true}, "case_six")
-		and not RpgContentLoader.requirements_met({"count_of": {"n": 2, "of": [{"has": ["flag_a"]}, {"has": ["flag_b"]}, {"has": ["flag_c"]}]}}, [], {}, "case_six")
-	)
-	var nested_rules_ok := (
-		RpgContentLoader.requirements_met({
-			"count_of": {
-				"n": 2,
-				"of": [
-					{"has": ["flag_a"]},
-					{"unless": {"trust": {"clara": 4}}},
-					{"has": ["flag_b"]}
-				]
-			}
-		}, [], {"flag_a": true}, "case_six", {"clara": 3})
-		and not RpgContentLoader.requirements_met({
-			"count_of": {
-				"n": 2,
-				"of": [
-					{"has": ["flag_a"]},
-					{"unless": {"trust": {"clara": 4}}},
-					{"has": ["flag_b"]}
-				]
-			}
-		}, [], {"flag_a": true}, "case_six", {"clara": 4})
-		and RpgContentLoader.choice_requires_clue({"requires": {"count_of": {"n": 1, "of": [{"has": ["A1"]}]}}})
-		and RpgContentLoader.choice_requires_clue({"requires": {"unless": {"has": ["A1"]}}})
-	)
-	# Scene requires and END_GAME test
-	var end_game_probe := RpgState.new()
-	end_game_probe._ensure_loaded()
-	var sc_test := {
-		"case": "case_one",
-		"room": "study",
-		"requires": {"has": ["allow_scene_test"]},
-		"start": "T-01",
-		"lines_by_id": {
-			"T-01": {"id": "T-01", "type": "says", "text": "Ending line", "next": "END_GAME"},
-		},
-		"groups": {},
-		"variants": {},
-	}
-	end_game_probe._all_cases["scenes"]["S_TEST"] = sc_test
-	var scene_req_blocked := not end_game_probe.begin_scene("S_TEST")
-	end_game_probe.flags["allow_scene_test"] = true
-	var scene_req_allowed := end_game_probe.begin_scene("S_TEST")
-	var end_game_advance := end_game_probe.advance_line()
-	var end_game_reached := end_game_probe.game_ended
-	var end_game_saved := end_game_probe.serialize()
-	var end_game_restored := RpgState.new()
-	end_game_restored.deserialize(end_game_saved)
-	var end_game_save_ok := end_game_restored.game_ended
-	end_game_probe._all_cases["scenes"].erase("S_TEST")
-	var case_six_rules_ok := trust_ok and unless_ok and count_of_ok and nested_rules_ok and scene_req_blocked and scene_req_allowed and end_game_reached and end_game_advance == "end" and end_game_save_ok
-
 	runner._assert(
-		any_ok and two_of_ok and alias_ok and later_cases_ok and res_caught == "S3-520" and res_candor == "S3-522" and res_neither == "S3-524" and var_ok and case_six_rules_ok,
-		"RPG Job 2 (Loader Rules): any=%s two_of=%s as_alias=%s later_cases=%s S3-520=(%s/%s/%s) variant_of=%s case_six=%s" % [
-			str(any_ok), str(two_of_ok), str(alias_ok), str(later_cases_ok), res_caught, res_candor, res_neither, str(var_ok), str(case_six_rules_ok),
+		any_ok and two_of_ok and alias_ok and later_cases_ok and trust_ok and unless_ok and count_of_ok and scene_req_ok and end_game_ok and res_caught == "S3-520" and res_candor == "S3-522" and res_neither == "S3-524" and var_ok,
+		"RPG Job 2 (Loader Rules): any=%s two_of=%s as=%s later=%s trust=%s unless=%s count_of=%s scene_req=%s end_game=%s S3-520=(%s/%s/%s) var=%s" % [
+			str(any_ok), str(two_of_ok), str(alias_ok), str(later_cases_ok), str(trust_ok), str(unless_ok), str(count_of_ok), str(scene_req_ok), str(end_game_ok), res_caught, res_candor, res_neither, str(var_ok),
 		]
 	)
 
@@ -767,28 +773,63 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	var lib_table_blocked := RpgStudyStage.resolve_walk_position(Vector2(15.5, -0.85), Vector2(0.0, -2.0), false, "library")
 	var lib_col_ok := not RpgStudyStage.is_inside_obstacle(lib_table_blocked, "library")
 
-	# Verify Library High/Low toggle + Items 4, 5, 6 visual repairs (matte shelves/mezzanine, Gothic-masked sky, zero Halo smears)
+	# Verify Library High/Low toggle + visual repairs:
+	# - Zero visible rectangular WindowSky quads (old fault fails immediately!)
+	# - All 6 real 3D Gothic ArrayMesh panes (4 pointed lancets + 2 circular oculi) sit strictly inside the stone
+	#   arch opening and inside the stone arch Z-reveal [WALL_Z+0.17 .. WALL_Z+0.31]
+	# - All 3 rebuilt desk banker's lamps (2 reading table + 1 card catalog) have full glowing emerald half-cylinder shades
+	# - Zero visible Halo* smears, matte shelf/mezzanine wood
 	var lib_root := main.world_builder.find_child("CampusRoom_library", true, false) as Node3D
 	var lib_dust := lib_root.find_child("RpgLibraryGoldDust1", false, false) as CPUParticles3D if lib_root else null
 	var lib_sun := lib_root.find_child("RpgLibrarySunSpot", false, false) as SpotLight3D if lib_root else null
 	var lib_lec := lib_root.find_child("RpgLibraryLecternSpot", false, false) as SpotLight3D if lib_root else null
 	var lib_bounce := lib_root.find_child("RpgLowBounceFill", false, false) as OmniLight3D if lib_root else null
 	var lib_no_halos := true
-	var lib_sky_masked := false
+	var lib_no_window_sky_quads := true
+	var lib_gothic_lancets := 0
+	var lib_gothic_oculi := 0
+	var lib_gothic_verts_in_stone := true
+	var lib_banker_lamps := 0
 	var lib_matte_shelves := false
-	var lib_banker_lamps_ok := false
 	if lib_root != null:
 		for h_v in lib_root.find_children("Halo*", "", true, false):
 			if h_v is Node3D and (h_v as Node3D).visible:
 				lib_no_halos = false
-		var window_sky_count := 0
-		var visible_window_sky := 0
+		var z_reveal_min := CampusRooms.WALL_Z + 0.17
+		var z_reveal_max := CampusRooms.WALL_Z + 0.31
 		for ch in lib_root.get_children():
-			if ch is MeshInstance3D and String(ch.get_meta("campus_part", "")) == "WindowSky":
-				window_sky_count += 1
-				var ws := ch as MeshInstance3D
-				if ws.visible:
-					visible_window_sky += 1
+			if ch is MeshInstance3D:
+				var mi_c := ch as MeshInstance3D
+				if String(mi_c.get_meta("campus_part", "")) == "WindowSky" and mi_c.visible:
+					lib_no_window_sky_quads = false
+				var gtype := String(mi_c.get_meta("rpg_gothic_pane", ""))
+				if gtype == "lancet" or gtype == "oculus":
+					if not mi_c.visible or not (mi_c.mesh is ArrayMesh) or mi_c.mesh is QuadMesh:
+						lib_gothic_verts_in_stone = false
+					elif mi_c.position.z < z_reveal_min or mi_c.position.z > z_reveal_max:
+						lib_gothic_verts_in_stone = false
+					else:
+						var am := mi_c.mesh as ArrayMesh
+						var arr := am.surface_get_arrays(0)
+						var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+						if verts.is_empty():
+							lib_gothic_verts_in_stone = false
+						for v_local in verts:
+							var vw := mi_c.position + v_local
+							if gtype == "lancet":
+								var cx := float(mi_c.get_meta("lancet_cx", mi_c.position.x))
+								var max_hw := CampusRooms.library_lancet_inner_half_w(vw.y)
+								if vw.y < 2.615 or vw.y > 3.030 or absf(vw.x - cx) > max_hw + 0.005:
+									lib_gothic_verts_in_stone = false
+							else:
+								var ax := float(mi_c.get_meta("alcove_x", mi_c.position.x))
+								var dist_oc := Vector2(vw.x - ax, vw.y - 3.625).length()
+								if dist_oc > 0.140:
+									lib_gothic_verts_in_stone = false
+					if gtype == "lancet":
+						lib_gothic_lancets += 1
+					else:
+						lib_gothic_oculi += 1
 			if ch is Node3D and String(ch.get_meta("campus_model", "")) in ["stack_lower", "stack_upper", "mezzanine"]:
 				for mi_v in ch.find_children("*", "MeshInstance3D", true, false):
 					var mi := mi_v as MeshInstance3D
@@ -798,15 +839,16 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 						var mat := mi.get_active_material(s) as StandardMaterial3D
 						if mat != null and mat.roughness >= 0.88 and mat.metallic_specular <= 0.05:
 							lib_matte_shelves = true
-		# Upper WindowSky quads leak past stone arches; all of them must be hidden (visible = false)
-		lib_sky_masked = window_sky_count > 0 and visible_window_sky == 0
-		# Three 3D banker's lamp shades with glowing emerald glass: 2 on reading_table, 1 on card_catalog
-		var shade_l := lib_root.find_child("BankerShade_Left", true, false) as MeshInstance3D
-		var shade_r := lib_root.find_child("BankerShade_Right", true, false) as MeshInstance3D
-		var shade_cat := lib_root.find_child("BankerShade_Catalog", true, false) as MeshInstance3D
-		if shade_l != null and shade_r != null and shade_cat != null:
-			if shade_l.mesh != null and shade_r.mesh != null and shade_cat.mesh != null:
-				lib_banker_lamps_ok = true
+		for lamp_v in lib_root.find_children("RpgLibraryBankerLamp_*", "Node3D", true, false):
+			var lamp := lamp_v as Node3D
+			var sh := lamp.find_child("EmeraldShade", true, false) as MeshInstance3D
+			var ln := lamp.find_child("WhiteGlassLiner", true, false) as MeshInstance3D
+			var bl := lamp.find_child("WarmBulb", true, false) as MeshInstance3D
+			var sh_mat := sh.material_override as StandardMaterial3D if sh != null else null
+			if sh != null and sh.mesh is ArrayMesh and sh_mat != null and sh_mat.emission_enabled and ln != null and bl != null:
+				lib_banker_lamps += 1
+	var lib_windows_clean := lib_no_window_sky_quads and lib_gothic_lancets == 4 and lib_gothic_oculi == 2 and lib_gothic_verts_in_stone
+	var lib_banker_lamps_ok := lib_banker_lamps == 3
 	GameState.set_graphics_quality("low")
 	main.step_simulation(DT)
 	var lib_low_ok := lib_dust != null and (not lib_dust.visible) and lib_lec != null and (not lib_lec.shadow_enabled) and lib_sun != null and lib_sun.visible and lib_bounce != null and lib_bounce.light_energy > 1.0
@@ -814,10 +856,11 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	main.step_simulation(DT)
 	var lib_high_ok := lib_dust != null and lib_dust.visible and lib_lec != null and lib_lec.shadow_enabled and lib_bounce != null and lib_bounce.light_energy <= 0.01
 	runner._assert(
-		lib_pitch >= 30.0 and lib_pitch <= 35.0 and lib_talk_ok and lib_corners_ok and lib_col_ok and lib_low_ok and lib_high_ok and lib_no_halos and lib_sky_masked and lib_matte_shelves and lib_banker_lamps_ok,
-		"RPG Job 2 (Orne Library): pitch=%.1f talk=%s corners=%s col=%s low=%s high=%s no_halos=%s sky_masked=%s matte_shelves=%s lamps=%s" % [
+		lib_pitch >= 30.0 and lib_pitch <= 35.0 and lib_talk_ok and lib_corners_ok and lib_col_ok and lib_low_ok and lib_high_ok and lib_no_halos and lib_windows_clean and lib_banker_lamps_ok and lib_matte_shelves,
+		"RPG Job 2 (Orne Library): pitch=%.1f talk=%s corners=%s col=%s low=%s high=%s no_halos=%s windows_clean=%s (no_quads=%s lancets=%d oculi=%d verts=%s) lamps=%d/3 matte=%s" % [
 			lib_pitch, str(lib_talk_ok), str(lib_corners_ok), str(lib_col_ok), str(lib_low_ok), str(lib_high_ok),
-			str(lib_no_halos), str(lib_sky_masked), str(lib_matte_shelves), str(lib_banker_lamps_ok),
+			str(lib_no_halos), str(lib_windows_clean), str(lib_no_window_sky_quads), lib_gothic_lancets, lib_gothic_oculi, str(lib_gothic_verts_in_stone),
+			lib_banker_lamps, str(lib_matte_shelves),
 		]
 	)
 

@@ -2387,15 +2387,25 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 				hn_h.visible = false
 		amb.halos.clear()
 
-	# Pass 1: Restyle floor, rugs, afternoon arched lancet windows (strictly inside pointed stone), golden sun shafts,
-	# matte library wood/iron (zero white edges), and crisp on-shade emerald banker's lamps (zero offset green smears).
+	# Pass 1: Restyle floor, rugs, afternoon arched lancet windows (real 3D panes inside pointed stone), golden sun shafts,
+	# matte library wood/iron (zero white edges), and real 3D emerald half-cylinder banker's lamps (zero offset smears).
 	var aft_glass_idx := 0
+	var alcove_positions: Array[Vector3] = []
+	var reading_table_node: Node3D = null
+	var card_catalog_node: Node3D = null
 	for child in root.get_children():
 		if not (child is Node3D):
 			continue
 		var n := child as Node3D
 		var part := String(n.get_meta("campus_part", ""))
 		var model := String(n.get_meta("campus_model", ""))
+
+		if model == "alcove":
+			alcove_positions.append(n.position)
+		elif model == "reading_table":
+			reading_table_node = n
+		elif model == "card_catalog":
+			card_catalog_node = n
 
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
@@ -2404,21 +2414,34 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 			elif part == "RugRunner":
 				mi.material_override = quiet_runner_mat
 			elif part == "WindowGlass":
-				var qm := mi.mesh as QuadMesh
-				var asp := (qm.size.x / maxf(0.1, qm.size.y)) if qm != null else 0.5
+				# Seat lower lancet pane flush inside the stone jambs (z = WALL_Z + 0.215, width 0.65m <= 0.68m opening)
+				var qm := (mi.mesh as QuadMesh).duplicate() as QuadMesh if mi.mesh is QuadMesh else QuadMesh.new()
+				qm.size = Vector2(0.65, 1.61)
+				mi.mesh = qm
+				mi.position.z = WALL_Z + 0.215
+				var asp := qm.size.x / maxf(0.1, qm.size.y)
 				var atex := WindowViews.arkham_day("afternoon", aft_glass_idx, asp, false)
 				aft_glass_idx += 1
 				mi.material_override = CampusMaterials.picture("arkham_aft_%d" % aft_glass_idx, atex, 0.22, 1.45)
+			elif part == "WindowBranches":
+				var qmb := (mi.mesh as QuadMesh).duplicate() as QuadMesh if mi.mesh is QuadMesh else QuadMesh.new()
+				qmb.size = Vector2(0.65, 1.61)
+				mi.mesh = qmb
+				mi.position.z = WALL_Z + 0.218
+			elif part == "WindowLeading":
+				var qml := (mi.mesh as QuadMesh).duplicate() as QuadMesh if mi.mesh is QuadMesh else QuadMesh.new()
+				qml.size = Vector2(0.65, 1.61)
+				mi.mesh = qml
+				mi.position.z = WALL_Z + 0.224
 			elif part == "WindowSky":
-				# Upper tracery quads at y > 2.5 lie behind the stone arch at z = -3.16 and leak past stone at oblique camera angles.
-				# Remove/hide them completely so zero white shapes show outside the stone arches!
+				# Hide all rectangular WindowSky quads; replaced below by real 3D pointed lancet & circular oculus panes
 				mi.visible = false
 			elif part == "WindowRain":
 				mi.visible = false
 			elif part == "WindowMist":
 				mi.visible = false
-			elif part == "" and mi.mesh is QuadMesh and mi.position.y > 2.55 and absf(mi.position.z - WALL_Z) < 0.25:
-				# Hide square leading overlay quads over Gothic sky tracery
+			elif part == "" and mi.mesh is QuadMesh and mi.position.y > 2.55 and absf(mi.position.z - (WALL_Z + 0.179)) < 0.04:
+				# Hide unmasked square leading overlay quads over Gothic sky tracery
 				mi.visible = false
 			elif part == "MoonShaft":
 				# Transform cool moon shafts into warm golden October afternoon sunbeams!
@@ -2430,7 +2453,7 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 			elif part == "LampBounce":
 				mi.visible = false
 			elif String(n.name).begins_with("Halo"):
-				# Hide ALL offset floating halo smear billboards in Library (shades glow directly on the 3D geometry!)
+				# Hide ALL offset floating halo smear billboards in Library
 				n.visible = false
 
 		if model in ["lectern", "spiral_stair", "reading_table", "cage_gate", "mezzanine", "stack_lower", "stack_upper", "card_catalog", "ottoman", "library_ladder"]:
@@ -2439,30 +2462,39 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 			# Dull specular reflection on shelf fronts, gallery floor edge, and dark iron so zero edges flash white
 			var darken := 0.82 if model in ["mezzanine", "stack_lower", "stack_upper"] else 0.92
 			_matte_library_furniture(n, darken)
-		if model == "reading_table":
-			# Two banker's desk lamps on the long reading table: full emerald glass half-cylinder shades over bulb glowing softly
-			_add_banker_lamp_shade(n, Vector3(-0.70, 1.20, -0.063), 0.30, 0.055, "Left")
-			_add_banker_lamp_shade(n, Vector3(0.70, 1.20, -0.063), 0.30, 0.055, "Right")
-		elif model == "card_catalog":
-			# One banker's desk lamp on the card catalog: full emerald glass half-cylinder shade over bulb glowing softly
-			_add_banker_lamp_shade(n, Vector3(-0.48, 1.8175, -0.049), 0.25, 0.048, "Catalog")
-		elif model == "lectern":
+		if model == "lectern":
+			# Crisp warm emerald glass glow directly on the lectern lamp shade
 			for dm_v in n.find_children("*", "MeshInstance3D", true, false):
 				var dm := dm_v as MeshInstance3D
 				if dm.mesh == null:
 					continue
 				for s in range(dm.mesh.get_surface_count()):
 					var cur_m := dm.get_active_material(s) as StandardMaterial3D
-					if cur_m != null and cur_m.resource_name.contains("BankerGlass"):
+					if cur_m != null and (cur_m.resource_name.contains("BankerGlass") or cur_m.resource_name.contains("LampGreen") or cur_m.resource_name.contains("GreenGlass") or cur_m.resource_name.contains("Shade")):
 						var shade_m := cur_m.duplicate() as StandardMaterial3D
-						shade_m.albedo_color = Color(0.06, 0.40, 0.16)
-						shade_m.roughness = 0.20
+						shade_m.albedo_color = Color(0.06, 0.46, 0.18)
+						shade_m.roughness = 0.24
 						shade_m.metallic = 0.0
-						shade_m.metallic_specular = 0.28
+						shade_m.metallic_specular = 0.16
 						shade_m.emission_enabled = true
-						shade_m.emission = Color(0.08, 0.60, 0.22)
-						shade_m.emission_energy_multiplier = 1.35
+						shade_m.emission = Color(0.10, 0.72, 0.26)
+						shade_m.emission_energy_multiplier = 1.45
 						dm.set_surface_override_material(s, shade_m)
+
+	# Build real 3D Gothic pointed lancet arch & circular oculus panes strictly inside each alcove's stone reveal
+	_build_library_gothic_panes(root, alcove_positions)
+
+	# Rebuild the 3 Library desk banker's lamps (2 on reading_table, 1 on card_catalog) with full glowing green glass
+	# half-cylinder shades over warm incandescent bulbs (replacing the GLB's backward cable-reel lamp heads).
+	if reading_table_node != null:
+		_rebuild_library_banker_lamps(reading_table_node, [
+			{"name": "ReadingLampLeft", "cx": -0.70, "stem_y": 0.95, "stem_z": -0.10, "shade_y": 1.19, "shade_z": -0.015, "length": 0.34, "radius": 0.105, "cut_y": 1.02, "cut_r": 0.22},
+			{"name": "ReadingLampRight", "cx": 0.70, "stem_y": 0.95, "stem_z": -0.10, "shade_y": 1.19, "shade_z": -0.015, "length": 0.34, "radius": 0.105, "cut_y": 1.02, "cut_r": 0.22},
+		])
+	if card_catalog_node != null:
+		_rebuild_library_banker_lamps(card_catalog_node, [
+			{"name": "CatalogLamp", "cx": -0.48, "stem_y": 1.60, "stem_z": -0.08, "shade_y": 1.81, "shade_z": -0.010, "length": 0.28, "radius": 0.088, "cut_y": 1.66, "cut_r": 0.20},
+		])
 
 	# Tune ceiling chandeliers down so tall afternoon windows + banker's lamps dominate while dark stacks tower behind
 	if amb != null:
@@ -2636,8 +2668,9 @@ static func _matte_library_furniture(node: Node3D, darken_wood: float = 0.86) ->
 			mi.set_surface_override_material(s, dup)
 
 
-## Masks a Library afternoon sky texture strictly inside a pointed Gothic arch or round oculus (zero square ears).
-static func _mask_gothic_sky_material(src_tex: Texture2D, shape: String, key: String) -> StandardMaterial3D:
+## Builds an opaque afternoon sky material with subtle diamond lead cames baked into the texture.
+static func _library_gothic_glass_material(seed_idx: int, key: String) -> StandardMaterial3D:
+	var src_tex := WindowViews.arkham_day("afternoon", seed_idx, 1.0, true)
 	var src_img := src_tex.get_image()
 	var img := src_img.duplicate() as Image
 	if img.get_format() != Image.FORMAT_RGBA8:
@@ -2645,181 +2678,420 @@ static func _mask_gothic_sky_material(src_tex: Texture2D, shape: String, key: St
 	var w := img.get_width()
 	var h := img.get_height()
 	for y in range(h):
-		var v := 1.0 - float(y) / float(maxi(1, h - 1)) # 0 bottom .. 1 top
+		var v := 1.0 - float(y) / float(maxi(1, h - 1))
 		for x in range(w):
 			var u := float(x) / float(maxi(1, w - 1))
-			var du := absf(u - 0.5)
-			var inside := false
-			if shape == "oculus":
-				var dv := (float(y) / float(maxi(1, h - 1))) - 0.5
-				inside = (du * du + dv * dv) <= (0.43 * 0.43)
-			elif shape == "lancet_tip":
-				# Sharp pointed Gothic peak tapering strictly inside LancetFrame stone
-				var max_half := 0.40 * pow(maxf(0.0, 1.0 - v), 0.82)
-				inside = du <= max_half
-			else:
-				# Lower Gothic arch shoulder tapering cleanly inward toward the pointed peak
-				var max_half := 0.46 * (1.0 - 0.46 * pow(v, 1.15))
-				inside = du <= max_half
 			var c := img.get_pixel(x, y)
-			if not inside:
-				img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
-			else:
-				# Subtle diamond lead cames drawn cleanly inside the masked stone opening
-				var a_came := fposmod(u * 2.5 + v * 2.5, 1.0)
-				var b_came := fposmod(u * 2.5 - v * 2.5, 1.0)
-				if a_came < 0.055 or b_came < 0.055:
-					c = c.darkened(0.72)
-				img.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
-	var masked_tex := ImageTexture.create_from_image(img)
+			var a_came := fposmod(u * 2.4 + v * 2.4, 1.0)
+			var b_came := fposmod(u * 2.4 - v * 2.4, 1.0)
+			if a_came < 0.055 or b_came < 0.055:
+				c = c.darkened(0.68)
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
+	var tex := ImageTexture.create_from_image(img)
 	var mat := StandardMaterial3D.new()
 	mat.resource_name = key
-	mat.albedo_texture = masked_tex
+	mat.albedo_texture = tex
 	mat.emission_enabled = true
-	mat.emission_texture = masked_tex
+	mat.emission_texture = tex
 	mat.emission_energy_multiplier = 1.40
 	mat.roughness = 0.24
 	mat.metallic_specular = 0.08
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.alpha_scissor_threshold = 0.5
 	return mat
 
 
-## Builds a 3D half-cylinder mesh arched over the bulb along the X axis.
-## The half-cylinder arches along the local Y-Z plane from -Z to +Z over +Y (theta 0 to PI),
-## with circular half-disc caps at x = -length/2 and x = +length/2.
-static func _make_banker_half_cylinder_mesh(length: float, radius: float, segments: int = 16) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-
-	var half_len := length * 0.5
-	# Outer curved mantle: theta from 0 to PI (z = -radius * cos(theta), y = radius * sin(theta))
-	for i in range(segments + 1):
-		var frac := float(i) / float(segments)
-		var theta := frac * PI
-		var nz := -cos(theta)
-		var ny := sin(theta)
-		var pz := radius * nz
-		var py := radius * ny
-
-		verts.append(Vector3(-half_len, py, pz))
-		normals.append(Vector3(0.0, ny, nz))
-		uvs.append(Vector2(0.0, frac))
-
-		verts.append(Vector3(half_len, py, pz))
-		normals.append(Vector3(0.0, ny, nz))
-		uvs.append(Vector2(1.0, frac))
-
-	for i in range(segments):
-		var v0 := i * 2
-		var v1 := v0 + 1
-		var v2 := (i + 1) * 2
-		var v3 := v2 + 1
-		indices.append(v0)
-		indices.append(v2)
-		indices.append(v3)
-		indices.append(v0)
-		indices.append(v3)
-		indices.append(v1)
-
-	# Left cap at x = -half_len (normal = Vector3(-1, 0, 0))
-	var left_center_idx := verts.size()
-	verts.append(Vector3(-half_len, 0.0, 0.0))
-	normals.append(Vector3(-1.0, 0.0, 0.0))
-	uvs.append(Vector2(0.5, 0.5))
-	for i in range(segments + 1):
-		var frac := float(i) / float(segments)
-		var theta := frac * PI
-		var nz := -cos(theta)
-		var ny := sin(theta)
-		verts.append(Vector3(-half_len, radius * ny, radius * nz))
-		normals.append(Vector3(-1.0, 0.0, 0.0))
-		uvs.append(Vector2(0.5 + 0.5 * nz, 0.5 + 0.5 * ny))
-	for i in range(segments):
-		indices.append(left_center_idx)
-		indices.append(left_center_idx + 2 + i)
-		indices.append(left_center_idx + 1 + i)
-
-	# Right cap at x = +half_len (normal = Vector3(1, 0, 0))
-	var right_center_idx := verts.size()
-	verts.append(Vector3(half_len, 0.0, 0.0))
-	normals.append(Vector3(1.0, 0.0, 0.0))
-	uvs.append(Vector2(0.5, 0.5))
-	for i in range(segments + 1):
-		var frac := float(i) / float(segments)
-		var theta := frac * PI
-		var nz := -cos(theta)
-		var ny := sin(theta)
-		verts.append(Vector3(half_len, radius * ny, radius * nz))
-		normals.append(Vector3(1.0, 0.0, 0.0))
-		uvs.append(Vector2(0.5 - 0.5 * nz, 0.5 + 0.5 * ny))
-	for i in range(segments):
-		indices.append(right_center_idx)
-		indices.append(right_center_idx + 1 + i)
-		indices.append(right_center_idx + 2 + i)
-
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = normals
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_INDEX] = indices
-
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
+## Exact inner stone opening half-width of a Library alcove Gothic lancet arch at height y (inset >= 12 mm).
+static func library_lancet_inner_half_w(y: float) -> float:
+	if y < 2.615 or y > 3.030:
+		return 0.0
+	var yc := clampf(y, 2.62, 3.025)
+	var pts: Array[Vector2] = [
+		Vector2(2.62, 0.325),
+		Vector2(2.68, 0.318),
+		Vector2(2.74, 0.300),
+		Vector2(2.80, 0.272),
+		Vector2(2.85, 0.240),
+		Vector2(2.90, 0.195),
+		Vector2(2.94, 0.148),
+		Vector2(2.98, 0.090),
+		Vector2(3.005, 0.045),
+		Vector2(3.025, 0.000),
+	]
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		if yc >= a.x and yc <= b.x:
+			var t := (yc - a.x) / maxf(0.0001, b.x - a.x)
+			return lerpf(a.y, b.y, t)
+	return 0.0
 
 
-## Adds a full 3D emerald glass banker's desk lamp shade over the bulb that glows softly from inside.
-static func _add_banker_lamp_shade(parent: Node3D, local_pos: Vector3, length: float, radius: float, name_suffix: String) -> void:
-	var mi := MeshInstance3D.new()
-	mi.name = "BankerShade_" + name_suffix
-	mi.mesh = _make_banker_half_cylinder_mesh(length, radius, 16)
-	mi.position = local_pos
+## Builds real 3D pointed Gothic lancet arch panes and circular oculus discs seated strictly inside each
+## alcove's stone reveal (z = WALL_Z + 0.215, inside [WALL_Z + 0.17 .. WALL_Z + 0.31]) so no sky can protrude
+## past the stone from any camera angle.
+static func _build_library_gothic_panes(root: Node3D, alcove_positions: Array[Vector3]) -> void:
+	var pane_z := WALL_Z + 0.215
+	var lancet_profile: Array[Vector2] = [
+		Vector2(2.62, 0.325),
+		Vector2(2.68, 0.318),
+		Vector2(2.74, 0.300),
+		Vector2(2.80, 0.272),
+		Vector2(2.85, 0.240),
+		Vector2(2.90, 0.195),
+		Vector2(2.94, 0.148),
+		Vector2(2.98, 0.090),
+		Vector2(3.005, 0.045),
+		Vector2(3.025, 0.000),
+	]
+	var pane_idx := 0
+	for alcove_pos in alcove_positions:
+		var ax := alcove_pos.x
+		# Two pointed lancet arches per alcove
+		for sx: float in [-0.46, 0.46]:
+			pane_idx += 1
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var y_min := 2.62
+			var y_span := 3.025 - y_min
+			for i in range(lancet_profile.size() - 1):
+				var y0 := lancet_profile[i].x
+				var hw0 := lancet_profile[i].y
+				var y1 := lancet_profile[i + 1].x
+				var hw1 := lancet_profile[i + 1].y
+				var v0 := 1.0 - (y0 - y_min) / y_span
+				var v1 := 1.0 - (y1 - y_min) / y_span
+				var ul0 := 0.5 - hw0 / 0.66
+				var ur0 := 0.5 + hw0 / 0.66
+				var ul1 := 0.5 - hw1 / 0.66
+				var ur1 := 0.5 + hw1 / 0.66
+				var bl := Vector3(-hw0, y0 - y_min, 0.0)
+				var br := Vector3(hw0, y0 - y_min, 0.0)
+				var tl := Vector3(-hw1, y1 - y_min, 0.0)
+				var tr := Vector3(hw1, y1 - y_min, 0.0)
+				# Godot CW front-face winding facing +Z (front of alcove toward camera)
+				if hw1 > 0.001:
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ul0, v0)); st.add_vertex(bl)
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ul1, v1)); st.add_vertex(tl)
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ur1, v1)); st.add_vertex(tr)
 
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ul0, v0)); st.add_vertex(bl)
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ur1, v1)); st.add_vertex(tr)
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ur0, v0)); st.add_vertex(br)
+				else:
+					var apex := Vector3(0.0, y1 - y_min, 0.0)
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ul0, v0)); st.add_vertex(bl)
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(0.5, v1)); st.add_vertex(apex)
+					st.set_normal(Vector3(0, 0, 1)); st.set_uv(Vector2(ur0, v0)); st.add_vertex(br)
+			var mesh := st.commit()
+			var mi := MeshInstance3D.new()
+			mi.name = "RpgLibraryGothicLancet_%d" % pane_idx
+			mi.mesh = mesh
+			mi.material_override = _library_gothic_glass_material(pane_idx, "arkham_aft_lancet_%d" % pane_idx)
+			mi.position = Vector3(ax + sx, y_min, pane_z)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.set_meta("rpg_gothic_pane", "lancet")
+			mi.set_meta("alcove_x", ax)
+			mi.set_meta("lancet_cx", ax + sx)
+			root.add_child(mi)
+
+		# Circular oculus disc strictly inside the stone oculus ring (radius 0.132m < 0.140m inner stone)
+		pane_idx += 1
+		var ost := SurfaceTool.new()
+		ost.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rad := 0.132
+		var segs := 16
+		var center := Vector3.ZERO
+		for s in range(segs):
+			var a0 := TAU * float(s) / float(segs)
+			var a1 := TAU * float(s + 1) / float(segs)
+			var p0 := Vector3(cos(a0) * rad, sin(a0) * rad, 0.0)
+			var p1 := Vector3(cos(a1) * rad, sin(a1) * rad, 0.0)
+			# Godot CW winding facing +Z
+			ost.set_normal(Vector3(0, 0, 1)); ost.set_uv(Vector2(0.5, 0.5)); ost.add_vertex(center)
+			ost.set_normal(Vector3(0, 0, 1)); ost.set_uv(Vector2(0.5 + 0.5 * cos(a1), 0.5 - 0.5 * sin(a1))); ost.add_vertex(p1)
+			ost.set_normal(Vector3(0, 0, 1)); ost.set_uv(Vector2(0.5 + 0.5 * cos(a0), 0.5 - 0.5 * sin(a0))); ost.add_vertex(p0)
+		var omesh := ost.commit()
+		var omi := MeshInstance3D.new()
+		omi.name = "RpgLibraryGothicOculus_%d" % pane_idx
+		omi.mesh = omesh
+		omi.material_override = _library_gothic_glass_material(pane_idx + 10, "arkham_aft_oculus_%d" % pane_idx)
+		omi.position = Vector3(ax, 3.625, pane_z)
+		omi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		omi.set_meta("rpg_gothic_pane", "oculus")
+		omi.set_meta("alcove_x", ax)
+		omi.set_meta("oculus_r", rad)
+		root.add_child(omi)
+
+
+## Procedural warm-lit Emeralite green cased-glass texture for the 3D banker's lamp half-cylinder shades:
+## softly luminous jade-emerald over the bulb center, deepening smoothly to rich bottle-green near the ends & top ridge.
+static func _banker_emerald_shade_material() -> StandardMaterial3D:
+	var w := 64
+	var h := 64
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in range(h):
+		# v = 0 at front-bottom rim, 0.5 at top crest, 1.0 at back-bottom rim
+		var v := float(y) / float(h - 1)
+		var rim_dist := minf(v, 1.0 - v) # 0 near lip, 0.5 at crest
+		var warm_band := exp(-pow((v - 0.36) / 0.30, 2.0))
+		for x in range(w):
+			var u := float(x) / float(w - 1)
+			var end_fade := clampf(1.0 - pow((u - 0.5) * 2.0, 4.0) * 0.45, 0.42, 1.0)
+			var glow := clampf((0.40 + 0.60 * warm_band) * end_fade, 0.22, 1.0)
+			var r := lerpf(0.02, 0.11, glow * glow)
+			var g := lerpf(0.18, 0.56, glow)
+			var b := lerpf(0.07, 0.20, glow)
+			# Subtle dark bevel line along the bottom lip
+			if rim_dist < 0.045:
+				r *= 0.65; g *= 0.70; b *= 0.65
+			img.set_pixel(x, y, Color(r, g, b, 1.0))
+	var tex := ImageTexture.create_from_image(img)
 	var mat := StandardMaterial3D.new()
-	mat.resource_name = "BankerEmeraldGlass_" + name_suffix
-	mat.albedo_color = Color(0.06, 0.40, 0.16)
+	mat.resource_name = "RpgBankerEmeraldShade"
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(0.92, 1.0, 0.92)
 	mat.roughness = 0.20
 	mat.metallic = 0.0
-	mat.metallic_specular = 0.28
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.metallic_specular = 0.36
 	mat.emission_enabled = true
-	mat.emission = Color(0.08, 0.60, 0.22)
-	mat.emission_energy_multiplier = 1.35
-	mi.material_override = mat
+	mat.emission_texture = tex
+	mat.emission_energy_multiplier = 0.82
+	return mat
 
-	# Inner glowing warm incandescent bulb
-	var bulb := MeshInstance3D.new()
-	bulb.name = "Bulb"
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.012
-	cyl.bottom_radius = 0.012
-	cyl.height = length * 0.72
-	bulb.mesh = cyl
-	bulb.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	bulb.position = Vector3(0.0, radius * 0.20, 0.0)
-	var bmat := StandardMaterial3D.new()
-	bmat.resource_name = "BankerBulbLit"
-	bmat.albedo_color = Color(1.0, 0.95, 0.82)
-	bmat.emission_enabled = true
-	bmat.emission = Color(1.0, 0.88, 0.60)
-	bmat.emission_energy_multiplier = 2.8
-	bulb.material_override = bmat
-	mi.add_child(bulb)
 
-	# Local warm omni light casting a soft golden pool on the reading table / catalog surface
-	var lamp_light := OmniLight3D.new()
-	lamp_light.name = "ShadePoolLight"
-	lamp_light.light_color = Color(1.0, 0.88, 0.62)
-	lamp_light.light_energy = 0.85
-	lamp_light.omni_range = 2.4
-	lamp_light.omni_attenuation = 1.35
-	lamp_light.shadow_enabled = false
-	lamp_light.position = Vector3(0.0, -0.04, 0.0)
-	mi.add_child(lamp_light)
+## Strips the GLB's backward cable-reel lamp heads on a runtime ArrayMesh duplicate (never modifying the GLB asset)
+## and mounts authentic 3D Emeralite green glass half-cylinder banker's lamps over warm glowing bulbs.
+static func _rebuild_library_banker_lamps(prop_node: Node3D, lamp_specs: Array) -> void:
+	# Step 1: Trim old cable-reel lamp head triangles (Brass, BankerGlass, LampGlass above cut_y near each lamp cx)
+	for mi_v in prop_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_v as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var src_mesh := mi.mesh as ArrayMesh
+		if src_mesh == null:
+			continue
+		var new_mesh := ArrayMesh.new()
+		var modified := false
+		for s in range(src_mesh.get_surface_count()):
+			var mat := mi.get_active_material(s)
+			var rname := mat.resource_name if mat != null else ""
+			var arrays := src_mesh.surface_get_arrays(s)
+			var prim: Mesh.PrimitiveType = src_mesh.surface_get_primitive_type(s)
+			var filter_this := rname.contains("Brass") or rname.contains("BankerGlass") or rname.contains("LampGlass")
+			if not filter_this or prim != Mesh.PRIMITIVE_TRIANGLES or arrays.is_empty():
+				new_mesh.add_surface_from_arrays(prim, arrays)
+				if mat != null:
+					new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, mat)
+				continue
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var has_nrm: bool = arrays[Mesh.ARRAY_NORMAL] != null
+			var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if has_nrm else PackedVector3Array()
+			var has_uv: bool = arrays[Mesh.ARRAY_TEX_UV] != null
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if has_uv else PackedVector2Array()
+			var has_idx: bool = arrays[Mesh.ARRAY_INDEX] != null
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if has_idx else PackedInt32Array()
+			var tri_count := (indices.size() / 3) if has_idx else (verts.size() / 3)
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var kept := 0
+			for t in range(tri_count):
+				var i0 := indices[t * 3] if has_idx else (t * 3)
+				var i1 := indices[t * 3 + 1] if has_idx else (t * 3 + 1)
+				var i2 := indices[t * 3 + 2] if has_idx else (t * 3 + 2)
+				var v0 := verts[i0]
+				var v1 := verts[i1]
+				var v2 := verts[i2]
+				var c := (v0 + v1 + v2) / 3.0
+				var drop := false
+				for sp_v in lamp_specs:
+					var sp: Dictionary = sp_v as Dictionary
+					var lcx := float(sp["cx"])
+					var cut_y := float(sp["cut_y"])
+					var cut_r := float(sp["cut_r"])
+					if c.y >= cut_y and absf(c.x - lcx) <= cut_r:
+						drop = true
+						break
+				if drop:
+					modified = true
+					continue
+				for idx: int in [i0, i1, i2]:
+					if has_nrm:
+						st.set_normal(norms[idx])
+					if has_uv:
+						st.set_uv(uvs[idx])
+					st.add_vertex(verts[idx])
+				kept += 1
+			if kept > 0:
+				var surf_arrs := st.commit_to_arrays()
+				new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surf_arrs)
+				if mat != null:
+					new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, mat)
+		if modified:
+			mi.mesh = new_mesh
+			for si in range(new_mesh.get_surface_count()):
+				mi.set_surface_override_material(si, null)
 
-	parent.add_child(mi)
+	# Step 2: Mount full glowing emerald half-cylinder banker's lamps onto the intact brass pedestals
+	var emerald_mat := _banker_emerald_shade_material()
+	var liner_mat := StandardMaterial3D.new()
+	liner_mat.resource_name = "RpgBankerWhiteLiner"
+	liner_mat.albedo_color = Color(0.98, 0.93, 0.78)
+	liner_mat.roughness = 0.35
+	liner_mat.emission_enabled = true
+	liner_mat.emission = Color(1.0, 0.88, 0.56)
+	liner_mat.emission_energy_multiplier = 1.25
+
+	var bulb_mat := StandardMaterial3D.new()
+	bulb_mat.resource_name = "RpgBankerWarmBulb"
+	bulb_mat.albedo_color = Color(1.0, 0.95, 0.80)
+	bulb_mat.roughness = 0.15
+	bulb_mat.emission_enabled = true
+	bulb_mat.emission = Color(1.0, 0.90, 0.62)
+	bulb_mat.emission_energy_multiplier = 2.2
+
+	var brass_mat := StandardMaterial3D.new()
+	brass_mat.resource_name = "RpgBankerAgedBrass"
+	brass_mat.albedo_color = Color(0.56, 0.39, 0.14)
+	brass_mat.metallic = 0.72
+	brass_mat.roughness = 0.34
+	brass_mat.metallic_specular = 0.45
+	brass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	for sp_v in lamp_specs:
+		var sp: Dictionary = sp_v as Dictionary
+		var lname := String(sp["name"])
+		var cx := float(sp["cx"])
+		var stem_y := float(sp["stem_y"])
+		var stem_z := float(sp["stem_z"])
+		var shade_y := float(sp["shade_y"])
+		var shade_z := float(sp["shade_z"])
+		var length := float(sp["length"])
+		var rad := float(sp["radius"])
+		var half_l := length * 0.5
+
+		var lamp_root := Node3D.new()
+		lamp_root.name = "RpgLibraryBankerLamp_" + lname
+		lamp_root.set_meta("rpg_banker_lamp", true)
+		prop_node.add_child(lamp_root)
+
+		# Slender vertical stem + graceful forward brass swan neck to the shade yoke
+		var stem_h := maxf(0.08, (shade_y - stem_y) + 0.01)
+		_cyl(lamp_root, 0.013, stem_h, Vector3(cx, stem_y + stem_h * 0.5, stem_z), brass_mat, Vector3.ZERO, 10)
+		var collar := CylinderMesh.new()
+		collar.top_radius = 0.022
+		collar.bottom_radius = 0.026
+		collar.height = 0.032
+		collar.radial_segments = 12
+		_add(lamp_root, collar, brass_mat, Vector3(cx, stem_y + 0.016, stem_z))
+		# Forward arm connecting stem top to shade pivot yoke
+		var arm_len := absf(shade_z - stem_z) + 0.02
+		_cyl(lamp_root, 0.010, arm_len, Vector3(cx, shade_y + 0.015, (stem_z + shade_z) * 0.5), brass_mat, Vector3(90.0, 0.0, 0.0), 8)
+		# Delicate brass pull-chain hanging down in front of the stem
+		_cyl(lamp_root, 0.0028, 0.11, Vector3(cx + 0.048, shade_y - 0.08, shade_z + 0.01), brass_mat, Vector3.ZERO, 6)
+		var finial := SphereMesh.new()
+		finial.radius = 0.009
+		finial.height = 0.018
+		_add(lamp_root, finial, brass_mat, Vector3(cx + 0.048, shade_y - 0.138, shade_z + 0.01))
+
+		# Tilted shade head (angled 15° forward so the glowing green half-cylinder hood faces the camera & desk naturally)
+		var head := Node3D.new()
+		head.name = "ShadeHead"
+		head.position = Vector3(cx, shade_y, shade_z)
+		head.rotation_degrees = Vector3(15.0, 0.0, 0.0)
+		lamp_root.add_child(head)
+
+		# 1. Outer emerald cased-glass half-cylinder shade (arc -10 deg front-bottom over top to 190 deg back-bottom)
+		var segs := 20
+		var a_start := deg_to_rad(-10.0)
+		var a_end := deg_to_rad(190.0)
+		var outer_st := SurfaceTool.new()
+		outer_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var inner_st := SurfaceTool.new()
+		inner_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cap_st := SurfaceTool.new()
+		cap_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var inner_r := rad - 0.008
+		for i in range(segs):
+			var t0 := float(i) / float(segs)
+			var t1 := float(i + 1) / float(segs)
+			var a0 := lerpf(a_start, a_end, t0)
+			var a1 := lerpf(a_start, a_end, t1)
+			# Local frame: +Z is front toward camera, +Y is up, X is along the lamp cylinder axis
+			var n0 := Vector3(0.0, sin(a0), cos(a0))
+			var n1 := Vector3(0.0, sin(a1), cos(a1))
+			var ol0 := Vector3(-half_l, n0.y * rad, n0.z * rad)
+			var or0 := Vector3(half_l, n0.y * rad, n0.z * rad)
+			var ol1 := Vector3(-half_l, n1.y * rad, n1.z * rad)
+			var or1 := Vector3(half_l, n1.y * rad, n1.z * rad)
+
+			# Outer curved green glass (Godot CW outward normal n0/n1)
+			outer_st.set_normal(n0); outer_st.set_uv(Vector2(0.0, t0)); outer_st.add_vertex(ol0)
+			outer_st.set_normal(n1); outer_st.set_uv(Vector2(0.0, t1)); outer_st.add_vertex(ol1)
+			outer_st.set_normal(n1); outer_st.set_uv(Vector2(1.0, t1)); outer_st.add_vertex(or1)
+
+			outer_st.set_normal(n0); outer_st.set_uv(Vector2(0.0, t0)); outer_st.add_vertex(ol0)
+			outer_st.set_normal(n1); outer_st.set_uv(Vector2(1.0, t1)); outer_st.add_vertex(or1)
+			outer_st.set_normal(n0); outer_st.set_uv(Vector2(1.0, t0)); outer_st.add_vertex(or0)
+
+			# Inner warm white cased-glass liner (Godot CW inward normal -n0/-n1)
+			var il0 := Vector3(-half_l + 0.004, n0.y * inner_r, n0.z * inner_r)
+			var ir0 := Vector3(half_l - 0.004, n0.y * inner_r, n0.z * inner_r)
+			var il1 := Vector3(-half_l + 0.004, n1.y * inner_r, n1.z * inner_r)
+			var ir1 := Vector3(half_l - 0.004, n1.y * inner_r, n1.z * inner_r)
+
+			inner_st.set_normal(-n0); inner_st.set_uv(Vector2(0.0, t0)); inner_st.add_vertex(il0)
+			inner_st.set_normal(-n0); inner_st.set_uv(Vector2(1.0, t0)); inner_st.add_vertex(ir0)
+			inner_st.set_normal(-n1); inner_st.set_uv(Vector2(1.0, t1)); inner_st.add_vertex(ir1)
+
+			inner_st.set_normal(-n0); inner_st.set_uv(Vector2(0.0, t0)); inner_st.add_vertex(il0)
+			inner_st.set_normal(-n1); inner_st.set_uv(Vector2(1.0, t1)); inner_st.add_vertex(ir1)
+			inner_st.set_normal(-n1); inner_st.set_uv(Vector2(0.0, t1)); inner_st.add_vertex(il1)
+
+			# Thin half-moon brass end caps matching ONLY the arched shade (Godot CW outward normals)
+			var c_left := Vector3(-half_l - 0.002, 0.0, 0.0)
+			var cl0 := Vector3(-half_l - 0.002, n0.y * (rad + 0.002), n0.z * (rad + 0.002))
+			var cl1 := Vector3(-half_l - 0.002, n1.y * (rad + 0.002), n1.z * (rad + 0.002))
+			cap_st.set_normal(Vector3(-1, 0, 0)); cap_st.add_vertex(c_left)
+			cap_st.set_normal(Vector3(-1, 0, 0)); cap_st.add_vertex(cl0)
+			cap_st.set_normal(Vector3(-1, 0, 0)); cap_st.add_vertex(cl1)
+
+			var c_right := Vector3(half_l + 0.002, 0.0, 0.0)
+			var cr0 := Vector3(half_l + 0.002, n0.y * (rad + 0.002), n0.z * (rad + 0.002))
+			var cr1 := Vector3(half_l + 0.002, n1.y * (rad + 0.002), n1.z * (rad + 0.002))
+			cap_st.set_normal(Vector3(1, 0, 0)); cap_st.add_vertex(c_right)
+			cap_st.set_normal(Vector3(1, 0, 0)); cap_st.add_vertex(cr1)
+			cap_st.set_normal(Vector3(1, 0, 0)); cap_st.add_vertex(cr0)
+
+		var shade_mi := MeshInstance3D.new()
+		shade_mi.name = "EmeraldShade"
+		shade_mi.mesh = outer_st.commit()
+		shade_mi.material_override = emerald_mat
+		shade_mi.set_meta("rpg_banker_shade", true)
+		head.add_child(shade_mi)
+
+		var liner_mi := MeshInstance3D.new()
+		liner_mi.name = "WhiteGlassLiner"
+		liner_mi.mesh = inner_st.commit()
+		liner_mi.material_override = liner_mat
+		head.add_child(liner_mi)
+
+		var caps_mi := MeshInstance3D.new()
+		caps_mi.name = "BrassEndCaps"
+		caps_mi.mesh = cap_st.commit()
+		caps_mi.material_override = brass_mat
+		head.add_child(caps_mi)
+
+		# Small brass swivel knobs at the two ends of the shade + brass end-arms from stem
+		for side: float in [-1.0, 1.0]:
+			var knob := SphereMesh.new()
+			knob.radius = 0.015
+			knob.height = 0.030
+			_add(head, knob, brass_mat, Vector3(side * (half_l + 0.012), 0.018, 0.0))
+
+		# Warm frosted tubular showcase bulb nestled cleanly inside the half-cylinder shade
+		var bulb := CapsuleMesh.new()
+		bulb.radius = 0.018
+		bulb.height = length * 0.58
+		var bulb_mi := _add(head, bulb, bulb_mat, Vector3(0.0, 0.022, 0.0), Vector3(0.0, 0.0, 90.0))
+		bulb_mi.name = "WarmBulb"
+
 

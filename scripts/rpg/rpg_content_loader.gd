@@ -392,8 +392,12 @@ static func has_token(token: String, clues: Array[String], flags: Dictionary, ca
 	return bool(flags.get(token, false))
 
 
-## Evaluates a `requires` dictionary against held clues, flags, and trust values.
-## Supports `has`, `lacks`, `any`, `two_of`, `trust`, `unless`, and `count_of` (with arbitrary nesting).
+static func is_end_target(target_id: String) -> bool:
+	return target_id == "END" or target_id == "END_GAME"
+
+
+## Evaluates a `requires` dictionary (`has`, `lacks`, `any`, `two_of`, `trust`, `unless`, `count_of`)
+## recursively against held clues, flags, and trust values. All parts of one `requires` must be met.
 static func requirements_met(req: Variant, clues: Array[String], flags: Dictionary, case_id: String = "case_one", trust: Dictionary = {}) -> bool:
 	if req == null or not (req is Dictionary):
 		return true
@@ -431,31 +435,30 @@ static func requirements_met(req: Variant, clues: Array[String], flags: Dictiona
 	if r.has("trust") and r["trust"] is Dictionary:
 		var tr_req: Dictionary = r["trust"] as Dictionary
 		for who_v in tr_req.keys():
-			var who_key := String(who_v).to_lower()
-			var min_trust := int(tr_req[who_v])
-			var current_trust := int(trust.get(who_key, 0))
-			if current_trust < min_trust:
+			var who := String(who_v)
+			var needed := int(tr_req[who_v])
+			if int(trust.get(who, 0)) < needed:
 				return false
 	if r.has("unless") and r["unless"] is Dictionary:
 		if requirements_met(r["unless"], clues, flags, case_id, trust):
 			return false
 	if r.has("count_of") and r["count_of"] is Dictionary:
-		var co_dict: Dictionary = r["count_of"] as Dictionary
-		var needed := int(co_dict.get("n", 1))
-		var of_arr: Variant = co_dict.get("of", [])
-		var hits := 0
-		if of_arr is Array:
-			for item in (of_arr as Array):
-				if requirements_met(item, clues, flags, case_id, trust):
-					hits += 1
-					if hits >= needed:
+		var co: Dictionary = r["count_of"] as Dictionary
+		var need_n := int(co.get("n", 0))
+		var of_v: Variant = co.get("of", [])
+		var met_n := 0
+		if of_v is Array:
+			for sub_req in (of_v as Array):
+				if requirements_met(sub_req, clues, flags, case_id, trust):
+					met_n += 1
+					if met_n >= need_n:
 						break
-		if hits < needed:
+		if met_n < need_n:
 			return false
 	return true
 
 
-static func _req_has_clue(req: Variant) -> bool:
+static func _req_references_clue(req: Variant) -> bool:
 	if not (req is Dictionary):
 		return false
 	var r: Dictionary = req as Dictionary
@@ -464,25 +467,23 @@ static func _req_has_clue(req: Variant) -> bool:
 			for tok_v in (r[key] as Array):
 				if is_clue_id(String(tok_v)):
 					return true
-	if r.has("unless") and _req_has_clue(r["unless"]):
-		return true
 	if r.has("count_of") and r["count_of"] is Dictionary:
-		var of_arr: Variant = (r["count_of"] as Dictionary).get("of", [])
-		if of_arr is Array:
-			for item in (of_arr as Array):
-				if _req_has_clue(item):
+		var of_v: Variant = (r["count_of"] as Dictionary).get("of", [])
+		if of_v is Array:
+			for sub_req in (of_v as Array):
+				if _req_references_clue(sub_req):
 					return true
 	return false
 
 
 ## Returns true if a choice's `requires` block depends on holding at least one clue ID.
 static func choice_requires_clue(ln: Dictionary) -> bool:
-	return _req_has_clue(ln.get("requires", null))
+	return _req_references_clue(ln.get("requires", null))
 
 
 static func _expand_target(target_id: String, lines_by_id: Dictionary, groups: Dictionary, variants: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	if target_id == "END" or target_id == "END_GAME" or not lines_by_id.has(target_id):
+	if is_end_target(target_id) or not lines_by_id.has(target_id):
 		out.append(target_id)
 		return out
 	var t_ln: Dictionary = lines_by_id[target_id]
@@ -504,16 +505,13 @@ static func _expand_target(target_id: String, lines_by_id: Dictionary, groups: D
 	return out
 
 
-static func _validate_requires(req_val: Variant, ctx: String, clues_by_id: Dictionary, errors: Array[String]) -> void:
+static func _validate_requires(req_val: Variant, ctx: String, clues_by_id: Dictionary, trust_dict: Dictionary, t_min: int, t_max: int, errors: Array[String]) -> void:
 	if not (req_val is Dictionary):
 		errors.append("%s: requires must be an object" % ctx)
 		return
 	var rq_d: Dictionary = req_val as Dictionary
 	for rk_v in rq_d.keys():
 		var rk := String(rk_v)
-		if not (rk in ["has", "lacks", "any", "two_of", "trust", "unless", "count_of"]):
-			errors.append("%s: unknown requires key '%s'" % [ctx, rk])
-			continue
 		if rk in ["has", "lacks", "any", "two_of"]:
 			if not (rq_d[rk_v] is Array):
 				errors.append("%s: requires.%s must be an array" % [ctx, rk])
@@ -526,34 +524,42 @@ static func _validate_requires(req_val: Variant, ctx: String, clues_by_id: Dicti
 				if is_clue_id(tok) and not clues_by_id.has(tok):
 					errors.append("%s: requires.%s references missing clue '%s'" % [ctx, rk, tok])
 		elif rk == "trust":
-			if not (rq_d["trust"] is Dictionary):
-				errors.append("%s: requires.trust must be an object" % ctx)
+			if not (rq_d[rk_v] is Dictionary) or (rq_d[rk_v] as Dictionary).is_empty():
+				errors.append("%s: requires.trust must be a non-empty object" % ctx)
 				continue
-			var tr_d: Dictionary = rq_d["trust"] as Dictionary
+			var tr_d: Dictionary = rq_d[rk_v] as Dictionary
 			for who_v in tr_d.keys():
-				var min_v := int(tr_d[who_v])
-				if min_v < 0 or min_v > 5:
-					errors.append("%s: requires.trust.%s out of 0..5 range (%d)" % [ctx, String(who_v), min_v])
+				var who := String(who_v)
+				if not trust_dict.has(who):
+					errors.append("%s: requires.trust references unknown trust key '%s'" % [ctx, who])
+				var tv_raw: Variant = tr_d[who_v]
+				if not (tv_raw is int or tv_raw is float):
+					errors.append("%s: requires.trust.%s must be a number" % [ctx, who])
+				else:
+					var tv := int(tv_raw)
+					if tv < t_min or tv > t_max:
+						errors.append("%s: requires.trust.%s value %d outside %d..%d" % [ctx, who, tv, t_min, t_max])
 		elif rk == "unless":
-			if not (rq_d["unless"] is Dictionary):
-				errors.append("%s: requires.unless must be an object" % ctx)
-				continue
-			_validate_requires(rq_d["unless"], ctx + " -> unless", clues_by_id, errors)
+			_validate_requires(rq_d[rk_v], "%s.unless" % ctx, clues_by_id, trust_dict, t_min, t_max, errors)
 		elif rk == "count_of":
-			if not (rq_d["count_of"] is Dictionary):
+			if not (rq_d[rk_v] is Dictionary):
 				errors.append("%s: requires.count_of must be an object" % ctx)
 				continue
-			var co_d: Dictionary = rq_d["count_of"] as Dictionary
-			var n := int(co_d.get("n", 0))
-			if n < 1:
+			var co: Dictionary = rq_d[rk_v] as Dictionary
+			var n_raw: Variant = co.get("n", null)
+			var of_v: Variant = co.get("of", null)
+			if not (n_raw is int or n_raw is float) or int(n_raw) < 1:
 				errors.append("%s: requires.count_of.n must be >= 1" % ctx)
-			var of_v: Variant = co_d.get("of", null)
-			if not (of_v is Array):
-				errors.append("%s: requires.count_of.of must be an array" % ctx)
-			else:
-				var of_arr: Array = of_v as Array
-				for idx in range(of_arr.size()):
-					_validate_requires(of_arr[idx], ctx + " -> count_of[%d]" % idx, clues_by_id, errors)
+			if not (of_v is Array) or (of_v as Array).is_empty():
+				errors.append("%s: requires.count_of.of must be a non-empty array" % ctx)
+				continue
+			var of_arr: Array = of_v as Array
+			if (n_raw is int or n_raw is float) and of_arr.size() < int(n_raw):
+				errors.append("%s: requires.count_of.of has %d entries (< n=%d)" % [ctx, of_arr.size(), int(n_raw)])
+			for sub_i in range(of_arr.size()):
+				_validate_requires(of_arr[sub_i], "%s.count_of[%d]" % [ctx, sub_i], clues_by_id, trust_dict, t_min, t_max, errors)
+		else:
+			errors.append("%s: unknown requires key '%s'" % [ctx, rk])
 
 
 static func _validate_effects(effs_val: Variant, ctx: String, clues_by_id: Dictionary, trust_dict: Dictionary, conclusions_by_id: Dictionary, errors: Array[String]) -> void:
@@ -681,6 +687,8 @@ static func validate_all() -> Array[String]:
 	for sid_v in (all_cases_data.get("scene_order", []) as Array):
 		var sid := String(sid_v)
 		var sc: Dictionary = scenes[sid]
+		if sc.has("requires"):
+			_validate_requires(sc["requires"], "scene %s" % sid, clues_by_id, trust_dict, t_min, t_max, errors)
 		var lines_by_id: Dictionary = sc.get("lines_by_id", {})
 		var groups: Dictionary = sc.get("groups", {})
 		var variants: Dictionary = sc.get("variants", {})
@@ -688,11 +696,9 @@ static func validate_all() -> Array[String]:
 		if not lines_by_id.has(start_id):
 			errors.append("scene %s: start line '%s' missing" % [sid, start_id])
 			continue
-		if sc.has("requires"):
-			_validate_requires(sc["requires"], "scene %s" % sid, clues_by_id, errors)
 
 		# Build directed adjacency graph (forward and reverse) for reachability & dead-end checks
-		var fwd: Dictionary = {} # node_id -> Array[String] (including "END" and "END_GAME")
+		var fwd: Dictionary = {} # node_id -> Array[String] (including "END" / "END_GAME")
 		var rev: Dictionary = {"END": [], "END_GAME": []}
 		for lid_v in lines_by_id.keys():
 			var lid := String(lid_v)
@@ -712,7 +718,7 @@ static func validate_all() -> Array[String]:
 				if twho == "" or not show_people.has(twho):
 					errors.append("%s: talk person '%s' missing from show_clues.json" % [ctx, twho])
 			if ln.has("requires"):
-				_validate_requires(ln["requires"], ctx, clues_by_id, errors)
+				_validate_requires(ln["requires"], ctx, clues_by_id, trust_dict, t_min, t_max, errors)
 
 			var targets: Array[String] = []
 			if ln.has("check"):
@@ -725,13 +731,13 @@ static func validate_all() -> Array[String]:
 					errors.append("%s: check difficulty %d outside 7..13" % [ctx, diff])
 				for branch in ["on_pass", "on_fail"]:
 					var tgt := String(chk.get(branch, ""))
-					if tgt == "" or (tgt != "END" and tgt != "END_GAME" and not lines_by_id.has(tgt)):
+					if tgt == "" or (not is_end_target(tgt) and not lines_by_id.has(tgt)):
 						errors.append("%s: missing check.%s target '%s'" % [ctx, branch, tgt])
 					else:
 						targets.append(tgt)
 			else:
 				var nxt := String(ln.get("next", ""))
-				if nxt == "" or (nxt != "END" and nxt != "END_GAME" and not lines_by_id.has(nxt)):
+				if nxt == "" or (not is_end_target(nxt) and not lines_by_id.has(nxt)):
 					errors.append("%s: missing next target '%s'" % [ctx, nxt])
 				else:
 					targets.append(nxt)
@@ -757,7 +763,7 @@ static func validate_all() -> Array[String]:
 		var reachable: Dictionary = {}
 		var q: Array[String] = []
 		for sl in _expand_target(start_id, lines_by_id, groups, variants):
-			if sl != "END" and sl != "END_GAME" and not reachable.has(sl):
+			if not is_end_target(sl) and not reachable.has(sl):
 				reachable[sl] = true
 				q.append(sl)
 
@@ -765,7 +771,7 @@ static func validate_all() -> Array[String]:
 			var cur: String = q.pop_front()
 			for nxt in (fwd.get(cur, []) as Array):
 				var ns := String(nxt)
-				if ns == "END" or ns == "END_GAME":
+				if is_end_target(ns):
 					continue
 				if not reachable.has(ns):
 					reachable[ns] = true
@@ -776,7 +782,7 @@ static func validate_all() -> Array[String]:
 			if not reachable.has(lid):
 				errors.append("scene %s: unreachable line '%s'" % [sid, lid])
 
-		# Reverse BFS from END and END_GAME to ensure zero dead ends
+		# Reverse BFS from END / END_GAME to ensure zero dead ends
 		var can_end: Dictionary = {"END": true, "END_GAME": true}
 		var rq: Array[String] = ["END", "END_GAME"]
 		while not rq.is_empty():
@@ -790,7 +796,7 @@ static func validate_all() -> Array[String]:
 		for lid_v in reachable.keys():
 			var lid := String(lid_v)
 			if not can_end.has(lid):
-				errors.append("scene %s: dead-end line '%s' cannot reach END or END_GAME" % [sid, lid])
+				errors.append("scene %s: dead-end line '%s' cannot reach END" % [sid, lid])
 
 	# Validate show_clues.json completely
 	if show_people.is_empty():
@@ -825,7 +831,7 @@ static func validate_all() -> Array[String]:
 					var entry: Dictionary = entry_v as Dictionary
 					var ectx := "show_clues.json: person '%s' clue '%s'" % [person, cid]
 					if entry.has("requires"):
-						_validate_requires(entry["requires"], ectx, clues_by_id, errors)
+						_validate_requires(entry["requires"], ectx, clues_by_id, trust_dict, t_min, t_max, errors)
 					var elines: Variant = entry.get("lines", [])
 					if not (elines is Array) or (elines as Array).is_empty():
 						errors.append("%s entry has empty lines" % ectx)

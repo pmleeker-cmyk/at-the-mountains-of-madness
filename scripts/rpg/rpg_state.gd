@@ -119,16 +119,13 @@ func start_new_case(storage_dir: String, slot_idx: int = -1, preserve_rng_seed: 
 
 
 ## Begins a playable scene (S1, S2, or S3), placing Dyer at that room's spawn and entering its start line.
-## Skips scene if its `requires` is not met.
 func begin_scene(target_scene_id: String) -> bool:
 	_ensure_loaded()
 	var scenes: Dictionary = _all_cases.get("scenes", {})
 	if not scenes.has(target_scene_id):
 		return false
-	var sc: Dictionary = scenes[target_scene_id]
-	if sc.has("requires") and not RpgContentLoader.requirements_met(sc.get("requires"), clues, flags, case_id, trust):
-		return false
 	scene_id = target_scene_id
+	var sc: Dictionary = scenes[scene_id]
 	case_id = String(sc.get("case", case_id))
 	room_id = String(sc.get("room", "study"))
 	awaiting_room_explore = false
@@ -156,22 +153,31 @@ func begin_scene(target_scene_id: String) -> bool:
 	return true
 
 
-func next_playable_scene_id() -> String:
-	var idx := PLAYABLE_SCENES.find(scene_id)
+func scene_requirements_met(target_scene_id: String) -> bool:
+	var sc := get_scene_by_id(target_scene_id)
+	if sc.is_empty():
+		return false
+	if not sc.has("requires"):
+		return true
+	var sc_case := String(sc.get("case", case_id))
+	return RpgContentLoader.requirements_met(sc.get("requires"), clues, flags, sc_case, trust)
+
+
+## Finds the next scene after `from_scene_id` in `scene_list` whose scene-level `requires` is met,
+## skipping any scene whose `requires` is not met (README.md: "A scene may have requires. Skip the scene if it is not met.").
+func next_eligible_scene_in(scene_list: Array[String], from_scene_id: String) -> String:
+	var idx := scene_list.find(from_scene_id)
 	if idx < 0:
 		return ""
-	var candidate_idx := idx + 1
-	while candidate_idx < PLAYABLE_SCENES.size():
-		var cand_id: String = PLAYABLE_SCENES[candidate_idx]
-		var sc := get_scene_by_id(cand_id)
-		if sc.is_empty():
-			candidate_idx += 1
-			continue
-		if sc.has("requires") and not RpgContentLoader.requirements_met(sc.get("requires"), clues, flags, case_id, trust):
-			candidate_idx += 1
-			continue
-		return cand_id
+	for i in range(idx + 1, scene_list.size()):
+		var cand := scene_list[i]
+		if scene_requirements_met(cand):
+			return cand
 	return ""
+
+
+func next_playable_scene_id() -> String:
+	return next_eligible_scene_in(PLAYABLE_SCENES, scene_id)
 
 
 func get_scene_by_id(sid: String) -> Dictionary:
@@ -417,7 +423,7 @@ func _resolve_next_visible_id(start_id: String) -> String:
 	var lines_by_id: Dictionary = sc.get("lines_by_id", {})
 	var variants: Dictionary = sc.get("variants", {})
 
-	while cur != "" and cur != "END" and cur != "END_GAME":
+	while cur != "" and not RpgContentLoader.is_end_target(cur):
 		if visited.has(cur):
 			return "END"
 		visited[cur] = true
@@ -441,14 +447,15 @@ func _resolve_next_visible_id(start_id: String) -> String:
 			cur = String(ln.get("next", "END"))
 			continue
 		return cur
-	return cur if cur == "END_GAME" else "END"
+	return cur if RpgContentLoader.is_end_target(cur) else "END"
 
 
-func _handle_scene_end() -> void:
+func _handle_scene_end(is_end_game: bool = false) -> void:
 	awaiting_room_explore = false
 	clue_picker_open = false
 	active_show_clue_queue.clear()
-	if game_ended:
+	if is_end_game:
+		game_ended = true
 		scene_ended = true
 		pending_scene_transition = ""
 		return
@@ -491,14 +498,12 @@ func _update_staging_for_line(target_id: String, ln: Dictionary) -> void:
 
 func _enter_line(target_id: String, clear_transcript: bool = false) -> void:
 	var resolved_id := _resolve_next_visible_id(target_id)
-	if resolved_id == "END" or resolved_id == "END_GAME":
-		if resolved_id == "END_GAME":
-			game_ended = true
-		_handle_scene_end()
+	if RpgContentLoader.is_end_target(resolved_id):
+		_handle_scene_end(resolved_id == "END_GAME")
 		return
 	var ln := get_line(resolved_id)
 	if ln.is_empty():
-		_handle_scene_end()
+		_handle_scene_end(false)
 		return
 	current_line_id = resolved_id
 	if clear_transcript:
@@ -532,9 +537,9 @@ func _enter_line(target_id: String, clear_transcript: bool = false) -> void:
 	# If the line immediately transitions (after skipping unmet-requires lines) into an in-dialogue choice group,
 	# expose those choices directly below this line so the player sees prompt + choices together.
 	var nxt := String(ln.get("next", ""))
-	if nxt != "" and nxt != "END" and nxt != "END_GAME":
+	if nxt != "" and not RpgContentLoader.is_end_target(nxt):
 		var nxt_resolved := _resolve_next_visible_id(nxt)
-		if nxt_resolved != "" and nxt_resolved != "END" and nxt_resolved != "END_GAME":
+		if nxt_resolved != "" and not RpgContentLoader.is_end_target(nxt_resolved):
 			var nxt_ln := get_line(nxt_resolved)
 			var nxt_grp := String(nxt_ln.get("group", ""))
 			if nxt_grp != "" and not (scene_id == "S1" and nxt_grp == STUDY_EXPLORE_GROUP):
@@ -632,7 +637,7 @@ func show_clue_to_person(clue_id: String) -> Dictionary:
 ## Advances a non-choice line (or queued show_clues.json response line).
 ## Returns the new state: "line", "choices", "explore", "transition", or "end".
 func advance_line() -> String:
-	if not active or scene_ended or game_ended:
+	if not active or scene_ended:
 		return "end"
 	if pending_scene_transition != "":
 		return "transition"

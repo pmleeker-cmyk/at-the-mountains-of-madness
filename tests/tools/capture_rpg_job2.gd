@@ -272,7 +272,21 @@ func _run() -> void:
 		for _i in range(50):
 			_main.step_simulation(DT)
 
-		# 7. SPOILER: Scene 3 Orne Library talk shot AFTER asking a question (S3-500) so the full answer + whole choices + overflow cue are visible
+		# 7. Non-spoiler Orne Library close-up: reading table with two glowing green half-cylinder lamps & Gothic arch window behind (zero story text)
+		var prev_lib_cam := RpgStudyStage.camera_for_room_and_focus("library", "armitage")
+		_main.rpg.ui._dialogue_layer.visible = false
+		_main.rpg.ui._explore_layer.visible = false
+		_main.actors.set_rpg_camera_target(Vector3(15.65, 2.25, 1.15), Vector3(17.15, 1.75, -2.25), 46.0, true)
+		for _i in range(20):
+			_main.step_simulation(DT)
+		_save_img(await _snap_img(), "library_reading_table_window_720p")
+		_main.actors.set_rpg_camera_target(prev_lib_cam["pos"] as Vector3, prev_lib_cam["look_at"] as Vector3, float(prev_lib_cam["fov"]), true)
+		_main.rpg.ui._dialogue_layer.visible = true
+		_main.rpg.ui.sync_from_state(_main.rpg.state, _main.actors.camera)
+		for _i in range(10):
+			_main.step_simulation(DT)
+
+		# 8. SPOILER: Scene 3 Orne Library talk shot AFTER asking a question (S3-500) so the full answer + whole choices + overflow cue are visible
 		TestRpgJob1Study._choose_by_id(_main, "S3-500")
 		TestRpgJob1Study._advance_until_explore_or_choices(_main)
 		for _i in range(12):
@@ -302,15 +316,7 @@ func _run() -> void:
 		TestRpgJob1Study._choose_by_id(_main, "S2-062")
 		TestRpgJob1Study._advance_until_explore_or_choices(_main)
 		TestRpgJob1Study._complete_room_transition(_main)
+		TestRpgJob1Study._advance_until_explore_or_choices(_main)
 		await _capture_room_suite("library", "library")
-
-		# Close picture of the reading table with the banker's lamps and Gothic window behind it
-		_main.rpg.ui._dialogue_layer.visible = false
-		_main.rpg.ui._explore_layer.visible = false
-		_main.actors.set_rpg_camera_target(Vector3(16.50, 1.75, 0.50), Vector3(16.50, 1.15, -1.80), 38.0, true)
-		for _i in range(16):
-			_main.step_simulation(DT)
-		var table_win_img := await _snap_img()
-		_save_img(table_win_img, "library_reading_table_window_1080p")
 
 	get_tree().quit(0)
