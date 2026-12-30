@@ -71,5 +71,7 @@ For each new room: 1920x1080 on High and on Low, 320x180 and gray, with no story
 
 ## Coming next, not now
 
+Paul plays Job 2 before Job 3 starts. Do not start Job 3 until this file says READY for it.
+
 1. Job 3: Case One's second half, and the caseboard. The caseboard moved there, because Scene 5 is where the player first needs it.
 2. Job 4: Case Two.
