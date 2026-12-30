@@ -46,3 +46,17 @@ White edges, visible seams, gaps in walls, objects that float or cut through eac
 ## For Claude, after a merge
 
 Save one picture of the new room with no story text to the Drive folder "Concept Screens" (1ftsJW5uCHa-sHUD6hiP_E75UazZCFh8e) and link it in Paul's List, so that he can judge the look without spoilers.
+
+## For Claude, when Paul asks for better graphics
+
+Paul asked for this on December 30, 2026. Do not only adjust what is there. Find out what is holding the picture back, and consider every option before you recommend one:
+
+1. **How the picture is made:** live light, baked light, rooms rendered in Blender, painted backgrounds, or a mix.
+2. **Models:** built by code, a free realistic base, scanned objects, bought sets, or work by an artist.
+3. **Surfaces:** the size and quality of the textures, wear, and how each material catches light.
+4. **People:** skeleton, pose, face, hands, cloth and movement. Also painted portraits in conversations.
+5. **Composition:** the camera, how large Dyer is, what fills the frame, and what is lived in.
+6. **Style:** ink, color, contrast, and what makes the game look like itself.
+7. **Limits:** speed, file size, licenses, cost, and what Antigravity can really do.
+
+Test the best ideas on a real room, in the running game where possible. Show Paul pictures side by side, say what each one costs, and recommend one.
