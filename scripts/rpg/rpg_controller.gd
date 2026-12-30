@@ -79,6 +79,9 @@ func _enter_rpg_study() -> void:
 		_gedney_node = enh.get("gedney", null) as Node3D
 		_door_light = enh.get("door_light", null) as OmniLight3D
 
+	var clamped := RpgStudyStage.resolve_walk_position(Vector2(state.player_x, state.player_z), Vector2.ZERO, state.gedney_arrived and not state.gedney_departed)
+	state.player_x = clamped.x
+	state.player_z = clamped.y
 	GameState.player_x = state.player_x
 	GameState.player_y = 0.0
 	GameState.player_z = state.player_z
@@ -89,11 +92,13 @@ func _enter_rpg_study() -> void:
 	GameState.player_grounded = true
 	_step_timer = 0.0
 
-	game.actors.set_rpg_fixed_camera(true, RpgStudyStage.CAM_POS, RpgStudyStage.CAM_LOOK_AT, RpgStudyStage.CAM_FOV)
+	var init_cam := RpgStudyStage.camera_for_focus(RpgStudyStage.camera_focus_for_state(state))
+	game.actors.set_rpg_fixed_camera(true, init_cam["pos"] as Vector3, init_cam["look_at"] as Vector3, float(init_cam["fov"]))
 	game.actors.sync_visuals(0.016, false)
 	game.actors.snap_camera()
 
 	_sync_gedney_visuals()
+	_sync_camera_for_state(true)
 	if ui != null:
 		ui.set_journal_open(false, state, game.actors.camera)
 		ui.sync_from_state(state, game.actors.camera)
@@ -106,7 +111,26 @@ func _sync_gedney_visuals() -> void:
 	if is_instance_valid(_door_light):
 		_door_light.visible = show_gedney
 	if game.actors != null:
-		game.actors.set_rpg_dyer_look_target(show_gedney, GEDNEY_DOOR_POS)
+		if show_gedney:
+			game.actors.set_rpg_dyer_look_target(true, GEDNEY_DOOR_POS)
+		else:
+			var focus_key := RpgStudyStage.camera_focus_for_state(state)
+			if focus_key == "trunk":
+				game.actors.set_rpg_dyer_look_target(true, Vector3(20.60, 0.95, -2.25))
+			elif focus_key == "window":
+				game.actors.set_rpg_dyer_look_target(true, Vector3(16.00, 1.85, -2.85))
+			elif focus_key == "desk" and not state.is_room_explore_active():
+				game.actors.set_rpg_dyer_look_target(true, Vector3(13.40, 0.95, -1.55))
+			else:
+				game.actors.set_rpg_dyer_look_target(false)
+
+
+func _sync_camera_for_state(instant: bool = false) -> void:
+	if not state.active or game.actors == null:
+		return
+	var focus_key := RpgStudyStage.camera_focus_for_state(state)
+	var cam := RpgStudyStage.camera_for_focus(focus_key)
+	game.actors.set_rpg_camera_target(cam["pos"] as Vector3, cam["look_at"] as Vector3, float(cam["fov"]), instant)
 
 
 func save_progress() -> bool:
@@ -385,6 +409,7 @@ func _trigger_study_object(choice_id: String) -> void:
 	if state.gedney_arrived and not state.gedney_departed:
 		AudioEngine.play_sfx("door_open")
 	_sync_gedney_visuals()
+	_sync_camera_for_state(false)
 	save_progress()
 	if ui != null:
 		ui.sync_from_state(state, game.actors.camera)
@@ -398,6 +423,7 @@ func _on_dialogue_choice_selected(choice_id: String) -> void:
 	if not bool(res.get("ok", false)):
 		return
 	_sync_gedney_visuals()
+	_sync_camera_for_state(false)
 	save_progress()
 	if state.scene_ended:
 		_finish_scene()
@@ -411,6 +437,7 @@ func _on_dialogue_continue_pressed() -> void:
 	AudioEngine.play_sfx("paper", -6.0)
 	var next_mode := state.advance_line()
 	_sync_gedney_visuals()
+	_sync_camera_for_state(false)
 	if next_mode == "end" or state.scene_ended:
 		_finish_scene()
 		return

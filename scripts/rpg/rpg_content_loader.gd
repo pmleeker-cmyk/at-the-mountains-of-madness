@@ -6,19 +6,7 @@ extends RefCounted
 const CASE_ONE_PATH := "res://data/rpg/case_one_first_half.json"
 const CLUES_ONE_PATH := "res://data/rpg/clues_case_one.json"
 const START_PATH := "res://data/rpg/start.json"
-
-const SPEAKER_NAMES: Dictionary = {
-	"dyer": "Prof. Dyer",
-	"gedney": "Arthur Gedney",
-	"mercer": "Dr. Mercer",
-	"armitage": "Dr. Armitage",
-	"whitmore": "Mrs. Whitmore",
-	"clara": "Clara Gedney",
-	"pabodie": "Prof. Pabodie",
-	"wilmarth": "Prof. Wilmarth",
-	"danforth": "Danforth",
-	"halvorsen": "Tom Halvorsen",
-}
+const SPEAKERS_PATH := "res://data/rpg/speakers.json"
 
 const SKILL_NAMES: Dictionary = {
 	"occultism": "Occultism",
@@ -44,12 +32,14 @@ const MONTHS: Array[String] = [
 static var _case_cache: Dictionary = {}
 static var _clues_cache: Dictionary = {}
 static var _start_cache: Dictionary = {}
+static var _speakers_cache: Dictionary = {}
 
 
 static func clear_cache() -> void:
 	_case_cache.clear()
 	_clues_cache.clear()
 	_start_cache.clear()
+	_speakers_cache.clear()
 
 
 static func _read_json_dict(path: String) -> Dictionary:
@@ -159,10 +149,26 @@ static func load_start(force_reload: bool = false) -> Dictionary:
 	return _start_cache
 
 
+static func load_speakers(force_reload: bool = false) -> Dictionary:
+	if not force_reload and not _speakers_cache.is_empty():
+		return _speakers_cache
+	var raw := _read_json_dict(SPEAKERS_PATH)
+	if raw.is_empty():
+		return {}
+	var sp_map: Dictionary = {}
+	var raw_sp: Variant = raw.get("speakers", {})
+	if raw_sp is Dictionary:
+		for k_v in (raw_sp as Dictionary).keys():
+			sp_map[String(k_v).to_lower()] = String((raw_sp as Dictionary)[k_v])
+	_speakers_cache = sp_map
+	return _speakers_cache
+
+
 static func speaker_display_name(speaker_id: String) -> String:
 	var key := speaker_id.to_lower()
-	if SPEAKER_NAMES.has(key):
-		return String(SPEAKER_NAMES[key])
+	var sp_map := load_speakers()
+	if sp_map.has(key):
+		return String(sp_map[key])
 	return speaker_id.capitalize()
 
 
@@ -195,6 +201,7 @@ static func validate_all() -> Array[String]:
 	var start_data := load_start(true)
 	var clues_data := load_clues_case_one(true)
 	var case_data := load_case_one(true)
+	var speakers_map := load_speakers(true)
 
 	if start_data.is_empty():
 		errors.append("start.json failed to load or is empty")
@@ -204,6 +211,9 @@ static func validate_all() -> Array[String]:
 		return errors
 	if case_data.is_empty():
 		errors.append("case_one_first_half.json failed to load or is empty")
+		return errors
+	if speakers_map.is_empty():
+		errors.append("speakers.json failed to load or is empty")
 		return errors
 
 	var skills_dict: Dictionary = start_data.get("skills", {})
@@ -223,6 +233,8 @@ static func validate_all() -> Array[String]:
 		var tv := int(trust_dict[tk])
 		if tv < t_min or tv > t_max:
 			errors.append("start.json trust '%s' out of %d..%d range (%d)" % [String(tk), t_min, t_max, tv])
+		if not speakers_map.has(String(tk).to_lower()):
+			errors.append("start.json trust key '%s' missing from speakers.json" % String(tk))
 
 	var clues_by_id: Dictionary = clues_data.get("clues_by_id", {})
 	for co_v in (clues_data.get("conclusions", []) as Array):
@@ -260,6 +272,10 @@ static func validate_all() -> Array[String]:
 		for lid_v in lines_by_id.keys():
 			var lid := String(lid_v)
 			var ln: Dictionary = lines_by_id[lid]
+			if String(ln.get("type", "")) == "says":
+				var spk := String(ln.get("speaker", "")).to_lower()
+				if spk == "" or not speakers_map.has(spk):
+					errors.append("scene %s line %s: speaker '%s' missing from speakers.json" % [sid, lid, spk])
 			var targets: Array[String] = []
 			if ln.has("check"):
 				var chk: Dictionary = ln["check"]

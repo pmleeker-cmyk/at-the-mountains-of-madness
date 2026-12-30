@@ -31,6 +31,7 @@ var _btn_miskatonic: Button
 var _btn_quit: Button
 var _hint_holder: MarginContainer
 var _confirm_panel: PanelContainer
+var _confirm_head: Label
 var _confirm_body: Label
 var _confirm_proceed_btn: Button
 var _confirm_cancel_btn: Button
@@ -116,7 +117,7 @@ func _build_title() -> void:
 	vbox.add_child(rule)
 
 	_title_sub = Label.new()
-	_title_sub.text = "A young Professor of History, a study in History Hall, and urgent dispatches from the Antarctic. Return with your mind intact."
+	_title_sub.text = "Arkham, October 1931. A professor of geology, a locked drawer, and a report he must confirm by Wednesday."
 	_title_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_sub.custom_minimum_size = Vector2(COLUMN_W, 0)
 	MenuStyle.style_label(_title_sub, "body", MenuStyle.COL_VELLUM_DIM)
@@ -147,6 +148,9 @@ func _build_title() -> void:
 		var cap_rslot: int = r_idx
 		rsb.pressed.connect(func():
 			AudioEngine.play_sfx("paper", -6.0)
+			if _confirm_panel:
+				_confirm_panel.visible = false
+				_pending_new_action = ""
 			active_rpg_slot = cap_rslot
 			sync_title_controls()
 		)
@@ -180,8 +184,7 @@ func _build_title() -> void:
 	MenuStyle.style_button_primary(_rpg_start_btn)
 	_rpg_start_btn.pressed.connect(func():
 		AudioEngine.play_sfx("brass")
-		if ui._main_game():
-			ui._main_game().start_rpg_case(active_rpg_slot)
+		_request_new_action("rpg_case")
 	)
 	actions.add_child(_rpg_start_btn)
 
@@ -400,10 +403,10 @@ func _build_title() -> void:
 	confirm_vb.add_theme_constant_override("separation", MenuStyle.GAP)
 	_confirm_panel.add_child(confirm_vb)
 
-	var confirm_head := Label.new()
-	confirm_head.text = "REPLACE SAVED JOURNEY?"
-	MenuStyle.style_label(confirm_head, "header", MenuStyle.COL_FLARE_HI)
-	confirm_vb.add_child(confirm_head)
+	_confirm_head = Label.new()
+	_confirm_head.text = "REPLACE SAVED CASE?"
+	MenuStyle.style_label(_confirm_head, "header", MenuStyle.COL_FLARE_HI)
+	confirm_vb.add_child(_confirm_head)
 	confirm_vb.add_child(MenuStyle.divider(MenuStyle.COL_FLARE_HI))
 
 	_confirm_body = Label.new()
@@ -417,6 +420,7 @@ func _build_title() -> void:
 	confirm_vb.add_child(confirm_btns)
 
 	_confirm_cancel_btn = Button.new()
+	_confirm_cancel_btn.name = "TitleConfirmCancelBtn"
 	_confirm_cancel_btn.text = "KEEP SAVE"
 	_confirm_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_cancel_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
@@ -428,6 +432,7 @@ func _build_title() -> void:
 	confirm_btns.add_child(_confirm_cancel_btn)
 
 	_confirm_proceed_btn = Button.new()
+	_confirm_proceed_btn.name = "TitleConfirmProceedBtn"
 	_confirm_proceed_btn.text = "OVERWRITE & BEGIN"
 	_confirm_proceed_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_proceed_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
@@ -439,6 +444,17 @@ func _build_title() -> void:
 		_execute_new_action(act)
 	)
 	confirm_btns.add_child(_confirm_proceed_btn)
+
+	# Wire explicit keyboard/gamepad focus neighbors so Cancel is always the default
+	# and moving right/left switches cleanly between Keep Save and Overwrite.
+	_confirm_cancel_btn.focus_neighbor_right = _confirm_proceed_btn.get_path()
+	_confirm_cancel_btn.focus_neighbor_left = _confirm_proceed_btn.get_path()
+	_confirm_cancel_btn.focus_neighbor_bottom = _confirm_proceed_btn.get_path()
+	_confirm_cancel_btn.focus_neighbor_top = _confirm_proceed_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_left = _confirm_cancel_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_right = _confirm_cancel_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_top = _confirm_cancel_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_bottom = _confirm_cancel_btn.get_path()
 
 	# --- Control hints: one compact row at the foot of the screen ---
 	_hint_holder = MarginContainer.new()
@@ -478,6 +494,29 @@ func _slot_short_tag(slot_idx: int) -> String:
 
 
 func _request_new_action(action: String) -> void:
+	if action == "rpg_case":
+		var rsum := RpgState.summarize_slot(GameState._storage_dir, active_rpg_slot)
+		if not rsum.is_empty():
+			_pending_new_action = action
+			if _options_box:
+				_options_box.visible = false
+			var slot_r := _slot_roman(active_rpg_slot)
+			var loc_title := String(rsum.get("title", "Professor's Study"))
+			if _confirm_head:
+				_confirm_head.text = "REPLACE SAVED CASE?"
+			if _confirm_body:
+				_confirm_body.text = "Case Slot %s holds a saved case in %s.\n\nStarting a new case will erase Case Slot %s (or pick another case slot on the left)." % [slot_r, loc_title, slot_r]
+			if _confirm_proceed_btn:
+				_confirm_proceed_btn.text = "OVERWRITE & BEGIN"
+			if _confirm_panel:
+				_confirm_panel.visible = true
+			sync_title_controls()
+			if _confirm_cancel_btn:
+				_confirm_cancel_btn.grab_focus()
+			return
+		_execute_new_action(action)
+		return
+
 	if GameState.has_saved_run():
 		_pending_new_action = action
 		if _options_box:
@@ -485,6 +524,8 @@ func _request_new_action(action: String) -> void:
 		var sum := GameState.get_saved_run_summary()
 		var loc := GameState.get_chapter_location_label(int(sum.get("chapter", 0)))
 		var slot_r := _slot_roman(GameState.active_save_slot)
+		if _confirm_head:
+			_confirm_head.text = "REPLACE SAVED JOURNEY?"
 		if _confirm_body:
 			_confirm_body.text = "Slot %s holds a saved journey at %s.\n\nStarting a new term will replace Slot %s (or pick another slot above). Archived endings, plates, curios, and your scholar profile remain safe." % [slot_r, loc, slot_r]
 		if _confirm_proceed_btn:
@@ -492,6 +533,8 @@ func _request_new_action(action: String) -> void:
 		if _confirm_panel:
 			_confirm_panel.visible = true
 		sync_title_controls()
+		if _confirm_cancel_btn:
+			_confirm_cancel_btn.grab_focus()
 		return
 	_execute_new_action(action)
 
@@ -500,7 +543,9 @@ func _execute_new_action(action: String) -> void:
 	var mg := ui._main_game()
 	if mg == null:
 		return
-	if action == "miskatonic":
+	if action == "rpg_case":
+		mg.start_rpg_case(active_rpg_slot)
+	elif action == "miskatonic":
 		mg.start_miskatonic_university(true)
 	else:
 		GameState.is_daily_dispatch = false
@@ -524,20 +569,24 @@ func refresh_hints() -> void:
 	for c in _hint_holder.get_children():
 		_hint_holder.remove_child(c)
 		c.queue_free()
+	var walk_lbl := "%s/%s/%s/%s" % [
+		GameState.key_label("jump"),
+		GameState.key_label("move_left"),
+		RpgStudyUI._walk_down_key_label(),
+		GameState.key_label("move_right"),
+	]
 	var pairs: Array = [
-		["%s/%s" % [GameState.key_label("move_left"), GameState.key_label("move_right")], "Move"],
-		[GameState.key_label("jump"), "Jump"],
-		[GameState.key_label("interact"), "Use"],
-		[GameState.key_label("dash"), "Dash"],
+		[walk_lbl, "Walk"],
+		[GameState.key_label("interact"), "Examine"],
 		[GameState.key_label("toggle_journal"), "Journal"],
+		["ESC", "Menu"],
 	]
 	if ui.focus.using_controller:
 		pairs = [
-			["STICK", "Move"],
-			[GameState.pad_label("jump"), "Jump"],
-			[GameState.pad_label("interact"), "Use"],
-			[GameState.pad_label("dash"), "Dash"],
+			["LEFT STICK", "Walk"],
+			["A", "Examine"],
 			[GameState.pad_label("toggle_journal"), "Journal"],
+			["START", "Menu"],
 		]
 	_hint_holder.add_child(MenuStyle.hint_row(pairs))
 

@@ -436,10 +436,21 @@ func _build_journal_overlay() -> void:
 	_journal_save_quit_btn = Button.new()
 	_journal_save_quit_btn.name = "RpgSaveQuitBtn"
 	_journal_save_quit_btn.text = "SAVE & RETURN TO TITLE"
+	_journal_save_quit_btn.focus_mode = Control.FOCUS_ALL
 	_journal_save_quit_btn.add_theme_font_size_override("font_size", 15)
 	MenuStyle.style_button(_journal_save_quit_btn)
 	_journal_save_quit_btn.pressed.connect(func(): save_and_quit_requested.emit())
 	foot.add_child(_journal_save_quit_btn)
+
+	_journal_close_btn.focus_mode = Control.FOCUS_ALL
+	_journal_close_btn.focus_neighbor_bottom = _journal_save_quit_btn.get_path()
+	_journal_close_btn.focus_neighbor_top = _journal_save_quit_btn.get_path()
+	_journal_close_btn.focus_neighbor_left = _journal_save_quit_btn.get_path()
+	_journal_close_btn.focus_neighbor_right = _journal_save_quit_btn.get_path()
+	_journal_save_quit_btn.focus_neighbor_top = _journal_close_btn.get_path()
+	_journal_save_quit_btn.focus_neighbor_bottom = _journal_close_btn.get_path()
+	_journal_save_quit_btn.focus_neighbor_left = _journal_close_btn.get_path()
+	_journal_save_quit_btn.focus_neighbor_right = _journal_close_btn.get_path()
 
 
 func _build_end_card() -> void:
@@ -1003,8 +1014,99 @@ func is_dialogue_showing() -> bool:
 # RPG Journal Rendering
 # ---------------------------------------------------------------------------
 
+func get_explore_hint_rect() -> Rect2:
+	if _explore_hint_holder == null or not is_instance_valid(_explore_hint_holder):
+		return Rect2()
+	return _explore_hint_holder.get_global_rect()
+
+
 func is_journal_open() -> bool:
 	return _journal_open
+
+
+func _journal_buttons() -> Array[Button]:
+	var btns: Array[Button] = []
+	if is_instance_valid(_journal_close_btn):
+		btns.append(_journal_close_btn)
+	if is_instance_valid(_journal_save_quit_btn):
+		btns.append(_journal_save_quit_btn)
+	return btns
+
+
+func _step_journal_focus(step: int) -> void:
+	var btns := _journal_buttons()
+	if btns.is_empty():
+		return
+	var vp := get_viewport()
+	var owner := vp.gui_get_focus_owner() if vp != null else null
+	var idx := btns.find(owner)
+	if idx < 0:
+		btns[0].grab_focus()
+	else:
+		btns[posmod(idx + step, btns.size())].grab_focus()
+
+
+func _activate_focused_journal_button() -> bool:
+	var vp := get_viewport()
+	var owner := vp.gui_get_focus_owner() if vp != null else null
+	if owner == _journal_close_btn:
+		journal_toggle_requested.emit()
+		return true
+	if owner == _journal_save_quit_btn:
+		save_and_quit_requested.emit()
+		return true
+	return false
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not _journal_open or _end_card_active:
+		return
+	var vp := get_viewport()
+	if vp == null:
+		return
+	if event is InputEventJoypadButton and event.pressed:
+		GameState.set_using_controller(true)
+		refresh_hints()
+		var jb := (event as InputEventJoypadButton).button_index
+		match jb:
+			JOY_BUTTON_A:
+				if _activate_focused_journal_button():
+					vp.set_input_as_handled()
+			JOY_BUTTON_B, JOY_BUTTON_START:
+				journal_toggle_requested.emit()
+				vp.set_input_as_handled()
+			JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT:
+				_step_journal_focus(-1)
+				vp.set_input_as_handled()
+			JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT:
+				_step_journal_focus(1)
+				vp.set_input_as_handled()
+	elif event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if (jm.axis == JOY_AXIS_LEFT_Y or jm.axis == JOY_AXIS_LEFT_X) and absf(jm.axis_value) >= 0.65:
+			var now_ms := Time.get_ticks_msec()
+			if now_ms - int(get_meta("_journal_stick_ms", 0)) >= 220:
+				set_meta("_journal_stick_ms", now_ms)
+				GameState.set_using_controller(true)
+				refresh_hints()
+				_step_journal_focus(1 if jm.axis_value > 0.0 else -1)
+			vp.set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if GameState.using_controller:
+			GameState.set_using_controller(false)
+			refresh_hints()
+		if event.is_action_pressed("toggle_journal") or event.is_action_pressed("ui_cancel"):
+			journal_toggle_requested.emit()
+			vp.set_input_as_handled()
+		elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_right") or event.is_action_pressed("sneak"):
+			_step_journal_focus(1)
+			vp.set_input_as_handled()
+		elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left") or event.is_action_pressed("jump"):
+			_step_journal_focus(-1)
+			vp.set_input_as_handled()
+		elif event.is_action_pressed("ui_accept"):
+			if _activate_focused_journal_button():
+				vp.set_input_as_handled()
 
 
 func set_journal_open(open_now: bool, rpg: RpgState, camera: Camera3D) -> void:
@@ -1013,6 +1115,14 @@ func set_journal_open(open_now: bool, rpg: RpgState, camera: Camera3D) -> void:
 	if open_now and rpg != null:
 		_rebuild_journal(rpg)
 	sync_from_state(rpg, camera)
+	if open_now:
+		if is_instance_valid(_journal_close_btn):
+			_journal_close_btn.grab_focus()
+	else:
+		var vp := get_viewport()
+		var owner := vp.gui_get_focus_owner() if vp != null else null
+		if owner != null and _journal_layer.is_ancestor_of(owner):
+			owner.release_focus()
 
 
 func _rebuild_journal(rpg: RpgState) -> void:

@@ -3,23 +3,49 @@ extends RefCounted
 ## Fixed angled camera, walkable floor bounds, solid furniture colliders, and
 ## interactive study object definitions for Detective RPG Scene 1 (Professor's Study).
 
-## Fixed angled camera: set to the left-front looking down ~32 degrees across the study.
-## Keeps the hallway doorway (Gedney), oak desk, rain-streaked window, and Lake's trunk
-## in view while leaving Dyer and Gedney clear on the left half when dialogue opens.
-const CAM_POS := Vector3(9.55, 5.15, 5.25)
-const CAM_LOOK_AT := Vector3(15.05, 0.35, -0.35)
+## Fixed angled camera: set to the left-front looking down ~30.5 degrees across the study.
+## Keeps the hallway doorway, oak desk, rain-streaked window, and trunk in view while
+## ensuring Dyer's full body stays inside the frame and above the control strip everywhere he can stand.
+const CAM_POS := Vector3(9.05, 5.15, 5.50)
+const CAM_LOOK_AT := Vector3(14.85, 0.25, -0.45)
 const CAM_FOV := 44.0
 
-## Deepened walkable floor footprint inside the Study.
-const WALK_X_MIN := 9.85
-const WALK_X_MAX := 21.45
+## Eased dialogue cameras for each interaction subject so both Dyer and the thing he is
+## using (or speaking with) remain clearly visible on the left side of the dialogue panel.
+const DIALOGUE_CAMERAS: Dictionary = {
+	"desk": {
+		"pos": Vector3(10.25, 5.05, 4.90),
+		"look_at": Vector3(16.25, 0.25, -0.75),
+		"fov": 44.0,
+	},
+	"window": {
+		"pos": Vector3(12.85, 5.00, 4.35),
+		"look_at": Vector3(18.70, 0.30, -1.10),
+		"fov": 44.0,
+	},
+	"trunk": {
+		"pos": Vector3(17.15, 4.80, 4.10),
+		"look_at": Vector3(23.10, 0.30, -0.55),
+		"fov": 44.0,
+	},
+	"door": {
+		"pos": Vector3(9.05, 5.15, 5.45),
+		"look_at": Vector3(15.05, 0.20, -0.55),
+		"fov": 44.0,
+	},
+}
+
+## Walkable floor footprint inside the Study: deep enough for X/Z movement while keeping
+## Dyer's feet and head strictly inside the 1280x720 picture and above the bottom-left control strip.
+const WALK_X_MIN := 11.40
+const WALK_X_MAX := 20.65
 const WALK_Z_MIN := -1.10
-const WALK_Z_MAX := 3.75
+const WALK_Z_MAX := 1.15
 const PLAYER_RADIUS := 0.38
 const WALK_SPEED := 3.6
 
 ## Solid furniture footprints [x0, x1, z0, z1] that Dyer cannot walk through.
-## Tall furniture sits behind z <= -1.05; low foreground pieces are blocked cleanly too.
+## Tall furniture sits behind z <= -1.05; low foreground pieces sit outside WALK_Z_MAX.
 const OBSTACLES: Array[Array] = [
 	[12.20, 14.55, -2.50, -0.98], # Oak desk (drawer & letter)
 	[14.50, 15.35, -2.90, -1.95], # Floor globe
@@ -36,6 +62,7 @@ const STUDY_OBJECTS: Array[Dictionary] = [
 		"id": "desk_drawer",
 		"choice_id": "S1-030",
 		"once": "desk_drawer",
+		"focus": "desk",
 		"label": "Desk drawer",
 		"world_pos": Vector3(14.15, 0.92, -1.35),
 		"interact_pos": Vector2(14.20, -0.45),
@@ -46,6 +73,7 @@ const STUDY_OBJECTS: Array[Dictionary] = [
 		"id": "whitmore_letter",
 		"choice_id": "S1-033",
 		"once": "",
+		"focus": "desk",
 		"label": "Whitmore's letter",
 		"world_pos": Vector3(12.65, 0.95, -1.48),
 		"interact_pos": Vector2(12.55, -0.45),
@@ -56,23 +84,59 @@ const STUDY_OBJECTS: Array[Dictionary] = [
 		"id": "study_window",
 		"choice_id": "S1-032",
 		"once": "study_window",
+		"focus": "window",
 		"label": "Rain-streaked window",
 		"world_pos": Vector3(16.00, 2.25, -2.85),
 		"interact_pos": Vector2(16.00, -0.85),
-		"near_radius": 2.55,
+		"near_radius": 2.45,
 		"label_radius": 4.50,
 	},
 	{
 		"id": "lakes_trunk",
 		"choice_id": "S1-031",
 		"once": "lakes_trunk",
+		"focus": "trunk",
 		"label": "Lake's trunk",
 		"world_pos": Vector3(20.60, 0.95, -2.25),
-		"interact_pos": Vector2(20.25, -0.85),
-		"near_radius": 2.65,
+		"interact_pos": Vector2(20.15, -0.80),
+		"near_radius": 2.15,
 		"label_radius": 4.80,
 	},
 ]
+
+
+## Returns the four corner points of the walkable Study floor.
+static func walkable_corners() -> Array[Vector2]:
+	return [
+		Vector2(WALK_X_MIN, WALK_Z_MIN),
+		Vector2(WALK_X_MAX, WALK_Z_MIN),
+		Vector2(WALK_X_MIN, WALK_Z_MAX),
+		Vector2(WALK_X_MAX, WALK_Z_MAX),
+	]
+
+
+## Determines which camera framing to use for the current RPG state.
+static func camera_focus_for_state(rpg: RpgState) -> String:
+	if rpg == null or rpg.is_room_explore_active():
+		return "explore"
+	if rpg.gedney_arrived:
+		return "door"
+	var lid := rpg.current_line_id
+	var dash_idx := lid.find("-")
+	if dash_idx >= 0:
+		var num := int(lid.substr(dash_idx + 1))
+		if num >= 70 and num < 90:
+			return "trunk"
+		if num >= 90 and num < 110:
+			return "window"
+	return "desk"
+
+
+## Returns {"pos": Vector3, "look_at": Vector3, "fov": float} for a given focus key.
+static func camera_for_focus(focus_key: String) -> Dictionary:
+	if DIALOGUE_CAMERAS.has(focus_key):
+		return DIALOGUE_CAMERAS[focus_key]
+	return {"pos": CAM_POS, "look_at": CAM_LOOK_AT, "fov": CAM_FOV}
 
 
 ## Exact downward pitch angle of the fixed camera in degrees (target: 30 to 35 deg).
