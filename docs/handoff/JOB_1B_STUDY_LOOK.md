@@ -26,3 +26,12 @@ Make Dyer's study the most beautiful room in the game. Every later room will be 
 ## Finished when
 
 The pictures meet the standard at full size, small and in gray, every item on the "Never" list is clear, both test suites pass, and a before-and-after pair is in the pull request.
+
+## Seen in Job 1
+
+- Lake's trunk still has a violet glow along its seams. It is an ordinary trunk here. Remove the glow.
+- The dust shows as hard white squares. Make it soft, faint and lit only near the lamp and window.
+- Faces lose all detail near a lamp. Light them so that eyes and mouth read from the talking shot.
+- Dyer and Gedney have almost no shadow under their feet.
+- The rug is brighter and busier than Dyer. Quiet it, so that the eye goes to him first.
+- The room's right half is empty floor. Use the new composition to fix that.

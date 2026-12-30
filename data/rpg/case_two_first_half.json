@@ -1,0 +1,1100 @@
+{
+ "case": "case_two",
+ "part": "first_half",
+ "source": "NW Story 05A - Case Two, First Half",
+ "scenes": [
+  {
+   "id": "S7",
+   "room": "albright_parlor",
+   "title": "Mrs. Albright's Parlor",
+   "date": "1931-10-15",
+   "time": "afternoon",
+   "description": "Late afternoon sun slants through lace curtains into Mrs. Albright's warm front parlor, where a cast-iron radiator ticks softly beneath the window. Clara Vance stands beside the tea table in her neat clinic blouse, waiting for Dyer while the rest of the boarding house hums quietly around them.",
+   "start": "S7-010",
+   "lines": [
+    {
+     "id": "S7-010",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Thank you for coming, Professor. Take off your coat—Arthur is washing up downstairs and will be up shortly.",
+     "next": "S7-020"
+    },
+    {
+     "id": "S7-020",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She is trying to keep this afternoon ordinary. Before I ask about Dr. Mercer, I should see how they are managing.",
+     "next": "S7-030"
+    },
+    {
+     "id": "S7-030",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Examine the knitting basket beside the settee.",
+     "spoken": false,
+     "once": "parlor_knitting",
+     "next": "S7-040",
+     "group": "S7-030"
+    },
+    {
+     "id": "S7-031",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look at the stack of thesis pages on the side table.",
+     "spoken": false,
+     "once": "parlor_thesis",
+     "next": "S7-060",
+     "group": "S7-030"
+    },
+    {
+     "id": "S7-032",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Study the framed photograph on the mantelpiece.",
+     "spoken": false,
+     "once": "parlor_photograph",
+     "next": "S7-080",
+     "group": "S7-030"
+    },
+    {
+     "id": "S7-033",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look over the tea tray and sideboard.",
+     "spoken": false,
+     "once": "parlor_tea_tray",
+     "next": "S7-100",
+     "group": "S7-030"
+    },
+    {
+     "id": "S7-034",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Glance at Clara's clinic ledger and stationery blotter.",
+     "spoken": false,
+     "once": "parlor_blotter",
+     "next": "S7-120",
+     "group": "S7-030"
+    },
+    {
+     "id": "S7-035",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Sit down across from Clara and speak plainly.",
+     "spoken": false,
+     "next": "S7-180",
+     "group": "S7-030"
+    },
+    {
+     "id": "S7-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Fine dark-gray wool and steel needles rest beside a half-finished pair of thin driving gloves.",
+     "next": "S7-050"
+    },
+    {
+     "id": "S7-050",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The same thin knit Arthur wore to my study. She keeps his fingers covered so he can still turn pages.",
+     "next": "S7-030"
+    },
+    {
+     "id": "S7-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Neat typed chapters held under a smooth beach stone, with small penciled corrections along every margin.",
+     "next": "S7-070"
+    },
+    {
+     "id": "S7-070",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Two different hands in the margins—his tidy print and her brisk bookkeeper's slant. They are rebuilding his work together.",
+     "next": "S7-030"
+    },
+    {
+     "id": "S7-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A summer snapshot on a painted porch: Arthur laughing in shirtsleeves, Clara squinting into the sun beside him.",
+     "next": "S7-090"
+    },
+    {
+     "id": "S7-090",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "That was before last January. I had forgotten how easily he used to laugh.",
+     "next": "S7-030"
+    },
+    {
+     "id": "S7-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Two mismatched porcelain cups wait beneath a quilted teapot cozy. A single glass of cold tap water sits apart on the sideboard.",
+     "next": "S7-110"
+    },
+    {
+     "id": "S7-110",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Hot drinks have not agreed with him since the voyage home. She sets his water out without making a fuss.",
+     "next": "S7-030"
+    },
+    {
+     "id": "S7-120",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her dental-clinic account book lies beside a box of cream correspondence cards and a folded sheet tucked under the blotter.",
+     "next": "S7-130"
+    },
+    {
+     "id": "S7-130",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Lift the blotter edge while she turns to pour the tea.",
+     "spoken": false,
+     "check": {
+      "skill": "stealth",
+      "difficulty": 9,
+      "on_pass": "S7-140",
+      "on_fail": "S7-150"
+     },
+     "group": "S7-130"
+    },
+    {
+     "id": "S7-131",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave her papers alone and step back to the rug.",
+     "spoken": false,
+     "next": "S7-170",
+     "group": "S7-130"
+    },
+    {
+     "id": "S7-140",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Crossed-out ink in her neat hand: \"Dear Dr. Mercer, Arthur's headaches have—\" She has been writing his excuses herself.",
+     "next": "S7-030",
+     "effects": [
+      {
+       "flag": "saw_draft_note"
+      }
+     ]
+    },
+    {
+     "id": "S7-150",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Only clinic figures, Professor. Nothing for a university report.",
+     "next": "S7-160",
+     "effects": [
+      {
+       "flag": "clara_guarded"
+      }
+     ]
+    },
+    {
+     "id": "S7-160",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She squares the blotter over the sheet without raising her voice. I should not have pried in her parlor.",
+     "next": "S7-030"
+    },
+    {
+     "id": "S7-170",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Her clinic accounts are none of my business. Still, cream note cards are unusual for a ledger desk.",
+     "next": "S7-030"
+    },
+    {
+     "id": "S7-180",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Dr. Mercer sent another notice yesterday. Four missed appointments, she says, as if Arthur were a crate left on the dock.",
+     "next": "S7-190"
+    },
+    {
+     "id": "S7-190",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Four is a good many, Miss Vance. She wants a clean record before the ship sails.",
+     "next": "S7-200"
+    },
+    {
+     "id": "S7-200",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He had blinding headaches on those mornings. Polite notes were sent in plenty of time.",
+     "next": "S7-210"
+    },
+    {
+     "id": "S7-210",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Notes were sent. She does not say by whom, and her eyes dare me to ask.",
+     "next": "S7-220"
+    },
+    {
+     "id": "S7-220",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Dr. Mercer wants him in a ward. You want him in a footnote. Neither of you asks what he's afraid of.",
+     "next": "S7-230"
+    },
+    {
+     "id": "S7-230",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell me what worries you most, Miss Vance. I will listen, and I will not write it down.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 8,
+      "on_pass": "S7-240",
+      "on_fail": "S7-260"
+     },
+     "group": "S7-230"
+    },
+    {
+     "id": "S7-231",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You've carried this alone long enough. I am not here to hand Arthur to any ward.",
+     "spoken": true,
+     "next": "S7-280",
+     "group": "S7-230"
+    },
+    {
+     "id": "S7-240",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He remembers every word of my letters, right down to the dates. He just doesn't remember my mother's lavender soap.",
+     "next": "S7-250",
+     "effects": [
+      {
+       "flag": "clara_confided"
+      }
+     ]
+    },
+    {
+     "id": "S7-250",
+     "speaker": "clara",
+     "type": "says",
+     "text": "A bad knock to the head on the ice does that, doesn't it? Makes a man hold fast to paper.",
+     "next": "S7-300"
+    },
+    {
+     "id": "S7-260",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You sound like a committee man, Professor. Still—he quotes my letters by heart, then forgets small things we never wrote down.",
+     "next": "S7-270"
+    },
+    {
+     "id": "S7-270",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Exhaustion and a hard fall on the ice can scramble a man's memory. He only needs quiet, not a doctor's ward.",
+     "next": "S7-300"
+    },
+    {
+     "id": "S7-280",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Thank you for saying that. What scares me is small—he remembers every line of my letters, yet forgets our oldest habits.",
+     "next": "S7-290"
+    },
+    {
+     "id": "S7-290",
+     "speaker": "clara",
+     "type": "says",
+     "text": "My mother's soap, a chipped porch step—gone. Months in that cold would bruise anyone's memory, wouldn't they?",
+     "next": "S7-300"
+    },
+    {
+     "id": "S7-300",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A man clings to the letters he carried in his pocket when his head is bruised. That makes plain sense.",
+     "next": "S7-310"
+    },
+    {
+     "id": "S7-310",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Professor! Forgive me for keeping you—Mrs. Albright's hall pipes were hammering like a boiler room.",
+     "next": "S7-320"
+    },
+    {
+     "id": "S7-320",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Arthur steps in wearing his thin gray gloves and a clean collar, smiling warmly though dark hollows sit under his eyes.",
+     "next": "S7-330"
+    },
+    {
+     "id": "S7-330",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Clara, you haven't touched your own cup. You're going to wear yourself out before I even finish chapter four.",
+     "next": "S7-340"
+    },
+    {
+     "id": "S7-340",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Sit down, Arthur. Your water is on the sideboard.",
+     "next": "S7-350"
+    },
+    {
+     "id": "S7-350",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I tell you, Professor, I have met glaciers that move faster than my thesis committee. And they never ask for footnotes.",
+     "next": "S7-360"
+    },
+    {
+     "id": "S7-360",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He laughs softly, and Clara's shoulders drop an inch. For a moment he looks like the bright student I brought south.",
+     "next": "S7-370"
+    },
+    {
+     "id": "S7-370",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The cast-iron radiator hisses sharply beside the window. Arthur blinks, presses his gloved fingers to his temple, and stands.",
+     "next": "S7-380"
+    },
+    {
+     "id": "S7-380",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Forgive me, sir—the parlor is terribly warm today, and my head is starting to drum. I'd better lie down downstairs.",
+     "next": "S7-390"
+    },
+    {
+     "id": "S7-390",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Go on, Arthur. I'll see Professor Dyer to the hall.",
+     "next": "S7-400"
+    },
+    {
+     "id": "S7-400",
+     "speaker": "clara",
+     "type": "says",
+     "text": "You see him now, Professor. Please—speak to Dr. Mercer tomorrow before she ruins his life.",
+     "next": "S7-410"
+    },
+    {
+     "id": "S7-410",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Tired, polite, and worn down by a warm room. Whatever Mercer expects to find tomorrow, I cannot see it.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S8",
+   "room": "albright_landing",
+   "title": "The Upstairs Landing",
+   "date": "1931-10-15",
+   "time": "afternoon",
+   "description": "The narrow stairwell above Mrs. Albright's parlor smells of lemon oil and damp plaster, lit by a single dusty skylight at the turn. Danforth leans over the upper banister in his shirtsleeves, gripping a chipped coffee mug as he waves Dyer quietly up to the landing.",
+   "start": "S8-010",
+   "lines": [
+    {
+     "id": "S8-010",
+     "speaker": "albright",
+     "type": "says",
+     "text": "Mind the rag on the bottom step, Professor. My drains have been running slow since August.",
+     "next": "S8-020"
+    },
+    {
+     "id": "S8-020",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She mutters about plumbers and retreats toward the kitchen. Above me, Danforth leans over the rail and beckons.",
+     "next": "S8-030"
+    },
+    {
+     "id": "S8-030",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Professor—up here a second. Don't let Mrs. Albright hear, she talks to half of Saltonstall Street.",
+     "next": "S8-040"
+    },
+    {
+     "id": "S8-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "His eyes are red-rimmed and his shirt collar is damp with sweat in the warm hall. A scuffed canvas flight bag sits by his door.",
+     "next": "S8-050"
+    },
+    {
+     "id": "S8-050",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Armitage watched me cross the quad again this morning. Like I brought back plague from last January.",
+     "next": "S8-060"
+    },
+    {
+     "id": "S8-060",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "And Mercer sent another slip demanding a blood draw. I'm not letting her stick a needle in me, Professor. Drop it.",
+     "next": "S8-070"
+    },
+    {
+     "id": "S8-070",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He refuses a simple blood test and won't give a reason. He has not slept, and I doubt that cup is his first.",
+     "next": "S8-080"
+    },
+    {
+     "id": "S8-080",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Study the papers sticking out of his canvas flight bag.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 8,
+      "on_pass": "S8-090",
+      "on_fail": "S8-110"
+     },
+     "group": "S8-080"
+    },
+    {
+     "id": "S8-081",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Forget Mercer a minute, Danforth. Tell me how you've been keeping busy since summer.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 8,
+      "on_pass": "S8-130",
+      "on_fail": "S8-150"
+     },
+     "group": "S8-080"
+    },
+    {
+     "id": "S8-082",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "If you have nothing to hide, why not let Dr. Mercer draw one vial?",
+     "spoken": true,
+     "next": "S8-170",
+     "group": "S8-080"
+    },
+    {
+     "id": "S8-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A Boston & Maine railroad stub and a stamped Boston flight-school log poke from the pocket—dated August fourth through September nineteenth.",
+     "next": "S8-100",
+     "effects": [
+      {
+       "clue": "D4"
+      }
+     ]
+    },
+    {
+     "id": "S8-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Six weeks away in Boston keeping his pilot hours current. Ordinary enough—hardly worth noting beside Mercer's demands.",
+     "next": "S8-190"
+    },
+    {
+     "id": "S8-110",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "What are you looking at my bag for? Everybody in this town searches my pockets with their eyes.",
+     "next": "S8-120"
+    },
+    {
+     "id": "S8-120",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He kicks the canvas bag back behind his doorframe before I can read the dates on the folded papers.",
+     "next": "S8-190"
+    },
+    {
+     "id": "S8-130",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Staying sharp, sir. Spent August and half of September at the Boston airfield—here's my rail stub and flight log if you don't believe me.",
+     "next": "S8-140",
+     "effects": [
+      {
+       "clue": "D4"
+      }
+     ]
+    },
+    {
+     "id": "S8-140",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Stamped Boston hours through mid-September. An ordinary summer errand, though at least it shows he is trying to stay steady.",
+     "next": "S8-190"
+    },
+    {
+     "id": "S8-150",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Are you testing my memory now, Professor? First Mercer, then Armitage, now you.",
+     "next": "S8-160"
+    },
+    {
+     "id": "S8-160",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "My tone came out too brisk. He pulls back a step, coffee sloshing onto his knuckles.",
+     "next": "S8-190"
+    },
+    {
+     "id": "S8-170",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Because once Mercer gets a man on her table, she finds a reason to keep him grounded. I won't say more than that.",
+     "next": "S8-180"
+    },
+    {
+     "id": "S8-180",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Stubborn, rattled, and hiding something—yet a man terrified of a hospital ward talks just like this.",
+     "next": "S8-190"
+    },
+    {
+     "id": "S8-190",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Don't leave me in Arkham, Professor. Everyone here watches me like a cracked plate. Tell me where I stand with you.",
+     "next": "S8-200"
+    },
+    {
+     "id": "S8-200",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You're my co-pilot, Danforth. I won't let Armitage or Mercer railroad you.",
+     "spoken": true,
+     "next": "S8-210",
+     "group": "S8-200"
+    },
+    {
+     "id": "S8-201",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You don't sleep, you refuse a blood test, and you won't say why. What are you hiding, Danforth?",
+     "spoken": true,
+     "next": "S8-230",
+     "group": "S8-200"
+    },
+    {
+     "id": "S8-202",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Get some sleep and stay out of Armitage's path. We'll talk after Mercer clears the roster.",
+     "spoken": true,
+     "next": "S8-250",
+     "group": "S8-200"
+    },
+    {
+     "id": "S8-210",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Thank you, sir. Truly. If you take me back over the ice, I won't let you down.",
+     "next": "S8-220",
+     "effects": [
+      {
+       "flag": "danforth_trusts_dyer"
+      }
+     ]
+    },
+    {
+     "id": "S8-220",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Some of the panic leaves his shoulders. Either I just kept a good pilot steady, or I made a mistake.",
+     "next": "END"
+    },
+    {
+     "id": "S8-230",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "So you believe them too. Fine—go tell Armitage whatever you like. I'm done talking.",
+     "next": "S8-240",
+     "effects": [
+      {
+       "flag": "danforth_wary"
+      }
+     ]
+    },
+    {
+     "id": "S8-240",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "His door latches hard behind him. If he is hiding something dangerous, I just put him on guard.",
+     "next": "END"
+    },
+    {
+     "id": "S8-250",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Yeah. Sure, Professor. Just—don't let Mercer sign me off the ship without hearing my side.",
+     "next": "S8-260"
+    },
+    {
+     "id": "S8-260",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He retreats down the hall, glancing back once. Tomorrow morning I face Dr. Mercer.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S9",
+   "room": "infirmary",
+   "title": "The Infirmary",
+   "date": "1931-10-16",
+   "time": "morning",
+   "description": "Cold morning light glints off glass cabinets and white enamel inside the Miskatonic University Infirmary, where the air smells sharply of carbolic soap. Dr. Evelyn Mercer stands behind her examination desk with the maritime insurer's clearance form laid flat beside her fountain pen.",
+   "start": "S9-010",
+   "lines": [
+    {
+     "id": "S9-010",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You were straight with me Tuesday, William, so I'll be straight with you. Where is Mr. Gedney?",
+     "requires": {
+      "has": [
+       "mercer_candor"
+      ]
+     },
+     "variant_of": "S9-010",
+     "next": "S9-040"
+    },
+    {
+     "id": "S9-020",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I caught you out once this week, William. I would not try it again. Where is Mr. Gedney?",
+     "requires": {
+      "has": [
+       "mercer_caught"
+      ]
+     },
+     "variant_of": "S9-010",
+     "next": "S9-040"
+    },
+    {
+     "id": "S9-030",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You never did answer me in the lounge, William. You will answer me now. Where is Mr. Gedney?",
+     "requires": {
+      "lacks": [
+       "mercer_candor",
+       "mercer_caught"
+      ]
+     },
+     "variant_of": "S9-010",
+     "next": "S9-040"
+    },
+    {
+     "id": "S9-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The clearance sheet sits unsigned by her elbow. Behind her, a heavy steel laboratory safe stands locked beneath the window.",
+     "next": "S9-050"
+    },
+    {
+     "id": "S9-050",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "It is Friday, and my table is empty. Either Arthur Gedney sits on it this morning, or I pull your voyage clearance.",
+     "next": "S9-060"
+    },
+    {
+     "id": "S9-060",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "This isn't just insurance paperwork, Evelyn. Tell me what you're really afraid of.",
+     "spoken": true,
+     "check": {
+      "skill": "composure",
+      "difficulty": 10,
+      "on_pass": "S9-070",
+      "on_fail": "S9-080"
+     },
+     "group": "S9-060"
+    },
+    {
+     "id": "S9-061",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "He is shaken and tired, Evelyn. What happens if I refuse to drag him in here?",
+     "spoken": true,
+     "next": "S9-090",
+     "group": "S9-060"
+    },
+    {
+     "id": "S9-070",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I saw something in May that I cannot explain, and I do not like saying so. I will not sign a blind clearance.",
+     "next": "S9-100",
+     "effects": [
+      {
+       "flag": "mercer_hinted_may"
+      }
+     ]
+    },
+    {
+     "id": "S9-080",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Save the committee manner, William. I asked you for a patient, not for an opinion of me.",
+     "next": "S9-100"
+    },
+    {
+     "id": "S9-090",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Then your ship stays tied to the Boston pier until someone gives me a clean physical.",
+     "next": "S9-100"
+    },
+    {
+     "id": "S9-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Clara and Arthur are waiting in the outer corridor. She would not have this settled without them. I have to decide.",
+     "next": "S9-110"
+    },
+    {
+     "id": "S9-110",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Call Arthur in and make him sit for the examination.",
+     "spoken": false,
+     "next": "S9-120",
+     "group": "S9-110"
+    },
+    {
+     "id": "S9-111",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Shield Arthur and stand behind the notes that were sent.",
+     "spoken": false,
+     "next": "S9-230",
+     "group": "S9-110"
+    },
+    {
+     "id": "S9-112",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell Mercer you are taking the clearance over her head to Mrs. Whitmore.",
+     "spoken": false,
+     "next": "S9-340",
+     "group": "S9-110"
+    },
+    {
+     "id": "S9-120",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I'll bring him in, Evelyn. Keep your voice calm.",
+     "next": "S9-130"
+    },
+    {
+     "id": "S9-130",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Arthur steps across the threshold with Clara gripping his sleeve. The sharp smell of carbolic hits him and he goes rigid.",
+     "next": "S9-140"
+    },
+    {
+     "id": "S9-140",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Professor, you saw him yesterday. Don't do this to him.",
+     "next": "S9-150"
+    },
+    {
+     "id": "S9-150",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Sit on the table, Mr. Gedney, and take off your coat. This will take ten minutes.",
+     "next": "S9-160"
+    },
+    {
+     "id": "S9-160",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I—I can't breathe in here. Please, Professor, I told you I'm fine—",
+     "next": "S9-170"
+    },
+    {
+     "id": "S9-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "His breath comes in short, ragged gasps, eyes darting from the steel instruments to the shut door like a trapped boy.",
+     "next": "S9-180"
+    },
+    {
+     "id": "S9-180",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Let go of my arm—I'm sorry, Clara, I can't—",
+     "next": "S9-190"
+    },
+    {
+     "id": "S9-190",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He wrenches free before Mercer can touch him and bolts down the corridor, footsteps hammering toward the street doors.",
+     "next": "S9-200"
+    },
+    {
+     "id": "S9-200",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He trusted you, Professor! You're no better than the rest of them!",
+     "next": "S9-210",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": -2
+      },
+      {
+       "trust": "gedney",
+       "delta": -2
+      },
+      {
+       "trust": "armitage",
+       "delta": 1
+      },
+      {
+       "flag": "gedney_fled_exam"
+      }
+     ]
+    },
+    {
+     "id": "S9-210",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Well. Healthy men do not run, William. Half the building saw that, and Henry Armitage will hear of it by noon.",
+     "next": "S9-450"
+    },
+    {
+     "id": "S9-230",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "No, Evelyn. Arthur is not sitting on that table today. The notes you were sent were honest. He is exhausted, not a specimen.",
+     "next": "S9-240"
+    },
+    {
+     "id": "S9-240",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You would take a polite note over a physician's judgment, William?",
+     "next": "S9-250"
+    },
+    {
+     "id": "S9-250",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I am backing a decent young man who survived last January. Leave him in peace.",
+     "next": "S9-260"
+    },
+    {
+     "id": "S9-260",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Then Eleanor Whitmore will learn why your clearance is stalled. I won't rubber-stamp your loyalty.",
+     "next": "S9-270"
+    },
+    {
+     "id": "S9-270",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her gaze shifts once toward the locked steel safe beneath the window, and her mouth sets hard.",
+     "next": "S9-280"
+    },
+    {
+     "id": "S9-280",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "There was something I had meant to show you this morning, William. Now I will not.",
+     "next": "S9-290",
+     "effects": [
+      {
+       "flag": "mercer_withholds_slide"
+      }
+     ]
+    },
+    {
+     "id": "S9-290",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She closes the ledger and turns back to her cabinet. Whatever sits in that safe stays locked away.",
+     "next": "S9-300"
+    },
+    {
+     "id": "S9-300",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Outside in the corridor, Clara rises from the bench beside Arthur, her face loosening when she sees me come out alone.",
+     "next": "S9-310",
+     "room": "infirmary_corridor"
+    },
+    {
+     "id": "S9-310",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Thank you, Professor. We won't forget this—neither of us.",
+     "next": "S9-320",
+     "effects": [
+      {
+       "trust": "clara",
+       "delta": 2
+      },
+      {
+       "trust": "gedney",
+       "delta": 1
+      },
+      {
+       "trust": "whitmore",
+       "delta": -1
+      },
+      {
+       "flag": "gedney_shielded"
+      }
+     ]
+    },
+    {
+     "id": "S9-320",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I owe you more than I can say, sir. Truly.",
+     "next": "S9-450"
+    },
+    {
+     "id": "S9-340",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Put the pen down, Evelyn. Mrs. Whitmore chairs the committee, and she will settle the underwriter herself.",
+     "next": "S9-350"
+    },
+    {
+     "id": "S9-350",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You're going over my head to Eleanor's checkbook? After everything I warned you about?",
+     "next": "S9-360"
+    },
+    {
+     "id": "S9-360",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "This expedition sails on schedule. I will not let you hold my roster hostage.",
+     "next": "S9-370"
+    },
+    {
+     "id": "S9-370",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Her face goes still as slate. She slides the unsigned clearance form across the desk and caps her fountain pen.",
+     "next": "S9-380"
+    },
+    {
+     "id": "S9-380",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Take your paper to Mrs. Whitmore, then. Have her sign for whatever your men brought home.",
+     "next": "S9-390"
+    },
+    {
+     "id": "S9-390",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "My infirmary is closed to your voyage, William. Do not ask me for supplies, records, or advice.",
+     "next": "S9-400",
+     "effects": [
+      {
+       "trust": "whitmore",
+       "delta": 1
+      },
+      {
+       "flag": "mercer_hostile"
+      },
+      {
+       "flag": "mercer_overridden"
+      }
+     ]
+    },
+    {
+     "id": "S9-400",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "She turns her back and locks her ledger inside the cabinet. I have won the sailing date and lost the university physician.",
+     "next": "S9-410"
+    },
+    {
+     "id": "S9-410",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "In the outer hall, Clara catches my arm with a sharp look as I walk past with the unsigned sheet.",
+     "next": "S9-420",
+     "room": "infirmary_corridor"
+    },
+    {
+     "id": "S9-420",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Wait, Professor—what did she say? Is she letting Arthur alone?",
+     "next": "S9-430"
+    },
+    {
+     "id": "S9-430",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Mrs. Whitmore is handling the clearance now, Miss Vance. Take Arthur home.",
+     "next": "S9-450"
+    },
+    {
+     "id": "S9-450",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Near the infirmary vestibule, a student clerk hurries over and presses a wax-sealed envelope into my palm without a word.",
+     "next": "S9-460",
+     "room": "infirmary_corridor"
+    },
+    {
+     "id": "S9-460",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Inside, one sharp line in Dr. Armitage's cramped hand: \"William—What I would not show you will not keep. Orne Library, after dark. Come alone. —H.A.\"",
+     "next": "S9-470"
+    },
+    {
+     "id": "S9-470",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "After dark, and alone. Whatever Henry is keeping in that building, he is done waiting for me to ask.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}

@@ -1,11 +1,29 @@
 # Antigravity: next job
 
-**Status:** READY
+**Status:** CHANGES NEEDED
 **Job:** 1. The Study, playable from start to finish
-**Branch:** `feat/rpg-job-1-study`, from the latest `rpg`
+**Branch:** `feat/rpg-job-1-study` (pull request #174, still open)
 **Pull request into:** `rpg`
 
-Read `AGENTS.md` first. `docs/RPG_PLAN.md` is the background. Where they disagree, `AGENTS.md` and this file win.
+Read `AGENTS.md` and `docs/handoff/VISUAL_STANDARD.md` first. `docs/RPG_PLAN.md` is the background. Where they disagree, `AGENTS.md` and this file win.
+
+## Changes needed (reviewed at `ed6fb51`, December 29, 2026)
+
+This is good work. Both suites passed, the scene plays from start to finish with real key, mouse and gamepad events, and a save made by closing the window mid-scene came back intact. Seven things to fix on the same branch. First merge the latest `rpg` into it.
+
+1. **Dyer can walk out of the picture.** At about x 10, z 3.2 he is completely off screen. Limit the walkable floor, or move the camera, so that his whole body is in view everywhere he can stand and never under the control strip.
+2. **The trunk scene hides Dyer and the trunk.** The dark side of the dialogue panel covers both. Whenever the panel is open, Dyer and the thing he is using must be in the clear left part of the picture. An eased shift of the camera is fine.
+3. **A name is wrong in the journal.** The trust list gives Clara the wrong surname. Names now live in `data/rpg/speakers.json`. Read them from there and delete `SPEAKER_NAMES` from the code.
+4. **NEW CASE erases a saved case without asking.** On a slot that is in use, ask first, the way the classic game does. Cancel is the default.
+5. **The journal works only with a mouse.** With a keyboard or gamepad, nothing in it can be selected, so a gamepad player cannot reach "Save & Return to Title." Give it a starting focus and let every button be reached.
+6. **An orange patch sits on Dyer's back.** It is the end of the scarf, and this camera shows it from behind for most of the scene. Fix the scarf so that it reads as cloth around his collar, or remove the back piece in the RPG.
+7. **The title screen still describes the old game.** Replace the line under the title with: "Arkham, October 1931. A professor of geology, a locked drawer, and a report he must confirm by Wednesday." Show the RPG's keys at the bottom, not Jump and Dash.
+
+**Tests to add:** one for each of items 1 to 5. In the walking test, stand Dyer at each corner of the floor and check that his head and feet are inside the picture. Send real events with `Input.parse_input_event`, and press on-screen buttons with a mouse click at their position. Do not call `_unhandled_input` or emit `pressed` directly.
+
+**Finished when** all seven are fixed, both suites pass, and the pull request shows new pictures of the trunk scene, the journal, Dyer from behind, and the title screen. The richer look comes next, in Job 1B, so do not start it here.
+
+The original job follows, for reference.
 
 ## Goal
 
@@ -27,7 +45,7 @@ A player opens the game, starts the new case and plays Scene 1 in Dyer's study t
 ## Data
 
 - `data/rpg/case_one_first_half.json` holds Scenes 1 to 3. Build only Scene 1 now, but write the loader for all three.
-- `data/rpg/clues_case_one.json` holds the clues and `data/rpg/start.json` the starting skills and trust.
+- `data/rpg/speakers.json` holds the names to show. `data/rpg/clues_case_one.json` holds the clues and `data/rpg/start.json` the starting skills and trust.
 - Use these files as they are. They replace the dialogue and clue formats in `RPG_PLAN.md`.
 - `next` is the line that follows. `END` ends the scene.
 - When `next` points at a line with a `group`, show every choice in that group.
