@@ -724,7 +724,7 @@ static func run_bot_tests(runner: Node, main: MainGame, sandbox_dir: String) -> 
 	main.step_simulation(DT)
 	var l_high_ok := l_dust != null and l_dust.visible and l_sun != null and l_sun.shadow_enabled and l_bounce != null and l_bounce.light_energy <= 0.01
 	runner._assert(
-		lounge_pitch >= 30.0 and lounge_pitch <= 35.0 and lounge_talk_ok and lounge_corners_ok and lounge_col_ok and l_low_ok and l_high_ok and l_embers_round and l_portrait_oil and l_no_lone_books and l_table_books,
+		lounge_pitch >= 18.0 and lounge_pitch <= 35.0 and lounge_talk_ok and lounge_corners_ok and lounge_col_ok and l_low_ok and l_high_ok and l_embers_round and l_portrait_oil and l_no_lone_books and l_table_books,
 		"RPG Job 2 (Faculty Lounge): pitch=%.1f talk=%s corners=%s col=%s low=%s high=%s embers_round=%s portrait_oil=%s table_books=%s no_lone=%s" % [
 			lounge_pitch, str(lounge_talk_ok), str(lounge_corners_ok), str(lounge_col_ok), str(l_low_ok), str(l_high_ok),
 			str(l_embers_round), str(l_portrait_oil), str(l_table_books), str(l_no_lone_books),

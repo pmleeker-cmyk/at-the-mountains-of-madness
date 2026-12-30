@@ -832,6 +832,7 @@ func _run_all() -> void:
 	TestV7PolishAndTrim.run(self, main, SANDBOX_DIR)
 	await TestRpgJob1Study.run(self, main, SANDBOX_DIR)
 	await TestRpgJob2LoungeLibrary.run(self, main, SANDBOX_DIR)
+	await TestRpgJob2BDrawnLook.run(self, main, SANDBOX_DIR)
 
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()

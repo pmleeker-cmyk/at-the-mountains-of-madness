@@ -650,6 +650,7 @@ func _run_all() -> void:
 	# 11. Detective RPG Case One, Scenes 1-3: pass/fail checks, free conversation, Show Clue, and per-room saves via inputs only
 	await TestRpgJob1Study.run_bot_playthroughs(self, main, SANDBOX_DIR)
 	await TestRpgJob2LoungeLibrary.run_bot_tests(self, main, SANDBOX_DIR)
+	await TestRpgJob2BDrawnLook.run_live_tests(self, main, SANDBOX_DIR)
 	print("\nSummary: %d passed, %d failed." % [_passed, _failed])
 	_wipe_sandbox()
 	main.queue_free()
