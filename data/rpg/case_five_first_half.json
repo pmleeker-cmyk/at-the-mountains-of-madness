@@ -1,0 +1,1812 @@
+{
+ "case": "case_five",
+ "part": "first_half",
+ "source": "NW Story 08A - Case Five, First Half",
+ "scenes": [
+  {
+   "id": "S25",
+   "room": "plane_cabin",
+   "title": "The Flight to the Coast",
+   "date": "1932-01",
+   "time": "day",
+   "description": "High summer light glints off fractured pack ice and a distant dark ribbon of open sea as the expedition plane leaves the black foothills behind. Inside the noisy cabin, the tension of Lake's camp loosens a little while Dyer, Tom Halvorsen, and the two companions scan the broad white shelf below.",
+   "start": "S25-010",
+   "lines": [
+    {
+     "id": "S25-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Sunlight fills the cabin glass. After a day of sealed canvas and dark rock, the open air feels clean enough to drink.",
+     "next": "S25-020"
+    },
+    {
+     "id": "S25-020",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Good to hear a clean engine again, Bill. Beats listening to wind through guy-ropes.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S25-022"
+    },
+    {
+     "id": "S25-022",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Look at the color of that open water out past the shelf, it's almost—well, it's the brightest blue I've ever seen, and my toes have finally thawed!",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "wilmarth_walked_out"
+      ]
+     },
+     "next": "S25-024"
+    },
+    {
+     "id": "S25-024",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Clear air all the way to the sea. Good lift. Feels right to have a stick in my hands again.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S25-026"
+    },
+    {
+     "id": "S25-026",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Open sky and moving air. Sit upright, all of you, and look out of the windows. That is an order.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "mercer_walked_out"
+      ]
+     },
+     "next": "S25-030"
+    },
+    {
+     "id": "S25-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Halvorsen balances his small wireless crate across his knees, checking the brass catches against the vibration.",
+     "next": "S25-040"
+    },
+    {
+     "id": "S25-040",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Better up here than down by that hole. Open water. Looks like home.",
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the fuel holding up, Mr. Halvorsen?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_050",
+     "next": "S25-060"
+    },
+    {
+     "id": "S25-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Still thinking about the wireless, Mr. Halvorsen?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_051",
+     "next": "S25-070"
+    },
+    {
+     "id": "S25-052",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the engine sounding, Frank?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_052",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S25-080"
+    },
+    {
+     "id": "S25-053",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What are you jotting down, Albert?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_053",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S25-090"
+    },
+    {
+     "id": "S25-054",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the visibility ahead, Danforth?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_054",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S25-100"
+    },
+    {
+     "id": "S25-055",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Everyone still warm enough, Evelyn?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_055",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S25-110"
+    },
+    {
+     "id": "S25-056",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Could that shaft noise have been ice?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_056",
+     "requires": {
+      "has": [
+       "it_heard_us"
+      ]
+     },
+     "next": "S25-120"
+    },
+    {
+     "id": "S25-057",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Do we have a spare rope aboard?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_057",
+     "requires": {
+      "has": [
+       "rope_lost"
+      ],
+      "lacks": [
+       "it_heard_us"
+      ]
+     },
+     "next": "S25-130"
+    },
+    {
+     "id": "S25-058",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Are we still not speaking?",
+     "spoken": true,
+     "group": "S25-050",
+     "once": "asked_s25_058",
+     "requires": {
+      "has": [
+       "party_divided"
+      ]
+     },
+     "next": "S25-140"
+    },
+    {
+     "id": "S25-059",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Keep your eyes on the ice below.",
+     "spoken": true,
+     "group": "S25-050",
+     "next": "S25-160"
+    },
+    {
+     "id": "S25-060",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Gauge is dropping faster than I like, Doc. One landing, and no sightseeing.",
+     "requires": {
+      "has": [
+       "fuel_short"
+      ]
+     },
+     "next": "S25-062"
+    },
+    {
+     "id": "S25-062",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Needle's high. Plenty of gas for the coast and back, long as the wind stays polite.",
+     "requires": {
+      "lacks": [
+       "fuel_short"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-070",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Heard my own voice come back out of a box, Doc. Going to be thinking about that till I'm eighty.",
+     "requires": {
+      "has": [
+       "answered_voice"
+      ]
+     },
+     "next": "S25-072"
+    },
+    {
+     "id": "S25-072",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Got your transcript folded in my pocket. Still wish you'd let me key back once.",
+     "requires": {
+      "has": [
+       "band_recorded"
+      ]
+     },
+     "next": "S25-074"
+    },
+    {
+     "id": "S25-074",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Ship's on her way back already, on your say-so. Glad we're heading toward salt water and not away from it.",
+     "requires": {
+      "has": [
+       "early_recall"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-080",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Sweet as a sewing machine, Bill. If the steward aboard ship cooked half as steady as this manifold runs, I'd have gained ten pounds.",
+     "requires": {
+      "lacks": [
+       "pabodie_wary"
+      ]
+     },
+     "next": "S25-082"
+    },
+    {
+     "id": "S25-082",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Engine's fine, Bill. At least machinery tells you when something's wrong instead of waiting till you're halfway across a continent.",
+     "requires": {
+      "has": [
+       "pabodie_wary"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-090",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Cloud shapes and ice-blink! Did you know whalers have eleven words for glare off pack ice? Wait, twelve if you count the Norwegian one Halvorsen muttered at breakfast!",
+     "requires": {
+      "lacks": [
+       "wilmarth_walked_out"
+      ]
+     },
+     "next": "S25-092"
+    },
+    {
+     "id": "S25-092",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Just bearings and timestamps, William. Plain facts. Nobody can accuse me of inventing timestamps.",
+     "requires": {
+      "has": [
+       "wilmarth_walked_out"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-100",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Clear to the horizon. Glare's sharp, though. Good thing I brought the smoked goggles. Wish I'd brought a sandwich, too.",
+     "requires": {
+      "lacks": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S25-102"
+    },
+    {
+     "id": "S25-102",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Clear enough to find what we came for. I'll handle the flying, Professor.",
+     "requires": {
+      "has": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-110",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Nobody has lost a toe yet, which puts us ahead of most polar expeditions. Keep your scarf over your chin when we step out.",
+     "requires": {
+      "lacks": [
+       "mercer_walked_out",
+       "mercer_unwilling"
+      ]
+     },
+     "next": "S25-112"
+    },
+    {
+     "id": "S25-112",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Everyone is breathing and nobody is bleeding. That covers my duty until we touch down.",
+     "requires": {
+      "any": [
+       "mercer_walked_out",
+       "mercer_unwilling"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-120",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Ice shifts, Bill. Doesn't usually go dead quiet the second a storm lamp hits bottom, though. Leave it alone.",
+     "requires": {
+      "has": [
+       "shaft_pabodie"
+      ]
+     },
+     "next": "S25-122"
+    },
+    {
+     "id": "S25-122",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Ice moves. Sure it moves. Just doesn't usually stop to listen. Sorry. Eyes on the shelf.",
+     "requires": {
+      "has": [
+       "shaft_danforth"
+      ]
+     },
+     "next": "S25-124"
+    },
+    {
+     "id": "S25-124",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Acoustic shadows in deep fissures do odd things to sound. That is the only explanation I intend to put in my log.",
+     "requires": {
+      "has": [
+       "shaft_mercer"
+      ]
+     },
+     "next": "S25-126"
+    },
+    {
+     "id": "S25-126",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Ice, William. We agreed that it was ice. I've been agreeing with myself ever since.",
+     "requires": {
+      "has": [
+       "shaft_wilmarth"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-130",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Coil of spare line lashed behind the seat. Good hemp, too. Try not to leave this one down a crack, Doc.",
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-140",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Flying the plane, Professor. That's what you put me on the list for.",
+     "requires": {
+      "has": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S25-142"
+    },
+    {
+     "id": "S25-142",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I'm looking out the window, William. Plenty to see out there without arguing in a cockpit.",
+     "requires": {
+      "has": [
+       "wilmarth_walked_out"
+      ]
+     },
+     "next": "S25-144"
+    },
+    {
+     "id": "S25-144",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I came back for the work, William, not for small talk. Watch the ice.",
+     "requires": {
+      "has": [
+       "mercer_walked_out"
+      ]
+     },
+     "next": "S25-050"
+    },
+    {
+     "id": "S25-160",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The coastal ice shelf opens wide beneath the wings, a blinding expanse of wind-cut ridges stretching toward the sea. Somewhere down there sits one dark mark.",
+     "next": "S25-170"
+    },
+    {
+     "id": "S25-170",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "There. Past the broken pressure ridge, left of the frozen inlet. Just where I said it was. Banking down now.",
+     "variant_of": "S25-170",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "sure_of_place"
+      ]
+     },
+     "next": "S25-240"
+    },
+    {
+     "id": "S25-175",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Too much glare. Wait, no, further west. Let me swing wide over the second inlet and come round again.",
+     "variant_of": "S25-170",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "sure_of_place"
+      ]
+     },
+     "next": "S25-178"
+    },
+    {
+     "id": "S25-178",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Two long sweeps over the white flats before Danforth taps the glass. A single dark speck rests beside a pressure ridge.",
+     "next": "S25-240"
+    },
+    {
+     "id": "S25-180",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I spread Danforth's penciled flight chart across my knees. The ship's pilot glances once at the small pencil cross near the coast and waits for my hand signal.",
+     "variant_of": "S25-170",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S25-190"
+    },
+    {
+     "id": "S25-190",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Line up the pencil cross with the pressure ridges and inlet below.",
+     "spoken": false,
+     "group": "S25-190",
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 9,
+      "on_pass": "S25-200",
+      "on_fail": "S25-210"
+     }
+    },
+    {
+     "id": "S25-191",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have the pilot fly a slow grid back and forth until someone spots it.",
+     "spoken": false,
+     "group": "S25-190",
+     "next": "S25-225"
+    },
+    {
+     "id": "S25-200",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ridge bend matches his pencil line cleanly. I point left of the frozen inlet, and a dark shape stands out against the pale drift.",
+     "next": "S25-240"
+    },
+    {
+     "id": "S25-210",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Every white ridge looks the same from the air. We double back twice, and twice we come down low over a shadow. The fuel needle has moved by the time the pilot dips a wing toward a dark speck.",
+     "next": "S25-240",
+     "effects": [
+      {
+       "flag": "long_search"
+      }
+     ]
+    },
+    {
+     "id": "S25-225",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ship's pilot flies long, even lanes without a word. It is slow, and it is certain. In the end, a dark shape slides out of the glare.",
+     "next": "S25-240"
+    },
+    {
+     "id": "S25-240",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The nose drops toward rough sea ice scarred with frozen pressure humps. Wind buffets the rudder as the skis reach for the crust.",
+     "next": "S25-250"
+    },
+    {
+     "id": "S25-250",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Work the throttle trim and flaps to steady the skis over the rough crust.",
+     "spoken": false,
+     "group": "S25-250",
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 8,
+      "on_pass": "S25-260",
+      "on_fail": "S25-270"
+     }
+    },
+    {
+     "id": "S25-251",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Brace against the bulkhead and leave the landing to the pilot.",
+     "spoken": false,
+     "group": "S25-250",
+     "next": "S25-285"
+    },
+    {
+     "id": "S25-260",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The trim catches cleanly. We skim the roughest ridge and settle onto flat snow with only a sharp rattle through the struts.",
+     "next": "S25-290"
+    },
+    {
+     "id": "S25-270",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The left ski catches a jagged ice ridge with a loud crack of ash wood. The plane slews sideways and stops upright in a cloud of drift.",
+     "next": "S25-275",
+     "effects": [
+      {
+       "flag": "ski_damaged"
+      }
+     ]
+    },
+    {
+     "id": "S25-275",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Split the heel brace on the port ski. She'll still lift off, Doc, long as we don't try anything fancy.",
+     "next": "S25-290"
+    },
+    {
+     "id": "S25-285",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The pilot drops us down hard on the flattest patch he can find. The struts groan, hold fast, and the skis slide to a stop.",
+     "next": "S25-290"
+    },
+    {
+     "id": "S25-290",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The engine dies. I push the cabin door open and step onto the crust, looking toward the dark shape a short walk ahead.",
+     "next": "S25-300",
+     "room": "coastal_shelf"
+    },
+    {
+     "id": "S25-300",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "From the air I would have sworn to black basalt. I have looked at basalt all my life. It does not have a sleeve.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S26",
+   "room": "coastal_shelf",
+   "title": "The Shelf",
+   "date": "1932-01",
+   "time": "day",
+   "description": "Wind hisses low across the coastal ice shelf under a pale, unmoving summer sun. A short walk from the plane, a man lies half-buried in wind-packed snow, motionless where the cold took him a year ago.",
+   "start": "S26-010",
+   "lines": [
+    {
+     "id": "S26-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We stop a few paces short. His face is sealed under a thick crust of rime, and nobody moves to brush it clear.",
+     "next": "S26-020"
+    },
+    {
+     "id": "S26-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "One of Lake's men. He must have run for the sea, and the cold was faster. Halvorsen pulls off his wool cap and holds it against his chest.",
+     "next": "S26-030"
+    },
+    {
+     "id": "S26-030",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "He is wearing only a wool sweater and field trousers. His heavy expedition coat is gone.",
+     "next": "S26-040",
+     "effects": [
+      {
+       "clue": "F1"
+      }
+     ]
+    },
+    {
+     "id": "S26-040",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "There are cases of it. Near the end, the blood comes back to the skin, and a freezing man feels that he is burning. He throws off his own coat.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S26-042"
+    },
+    {
+     "id": "S26-042",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Read about that in a northern survey once, Bill. Men freezing to death think they're burning up and tear their own coats off.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S26-044"
+    },
+    {
+     "id": "S26-044",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I've read that in polar accounts! At the very end of the cold, men feel a terrible heat and shed their coats.",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-045"
+    },
+    {
+     "id": "S26-045",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody looks long at the body. Hands find coat buttons, strap buckles, anything to hold while the wind blows past.",
+     "next": "S26-050"
+    },
+    {
+     "id": "S26-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Study the shape of the ice right beside where he lies.",
+     "spoken": false,
+     "group": "S26-050",
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 9,
+      "on_pass": "S26-060",
+      "on_fail": "S26-080"
+     }
+    },
+    {
+     "id": "S26-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Look past him, at the place itself.",
+     "spoken": false,
+     "group": "S26-050",
+     "check": {
+      "skill": "occultism",
+      "difficulty": 10,
+      "on_pass": "S26-065",
+      "on_fail": "S26-080"
+     }
+    },
+    {
+     "id": "S26-052",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Step back and give the dead man a moment of quiet.",
+     "spoken": false,
+     "group": "S26-050",
+     "next": "S26-090"
+    },
+    {
+     "id": "S26-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Right beside him, the ice is glassy smooth in a shallow hollow the length of a man, as if it had melted once and frozen clear again.",
+     "next": "S26-070",
+     "effects": [
+      {
+       "flag": "saw_smooth_ice"
+      }
+     ]
+    },
+    {
+     "id": "S26-065",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Next to his shoulder lies a smooth, refrozen hollow as long as a man, glassy where the surrounding crust is rough with wind.",
+     "next": "S26-070",
+     "effects": [
+      {
+       "flag": "saw_smooth_ice"
+      }
+     ]
+    },
+    {
+     "id": "S26-070",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A fallen man melts the drift that he lies in before the frost closes over it. He must have turned over at the end.",
+     "next": "S26-100"
+    },
+    {
+     "id": "S26-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Wind-scoured ice and hard drift. The glare makes my eyes water before I can read anything in the crust.",
+     "next": "S26-100"
+    },
+    {
+     "id": "S26-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I fold my hands inside my sleeves and keep my eyes on the snow beside my boots.",
+     "next": "S26-100"
+    },
+    {
+     "id": "S26-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "His left hand rests clear of the drift, bare and white. On the third finger sits a plain old band, too wide for the knuckle, wound tight with thread to make it fit.",
+     "next": "S26-110",
+     "effects": [
+      {
+       "clue": "F2"
+      }
+     ]
+    },
+    {
+     "id": "S26-110",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "I know that ring. I watched it turned round and round across the ship's mess table every evening on the voyage south.",
+     "next": "S26-115"
+    },
+    {
+     "id": "S26-115",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Rings slip off cold fingers. A man can lose one in a bunk, lend it, or drop it in a tent for a campmate to pick up. That is all.",
+     "next": "S26-120"
+    },
+    {
+     "id": "S26-120",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell the others plainly that you recognize the ring.",
+     "spoken": false,
+     "group": "S26-120",
+     "next": "S26-130"
+    },
+    {
+     "id": "S26-121",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing and keep your hands at your sides.",
+     "spoken": false,
+     "group": "S26-120",
+     "next": "S26-160"
+    },
+    {
+     "id": "S26-122",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Kneel and fold a corner of canvas over the left hand before anyone looks closer.",
+     "spoken": false,
+     "group": "S26-120",
+     "check": {
+      "skill": "stealth",
+      "difficulty": 9,
+      "on_pass": "S26-180",
+      "on_fail": "S26-200"
+     }
+    },
+    {
+     "id": "S26-130",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I know that ring. I saw it every day on the voyage south. I can think of three ways that it came here, and I will not say a name until I have ruled them out.",
+     "next": "S26-140",
+     "effects": [
+      {
+       "flag": "told_about_ring"
+      }
+     ]
+    },
+    {
+     "id": "S26-140",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Good that you said so right away, Bill. No more secrets on the ice.",
+     "requires": {
+      "has": [
+       "crew_pabodie",
+       "told_party"
+      ]
+     },
+     "next": "S26-142"
+    },
+    {
+     "id": "S26-142",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Finally giving us something straight, Bill. Good. Then we check who he is properly.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "told_party"
+      ]
+     },
+     "next": "S26-144"
+    },
+    {
+     "id": "S26-144",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Sensible. We log the ring and we do not speculate until we have proof.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S26-146"
+    },
+    {
+     "id": "S26-146",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Wound with thread so it wouldn't slip—someone gave him that ring, William. We owe it to them to be certain.",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-240"
+    },
+    {
+     "id": "S26-160",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I say nothing. Nobody asks me why I am staring at his hand.",
+     "next": "S26-165"
+    },
+    {
+     "id": "S26-165",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Thread round the band. Somebody's keepsake. Better log it, Doc.",
+     "next": "S26-240"
+    },
+    {
+     "id": "S26-180",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I kneel smoothly and draw a flap of spare canvas across his wrist before anyone steps closer. Nobody catches the glint of metal.",
+     "next": "S26-240",
+     "effects": [
+      {
+       "flag": "hid_ring"
+      }
+     ]
+    },
+    {
+     "id": "S26-200",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "My glove catches the frozen sleeve as I pull the canvas over his wrist. The plain band flashes once in the sunlight.",
+     "next": "S26-205",
+     "effects": [
+      {
+       "flag": "caught_hiding_ring"
+      }
+     ]
+    },
+    {
+     "id": "S26-205",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Take your hand off that canvas, William. I saw the ring, and I saw you try to cover it.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S26-207"
+    },
+    {
+     "id": "S26-207",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "What are you covering up, Bill? I saw the band on his finger. You're doing it again.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S26-209"
+    },
+    {
+     "id": "S26-209",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Wait, William, why did you—you just covered his hand! There's a ring on it, I saw it!",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-210"
+    },
+    {
+     "id": "S26-210",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "My wrist goes stiff. After everything we left behind at the camp, they are not going to forget that.",
+     "next": "S26-240"
+    },
+    {
+     "id": "S26-240",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The wind is rising off the open water, driving fine dry snow across his shoulders. We cannot leave him uncovered while we work.",
+     "next": "S26-250"
+    },
+    {
+     "id": "S26-250",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Wrap him carefully in canvas and carry him beside the plane.",
+     "spoken": false,
+     "group": "S26-250",
+     "next": "S26-260"
+    },
+    {
+     "id": "S26-251",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Pitch a small shelter tent over him right where he lies.",
+     "spoken": false,
+     "group": "S26-250",
+     "next": "S26-270"
+    },
+    {
+     "id": "S26-260",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Four of us lift him gently in clean canvas and set him in the lee of the fuselage, out of the wind. He stays close at hand.",
+     "next": "S26-280",
+     "effects": [
+      {
+       "flag": "carried_him"
+      }
+     ]
+    },
+    {
+     "id": "S26-270",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We drive four stakes into the hard crust and raise a spare canvas shelter over him where he fell, lacing the windward side tight.",
+     "next": "S26-280",
+     "effects": [
+      {
+       "flag": "sheltered_him"
+      }
+     ]
+    },
+    {
+     "id": "S26-280",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "I'm going to check the plane's tail ski and lash the fuel tins, Bill. A man needs a wrench in his hand after looking at that.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "next": "S26-285"
+    },
+    {
+     "id": "S26-285",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I kept wanting to find something old down here, William. I didn't—he's just a boy who ran out of road.",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S26-290"
+    },
+    {
+     "id": "S26-290",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "I have written down how he lies, and what he is wearing. Now I want five minutes with him that will not go in the log.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S26-295"
+    },
+    {
+     "id": "S26-295",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "A whole year I told myself it was black rock. A whole year, Professor. Nobody told me I wasn't crazy.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-300"
+    },
+    {
+     "id": "S26-300",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "There's still that other thing from the flight out, sir. The one I said could wait. Do you want to hear it now, or later?",
+     "variant_of": "S26-300",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer"
+      ],
+      "lacks": [
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S26-310"
+    },
+    {
+     "id": "S26-302",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I stay a moment longer than I need to. Then I put my cap back on.",
+     "variant_of": "S26-300",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S26-330"
+    },
+    {
+     "id": "S26-304",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth looks as if he might say something more. He walks back to the plane instead.",
+     "variant_of": "S26-300",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_trusts_dyer"
+      ]
+     },
+     "next": "S26-330"
+    },
+    {
+     "id": "S26-306",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth looks at me across the canvas. For the first time since Lake's tent, he does not look away.",
+     "variant_of": "S26-300",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer",
+       "danforth_walked_out"
+      ]
+     },
+     "next": "S26-330"
+    },
+    {
+     "id": "S26-310",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell me what you saw on that flight, Danforth.",
+     "spoken": true,
+     "group": "S26-310",
+     "next": "S26-320"
+    },
+    {
+     "id": "S26-311",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Not here beside him. Keep it until we are back at the plane.",
+     "spoken": true,
+     "group": "S26-310",
+     "next": "S26-325"
+    },
+    {
+     "id": "S26-320",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "No. Not out here in the open with the wind up. Sorry. Let me get through this first.",
+     "next": "S26-330"
+    },
+    {
+     "id": "S26-325",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Yeah. Right. Not here. Thanks, sir.",
+     "next": "S26-330"
+    },
+    {
+     "id": "S26-330",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Beside the plane's nose, Halvorsen has already driven the ground spike and begun unspooling his shortwave aerial.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S27",
+   "room": "coastal_shelf",
+   "title": "Raising Arkham",
+   "date": "1932-01",
+   "time": "late",
+   "description": "The low summer sun skims the southern ridge while a sharper wind begins to rake the coastal ice. Beside the plane's lee wing, Tom Halvorsen sets up his portable shortwave rig on a ration crate and warms the glass tubes.",
+   "start": "S27-010",
+   "lines": [
+    {
+     "id": "S27-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "We stand in the lee of the wing while the wind tugs at our coat hems. The question sits between us before anyone speaks it.",
+     "next": "S27-020"
+    },
+    {
+     "id": "S27-020",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Nobody here is going to look him in the face. So how do you put a name to a man, Doc?",
+     "next": "S27-030"
+    },
+    {
+     "id": "S27-030",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Dental work. Every filling stays where it was put, and no two mouths match. All one needs is the dentist's chart.",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S27-032"
+    },
+    {
+     "id": "S27-032",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Same way you match an unmarked casting to a blueprint, Bill. Teeth. A dentist's chart doesn't lie after a year in ice.",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S27-034"
+    },
+    {
+     "id": "S27-034",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Buried two drowned hands off Greenland once. Couldn't tell 'em apart till the port dentist sent over their charts. Teeth stay put.",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "crew_wilmarth"
+      ]
+     },
+     "next": "S27-040"
+    },
+    {
+     "id": "S27-040",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "There is a dental clinic in Arkham that would have a chart for one of Lake's party. I only want to rule him out.",
+     "next": "S27-050"
+    },
+    {
+     "id": "S27-050",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Upper air's choppy with this wind. Give me a hand trimming the coil if you want a clean line to Massachusetts.",
+     "next": "S27-060"
+    },
+    {
+     "id": "S27-060",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Adjust the condenser dial while Halvorsen tunes the carrier wave.",
+     "spoken": false,
+     "group": "S27-060",
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 9,
+      "on_pass": "S27-070",
+      "on_fail": "S27-080"
+     }
+    },
+    {
+     "id": "S27-061",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Hold the canvas windbreak steady and let Halvorsen work the dials alone.",
+     "spoken": false,
+     "group": "S27-060",
+     "next": "S27-090"
+    },
+    {
+     "id": "S27-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The static clears to a steady, crisp hum as the condenser locks onto the band.",
+     "next": "S27-100"
+    },
+    {
+     "id": "S27-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The brass dial slips in my cold fingers. Static bursts across the headset, and it takes long minutes to catch a broken, fading carrier.",
+     "next": "S27-100",
+     "effects": [
+      {
+       "flag": "weak_signal"
+      }
+     ]
+    },
+    {
+     "id": "S27-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I brace the canvas against the gusts while Halvorsen taps patiently until a faint return signal answers from the north.",
+     "next": "S27-100"
+    },
+    {
+     "id": "S27-100",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Calling Garrison Street, Arkham. Calling Walt Briggs. Miskatonic field party on the ice, over.",
+     "requires": {
+      "has": [
+       "knows_briggs"
+      ]
+     },
+     "next": "S27-105"
+    },
+    {
+     "id": "S27-105",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Hold on. Somebody in Arkham's already calling our frequency. Says his name is Walt Briggs, and he's got a lady beside his desk.",
+     "requires": {
+      "lacks": [
+       "knows_briggs"
+      ]
+     },
+     "next": "S27-110"
+    },
+    {
+     "id": "S27-110",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Walt Briggs here, above the Garrison Street garage. If this is a university trustee calling to tell me what band to use, save your batteries.",
+     "next": "S27-120"
+    },
+    {
+     "id": "S27-120",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Prof. William Dyer, Mr. Briggs. We are calling from the southern ice. We need to speak with Clara Vance.",
+     "next": "S27-130"
+    },
+    {
+     "id": "S27-130",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "Good. Worked railroad wire thirty years and never took orders from a dean yet. Miss Vance's clinic fixed my jaw on credit back in twenty-seven.",
+     "next": "S27-140"
+    },
+    {
+     "id": "S27-140",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "She's right here with a mug of tea. Mind your manners, Professor, or I pull the plug. Putting her on.",
+     "next": "S27-145"
+    },
+    {
+     "id": "S27-145",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Every third word drops out. I press the headset against my ear until it hurts.",
+     "requires": {
+      "has": [
+       "weak_signal"
+      ]
+     },
+     "next": "S27-150"
+    },
+    {
+     "id": "S27-150",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Professor Dyer? Oh, my goodness, I can actually hear you all the way from the bottom of the world! Walt said you'd come through if we waited!",
+     "variant_of": "S27-150",
+     "requires": {
+      "lacks": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S27-160"
+    },
+    {
+     "id": "S27-152",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Professor Dyer? Well. I didn't think I'd be glad to hear your voice. I am, though. You sound a million miles off.",
+     "variant_of": "S27-150",
+     "requires": {
+      "any": [
+       "caught_in_room",
+       "gedney_fled_exam"
+      ]
+     },
+     "next": "S27-160"
+    },
+    {
+     "id": "S27-160",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Her voice is bright and warm through the static. For a moment, the wind on the shelf almost stops.",
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-200",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is Arthur getting along, Miss Vance?",
+     "spoken": true,
+     "group": "S27-200",
+     "once": "asked_s27_200",
+     "next": "S27-210"
+    },
+    {
+     "id": "S27-201",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How did you spend the holidays?",
+     "spoken": true,
+     "group": "S27-200",
+     "once": "asked_s27_201",
+     "next": "S27-220"
+    },
+    {
+     "id": "S27-202",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Is Mrs. Albright's house quiet this winter?",
+     "spoken": true,
+     "group": "S27-200",
+     "once": "asked_s27_202",
+     "next": "S27-230"
+    },
+    {
+     "id": "S27-203",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the clinic holding up in this cold?",
+     "spoken": true,
+     "group": "S27-200",
+     "once": "asked_s27_203",
+     "next": "S27-240"
+    },
+    {
+     "id": "S27-204",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has the infirmary been quiet with Dr. Mercer away?",
+     "spoken": true,
+     "group": "S27-200",
+     "once": "asked_s27_204",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S27-250"
+    },
+    {
+     "id": "S27-205",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has Dr. Mercer left you both in peace?",
+     "spoken": true,
+     "group": "S27-200",
+     "once": "asked_s27_205",
+     "requires": {
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "next": "S27-255"
+    },
+    {
+     "id": "S27-206",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing, and listen to the room behind her.",
+     "spoken": false,
+     "group": "S27-200",
+     "once": "asked_s27_206",
+     "next": "S27-260"
+    },
+    {
+     "id": "S27-207",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Miss Vance, I need to ask you for a favor.",
+     "spoken": true,
+     "group": "S27-200",
+     "next": "S27-280"
+    },
+    {
+     "id": "S27-210",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He's doing well, Professor! He's down at his desk right now finishing chapter five, and he sends his very best regards to all of you.",
+     "next": "S27-212"
+    },
+    {
+     "id": "S27-212",
+     "speaker": "clara",
+     "type": "says",
+     "text": "He even told me to ask if you're eating anything besides crackers down there.",
+     "next": "S27-214"
+    },
+    {
+     "id": "S27-214",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Tell him that I have moved on to biscuits.",
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-220",
+     "speaker": "clara",
+     "type": "says",
+     "text": "We had Thanksgiving with my sister in Danvers. Her boys made Arthur draw penguins on every slate in the house.",
+     "next": "S27-222"
+    },
+    {
+     "id": "S27-222",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Then they put a paper hat on him. I've got a photograph, Professor. You'll see it when you're home.",
+     "next": "S27-224"
+    },
+    {
+     "id": "S27-224",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I should like that, Miss Vance.",
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-230",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Quiet as a church with Mr. Danforth gone! Mrs. Albright says she misses the noise. Tell him that we're saving him a tart.",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S27-232"
+    },
+    {
+     "id": "S27-232",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Same as ever! Mr. Danforth's still pacing upstairs at midnight, and Mrs. Albright's still making that stew. She gave some to the mailman. He takes the other side of the street now.",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-240",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Busy as a hive. Half of Arkham cracked a tooth on Christmas peanut brittle. Walt's sitting here grinning because he didn't.",
+     "next": "S27-242"
+    },
+    {
+     "id": "S27-242",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "I heard that. Kept my mouth shut all Christmas. It can be done.",
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-250",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Peaceful! Not one official envelope since October. Is she there? Can she hear me? Oh, Lord. Tell her Happy New Year.",
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-255",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Mostly, yes! She sent one polite postcard in December and hasn't sent a notice since. I think she's got her hands full with winter colds.",
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-260",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "A kettle comes to the boil. A truck goes by in the snow on Garrison Street, and somebody laughs. She lets me listen.",
+     "next": "S27-262"
+    },
+    {
+     "id": "S27-262",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Still there, Professor? It's nice, isn't it? Just knowing there's somebody on the other end.",
+     "next": "S27-200"
+    },
+    {
+     "id": "S27-280",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Of course, Professor. Anything I can do from here. What is it?",
+     "next": "S27-290"
+    },
+    {
+     "id": "S27-290",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ask gently for Arthur's dental chart so that she is not frightened.",
+     "spoken": false,
+     "group": "S27-290",
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S27-300",
+      "on_fail": "S27-320"
+     }
+    },
+    {
+     "id": "S27-291",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell her plainly that you found a man on the ice wearing a ring.",
+     "spoken": false,
+     "group": "S27-290",
+     "next": "S27-340"
+    },
+    {
+     "id": "S27-292",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Ask for the chart briskly, as if it were routine university paperwork.",
+     "spoken": false,
+     "group": "S27-290",
+     "next": "S27-360"
+    },
+    {
+     "id": "S27-300",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Nothing to alarm you, Miss Vance. We are clearing up last year's camp records. Could you fetch Arthur's dental chart from your clinic, so that we can rule out a mix-up?",
+     "next": "S27-310",
+     "effects": [
+      {
+       "flag": "asked_gently"
+      }
+     ]
+    },
+    {
+     "id": "S27-310",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Oh, university paperwork, all the way from the pole! Of course I'll get it. The clinic's just two streets over. Wait right there, Professor.",
+     "next": "S27-380"
+    },
+    {
+     "id": "S27-320",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I need Arthur's dental chart from your clinic, Miss Vance. Just to rule something out. Please do not be alarmed.",
+     "next": "S27-330"
+    },
+    {
+     "id": "S27-330",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Professor? Your voice just dropped half an octave. Wait, why would you need Arthur's teeth to rule anything out? Never mind, I'll run to the clinic right now.",
+     "next": "S27-380",
+     "effects": [
+      {
+       "flag": "clara_uneasy"
+      }
+     ]
+    },
+    {
+     "id": "S27-340",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Miss Vance, we found one of Lake's men on the coastal ice, and he is wearing a plain old band wound with thread. I need Arthur's dental chart from your clinic so we can settle this.",
+     "next": "S27-345",
+     "effects": [
+      {
+       "flag": "told_clara_ring"
+      }
+     ]
+    },
+    {
+     "id": "S27-345",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Halvorsen's hand stops on the dial. Nobody beside the plane had heard about a ring until now.",
+     "requires": {
+      "has": [
+       "hid_ring"
+      ]
+     },
+     "next": "S27-350"
+    },
+    {
+     "id": "S27-350",
+     "speaker": "clara",
+     "type": "says",
+     "text": "That's my grandfather's ring. I wound that thread myself. Arthur lost it down there, Professor. Somebody must have picked it up. I'm going to the clinic. Stay on the line.",
+     "next": "S27-380"
+    },
+    {
+     "id": "S27-360",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Committee files, Miss Vance. The insurer requires a dental record on file for every member of last year's party. Please bring Arthur's chart from your clinic.",
+     "next": "S27-370",
+     "effects": [
+      {
+       "flag": "asked_for_files"
+      }
+     ]
+    },
+    {
+     "id": "S27-370",
+     "speaker": "clara",
+     "type": "says",
+     "text": "Funny hour to ask for insurance files, Professor. Still, the clinic's two blocks away. Give me ten minutes and don't let Walt turn off his set.",
+     "next": "S27-380"
+    },
+    {
+     "id": "S27-380",
+     "speaker": "briggs",
+     "type": "says",
+     "text": "She's out the door. Clinic's only a couple blocks off Garrison Street. I'll keep my tubes warm till she's back, Professor.",
+     "next": "S27-390"
+    },
+    {
+     "id": "S27-390",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Halvorsen leaves the carrier open. Nobody beside the plane speaks while the wind combs fine snow over the skis.",
+     "next": "S27-400"
+    },
+    {
+     "id": "S27-400",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Through the thin hiss of polar static comes the faint creak of a wooden chair, someone sitting down a very long way off, and the crisp sound of folded paper opening flat.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}

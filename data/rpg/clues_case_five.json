@@ -1,0 +1,15 @@
+{
+ "clues": [
+  {
+   "id": "F1",
+   "title": "The man on the shelf",
+   "summary": "One of Lake's party, a year in the ice. He has no coat."
+  },
+  {
+   "id": "F2",
+   "title": "The ring",
+   "summary": "A plain old band, wound with thread to make it fit. I saw it every day on the voyage south."
+  }
+ ],
+ "conclusions": []
+}
