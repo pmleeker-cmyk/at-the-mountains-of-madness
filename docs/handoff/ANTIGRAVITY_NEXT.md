@@ -1,7 +1,7 @@
 # Antigravity: next job
 
 **Status:** READY
-**Job:** 2B, new version. A Blender-made room and two real people
+**Job:** 2B, new version. A Blender-made room
 **Branch:** `feat/rpg-job-2b-blender-lounge`, a new branch from the latest `rpg`
 **Pull request into:** `rpg`
 
@@ -9,7 +9,7 @@ This replaces the job of the same number that was here for a short time this mor
 
 Job 2 is merged (#178). Do not push to the old branches.
 
-Paul wants a visually stunning game, and the rooms still look basic. He chose a drawn look: ink lines, a closer camera and rich light. This job builds it properly in one room, the Faculty Lounge, and on the two people in it, Prof. Dyer and Dr. Mercer. Paul looks at the result before any other room or person is changed. So finish these two completely, and leave the rest alone.
+Paul wants a visually stunning game, and the rooms still look basic. He chose a drawn look: ink lines, a closer camera and rich light. This job builds it properly in one room, the Faculty Lounge, and Claude makes new models of the two people in it, Prof. Dyer and Dr. Mercer. Paul looks at the result before any other room or person is changed. So finish the room completely, and leave the rest alone.
 
 Read `AGENTS.md`, `docs/handoff/VISUAL_STANDARD.md` and `docs/handoff/JOB_2B_NOTES.md` first. Then look at the pictures in `docs/handoff/look_c/`:
 
@@ -34,6 +34,8 @@ Blender renders the room for each fixed camera. The game shows that picture on t
 8. **Ink.** Lines on top, heavier on people and near things, thin or absent far away, and never black blots. Only in this room for now. The player's settings for outline weight and cross-hatching must work.
 
 ## Part 2. Prof. Dyer and Dr. Mercer
+
+**Claude is making the people. Skip this part.** Prof. Dyer is on the branch `feat/rpg-dyer-model`: a realistic body with a skeleton, five movements, and the scripts that build him. Do not change that branch. Dr. Mercer comes after him, made in the same way. Do Part 1 and Part 3 with the old Dyer and the old Dr. Mercer, and open the pull request. The new people come in afterwards. The tests and pictures below that need them wait too. The list below stays here as the standard for them.
 
 Paul asked for much better people. Claude tested a method and it works. `people-target.jpg` and `people-old-and-new.jpg` in `docs/handoff/look_c/` show the result, and both people in `lounge-target.jpg` were made with it. The steps are in `JOB_2B_NOTES.md`. **Yours must be better.**
 
@@ -65,7 +67,7 @@ Keep the scripts that build the room, the picture and Dyer in `blender/`, so tha
 
 ## Do not change
 
-The story text, the conversation screen, the rules of play, the walking area, the furniture that Dyer bumps into, the study and the library (except for the new Dyer), and the action game. Its campus must still have no ink lines, as its test says.
+The story text, the conversation screen, the rules of play, the walking area, the furniture that Dyer bumps into, the study and the library, and the action game. Its campus must still have no ink lines, as its test says.
 
 ## Speed
 
@@ -95,12 +97,12 @@ Look at every picture at full size before you send it. If the room or the people
 
 ## If it is too much for one pull request
 
-Do Part 1 and Part 3 first, with the old people, and open the pull request. Say that Part 2 comes next. Do not send a half-finished room.
+Finish the walking-around picture with Part 3 first, and open the pull request. Say that the conversation picture comes next. Do not send a half-finished room.
 
 ## Finished when
 
 - The lounge looks like a painted magazine illustration by firelight, and is clearly better than `lounge-target.jpg`.
-- Dyer and Dr. Mercer look like people, and like they are standing in that room.
+- The people, old models or new, look like they are standing in that room.
 - Nothing on the "Never" list in `VISUAL_STANDARD.md` can be seen.
 
 If you cannot reach one of these, send what you have, and say plainly which part and why.

@@ -38,6 +38,8 @@ The test's outline strength was 0.62, `chiaroscuro_steps` 0.08, `hatch_strength`
 
 ## Making the people
 
+This is from Claude's own test, with one still pose for each person. The real Prof. Dyer is on the branch `feat/rpg-dyer-model`, and Paul is choosing his face. Use these steps for Dr. Mercer and the others.
+
 1. **The base.** The MakeHuman base mesh, its 163-bone skeleton with weights, and its shape sliders. All of it is CC0.
 2. **Age and build.** Blend the old and the young shapes. Dyer was 72% old and Dr. Mercer 50%, with a build between average and thin.
 3. **The face makes the person.** Small amounts of many sliders, from 0.15 to 0.7. For Dyer: a rectangular head, a hump and more length in the nose, a lower tip, less volume in the cheeks, stronger cheekbones, eye bags, a longer jaw, lowered brows, mouth corners down, laugh lines. For Dr. Mercer: an oval head, stronger cheekbones, a firm chin, brows angled up, a longer and thinner neck. A little unevenness from left to right helps.
