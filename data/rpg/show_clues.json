@@ -1,0 +1,1758 @@
+{
+ "people": {
+  "armitage": {
+   "clues": {
+    "A1": [
+     {
+      "requires": {
+       "has": [
+        "note_shown_armitage"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "A steady needle across the entire week. It is a relief to see you stop pretending otherwise."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Keep that strip dry. Eleanor's committee prefers ink that flatters its ledger."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Not a tremor in it. Either your needle froze solid, or your published weather was a kindness to the newspapers."
+       },
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "He hands the strip back without looking at my face."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Two March leaves gone, by your own note. Salt water does not choose its pages, William."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "I have guarded restricted volumes for forty years. Leaves seldom go missing two at a time without help."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "requires": {
+       "has": [
+        "note_shown_armitage"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "I know every word on that sheet by heart now. Lake never wasted one in his life, and he did not waste one there."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Put it back in your coat. Paper like that ought not to sit out in the open."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Lake's note stays in my coat. If I bring it out now, Henry will ask why I did not bring it to him first."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "A Boston railroad stub and an airfield book. You believe six weeks away clears young Danforth."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Men carry their ailments across state lines every day. Dates on a ticket prove where his boots stood, nothing more."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Lake's sketches. I have looked at those proportions until my spectacles ache, and I like them no better in your hand."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Call them fossils if it helps you sleep. I know what the older folios call them."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Three complaints from Saltonstall Street since August, and still they sit in a drawer at the water office."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "The clerks say elm roots. The clerks would say elm roots if the street were on fire."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn showed me her slide in confidence. Describing it to Henry would be pouring oil on a fire."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "What I read in Arthur's notebooks stays with me. Henry has enough theories without a frightened student's handwriting."
+       }
+      ]
+     }
+    ],
+    "G2": [
+     {
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Albert's shorthand. He buys a tired student coffee, and then he takes him down like a court stenographer."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Albert has a sharp ear and no tact. One day he will be right about something, and nobody will be listening."
+       }
+      ]
+     }
+    ],
+    "D2": [
+     {
+      "requires": {
+       "has": [
+        "crew_danforth"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "A clean blood count from Evelyn Mercer. I am relieved for the boy's health, though a microscope cannot measure a man's nerve."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "You are still taking him south. Watch him closely on that ice."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "Ordinary blood, according to Evelyn. She trusts a glass slide the way I trust a concordant index."
+       },
+       {
+        "speaker": "armitage",
+        "type": "says",
+        "text": "That clears his veins, perhaps. It does not quiet the air on Saltonstall Street."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Interesting paper, though it tells me nothing that I did not already fear."
+    },
+    {
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Put that back in your pocket before the dust of this room settles on it."
+    },
+    {
+     "speaker": "armitage",
+     "type": "says",
+     "text": "Geologists collect scraps and hope they add up to a mountain. I prefer older testimony."
+    },
+    {
+     "speaker": "armitage",
+     "type": "says",
+     "text": "I have seen stranger things in the Orne catalog before breakfast."
+    }
+   ]
+  },
+  "mercer": {
+   "clues": {
+    "A1": [
+     {
+      "requires": {
+       "has": [
+        "mercer_ally"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "A flat line. You do like to bring me records with something the matter with them."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "One confession a day, William. I cannot keep up."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "A barograph strip. A flat line from one end to the other."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "Instruments stick in the cold. Men stick to their stories. I have no treatment for either."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "requires": {
+       "has": [
+        "mercer_ally"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "You have told me what was on those pages. We need not dig them up again."
+       }
+      ]
+     },
+     {
+      "requires": {
+       "has": [
+        "mercer_candor"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "I know what is missing from that binding, and you were decent enough not to pretend otherwise."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "Reading me your notes will not bring it back."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "March fourth through the ninth. I told you that myself, William. I do not need to be told it back."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "What I need is the pages."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "If Evelyn read Lake's note, she would quarantine the whole department on the spot. I leave it where it is."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "Boston in August. I am pleased that somebody had a summer."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "I asked for his blood, William. You keep bringing me his timetable."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "Fossil drawings. Five points, very tidy."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "Paleontology is not pathology, William. Sea lilies do not give graduate students migraines."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "Slow drains on Saltonstall Street. If Mrs. Albright's cellar is backing up, she needs a plumber and a tin of lye, not a university geologist."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "Damp cellars breed mold and bad chests. Tell her to boil her water."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "You have already looked through my eyepiece. Your notes do not make those cells any prettier."
+       },
+       {
+        "speaker": "mercer",
+        "type": "says",
+        "text": "It is probably a spoiled stain. Until I have a clean sample to set beside it, keep it to yourself."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I cannot tell Evelyn what is in Arthur's notebooks. She would write his fear down as a symptom before I had finished the sentence."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Put that away. I diagnose patients, not loose paper."
+    },
+    {
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Unless it has a pulse or a temperature chart, it does not belong on my desk."
+    },
+    {
+     "speaker": "mercer",
+     "type": "says",
+     "text": "File it with the committee. I have rounds to finish."
+    },
+    {
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Interesting for a lecture hall. Useless in an infirmary."
+    }
+   ]
+  },
+  "whitmore": {
+   "clues": {
+    "A1": [
+     {
+      "requires": {
+       "has": [
+        "note_shown_whitmore"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "A flat line. So the weather was a courtesy too. I had supposed as much."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Keep that strip in your locked drawer. I have no desire to pay a Boston lawyer to explain your meteorology."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "An ink line on graph paper. I pay for ships, Professor, not for lessons in barometers."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "If your gauge froze in polar air, buy a better gauge before you sail."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "requires": {
+       "has": [
+        "mercer_overridden"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Evelyn Mercer's missing March pages. I have already satisfied the underwriter without them."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Clerical untidiness is an irritation, Professor, not a reason to miss a tide."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Two leaves missing from a ship's medical ledger. Sea voyages ruin paper, and physicians love a fuss."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Settle it with Evelyn quietly. Scandal is far more expensive than glue."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "requires": {
+       "has": [
+        "note_shown_whitmore"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "I have read Lake's farewell once, and once was sufficient."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "A man who loses heart always advises his successor to stay at home. Put it away."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I leave Lake's note out of sight. Eleanor would treat his last warning as a deed to a gold mine."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Stamped flight hours from Boston. Good. Paper with a date and a clerk's seal is worth ten faculty opinions."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "At least the boy kept his license current on his own nickel."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Copies of Lake's sketches. I cannot say that I would hang them."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "If you bring back the stone that matches those drawings, the trustees will stop complaining about the heating."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Arkham Water Works complaints about a boarding house on Saltonstall Street."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "The university does not own Mrs. Albright's plumbing, Professor. Leave municipal drains to the aldermen."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn trusted me with that slide. A thing nobody can explain is the last thing to describe in Eleanor's parlor."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I say nothing about Arthur's notebooks. Eleanor would treat them as an audit, and ask what the university owes him."
+       }
+      ]
+     }
+    ],
+    "G2": [
+     {
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Prof. Wilmarth's coffeehouse shorthand. I pay a professor of literature so that he may copy down a student's idioms over doughnuts."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Tell him to write a book that sells, or to stop charging his coffee to the university."
+       }
+      ]
+     }
+    ],
+    "D2": [
+     {
+      "lines": [
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Entirely ordinary, by Evelyn Mercer's own account. That saves me an afternoon of letters to the insurer."
+       },
+       {
+        "speaker": "whitmore",
+        "type": "says",
+        "text": "Frame it if you like. I prefer receipts."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Unless that earns interest, Professor, I have no use for it."
+    },
+    {
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Every professor in Arkham collects scraps and calls it research."
+    },
+    {
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Interesting, I am sure. It does not belong on my balance sheet."
+    },
+    {
+     "speaker": "whitmore",
+     "type": "says",
+     "text": "Keep your exhibits for the committee lecture, Professor."
+    }
+   ]
+  },
+  "clara": {
+   "clues": {
+    "A1": [
+     {
+      "lines": [
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "That's a weather chart from the plane, isn't it? Looks awful flat for a hurricane."
+       },
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "Then again, my brother-in-law's barometer sticks every time it drops below freezing. Machines are stubborn in the cold."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "requires": {
+       "has": [
+        "voyage_log_confessed"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "Those missing March pages. I'm still sore you kept his cold nights in that hold from me for seven months."
+       },
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "Still, I know you did it to keep Boston from locking him up. Put it away, Professor."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Those pages were cut out on my watch. I cannot make myself say so to her. Not yet."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Lake's note stays deep in my pocket. Showing her a dead man's plea would only frighten her more."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "lines": [
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "Mr. Danforth's flight book from Boston. Good for him, keeping his hand in while everybody here whispers behind his back."
+       },
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "He's loud on the stairs at night, I'll grant you, but he's a decent boy."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Lake's sketches belong to an uglier conversation than this one. I turn the page."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Henry's water-office figures stay out of sight. She has heard enough about Mrs. Albright's pipes."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn's slide is not mine to pass around. I say nothing about it."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "requires": {
+       "has": [
+        "asked_clara"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "He copies out dates from my letters so he won't lose track of small things. It breaks my heart watching him work that hard at it."
+       },
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "You saw them because you asked straight. Keep what's in them to yourself, Professor."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I have no business bringing up Arthur's private notebooks with her."
+       }
+      ]
+     }
+    ],
+    "G2": [
+     {
+      "lines": [
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "Prof. Wilmarth's been writing down what Arthur says over coffee? That's not decent, Professor."
+       },
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "He was weeks on a boat with those men. Of course he picked up their talk. You tell Prof. Wilmarth to leave him be."
+       }
+      ]
+     }
+    ],
+    "D2": [
+     {
+      "requires": {
+       "has": [
+        "gedney_fled_exam"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "So Mr. Danforth got to pick his own evening, and he had somebody to walk over with him. Good for him."
+       },
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "Nobody asked Arthur which evening would suit."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "clara",
+        "type": "says",
+        "text": "Mr. Danforth's blood test came back ordinary. I'm glad for him, truly. Maybe folks on campus will stop staring at him in the quad now."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "clara",
+     "type": "says",
+     "text": "That looks like university business, Professor. I've got enough to worry about right here."
+    },
+    {
+     "speaker": "clara",
+     "type": "says",
+     "text": "I'm a bookkeeper, not a scientist. You'd better show that to someone with a degree."
+    },
+    {
+     "speaker": "clara",
+     "type": "says",
+     "text": "Interesting, I suppose, though it doesn't help Arthur sleep any better."
+    },
+    {
+     "speaker": "clara",
+     "type": "says",
+     "text": "Put that back before you lose it. Men are terrible about keeping track of loose paper."
+    }
+   ]
+  },
+  "gedney": {
+   "clues": {
+    "A1": [
+     {
+      "lines": [
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "From the rescue plane, sir? How very level the ink runs."
+       },
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "Clara's nephews would call that a very dull drawing. Thank you for letting me see it, sir."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "requires": {
+       "has": [
+        "voyage_log_confessed"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "Clara told me about those missing March pages. Forgive me for being such trouble on the voyage home, Professor."
+       },
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "Truly, I am grateful you spared me a quarantine ward in Boston."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Arthur has enough to carry without hearing about cut pages. I leave the ship's log out of it."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Lake's note stays hidden. Arthur was Lake's student. He does not need to read those last lines."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "lines": [
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "Mr. Danforth's flight log from Boston. He always kept very tidy columns, even in bad weather."
+       },
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "I am glad he had a good summer at the airfield. He deserves a bit of quiet."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I would sooner not remind Arthur of the plateau. I let the page fall shut."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Municipal drain complaints stay in my coat. There is no sense troubling Arthur with Mrs. Albright's plumbing."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn's slide stays where it is. Arthur has had enough of infirmaries."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "His own notebooks. I would sooner burn my coat than let him know that I have read them."
+       }
+      ]
+     }
+    ],
+    "G2": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I leave Albert's shorthand out of it. Arthur thinks that Wilmarth is simply being kind, and he is half right."
+       }
+      ]
+     }
+    ],
+    "D2": [
+     {
+      "lines": [
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "Dr. Mercer cleared Mr. Danforth's blood count. That is wonderful news, sir."
+       },
+       {
+        "speaker": "gedney",
+        "type": "says",
+        "text": "Truly, people have been unkind to him since spring. I hope this puts the rumors to rest."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Forgive me, Professor, I am not sure what I ought to notice there. My head is a little slow today."
+    },
+    {
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Thank you for showing me, sir. You always keep very thorough field notes."
+    },
+    {
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Truly, I wish I could be more help with your records."
+    },
+    {
+     "speaker": "gedney",
+     "type": "says",
+     "text": "That looks important, Professor. Please be sure not to leave it out in the rain."
+    }
+   ]
+  },
+  "danforth": {
+   "clues": {
+    "A1": [
+     {
+      "requires": {
+       "has": [
+        "danforth_trusts_dyer"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "That's my plane's barograph strip. Flat as a tabletop. I saw it on the dash, Professor, I just figured the needle froze."
+       },
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "Nobody's asking me to contradict your report. Not me. Sorry, I'll shut up."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "Barograph strip from last January. Sure, needle jammed in the cold. Happens on winter mail runs all the time."
+       },
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "You're the geologist, sir. Whatever you wrote is fine by me."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "lines": [
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "Missing pages from the ship's log? Don't look at me, Professor. I stayed in my bunk half the crossing with seasickness."
+       },
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "Mercer's probably blaming me for that too. Everybody blames the guy who doesn't sleep."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I keep my hand off Lake's note. Danforth is already stretched thin; reading Lake's warning would break his nerve."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "requires": {
+       "has": [
+        "danforth_wary"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "My Boston rail stub and flight book. Glad you're checking my alibi like a constable, Professor."
+       },
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "Every hour is stamped and signed. Ask the airfield clerk if you don't trust my ink."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "My Boston hours. Six clean weeks, zero bent struts, crosswinds every afternoon."
+       },
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "Best six weeks I've had all year. Nobody in Boston stared at me at breakfast."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Danforth has enough shapes in his head already. I keep Lake's sketches to myself."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I leave the water-office complaints out of sight. Telling him Armitage is tracking his boarding house would only make him bolt."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn thinks that the glove was his. I am not going to be the one who tells him."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Arthur's notebooks stay out of this. Danforth likes the boy, and he has no need to know what Arthur writes at night."
+       }
+      ]
+     }
+    ],
+    "G2": [
+     {
+      "lines": [
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "Prof. Wilmarth's taking notes on Gedney at the coffee shop? That's creepy. Sorry, shouldn't say that about faculty."
+       },
+       {
+        "speaker": "danforth",
+        "type": "says",
+        "text": "He bought me a coffee last week. What did I say to him? Never mind. Forget I asked."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Not my department, Professor. Give me a compass or a magneto, I'm your man."
+    },
+    {
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Sorry, I'm looking right at it and drawing a blank. Too much coffee today."
+    },
+    {
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Looks like faculty paperwork to me. I just fly the plane."
+    },
+    {
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Huh. Interesting. Doesn't tell me what the wind's doing, though."
+    }
+   ]
+  },
+  "pabodie": {
+   "clues": {
+    "A1": [
+     {
+      "requires": {
+       "has": [
+        "pabodie_trusts_dyer"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "says",
+        "text": "You asked me about the storm, Frank, and I changed the subject. This is the strip from the plane."
+       },
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Flat as a steel rule. Then I don't know what hit that camp, and neither does your report. Thanks for showing me, Bill. Even nine months late."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "says",
+        "text": "You asked about the storm, Frank. The glass never fell that afternoon."
+       },
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Flat, start to finish. You might have said so before I had to ask you twice. You owe me the rest of that story."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "lines": [
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Two pages gone out of a ship's ledger, and only two. That's not wear, Bill. That's a hand."
+       },
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Somebody on that crossing didn't like what the doctor wrote. Good thing I only sign off on boilers."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Lake's note stays inside my coat. Frank wants his drill back. Telling him that Lake begged us to stay away will have to wait."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "lines": [
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Danforth's flight log. Good hours, steady engine checks, logged his oil pressure every landing."
+       },
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Boy's jumpy on the ground, Bill, but a pilot who writes down his oil pressure respects machinery."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Five-pointed ridges. Clean drafting, too. Lake always used a sharp lead."
+       },
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Looks like a five-flute reamer bit to me. Keep it away from Armitage or he'll lock it in a cellar."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Clogged clay main on Saltonstall Street. Old tile pipe from the nineties, guaranteed."
+       },
+       {
+        "speaker": "pabodie",
+        "type": "says",
+        "text": "Tell Mrs. Albright to rent a steel snake and stop waiting on city hall."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn's slide stays out of this workshop. Frank would only hold it up to the window and ask me what alloy it was."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Arthur's notebooks are none of Frank's concern, and he would be the first to say so."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Doesn't have a bolt or a thread on it, Bill. Wrong shop."
+    },
+    {
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Paperwork's for trustees. Show me a broken coupling and I'll fix it."
+    },
+    {
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Neat enough, I suppose. Won't keep a generator running at forty below."
+    },
+    {
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Keep your geology notes dry, Bill. Oil's getting on everything in here."
+    }
+   ]
+  },
+  "wilmarth": {
+   "clues": {
+    "A1": [
+     {
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "A barograph strip from last January! Wait, that line is completely flat—oh, the cold must have stiffened the ink, or the brass arm."
+       },
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Funny how weather stories grow bigger in the telling, isn't it? Just like the Vermont blizzards of eighty-eight."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Two March pages cut right out of the binding! Like an expurgated chapbook from the seventeenth century—only much newer paper."
+       },
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "People always tear out the pages they hope nobody notices, William. It only makes readers look twice."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Albert would spend the next hour tying Lake's note to three Vermont pamphlets. It can wait."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Danforth's Boston flight log. He was away six weeks? Good for him, getting out of Arkham for the late summer."
+       },
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Every town picks one nervous young man to whisper about. Always has, since Salem."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "requires": {
+       "has": [
+        "wilmarth_trusts_dyer"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Is that copied from Lake? His own sketches! Oh, William, thank you for showing me these!"
+       },
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Henry never breathed a word about them to me. I shall pretend that I'm not hurt."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Five points, in Lake's manner. Remarkable geometry—you'll say sea lilies, of course, and I won't argue with a geologist."
+       },
+       {
+        "speaker": "dyer",
+        "type": "examine",
+        "text": "He looks from my page to his desk, and for once he keeps a thought to himself."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Water-office reports from Saltonstall Street! Wait, pale fibers in the main pipe—elm roots, surely, though old Arkham cellars have dreadful stories attached to them."
+       },
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Never mind, I promised myself I wouldn't start on cellar ballads before supper."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn asked me to keep her slide private. Showing it to Albert would have him knocking on her infirmary door by five o'clock."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I will not tell Albert about Arthur's private notebooks. He has already taken enough notes on the boy over coffee."
+       }
+      ]
+     }
+    ],
+    "G2": [
+     {
+      "requires": {
+       "has": [
+        "wilmarth_wary"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "My own shorthand, William. You already told me what you think of it."
+       },
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Keep your geology notes, and I will keep my coffeehouse jottings."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "You copied that down very fairly, William! Even the spelling. Most people tidy up the spelling."
+       },
+       {
+        "speaker": "wilmarth",
+        "type": "says",
+        "text": "Sailors' talk and Lake's fossils, I know, I know. Still, a folklorist can't help writing down a good puzzle."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Fascinating! Wait, let me check my index—no, that's out of my field entirely."
+    },
+    {
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Wonderful detail, William, though I'm afraid it's a bit too modern for my clippings."
+    },
+    {
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Put that in a safe folder before my desk swallows it whole."
+    },
+    {
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Every department has its own curiosities, doesn't it?"
+    }
+   ]
+  },
+  "halvorsen": {
+   "clues": {
+    "A1": [
+     {
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Barograph strip. Millpond weather."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Cold stuck the needle, or your gale stayed home. Seen both on whalers."
+       }
+      ]
+     }
+    ],
+    "A2": [
+     {
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Ship's medical log with two pages cut clean out."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Bad luck tearing pages out of a ship's book, Doc. Sea remembers what you cut."
+       }
+      ]
+     }
+    ],
+    "A3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "I have known Tom Halvorsen for five minutes. That is not long enough for Lake's note."
+       }
+      ]
+     }
+    ],
+    "D4": [
+     {
+      "requires": {
+       "has": [
+        "crew_danforth"
+       ]
+      },
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Kid's Boston flight book. Good hours. Logged his own compass drift."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Looks tired on deck, sure. Knows which end of a wing goes forward, though."
+       }
+      ]
+     },
+     {
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Pilot's log out of Boston. Clean penmanship."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Didn't bring him aboard, huh? Pity. Good pilots are scarce in cold water."
+       }
+      ]
+     }
+    ],
+    "C1": [
+     {
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Five-pointed sketches. Starfish, maybe. Or something else off the bottom."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Hauled up uglier off South Georgia. Threw 'em back."
+       }
+      ]
+     }
+    ],
+    "C2": [
+     {
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Shore plumbing complaints. Clogged drain on Saltonstall Street."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Reason I rent over a sail loft, Doc. One bucket, one window, no city clerk."
+       }
+      ]
+     }
+    ],
+    "C3": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "Evelyn's slide stays between us. A radioman on his first watch does not need an infirmary puzzle."
+       }
+      ]
+     }
+    ],
+    "G1": [
+     {
+      "lines": [
+       {
+        "speaker": "dyer",
+        "type": "thinks",
+        "text": "A student's private worries are no business of a stranger's. I leave them out."
+       }
+      ]
+     }
+    ],
+    "G2": [
+     {
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Shorthand notes from a coffee shop. \"Thick o' fog,\" \"watch below.\" Gloucester talk, plain as salt cod."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Kid sailed with Cape Ann men, he'll talk like Cape Ann men. Doesn't take a professor to figure that out."
+       }
+      ]
+     }
+    ],
+    "D2": [
+     {
+      "lines": [
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Blood count from a college doctor. Clean bill of health."
+       },
+       {
+        "speaker": "halvorsen",
+        "type": "says",
+        "text": "Good for him. Won't cure seasickness once we clear Cape Hatteras, though."
+       }
+      ]
+     }
+    ]
+   },
+   "default": [
+    {
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "College paperwork, Doc. Give me a schematic or a tide table."
+    },
+    {
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Keep it off the key. Salt air ruins good ink."
+    },
+    {
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Interesting enough. Doesn't warm up the tubes."
+    },
+    {
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Put it in your cabin. Bench is crowded enough as it is."
+    }
+   ]
+  }
+ }
+}

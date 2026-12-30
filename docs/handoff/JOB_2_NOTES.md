@@ -20,6 +20,8 @@ Paul wants the dialogue to be as flexible as possible. All of it is written. The
 - Each clue can be shown to each person once in a scene. After that it is dimmed in the list for that person.
 - Effects are applied only once in a game, even if the clue is shown again in a later scene.
 
+The words for all of Act I are approved and are in `data/rpg/show_clues.json` now. Do not change them.
+
 ### Format of `show_clues.json`
 
 ```json
