@@ -36,7 +36,7 @@ Read `AGENTS.md` and `docs/handoff/VISUAL_STANDARD.md` first. Then look at the p
 
 1. Make a new model for the RPG, `assets/models/char_dyer_rpg.glb`, built by a script in `blender/` like the others. Do not change `char_professor.glb` or `char_dyer.glb`, because the action game uses them.
 2. **A skeleton and skin**, so that shoulders, elbows, knees and coat bend without gaps or hard joints.
-3. **A person, not a mannequin.** A tired, careful geologist in his fifties. Shoulders that slope, weight on one leg, a face with planes, brows and lines, real eyes behind the glasses, and hands with fingers. Keep his brown tweed, his glasses and his satchel, so that he is still himself. The jacket has folds, a collar and pockets.
+3. **A person, not a mannequin.** A tired, careful geologist in middle age. Shoulders that slope, weight on one leg, a face with planes, brows and lines, real eyes behind the glasses, and hands with fingers. Keep his brown tweed, his glasses and his satchel, so that he is still himself. The jacket has folds, a collar and pockets.
 4. About 30,000 to 60,000 triangles, with textures of 1024 or 2048 pixels for the face and the jacket.
 5. **Movement:** standing and breathing, a walk with a proper turn, listening, talking with small gestures, and reaching to examine something. Ease from one to the next. No sliding feet.
 6. He reads clearly against the dark room, by light and by line, with no white edge and no halo.
