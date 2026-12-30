@@ -22,7 +22,7 @@ An effect of `prove` proves the conclusion even if fewer than two clues are held
 
 `speakers.json` holds the name to show for each speaker ID. Read names from it, in the dialogue panel and in the journal. Never write them in code.
 
-`clues_case_two.json` to `clues_case_five.json` list clues without their conclusion. Show such a clue in the journal as an ordinary note, with no hint about what it means.
+`clues_case_two.json` to `clues_case_five.json` list most clues without their conclusion. Show such a clue in the journal as an ordinary note, with no hint about what it means. The one conclusion in `clues_case_five.json` is proved by the script. Never show its title before that.
 
 In Case Two, `mercer_ally` wins over `mercer_hostile`. From Case Three on, ignore `mercer_hostile`. Every player then has exactly one of `mercer_ally`, `voyage_log_confessed` and `voyage_log_denied`.
 
