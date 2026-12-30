@@ -79,6 +79,20 @@ def raster(size, F, U, uvs, *attrs):
                 o[lo[1]:hi[1], lo[0]:hi[0]][m] = v[m]
     return out, hit
 
+def uv_island(F, U, uvs, at):
+    """The faces of the piece of cloth whose middle is nearest to a point in UV space."""
+    par = {}
+    def f(a):
+        par.setdefault(a, a)
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    for u in U:
+        for q in u[1:]: par[f(q)] = f(u[0])
+    G = {}
+    for i, u in enumerate(U): G.setdefault(f(u[0]), []).append(i)
+    big = [g for g in G.values() if len(g) > 40]
+    return min(big, key=lambda g: np.linalg.norm(np.mean([uvs[q] for i in g for q in U[i]], 0) - np.array(at)))
+
 def suit_textures(F, U, uvs, pos):
     n = 2048; src = arr(tex("outfit_male_elegantsuit01.jpg"), n); lum = src.mean(2)
     (P,), hit = raster(n, F, U, uvs, pos)
@@ -99,6 +113,10 @@ def suit_textures(F, U, uvs, pos):
     white = lum > .5; white = blur(white.astype(float), 1.2)[..., None]                       # cuffs and shirt
     linen = np.array([.70, .66, .57]) * (.94 + .08 * fbm(n, 4, 30, 2))[..., None]
     col = col * (1 - white) + linen * white
+    isl = uv_island(F, U, uvs, (.395, .92)); (_, ), tie_hit = raster(n, [F[i] for i in isl], [U[i] for i in isl], uvs, pos)
+    tie = blur(((lum < .5) & tie_hit).astype(float), 1)[..., None]
+    silk = np.array([.235, .040, .048]) + np.clip(lum * 1.1 - .12, 0, .30)[..., None] * np.array([.50, .30, .20])
+    col = np.where(tie > .5, silk * (.95 + .1 * noise(n, 3, 60))[..., None], col)
     # soft creases: across the elbows, the waist and behind the knees
     X, Y = np.abs(P[..., 0]), P[..., 1]; w = fbm(n, 90, 41); w2 = fbm(n, 46, 47)
     crease = np.sin((Y * 5.2 + X * 2.1) + w * 13) * np.clip(1 - np.abs(X - 3.35) / .75, 0, 1) * (Y > 2)
@@ -116,10 +134,10 @@ def shirt_texture(F, U, uvs, pos):
 
 def skin_textures():
     n = 2048; a = arr(tex("skin_middleage_caucasian_male.jpg"), n); b = arr(tex("skin_old_caucasian_male.jpg"), n)
-    s = a * .35 + b * .65; g = s.mean(2, keepdims=True); s = g + (s - g) * .82; s = s * np.array([.90, .84, .80])
-    hi = b.mean(2); hi = hi - blur(hi, 14); s = np.clip(s * (1 + hi[..., None] * 1.6), 0, 1)
+    s = a * .55 + b * .45; g = s.mean(2, keepdims=True); s = g + (s - g) * .82; s = s * np.array([.90, .84, .80])
+    hi = b.mean(2); hi = hi - blur(hi, 14); s = np.clip(s * (1 + hi[..., None] * .7), 0, 1)
     pores = fbm(n, 5, 77, 2) - .5
-    return save(s, "dyer_skin.png"), save(normal_from(np.clip(hi, -.12, .12) * 9 + pores * .18, 1.1), "dyer_skin_n.png")
+    return save(s, "dyer_skin.png"), save(normal_from(np.clip(blur(hi + .5, 1.2) - .5, -.08, .08) * 6 + pores * .10, .8), "dyer_skin_n.png")
 
 def tint_hair(name, out, dark, light):
     im = Image.open(TEX + name).convert("RGBA"); a = np.asarray(im, float) / 255; l = a[..., :3].mean(2)
@@ -178,13 +196,17 @@ def turn(rig, bone, axis, deg):
 def stance(rig):
     """Arms down, elbows and fingers easy, feet under the hips, shoulders a little rounded."""
     for s, k in (("L", 1), ("R", -1)):
-        turn(rig, f"clavicle.{s}", (0, 1, 0), 3 * k); turn(rig, f"shoulder01.{s}", (0, 1, 0), 7 * k); turn(rig, f"shoulder01.{s}", (0, 0, 1), -5 * k)
-        turn(rig, f"upperarm01.{s}", (0, 1, 0), 33 * k); turn(rig, f"upperarm01.{s}", (1, 0, 0), 3)
-        turn(rig, f"lowerarm01.{s}", (1, 0, 0), -14); turn(rig, f"lowerarm01.{s}", (0, 1, 0), 4 * k); turn(rig, f"lowerarm02.{s}", (0, 0, 1), -28 * k)
-        turn(rig, f"wrist.{s}", (0, 1, 0), 4 * k)
+        turn(rig, f"clavicle.{s}", (0, 1, 0), 2 * k); turn(rig, f"shoulder01.{s}", (0, 1, 0), 4 * k); turn(rig, f"shoulder01.{s}", (0, 0, 1), -3 * k)
+        turn(rig, f"upperarm01.{s}", (0, 1, 0), 33 * k); turn(rig, f"upperarm01.{s}", (1, 0, 0), 5)
+        turn(rig, f"lowerarm01.{s}", (0, 1, 0), 3 * k); turn(rig, f"lowerarm01.{s}", (1, 0, 0), 4)
+        roll(rig, f"lowerarm01.{s}", -8 * k); roll(rig, f"lowerarm02.{s}", -14 * k)
         for i in range(2, 6):
-            for j, a in ((1, 14 + 3 * i), (2, 20 + 2 * i), (3, 12)): curl(rig, f"finger{i}-{j}.{s}", a, k)
-        turn(rig, f"upperleg01.{s}", (0, 1, 0), 4.6 * k); turn(rig, f"foot.{s}", (0, 1, 0), -4.6 * k)
+            for j, a in ((1, 10 + 3 * i), (2, 14 + 2 * i), (3, 9)): curl(rig, f"finger{i}-{j}.{s}", a, k)
+        turn(rig, f"upperleg01.{s}", (0, 1, 0), 7.6 * k); turn(rig, f"foot.{s}", (0, 1, 0), -7.6 * k)
+    turn(rig, "spine02", (1, 0, 0), 2.5); turn(rig, "neck01", (1, 0, 0), 2.5); turn(rig, "head", (1, 0, 0), -4)
+
+def roll(rig, bone, deg):
+    pb = rig.pose.bones[bone]; turn(rig, bone, (pb.tail - pb.head).normalized(), deg)
 
 def curl(rig, bone, deg, k):
     pb = rig.pose.bones[bone]; d = (pb.tail - pb.head).normalized()
@@ -213,16 +235,21 @@ def build(hair="short01", brows="eyebrow006"):
     skin, skin_n = skin_textures()
     hair_png = tint_hair(f"hair_{hair}.png", "dyer_hair.png", (.030, .022, .017), (.235, .185, .145))
     brow_png = tint_hair(f"eyebrows_{brows}.png", "dyer_brows.png", (.05, .035, .025), (.14, .10, .075))
+    sh = arr(tex("outfit_shoes03.jpg"), 1024); sh = sh.mean(2, keepdims=True); lo, hi = np.percentile(sh, [3, 97]); sh = np.clip((sh - lo) / (hi - lo), 0, 1); shoe_png = save((.10 + .34 * sh) * np.array([1, .52, .30]), "dyer_shoes.png")
     parts = []
     for f in (f"outfit_male_elegantsuit01", "shoes_shoes03", f"hair_{hair}", f"eyebrows_{brows}", "eyelashes_eyelashes01", "eyes_high-poly"):
         m, A, pos, r, w = fit(f"proxies/{f}.pack", p)
         if "deleteVerts" in A and not f.startswith("hair"): keep[A["deleteVerts"]] = False
-        parts.append([f, A, pos, limit4((BW[r] * np.clip(w, 0, None)[..., None]).sum(1)), faces(A)])
+        fu = faces(A)
+        if f == "hair_short01":
+            uv = A["uvs"].reshape(-1, 2); ok = [i for i, u in enumerate(fu[1]) if max(uv[x][0] for x in u) < .705 and min(1 - uv[x][1] for x in u) > .07]
+            fu = ([fu[0][i] for i in ok], [fu[1][i] for i in ok])
+        parts.append([f, A, pos, limit4((BW[r] * np.clip(w, 0, None)[..., None]).sum(1)), fu])
     fl = min(q[2][:, 1].min() for q in parts); top = p[BA["regions"] != 255][:, 1].max(); k = HEIGHT / ((top - fl) * SC)
     suit = parts[0]; s_col, s_nor = suit_textures(*suit[4], suit[1]["uvs"].reshape(-1, 2), suit[2])
     mats = {
-        "outfit": material("DyerSuit", s_col, .92, normal=s_nor), "shoes": material("DyerShoes", "outfit_shoes03.jpg", .42),
-        "hair": material("DyerHair", hair_png, .55, alpha=True), "eyebrows": material("DyerBrows", brow_png, .8, alpha=True),
+        "outfit": material("DyerSuit", s_col, .92, normal=s_nor), "shoes": material("DyerShoes", shoe_png, .40),
+        "hair": material("DyerHair", hair_png, .78, alpha=True), "eyebrows": material("DyerBrows", brow_png, .8, alpha=True),
         "eyelashes": material("DyerLashes", "eyelashes_eyelashes01.png", .8, alpha=True), "eyes": material("DyerEyes", "eyes_brown.png", .12, alpha=True)}
     rig = armature(p, fl, k); obs = {}
     F, U = faces(BA, keep); items = [("body", bl(p, fl) * k, BW, F, U, BA["uvs"].reshape(-1, 2), material("DyerSkin", skin, .52, normal=skin_n))]
@@ -235,6 +262,7 @@ def build(hair="short01", brows="eyebrow006"):
                 g = ob.vertex_groups.new(name=b)
                 for v in nz: g.add([int(v)], float(w[v, j]), "REPLACE")
         ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
+    widen_trousers(obs["outfit"])
     # stand him up straight, smooth the cloth in that stance, and make it the rest pose
     stance(rig)
     for n, ob in obs.items():
@@ -243,7 +271,9 @@ def build(hair="short01", brows="eyebrow006"):
         dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg)); old = ob.data; ob.modifiers.clear(); ob.data = me
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.select_all(action="SELECT"); bpy.ops.pose.armature_apply(selected=False); bpy.ops.object.mode_set(mode="OBJECT")
     lo = min(v.co.z for v in obs["shoes"].data.vertices)
-    for ob in obs.values(): ob.modifiers.new("Armature", "ARMATURE").object = rig
+    for ob in obs.values():
+        for v in ob.data.vertices: v.co.z -= lo
+        ob.modifiers.new("Armature", "ARMATURE").object = rig
     glasses(rig, obs); satchel(rig, obs)
     return rig, obs
 
@@ -252,14 +282,14 @@ def glasses(rig, obs):
     glass = material("DyerLens", None, .05, color=(.85, .92, .95)); glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = .10
     V = np.array([v.co for v in obs["eyes"].data.vertices]); L = V[V[:, 0] > 0]; R = V[V[:, 0] < 0]; cl, cr = L.mean(0), R.mean(0)
     B = np.array([v.co for v in obs["body"].data.vertices]); made = []
-    front = min(L[:, 1].min(), R[:, 1].min()) - .0135; rad = .0215
+    front = min(L[:, 1].min(), R[:, 1].min()) - .0135; rad = .0232
     for c, s in ((cl, 1), (cr, -1)):
         ring = [(c[0] + s * .0015 + rad * math.cos(a), front + .10 * abs(rad * math.cos(a)) * (1 if s * math.cos(a) > 0 else -.4), c[2] - .0035 + rad * .96 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)]
         made.append(tube("Rim", ring, .00105, wire, True))
         me = bpy.data.meshes.new("Lens"); me.from_pydata([(c[0], front - .001, c[2] - .0035)] + ring, [], [(0, i + 1, (i + 1) % 40 + 1) for i in range(40)]); me.materials.append(glass); o = bpy.data.objects.new("Lens", me); bpy.context.collection.objects.link(o); made.append(o)
-        near = B[(np.abs(B[:, 2] - c[2]) < .012) & (s * B[:, 0] > 0) & (B[:, 1] > c[1] + .065) & (B[:, 1] < c[1] + .085)]
+        near = B[(np.abs(B[:, 2] - c[2]) < .012) & (s * B[:, 0] > 0) & (B[:, 1] > c[1] + .030) & (B[:, 1] < c[1] + .055)]
         ex = s * (np.abs(near[:, 0]).max() if len(near) else .075); a0 = np.array([c[0] + s * (rad + .0015), front + .002, c[2] + .004])
-        made.append(tube("Arm", [a0, (ex * 1.0, front + .012, c[2] + .005), (ex * 1.02, c[1] + .055, c[2] + .004), (ex * .99, c[1] + .088, c[2] + .001), (ex * .97, c[1] + .100, c[2] - .016)], .0009, wire))
+        made.append(tube("Arm", [a0, (ex - s * .001 + s * .002, front + .010, c[2] + .005), (ex + s * .003, c[1] + .050, c[2] + .004), (ex + s * .005, c[1] + .082, c[2] + .001), (ex + s * .004, c[1] + .094, c[2] - .016)], .0009, wire))
     m = (cl + cr) / 2; g = abs(cl[0] - cr[0]) / 2 - rad
     made.append(tube("Bridge", [(m[0] + x * g, front - .001 - .003 * (1 - x * x), m[2] + .002 + .0045 * (1 - x * x)) for x in np.linspace(-1, 1, 9)], .0011, wire))
     for o in made: glue(o, rig, "head")
@@ -270,8 +300,70 @@ def join(name, made, obs):
     for o in made: o.select_set(True)
     bpy.context.view_layer.objects.active = made[0]; bpy.ops.object.join(); made[0].name = name; obs[name.split("_")[1]] = made[0]
 
+def widen_trousers(ob):
+    """1931 trousers are cut full, with a soft break over the shoe."""
+    me = ob.data; me.update(); gi = {g.index: g.name for g in ob.vertex_groups}; N = [v.normal.copy() for v in me.vertices]
+    for v, n in zip(me.vertices, N):
+        g = max(v.groups, key=lambda g: g.weight, default=None)
+        if g and gi[g.group].startswith(("upperleg", "lowerleg", "foot")) and v.co.z < .80:
+            t = min(1, (.80 - v.co.z) / .35); v.co += Vector((n.x, n.y, 0)) * (.017 * t)
+
+def hull(P):
+    P = sorted(map(tuple, P)); cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    def half(Q):
+        h = []
+        for q in Q:
+            while len(h) > 1 and cr(h[-2], h[-1], q) <= 0: h.pop()
+            h.append(q)
+        return h[:-1]
+    return np.array(half(P) + half(P[::-1]))
+
+def leather_texture():
+    n = 1024; g = fbm(n, 9, 90, 3); w = fbm(n, 260, 91); c = np.array([.235, .125, .062]) * (.72 + .5 * g + .35 * (w - .5))[..., None]
+    return save(c, "dyer_leather.png"), save(normal_from(g * .9, 1.0), "dyer_leather_n.png")
+
 def satchel(rig, obs):
-    pass
+    """A worn field bag at the right hip. The strap follows the jacket from the left shoulder."""
+    c, nr = leather_texture(); lea = material("DyerLeather", c, .58, normal=nr); br = material("DyerBrass", None, .32, color=(.62, .44, .17)); br.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = .9
+    coat = obs["outfit"]; me = coat.data; gi = {g.index: g.name for g in coat.vertex_groups}
+    main = [gi[max(v.groups, key=lambda g: g.weight).group] if v.groups else "" for v in me.vertices]
+    T = np.array([v.co for v, m in zip(me.vertices, main) if m.startswith(("spine", "clavicle", "shoulder", "neck", "root", "pelvis"))])
+    T = T[np.abs(T[:, 0]) < .215]; a, b = np.array([.105, .0, 1.50]), np.array([-.20, .03, .90])       # shoulder to hip
+    d = (a - b) / np.linalg.norm(a - b); nrm = np.cross(d, (0, 1, 0)); nrm /= np.linalg.norm(nrm); e = np.cross(nrm, d)
+    near = T[np.abs((T - b) @ nrm) < .030]; Q = np.stack([(near - b) @ e, (near - b) @ d], 1); H = hull(Q)
+    # an even walk round the hull, pushed out a little
+    H = np.vstack([H, H[:1]]); seg = np.linalg.norm(np.diff(H, axis=0), axis=1); s = np.concatenate([[0], np.cumsum(seg)]); u = np.linspace(0, s[-1], 97)[:-1]
+    R = np.stack([np.interp(u, s, H[:, 0]), np.interp(u, s, H[:, 1])], 1)
+    for _ in range(3): R = (np.roll(R, 1, 0) + 2 * R + np.roll(R, -1, 0)) / 4
+    ta = np.roll(R, -1, 0) - np.roll(R, 1, 0); no = np.stack([ta[:, 1], -ta[:, 0]], 1); no /= np.linalg.norm(no, axis=1, keepdims=True)
+    if ((R - R.mean(0)) * no).sum() < 0: no = -no
+    V = []; Fc = []; n = len(R)
+    for off, wd in ((.007, -.017), (.0105, -.015), (.0105, .015), (.007, .017)):
+        q = R + no * off; V += [tuple(b + x * e + y * d + nrm * wd) for x, y in q]
+    for k in range(3): Fc += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
+    st = bpy.data.meshes.new("Strap"); st.from_pydata(V, [], Fc); st.materials.append(lea); strap = bpy.data.objects.new("Strap", st); bpy.context.collection.objects.link(strap)
+    uv = st.uv_layers.new(name="UVMap")
+    for l in st.loops: uv.data[l.index].uv = ((l.vertex_index % n) / n * 6, (l.vertex_index // n) * .08)
+    bpy.context.view_layer.objects.active = strap; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT"); st.shade_smooth()
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(me.vertices))
+    for v in me.vertices:
+        if main[v.index].startswith(("spine", "root", "pelvis", "clavicle", "neck")): kd.insert(v.co, v.index)
+    kd.balance()
+    for v in st.vertices:
+        for g in me.vertices[kd.find(v.co)[1]].groups:
+            nm = gi[g.group]; (strap.vertex_groups.get(nm) or strap.vertex_groups.new(name=nm)).add([v.index], g.weight, "REPLACE")
+    strap.parent = rig; strap.modifiers.new("Armature", "ARMATURE").object = rig
+    made = []
+    def box(name, size, at, mat, bev, rot=0):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=at); o = bpy.context.object; o.name = name; o.scale = size; o.rotation_euler = (0, rot, 0); bpy.ops.object.transform_apply(location=True, scale=True, rotation=True)
+        m = o.modifiers.new("b", "BEVEL"); m.width = bev; m.segments = 3; bpy.ops.object.modifier_apply(modifier="b"); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.cube_project(cube_size=.3); bpy.ops.object.mode_set(mode="OBJECT"); o.data.materials.append(mat); o.data.shade_smooth(); made.append(o); return o
+    hx = T[(np.abs(T[:, 2] - .90) < .03)][:, 0].min(); cx, cy, cz = hx - .036, .050, .845
+    box("Bag", (.062, .255, .190), (cx, cy, cz), lea, .014); box("Flap", (.070, .263, .125), (cx - .003, cy, cz + .037), lea, .013)
+    for dy in (-.065, .065):
+        box("Tab", (.008, .024, .150), (cx - .0385, cy + dy, cz + .010), lea, .003); box("Buckle", (.009, .030, .022), (cx - .0405, cy + dy, cz - .030), br, .003)
+    for o in made: glue(o, rig, "root")
+    join("Dyer_satchel", made + [strap], obs)
 
 if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--render") + 1] if "--render" in sys.argv else None
@@ -280,4 +372,5 @@ if __name__ == "__main__":
     if out:
         lights(); tag = sys.argv[sys.argv.index("--hair") + 1] if "--hair" in sys.argv else "x"
         scene((1.1, -3.6, 1.45), (0, 0, .92), 62, (620, 1000), 24, f"{out}/full_{tag}.png")
+        scene((-1.5, -3.2, 1.45), (0, 0, .92), 62, (620, 1000), 24, f"{out}/side_{tag}.png")
         scene((.28, -.95, 1.68), (0, -.02, 1.63), 85, (760, 760), 32, f"{out}/face_{tag}.png")
