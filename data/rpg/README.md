@@ -21,6 +21,8 @@ An effect of `prove` proves the conclusion even if fewer than two clues are held
 
 `speakers.json` holds the name to show for each speaker ID. Read names from it, in the dialogue panel and in the journal. Never write them in code.
 
-`clues_case_two.json` and `clues_case_three.json` list clues without their conclusion. Show such a clue in the journal as an ordinary note, with no hint about what it means.
+`clues_case_two.json`, `clues_case_three.json` and `clues_case_four.json` list clues without their conclusion. Show such a clue in the journal as an ordinary note, with no hint about what it means.
 
 In Case Two, `mercer_ally` wins over `mercer_hostile`. From Case Three on, ignore `mercer_hostile`. Every player then has exactly one of `mercer_ally`, `voyage_log_confessed` and `voyage_log_denied`.
+
+From Case Four on, companions add 1 to a skill, in the odds shown and in the roll: `crew_pabodie` to Mechanics, `crew_wilmarth` to Occultism, `crew_danforth` and `crew_mercer` to Fieldcraft. A skill never gets more than 1 in this way.

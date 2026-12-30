@@ -1,0 +1,20 @@
+{
+ "clues": [
+  {
+   "id": "E1",
+   "title": "Lake's camp, a year later",
+   "summary": "The tents were closed slowly and with care, from the inside. The drill beside them is undamaged."
+  },
+  {
+   "id": "E2",
+   "title": "Lake's journal",
+   "summary": "He heard the dogs after they were gone, and then Moulton. He resolved that it would learn nothing more."
+  },
+  {
+   "id": "E3",
+   "title": "The ashes",
+   "summary": "Cameras, the camp's list of names and personal letters, broken and burned on purpose."
+  }
+ ],
+ "conclusions": []
+}

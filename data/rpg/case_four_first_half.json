@@ -1,0 +1,1428 @@
+{
+ "case": "case_four",
+ "part": "first_half",
+ "source": "NW Story 07A - Case Four, First Half",
+ "scenes": [
+  {
+   "id": "S19",
+   "room": "plane_cabin",
+   "title": "The Flight In",
+   "date": "1932-01",
+   "time": "day",
+   "description": "Flat summer sunlight glares off the ice shelf as the expedition plane climbs south from the ship toward the high plateau. Inside the vibrating cabin, Dyer sits beside Tom Halvorsen and two chosen companions while the white horizon tilts beneath the wing.",
+   "start": "S19-010",
+   "lines": [
+    {
+     "id": "S19-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Four of us and a wireless crate share a cabin that smells of warm oil. Below, the pack ice breaks into clean white tableland.",
+     "next": "S19-020"
+    },
+    {
+     "id": "S19-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth's penciled flight chart lies open across my knees. Every compass heading matches the wind drift to the degree.",
+     "next": "S19-025",
+     "requires": {
+      "has": [
+       "has_flight_chart"
+      ]
+     }
+    },
+    {
+     "id": "S19-025",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ship's pilot keeps both hands on the yoke and says nothing. He checks the compass, nods once, and holds our bearing.",
+     "next": "S19-030",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S19-030",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Salt pork and rolling bunks since October, and now my knees are freezing off. Tell me again why we didn't take up botany, Bill.",
+     "next": "S19-035",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S19-035",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Good climb rate on this engine, though. Manifold holds steady even in thin air.",
+     "next": "S19-040",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S19-040",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Look at that shadow line along the glacier, it looks just like—no, wait, that's wind-packed snow, isn't it? I brought three pairs of socks and still can't feel my toes!",
+     "next": "S19-045",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     }
+    },
+    {
+     "id": "S19-045",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "All that time on a deck, and I still walk sideways. At least the floor up here only tilts when we turn.",
+     "next": "S19-050",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     }
+    },
+    {
+     "id": "S19-050",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Oil pressure's good. Compass is good. Sorry, bumped your elbow. All that ship's coffee and my hands are still steadier than the steward's.",
+     "next": "S19-055",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S19-055",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Mrs. Whitmore's clerk asked twice if I'd slept before we sailed. Asked me twice! I'll put this crate down on a dime.",
+     "next": "S19-060",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "whitmore_doubts_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S19-060",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Keep your chin tucked out of the draft. Frostbite starts on the ears, and I am not sewing anyone's lobe back on in a tent.",
+     "next": "S19-065",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "mercer_unwilling"
+      ]
+     }
+    },
+    {
+     "id": "S19-065",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Mrs. Whitmore's order covers the ship. Up here I am doing you a favor. Keep your gloves on.",
+     "next": "S19-070",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "mercer_unwilling"
+      ]
+     }
+    },
+    {
+     "id": "S19-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Behind the seats, the extra cases of pemmican and lamp fuel sit lashed tight against the bulkhead.",
+     "next": "S19-080",
+     "requires": {
+      "has": [
+       "stores_checked"
+      ]
+     }
+    },
+    {
+     "id": "S19-080",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Crate's lashed. Batteries wrapped in wool. Henry always said wool.",
+     "next": "S19-090",
+     "requires": {
+      "has": [
+       "halvorsen_trusts_dyer"
+      ]
+     },
+     "variant_of": "S19-080"
+    },
+    {
+     "id": "S19-085",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Cold enough to crack solder. Said you'd answer me at sea, Doc. Ran out of sea.",
+     "next": "S19-090",
+     "requires": {
+      "lacks": [
+       "halvorsen_trusts_dyer",
+       "halvorsen_wary"
+      ]
+     },
+     "variant_of": "S19-080"
+    },
+    {
+     "id": "S19-087",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Crate's lashed. Batteries are dry. That's all I'm paid to tell you.",
+     "next": "S19-090",
+     "requires": {
+      "has": [
+       "halvorsen_wary"
+      ]
+     },
+     "variant_of": "S19-080"
+    },
+    {
+     "id": "S19-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Ahead of the nose, a black range of peaks rises out of the haze. They are far higher than any ridge on our maps, sharp as broken glass against the pale sky.",
+     "next": "S19-100"
+    },
+    {
+     "id": "S19-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth looks up at the black summits once. His jaw locks, and his eyes drop straight back to the altimeter and stay there.",
+     "next": "S19-110",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S19-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Below the foothills, a cluster of dark specks appears on the snowfield. Lake's camp. A sudden downdraft slams the wings, and the engine coughs in the thin air.",
+     "next": "S19-120"
+    },
+    {
+     "id": "S19-120",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Keep your voice level and talk everyone steady through the drop.",
+     "spoken": false,
+     "check": {
+      "skill": "composure",
+      "difficulty": 8,
+      "on_pass": "S19-130",
+      "on_fail": "S19-150"
+     },
+     "group": "S19-120"
+    },
+    {
+     "id": "S19-121",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Lean forward and work the fuel mixture and choke against the cold.",
+     "spoken": false,
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 8,
+      "on_pass": "S19-140",
+      "on_fail": "S19-160"
+     },
+     "group": "S19-120"
+    },
+    {
+     "id": "S19-122",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Grip the strut and leave the flying to the man at the stick.",
+     "spoken": false,
+     "next": "S19-170",
+     "group": "S19-120"
+    },
+    {
+     "id": "S19-130",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Hold your straps and keep clear of the stick. The snowfield is flat ahead.",
+     "next": "S19-135"
+    },
+    {
+     "id": "S19-135",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody grabs the frame. The skis kiss the packed snow in a long, clean slide and settle fifty yards from the tents.",
+     "next": "S19-180"
+    },
+    {
+     "id": "S19-140",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I ease the mixture rich until the cylinders catch their rhythm again. The engine steadies, and the skis touch down smooth on the crust.",
+     "next": "S19-180"
+    },
+    {
+     "id": "S19-150",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "My voice comes out sharp in the roar. Someone lurches against the crate lashings as we drop, and the right ski slams a ridge hard.",
+     "next": "S19-155",
+     "effects": [
+      {
+       "flag": "fuel_short"
+      }
+     ]
+    },
+    {
+     "id": "S19-155",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Smell that. Cracked the reserve line on the bump. Lost half a drum before the valve shut.",
+     "next": "S19-180"
+    },
+    {
+     "id": "S19-160",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The mixture floods for two long seconds. The engine sputters, drops ten feet onto the hard crust, and jolts the fuselage sideways.",
+     "next": "S19-165",
+     "effects": [
+      {
+       "flag": "fuel_short"
+      }
+     ]
+    },
+    {
+     "id": "S19-165",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Reserve tank took the knock. Leaked clean into the snow before I pinched the tap.",
+     "next": "S19-180"
+    },
+    {
+     "id": "S19-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The throttle comes back early, and we drop into a long, rattling skid. Crates bang against the ribs, and the skis stop upright in the drift.",
+     "next": "S19-180"
+    },
+    {
+     "id": "S19-180",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The propeller ticks to a halt. Under the high white sun, Lake's camp waits in complete silence.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S20",
+   "room": "lake_camp_1932",
+   "title": "Lake's Camp, a Year Later",
+   "date": "1932-01",
+   "time": "day",
+   "description": "A year of polar wind has polished the snowfield around Lake's camp to hard ripples under a high, cloudless sun. The pitched tents, the upright thermal drill, the dog line, and the stacked crates stand exactly where Dyer left them a year ago.",
+   "start": "S20-010",
+   "lines": [
+    {
+     "id": "S20-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ship's pilot stays by the plane's nose to check the ski struts. Halvorsen unloads his wireless crate while the rest of us walk into the camp.",
+     "next": "S20-020",
+     "requires": {
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S20-010"
+    },
+    {
+     "id": "S20-015",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth checks the ski struts once, then falls in behind us. Halvorsen hauls his wireless crate toward the high ground.",
+     "next": "S20-020",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S20-010"
+    },
+    {
+     "id": "S20-020",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Every stake is still driven. Every canvas wall stands under a skin of frost. I should walk the camp before we open Lake's command tent.",
+     "next": "S20-025"
+    },
+    {
+     "id": "S20-025",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A year ago I called their names here. I find that I am waiting for one of them to call back.",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "saw_tents_laced"
+      ]
+     }
+    },
+    {
+     "id": "S20-030",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Inspect the pitched tents and Pabodie's thermal drill.",
+     "spoken": false,
+     "once": "lake_camp_tents",
+     "next": "S20-040",
+     "group": "S20-030"
+    },
+    {
+     "id": "S20-031",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Examine the blackened heap of ashes outside the tent row.",
+     "spoken": false,
+     "once": "lake_camp_ashes",
+     "next": "S20-130",
+     "group": "S20-030"
+    },
+    {
+     "id": "S20-032",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Walk past the iron dog picket line.",
+     "spoken": false,
+     "once": "lake_camp_dog_line",
+     "next": "S20-210",
+     "group": "S20-030"
+    },
+    {
+     "id": "S20-033",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Check the stacked supply crates near the edge of camp.",
+     "spoken": false,
+     "once": "lake_camp_crates",
+     "next": "S20-240",
+     "group": "S20-030"
+    },
+    {
+     "id": "S20-034",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Gather the party and move on to Lake's command tent.",
+     "spoken": false,
+     "next": "S20-280",
+     "group": "S20-030"
+    },
+    {
+     "id": "S20-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Every sleeping tent stands whole, its flap laced tight from the inside. Beside the dark bore-shaft, Pabodie's steel thermal drill rises upright under a thin coat of rime.",
+     "next": "S20-050"
+    },
+    {
+     "id": "S20-050",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Study the tent knots and the drill frame together.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 8,
+      "on_pass": "S20-060",
+      "on_fail": "S20-090"
+     },
+     "group": "S20-050"
+    },
+    {
+     "id": "S20-051",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Check the drill couplings and housing with Pabodie.",
+     "spoken": false,
+     "check": {
+      "skill": "mechanics",
+      "difficulty": 8,
+      "on_pass": "S20-075",
+      "on_fail": "S20-095"
+     },
+     "group": "S20-050",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S20-052",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Step back from the tents and leave the knots untouched.",
+     "spoken": false,
+     "next": "S20-100",
+     "group": "S20-050"
+    },
+    {
+     "id": "S20-060",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Not a ripped seam, not a hasty loop. Those flaps were laced slowly from inside by men with time to spare, and the drill beside them has not a bent bolt.",
+     "next": "S20-110",
+     "effects": [
+      {
+       "clue": "E1"
+      }
+     ]
+    },
+    {
+     "id": "S20-075",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Not a hairline crack in the casing. Valves shut by hand, pressure bled clean. My drill never broke, Bill. And nobody laces canvas that neat in a panic.",
+     "next": "S20-110",
+     "effects": [
+      {
+       "clue": "E1"
+      }
+     ]
+    },
+    {
+     "id": "S20-090",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "The knots are frozen solid under crusted rime, and the drill housing sits too deep in ice to read its seams. All I can tell is that every flap is shut.",
+     "next": "S20-110"
+    },
+    {
+     "id": "S20-095",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Too much rime on the manifold to tell without a torch. Tents are laced shut, that's all I see from here.",
+     "next": "S20-110"
+    },
+    {
+     "id": "S20-100",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Closed canvas and cold steel. We do not cut those laces.",
+     "next": "S20-110"
+    },
+    {
+     "id": "S20-110",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Men lace a tent tight when a gale hits. That is ordinary cold-weather shelter, nothing more.",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     },
+     "variant_of": "S20-110"
+    },
+    {
+     "id": "S20-112",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Well, if a storm rolled off those peaks—and look how high they are—anyone would lace the flaps fast and wait it out.",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "crew_mercer"
+      ]
+     },
+     "variant_of": "S20-110"
+    },
+    {
+     "id": "S20-114",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Storm shelter. Sure. That's what you do when the wind drops on you. Sorry, just cold out here.",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "crew_pabodie"
+      ]
+     },
+     "variant_of": "S20-110"
+    },
+    {
+     "id": "S20-130",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Outside the tent row, a frozen mound of black ash and melted snow sits in a shallow hollow, ringed with scorched tin.",
+     "next": "S20-140"
+    },
+    {
+     "id": "S20-140",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Kneel and sift through the frozen ash with your glove.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 9,
+      "on_pass": "S20-150",
+      "on_fail": "S20-170"
+     },
+     "group": "S20-140"
+    },
+    {
+     "id": "S20-141",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Leave the ash pile alone.",
+     "spoken": false,
+     "next": "S20-195",
+     "group": "S20-140"
+    },
+    {
+     "id": "S20-150",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Crushed brass camera lenses, half-burned pages of the camp roster, and the charred corners of personal letters. Someone broke these first and piled them to burn.",
+     "next": "S20-160",
+     "effects": [
+      {
+       "clue": "E3"
+      }
+     ]
+    },
+    {
+     "id": "S20-160",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Nobody smashes a camera and burns his own mail by accident. Somebody did not want these found.",
+     "next": "S20-030"
+    },
+    {
+     "id": "S20-170",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Charred paper and blackened tin fused into grey ice. It looks like a camp stove flared up and caught a crate of rubbish.",
+     "next": "S20-180"
+    },
+    {
+     "id": "S20-180",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Funny kind of stove fire, Bill. Half an envelope sticking out of the ice there. Why would a man burn a letter from home?",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     },
+     "variant_of": "S20-180"
+    },
+    {
+     "id": "S20-182",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Wait, look at the corner of that blue paper—that's stationery, isn't it? Why on earth would anyone burn a letter from home?",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "crew_pabodie"
+      ]
+     },
+     "variant_of": "S20-180"
+    },
+    {
+     "id": "S20-184",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Stove fire, maybe. Except that's an envelope corner right there. Who burns a letter from home out here?",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "crew_mercer"
+      ]
+     },
+     "variant_of": "S20-180"
+    },
+    {
+     "id": "S20-195",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Old ash from last year. Better not to stir up soot in this wind.",
+     "next": "S20-030"
+    },
+    {
+     "id": "S20-210",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The iron picket line still stands near the sledges. Empty leather harnesses hang stiff in the wind, and two steel hooks hang bare.",
+     "next": "S20-220"
+    },
+    {
+     "id": "S20-220",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "A year ago I found the tracks of one man and two dogs going down from those bare hooks. None came back. The wind has scoured the crust smooth since then.",
+     "next": "S20-030",
+     "requires": {
+      "has": [
+       "saw_tracks_down"
+      ]
+     },
+     "variant_of": "S20-220"
+    },
+    {
+     "id": "S20-225",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "Empty collars and wind-scoured snow. We stay clear of the bore-shaft for now.",
+     "next": "S20-030",
+     "requires": {
+      "lacks": [
+       "saw_tracks_down"
+      ]
+     },
+     "variant_of": "S20-220"
+    },
+    {
+     "id": "S20-240",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The ration crates stand under frost-stiffened canvas. Flat on top of the nearest is my brass compass, the one I dropped in the drift a year ago. Halvorsen stops beside me with a coil of aerial wire.",
+     "next": "S20-250",
+     "requires": {
+      "has": [
+       "lost_compass"
+      ]
+     },
+     "variant_of": "S20-240"
+    },
+    {
+     "id": "S20-250",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Wind does that. Takes the drift away and leaves what was in it.",
+     "next": "S20-255"
+    },
+    {
+     "id": "S20-255",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I put the compass in my coat pocket. Neither of us says anything else about it.",
+     "next": "S20-030"
+    },
+    {
+     "id": "S20-260",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The timber ration crates sit lashed under frost-stiffened tarpaulin. The snow around the slats is wind-packed and hard.",
+     "next": "S20-030",
+     "requires": {
+      "lacks": [
+       "lost_compass"
+      ]
+     },
+     "variant_of": "S20-240"
+    },
+    {
+     "id": "S20-280",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Half the guy-ropes are still taut as piano wire. Whatever hit this camp, it didn't tear a single peg out of the ice.",
+     "next": "S20-290",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S20-290",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "Everything here is arranged, not scattered! People don't tidy up a camp before a hurricane, they—well, they run for cover.",
+     "next": "S20-300",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     }
+    },
+    {
+     "id": "S20-300",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Wind shifts fast up here. Could have dropped straight down and left the pegs standing. Could have. Let's get out of the glare.",
+     "next": "S20-310",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S20-310",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Enough guessing in the open. If Lake left a record, it is inside the command tent.",
+     "next": "S20-320",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     }
+    },
+    {
+     "id": "S20-320",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I step up to the command tent and untie the frozen outer cord.",
+     "next": "END"
+    }
+   ]
+  },
+  {
+   "id": "S21",
+   "room": "lake_command_tent",
+   "title": "Lake's Command Tent",
+   "date": "1932-01",
+   "time": "day",
+   "description": "Pale yellow light filters through the double canvas walls of Lake's command tent, which was his workroom and stands empty. Inside are a folding wooden table, a cold Primus stove, and a small tin lockbox sitting squarely on the tabletop.",
+   "start": "S21-010",
+   "lines": [
+    {
+     "id": "S21-010",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "This was Lake's workroom, laced from the outside and left empty. On the folding table sits his small lockbox, its hasp stiff with cold.",
+     "next": "S21-020"
+    },
+    {
+     "id": "S21-020",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Inside the box lies a narrow leather field journal filled with Lake's cramped shorthand, dates, and pencil sketches.",
+     "next": "S21-030"
+    },
+    {
+     "id": "S21-030",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Read Lake's shorthand for what frightened him in those final days.",
+     "spoken": false,
+     "check": {
+      "skill": "occultism",
+      "difficulty": 9,
+      "on_pass": "S21-040",
+      "on_fail": "S21-090"
+     },
+     "group": "S21-030"
+    },
+    {
+     "id": "S21-031",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Trace his dates, shift logs, and camp tallies line by line.",
+     "spoken": false,
+     "check": {
+      "skill": "fieldcraft",
+      "difficulty": 10,
+      "on_pass": "S21-040",
+      "on_fail": "S21-090"
+     },
+     "group": "S21-030"
+    },
+    {
+     "id": "S21-032",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Close the cover and slip the journal into your coat pocket for later.",
+     "spoken": false,
+     "next": "S21-100",
+     "group": "S21-030"
+    },
+    {
+     "id": "S21-040",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Lake's hand stays steady to the last page: \"Something below the shaft has been listening to us since we broke through.\"",
+     "next": "S21-050"
+    },
+    {
+     "id": "S21-050",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "\"After the dogs were gone, we heard them barking under the ice. Too even. Like a record played slow.\"",
+     "next": "S21-060"
+    },
+    {
+     "id": "S21-060",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "\"Then it used Moulton's voice, from over the ridge. Nearly right. We have stopped answering.\"",
+     "next": "S21-070"
+    },
+    {
+     "id": "S21-070",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "\"We have burned the lists and shut down the drill. The men are agreed. It will learn nothing more from us.\"",
+     "next": "S21-080",
+     "effects": [
+      {
+       "clue": "E2"
+      }
+     ]
+    },
+    {
+     "id": "S21-080",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The rest of the pages are blank. I close the cover and put the journal inside my coat.",
+     "next": "S21-085"
+    },
+    {
+     "id": "S21-085",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "He wrote it the way he wrote up rock samples. I knew him for twelve years, and I never once heard him raise his voice.",
+     "next": "S21-110"
+    },
+    {
+     "id": "S21-090",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Cold-stiffened pages and Lake's private shorthand. One underlined sentence stands clear: \"Something is practicing our voices.\" I put the journal inside my coat.",
+     "next": "S21-110",
+     "effects": [
+      {
+       "flag": "journal_partial"
+      }
+     ]
+    },
+    {
+     "id": "S21-100",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "I put the journal inside my coat without opening it. The others are crowding through the flap, out of the wind.",
+     "next": "S21-110",
+     "effects": [
+      {
+       "flag": "journal_unread"
+      }
+     ]
+    },
+    {
+     "id": "S21-110",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "My companions stand around the folding table, stamping frost from their boots. Nobody looks at the stove. They are looking at me.",
+     "next": "S21-120"
+    },
+    {
+     "id": "S21-120",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "I walked past that drill twice before coming in, Bill. Not a sheared bolt on it. Whatever happened here, it wasn't a storm.",
+     "next": "S21-122",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "E1"
+      ]
+     }
+    },
+    {
+     "id": "S21-122",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "I saw a brass lens in the ashes out there—crushed flat, not melted. People don't smash their own cameras in a gale.",
+     "next": "S21-124",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "E3"
+      ]
+     }
+    },
+    {
+     "id": "S21-124",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Those tent pegs are straight and the canvas is uncut. A hurricane does not leave a camp standing like a parade ground.",
+     "next": "S21-126",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "E1"
+      ]
+     }
+    },
+    {
+     "id": "S21-126",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "Every flap's laced from inside. Every single one. That wasn't wind, Professor. You know it wasn't wind.",
+     "next": "S21-130",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "E1"
+      ]
+     }
+    },
+    {
+     "id": "S21-130",
+     "speaker": "dyer",
+     "type": "thinks",
+     "text": "They have seen the tents with their own eyes. My report is dead on the table between us.",
+     "next": "S21-140"
+    },
+    {
+     "id": "S21-140",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell them everything: the note in the tin, the sealed tents a year ago, and the storm that never was.",
+     "spoken": false,
+     "next": "S21-150",
+     "group": "S21-140"
+    },
+    {
+     "id": "S21-141",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Admit there was no storm, and say you will tell them the rest once you are sure of it.",
+     "spoken": false,
+     "next": "S21-160",
+     "group": "S21-140"
+    },
+    {
+     "id": "S21-142",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Tell them the camp speaks for itself and leave the old report alone.",
+     "spoken": false,
+     "next": "S21-170",
+     "group": "S21-140"
+    },
+    {
+     "id": "S21-150",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "There was no hurricane last year. I found the tents laced from inside and a note from Lake in a biscuit tin begging us never to come back. I lied to spare the families.",
+     "next": "S21-155",
+     "effects": [
+      {
+       "flag": "told_party"
+      }
+     ]
+    },
+    {
+     "id": "S21-155",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I have had a year to think of a better reason. I do not have one.",
+     "next": "S21-180"
+    },
+    {
+     "id": "S21-160",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "There was no storm. I wrote what the committee could print. Give me until we finish checking this camp, and you will have the rest.",
+     "next": "S21-260"
+    },
+    {
+     "id": "S21-170",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "The camp is right outside that flap. Look at the evidence in front of you instead of arguing over last year's paper.",
+     "next": "S21-310",
+     "effects": [
+      {
+       "flag": "hid_from_party"
+      }
+     ]
+    },
+    {
+     "id": "S21-180",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Last fall you could have told me my drill was sound, Bill. Still, you've owned it in front of us now. That counts for something.",
+     "next": "S21-185",
+     "requires": {
+      "has": [
+       "crew_pabodie",
+       "pabodie_wary"
+      ]
+     }
+    },
+    {
+     "id": "S21-185",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Lake begged you not to come back, and here we are. Well, at least we're standing in daylight with the truth on the table.",
+     "next": "S21-190",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ],
+      "lacks": [
+       "pabodie_wary"
+      ]
+     }
+    },
+    {
+     "id": "S21-190",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "A warning in a biscuit tin! No wonder Armitage was—wait, then Lake knew exactly what he was doing. Thank you for telling us.",
+     "next": "S21-195",
+     "requires": {
+      "has": [
+       "crew_wilmarth",
+       "wilmarth_trusts_dyer"
+      ]
+     }
+    },
+    {
+     "id": "S21-195",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "You buried Lake's own warning for a year. Still, I am glad to hear it now instead of finding out the hard way.",
+     "next": "S21-200",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "wilmarth_trusts_dyer"
+      ]
+     }
+    },
+    {
+     "id": "S21-200",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "No storm. I knew it, I checked the glass myself on the flight out. You should have told me, sir. Still, I'm glad you said it.",
+     "next": "S21-205",
+     "requires": {
+      "has": [
+       "crew_danforth",
+       "danforth_trusts_dyer"
+      ]
+     }
+    },
+    {
+     "id": "S21-205",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You lied to all of us. Everyone in Arkham stared at me while you sat on Lake's note. Sorry. Just need air.",
+     "next": "S21-210",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ],
+      "lacks": [
+       "danforth_trusts_dyer"
+      ]
+     }
+    },
+    {
+     "id": "S21-210",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "Good. No more university editing. From here on, every finding goes into my log intact.",
+     "next": "S21-215",
+     "requires": {
+      "has": [
+       "crew_mercer",
+       "mercer_ally"
+      ]
+     }
+    },
+    {
+     "id": "S21-215",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You falsified an expedition report and waited until we landed to admit it. Keep your word from now on, or I wire Whitmore myself.",
+     "next": "S21-400",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ],
+      "lacks": [
+       "mercer_ally"
+      ]
+     }
+    },
+    {
+     "id": "S21-260",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Half an answer, Bill. Don't make us wait past supper for the other half.",
+     "next": "S21-270",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S21-270",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "No storm, and something you still won't name—well, I can wait a few hours if it means we get the whole picture.",
+     "next": "S21-280",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     }
+    },
+    {
+     "id": "S21-280",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "No storm. Right. Just tell us before we fly back out, Professor. Don't leave me guessing again.",
+     "next": "S21-290",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S21-290",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You have until tonight to finish that sentence. I will not treat patients in the dark.",
+     "next": "S21-400",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     }
+    },
+    {
+     "id": "S21-310",
+     "speaker": "pabodie",
+     "type": "says",
+     "text": "Don't feed me committee talk on an ice sheet, Bill. You dragged us ten thousand miles and you still won't say what happened here.",
+     "next": "S21-320",
+     "requires": {
+      "has": [
+       "crew_pabodie"
+      ]
+     }
+    },
+    {
+     "id": "S21-320",
+     "speaker": "wilmarth",
+     "type": "says",
+     "text": "The camp speaks for itself? That's not—you brought us down here to investigate, William, not to play guessing games while you hold the cards!",
+     "next": "S21-330",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ]
+     }
+    },
+    {
+     "id": "S21-330",
+     "speaker": "danforth",
+     "type": "says",
+     "text": "You're doing it again! Same clipped answers, same shut face. I flew you up here, Professor!",
+     "next": "S21-340",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     }
+    },
+    {
+     "id": "S21-340",
+     "speaker": "mercer",
+     "type": "says",
+     "text": "You brought a crew onto a dead plateau under a false report and now you refuse to account for it. This stops right here.",
+     "next": "S21-350",
+     "requires": {
+      "has": [
+       "crew_mercer"
+      ]
+     }
+    },
+    {
+     "id": "S21-350",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Voices rise under the low canvas roof. Nobody is looking at the table anymore.",
+     "next": "S21-360"
+    },
+    {
+     "id": "S21-360",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Hold your ground calmly and remind them that arguing in a tent will not keep anyone alive.",
+     "spoken": false,
+     "check": {
+      "skill": "composure",
+      "difficulty": 9,
+      "on_pass": "S21-370",
+      "on_fail": "S21-380"
+     },
+     "group": "S21-360"
+    },
+    {
+     "id": "S21-361",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing more and step aside by the stove until the heat dies down.",
+     "spoken": false,
+     "next": "S21-390",
+     "group": "S21-360"
+    },
+    {
+     "id": "S21-370",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Lower your voices. We are a long way from the ship, and we have one plane. We can quarrel on the deck going home.",
+     "next": "S21-375"
+    },
+    {
+     "id": "S21-375",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Nobody apologizes, and nobody moves toward the flap. They pull their collars up and wait.",
+     "next": "S21-400"
+    },
+    {
+     "id": "S21-380",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I am leading this expedition. You will check the perimeter when I say so.",
+     "next": "S21-385",
+     "effects": [
+      {
+       "flag": "party_divided"
+      }
+     ]
+    },
+    {
+     "id": "S21-385",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Danforth goes out through the flap without a word and walks back to the plane. He does not speak to me again that day.",
+     "next": "S21-400",
+     "requires": {
+      "has": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S21-385"
+    },
+    {
+     "id": "S21-387",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Wilmarth picks up his notebook, finds nothing to say, and walks out to the plane. He does not speak to me again that day.",
+     "next": "S21-400",
+     "requires": {
+      "has": [
+       "crew_wilmarth"
+      ],
+      "lacks": [
+       "crew_danforth"
+      ]
+     },
+     "variant_of": "S21-385"
+    },
+    {
+     "id": "S21-389",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Dr. Mercer buttons her coat, goes out, and sits in the plane with the door shut. She does not speak to me again that day.",
+     "next": "S21-400",
+     "requires": {
+      "has": [
+       "crew_pabodie",
+       "crew_mercer"
+      ]
+     },
+     "variant_of": "S21-385"
+    },
+    {
+     "id": "S21-390",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The shouting runs out of breath in the cold air. They turn away to their packs, stiff and silent, keeping the table between us.",
+     "next": "S21-400"
+    },
+    {
+     "id": "S21-400",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "The outer canvas flap lifts. Tom Halvorsen ducks inside with frost on his shoulders and his wool cap pulled low.",
+     "next": "S21-410"
+    },
+    {
+     "id": "S21-410",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Mast is up. Tubes are warm. Better come listen, Doc.",
+     "next": "S21-420"
+    },
+    {
+     "id": "S21-420",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Already? We are not due to raise the ship for two hours.",
+     "next": "S21-430"
+    },
+    {
+     "id": "S21-430",
+     "speaker": "halvorsen",
+     "type": "says",
+     "text": "Not the ship. Somebody's already on the band.",
+     "next": "END"
+    }
+   ]
+  }
+ ]
+}
