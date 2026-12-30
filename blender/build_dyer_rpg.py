@@ -8,6 +8,7 @@ Sources and license: blender/dyer_rpg_sources/ and docs/CREDITS_ASSETS.md.
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mh_figure import *
+from dyer_rpg_faces import face, FACES
 from mathutils import Matrix, Quaternion
 from PIL import Image, ImageFilter
 
@@ -16,21 +17,7 @@ OUT = os.path.join(HERE, "_dyer_rpg_tex"); os.makedirs(OUT, exist_ok=True)
 RNG = np.random.default_rng(1931)
 HEIGHT = 1.78
 
-FACE = {
-    "head/head-age-incr": .35, "head/head-rectangular": .45, "head/head-oval": .15, "head/head-fat-decr": .45,
-    "head/head-scale-vert-incr": .18, "forehead/forehead-scale-vert-incr": .35, "forehead/forehead-temple-decr": .3,
-    "eyebrows/eyebrows-trans-down": .25, "eyebrows/eyebrows-trans-forward": .45, "eyebrows/eyebrows-angle-up": .2,
-    "nose/nose-hump-incr": .45, "nose/nose-scale-vert-incr": .3, "nose/nose-scale-depth-incr": .3, "nose/nose-width2-decr": .2,
-    "nose/nose-point-down": .25, "mouth/mouth-scale-horiz-incr": .1, "mouth/mouth-upperlip-volume-decr": .5,
-    "mouth/mouth-lowerlip-volume-decr": .35, "mouth/mouth-laugh-lines-in": .7, "mouth/mouth-angles-down": .2,
-    "chin/chin-width-decr": .1, "chin/chin-jaw-drop-incr": .15, "chin/chin-prominent-incr": .2, "chin/chin-bones-incr": .15,
-    "neck/neck-double-incr": .15, "neck/neck-scale-horiz-decr": .2,
-    "torso/torso-vshape-decr": .35, "torso/torso-scale-depth-incr": .1, "stomach/stomach-tone-decr": .5,
-}
-for side in "lr":
-    FACE.update({f"cheek/{side}-cheek-bones-incr": .45, f"cheek/{side}-cheek-volume-decr": .5, f"cheek/{side}-cheek-inner-decr": .25,
-        f"eyes/{side}-eye-bag-incr": .55, f"eyes/{side}-eye-eyefold-angle-down": .4, f"eyes/{side}-eye-height2-decr": .25,
-        f"eyes/{side}-eye-corner2-down": .3, f"eyes/{side}-eye-push2-in": .2, f"ears/{side}-ear-scale-incr": .2})
+CHOSEN = "A"                       # the face in the game; see dyer_rpg_faces.py
 
 # ---------------------------------------------------------------- textures
 
@@ -132,12 +119,13 @@ def suit_textures(F, U, uvs, pos):
 def shirt_texture(F, U, uvs, pos):
     n = 1024; (P,), hit = raster(n, F, U, uvs, pos); return P, hit
 
-def skin_textures():
-    n = 2048; a = arr(tex("skin_middleage_caucasian_male.jpg"), n); b = arr(tex("skin_old_caucasian_male.jpg"), n)
-    s = a * .55 + b * .45; g = s.mean(2, keepdims=True); s = g + (s - g) * .82; s = s * np.array([.90, .84, .80])
-    hi = b.mean(2); hi = hi - blur(hi, 14); s = np.clip(s * (1 + hi[..., None] * .7), 0, 1)
+def skin_textures(mix):
+    """A mix of the young, middle-aged and old skins, a little weathered, with fine lines in the bump."""
+    n = 2048; y, a, b = (arr(tex(f"skin_{k}_caucasian_male.jpg"), n) for k in ("young", "middleage", "old"))
+    s = y * mix[0] + a * mix[1] + b * mix[2]; g = s.mean(2, keepdims=True); s = (g + (s - g) * .90) * np.array([.93, .86, .82])
+    hi = s.mean(2); hi = hi - blur(hi, 12); s = np.clip(s * (1 + hi[..., None] * .5), 0, 1); s *= (1 + (fbm(n, 60, 71)[..., None] - .5) * np.array([.05, .10, .10]))
     pores = fbm(n, 5, 77, 2) - .5
-    return save(s, "dyer_skin.png"), save(normal_from(np.clip(blur(hi + .5, 1.2) - .5, -.08, .08) * 6 + pores * .10, .8), "dyer_skin_n.png")
+    return save(s, "dyer_skin.png"), save(normal_from(np.clip(blur(hi + .5, 1.0) - .5, -.07, .07) * 5 + pores * .10, .8), "dyer_skin_n.png")
 
 def tint_hair(name, out, dark, light):
     im = Image.open(TEX + name).convert("RGBA"); a = np.asarray(im, float) / 255; l = a[..., :3].mean(2)
@@ -226,15 +214,16 @@ def glue(ob, rig, bone):
     g = ob.vertex_groups.new(name=bone); g.add(range(len(ob.data.vertices)), 1, "REPLACE"); ob.parent = rig
     ob.modifiers.new("Armature", "ARMATURE").object = rig
 
-def build(hair="short01", brows="eyebrow006"):
+def build(which=CHOSEN):
+    f = face(which); hair, brows, (dk, lt) = f["hair"], f["brows"], f["tint"]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    W = macro(.72, .42, .40); W.update({k: v for k, v in FACE.items() if k in TM["targets"]})
-    for k in FACE:
+    W = macro(f["age"], f["muscle"], f["weight"]); W.update({k: v for k, v in f["shape"].items() if k in TM["targets"]})
+    for k in f["shape"]:
         if k not in TM["targets"]: print("no such control:", k)
     p = shape(W); names, BW = body_weights(); keep = (BA["regions"] != 255).copy()
-    skin, skin_n = skin_textures()
-    hair_png = tint_hair(f"hair_{hair}.png", "dyer_hair.png", (.030, .022, .017), (.235, .185, .145))
-    brow_png = tint_hair(f"eyebrows_{brows}.png", "dyer_brows.png", (.05, .035, .025), (.14, .10, .075))
+    skin, skin_n = skin_textures(f["skin"])
+    hair_png = tint_hair(f"hair_{hair}.png", "dyer_hair.png", dk, lt)
+    brow_png = tint_hair(f"eyebrows_{brows}.png", "dyer_brows.png", [x * .8 for x in dk], [x * .55 for x in lt])
     sh = arr(tex("outfit_shoes03.jpg"), 1024); sh = sh.mean(2, keepdims=True); lo, hi = np.percentile(sh, [3, 97]); sh = np.clip((sh - lo) / (hi - lo), 0, 1); shoe_png = save((.10 + .34 * sh) * np.array([1, .52, .30]), "dyer_shoes.png")
     parts = []
     for f in (f"outfit_male_elegantsuit01", "shoes_shoes03", f"hair_{hair}", f"eyebrows_{brows}", "eyelashes_eyelashes01", "eyes_high-poly"):
@@ -263,10 +252,16 @@ def build(hair="short01", brows="eyebrow006"):
                 for v in nz: g.add([int(v)], float(w[v, j]), "REPLACE")
         ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig
     widen_trousers(obs["outfit"])
+    from mathutils.bvhtree import BVHTree                          # no scalp may show through the hair
+    bv = BVHTree.FromPolygons([v.co for v in obs["body"].data.vertices], [q.vertices[:] for q in obs["body"].data.polygons])
+    for v in obs["hair"].data.vertices:
+        at, no, _, _ = bv.find_nearest(v.co); gap = (v.co - at).dot(no)
+        if at.z > HEIGHT - .17 and gap < .0065: v.co += no * (.0065 - gap)
+    sub = obs["hair"].modifiers.new("Sub", "SUBSURF"); sub.levels = 1; sub.render_levels = 1
     # stand him up straight, smooth the cloth in that stance, and make it the rest pose
     stance(rig)
     for n, ob in obs.items():
-        if n in ("outfit", "body"):
+        if n in ("outfit", "body") :
             c = ob.modifiers.new("Smooth", "CORRECTIVE_SMOOTH"); c.iterations = 12 if n == "outfit" else 4; c.factor = .5; c.use_only_smooth = False
         dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg)); old = ob.data; ob.modifiers.clear(); ob.data = me
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.select_all(action="SELECT"); bpy.ops.pose.armature_apply(selected=False); bpy.ops.object.mode_set(mode="OBJECT")
@@ -279,7 +274,7 @@ def build(hair="short01", brows="eyebrow006"):
 
 def glasses(rig, obs):
     wire = material("DyerGlasses", None, .28, color=(.30, .215, .10)); wire.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = .9
-    glass = material("DyerLens", None, .05, color=(.85, .92, .95)); glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = .10
+    glass = material("DyerLens", None, .05, color=(.85, .92, .95)); glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = .035
     V = np.array([v.co for v in obs["eyes"].data.vertices]); L = V[V[:, 0] > 0]; R = V[V[:, 0] < 0]; cl, cr = L.mean(0), R.mean(0)
     B = np.array([v.co for v in obs["body"].data.vertices]); made = []
     front = min(L[:, 1].min(), R[:, 1].min()) - .0135; rad = .0232
@@ -365,6 +360,14 @@ def satchel(rig, obs):
     for o in made: glue(o, rig, "root")
     join("Dyer_satchel", made + [strap], obs)
 
+def portrait(obs, path):
+    """A picture by lamplight: warm from one side, cool from the other."""
+    w = bpy.data.worlds.new("w"); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.030, .027, .026, 1)
+    e = np.array([v.co for v in obs["eyes"].data.vertices]).mean(0); aim = Vector((0, e[1] + .05, e[2] - .045))
+    for loc, en, col, sz in (((.85, -1.05, .45), 17, (1, .80, .58), .55), ((-1.0, -.35, .25), 6.5, (.62, .76, 1), .5), ((.5, .9, .7), 16, (1, .82, .62), .35), ((-.1, -1.6, -.1), 3.5, (1, .9, .82), 1.2)):
+        l = bpy.data.lights.new("l", "AREA"); l.energy = en; l.color = col; l.size = sz; o = bpy.data.objects.new("l", l); bpy.context.collection.objects.link(o); o.location = aim + Vector(loc); o.rotation_euler = (aim - o.location).to_track_quat("-Z", "Y").to_euler()
+    scene(aim + Vector((.30, -1.12, .02)), aim, 112, (640, 760), 40, path)
+
 def export(rig, obs):
     path = os.path.join(HERE, "..", "assets", "models", "char_dyer_rpg.glb"); bpy.ops.object.select_all(action="DESELECT")
     rig.rotation_euler = (0, 0, math.radians(90))                   # the game's figures face +X
@@ -374,8 +377,10 @@ def export(rig, obs):
 
 if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--render") + 1] if "--render" in sys.argv else None
-    rig, obs = build(*(sys.argv[sys.argv.index("--hair") + 1:][:1] if "--hair" in sys.argv else ()))
+    rig, obs = build(sys.argv[sys.argv.index("--face") + 1] if "--face" in sys.argv else CHOSEN)
     print({n: len(o.data.polygons) for n, o in obs.items()})
+    if "--portrait" in sys.argv:
+        portrait(obs, sys.argv[sys.argv.index("--portrait") + 1]); sys.exit()
     import dyer_rpg_motion as motion
     acts = motion.make_all(rig, sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None)
     if "--no-export" not in sys.argv: export(rig, obs)
