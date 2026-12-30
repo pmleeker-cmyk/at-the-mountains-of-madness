@@ -2417,8 +2417,8 @@ static func enhance_library_for_rpg(root: Node3D) -> Dictionary:
 				mi.visible = false
 			elif part == "WindowMist":
 				mi.visible = false
-			elif part == "" and mi.mesh is QuadMesh and mi.position.y > 2.55 and absf(mi.position.z - (WALL_Z + 0.179)) < 0.04:
-				# Hide unmasked square leading overlay quads over Gothic sky tracery (cames are drawn inside the masked sky)
+			elif part == "" and mi.mesh is QuadMesh and mi.position.y > 2.55 and absf(mi.position.z - WALL_Z) < 0.25:
+				# Hide square leading overlay quads over Gothic sky tracery
 				mi.visible = false
 			elif part == "MoonShaft":
 				# Transform cool moon shafts into warm golden October afternoon sunbeams!

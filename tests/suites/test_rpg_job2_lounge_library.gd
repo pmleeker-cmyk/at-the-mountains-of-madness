@@ -369,8 +369,8 @@ static func run(runner: Node, main: MainGame, sandbox_dir: String) -> void:
 	var scene_req_blocked := not end_game_probe.begin_scene("S_TEST")
 	end_game_probe.flags["allow_scene_test"] = true
 	var scene_req_allowed := end_game_probe.begin_scene("S_TEST")
-	var end_game_reached := end_game_probe.game_ended
 	var end_game_advance := end_game_probe.advance_line()
+	var end_game_reached := end_game_probe.game_ended
 	var end_game_saved := end_game_probe.serialize()
 	var end_game_restored := RpgState.new()
 	end_game_restored.deserialize(end_game_saved)
