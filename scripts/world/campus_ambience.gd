@@ -14,6 +14,9 @@ var halos: Array[Dictionary] = [] # {"node": MeshInstance3D, "scale": Vector3, "
 var window_views: Array[Dictionary] = [] # {"mat": StandardMaterial3D, "base": float}: the night outside each window
 var branches: Array[Dictionary] = [] # {"node": MeshInstance3D, "seed": float}: oak boughs that sway in the wind
 var mist_materials: Array[StandardMaterial3D] = []
+var rain_shadow_materials: Array[StandardMaterial3D] = [] # moving rain shadow cast onto the Study floor
+var spot_lamp_lights: Array[Dictionary] = [] # {"light": Light3D, "base": float, "seed": float, "flicker": float}
+var shimmer_nodes: Array[Dictionary] = [] # {"node": MeshInstance3D, "base_y": float, "seed": float}
 
 ## Far-off lightning: how long between flashes, how long one lasts, and how much brighter the
 ## night outside gets at its peak. It is silent and never lights the room itself.
@@ -78,6 +81,14 @@ func advance(delta: float) -> void:
 		var lamp := l["light"] as OmniLight3D
 		if is_instance_valid(lamp):
 			lamp.light_energy = float(l["base"]) * (0.985 + 0.015 * sin(_t * 1.7 + float(l["seed"])))
+	for sl in spot_lamp_lights:
+		var slight := sl["light"] as Light3D
+		if is_instance_valid(slight):
+			var sd := float(sl.get("seed", 1.0))
+			var amp := float(sl.get("flicker", 0.045))
+			# Subtle 1931 incandescent filament waver (never harsh or strobing)
+			var w := sin(_t * 3.1 + sd) * 0.50 + sin(_t * 8.7 + sd * 2.3) * 0.32 + sin(_t * 15.4 + sd * 0.7) * 0.18
+			slight.light_energy = float(sl["base"]) * (1.0 + w * amp)
 
 	for fl in flames:
 		var node := fl["node"] as MeshInstance3D
@@ -100,6 +111,16 @@ func advance(delta: float) -> void:
 		var amt := (0.10 * sin(_t * 8.0 + hs) + 0.06 * sin(_t * 17.0 + hs)) if bool(h["fire"]) else 0.025 * sin(_t * 1.9 + hs)
 		hn.scale = (h["scale"] as Vector3) * (1.0 + amt)
 
+	for sh in shimmer_nodes:
+		var sn := sh["node"] as MeshInstance3D
+		if not is_instance_valid(sn):
+			continue
+		var ss := float(sh["seed"])
+		var by := float(sh["base_y"])
+		sn.position.y = by + sin(_t * 2.6 + ss) * 0.035
+		sn.scale.x = 1.0 + 0.05 * sin(_t * 3.8 + ss * 1.4)
+		sn.scale.y = 0.96 + 0.08 * sin(_t * 2.9 + ss * 0.9)
+
 	# Shared glowing materials: embers breathe, candles gutter, the radio dial and crate seam pulse
 	var ember := CampusMaterials.get_named("Ember")
 	ember.emission_energy_multiplier = 1.7 + 0.5 * sin(_t * 2.3) + 0.25 * sin(_t * 9.1)
@@ -121,6 +142,9 @@ func advance(delta: float) -> void:
 
 	for rm in rain_materials:
 		rm.uv1_offset.y = fposmod(rm.uv1_offset.y - delta * 0.16, 1.0)
+	for rsm in rain_shadow_materials:
+		rsm.uv1_offset.y = fposmod(rsm.uv1_offset.y - delta * 0.20, 1.0)
+		rsm.uv1_offset.x = fposmod(rsm.uv1_offset.x + delta * 0.015, 1.0)
 
 	# Outside the glass: the oak sways (a slow lean with a quicker tremor in the gusts) and mist drifts
 	var gust := 0.5 + 0.5 * sin(_t * 0.31)

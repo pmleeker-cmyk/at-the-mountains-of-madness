@@ -122,13 +122,24 @@ var _prev_rpg_cam_look_at: Vector3 = Vector3.ZERO
 var _prev_rpg_cam_fov: float = 44.0
 var rpg_look_target_active: bool = false
 var _rpg_look_target: Vector3 = Vector3.ZERO
+var rpg_speaker_mode: String = "" # "", "self" (Dyer speaking), or "other" (listening)
 
 
 func _apply_rpg_scarf_mode(rpg_on: bool) -> void:
 	if dyer_professor_rig != null and is_instance_valid(dyer_professor_rig):
+		var scarf_root := dyer_professor_rig.find_child("ProfAccentScarf", true, false) as Node3D
+		if scarf_root != null:
+			scarf_root.visible = not rpg_on
 		var back_trail := dyer_professor_rig.find_child("ProfAccentScarf_Trail", true, false) as Node3D
 		if back_trail != null:
 			back_trail.visible = not rpg_on
+		CampusRooms._enable_shadows_recursive(dyer_professor_rig, rpg_on)
+	if campus_contact_shadow != null and is_instance_valid(campus_contact_shadow):
+		var sm := campus_contact_shadow.mesh as PlaneMesh
+		if sm != null:
+			sm.size = Vector2(0.98, 0.72) if rpg_on else Vector2(0.86, 0.50)
+			if sm.material is StandardMaterial3D:
+				(sm.material as StandardMaterial3D).albedo_color = Color(0.0, 0.0, 0.0, 0.84 if rpg_on else 0.62)
 	if _dyer_accent_mat != null:
 		if rpg_on:
 			_dyer_accent_mat.albedo_color = Color(0.46, 0.17, 0.11)
@@ -140,6 +151,8 @@ func _apply_rpg_scarf_mode(rpg_on: bool) -> void:
 
 func set_rpg_fixed_camera(enabled: bool, cam_pos: Vector3 = Vector3.ZERO, look_at_pt: Vector3 = Vector3.ZERO, fov_deg: float = 44.0) -> void:
 	rpg_fixed_camera_active = enabled
+	if not enabled:
+		rpg_speaker_mode = ""
 	_apply_rpg_scarf_mode(enabled)
 	_rpg_cam_pos = cam_pos
 	_rpg_cam_look_at = look_at_pt
@@ -184,6 +197,10 @@ func set_rpg_camera_target(cam_pos: Vector3, look_at_pt: Vector3, fov_deg: float
 func set_rpg_dyer_look_target(enabled: bool, target_world: Vector3 = Vector3.ZERO) -> void:
 	rpg_look_target_active = enabled
 	_rpg_look_target = target_world
+
+
+func set_rpg_speaker_mode(mode: String) -> void:
+	rpg_speaker_mode = mode
 
 
 func _ready() -> void:
@@ -1785,14 +1802,18 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		_lerp_joint_z(_dyer_joints, "Rig_ElbowBack", elbow_b, anim_rate)
 		if _dyer_joints.has("Rig_Torso") and is_instance_valid(_dyer_joints["Rig_Torso"]):
 			var torso_j := _dyer_joints["Rig_Torso"] as Node3D
+			var rpg_shift := (sin(_time * 0.48) * 0.018) if (rpg_fixed_camera_active and at_ease > 0.5) else 0.0
+			var talk_lean := 0.020 if (rpg_fixed_camera_active and rpg_speaker_mode == "self" and not moving) else 0.0
 			torso_j.scale = Vector3(1.0 + breath * 0.012, 1.0 + breath * 0.008, 1.0 + breath * 0.012)
 			torso_j.rotation.y = lerpf(torso_j.rotation.y, -dyer_sw * stride_k * 0.16, anim_rate)
-			torso_j.rotation.z = lerpf(torso_j.rotation.z, (-0.10 if interacting else 0.0) - stride_k * 0.05, anim_rate)
-			torso_j.rotation.x = lerpf(torso_j.rotation.x, (0.028 + sin(_time * 0.42) * 0.010) * at_ease, clampf(delta * 3.0, 0.0, 1.0))
+			torso_j.rotation.z = lerpf(torso_j.rotation.z, (-0.10 if interacting else 0.0) - stride_k * 0.05 + rpg_shift + talk_lean, anim_rate)
+			torso_j.rotation.x = lerpf(torso_j.rotation.x, (0.028 + sin(_time * 0.42) * 0.014) * at_ease, clampf(delta * 3.0, 0.0, 1.0))
 		# The head idles, turns in with the reach, or glances at whatever is near enough to use
 		var head_yaw := 0.30 if interacting else sin(_time * 0.55) * 0.12 * (0.0 if moving else 1.0)
 		professor_glance_id = ""
-		if not interacting and GameState.chapter == 0:
+		if rpg_fixed_camera_active and rpg_look_target_active and not moving:
+			head_yaw = glance_yaw(_rpg_look_target.x - dyer_root.position.x, _rpg_look_target.z - dyer_root.position.z, dyer_mesh.rotation.y)
+		elif not interacting and GameState.chapter == 0:
 			var near: Dictionary = GameState.get_nearest_hotspot(GLANCE_REACH)
 			if not near.is_empty():
 				professor_glance_id = String(near.get("id", near.get("kind", "?")))
@@ -1814,6 +1835,11 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	_lerp_joint_z(_dyer_joints, "Rig_FieldCamera", cam_pose_z, clampf(delta * 22.0, 0.0, 1.0))
 
 	var dyer_head_pitch := (-0.20 if (GameState.sneaking or sliding or GameState.in_low_tunnel) else 0.0) + sin(_time * 1.4) * 0.04
+	if rpg_fixed_camera_active and not moving:
+		if rpg_speaker_mode == "self":
+			dyer_head_pitch = 0.035 * sin(_time * 2.2)
+		elif rpg_speaker_mode == "other":
+			dyer_head_pitch = -0.015 + 0.014 * sin(_time * 0.95)
 	if GameState.aim_active:
 		dyer_head_pitch = clampf(atan2(GameState.aim_vy, maxf(2.0, absf(GameState.aim_vx))) * 0.35, -0.15, 0.35)
 	elif airborne:
@@ -1885,10 +1911,14 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		var l_mat := (dyer_lamp_lens.mesh as SphereMesh).material as StandardMaterial3D
 		if l_mat:
 			l_mat.emission_energy_multiplier = (1.15 * lamp_mul) if lamp_active else 0.45
-	dyer_halo.light_energy = (2.2 * lamp_mul) if lamp_active else (0.38 if GameState.hidden_full else 0.85)
+	dyer_halo.light_energy = 0.0 if rpg_fixed_camera_active else ((2.2 * lamp_mul) if lamp_active else (0.38 if GameState.hidden_full else 0.85))
+	dyer_halo.visible = not rpg_fixed_camera_active
 	if dyer_rim:
 		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else 1.55 + bob * 0.4, -0.58)
-		if GameState.hurt_timer > 0.0 and GameState.chapter != 0:
+		if rpg_fixed_camera_active:
+			dyer_rim.light_color = Color(0.56, 0.74, 0.98)
+			dyer_rim.light_energy = 0.42
+		elif GameState.hurt_timer > 0.0 and GameState.chapter != 0:
 			dyer_rim.light_color = Color(1.0, 0.28, 0.22)
 			dyer_rim.light_energy = 3.6
 		else:
@@ -1897,18 +1927,28 @@ func sync_visuals(delta: float, moving: bool) -> void:
 
 	if dyer_key:
 		var crouched: bool = sliding or GameState.in_low_tunnel
-		if GameState.chapter == 0:
+		if rpg_fixed_camera_active:
+			# Soft warm side-key that keeps Dyer's eyes & face readable in shadow without blowing out near lamps
+			dyer_key.light_color = Color(1.0, 0.88, 0.72)
+			dyer_key.position = Vector3(0.85, 1.88, 1.65)
+			dyer_key.light_energy = 0.68
+		elif GameState.chapter == 0:
+			dyer_key.light_color = Color(1.0, 0.95, 0.88)
 			dyer_key.position = Vector3(0.65 * float(GameState.player_dir), 1.95, 2.05)
 			dyer_key.light_energy = DYER_KEY_ENERGY * 1.55
 		else:
+			dyer_key.light_color = Color(1.0, 0.95, 0.88)
 			dyer_key.position = Vector3(1.1 * float(GameState.player_dir), 1.5 if crouched else 2.1, 2.2)
 			var key_mul := 0.30 if GameState.hidden_full else (0.55 if GameState.hidden else 1.0)
 			dyer_key.light_energy = DYER_KEY_ENERGY * key_mul
 
-	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (dims cleanly in stealth)
+	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (never active in RPG Study!)
 	if dyer_belt_lantern:
+		dyer_belt_lantern.visible = not rpg_fixed_camera_active
 		dyer_belt_lantern.position = Vector3(-0.22 * float(GameState.player_dir), 0.65 if (sliding or GameState.in_low_tunnel) else 0.96 + bob * 0.5, 0.36)
-		if GameState.hidden_full:
+		if rpg_fixed_camera_active:
+			dyer_belt_lantern.light_energy = 0.0
+		elif GameState.hidden_full:
 			dyer_belt_lantern.light_energy = 0.32
 		elif GameState.hidden:
 			dyer_belt_lantern.light_energy = 1.15
@@ -1928,12 +1968,16 @@ func sync_visuals(delta: float, moving: bool) -> void:
 		rim_base = maxf(rim_base, 0.44 if GameState.hidden_full else 0.62)
 		if _dyer_occluded:
 			rim_base = minf(2.15, rim_base + 0.42 * hl_fac)
-		if GameState.chapter == 0:
+		if rpg_fixed_camera_active:
+			rim_base = 0.36 * hl_fac
+		elif GameState.chapter == 0:
 			rim_base *= 0.86
 	_dyer_rim_strength = rim_base
 	if _dyer_rim_mat != null:
 		var rim_col := Color(0.99, 0.95, 0.84)
-		if GameState.hurt_timer > 0.0 and GameState.chapter != 0:
+		if rpg_fixed_camera_active:
+			rim_col = Color(0.96, 0.86, 0.68)
+		elif GameState.hurt_timer > 0.0 and GameState.chapter != 0:
 			rim_col = Color(1.0, 0.68, 0.54)
 		elif GameState.hidden_full:
 			rim_col = Color(0.76, 0.86, 0.94)
@@ -1941,8 +1985,8 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			rim_col = Color(0.88, 0.90, 0.86)
 		_dyer_rim_mat.set_shader_parameter("rim_color", rim_col)
 		_dyer_rim_mat.set_shader_parameter("rim_strength", _dyer_rim_strength)
-		_dyer_rim_mat.set_shader_parameter("rim_power", 1.45 if GameState.dyer_highlight == "strong" else 1.85)
-		_dyer_rim_mat.set_shader_parameter("edge_inner", 0.10 if GameState.dyer_highlight == "strong" else 0.18)
+		_dyer_rim_mat.set_shader_parameter("rim_power", 2.4 if rpg_fixed_camera_active else (1.45 if GameState.dyer_highlight == "strong" else 1.85))
+		_dyer_rim_mat.set_shader_parameter("edge_inner", 0.32 if rpg_fixed_camera_active else (0.10 if GameState.dyer_highlight == "strong" else 0.18))
 	if _dyer_accent_mat != null:
 		if rpg_fixed_camera_active:
 			_dyer_accent_mat.emission_energy_multiplier = 0.0

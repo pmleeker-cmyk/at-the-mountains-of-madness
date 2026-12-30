@@ -655,3 +655,71 @@ static func printed_page(key: String, headline: bool) -> ImageTexture:
 				img.set_pixel(x, y, c)
 		return img
 	)
+
+
+## Soft circular Gaussian dust mote texture (zero hard square edges).
+static func soft_mote() -> ImageTexture:
+	return _cached("soft_mote", func() -> Image:
+		var s := 64
+		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
+		var half := float(s - 1) * 0.5
+		for y in range(s):
+			for x in range(s):
+				var dx := (float(x) - half) / half
+				var dy := (float(y) - half) / half
+				var r2 := dx * dx + dy * dy
+				var a := clampf(exp(-r2 * 5.2) * (1.0 - smoothstep(0.65, 1.0, sqrt(r2))), 0.0, 1.0)
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+		return img
+	)
+
+
+## Quiet, deep heirloom Persian rug texture for Detective RPG Study so Dyer stands out first.
+static func rpg_study_rug(key: String, long_runner: bool = true) -> ImageTexture:
+	return _cached("rpg_rug_" + key, func() -> Image:
+		var base := Color(0.115, 0.032, 0.030) if long_runner else Color(0.030, 0.040, 0.068)
+		var border := Color(0.032, 0.040, 0.070) if long_runner else Color(0.105, 0.032, 0.030)
+		var gold := Color(0.185, 0.135, 0.070)
+		var cream := Color(0.220, 0.180, 0.130)
+		var src_tex := rug("rpg_src_" + key, base, border, gold, cream, long_runner)
+		var img := src_tex.get_image()
+		if img.get_format() != Image.FORMAT_RGBA8:
+			img.convert(Image.FORMAT_RGBA8)
+		var w := img.get_width()
+		var h := img.get_height()
+		for y in range(h):
+			for x in range(w):
+				var c := img.get_pixel(x, y)
+				# Subtle vintage wear darkening toward edges and deep pile softening
+				var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+				c = c.lerp(Color(lum * 0.85, lum * 0.78, lum * 0.70), 0.22)
+				img.set_pixel(x, y, Color(c.r * 0.88, c.g * 0.84, c.b * 0.82, 1.0))
+		return img
+	)
+
+
+## Subtle animated rain-streaked glass shadow pattern cast onto the Study floor beneath the window.
+static func rain_floor_shadow() -> ImageTexture:
+	return _cached("rain_floor_shadow", func() -> Image:
+		var s := 128
+		var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
+		for y in range(s):
+			var v := float(y) / float(s)
+			for x in range(s):
+				var u := float(x) / float(s)
+				var streak := 0.0
+				for i in range(14):
+					var rx := _hash(float(i), 17.3)
+					var ry := _hash(float(i), 43.1)
+					var du := absf(u - rx)
+					du = minf(du, 1.0 - du)
+					var dv := fposmod(v - ry, 1.0)
+					if du < 0.022 and dv < 0.34:
+						var fade := (1.0 - du / 0.022) * sin(clampf(dv / 0.34, 0.0, 1.0) * PI)
+						streak = maxf(streak, fade)
+				# Soft dark rain droplets + subtle window mullion tint
+				var a := clampf(streak * 0.42, 0.0, 0.48)
+				img.set_pixel(x, y, Color(0.02, 0.04, 0.09, a))
+		return img
+	)
+

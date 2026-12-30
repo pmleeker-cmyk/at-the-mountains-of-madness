@@ -564,6 +564,148 @@ static func run_bot_playthroughs(runner: Node, main: MainGame, sandbox_dir: Stri
 		]
 	)
 
+	# Job 1B checks: object-driven camera focus, Study look invariants, open door, and High/Low quality toggle
+	await _run_job1b_checks(runner, main, sandbox_dir)
+
 	# Reset title screen back to Slot I cleanly via real mouse click
 	await _click_control(main, ts._rpg_slot_btns[0])
 	_release_walk_actions()
+
+
+static func _run_job1b_checks(runner: Node, main: MainGame, sandbox_dir: String) -> void:
+	# 1. Verify camera_focus_for_state uses RpgState.active_focus (no line-number parsing)
+	var stage_src := FileAccess.get_file_as_string("res://scripts/rpg/rpg_study_stage.gd")
+	var no_line_parse := (not stage_src.contains("lid.substr(")) and (not stage_src.contains(">= 70")) and stage_src.contains("rpg.active_focus")
+	runner._assert(
+		no_line_parse,
+		"RPG Job 1B (Focus Key): camera_focus_for_state reads RpgState.active_focus instead of parsing line numbers"
+	)
+
+	var pass_seed := _find_seed_for_check(3, 8, true)
+	main.rpg.state.set_dice_seed(pass_seed)
+	main.start_rpg_case(1, true)
+	await _settle(main, 2)
+	_advance_until_explore_or_choices(main)
+	for _i in range(15):
+		main.step_simulation(DT)
+
+	var study_root := main.world_builder.find_child("CampusRoom_study", true, false) as Node3D
+	var orne_sign := study_root.find_child("RoomSignGroup_orne_library", false, false) as Node3D if study_root else null
+	var open_door := study_root.find_child("RpgOpenHallDoor", false, false) as Node3D if study_root else null
+	var open_leaf := open_door.find_child("RpgOpenDoorLeaf", true, false) as Node3D if open_door else null
+	var old_dust := study_root.find_child("DustMotes", false, false) as Node3D if study_root else null
+	var lamp_dust := study_root.find_child("RpgLampDust", false, false) as CPUParticles3D if study_root else null
+	var win_dust := study_root.find_child("RpgWindowDust", false, false) as CPUParticles3D if study_root else null
+	var rain_sh := study_root.find_child("RpgWindowRainShadow", false, false) as MeshInstance3D if study_root else null
+	var clock_node := study_root.find_child("RpgStudyClock", false, false) as Node3D if study_root else null
+	var rad_node := study_root.find_child("RpgStudyRadiator", false, false) as Node3D if study_root else null
+	var fg_chair := study_root.find_child("RpgFgWingback", false, false) as Node3D if study_root else null
+	var crate_light := study_root.find_child("CrateSeamLight", true, false) as OmniLight3D if study_root else null
+	var desk_spot := study_root.find_child("RpgDeskLampSpot", false, false) as SpotLight3D if study_root else null
+	var win_spot := study_root.find_child("RpgWindowSpot", false, false) as SpotLight3D if study_root else null
+
+	# Check zero emissive violet seam on Lake's trunk
+	var trunk_clean := true
+	if study_root != null:
+		for ch in study_root.get_children():
+			if ch is Node3D and String(ch.get_meta("campus_model", "")) == "crate":
+				for cm_v in ch.find_children("*", "MeshInstance3D", true, false):
+					var cm := cm_v as MeshInstance3D
+					if cm.mesh == null:
+						continue
+					for s in range(cm.mesh.get_surface_count()):
+						var mat := cm.get_active_material(s) as StandardMaterial3D
+						if mat != null and mat.emission_enabled:
+							trunk_clean = false
+
+	# Check Dyer collar hidden, belt lantern off, foot shadows & header backdrops present
+	var scarf_root := main.actors.dyer_professor_rig.find_child("ProfAccentScarf", true, false) as Node3D
+	var gedney_sh := main.rpg._gedney_node.find_child("RpgGedneyShadow", true, false) as Node3D if main.rpg._gedney_node else null
+	var exp_bg := main.rpg.ui.find_child("RpgExploreHeaderBackdrop", true, false)
+	var dlg_bg := main.rpg.ui.find_child("RpgDlgHeaderBackdrop", true, false)
+
+	var look_ok := (
+		study_root != null
+		and (orne_sign == null or not orne_sign.visible)
+		and open_door != null and open_leaf != null
+		and (old_dust == null or not old_dust.visible)
+		and lamp_dust != null and win_dust != null and rain_sh != null
+		and clock_node != null and rad_node != null and fg_chair != null
+		and (crate_light == null or (not crate_light.visible and crate_light.light_energy <= 0.001))
+		and trunk_clean
+		and desk_spot != null and win_spot != null
+		and scarf_root != null and (not scarf_root.visible)
+		and main.actors.dyer_belt_lantern != null and (not main.actors.dyer_belt_lantern.visible)
+		and main.actors.campus_contact_shadow != null and main.actors.campus_contact_shadow.visible
+		and gedney_sh != null and exp_bg != null and dlg_bg != null
+	)
+	runner._assert(
+		look_ok,
+		"RPG Job 1B (Study Look): open door, non-glowing trunk, localized dust, rain shadow, clock, radiator, foreground anchor, clean Dyer collar, foot shadows & header backdrops verified"
+	)
+
+	# 2. Verify object-driven focus key persists across save/load (trunk focus)
+	_walk_bot_to(main, _object_interact_pos("S1-031"))
+	_send_action_key(main, "interact")
+	var trunk_focus_ok := main.rpg.state.active_focus == "trunk" and RpgStudyStage.camera_focus_for_state(main.rpg.state) == "trunk"
+	main.rpg.save_progress()
+	var probe_state := RpgState.new()
+	var focus_saved_ok := probe_state.load_from_slot(sandbox_dir, 1) and probe_state.active_focus == "trunk" and RpgStudyStage.camera_focus_for_state(probe_state) == "trunk"
+	runner._assert(
+		trunk_focus_ok and focus_saved_ok,
+		"RPG Job 1B (Focus Persistence): choosing Lake's trunk sets active_focus='trunk' and restores identically from RPG save"
+	)
+	_advance_until_explore_or_choices(main)
+
+	# 3. Verify High/Low graphics quality setting toggles live & persists in settings.cfg
+	var prev_q := GameState.graphics_quality
+	GameState.set_graphics_quality("low")
+	main.step_simulation(DT)
+	var low_ok := (
+		GameState.is_low_graphics()
+		and (not lamp_dust.visible)
+		and (not win_spot.shadow_enabled)
+		and desk_spot.visible and win_spot.visible
+	)
+	GameState.load_settings()
+	var low_persisted := GameState.graphics_quality == "low"
+	GameState.set_graphics_quality("high")
+	main.step_simulation(DT)
+	var high_ok := (
+		(not GameState.is_low_graphics())
+		and lamp_dust.visible
+		and win_spot.shadow_enabled
+	)
+	GameState.set_graphics_quality(prev_q)
+	runner._assert(
+		low_ok and low_persisted and high_ok,
+		"RPG Job 1B (High/Low Quality): Low drops optional fog/dust/secondary shadows while keeping main lights, persists in settings.cfg, and High restores cleanly"
+	)
+
+	# 4. Verify closer open-door talking shot frames both Gedney and Dyer in the clear left half
+	_walk_bot_to(main, _object_interact_pos("S1-033"))
+	_send_action_key(main, "interact")
+	for _i in range(45):
+		main.step_simulation(DT)
+	var cam := main.actors.camera
+	var vp_size := main.get_viewport().get_visible_rect().size
+	if vp_size.x <= 0.0:
+		vp_size = Vector2(1280.0, 720.0)
+	var g_head := cam.unproject_position(Vector3(10.72, 1.74, -1.72))
+	var d_head := cam.unproject_position(Vector3(GameState.player_x, DYER_HEAD_Y, GameState.player_z))
+	var door_shot_ok := (
+		main.rpg.state.gedney_arrived
+		and RpgStudyStage.camera_focus_for_state(main.rpg.state) == "door"
+		and g_head.x >= 40.0 and g_head.x <= vp_size.x * 0.50
+		and d_head.x >= 40.0 and d_head.x <= vp_size.x * 0.50
+		and g_head.y >= 40.0 and g_head.y <= vp_size.y * 0.65
+		and d_head.y >= 40.0 and d_head.y <= vp_size.y * 0.65
+	)
+	runner._assert(
+		door_shot_ok,
+		"RPG Job 1B (Open-Door Talking Shot): closer talking camera keeps Gedney (%s) and Dyer (%s) clearly on the left half" % [str(g_head), str(d_head)]
+	)
+
+	main.rpg.exit_to_title()
+	await _settle(main, 2)
+

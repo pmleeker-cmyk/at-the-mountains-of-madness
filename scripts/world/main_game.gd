@@ -177,6 +177,7 @@ func is_room_fading() -> bool:
 
 func _on_state_changed() -> void:
 	world_builder.refresh_prop_visuals()
+	world_builder.apply_graphics_quality()
 	hud.refresh()
 
 
@@ -740,8 +741,11 @@ func step_simulation(delta: float) -> void:
 		if absf(eff_strain - _last_fx_strain) > 0.002:
 			_last_fx_strain = eff_strain
 			smat.set_shader_parameter("sanity_strain", eff_strain)
+		var is_rpg_study := is_study and rpg != null and rpg.is_active()
 		var eff_edge := 0.0 if is_study else (0.84 * GameState.outline_scale)
-		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002:
+		var eff_vignette := 0.34 if is_rpg_study else (0.20 if is_study else 0.34)
+		if is_study != _last_fx_is_study or absf(eff_edge - _last_fx_edge) > 0.002 or is_rpg_study != bool(get_meta("_last_fx_rpg", false)):
+			set_meta("_last_fx_rpg", is_rpg_study)
 			_last_fx_is_study = is_study
 			_last_fx_edge = eff_edge
 			var use_3d_ink := actors != null and actors.is_forward_plus()
@@ -755,19 +759,25 @@ func step_simulation(delta: float) -> void:
 			smat.set_shader_parameter("chiaroscuro_steps", 0.0 if is_study else ((0.36 if use_3d_ink else 0.28) * ink_fac))
 			smat.set_shader_parameter("hatch_strength", 0.0 if (is_study or not GameState.fx_cross_hatch) else ((0.50 if use_3d_ink else 0.26) * ink_fac))
 			smat.set_shader_parameter("dither_strength", 0.0 if is_study else 0.020)
-			smat.set_shader_parameter("grain_strength", 0.005 if is_study else 0.022)
-			smat.set_shader_parameter("contrast_boost", 0.04 if is_study else 0.22)
-			smat.set_shader_parameter("vignette_strength", 0.20 if is_study else 0.34)
-		if GameState.chapter != _last_fx_chapter:
+			smat.set_shader_parameter("grain_strength", 0.008 if is_rpg_study else (0.005 if is_study else 0.022))
+			smat.set_shader_parameter("contrast_boost", 0.10 if is_rpg_study else (0.04 if is_study else 0.22))
+			smat.set_shader_parameter("vignette_strength", eff_vignette)
+		if GameState.chapter != _last_fx_chapter or is_rpg_study != bool(get_meta("_last_fx_rpg_tint", false)):
+			set_meta("_last_fx_rpg_tint", is_rpg_study)
 			_last_fx_chapter = GameState.chapter
 			var s_tint := Vector3(0.86, 0.95, 1.08)
 			var h_tint := Vector3(1.0, 1.0, 1.0)
 			var bloom := 0.14
 			match GameState.chapter:
 				0:
-					s_tint = Vector3(1.04, 0.96, 0.88)
-					h_tint = Vector3(1.06, 1.00, 0.90)
-					bloom = 0.16
+					if is_rpg_study:
+						s_tint = Vector3(0.90, 0.95, 1.08)
+						h_tint = Vector3(1.05, 0.99, 0.90)
+						bloom = 0.04 if not GameState.is_low_graphics() else 0.0
+					else:
+						s_tint = Vector3(1.04, 0.96, 0.88)
+						h_tint = Vector3(1.06, 1.00, 0.90)
+						bloom = 0.16
 				1, 2, 3:
 					s_tint = Vector3(0.84, 0.94, 1.10)
 					h_tint = Vector3(0.98, 1.02, 1.06)

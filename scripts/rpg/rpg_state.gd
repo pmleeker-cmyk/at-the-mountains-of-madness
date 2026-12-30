@@ -17,6 +17,7 @@ var awaiting_room_explore: bool = false
 var scene_ended: bool = false
 var gedney_arrived: bool = false
 var gedney_departed: bool = false
+var active_focus: String = "desk"
 
 var skills: Dictionary = {}
 var initial_trust: Dictionary = {}
@@ -88,6 +89,7 @@ func start_new_case(storage_dir: String, slot_idx: int = -1, preserve_rng_seed: 
 	scene_ended = false
 	gedney_arrived = false
 	gedney_departed = false
+	active_focus = "desk"
 	player_x = STUDY_SPAWN_POS.x
 	player_z = STUDY_SPAWN_POS.y
 	player_dir = 1
@@ -242,6 +244,7 @@ func _enter_line(target_id: String, clear_transcript: bool = false) -> void:
 		if target_id == "S1-110":
 			gedney_arrived = true
 			gedney_departed = false
+			active_focus = "door"
 		elif target_id == "S1-280":
 			gedney_departed = true
 
@@ -249,6 +252,7 @@ func _enter_line(target_id: String, clear_transcript: bool = false) -> void:
 	if grp != "":
 		if scene_id == "S1" and grp == STUDY_EXPLORE_GROUP:
 			awaiting_room_explore = true
+			active_focus = "explore"
 		else:
 			awaiting_room_explore = false
 		return
@@ -305,6 +309,10 @@ func select_choice(choice_id: String, clear_beat: bool = false) -> Dictionary:
 			break
 	if chosen.is_empty():
 		return {"ok": false}
+
+	var obj_focus := RpgStudyStage.focus_for_choice_id(choice_id)
+	if obj_focus != "":
+		active_focus = obj_focus
 
 	var once_key := String(chosen.get("once", ""))
 	if once_key != "":
@@ -372,6 +380,7 @@ func serialize() -> Dictionary:
 		"scene_ended": scene_ended,
 		"gedney_arrived": gedney_arrived,
 		"gedney_departed": gedney_departed,
+		"active_focus": active_focus,
 		"skills": skills.duplicate(true),
 		"initial_trust": initial_trust.duplicate(true),
 		"trust": trust.duplicate(true),
@@ -407,6 +416,7 @@ func deserialize(d: Dictionary) -> bool:
 	scene_ended = bool(d.get("scene_ended", false))
 	gedney_arrived = bool(d.get("gedney_arrived", false))
 	gedney_departed = bool(d.get("gedney_departed", false))
+	active_focus = String(d.get("active_focus", "door" if gedney_arrived else ("explore" if awaiting_room_explore else "desk")))
 	skills = (d.get("skills", _start_data.get("skills", {})) as Dictionary).duplicate(true)
 	trust_min = int(d.get("trust_min", 0))
 	trust_max = int(d.get("trust_max", 5))

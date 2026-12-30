@@ -6,32 +6,32 @@ extends RefCounted
 ## Fixed angled camera: set to the left-front looking down ~30.5 degrees across the study.
 ## Keeps the hallway doorway, oak desk, rain-streaked window, and trunk in view while
 ## ensuring Dyer's full body stays inside the frame and above the control strip everywhere he can stand.
-const CAM_POS := Vector3(9.05, 5.15, 5.50)
-const CAM_LOOK_AT := Vector3(14.85, 0.25, -0.45)
-const CAM_FOV := 44.0
+const CAM_POS := Vector3(8.95, 5.20, 5.55)
+const CAM_LOOK_AT := Vector3(14.65, 0.25, -0.45)
+const CAM_FOV := 42.5
 
 ## Eased dialogue cameras for each interaction subject so both Dyer and the thing he is
 ## using (or speaking with) remain clearly visible on the left side of the dialogue panel.
 const DIALOGUE_CAMERAS: Dictionary = {
 	"desk": {
-		"pos": Vector3(10.25, 5.05, 4.90),
-		"look_at": Vector3(16.25, 0.25, -0.75),
-		"fov": 44.0,
+		"pos": Vector3(10.25, 4.95, 4.75),
+		"look_at": Vector3(16.15, 0.35, -0.80),
+		"fov": 42.0,
 	},
 	"window": {
-		"pos": Vector3(12.85, 5.00, 4.35),
-		"look_at": Vector3(18.70, 0.30, -1.10),
-		"fov": 44.0,
+		"pos": Vector3(12.85, 4.85, 4.25),
+		"look_at": Vector3(18.65, 0.45, -1.10),
+		"fov": 42.0,
 	},
 	"trunk": {
-		"pos": Vector3(17.15, 4.80, 4.10),
-		"look_at": Vector3(23.10, 0.30, -0.55),
-		"fov": 44.0,
+		"pos": Vector3(17.15, 4.75, 4.05),
+		"look_at": Vector3(23.00, 0.35, -0.60),
+		"fov": 42.0,
 	},
 	"door": {
-		"pos": Vector3(9.05, 5.15, 5.45),
-		"look_at": Vector3(15.05, 0.20, -0.55),
-		"fov": 44.0,
+		"pos": Vector3(14.15, 2.55, 4.10),
+		"look_at": Vector3(13.65, 1.08, -2.15),
+		"fov": 38.0,
 	},
 }
 
@@ -115,20 +115,23 @@ static func walkable_corners() -> Array[Vector2]:
 	]
 
 
-## Determines which camera framing to use for the current RPG state.
+## Looks up the camera focus key for a chosen Study object choice ID (or "" if none).
+static func focus_for_choice_id(choice_id: String) -> String:
+	for obj in STUDY_OBJECTS:
+		if String(obj.get("choice_id", "")) == choice_id:
+			return String(obj.get("focus", "desk"))
+	return ""
+
+
+## Determines which camera framing to use for the current RPG state based on the
+## active object focus stored in RpgState (never by parsing line numbers).
 static func camera_focus_for_state(rpg: RpgState) -> String:
 	if rpg == null or rpg.is_room_explore_active():
 		return "explore"
 	if rpg.gedney_arrived:
 		return "door"
-	var lid := rpg.current_line_id
-	var dash_idx := lid.find("-")
-	if dash_idx >= 0:
-		var num := int(lid.substr(dash_idx + 1))
-		if num >= 70 and num < 90:
-			return "trunk"
-		if num >= 90 and num < 110:
-			return "window"
+	if DIALOGUE_CAMERAS.has(rpg.active_focus):
+		return rpg.active_focus
 	return "desk"
 
 

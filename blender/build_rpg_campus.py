@@ -357,7 +357,7 @@ def _legs_and_trunk(k, sc, m, pocket_square=True, elbow_room=1.0):
         k.sphere(0.013, (p[0], by, p[2]), m["horn"], scale=(0.6, 1, 1), segs=8, rings=5, name="CoatButton")
 
 
-def _head(k, sc, m, hair="parted", beard=False, moustache=False, specs="wire"):
+def _head(k, sc, m, hair="parted", beard=False, moustache=False, specs="wire", portrait=False):
     """Head, face, hair and spectacles, in the Rig_Head group."""
     k.group("Rig_Head", (-0.004, 1.49, 0.0), parent="Rig_Torso")
     k.uv_scale = 5.0
@@ -370,20 +370,36 @@ def _head(k, sc, m, hair="parted", beard=False, moustache=False, specs="wire"):
     k.loft(nose, skin, "Nose", smooth=80.0, closed=False, cap_start=False, cap_end=False)
     k.sphere(0.03, (0.078, 1.677, 0.0), skin, scale=(0.62, 0.30, 2.1), segs=12, rings=6, name="Brow")
     for sz in (1.0, -1.0):
-        ez = 0.033 * sz
-        k.sphere(0.0125, (0.088, 1.655, ez), m["sclera"], scale=(0.72, 0.74, 1.12), segs=12, rings=8, name="EyeWhite")
-        k.sphere(0.0066, (0.0955, 1.655, ez), m["iris"], scale=(0.5, 1.0, 1.0), segs=10, rings=6, name="Iris")
-        k.sphere(0.0034, (0.0978, 1.655, ez), m["pupil"], scale=(0.5, 1.0, 1.0), segs=8, rings=5, name="Pupil")
-        k.sphere(0.0138, (0.0865, 1.6595, ez), skin, scale=(0.74, 0.52, 1.10), segs=12, rings=6, name="EyeLid")
-        k.sphere(0.012, (0.086, 1.646, ez), skin, scale=(0.66, 0.30, 1.06), segs=10, rings=5, name="LowerLid")
-        brow_r = 0.0046 if hair == "receding" else 0.0036
-        k.tube([(0.100, 1.6755, 0.016 * sz), (0.104, 1.6805, 0.032 * sz), (0.097, 1.6775, 0.051 * sz)], brow_r, m["hair"], segs=5, radii=[brow_r * 0.9, brow_r * 0.85, brow_r * 0.45], name="Eyebrow")
+        ez = 0.035 * sz if portrait else 0.033 * sz
+        if portrait:
+            k.sphere(0.0148, (0.089, 1.655, ez), m["sclera"], scale=(0.78, 0.80, 1.18), segs=12, rings=8, name="EyeWhite")
+            k.sphere(0.0090, (0.0968, 1.655, ez + 0.003 * sz), m["iris"], scale=(0.62, 1.0, 1.04), segs=10, rings=6, name="Iris")
+            k.sphere(0.0056, (0.0996, 1.655, ez + 0.0035 * sz), m["pupil"], scale=(0.62, 1.0, 1.04), segs=8, rings=5, name="Pupil")
+            k.sphere(0.0145, (0.0875, 1.6615, ez), skin, scale=(0.74, 0.44, 1.14), segs=12, rings=6, name="EyeLid")
+            k.tube([(0.097, 1.6625, 0.019 * sz), (0.1015, 1.6645, 0.035 * sz), (0.090, 1.6605, 0.054 * sz)], 0.0034, m["pupil"], segs=5, name="EyeLash")
+            k.sphere(0.0125, (0.087, 1.6445, ez), skin, scale=(0.66, 0.28, 1.08), segs=10, rings=5, name="LowerLid")
+            # subtle tired under-eye hollow
+            k.sphere(0.0115, (0.088, 1.6395, ez), m["ear_in"], scale=(0.56, 0.18, 1.05), segs=10, rings=5, name="UnderEyeShadow")
+            k.tube([(0.101, 1.6765, 0.014 * sz), (0.1055, 1.6815, 0.034 * sz), (0.095, 1.6780, 0.054 * sz), (0.082, 1.6735, 0.064 * sz)], 0.0056, m["hair"], segs=6, radii=[0.0056, 0.0058, 0.0046, 0.0030], name="Eyebrow")
+        else:
+            k.sphere(0.0125, (0.088, 1.655, ez), m["sclera"], scale=(0.72, 0.74, 1.12), segs=12, rings=8, name="EyeWhite")
+            k.sphere(0.0066, (0.0955, 1.655, ez), m["iris"], scale=(0.5, 1.0, 1.0), segs=10, rings=6, name="Iris")
+            k.sphere(0.0034, (0.0978, 1.655, ez), m["pupil"], scale=(0.5, 1.0, 1.0), segs=8, rings=5, name="Pupil")
+            k.sphere(0.0138, (0.0865, 1.6595, ez), skin, scale=(0.74, 0.52, 1.10), segs=12, rings=6, name="EyeLid")
+            k.sphere(0.012, (0.086, 1.646, ez), skin, scale=(0.66, 0.30, 1.06), segs=10, rings=5, name="LowerLid")
+            brow_r = 0.0046 if hair == "receding" else 0.0036
+            k.tube([(0.100, 1.6755, 0.016 * sz), (0.104, 1.6805, 0.032 * sz), (0.097, 1.6775, 0.051 * sz)], brow_r, m["hair"], segs=5, radii=[brow_r * 0.9, brow_r * 0.85, brow_r * 0.45], name="Eyebrow")
         k.sphere(0.030, (-0.006, 1.633, 0.082 * sz), skin, scale=(0.60, 1.0, 0.26), segs=12, rings=7, rot=(0, -14 * sz, -8), name="Ear")
         k.sphere(0.017, (-0.001, 1.635, 0.0868 * sz), m["ear_in"], scale=(0.60, 1.0, 0.16), segs=8, rings=5, rot=(0, -14 * sz, -8), name="EarHollow")
         k.sphere(0.011, (-0.002, 1.605, 0.081 * sz), skin, scale=(0.8, 1.0, 0.5), segs=8, rings=5, name="EarLobe")
-    k.sphere(0.02, (0.094, 1.5745, 0.0), m["lip"], scale=(0.46, 0.20, 1.22), segs=12, rings=5, name="UpperLip")
-    k.sphere(0.02, (0.092, 1.5665, 0.0), m["lip"], scale=(0.46, 0.26, 1.05), segs=12, rings=5, name="LowerLip")
-    k.box((0.008, 0.0024, 0.044), (0.0985, 1.5708, 0.0), m["mouth_line"], bevel=0.001, name="MouthLine")
+    if portrait:
+        k.sphere(0.021, (0.0960, 1.5760, 0.0), m["lip"], scale=(0.50, 0.24, 1.28), segs=12, rings=5, name="UpperLip")
+        k.sphere(0.021, (0.0940, 1.5658, 0.0), m["lip"], scale=(0.50, 0.29, 1.14), segs=12, rings=5, name="LowerLip")
+        k.tube([(0.080, 1.5712, -0.034), (0.0965, 1.5710, -0.017), (0.1025, 1.5714, 0.0), (0.0965, 1.5710, 0.017), (0.080, 1.5712, 0.034)], 0.0040, m["mouth_line"], segs=6, radii=[0.0030, 0.0040, 0.0042, 0.0040, 0.0030], name="MouthLine")
+    else:
+        k.sphere(0.02, (0.094, 1.5745, 0.0), m["lip"], scale=(0.46, 0.20, 1.22), segs=12, rings=5, name="UpperLip")
+        k.sphere(0.02, (0.092, 1.5665, 0.0), m["lip"], scale=(0.46, 0.26, 1.05), segs=12, rings=5, name="LowerLip")
+        k.box((0.008, 0.0024, 0.044), (0.0985, 1.5708, 0.0), m["mouth_line"], bevel=0.001, name="MouthLine")
 
     # hair: short back and sides on everyone; the top is what tells them apart
     k.uv_scale = 14.0
@@ -626,32 +642,34 @@ def build_gedney(out_path):
     sc = Scholar(width=0.93, depth=0.94, hem=0.50, belly=0.0, jaw=0.92, open_front=0.55)
     m = _face_mats(
         "Gedney",
-        skin=(0.74, 0.60, 0.53),
-        lip=(0.58, 0.41, 0.39),
-        hair_dark=(0.13, 0.095, 0.072),
-        hair_light=(0.28, 0.21, 0.16),
-        iris=(0.24, 0.29, 0.32),
+        skin=(0.60, 0.44, 0.36),
+        lip=(0.40, 0.21, 0.19),
+        hair_dark=(0.11, 0.080, 0.060),
+        hair_light=(0.24, 0.175, 0.132),
+        iris=(0.11, 0.16, 0.21),
         rim=(0.5, 0.5, 0.5),
     )
     # Damp wool overcoat (slightly cooler/darker charcoal-slate with subtle rain-dampened sheen)
-    m["coat"] = mat("GedneyOvercoat", rough=0.84, tex=tex_cloth("gedney_overcoat", (0.075, 0.085, 0.098), (0.155, 0.168, 0.185), threads=34), normal_strength=0.75)
-    m["lapel"] = mat("GedneyOvercoatLapel", rough=0.86, tex=tex_cloth("gedney_lapel", (0.068, 0.078, 0.090), (0.145, 0.158, 0.175), threads=34), normal_strength=0.75)
-    m["vest"] = mat("GedneySweater", rough=0.94, tex=tex_cloth("gedney_sweater", (0.17, 0.155, 0.135), (0.28, 0.255, 0.225), threads=22))
-    m["trousers"] = mat("GedneyTrousers", rough=0.92, tex=tex_cloth("gedney_trousers", (0.11, 0.105, 0.10), (0.20, 0.19, 0.18), threads=34))
-    m["shirt"] = mat("GedneyShirt", rough=0.82, tex=tex_cloth("gedney_shirt", (0.68, 0.67, 0.62), (0.83, 0.82, 0.77), threads=48))
-    m["tie"] = mat("GedneyTie", rough=0.78, tex=tex_cloth("gedney_tie", (0.16, 0.12, 0.11), (0.26, 0.19, 0.17), threads=38))
-    m["shoe"] = mat("GedneyShoe", rough=0.48, tex=tex_leather("gedney_shoe", (0.08, 0.052, 0.038), (0.18, 0.12, 0.085)), normal_strength=0.38)
-    glove = mat("GedneyGlove", rough=0.95, tex=tex_cloth("gedney_glove", (0.23, 0.21, 0.185), (0.37, 0.34, 0.30), threads=18), normal_strength=0.65)
-    book_cover = mat("GedneyBookCover", rough=0.72, tex=tex_cloth("gedney_book", (0.10, 0.18, 0.16), (0.18, 0.28, 0.25), threads=30))
-    pages = mat("GedneyBookPages", (0.82, 0.77, 0.64), rough=0.90)
-    ribbon = mat("GedneyRibbon", (0.76, 0.24, 0.20), rough=0.80)
-    gilt = mat("GedneyBookGilt", (0.80, 0.65, 0.34), rough=0.36, metal=0.85)
+    m["coat"] = mat("GedneyOvercoat", rough=0.76, tex=tex_cloth("gedney_overcoat", (0.068, 0.078, 0.092), (0.145, 0.158, 0.178), threads=34), normal_strength=0.80)
+    m["lapel"] = mat("GedneyOvercoatLapel", rough=0.80, tex=tex_cloth("gedney_lapel", (0.060, 0.070, 0.084), (0.135, 0.148, 0.168), threads=34), normal_strength=0.80)
+    m["vest"] = mat("GedneySweater", rough=0.94, tex=tex_cloth("gedney_sweater", (0.16, 0.145, 0.125), (0.26, 0.235, 0.205), threads=22))
+    m["trousers"] = mat("GedneyTrousers", rough=0.92, tex=tex_cloth("gedney_trousers", (0.10, 0.098, 0.095), (0.19, 0.18, 0.17), threads=34))
+    m["shirt"] = mat("GedneyShirt", rough=0.82, tex=tex_cloth("gedney_shirt", (0.64, 0.62, 0.57), (0.78, 0.76, 0.71), threads=48))
+    m["tie"] = mat("GedneyTie", rough=0.78, tex=tex_cloth("gedney_tie", (0.15, 0.11, 0.10), (0.24, 0.17, 0.15), threads=38))
+    m["shoe"] = mat("GedneyShoe", rough=0.40, tex=tex_leather("gedney_shoe", (0.075, 0.048, 0.035), (0.17, 0.11, 0.078)), normal_strength=0.38)
+    glove = mat("GedneyGlove", rough=0.95, tex=tex_cloth("gedney_glove", (0.21, 0.19, 0.165), (0.34, 0.31, 0.27), threads=18), normal_strength=0.70)
+    book_cover = mat("GedneyBookCover", rough=0.70, tex=tex_cloth("gedney_book", (0.09, 0.17, 0.15), (0.16, 0.26, 0.23), threads=30))
+    pages = mat("GedneyBookPages", (0.78, 0.73, 0.60), rough=0.92)
+    ribbon = mat("GedneyRibbon", (0.72, 0.22, 0.18), rough=0.82)
+    gilt = mat("GedneyBookGilt", (0.80, 0.65, 0.34), rough=0.30, metal=0.88)
 
     _legs_and_trunk(k, sc, m, pocket_square=False)
 
     # Both gloved hands hold Dyer's glacial strata volume carefully against his chest
     for sg in (1.0, -1.0):
         _bent_arm(k, sc, sg, (-0.085, 1.125, 0.210), (0.118, 1.055, 0.155), m["coat"], m["shirt"], glove, (0.12, 0.14, -1.0), curl=0.92)
+        # Subtle knitted glove wrist cuff centered cleanly at the wrist joint
+        k.lathe([(0.031, -0.018), (0.037, -0.012), (0.037, 0.012), (0.031, 0.018)], (0.118, 1.055, 0.155 * sg), glove, segs=12, rot=(0, 0, -52), name="GloveCuff")
     k.uv_scale = 7.0
     k.box((0.044, 0.275, 0.210), (0.222, 1.095, 0.0), book_cover, bevel=0.006, rot=(0, 0, 11), name="StrataBook")
     k.box((0.032, 0.262, 0.202), (0.226, 1.095, 0.0), pages, bevel=0.003, rot=(0, 0, 11), name="StrataPages")
@@ -660,7 +678,7 @@ def build_gedney(out_path):
     # Ribbon bookmark marking page eighty, trailing softly from the bottom of the page block
     k.box((0.005, 0.095, 0.014), (0.236, 0.945, 0.025), ribbon, bevel=0.001, rot=(0, 8, 6), name="PageRibbon")
 
-    _head(k, sc, m, hair="parted", beard=False, moustache=False, specs=None)
+    _head(k, sc, m, hair="parted", beard=False, moustache=False, specs=None, portrait=True)
     _stand(k, 1.750)
     return k.finish(out_path)
 
