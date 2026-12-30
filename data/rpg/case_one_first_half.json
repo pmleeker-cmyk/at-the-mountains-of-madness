@@ -195,7 +195,7 @@
      "speaker": "gedney",
      "type": "says",
      "text": "Clara says I'm stubborn. She sends her regards, by the way, and she hopes you're sleeping better.",
-     "next": "S1-200"
+     "next": "S1-500"
     },
     {
      "id": "S1-160",
@@ -209,7 +209,7 @@
      "speaker": "dyer",
      "type": "thinks",
      "text": "He smiles through it, polite as ever, yet his eyes flick toward the stairs.",
-     "next": "S1-200"
+     "next": "S1-500"
     },
     {
      "id": "S1-180",
@@ -223,7 +223,168 @@
      "speaker": "dyer",
      "type": "thinks",
      "text": "Frostbite lingers. Still, the hallway isn't cold, and he hasn't buttoned his collar.",
+     "next": "S1-500"
+    },
+    {
+     "id": "S1-500",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "How is the thesis coming along?",
+     "spoken": true,
+     "group": "S1-500",
+     "talk": "gedney",
+     "once": "asked_s1_500",
+     "next": "S1-510"
+    },
+    {
+     "id": "S1-501",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Have you seen Danforth around the boarding house?",
+     "spoken": true,
+     "group": "S1-500",
+     "talk": "gedney",
+     "once": "asked_s1_501",
+     "next": "S1-520"
+    },
+    {
+     "id": "S1-502",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Has Mrs. Albright fed you that mutton stew?",
+     "spoken": true,
+     "group": "S1-500",
+     "talk": "gedney",
+     "once": "asked_s1_502",
+     "next": "S1-530"
+    },
+    {
+     "id": "S1-503",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "What do you remember of the weather last January?",
+     "spoken": true,
+     "group": "S1-500",
+     "talk": "gedney",
+     "once": "asked_s1_503",
+     "requires": {
+      "has": [
+       "A1"
+      ]
+     },
+     "next": "S1-540"
+    },
+    {
+     "id": "S1-504",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "Say nothing and wait in the doorway.",
+     "spoken": false,
+     "group": "S1-500",
+     "talk": "gedney",
+     "once": "asked_s1_504",
+     "next": "S1-550"
+    },
+    {
+     "id": "S1-505",
+     "speaker": "dyer",
+     "type": "choice",
+     "text": "You had better get out of this draft.",
+     "spoken": true,
+     "group": "S1-500",
+     "talk": "gedney",
      "next": "S1-200"
+    },
+    {
+     "id": "S1-510",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Slowly, I am afraid. Chapter three is on my desk, and Clara makes me walk by the river on Sundays so I do not stare at it all week.",
+     "next": "S1-512"
+    },
+    {
+     "id": "S1-512",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Forgive me for falling behind on your schedule. Are you very cross about the late chapters?",
+     "next": "S1-514"
+    },
+    {
+     "id": "S1-514",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Finish the footnotes before Thanksgiving, Arthur. That is soon enough.",
+     "next": "S1-500"
+    },
+    {
+     "id": "S1-520",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Mostly I hear his boots on the stairs. He keeps very late hours, and he drinks coffee at midnight.",
+     "next": "S1-522"
+    },
+    {
+     "id": "S1-522",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Truly, I hope he is well. He barely spoke to me yesterday.",
+     "next": "S1-500"
+    },
+    {
+     "id": "S1-530",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Twice this week. She means it kindly. I let it go cold, and then it is mostly turnip.",
+     "next": "S1-532"
+    },
+    {
+     "id": "S1-532",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Clara brings me an apple tart from the Main Street bakery on Fridays, so I survive.",
+     "next": "S1-500"
+    },
+    {
+     "id": "S1-540",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "The wind, mostly. And the cold. My head was ringing badly by the time your plane came down.",
+     "next": "S1-542"
+    },
+    {
+     "id": "S1-542",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "Forgive me, sir. I am not much use as a witness.",
+     "next": "S1-544"
+    },
+    {
+     "id": "S1-544",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "I did not bring you home to be one, Arthur.",
+     "next": "S1-500"
+    },
+    {
+     "id": "S1-550",
+     "speaker": "dyer",
+     "type": "examine",
+     "text": "Rain ticks against the hall transom. Arthur shifts his weight from one foot to the other, careful not to step onto the rug.",
+     "next": "S1-552"
+    },
+    {
+     "id": "S1-552",
+     "speaker": "gedney",
+     "type": "says",
+     "text": "I am keeping you from your supper, Professor. Have you eaten anything since lunch, or are you still dining on tea and dry crackers?",
+     "next": "S1-554"
+    },
+    {
+     "id": "S1-554",
+     "speaker": "dyer",
+     "type": "says",
+     "text": "Crackers do not drip on the maps, Arthur.",
+     "next": "S1-500"
     },
     {
      "id": "S1-200",

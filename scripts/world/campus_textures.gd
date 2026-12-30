@@ -723,3 +723,145 @@ static func rain_floor_shadow() -> ImageTexture:
 		return img
 	)
 
+
+## Dim, serious 19th-century chiaroscuro oil painting of a former Miskatonic dean for the Faculty Lounge.
+## Painterly Rembrandt side-lighting, deeply shadowed brow/eyes (no cartoon whites), aged oil varnish & brush grain.
+static func dean_oil_portrait() -> ImageTexture:
+	return _cached("dean_oil_portrait_v1", func() -> Image:
+		var w := 192
+		var h := 264
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var bg_n := FastNoiseLite.new()
+		bg_n.seed = 1887
+		bg_n.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		bg_n.fractal_octaves = 4
+		bg_n.frequency = 0.028
+		var brush := bg_n.get_seamless_image(128, 128)
+
+		for y in range(h):
+			var v := float(y) / float(h - 1) # 0 top .. 1 bottom
+			for x in range(w):
+				var u := float(x) / float(w - 1) # 0 left .. 1 right
+				var du := u - 0.50
+				var bn := brush.get_pixel((x * 2) % 128, (y * 2) % 128).r
+				var canvas_weave := (sin(float(x) * 1.55) * sin(float(y) * 1.55)) * 0.012
+				var stroke := (bn - 0.5) * 0.06 + (_hash(float(x), float(y)) - 0.5) * 0.022
+
+				# Dim umber/olive oil-painted studio backdrop with warm glow softly behind head
+				var head_glow := exp(-((du + 0.03) * (du + 0.03) * 10.0 + (v - 0.34) * (v - 0.34) * 9.0))
+				var col := Color(0.055, 0.044, 0.034).lerp(Color(0.165, 0.125, 0.082), head_glow * 0.72)
+
+				# Rembrandt key-light direction: warm lamp from upper-left, deep umber shadow on right side
+				var key_bias := clampf(0.62 - du * 2.15, 0.08, 1.0)
+
+				# Dark heavy academic robes & broad shoulders (v = 0.56 .. 1.0)
+				if v > 0.54:
+					var sh_w := 0.14 + smoothstep(0.54, 0.80, v) * 0.33
+					if absf(du) < sh_w:
+						var fold := 0.5 + 0.5 * sin(du * 34.0 + v * 6.0)
+						var robe := Color(0.038, 0.034, 0.032).lerp(Color(0.088, 0.074, 0.060), fold * key_bias * 0.55)
+						# Subtle burgundy velvet dean's hood trim over shoulders
+						var trim_d := absf(absf(du) - (0.065 + (v - 0.56) * 0.24))
+						if v > 0.58 and v < 0.94 and trim_d < 0.032:
+							var trim_f := 1.0 - trim_d / 0.032
+							robe = robe.lerp(Color(0.20, 0.065, 0.055) * (0.45 + 0.55 * key_bias), trim_f * 0.78)
+						# Dim ivory clerical/wing collar & dark silk cravat at throat
+						if v > 0.54 and v < 0.69 and absf(du) < 0.075 - (v - 0.54) * 0.32:
+							var collar := Color(0.42, 0.37, 0.29) * (0.48 + 0.52 * key_bias)
+							if absf(du) < 0.022 and v > 0.59:
+								collar = Color(0.05, 0.045, 0.042)
+							robe = collar
+						col = robe
+
+				# Neck (deeply shaded under beard & jaw)
+				if v > 0.48 and v < 0.60 and absf(du) < 0.068:
+					col = Color(0.16, 0.11, 0.078) * (0.45 + 0.55 * key_bias)
+
+				# Sculpted elderly head oval (slightly narrow, serious aristocratic proportions)
+				var fx := (u - 0.495) / 0.145
+				var fy := (v - 0.355) / 0.175
+				var fdist := sqrt(fx * fx + fy * fy)
+				if fdist < 1.0:
+					# Taper jaw slightly below cheekbones
+					var jaw_narrow := 1.0 - maxf(0.0, fy) * 0.16
+					var fdist_j := sqrt((fx / jaw_narrow) * (fx / jaw_narrow) + fy * fy)
+					if fdist_j < 1.0:
+						# Soft 3D spherical shading (warm ochre-sienna highlight on left brow/cheek, deep umber right)
+						var nx := clampf(fx * 0.85, -1.0, 1.0)
+						var ny := clampf(fy * 0.75, -1.0, 1.0)
+						var nz := sqrt(maxf(0.04, 1.0 - nx * nx - ny * ny))
+						var nrm := Vector3(nx, ny, nz).normalized()
+						var ldir := Vector3(-0.56, -0.34, 0.75).normalized()
+						var diff := clampf(nrm.dot(ldir), 0.0, 1.0)
+						var skin_lit := Color(0.42, 0.29, 0.20)
+						var skin_shd := Color(0.09, 0.055, 0.036)
+						var face_c := skin_shd.lerp(skin_lit, pow(diff, 0.95))
+						# Subtle warm cheek/nose ridge & forehead age lines
+						var nose_ridge := exp(-((fx + 0.03) * (fx + 0.03) * 32.0 + (fy - 0.06) * (fy - 0.06) * 9.0))
+						face_c = face_c.lerp(Color(0.47, 0.33, 0.22), nose_ridge * 0.22 * diff)
+						# Deeply shadowed eye sockets (serious painted shadows — NO white cartoon circles!)
+						for ex: float in [-0.34, 0.30]:
+							var edx: float = (fx - ex) / 0.25
+							var edy: float = (fy + 0.10) / 0.16
+							var ed: float = edx * edx + edy * edy
+							if ed < 1.0:
+								var sock: float = (1.0 - ed) * (1.0 - ed)
+								face_c = face_c.lerp(Color(0.060, 0.038, 0.026), sock * 0.86)
+							# Heavy gray-silver brow ridge above each socket
+							var bdx: float = (fx - ex) / 0.26
+							var bdy: float = (fy + 0.24) / 0.065
+							if bdx * bdx + bdy * bdy < 1.0:
+								face_c = face_c.lerp(Color(0.22, 0.19, 0.16) * (0.45 + 0.55 * key_bias), 0.65)
+							# Tiny understated dark iris glint buried inside the shadow
+							var idx: float = (fx - ex) / 0.070
+							var idy: float = (fy + 0.09) / 0.050
+							if idx * idx + idy * idy < 1.0:
+								face_c = Color(0.038, 0.026, 0.018)
+						# Subtle nose underside shadow & stern mouth shadow
+						var ns_d := ((fx - 0.0) / 0.18) ** 2 + ((fy - 0.22) / 0.07) ** 2
+						if ns_d < 1.0:
+							face_c = face_c.darkened(0.35 * (1.0 - ns_d))
+						var m_d := ((fx - 0.0) / 0.24) ** 2 + ((fy - 0.42) / 0.045) ** 2
+						if m_d < 1.0:
+							face_c = face_c.darkened(0.45 * (1.0 - m_d))
+						# Feathered oil edge into background
+						var edge_a := smoothstep(1.0, 0.84, fdist_j)
+						col = col.lerp(face_c, edge_a)
+
+				# Full 19th-century silver-gray beard & moustache framing the lower jaw
+				var bx := (u - 0.495) / 0.140
+				var by := (v - 0.475) / 0.125
+				var bdist := sqrt(bx * bx + by * by)
+				if bdist < 1.0 and v > 0.395:
+					var hair_tex := 0.5 + 0.5 * sin(u * 140.0 + bn * 8.0)
+					var beard_c := Color(0.11, 0.095, 0.080).lerp(Color(0.34, 0.30, 0.25), (0.30 + 0.70 * key_bias) * (0.65 + 0.35 * hair_tex))
+					var b_alpha := smoothstep(1.0, 0.65, bdist) * smoothstep(0.395, 0.43, v)
+					# Leave subtle dark mouth cleft through moustache
+					var cleft := exp(-((u - 0.495) * (u - 0.495) * 420.0 + (v - 0.428) * (v - 0.428) * 3200.0))
+					beard_c = beard_c.darkened(cleft * 0.65)
+					col = col.lerp(beard_c, b_alpha * 0.90)
+
+				# Receding silver-gray hair at temples and crown
+				var hx := (u - 0.495) / 0.158
+				var hy := (v - 0.255) / 0.115
+				var hdist := sqrt(hx * hx + hy * hy)
+				if hdist < 1.0 and v < 0.365:
+					var temple_cut := smoothstep(0.365, 0.29, v)
+					var forehead_open := smoothstep(0.06, 0.13, absf(u - 0.495)) if v > 0.235 else 1.0
+					var h_alpha := smoothstep(1.0, 0.70, hdist) * temple_cut * clampf(forehead_open + smoothstep(0.245, 0.20, v), 0.0, 1.0)
+					var hair_c := Color(0.12, 0.105, 0.092).lerp(Color(0.33, 0.29, 0.24), (0.28 + 0.72 * key_bias))
+					col = col.lerp(hair_c, h_alpha * 0.85)
+
+				# Aged oil painting dark vignette + subtle craquelure varnish tone
+				var vig := clampf(1.0 - (du * du * 2.4 + (v - 0.48) * (v - 0.48) * 1.9), 0.24, 1.0)
+				col = Color(
+					clampf((col.r + stroke + canvas_weave) * vig * 0.84, 0.0, 1.0),
+					clampf((col.g + stroke * 0.92 + canvas_weave) * vig * 0.78, 0.0, 1.0),
+					clampf((col.b + stroke * 0.80 + canvas_weave) * vig * 0.68, 0.0, 1.0),
+					1.0
+				)
+				img.set_pixel(x, y, col)
+		return img
+	)
+
+

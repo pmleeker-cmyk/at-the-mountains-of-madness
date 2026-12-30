@@ -1,17 +1,26 @@
 class_name RpgController
 extends RefCounted
-## Drives the Detective RPG mode inside MainGame: Study Scene 1 exploration,
-## fixed angled camera, 3D walking with furniture collision, Gedney doorway arrival,
-## dialogue/skill-check input (mouse, keyboard, gamepad), RPG journal, and separate saves.
+## Drives the Detective RPG mode inside MainGame across Scenes 1-3:
+## - Scene 1: Professor's Study (3D walking, furniture collision, Gedney doorway arrival)
+## - Scene 2: Faculty Lounge (Dr. Evelyn Mercer, hearth satchel, free conversation & Show Clue)
+## - Scene 3: Orne Library (Dr. Henry Armitage, free conversation & Show Clue, end card)
+## - Fixed angled camera + eased conversation shots driven strictly from room + partner
+## - Mouse, keyboard, and gamepad input; RPG journal; separate RPG save slots.
 
 const GEDNEY_DOOR_POS := Vector3(10.72, 1.45, -1.65)
+const MERCER_SATCHEL_LOOK_POS := Vector3(10.30, 0.30, -1.68)
 
 var game: MainGame
 var state: RpgState = RpgState.new()
 var ui: RpgStudyUI = null
 
 var _gedney_node: Node3D = null
+var _active_npc_node: Node3D = null
+var _active_npc_id: String = ""
+var _active_npc_light: OmniLight3D = null
+var _mercer_satchel_node: Node3D = null
 var _door_light: OmniLight3D = null
+var _pending_transition_scene: String = ""
 var _step_timer: float = 0.0
 var _stick_nav_cd: float = 0.0
 
@@ -29,8 +38,12 @@ func setup_ui(parent_layer: Node) -> void:
 	ui.object_label_clicked.connect(_on_object_label_clicked)
 	ui.dialogue_choice_selected.connect(_on_dialogue_choice_selected)
 	ui.dialogue_continue_pressed.connect(_on_dialogue_continue_pressed)
+	ui.clue_picker_selected.connect(_on_clue_picker_selected)
+	ui.clue_picker_cancelled.connect(_on_clue_picker_cancelled)
 	ui.journal_toggle_requested.connect(_on_journal_toggle_requested)
 	ui.save_and_quit_requested.connect(save_and_return_to_title)
+	ui.room_transition_midpoint.connect(_on_room_transition_midpoint)
+	ui.room_transition_finished.connect(_on_room_transition_finished)
 	ui.end_card_finished.connect(_on_end_card_finished)
 
 
@@ -41,18 +54,22 @@ func is_active() -> bool:
 func start_new_case(slot_idx: int = -1, preserve_rng_seed: bool = false) -> bool:
 	if not state.start_new_case(GameState._storage_dir, slot_idx, preserve_rng_seed):
 		return false
-	_enter_rpg_study()
+	_enter_rpg_room(false)
 	return true
 
 
 func continue_case(slot_idx: int = -1) -> bool:
 	if not state.load_from_slot(GameState._storage_dir, slot_idx):
 		return false
-	_enter_rpg_study()
+	_enter_rpg_room(false)
 	return true
 
 
 func _enter_rpg_study() -> void:
+	_enter_rpg_room(false)
+
+
+func _enter_rpg_room(ease_from_explore: bool = false) -> void:
 	game.modals.title.hide_title()
 	game.modals.ending.hide_ending()
 	game.modals.chapter_card.hide_chapter_card()
@@ -65,6 +82,7 @@ func _enter_rpg_study() -> void:
 	GameState.dialogue_open = false
 	GameState.journal_open = false
 	GameState.enter_miskatonic_campus(true)
+	GameState._set_campus_room(state.room_id)
 	GameState.chapter_transition_timer = 0.0
 	game.modals.chapter_card.hide_chapter_card()
 
@@ -72,16 +90,40 @@ func _enter_rpg_study() -> void:
 	game.actors.rebuild_creatures()
 
 	_gedney_node = null
+	_active_npc_node = null
+	_active_npc_id = ""
+	_active_npc_light = null
+	_mercer_satchel_node = null
 	_door_light = null
-	var study_root := game.world_builder.find_child("CampusRoom_study", true, false) as Node3D
-	if study_root != null:
-		var enh := CampusRooms.enhance_study_for_rpg(study_root)
-		_gedney_node = enh.get("gedney", null) as Node3D
-		_door_light = enh.get("door_light", null) as OmniLight3D
 
-	game.world_builder.set_rpg_study_lighting(true)
+	var room_root := game.world_builder.find_child("CampusRoom_" + state.room_id, true, false) as Node3D
+	if room_root != null:
+		if state.room_id == "study":
+			var enh := CampusRooms.enhance_study_for_rpg(room_root)
+			_gedney_node = enh.get("gedney", null) as Node3D
+			_active_npc_node = _gedney_node
+			_active_npc_id = "gedney"
+			_door_light = enh.get("door_light", null) as OmniLight3D
+		elif state.room_id == "lounge":
+			var enh := CampusRooms.enhance_lounge_for_rpg(room_root)
+			_active_npc_node = enh.get("npc", null) as Node3D
+			_active_npc_id = "mercer"
+			_active_npc_light = enh.get("npc_light", null) as OmniLight3D
+			_mercer_satchel_node = enh.get("satchel", null) as Node3D
+		elif state.room_id == "library":
+			var enh := CampusRooms.enhance_library_for_rpg(room_root)
+			_active_npc_node = enh.get("npc", null) as Node3D
+			_active_npc_id = "armitage"
+			_active_npc_light = enh.get("npc_light", null) as OmniLight3D
 
-	var clamped := RpgStudyStage.resolve_walk_position(Vector2(state.player_x, state.player_z), Vector2.ZERO, state.gedney_arrived and not state.gedney_departed)
+	game.world_builder.set_rpg_room_lighting(true, state.room_id)
+
+	var clamped := RpgStudyStage.resolve_walk_position(
+		Vector2(state.player_x, state.player_z),
+		Vector2.ZERO,
+		state.gedney_arrived and not state.gedney_departed,
+		state.room_id
+	)
 	state.player_x = clamped.x
 	state.player_z = clamped.y
 	GameState.player_x = state.player_x
@@ -94,13 +136,14 @@ func _enter_rpg_study() -> void:
 	GameState.player_grounded = true
 	_step_timer = 0.0
 
-	var init_cam := RpgStudyStage.camera_for_focus(RpgStudyStage.camera_focus_for_state(state))
+	var init_focus := "explore" if ease_from_explore else RpgStudyStage.camera_focus_for_state(state)
+	var init_cam := RpgStudyStage.camera_for_room_and_focus(state.room_id, init_focus)
 	game.actors.set_rpg_fixed_camera(true, init_cam["pos"] as Vector3, init_cam["look_at"] as Vector3, float(init_cam["fov"]))
 	game.actors.sync_visuals(0.016, false)
 	game.actors.snap_camera()
 
-	_sync_gedney_visuals()
-	_sync_camera_for_state(true)
+	_sync_npc_visuals()
+	_sync_camera_for_state(not ease_from_explore)
 	if ui != null:
 		ui.set_journal_open(false, state, game.actors.camera)
 		ui.sync_from_state(state, game.actors.camera)
@@ -115,39 +158,78 @@ func _latest_transcript_speaker() -> String:
 
 
 func _sync_gedney_visuals() -> void:
-	var show_gedney := state.active and state.gedney_arrived and not state.gedney_departed
-	var spk := _latest_transcript_speaker()
-	if is_instance_valid(_gedney_node):
-		_gedney_node.visible = show_gedney
-		if _gedney_node.has_method("set_rpg_speaker_role"):
+	_sync_npc_visuals()
+
+
+func _sync_npc_visuals() -> void:
+	var spk := _latest_transcript_speaker().to_lower()
+	if state.room_id == "study":
+		var show_gedney := state.active and state.gedney_arrived and not state.gedney_departed
+		if is_instance_valid(_gedney_node):
+			_gedney_node.visible = show_gedney
+			if _gedney_node.has_method("set_rpg_speaker_role"):
+				if show_gedney:
+					_gedney_node.call("set_rpg_speaker_role", "self" if spk == "gedney" else "listener")
+				else:
+					_gedney_node.call("set_rpg_speaker_role", "")
+		if is_instance_valid(_door_light):
+			_door_light.visible = show_gedney
+		if game.actors != null:
 			if show_gedney:
-				_gedney_node.call("set_rpg_speaker_role", "self" if spk == "gedney" else "listener")
+				game.actors.set_rpg_dyer_look_target(true, GEDNEY_DOOR_POS)
+				game.actors.set_rpg_speaker_mode("self" if spk == "dyer" else "other")
 			else:
-				_gedney_node.call("set_rpg_speaker_role", "")
-	if is_instance_valid(_door_light):
-		_door_light.visible = show_gedney
-	if game.actors != null:
-		if show_gedney:
-			game.actors.set_rpg_dyer_look_target(true, GEDNEY_DOOR_POS)
-			game.actors.set_rpg_speaker_mode("self" if spk == "dyer" else "other")
-		else:
-			game.actors.set_rpg_speaker_mode("")
-			var focus_key := RpgStudyStage.camera_focus_for_state(state)
-			if focus_key == "trunk":
-				game.actors.set_rpg_dyer_look_target(true, Vector3(20.60, 0.95, -2.25))
-			elif focus_key == "window":
-				game.actors.set_rpg_dyer_look_target(true, Vector3(16.00, 1.85, -2.85))
-			elif focus_key == "desk" and not state.is_room_explore_active():
-				game.actors.set_rpg_dyer_look_target(true, Vector3(13.40, 0.95, -1.55))
+				game.actors.set_rpg_speaker_mode("")
+				var focus_key := RpgStudyStage.camera_focus_for_state(state)
+				if focus_key == "trunk":
+					game.actors.set_rpg_dyer_look_target(true, Vector3(20.60, 0.95, -2.25))
+				elif focus_key == "window":
+					game.actors.set_rpg_dyer_look_target(true, Vector3(16.00, 1.85, -2.85))
+				elif focus_key == "desk" and not state.is_room_explore_active():
+					game.actors.set_rpg_dyer_look_target(true, Vector3(13.40, 0.95, -1.55))
+				else:
+					game.actors.set_rpg_dyer_look_target(false)
+	elif state.room_id == "lounge":
+		var show_mercer := state.active and not state.mercer_away
+		if is_instance_valid(_active_npc_node):
+			_active_npc_node.visible = show_mercer
+			if _active_npc_node.has_method("set_rpg_speaker_role"):
+				_active_npc_node.call("set_rpg_speaker_role", ("self" if spk == "mercer" else "listener") if show_mercer else "")
+		if is_instance_valid(_active_npc_light):
+			_active_npc_light.visible = show_mercer
+		if is_instance_valid(_mercer_satchel_node):
+			_mercer_satchel_node.visible = state.active
+		if game.actors != null:
+			if show_mercer:
+				var mpos := RpgStudyStage.npc_position("lounge", "mercer")
+				game.actors.set_rpg_dyer_look_target(true, mpos + Vector3(0.0, 1.48, 0.0))
+				game.actors.set_rpg_speaker_mode("self" if spk == "dyer" else "other")
+			else:
+				game.actors.set_rpg_dyer_look_target(true, MERCER_SATCHEL_LOOK_POS)
+				game.actors.set_rpg_speaker_mode("")
+	elif state.room_id == "library":
+		var show_armitage := state.active
+		if is_instance_valid(_active_npc_node):
+			_active_npc_node.visible = show_armitage
+			if _active_npc_node.has_method("set_rpg_speaker_role"):
+				_active_npc_node.call("set_rpg_speaker_role", ("self" if spk == "armitage" else "listener") if show_armitage else "")
+		if is_instance_valid(_active_npc_light):
+			_active_npc_light.visible = show_armitage
+		if game.actors != null:
+			if show_armitage:
+				var apos := RpgStudyStage.npc_position("library", "armitage")
+				game.actors.set_rpg_dyer_look_target(true, apos + Vector3(0.0, 1.50, 0.0))
+				game.actors.set_rpg_speaker_mode("self" if spk == "dyer" else "other")
 			else:
 				game.actors.set_rpg_dyer_look_target(false)
+				game.actors.set_rpg_speaker_mode("")
 
 
 func _sync_camera_for_state(instant: bool = false) -> void:
 	if not state.active or game.actors == null:
 		return
 	var focus_key := RpgStudyStage.camera_focus_for_state(state)
-	var cam := RpgStudyStage.camera_for_focus(focus_key)
+	var cam := RpgStudyStage.camera_for_room_and_focus(state.room_id, focus_key)
 	game.actors.set_rpg_camera_target(cam["pos"] as Vector3, cam["look_at"] as Vector3, float(cam["fov"]), instant)
 
 
@@ -167,11 +249,17 @@ func save_and_return_to_title() -> void:
 
 
 func exit_to_title() -> void:
+	var prev_room := state.room_id
 	state.active = false
 	_gedney_node = null
+	_active_npc_node = null
+	_active_npc_id = ""
+	_active_npc_light = null
+	_mercer_satchel_node = null
 	_door_light = null
+	_pending_transition_scene = ""
 	if game.world_builder != null:
-		game.world_builder.set_rpg_study_lighting(false)
+		game.world_builder.set_rpg_room_lighting(false, prev_room)
 	if ui != null:
 		ui.visible = false
 		if ui.is_journal_open():
@@ -196,6 +284,39 @@ func _on_end_card_finished() -> void:
 	exit_to_title()
 
 
+func _maybe_start_transition() -> bool:
+	if state.pending_scene_transition != "":
+		_pending_transition_scene = state.pending_scene_transition
+		state.pending_scene_transition = ""
+		var nxt_sc := state.get_scene_by_id(_pending_transition_scene)
+		var nxt_title := String(nxt_sc.get("title", "Miskatonic University"))
+		var nxt_dt := state.get_scene_datetime_for(_pending_transition_scene)
+		if ui != null:
+			ui.show_room_transition(nxt_title, nxt_dt)
+		else:
+			_on_room_transition_midpoint()
+		return true
+	if state.pending_room_change != "":
+		state.pending_room_change = ""
+		_enter_rpg_room(true)
+	return false
+
+
+func _on_room_transition_midpoint() -> void:
+	if _pending_transition_scene == "":
+		return
+	var target_sid := _pending_transition_scene
+	_pending_transition_scene = ""
+	state.begin_scene(target_sid)
+	_enter_rpg_room(true)
+	save_progress()
+
+
+func _on_room_transition_finished() -> void:
+	if state.active and ui != null:
+		ui.sync_from_state(state, game.actors.camera)
+
+
 # ---------------------------------------------------------------------------
 # Frame Simulation (3D floor walking + furniture collisions + world labels)
 # ---------------------------------------------------------------------------
@@ -210,13 +331,20 @@ func update(dt: float) -> void:
 		ui.step_end_card(dt)
 		return
 
+	if ui != null and ui.is_room_transitioning():
+		ui.step_room_transition(dt)
+		if game.world_builder != null:
+			game.world_builder.update_atmosphere(dt, GameState.get_current_zone())
+		game.actors.sync_visuals(dt, false)
+		return
+
 	var moving := false
 	if state.is_room_explore_active() and (ui == null or not ui.is_journal_open()):
 		var move_in := _read_walk_input()
 		if move_in.length() > 0.08:
 			if move_in.length() > 1.0:
 				move_in = move_in.normalized()
-			var basis := RpgStudyStage.camera_ground_basis()
+			var basis := RpgStudyStage.camera_ground_basis(state.room_id)
 			var right_v: Vector2 = basis["right"]
 			var fwd_v: Vector2 = basis["forward"]
 			var world_dir := right_v * move_in.x + fwd_v * move_in.y
@@ -224,7 +352,12 @@ func update(dt: float) -> void:
 				world_dir = world_dir.normalized()
 			var vel := world_dir * RpgStudyStage.WALK_SPEED * minf(1.0, move_in.length())
 			var cur_pos := Vector2(GameState.player_x, GameState.player_z)
-			var next_pos := RpgStudyStage.resolve_walk_position(cur_pos, vel * dt, state.gedney_arrived and not state.gedney_departed)
+			var next_pos := RpgStudyStage.resolve_walk_position(
+				cur_pos,
+				vel * dt,
+				state.gedney_arrived and not state.gedney_departed,
+				state.room_id
+			)
 			var actual := (next_pos - cur_pos) / maxf(0.001, dt)
 			GameState.player_x = next_pos.x
 			GameState.player_z = next_pos.y
@@ -254,7 +387,7 @@ func update(dt: float) -> void:
 	GameState.sneaking = false
 	if game.world_builder != null:
 		game.world_builder.update_atmosphere(dt, GameState.get_current_zone())
-	AudioEngine.set_campus_room("study", GameState.player_x)
+	AudioEngine.set_campus_room(state.room_id, GameState.player_x)
 	game.actors.sync_visuals(dt, moving)
 	if ui != null:
 		ui.update_world_labels(state, game.actors.camera)
@@ -311,10 +444,42 @@ func handle_input(event: InputEvent) -> bool:
 			return true
 		return true
 
+	# Slow room-to-room transition curtain
+	if ui != null and ui.is_room_transitioning():
+		if _is_confirm(event) or event.is_action_pressed("dash"):
+			ui.skip_room_transition()
+			return true
+		return true
+
 	# RPG Journal overlay
 	if ui != null and ui.is_journal_open():
 		if event.is_action_pressed("toggle_journal") or event.is_action_pressed("ui_cancel") or _is_pad_button(event, JOY_BUTTON_B):
 			_on_journal_toggle_requested()
+			return true
+		return false
+
+	# Show-Clue picker (Esc / B returns to the conversation choice list instead of opening menu)
+	if ui != null and ui.is_clue_picker_open():
+		if event.is_action_pressed("ui_cancel") or _is_pad_button(event, JOY_BUTTON_B):
+			_on_clue_picker_cancelled()
+			return true
+		if event is InputEventKey and event.pressed and not event.echo:
+			var kc := (event as InputEventKey).keycode
+			if kc >= KEY_1 and kc <= KEY_9:
+				var pick_id := ui.get_choice_id_by_index(kc - KEY_1)
+				if pick_id != "":
+					_activate_clue_picker_item(pick_id)
+					return true
+		if _is_nav_up(event):
+			ui.step_highlighted_choice(-1)
+			return true
+		if _is_nav_down(event):
+			ui.step_highlighted_choice(1)
+			return true
+		if _is_confirm(event):
+			var sel_pick := ui.get_highlighted_choice_id()
+			if sel_pick != "":
+				_activate_clue_picker_item(sel_pick)
 			return true
 		return false
 
@@ -369,6 +534,13 @@ func handle_input(event: InputEvent) -> bool:
 	return false
 
 
+func _activate_clue_picker_item(item_id: String) -> void:
+	if item_id == RpgStudyUI.CLUE_PICKER_BACK_ID:
+		_on_clue_picker_cancelled()
+	else:
+		_on_clue_picker_selected(item_id)
+
+
 func _is_confirm(event: InputEvent) -> bool:
 	if event is InputEventJoypadButton:
 		var jb := (event as InputEventJoypadButton).button_index
@@ -405,7 +577,7 @@ func _is_nav_down(event: InputEvent) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Dialogue & Study Object Actions
+# Dialogue, Show Clue & Study Object Actions
 # ---------------------------------------------------------------------------
 
 func _on_object_label_clicked(choice_id: String) -> void:
@@ -428,7 +600,7 @@ func _trigger_study_object(choice_id: String) -> void:
 		return
 	if state.gedney_arrived and not state.gedney_departed:
 		AudioEngine.play_sfx("door_open")
-	_sync_gedney_visuals()
+	_sync_npc_visuals()
 	_sync_camera_for_state(false)
 	save_progress()
 	if ui != null:
@@ -442,7 +614,13 @@ func _on_dialogue_choice_selected(choice_id: String) -> void:
 	var res := state.select_choice(choice_id, false)
 	if not bool(res.get("ok", false)):
 		return
-	_sync_gedney_visuals()
+	if bool(res.get("open_clue_picker", false)):
+		if ui != null:
+			ui.sync_from_state(state, game.actors.camera)
+		return
+	if _maybe_start_transition():
+		return
+	_sync_npc_visuals()
 	_sync_camera_for_state(false)
 	save_progress()
 	if state.scene_ended:
@@ -451,23 +629,51 @@ func _on_dialogue_choice_selected(choice_id: String) -> void:
 		ui.sync_from_state(state, game.actors.camera)
 
 
+func _on_clue_picker_selected(clue_id: String) -> void:
+	if not state.active or not state.clue_picker_open:
+		return
+	var res := state.show_clue_to_person(clue_id)
+	if not bool(res.get("ok", false)):
+		return
+	AudioEngine.play_sfx("paper")
+	_sync_npc_visuals()
+	_sync_camera_for_state(false)
+	save_progress()
+	if ui != null:
+		ui.sync_from_state(state, game.actors.camera)
+
+
+func _on_clue_picker_cancelled() -> void:
+	if not state.active:
+		return
+	state.clue_picker_open = false
+	AudioEngine.play_sfx("paper", -6.0)
+	if ui != null:
+		ui.sync_from_state(state, game.actors.camera)
+
+
 func _on_dialogue_continue_pressed() -> void:
 	if not state.active or state.is_room_explore_active():
 		return
 	AudioEngine.play_sfx("paper", -6.0)
 	var next_mode := state.advance_line()
-	_sync_gedney_visuals()
-	_sync_camera_for_state(false)
+	if next_mode == "transition" or state.pending_scene_transition != "":
+		_maybe_start_transition()
+		return
 	if next_mode == "end" or state.scene_ended:
 		_finish_scene()
 		return
+	if _maybe_start_transition():
+		return
+	_sync_npc_visuals()
+	_sync_camera_for_state(false)
 	save_progress()
 	if ui != null:
 		ui.sync_from_state(state, game.actors.camera)
 
 
 func _on_journal_toggle_requested() -> void:
-	if not state.active or ui == null or ui.is_end_card_showing():
+	if not state.active or ui == null or ui.is_end_card_showing() or ui.is_room_transitioning():
 		return
 	AudioEngine.play_sfx("paper")
 	ui.set_journal_open(not ui.is_journal_open(), state, game.actors.camera)
@@ -475,13 +681,13 @@ func _on_journal_toggle_requested() -> void:
 
 func _finish_scene() -> void:
 	if ui != null:
-		var card_txt := "October 13, 1931, morning"
-		var case_data := RpgContentLoader.load_case_one()
-		var scenes: Dictionary = case_data.get("scenes", {})
-		if scenes.has("S2"):
-			var s2: Dictionary = scenes["S2"]
-			var d_iso := String(s2.get("date", ""))
-			var tod := String(s2.get("time", ""))
+		var card_txt := "January 1931, noon"
+		var all_cases := RpgContentLoader.load_all_cases()
+		var scenes: Dictionary = all_cases.get("scenes", {})
+		if scenes.has("S4"):
+			var s4: Dictionary = scenes["S4"]
+			var d_iso := String(s4.get("date", ""))
+			var tod := String(s4.get("time", ""))
 			if d_iso != "":
 				card_txt = RpgContentLoader.format_scene_datetime(d_iso, tod)
 		ui.show_end_card(card_txt)

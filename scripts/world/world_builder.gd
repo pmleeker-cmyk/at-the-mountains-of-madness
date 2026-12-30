@@ -3323,29 +3323,62 @@ func update_atmosphere(delta: float, cur_zone: Dictionary) -> void:
 			_gate_light.light_energy = 1.6 + sin(Time.get_ticks_msec() * 0.004) * 0.4
 
 
+var rpg_room_id: String = "study"
+
+
 func set_rpg_study_lighting(enabled: bool) -> void:
+	set_rpg_room_lighting(enabled, "study")
+
+
+func set_rpg_room_lighting(enabled: bool, room_id: String = "study") -> void:
 	rpg_study_lighting = enabled
+	rpg_room_id = room_id if room_id != "" else "study"
 	if enabled and _world_env and _world_env.environment:
 		var is_low_q := GameState.is_low_graphics()
 		var env := _world_env.environment
-		env.background_color = Color(0.036, 0.046, 0.062)
-		env.ambient_light_color = Color(0.30, 0.32, 0.38)
-		env.ambient_light_energy = 0.64 if is_low_q else 0.42
-		env.fog_density = 0.0022
-		env.tonemap_exposure = 1.24
-		if _sun_light:
-			_sun_light.light_color = Color(0.88, 0.82, 0.74)
-			_sun_light.light_energy = 0.28 if is_low_q else 0.18
-		if _rim_light:
-			_rim_light.light_color = Color(0.60, 0.70, 0.85)
-			_rim_light.light_energy = 0.40 if is_low_q else 0.30
+		if rpg_room_id == "lounge":
+			env.background_color = Color(0.055, 0.044, 0.036)
+			env.ambient_light_color = Color(0.38, 0.34, 0.30)
+			env.ambient_light_energy = 0.68 if is_low_q else 0.48
+			env.fog_density = 0.0020
+			env.tonemap_exposure = 1.26
+			if _sun_light:
+				_sun_light.light_color = Color(0.84, 0.88, 0.96)
+				_sun_light.light_energy = 0.34 if is_low_q else 0.24
+			if _rim_light:
+				_rim_light.light_color = Color(0.95, 0.78, 0.58)
+				_rim_light.light_energy = 0.44 if is_low_q else 0.34
+		elif rpg_room_id == "library":
+			env.background_color = Color(0.040, 0.044, 0.052)
+			env.ambient_light_color = Color(0.34, 0.36, 0.42)
+			env.ambient_light_energy = 0.72 if is_low_q else 0.50
+			env.fog_density = 0.0018
+			env.tonemap_exposure = 1.28
+			if _sun_light:
+				_sun_light.light_color = Color(0.96, 0.86, 0.66)
+				_sun_light.light_energy = 0.38 if is_low_q else 0.26
+			if _rim_light:
+				_rim_light.light_color = Color(0.64, 0.74, 0.92)
+				_rim_light.light_energy = 0.42 if is_low_q else 0.32
+		else:
+			env.background_color = Color(0.036, 0.046, 0.062)
+			env.ambient_light_color = Color(0.30, 0.32, 0.38)
+			env.ambient_light_energy = 0.64 if is_low_q else 0.42
+			env.fog_density = 0.0022
+			env.tonemap_exposure = 1.24
+			if _sun_light:
+				_sun_light.light_color = Color(0.88, 0.82, 0.74)
+				_sun_light.light_energy = 0.28 if is_low_q else 0.18
+			if _rim_light:
+				_rim_light.light_color = Color(0.60, 0.70, 0.85)
+				_rim_light.light_energy = 0.40 if is_low_q else 0.30
 	elif _world_env and _world_env.environment:
 		_world_env.environment.tonemap_exposure = 1.12
 	apply_graphics_quality()
 
 
 ## Applies the High or Low graphics quality setting live across WorldEnvironment,
-## viewport AA, and Study atmospheric nodes. Low drops GI/SSAO/volumetric fog/extra
+## viewport AA, and RPG room atmospheric nodes. Low drops GI/SSAO/volumetric fog/extra
 ## shadows while compensating direct room bounce so High and Low stay equally readable.
 func apply_graphics_quality() -> void:
 	var is_low := GameState.is_low_graphics()
@@ -3353,12 +3386,27 @@ func apply_graphics_quality() -> void:
 	if _world_env and _world_env.environment:
 		var env := _world_env.environment
 		if rpg_study_lighting:
-			env.ambient_light_energy = 0.64 if is_low else 0.42
-			env.tonemap_exposure = 1.28 if is_low else 1.24
-			if _sun_light:
-				_sun_light.light_energy = 0.28 if is_low else 0.18
-			if _rim_light:
-				_rim_light.light_energy = 0.40 if is_low else 0.30
+			if rpg_room_id == "lounge":
+				env.ambient_light_energy = 0.68 if is_low else 0.48
+				env.tonemap_exposure = 1.30 if is_low else 1.26
+				if _sun_light:
+					_sun_light.light_energy = 0.34 if is_low else 0.24
+				if _rim_light:
+					_rim_light.light_energy = 0.44 if is_low else 0.34
+			elif rpg_room_id == "library":
+				env.ambient_light_energy = 0.72 if is_low else 0.50
+				env.tonemap_exposure = 1.32 if is_low else 1.28
+				if _sun_light:
+					_sun_light.light_energy = 0.38 if is_low else 0.26
+				if _rim_light:
+					_rim_light.light_energy = 0.42 if is_low else 0.32
+			else:
+				env.ambient_light_energy = 0.64 if is_low else 0.42
+				env.tonemap_exposure = 1.28 if is_low else 1.24
+				if _sun_light:
+					_sun_light.light_energy = 0.28 if is_low else 0.18
+				if _rim_light:
+					_rim_light.light_energy = 0.40 if is_low else 0.30
 		if is_fp:
 			env.ssao_enabled = not is_low
 			env.ssil_enabled = not is_low

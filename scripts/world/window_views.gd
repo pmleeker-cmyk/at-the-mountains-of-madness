@@ -406,3 +406,63 @@ static func leading(size_m: Vector2, diamond: bool) -> ImageTexture:
 				_rect(img, 0.0, float(r) * ph - came * 0.5, float(w), came, LEAD)
 		return img
 	)
+
+
+## Daytime October view of Arkham through the campus windows:
+## - mood == "morning": pale cool October sun & crisp blue-ivory clouds (Faculty Lounge, Scene 2)
+## - mood == "afternoon": warm pale-gold October afternoon sky (Orne Library, Scene 3)
+static func arkham_day(mood: String, variant: int, aspect: float, sky_only: bool = false) -> ImageTexture:
+	var key := "day_%s_%d_%d_%s" % [mood, variant, int(round(aspect * 100.0)), "s" if sky_only else "f"]
+	return _cached(key, func() -> Image:
+		var px := size_for(aspect)
+		var w := px.x
+		var h := px.y
+		var fw := float(w)
+		var fh := float(h)
+		var is_aft := mood == "afternoon"
+		var top_col := Color(0.36, 0.44, 0.56) if not is_aft else Color(0.46, 0.44, 0.42)
+		var mid_col := Color(0.62, 0.69, 0.78) if not is_aft else Color(0.76, 0.66, 0.48)
+		var low_col := Color(0.80, 0.84, 0.88) if not is_aft else Color(0.92, 0.79, 0.54)
+		var roof_col := Color(0.18, 0.21, 0.26) if not is_aft else Color(0.22, 0.19, 0.16)
+		var hall_col := Color(0.12, 0.14, 0.18) if not is_aft else Color(0.15, 0.13, 0.11)
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			var t := float(y) / float(maxi(1, h - 1))
+			var col := top_col.lerp(mid_col, clampf(t / 0.55, 0.0, 1.0)) if t < 0.55 else mid_col.lerp(low_col, clampf((t - 0.55) / 0.45, 0.0, 1.0))
+			img.fill_rect(Rect2i(0, y, w, 1), col)
+
+		# Pale autumn sun disc / soft atmospheric glow
+		var sun_x := fw * (0.72 if (variant % 2 == 0) else 0.30)
+		var sun_y := fh * (0.36 if is_aft else 0.28)
+		var glow := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var glow_r := fh * 0.42
+		var sun_tint := Color(1.0, 0.88, 0.58) if is_aft else Color(0.94, 0.96, 1.0)
+		for y in range(h):
+			for x in range(w):
+				var d := Vector2(float(x) - sun_x, float(y) - sun_y).length() / maxf(1.0, glow_r)
+				if d < 1.0:
+					var g := (1.0 - d) * (1.0 - d)
+					glow.set_pixel(x, y, Color(sun_tint.r, sun_tint.g, sun_tint.b, g * (0.48 if is_aft else 0.36)))
+		img.blend_rect(glow, Rect2i(0, 0, w, h), Vector2i(0, 0))
+		if sky_only:
+			return img
+
+		# Distant autumn campus roofs & belfry silhouette in soft aerial perspective
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4100 + variant * 131
+		var far_base := fh * 0.84
+		var fx := -6.0
+		while fx < fw:
+			var hw := rng.randf_range(0.10, 0.16) * fh
+			_gambrel(img, fx, far_base, hw, rng.randf_range(0.04, 0.07) * fh, rng.randf_range(0.035, 0.055) * fh, roof_col)
+			fx += hw * rng.randf_range(0.82, 1.04)
+		var ground := fh * 0.90
+		var tw := 0.095 * fh
+		var tx := fw * (0.24 if (variant % 2 == 0) else 0.66)
+		var t_top := ground - 0.36 * fh
+		_rect(img, tx, t_top, tw, ground - t_top, hall_col)
+		_poly(img, PackedVector2Array([Vector2(tx + tw * 0.12, t_top), Vector2(tx + tw * 0.5, t_top - 0.16 * fh), Vector2(tx + tw * 0.88, t_top)]), hall_col)
+		_rect(img, 0.0, ground, fw, fh - ground, hall_col.darkened(0.15))
+		return img
+	)
+

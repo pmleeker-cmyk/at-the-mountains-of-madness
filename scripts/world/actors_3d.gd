@@ -154,6 +154,8 @@ func set_rpg_fixed_camera(enabled: bool, cam_pos: Vector3 = Vector3.ZERO, look_a
 	rpg_fixed_camera_active = enabled
 	if not enabled:
 		rpg_speaker_mode = ""
+		if dyer_key != null:
+			dyer_key.light_specular = 0.15
 	_apply_rpg_scarf_mode(enabled)
 	_rpg_cam_pos = cam_pos
 	_rpg_cam_look_at = look_at_pt
@@ -1916,7 +1918,7 @@ func sync_visuals(delta: float, moving: bool) -> void:
 	dyer_halo.light_energy = 0.0 if rpg_fixed_camera_active else ((2.2 * lamp_mul) if lamp_active else (0.38 if GameState.hidden_full else 0.85))
 	dyer_halo.visible = not rpg_fixed_camera_active
 	if dyer_rim:
-		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else (1.76 if rpg_fixed_camera_active else 1.62 + bob * 0.4), -1.10 if rpg_fixed_camera_active else -0.58)
+		dyer_rim.position = Vector3(0.0, 1.15 if (sliding or GameState.in_low_tunnel) else (1.76 if rpg_fixed_camera_active else 1.55 + bob * 0.4), -1.10 if rpg_fixed_camera_active else -0.58)
 		if rpg_fixed_camera_active:
 			dyer_rim.light_color = Color(0.86, 0.90, 0.96)
 			dyer_rim.light_energy = 0.48
@@ -1942,11 +1944,13 @@ func sync_visuals(delta: float, moving: bool) -> void:
 			dyer_key.light_color = Color(1.0, 0.95, 0.88)
 			dyer_key.position = Vector3(0.65 * float(GameState.player_dir), 1.95, 2.05)
 			dyer_key.light_energy = DYER_KEY_ENERGY * 1.55
+			dyer_key.light_specular = 0.15
 		else:
 			dyer_key.light_color = Color(1.0, 0.95, 0.88)
 			dyer_key.position = Vector3(1.1 * float(GameState.player_dir), 1.5 if crouched else 2.1, 2.2)
 			var key_mul := 0.30 if GameState.hidden_full else (0.55 if GameState.hidden else 1.0)
 			dyer_key.light_energy = DYER_KEY_ENERGY * key_mul
+			dyer_key.light_specular = 0.15
 
 	# Warm antique brass belt storm-lantern OmniLight3D synced to hip (never active in RPG Study!)
 	if dyer_belt_lantern:

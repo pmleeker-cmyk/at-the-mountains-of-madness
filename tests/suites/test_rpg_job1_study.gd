@@ -150,9 +150,11 @@ static func _merged_aabb(node: Node3D) -> AABB:
 	return acc
 
 
-static func _advance_until_explore_or_choices(main: MainGame, max_taps: int = 12) -> void:
+static func _advance_until_explore_or_choices(main: MainGame, max_taps: int = 24) -> void:
 	for _i in range(max_taps):
 		if not main.rpg.is_active():
+			return
+		if main.rpg.ui.is_room_transitioning():
 			return
 		if main.rpg.state.is_room_explore_active():
 			return
@@ -161,6 +163,42 @@ static func _advance_until_explore_or_choices(main: MainGame, max_taps: int = 12
 		if main.rpg.ui.is_end_card_showing():
 			return
 		_send_action_key(main, "interact")
+
+
+static func _complete_room_transition(main: MainGame, max_steps: int = 120) -> bool:
+	if not main.rpg.ui.is_room_transitioning():
+		return false
+	for _i in range(max_steps):
+		if not main.rpg.ui.is_room_transitioning():
+			return true
+		main.step_simulation(DT)
+	return not main.rpg.ui.is_room_transitioning()
+
+
+## Picks a choice from the currently displayed dialogue choice list (or clue picker) by line/item ID
+## using real keyboard or gamepad input events (never hardcoded choice positions).
+static func _choose_by_id(main: MainGame, choice_id: String, use_gamepad: bool = false) -> bool:
+	if not main.rpg.ui.has_dialogue_choices():
+		return false
+	var idx := main.rpg.ui.get_choice_index_by_id(choice_id)
+	if idx < 0:
+		return false
+	if (not use_gamepad) and idx < 9:
+		_send_key(main, KEY_1 + idx)
+		return true
+	var max_hops := maxi(12, main.rpg.ui._choice_rows.size() + 2)
+	for _h in range(max_hops):
+		if main.rpg.ui.get_highlighted_choice_id() == choice_id:
+			if use_gamepad:
+				_send_joy_btn(main, JOY_BUTTON_A)
+			else:
+				_send_key(main, KEY_ENTER)
+			return true
+		if use_gamepad:
+			_send_joy_btn(main, JOY_BUTTON_DPAD_DOWN)
+		else:
+			_send_key(main, KEY_DOWN)
+	return false
 
 
 static func _object_interact_pos(choice_id: String) -> Vector2:
@@ -362,10 +400,10 @@ static func run_bot_playthroughs(runner: Node, main: MainGame, sandbox_dir: Stri
 	var walked_drawer := _walk_bot_to(main, _object_interact_pos("S1-030"))
 	runner._assert(walked_deep and walked_drawer, "RPG Bot (Pass): walks freely in X and Z across Study floor to desk drawer")
 
-	# Open Desk drawer via real key -> press KEY_1 to pass Fieldcraft 3 vs 8
+	# Open Desk drawer via real key -> choose S1-041 by ID to pass Fieldcraft 3 vs 8
 	_send_action_key(main, "interact")
 	var odds_shown := main.rpg.ui.has_dialogue_choices()
-	_send_key(main, KEY_1)
+	_choose_by_id(main, "S1-041")
 	var pass_chk := main.rpg.state.last_check_result.duplicate()
 	var pass_clue_ok := bool(pass_chk.get("passed", false)) and main.rpg.state.clues.has("A1")
 	_advance_until_explore_or_choices(main)
@@ -407,14 +445,18 @@ static func run_bot_playthroughs(runner: Node, main: MainGame, sandbox_dir: Stri
 	_advance_until_explore_or_choices(main)
 	var both_once_gone := (not main.rpg.state.is_choice_available("S1-031")) and (not main.rpg.state.is_choice_available("S1-032"))
 
-	# Trigger S1-033 -> arrival at door -> finish Scene 1 via real inputs
+	# Trigger S1-033 -> arrival at door -> S1-500 free conversation -> finish Scene 1 -> S2 -> S3 -> end card
 	_walk_bot_to(main, _object_interact_pos("S1-033"))
 	_send_action_key(main, "interact")
 	var gedney_visible_ok := main.rpg.state.gedney_arrived and main.rpg._gedney_node != null and main.rpg._gedney_node.visible
 	_advance_until_explore_or_choices(main)
-	_send_key(main, KEY_1)
+	_choose_by_id(main, "S1-130")
 	_advance_until_explore_or_choices(main)
-	_send_key(main, KEY_2)
+	# Now in S1-500 free conversation; leave via S1-505
+	var reached_s1_talk := main.rpg.state.is_choice_available("S1-505") and main.rpg.state.is_choice_available("S1-503")
+	_choose_by_id(main, "S1-505")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S1-221")
 	var trust_gained_ok := main.rpg.state.get_trust("gedney") == 4 and main.rpg.state.get_trust_delta_from_start("gedney") == 1
 
 	# Review Item 3 UI check: open Journal via real Tab key and confirm Clara's name matches speakers.json
@@ -429,15 +471,38 @@ static func run_bot_playthroughs(runner: Node, main: MainGame, sandbox_dir: Stri
 	)
 	_send_action_key(main, "toggle_journal")
 	_advance_until_explore_or_choices(main)
-	var end_card_ok := main.rpg.ui.is_end_card_showing() and main.rpg.ui.get_end_card_text() == "October 13, 1931, morning"
+	# End of Scene 1 now fades smoothly into Scene 2 (Faculty Lounge, October 13, 1931, morning)
+	var s1_to_s2_fade := main.rpg.ui.is_room_transitioning() and main.rpg.ui.get_transition_text().contains("October 13, 1931, morning")
+	_complete_room_transition(main)
+	var in_s2_lounge := main.rpg.state.scene_id == "S2" and main.rpg.state.room_id == "lounge"
+	# Play through Scene 2 via real inputs choosing by ID
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S2-505")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S2-062")
+	_advance_until_explore_or_choices(main)
+	var s2_to_s3_fade := main.rpg.ui.is_room_transitioning() and main.rpg.ui.get_transition_text().contains("October 13, 1931, afternoon")
+	_complete_room_transition(main)
+	var in_s3_library := main.rpg.state.scene_id == "S3" and main.rpg.state.room_id == "library"
+	# Play through Scene 3 via real inputs choosing by ID -> end card at end of Scene 3
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S3-505")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S3-052")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S3-131")
+	_advance_until_explore_or_choices(main)
+	var end_card_ok := main.rpg.ui.is_end_card_showing() and main.rpg.ui.get_end_card_text() == "January 1931, noon"
 	_send_action_key(main, "interact")
 	var returned_title_ok := (not main.rpg.is_active()) and ts.is_showing()
 	runner._assert(
-		both_once_gone and gedney_visible_ok and trust_gained_ok and journal_opened_ok and end_card_ok and returned_title_ok,
-		"RPG Bot (Pass): completed Scene 1 via real inputs only and returned cleanly to title"
+		both_once_gone and gedney_visible_ok and reached_s1_talk and trust_gained_ok and journal_opened_ok and s1_to_s2_fade and in_s2_lounge and s2_to_s3_fade and in_s3_library and end_card_ok and returned_title_ok,
+		"RPG Bot (Pass): completed Scenes 1 -> 2 -> 3 continuously via real inputs only and reached Scene 3 end card (s1_talk=%s s12=%s s2=%s s23=%s s3=%s end=%s)" % [
+			str(reached_s1_talk), str(s1_to_s2_fade), str(in_s2_lounge), str(s2_to_s3_fade), str(in_s3_library), str(end_card_ok),
+		]
 	)
 
-	# --- Bot Run B: Failed check (fail-forward, real inputs only) ---
+	# --- Bot Run B: Failed check (fail-forward, real inputs only across S1 -> S2 -> S3) ---
 	var fail_seed := _find_seed_for_check(3, 8, false)
 	main.rpg.state.set_dice_seed(fail_seed)
 	main.start_rpg_case(2, true)
@@ -445,22 +510,39 @@ static func run_bot_playthroughs(runner: Node, main: MainGame, sandbox_dir: Stri
 	_advance_until_explore_or_choices(main)
 	_walk_bot_to(main, _object_interact_pos("S1-030"))
 	_send_action_key(main, "interact")
-	_send_key(main, KEY_1)
+	_choose_by_id(main, "S1-041")
 	var fail_chk := main.rpg.state.last_check_result.duplicate()
 	var fail_forward_ok := int(fail_chk.get("d1", 0)) >= 1 and int(fail_chk.get("d2", 0)) >= 1 and (not bool(fail_chk.get("passed", true))) and (not main.rpg.state.clues.has("A1"))
 	_advance_until_explore_or_choices(main)
 	_walk_bot_to(main, _object_interact_pos("S1-033"))
 	_send_action_key(main, "interact")
 	_advance_until_explore_or_choices(main)
-	_send_key(main, KEY_3)
+	_choose_by_id(main, "S1-132")
 	_advance_until_explore_or_choices(main)
-	_send_key(main, KEY_1)
+	var no_clue_choice_hidden := not main.rpg.state.is_choice_available("S1-503")
+	_choose_by_id(main, "S1-505")
 	_advance_until_explore_or_choices(main)
-	var fail_end_ok := main.rpg.ui.is_end_card_showing() and main.rpg.ui.get_end_card_text() == "October 13, 1931, morning"
+	_choose_by_id(main, "S1-220")
+	_advance_until_explore_or_choices(main)
+	_complete_room_transition(main)
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S2-505")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S2-062")
+	_advance_until_explore_or_choices(main)
+	_complete_room_transition(main)
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S3-505")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S3-052")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S3-131")
+	_advance_until_explore_or_choices(main)
+	var fail_end_ok := main.rpg.ui.is_end_card_showing() and main.rpg.ui.get_end_card_text() == "January 1931, noon"
 	_send_action_key(main, "interact")
 	runner._assert(
-		fail_forward_ok and fail_end_ok and (not main.rpg.is_active()) and ts.is_showing(),
-		"RPG Bot (Fail): failed check (%d+%d+3=%d) failed forward cleanly and finished Scene 1 via real inputs only" % [
+		fail_forward_ok and no_clue_choice_hidden and fail_end_ok and (not main.rpg.is_active()) and ts.is_showing(),
+		"RPG Bot (Fail): failed check (%d+%d+3=%d) failed forward cleanly, hid clue-locked choice, and finished Scenes 1-3 via real inputs only" % [
 			int(fail_chk.get("d1", 0)), int(fail_chk.get("d2", 0)), int(fail_chk.get("sum", 0)),
 		]
 	)
@@ -472,14 +554,16 @@ static func run_bot_playthroughs(runner: Node, main: MainGame, sandbox_dir: Stri
 	_advance_until_explore_or_choices(main)
 	_walk_bot_to(main, _object_interact_pos("S1-030"))
 	_send_action_key(main, "interact")
-	_send_key(main, KEY_1) # Gain Clue A1 + used_once["desk_drawer"]
+	_choose_by_id(main, "S1-041") # Gain Clue A1 + used_once["desk_drawer"]
 	_advance_until_explore_or_choices(main)
 	_walk_bot_to(main, _object_interact_pos("S1-033"))
 	_send_action_key(main, "interact")
 	_advance_until_explore_or_choices(main)
-	_send_key(main, KEY_2)
+	_choose_by_id(main, "S1-131")
 	_advance_until_explore_or_choices(main)
-	_send_key(main, KEY_2) # +1 Gedney trust (now 4)
+	_choose_by_id(main, "S1-505")
+	_advance_until_explore_or_choices(main)
+	_choose_by_id(main, "S1-221") # +1 Gedney trust (now 4), lands on S1-250
 
 	# Review Item 5 Test: Open Journal with real key, verify starting focus, navigate with gamepad D-pad & keyboard,
 	# and press "Save & Return to Title" via gamepad A (zero mouse clicks or .pressed.emit())!
@@ -536,13 +620,13 @@ static func run_bot_playthroughs(runner: Node, main: MainGame, sandbox_dir: Stri
 		and main.rpg.state.current_line_id == "S1-250"
 	)
 	_advance_until_explore_or_choices(main)
-	var resumed_end_ok := main.rpg.ui.is_end_card_showing() and main.rpg.ui.get_end_card_text() == "October 13, 1931, morning"
-	_send_action_key(main, "interact")
+	var resumed_to_s2 := main.rpg.ui.is_room_transitioning() and _complete_room_transition(main) and main.rpg.state.scene_id == "S2" and main.rpg.state.room_id == "lounge"
+	main.rpg.exit_to_title()
 	await _settle(main, 2)
 	runner._assert(
-		classic_untouched and continue_visible and restored_ok and resumed_end_ok and (not main.rpg.is_active()),
-		"RPG Save/Quit/Continue: classic=%s cont_vis=%s restored=%s end=%s active=%s" % [
-			str(classic_untouched), str(continue_visible), str(restored_ok), str(resumed_end_ok), str(main.rpg.is_active()),
+		classic_untouched and continue_visible and restored_ok and resumed_to_s2 and (not main.rpg.is_active()),
+		"RPG Save/Quit/Continue: classic=%s cont_vis=%s restored=%s to_s2=%s active=%s" % [
+			str(classic_untouched), str(continue_visible), str(restored_ok), str(resumed_to_s2), str(main.rpg.is_active()),
 		]
 	)
 
