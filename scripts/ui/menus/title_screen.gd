@@ -12,6 +12,11 @@ var _title_actions: VBoxContainer
 var _title_sub: Label
 var _title_heading: Label
 var _title_breath: Control
+var _rpg_slot_btns: Array[Button] = []
+var _rpg_continue_btn: Button
+var _rpg_resume_note: Label
+var _rpg_start_btn: Button
+var active_rpg_slot: int = 1
 var _start_btn: Button
 var _btn_std: Button
 var _btn_hard: Button
@@ -26,6 +31,7 @@ var _btn_miskatonic: Button
 var _btn_quit: Button
 var _hint_holder: MarginContainer
 var _confirm_panel: PanelContainer
+var _confirm_head: Label
 var _confirm_body: Label
 var _confirm_proceed_btn: Button
 var _confirm_cancel_btn: Button
@@ -75,8 +81,8 @@ func _build_title() -> void:
 	_title_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_title_frame.add_theme_constant_override("margin_left", EDGE)
 	_title_frame.add_theme_constant_override("margin_right", EDGE)
-	_title_frame.add_theme_constant_override("margin_top", 72)
-	_title_frame.add_theme_constant_override("margin_bottom", 72)
+	_title_frame.add_theme_constant_override("margin_top", 56)
+	_title_frame.add_theme_constant_override("margin_bottom", 60)
 	_title_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_overlay.add_child(_title_frame)
 
@@ -111,27 +117,168 @@ func _build_title() -> void:
 	vbox.add_child(rule)
 
 	_title_sub = Label.new()
-	_title_sub.text = "A young Professor of History, a study in History Hall, and urgent dispatches from the Antarctic. Return with your mind intact."
+	_title_sub.text = "Arkham, October 1931. A professor of geology, a locked drawer, and a report he must confirm by Wednesday."
 	_title_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_sub.custom_minimum_size = Vector2(COLUMN_W, 0)
 	MenuStyle.style_label(_title_sub, "body", MenuStyle.COL_VELLUM_DIM)
 	vbox.add_child(_title_sub)
 
 	_title_breath = Control.new()
-	_title_breath.custom_minimum_size = Vector2(0, MenuStyle.GAP)
+	_title_breath.custom_minimum_size = Vector2(0, MenuStyle.GAP_SM)
 	vbox.add_child(_title_breath)
 
 	_title_actions = VBoxContainer.new()
 	_title_actions.add_theme_constant_override("separation", MenuStyle.GAP_SM + 2)
 	_title_actions.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_title_actions.custom_minimum_size = Vector2(300, 0)
+	_title_actions.custom_minimum_size = Vector2(316, 0)
 	vbox.add_child(_title_actions)
 	var actions := _title_actions
 
-	# Compact 3-slot journey selector (Slot I / II / III)
+	# --- Detective RPG Case (Primary Experience) ---
+	var rpg_slot_row := HBoxContainer.new()
+	rpg_slot_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
+	actions.add_child(rpg_slot_row)
+	_rpg_slot_btns.clear()
+	for r_idx in range(1, RpgState.RPG_SLOT_COUNT + 1):
+		var rsb := Button.new()
+		rsb.name = "TitleRpgSlotBtn_%d" % r_idx
+		rsb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rsb.add_theme_font_size_override("font_size", MenuStyle.FS_MICRO)
+		rsb.clip_text = false
+		var cap_rslot: int = r_idx
+		rsb.pressed.connect(func():
+			AudioEngine.play_sfx("paper", -6.0)
+			if _confirm_panel:
+				_confirm_panel.visible = false
+				_pending_new_action = ""
+			active_rpg_slot = cap_rslot
+			sync_title_controls()
+		)
+		rpg_slot_row.add_child(rsb)
+		_rpg_slot_btns.append(rsb)
+
+	_rpg_continue_btn = Button.new()
+	_rpg_continue_btn.name = "TitleRpgContinueBtn"
+	_rpg_continue_btn.text = "CONTINUE CASE"
+	_rpg_continue_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_rpg_continue_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY + 2)
+	MenuStyle.style_button_primary(_rpg_continue_btn)
+	_rpg_continue_btn.visible = false
+	_rpg_continue_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		if ui._main_game():
+			ui._main_game().continue_rpg_case(active_rpg_slot)
+	)
+	actions.add_child(_rpg_continue_btn)
+
+	_rpg_resume_note = Label.new()
+	MenuStyle.style_label(_rpg_resume_note, "caption", MenuStyle.COL_VELLUM_DIM)
+	_rpg_resume_note.visible = false
+	actions.add_child(_rpg_resume_note)
+
+	_rpg_start_btn = Button.new()
+	_rpg_start_btn.name = "TitleRpgStartBtn"
+	_rpg_start_btn.text = "BEGIN CASE ONE"
+	_rpg_start_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_rpg_start_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY + 2)
+	MenuStyle.style_button_primary(_rpg_start_btn)
+	_rpg_start_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		_request_new_action("rpg_case")
+	)
+	actions.add_child(_rpg_start_btn)
+
+	actions.add_child(MenuStyle.divider(Color(MenuStyle.COL_BRASS, 0.35)))
+
+	# --- Smaller Classic Expedition controls (old side-scrolling game stays accessible) ---
+	_btn_resume = Button.new()
+	_btn_resume.text = "CONTINUE"
+	_btn_resume.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_btn_resume.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(_btn_resume)
+	_btn_resume.visible = false
+	_btn_resume.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		if ui._main_game():
+			ui._main_game().resume_saved_expedition()
+	)
+	actions.add_child(_btn_resume)
+
+	_resume_note = Label.new()
+	MenuStyle.style_label(_resume_note, "micro", MenuStyle.COL_VELLUM_DIM)
+	_resume_note.visible = false
+	actions.add_child(_resume_note)
+
+	_start_btn = Button.new()
+	_start_btn.name = "TitleClassicBtn"
+	_start_btn.text = "CLASSIC EXPEDITION"
+	_start_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_start_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button(_start_btn)
+	_start_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		_request_new_action("campus")
+	)
+	actions.add_child(_start_btn)
+
+	# Difficulty, harder rules, classic slots and chapter jump stay folded away until asked for.
+	_options_btn = Button.new()
+	_options_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_options_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_subtle(_options_btn)
+	_options_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		if _confirm_panel:
+			_confirm_panel.visible = false
+			_pending_new_action = ""
+		_options_box.visible = not _options_box.visible
+		sync_title_controls()
+	)
+	actions.add_child(_options_btn)
+
+	var settings_btn := Button.new()
+	settings_btn.name = "TitleSettingsBtn"
+	settings_btn.text = "SETTINGS & CONTROLS"
+	settings_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	settings_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_subtle(settings_btn)
+	settings_btn.pressed.connect(func():
+		AudioEngine.play_sfx("brass")
+		ui.journal.open_title_settings()
+	)
+	actions.add_child(settings_btn)
+
+	_btn_quit = Button.new()
+	_btn_quit.text = "QUIT TO DESKTOP"
+	_btn_quit.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_btn_quit.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
+	MenuStyle.style_button_subtle(_btn_quit)
+	_btn_quit.pressed.connect(func(): ui.get_tree().quit())
+	actions.add_child(_btn_quit)
+
+	# --- The options card: opens beside the action group, so nothing above it moves ---
+	_options_panel = PanelContainer.new()
+	_options_panel.add_theme_stylebox_override("panel", MenuStyle.card_style())
+	_options_panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	_options_panel.custom_minimum_size = Vector2(392, 0)
+	_options_panel.visible = false
+	row.add_child(_options_panel)
+
+	_options_box = VBoxContainer.new()
+	_options_box.add_theme_constant_override("separation", MenuStyle.GAP_SM + 4)
+	_options_box.visible = false
+	_options_panel.add_child(_options_box)
+
+	var opt_head := Label.new()
+	opt_head.text = "CLASSIC EXPEDITION OPTIONS"
+	MenuStyle.style_label(opt_head, "header", MenuStyle.COL_BRASS_HI)
+	_options_box.add_child(opt_head)
+	_options_box.add_child(MenuStyle.divider())
+
+	_options_box.add_child(_section_label("CLASSIC JOURNEY SLOTS"))
 	var slot_row := HBoxContainer.new()
 	slot_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
-	actions.add_child(slot_row)
+	_options_box.add_child(slot_row)
 	_slot_btns.clear()
 	for s_idx in range(1, GameState.SAVE_SLOT_COUNT + 1):
 		var sb := Button.new()
@@ -150,39 +297,9 @@ func _build_title() -> void:
 		slot_row.add_child(sb)
 		_slot_btns.append(sb)
 
-	_btn_resume = Button.new()
-	_btn_resume.text = "CONTINUE"
-	_btn_resume.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_btn_resume.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
-	MenuStyle.style_button_primary(_btn_resume)
-	_btn_resume.visible = false
-	_btn_resume.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		if ui._main_game():
-			ui._main_game().resume_saved_expedition()
-	)
-	actions.add_child(_btn_resume)
-
-	# One quiet line under Continue saying how far the saved journey has got.
-	_resume_note = Label.new()
-	MenuStyle.style_label(_resume_note, "caption", MenuStyle.COL_VELLUM_DIM)
-	_resume_note.visible = false
-	actions.add_child(_resume_note)
-
-	_start_btn = Button.new()
-	_start_btn.text = "BEGIN AUTUMN TERM"
-	_start_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_start_btn.add_theme_font_size_override("font_size", MenuStyle.FS_BODY)
-	_start_btn.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		_request_new_action("campus")
-	)
-	actions.add_child(_start_btn)
-
-	# Part 5: Offer Guided Opening / Skip at the start (returning players skip by default)
 	_tutorial_row = HBoxContainer.new()
 	_tutorial_row.add_theme_constant_override("separation", MenuStyle.GAP_SM)
-	actions.add_child(_tutorial_row)
+	_options_box.add_child(_tutorial_row)
 
 	_btn_tut_guided = Button.new()
 	_btn_tut_guided.name = "TitleTutorialGuidedBtn"
@@ -207,60 +324,6 @@ func _build_title() -> void:
 		sync_title_controls()
 	)
 	_tutorial_row.add_child(_btn_tut_skip)
-
-	# Difficulty, harder rules and the chapter jump stay folded away until asked for.
-	_options_btn = Button.new()
-	_options_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_options_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-	MenuStyle.style_button(_options_btn)
-	_options_btn.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		if _confirm_panel:
-			_confirm_panel.visible = false
-			_pending_new_action = ""
-		_options_box.visible = not _options_box.visible
-		sync_title_controls()
-	)
-	actions.add_child(_options_btn)
-
-	var settings_btn := Button.new()
-	settings_btn.name = "TitleSettingsBtn"
-	settings_btn.text = "SETTINGS & CONTROLS"
-	settings_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	settings_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-	MenuStyle.style_button(settings_btn)
-	settings_btn.pressed.connect(func():
-		AudioEngine.play_sfx("brass")
-		ui.journal.open_title_settings()
-	)
-	actions.add_child(settings_btn)
-
-	_btn_quit = Button.new()
-	_btn_quit.text = "QUIT TO DESKTOP"
-	_btn_quit.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_btn_quit.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
-	MenuStyle.style_button_subtle(_btn_quit)
-	_btn_quit.pressed.connect(func(): ui.get_tree().quit())
-	actions.add_child(_btn_quit)
-
-	# --- The options card: opens beside the action group, so nothing above it moves ---
-	_options_panel = PanelContainer.new()
-	_options_panel.add_theme_stylebox_override("panel", MenuStyle.card_style())
-	_options_panel.size_flags_vertical = Control.SIZE_SHRINK_END
-	_options_panel.custom_minimum_size = Vector2(392, 0)
-	_options_panel.visible = false
-	row.add_child(_options_panel)
-
-	_options_box = VBoxContainer.new()
-	_options_box.add_theme_constant_override("separation", MenuStyle.GAP)
-	_options_box.visible = false
-	_options_panel.add_child(_options_box)
-
-	var opt_head := Label.new()
-	opt_head.text = "TERM OPTIONS"
-	MenuStyle.style_label(opt_head, "header", MenuStyle.COL_BRASS_HI)
-	_options_box.add_child(opt_head)
-	_options_box.add_child(MenuStyle.divider())
 
 	_options_box.add_child(_section_label("DIFFICULTY"))
 	var diff_row := HBoxContainer.new()
@@ -340,10 +403,10 @@ func _build_title() -> void:
 	confirm_vb.add_theme_constant_override("separation", MenuStyle.GAP)
 	_confirm_panel.add_child(confirm_vb)
 
-	var confirm_head := Label.new()
-	confirm_head.text = "REPLACE SAVED JOURNEY?"
-	MenuStyle.style_label(confirm_head, "header", MenuStyle.COL_FLARE_HI)
-	confirm_vb.add_child(confirm_head)
+	_confirm_head = Label.new()
+	_confirm_head.text = "REPLACE SAVED CASE?"
+	MenuStyle.style_label(_confirm_head, "header", MenuStyle.COL_FLARE_HI)
+	confirm_vb.add_child(_confirm_head)
 	confirm_vb.add_child(MenuStyle.divider(MenuStyle.COL_FLARE_HI))
 
 	_confirm_body = Label.new()
@@ -357,6 +420,7 @@ func _build_title() -> void:
 	confirm_vb.add_child(confirm_btns)
 
 	_confirm_cancel_btn = Button.new()
+	_confirm_cancel_btn.name = "TitleConfirmCancelBtn"
 	_confirm_cancel_btn.text = "KEEP SAVE"
 	_confirm_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_cancel_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
@@ -368,6 +432,7 @@ func _build_title() -> void:
 	confirm_btns.add_child(_confirm_cancel_btn)
 
 	_confirm_proceed_btn = Button.new()
+	_confirm_proceed_btn.name = "TitleConfirmProceedBtn"
 	_confirm_proceed_btn.text = "OVERWRITE & BEGIN"
 	_confirm_proceed_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_proceed_btn.add_theme_font_size_override("font_size", MenuStyle.FS_CAPTION)
@@ -379,6 +444,17 @@ func _build_title() -> void:
 		_execute_new_action(act)
 	)
 	confirm_btns.add_child(_confirm_proceed_btn)
+
+	# Wire explicit keyboard/gamepad focus neighbors so Cancel is always the default
+	# and moving right/left switches cleanly between Keep Save and Overwrite.
+	_confirm_cancel_btn.focus_neighbor_right = _confirm_proceed_btn.get_path()
+	_confirm_cancel_btn.focus_neighbor_left = _confirm_proceed_btn.get_path()
+	_confirm_cancel_btn.focus_neighbor_bottom = _confirm_proceed_btn.get_path()
+	_confirm_cancel_btn.focus_neighbor_top = _confirm_proceed_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_left = _confirm_cancel_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_right = _confirm_cancel_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_top = _confirm_cancel_btn.get_path()
+	_confirm_proceed_btn.focus_neighbor_bottom = _confirm_cancel_btn.get_path()
 
 	# --- Control hints: one compact row at the foot of the screen ---
 	_hint_holder = MarginContainer.new()
@@ -418,6 +494,29 @@ func _slot_short_tag(slot_idx: int) -> String:
 
 
 func _request_new_action(action: String) -> void:
+	if action == "rpg_case":
+		var rsum := RpgState.summarize_slot(GameState._storage_dir, active_rpg_slot)
+		if not rsum.is_empty():
+			_pending_new_action = action
+			if _options_box:
+				_options_box.visible = false
+			var slot_r := _slot_roman(active_rpg_slot)
+			var loc_title := String(rsum.get("title", "Professor's Study"))
+			if _confirm_head:
+				_confirm_head.text = "REPLACE SAVED CASE?"
+			if _confirm_body:
+				_confirm_body.text = "Case Slot %s holds a saved case in %s.\n\nStarting a new case will erase Case Slot %s (or pick another case slot on the left)." % [slot_r, loc_title, slot_r]
+			if _confirm_proceed_btn:
+				_confirm_proceed_btn.text = "OVERWRITE & BEGIN"
+			if _confirm_panel:
+				_confirm_panel.visible = true
+			sync_title_controls()
+			if _confirm_cancel_btn:
+				_confirm_cancel_btn.grab_focus()
+			return
+		_execute_new_action(action)
+		return
+
 	if GameState.has_saved_run():
 		_pending_new_action = action
 		if _options_box:
@@ -425,6 +524,8 @@ func _request_new_action(action: String) -> void:
 		var sum := GameState.get_saved_run_summary()
 		var loc := GameState.get_chapter_location_label(int(sum.get("chapter", 0)))
 		var slot_r := _slot_roman(GameState.active_save_slot)
+		if _confirm_head:
+			_confirm_head.text = "REPLACE SAVED JOURNEY?"
 		if _confirm_body:
 			_confirm_body.text = "Slot %s holds a saved journey at %s.\n\nStarting a new term will replace Slot %s (or pick another slot above). Archived endings, plates, curios, and your scholar profile remain safe." % [slot_r, loc, slot_r]
 		if _confirm_proceed_btn:
@@ -432,6 +533,8 @@ func _request_new_action(action: String) -> void:
 		if _confirm_panel:
 			_confirm_panel.visible = true
 		sync_title_controls()
+		if _confirm_cancel_btn:
+			_confirm_cancel_btn.grab_focus()
 		return
 	_execute_new_action(action)
 
@@ -440,7 +543,9 @@ func _execute_new_action(action: String) -> void:
 	var mg := ui._main_game()
 	if mg == null:
 		return
-	if action == "miskatonic":
+	if action == "rpg_case":
+		mg.start_rpg_case(active_rpg_slot)
+	elif action == "miskatonic":
 		mg.start_miskatonic_university(true)
 	else:
 		GameState.is_daily_dispatch = false
@@ -464,20 +569,24 @@ func refresh_hints() -> void:
 	for c in _hint_holder.get_children():
 		_hint_holder.remove_child(c)
 		c.queue_free()
+	var walk_lbl := "%s/%s/%s/%s" % [
+		GameState.key_label("jump"),
+		GameState.key_label("move_left"),
+		RpgStudyUI._walk_down_key_label(),
+		GameState.key_label("move_right"),
+	]
 	var pairs: Array = [
-		["%s/%s" % [GameState.key_label("move_left"), GameState.key_label("move_right")], "Move"],
-		[GameState.key_label("jump"), "Jump"],
-		[GameState.key_label("interact"), "Use"],
-		[GameState.key_label("dash"), "Dash"],
+		[walk_lbl, "Walk"],
+		[GameState.key_label("interact"), "Examine"],
 		[GameState.key_label("toggle_journal"), "Journal"],
+		["ESC", "Menu"],
 	]
 	if ui.focus.using_controller:
 		pairs = [
-			["STICK", "Move"],
-			[GameState.pad_label("jump"), "Jump"],
-			[GameState.pad_label("interact"), "Use"],
-			[GameState.pad_label("dash"), "Dash"],
+			["LEFT STICK", "Walk"],
+			["A", "Examine"],
 			[GameState.pad_label("toggle_journal"), "Journal"],
+			["START", "Menu"],
 		]
 	_hint_holder.add_child(MenuStyle.hint_row(pairs))
 
@@ -503,10 +612,45 @@ func focus_root() -> Control:
 func default_focus() -> Control:
 	if is_confirm_open() and _confirm_cancel_btn:
 		return _confirm_cancel_btn
+	if _rpg_continue_btn and _rpg_continue_btn.visible:
+		return _rpg_continue_btn
+	if _rpg_start_btn:
+		return _rpg_start_btn
 	return _btn_resume if _btn_resume and _btn_resume.visible else _start_btn
 
 
 func sync_title_controls() -> void:
+	# Sync separate Detective RPG case save slots (save_rpg_slot_1..3.json)
+	for ri in range(_rpg_slot_btns.size()):
+		var rslot := ri + 1
+		var rsb: Button = _rpg_slot_btns[ri]
+		var rsum := RpgState.summarize_slot(GameState._storage_dir, rslot)
+		var rtag := "EMPTY"
+		if not rsum.is_empty():
+			rtag = "STUDY" if String(rsum.get("scene_id", "")) == "S1" else String(rsum.get("scene_id", "CASE"))
+		rsb.text = "CASE %s · %s" % [_slot_roman(rslot), rtag]
+		_style_choice(rsb, active_rpg_slot == rslot)
+	var cur_rpg_sum := RpgState.summarize_slot(GameState._storage_dir, active_rpg_slot)
+	if _rpg_continue_btn and _rpg_resume_note:
+		if not cur_rpg_sum.is_empty():
+			var clue_n := int(cur_rpg_sum.get("clues", 0))
+			var clue_txt := "%d clue%s" % [clue_n, "" if clue_n == 1 else "s"]
+			_rpg_continue_btn.text = "CONTINUE CASE · %s" % String(cur_rpg_sum.get("title", "STUDY")).to_upper()
+			_rpg_continue_btn.visible = true
+			MenuStyle.style_button_primary(_rpg_continue_btn)
+			_rpg_resume_note.text = "Case Slot %s · %s · %s" % [_slot_roman(active_rpg_slot), String(cur_rpg_sum.get("datetime", "")), clue_txt]
+			_rpg_resume_note.visible = true
+		else:
+			_rpg_continue_btn.visible = false
+			_rpg_resume_note.visible = false
+	if _rpg_start_btn:
+		if _rpg_continue_btn and _rpg_continue_btn.visible:
+			_rpg_start_btn.text = "NEW CASE"
+			MenuStyle.style_button(_rpg_start_btn)
+		else:
+			_rpg_start_btn.text = "BEGIN CASE ONE"
+			MenuStyle.style_button_primary(_rpg_start_btn)
+
 	for i in range(_slot_btns.size()):
 		var slot_idx := i + 1
 		var sb: Button = _slot_btns[i]
@@ -579,24 +723,20 @@ func sync_title_controls() -> void:
 				prog = "Beacons %d / 3" % int(sum["beacons"])
 			_btn_resume.text = "CONTINUE · %s" % loc_lbl
 			_btn_resume.visible = true
-			_resume_note.text = "Slot %s · %s" % [slot_r, prog]
+			_resume_note.text = "Classic Slot %s · %s" % [slot_r, prog]
 			_resume_note.add_theme_color_override("font_color", MenuStyle.COL_VELLUM_DIM)
 			_resume_note.visible = true
 		elif GameState.is_save_damaged():
 			_btn_resume.visible = false
-			_resume_note.text = "Slot %s save file is damaged — begin a new term to reset." % slot_r
+			_resume_note.text = "Classic Slot %s save file is damaged — start Classic Expedition to reset." % slot_r
 			_resume_note.add_theme_color_override("font_color", MenuStyle.COL_FLARE_HI)
 			_resume_note.visible = true
 		else:
 			_btn_resume.visible = false
 			_resume_note.visible = false
-	# Only one button is the solid-brass main action: Continue when there is a
-	# saved journey, otherwise Begin Autumn Term.
+	# Classic expedition remains a smaller secondary button; the Case button stays primary.
 	if _start_btn:
-		if _btn_resume and _btn_resume.visible:
-			MenuStyle.style_button(_start_btn)
-		else:
-			MenuStyle.style_button_primary(_start_btn)
+		MenuStyle.style_button(_start_btn)
 	var vp := ui.get_viewport_rect().size if ui else Vector2(1280.0, 720.0)
 	if vp.x <= 0.0:
 		vp = Vector2(1280.0, 720.0)
